@@ -64,8 +64,10 @@ final class AuthStore {
     /// 建 `client` 时用的 Logto 地址，用来判断地区变了以后要不要重建。
     private var clientEndpoint: String
 
-    /// 读取 App Store 地区（StoreKit `Storefront.countryCode`）的动作，登录时用来判断服务器地区；读不到时返回 nil。
-    private let storefrontCountryCode: () async -> String?
+    /// 读取 App Store 地区（StoreKit `Storefront.countryCode`）的动作，登录时用来判断服务器地区；读到空值时返回 nil。
+    ///
+    /// 登录时经 `ServerRegion.lookUpStorefront(timeout:read:)` 调用，最多等 `ServerRegion.storefrontTimeout`。
+    private let storefrontCountryCode: @Sendable () async -> String?
 
     /// 当前是否允许联网：中国大陆地区同意隐私政策之前为 false。
     ///
@@ -77,7 +79,7 @@ final class AuthStore {
     ///   - storefrontCountryCode: 读取 App Store 地区的动作，默认读 StoreKit 当前的 `Storefront`。
     init(
         isNetworkAllowed: @escaping () -> Bool = { true },
-        storefrontCountryCode: @escaping () async -> String? = { await Storefront.current?.countryCode }
+        storefrontCountryCode: @escaping @Sendable () async -> String? = { await Storefront.current?.countryCode }
     ) {
         self.isNetworkAllowed = isNetworkAllowed
         self.storefrontCountryCode = storefrontCountryCode
@@ -163,16 +165,21 @@ final class AuthStore {
     }
     #endif
 
-    /// 登录前定下服务器地区：开发页手动指定过就用它，否则读 App Store 地区（`CHN` 连广州，其他或读不到连美国），
-    /// 存下来，地区变了就按新地区重建 Logto 客户端。
+    /// 登录前定下服务器地区：开发页手动指定过就用它，否则读 App Store 地区（`CHN` 连广州，其他或读到空值连美国；
+    /// 5 秒内没读完就按手机地区，`CN` 连广州、其他连美国），存下来，地区变了就按新地区重建 Logto 客户端。
     ///
     /// 已登录时直接返回，绝不切换地区：钥匙串里的凭证属于原来那套服务器。
     private func chooseServerRegionForSignIn() async {
         guard !client.isAuthenticated else { return }
-        let countryCode = await storefrontCountryCode()
+        // StoreKit 偶尔卡住不返回，限时读取，免得登录按钮一直转圈
+        let storefront = await ServerRegion.lookUpStorefront(read: storefrontCountryCode)
         // 等待 StoreKit 期间状态可能已变（例如别处登录成功），再确认一次
         guard !client.isAuthenticated else { return }
-        let region = ServerRegion.resolved(storefrontCountryCode: countryCode, override: ServerRegion.debugOverride)
+        let region = ServerRegion.resolved(
+            storefront: storefront,
+            phoneRegionCode: AppRegion.code,
+            override: ServerRegion.debugOverride
+        )
         ServerRegion.save(region, to: .standard)
         rebuildClientIfEndpointChanged()
     }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 覆盖线上按服务器地区分流：两套线上地址、App Store 地区到服务器地区的映射、存取与退出后重置，以及 dev 环境不受影响。
+/// 覆盖线上按服务器地区分流：两套线上地址、App Store 地区到服务器地区的映射、读 App Store 地区超时后按手机地区判断、存取与退出后重置，以及 dev 环境不受影响。
 @Suite("服务器地区", .serialized)
 struct ServerRegionTests {
     /// 每个用例一份隔离的本机存储。
@@ -73,12 +73,58 @@ struct ServerRegionTests {
         #expect(ServerRegion.forStorefront(countryCode: nil) == .global)
     }
 
-    @Test("开发页手动指定的地区优先于 App Store 地区")
+    @Test("开发页手动指定的地区优先于 App Store 地区和手机地区")
     func overrideWinsOverStorefront() {
-        #expect(ServerRegion.resolved(storefrontCountryCode: "USA", override: .mainland) == .mainland)
-        #expect(ServerRegion.resolved(storefrontCountryCode: "CHN", override: .global) == .global)
-        #expect(ServerRegion.resolved(storefrontCountryCode: "CHN", override: nil) == .mainland)
-        #expect(ServerRegion.resolved(storefrontCountryCode: nil, override: nil) == .global)
+        #expect(ServerRegion.resolved(storefront: .read("USA"), phoneRegionCode: "US", override: .mainland) == .mainland)
+        #expect(ServerRegion.resolved(storefront: .read("CHN"), phoneRegionCode: "CN", override: .global) == .global)
+        #expect(ServerRegion.resolved(storefront: .timedOut, phoneRegionCode: "CN", override: .global) == .global)
+        #expect(ServerRegion.resolved(storefront: .read("CHN"), phoneRegionCode: "US", override: nil) == .mainland)
+    }
+
+    @Test("读到 App Store 地区时只看它，读到空值按美国，不看手机地区")
+    func storefrontReadIgnoresPhoneRegion() {
+        #expect(ServerRegion.resolved(storefront: .read("USA"), phoneRegionCode: "CN", override: nil) == .global)
+        #expect(ServerRegion.resolved(storefront: .read(nil), phoneRegionCode: "CN", override: nil) == .global)
+        #expect(ServerRegion.resolved(storefront: .read(nil), phoneRegionCode: nil, override: nil) == .global)
+    }
+
+    @Test("读 App Store 地区超时时按手机地区：只有中国大陆连广州")
+    func timeoutFallsBackToPhoneRegion() {
+        #expect(ServerRegion.resolved(storefront: .timedOut, phoneRegionCode: "CN", override: nil) == .mainland)
+        #expect(ServerRegion.resolved(storefront: .timedOut, phoneRegionCode: "cn", override: nil) == .mainland)
+        #expect(ServerRegion.resolved(storefront: .timedOut, phoneRegionCode: "US", override: nil) == .global)
+        #expect(ServerRegion.resolved(storefront: .timedOut, phoneRegionCode: "HK", override: nil) == .global)
+        #expect(ServerRegion.resolved(storefront: .timedOut, phoneRegionCode: "TW", override: nil) == .global)
+        #expect(ServerRegion.resolved(storefront: .timedOut, phoneRegionCode: nil, override: nil) == .global)
+    }
+
+    @Test("限时内读到 App Store 地区时原样返回")
+    func lookUpReturnsCountryCode() async {
+        let lookup = await ServerRegion.lookUpStorefront(timeout: .seconds(5)) { "CHN" }
+        #expect(lookup == .read("CHN"))
+    }
+
+    @Test("限时内读到空值时返回空值，不算超时")
+    func lookUpReturnsNil() async {
+        let lookup = await ServerRegion.lookUpStorefront(timeout: .seconds(5)) { nil }
+        #expect(lookup == .read(nil))
+        #expect(ServerRegion.resolved(storefront: lookup, phoneRegionCode: "CN", override: nil) == .global)
+    }
+
+    @Test("读取卡住时到点就返回超时，不等读取结束，再按手机地区判断")
+    func lookUpTimesOutWithoutWaitingForStuckRead() async {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let lookup = await ServerRegion.lookUpStorefront(timeout: .milliseconds(50)) {
+            // 模拟 StoreKit 卡住：远超时限才返回
+            try? await Task.sleep(for: .seconds(30))
+            return "USA"
+        }
+        let elapsed = clock.now - start
+        #expect(lookup == .timedOut)
+        #expect(elapsed < .seconds(5))
+        #expect(ServerRegion.resolved(storefront: lookup, phoneRegionCode: "CN", override: nil) == .mainland)
+        #expect(ServerRegion.resolved(storefront: lookup, phoneRegionCode: "US", override: nil) == .global)
     }
 
     @Test("没存过地区的老用户按美国；存下后读回，退出登录重置后回到美国")
