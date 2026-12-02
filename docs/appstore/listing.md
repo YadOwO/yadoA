@@ -1,6 +1,6 @@
 # 芽豆资产 App Store 上架资料
 
-整理日期：2026-11-26。
+整理日期：2026-11-26；2026-12-01 补上订阅管理和记账币种。
 
 依据：yadoA `dev` 上的代码、yado_run `dev` 上的法律文档（`src/content/legal/yadoa/` 下的用户协议、隐私政策、第三方信息共享清单）、yado_ai `dev` 上的点数和内购配置。
 
@@ -22,8 +22,8 @@
 | 名称 | 30 | 4 | 10 |
 | 副标题 | 30 | 10 | 25 |
 | 宣传文本 | 170 | 64 | 169 |
-| 描述 | 4000 | 898 | 2555 |
-| 关键词 | 100 | 67 | 99 |
+| 描述 | 4000 | 987 | 2876 |
+| 关键词 | 100 | 72 | 99 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
 
@@ -180,11 +180,13 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 【图表】
 · 按周、月、年看收入和支出，再按分类看钱花在了哪里、怎么变化。
 
-【周期记账、每日提醒、搜索和分类】
+【订阅、周期记账、提醒、搜索和分类】
+· 订阅管理：影音会员、AI 工具、云存储这些订阅记在一处，每月花多少一眼看清，扣费前提醒你；对芽豆助手说一句也能记好。
 · 周期记账：房租、会员这类固定收支，到日子自动记上。
 · 每日记账提醒：按你设的时间轻轻提醒一下，不再忘记。
 · 搜索记账：按关键词和日期找回任何一笔。
 · 分类管理：按自己的习惯增减、调整分类。
+· 记账币种：默认跟着手机地区走，也可以在设置里换。
 
 【隐私与掌控】
 · 基础记账不登录也能用，账本默认只存在这台手机上。
@@ -201,15 +203,15 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 · 点数用于 App 内的 AI 功能，不能提现，也不能转让。具体数量和价格以 App 内显示为准。
 · AI 的结果可能有误，请核对后再保存；统计和图表只是对你所记数据的整理，不构成理财建议。
 ```
-字数：898 / 4000
+字数：987 / 4000
 
 ### 关键词
 
 <!-- field: zh-Hans keywords -->
 ```
-记账,账本,语音记账,收支,账单,流水,银行卡,信用卡,周期记账,每日提醒,小票,面容ID,备份,个人财务,AI记账,图表,分类,支出
+记账,账本,语音记账,收支,账单,流水,银行卡,信用卡,周期记账,订阅管理,每日提醒,小票,面容ID,备份,个人财务,AI记账,图表,分类,支出
 ```
-字数：67 / 100
+字数：72 / 100
 
 选词的原则：英文逗号分隔，逗号后不加空格；不重复名称里的「芽豆」「资产」（所以也没有「净资产」）；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
 
@@ -261,11 +263,13 @@ ACCOUNTS AND NET WORTH
 CHARTS
 • See income and expenses by week, month or year, then break spending down by category.
 
-RECURRING, REMINDERS, SEARCH AND CATEGORIES
+SUBSCRIPTIONS, RECURRING, REMINDERS, SEARCH AND CATEGORIES
+• Subscriptions: keep streaming, AI tools, cloud storage and other subscriptions in one list, see what they cost each month, and get a reminder before each charge. You can also add one just by telling Yado Assistant.
 • Recurring: rent, memberships and other regular items are logged when they're due.
 • Daily Reminder: a gentle nudge at the time you choose.
 • Search: find any entry by keyword or date range.
 • Categories: add, edit and arrange categories your way.
+• Currency: your ledger currency follows your region, and you can change it in Settings.
 
 PRIVATE BY DEFAULT, YOURS TO CONTROL
 • Core bookkeeping works without an account, and your ledger stays on this phone by default.
@@ -282,7 +286,7 @@ AI POINTS
 • Points work for AI features inside the app and can't be cashed out or transferred. Amounts and prices are shown in the app.
 • AI results can be wrong, so check entries before you save them. Charts and stats summarize what you record and are not financial advice.
 ```
-字数：2555 / 4000
+字数：2876 / 4000
 
 ### 关键词
 
@@ -394,6 +398,8 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 | 净资产与资产分析 | 账户页汇总净资产，资产分析看走势和构成 | 账户 Tab 顶部的汇总卡片，点进资产分析 | 不要 | - [ ] |
 | 图表 | 按周、月、年看收入和支出，再按分类看 | 图表 Tab，点分类进入分类统计 | 不要 | - [ ] |
 | 周期记账 | 房租、会员这类固定收支到日子自动记 | 我的 › 周期记账 | 不要 | - [ ] |
+| 订阅管理 | 订阅记在一处，看每月花多少，扣费前提醒，也能对芽豆助手说 | 我的 › 订阅（记账那组，挨着周期记账）；说着加要登录 | 不要（AI 添加要） | - [ ] |
+| 记账币种 | 默认跟手机地区，设置里能换 | 我的 › 设置 › 记账 › 记账币种 | 不要 | - [ ] |
 | 每日记账提醒 | 按设的时间提醒 | 我的 › 设置 › 记账 › 每日记账提醒（开关加提醒时间） | 不要；要允许通知 | - [ ] |
 | 搜索记账 | 按关键词和日期找回任何一笔 | 记账 Tab 右上角的放大镜「搜索记账」；账本里至少有一笔流水才会出现 | 不要 | - [ ] |
 | 分类管理 | 增减、调整分类 | 我的 › 分类管理 | 不要 | - [ ] |
@@ -440,10 +446,7 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 
 ### 3. 已知不一致
 
-只记录，这次不改。
-
-- `docs/appstore/screenshots.html` 的第 7 张图（f7）里有一个小方块写着「轻点背面 / 截图记账」（英文 Back Tap / Log a screenshot），可线上包里这个入口是藏着的。交给截图那条想法处理；描述和核对表里都没有写截图记账。
-- 同一个文件第 6 张图（f6）的标题是「你的账本，只存在这台手机上」（英文 Your ledger lives on this phone），而云端同步是可选的、打开后账本会上传。要再看一下口径，和描述里的「默认只存在这台手机上」对齐。
+2026-12-01 已处理：`screenshots.html` 第 7 张图的「轻点背面 / 截图记账」（线上包里藏着）换成「订阅管理 / 扣费前提醒你」；第 6 张图标题从「只存在这台手机上」改成「默认只在手机上」（英文 Private by default），和描述的口径一致。
 
 ## 八、字数统计
 
@@ -517,7 +520,7 @@ sys.exit(1 if problems else 0)
 EOF
 ```
 
-实际输出（2026-11-26 运行，退出码 0）：
+实际输出（2026-12-01 运行，退出码 0）：
 
 ```text
 字段 | 语言 | 字数 | 上限 | 是否超限
@@ -528,12 +531,12 @@ EOF
 名称 | zh-Hans | 4 | 30 | 未超限
 副标题 | zh-Hans | 10 | 30 | 未超限
 宣传文本 | zh-Hans | 64 | 170 | 未超限
-描述 | zh-Hans | 898 | 4000 | 未超限
-关键词 | zh-Hans | 67 | 100 | 未超限
+描述 | zh-Hans | 987 | 4000 | 未超限
+关键词 | zh-Hans | 72 | 100 | 未超限
 名称 | en-US | 10 | 30 | 未超限
 副标题 | en-US | 25 | 30 | 未超限
 宣传文本 | en-US | 169 | 170 | 未超限
-描述 | en-US | 2555 | 4000 | 未超限
+描述 | en-US | 2876 | 4000 | 未超限
 关键词 | en-US | 99 | 100 | 未超限
 关键词检查 zh-Hans：通过
 关键词检查 en-US：通过

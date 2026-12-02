@@ -209,7 +209,7 @@ const COPY = {
     f4: { pill: "还剩多少", h: ["净资产，", "一直心里有数"], sub: "银行卡、微信、支付宝、信用卡<br>放在一处看" },
     f5: { pill: "芽豆助手", h: ["拍张小票，", "也能记账"], sub: "记账、改账、查账<br>说一句、打一句都行", foot: "AI 对话需登录并联网，会消耗 AI 点数。" },
     f6: {
-      h: ["你的账本，", "只存在这台手机上"],
+      h: ["你的账本，", "默认只在手机上"],
       vows: [
         ["不登录，也能用", "记账、看图表、管账户，都不需要账号。"],
         ["同不同步，你说了算", "登录不会自动上传。云端同步要你亲手打开，随时能关。"],
@@ -219,7 +219,7 @@ const COPY = {
     f7: {
       h: ["小事，", "也替你想好了"],
       tiles: [
-        ["轻点背面", "截图记账"], ["周期记账", "到日子自动记"],
+        ["订阅管理", "扣费前提醒你"], ["周期记账", "到日子自动记"],
         ["每日提醒", "不再忘了记"], ["每日签到", "领 AI 点数"],
         ["备份导出", "换手机也带得走"], ["深色模式", "夜里也不刺眼"]
       ],
@@ -246,7 +246,7 @@ const COPY = {
     f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Bank cards, e-wallets and<br>credit cards in one place" },
     f5: { pill: "Yado Assistant", h: ["Snap a receipt.", "It's recorded"], sub: "Record, edit and look up entries<br>by voice or by typing", foot: "AI chat requires sign-in and a network connection, and uses AI points." },
     f6: {
-      h: ["Your ledger", "lives on this phone"],
+      h: ["Private", "by default"],
       vows: [
         ["No account needed", "Record, chart and manage accounts without signing in."],
         ["Sync is your call", "Signing in uploads nothing. Turn on cloud sync yourself, and turn it off anytime."],
@@ -256,7 +256,7 @@ const COPY = {
     f7: {
       h: ["The little things,", "taken care of"],
       tiles: [
-        ["Back Tap", "Log a screenshot"], ["Recurring", "Logged when due"],
+        ["Subscriptions", "Reminded before charges"], ["Recurring", "Logged when due"],
         ["Reminders", "Never forget a day"], ["Check-in", "Earn AI points"],
         ["Backup", "Take it to a new phone"], ["Dark Mode", "Easy on the eyes"]
       ],
@@ -538,7 +538,7 @@ function build(lang) {
     h += `<div class="snap" style="left:${W * 4 + 880}px;top:1230px;transform:rotate(6deg)"><img src="raw/${lang}/receipt.jpg"></div>`;
   }
 
-  // ---------- 6. 只存在这台手机上（深色） ----------
+  // ---------- 6. 默认只在手机上（深色） ----------
   h += `<section class="frame dk" style="left:${W * 5}px">
     <h2 class="hl" style="top:270px;left:94px;font-size:${isEn ? 134 : 128}px"><span>${c.f6.h[0]}</span><span>${c.f6.h[1]}<i class="bean dot"></i></span></h2>
     <div class="vow" style="top:1460px;left:90px;width:1140px">${c.f6.vows.map((v, i) => `<div class="v rough ${i === 1 ? "hot" : ""}" data-rough="${210 + i}">${blob(ic(["person", "cloud", "faceid"][i]), "vi", 220 + i)}<div><h4>${v[0]}</h4><p>${v[1]}</p></div></div>`).join("")}</div>
@@ -552,7 +552,7 @@ function build(lang) {
   // ---------- 7. 小事也替你想好了 ----------
   h += `<section class="frame" style="left:${W * 6}px">
     <h2 class="hl" style="top:270px;left:94px;font-size:${isEn ? 128 : 140}px">${c.f7.h.map(s => `<span>${s}</span>`).join("")}</h2>
-    <div class="tiles" style="top:690px;left:90px;width:1140px">${c.f7.tiles.map((t, i) => `<div class="tile rough" data-rough="${300 + i}">${blob(ic(["backtap", "repeat", "bell", "gift", "export", "moon"][i]), "ti" + (i === 0 ? " hot" : ""), 310 + i)}<h4>${t[0]}</h4><p>${t[1]}</p></div>`).join("")}</div>
+    <div class="tiles" style="top:690px;left:90px;width:1140px">${c.f7.tiles.map((t, i) => `<div class="tile rough" data-rough="${300 + i}">${blob(ic(["card", "repeat", "bell", "gift", "export", "moon"][i]), "ti" + (i === 0 ? " hot" : ""), 310 + i)}<h4>${t[0]}</h4><p>${t[1]}</p></div>`).join("")}</div>
     ${sproutSVG({ size: 440, left: W / 2 - 117 * 440 / 240, top: 2002 })}
     <div class="wm center" style="top:2490px;text-align:center">${c.brand}</div>
     <p class="sub center" style="top:2640px;font-size:44px">${c.f7.tagline}</p>
