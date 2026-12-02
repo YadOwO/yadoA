@@ -4172,6 +4172,30 @@
         }
       }
     },
+    "settings.about.trademark_notice" : {
+      "comment" : "设置页「关于」分组下的第三方商标声明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank, wallet and card names and logos shown in the app are trademarks of their respective owners. They are used only to label your own accounts and do not imply any partnership or endorsement."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 里出现的银行、钱包和信用卡名称及标志属于各自的商标所有者，仅用于标出你自己的账户，不代表与这些机构有合作或获得其认可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 裡出現的銀行、錢包和信用卡名稱及標誌屬於各自的商標所有者，僅用於標示你自己的帳戶，不代表與這些機構有合作或獲得其認可。"
+          }
+        }
+      }
+    },
     "settings.amount_colors.positive_green": {
       "comment": "正负颜色选项：正数绿、负数红。",
       "extractionState": "manual",

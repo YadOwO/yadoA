@@ -72,7 +72,8 @@ extension AccountTemplate {
                     id: "\(accountType.rawValue).\(code)",
                     accountType: accountType,
                     nameLocalizationKey: "account.template.bank.\(code)",
-                    symbolName: "building.columns.fill"
+                    symbolName: "building.columns.fill",
+                    brandImageName: overseasBrandImageName(code)
                 )
             }
         }
@@ -81,7 +82,8 @@ extension AccountTemplate {
                 id: "\(AccountType.creditCard.rawValue).\(code)",
                 accountType: .creditCard,
                 nameLocalizationKey: "account.template.credit.\(code)",
-                symbolName: "creditcard.fill"
+                symbolName: "creditcard.fill",
+                brandImageName: overseasBrandImageName(code)
             )
         }
         let overseasWallets = overseasWalletCodes.map { code in
@@ -89,11 +91,23 @@ extension AccountTemplate {
                 id: "\(AccountType.virtualAccount.rawValue).\(code)",
                 accountType: .virtualAccount,
                 nameLocalizationKey: "account.template.virtual.\(code)",
-                symbolName: AccountType.virtualAccount.symbolName
+                symbolName: AccountType.virtualAccount.symbolName,
+                brandImageName: overseasBrandImageName(code)
             )
         }
         return mainland + overseasBanks + overseasCredit + overseasWallets
     }()
+
+    /// 海外机构的官方 logo 在 Asset Catalog `BrandLogos/Overseas` 里，名为 `Brand-<代码>`；没有 logo 的机构用 SF Symbol。
+    ///
+    /// - Parameter code: 机构代码。
+    /// - Returns: 图片名；该机构没有 logo 时为 `nil`。
+    private static func overseasBrandImageName(_ code: String) -> String? {
+        overseasCodesWithoutLogo.contains(code) ? nil : "Brand-\(code)"
+    }
+
+    /// 还没有官方 logo 的海外机构代码，显示通用图标。
+    private static let overseasCodesWithoutLogo: Set<String> = []
 
     /// 按编号查模板，不分地区。
     ///

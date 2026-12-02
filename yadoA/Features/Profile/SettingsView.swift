@@ -206,6 +206,15 @@ struct SettingsView: View {
                     }
                 }
 
+                // 新建账户里列出的银行、钱包用的是官方 logo，在这里声明商标归属
+                Text(text("settings.about.trademark_notice"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 20)
+                    .padding(.top, -8)
+                    .accessibilityIdentifier("settings-trademark-notice")
+
                 // 账号与安全要读写 Logto、退出登录要撤销远端凭证，离线模式（没同意隐私政策）下都不显示；已登录用户不会因此退出。
                 // 注销芽豆账号在「账号与安全」页底部
                 if authStore.isAuthenticated, privacyAgreement?.allowsNetwork ?? true {
