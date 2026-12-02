@@ -794,7 +794,7 @@ struct AIPointsTests {
     @Test("帮助改进 AI：只在 dev 环境提供，线上（Release、DebugProd）不提供")
     func offersTraceConsentOnlyInDev() {
         #expect(AuthConfig.dev.isAITraceConsentAvailable)
-        #expect(!AuthConfig.prod.isAITraceConsentAvailable)
+        #expect(!AuthConfig.prodGlobal.isAITraceConsentAvailable)
     }
 
     @Test("帮助改进 AI：环境不提供时，就算本机存过授权也视为未授权，请求不带 X-AI-Trace-Consent")

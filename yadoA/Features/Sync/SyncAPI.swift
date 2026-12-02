@@ -134,8 +134,16 @@ nonisolated final class SyncAPI: SyncServing {
     /// 单次请求的超时时长；推送一批最大约 4 MB，弱网下需要留足上传时间。
     static let requestTimeout: TimeInterval = 60
 
-    /// 服务地址（不含路径）。
-    private let endpoint: URL
+    /// 指定的服务地址（不含路径）；为空时用当前环境的 `AuthConfig.syncServiceURL`。
+    private let endpointOverride: URL?
+
+    /// 本次请求的服务地址（不含路径）。
+    ///
+    /// 没指定时每次都读 `AuthConfig` 的当前值，不在创建时记下：客户端在 App 启动时只建一次，
+    /// 线上的服务器地区（`ServerRegion`）要到登录时才定下，登录后要连新地区的服务。
+    private var endpoint: URL {
+        endpointOverride ?? AuthConfig.syncServiceURL
+    }
 
     /// 网络会话；测试可注入。
     private let session: URLSession
@@ -146,15 +154,15 @@ nonisolated final class SyncAPI: SyncServing {
     /// 创建客户端。
     ///
     /// - Parameters:
-    ///   - endpoint: 服务地址；默认为当前环境的 `AuthConfig.syncServiceURL`。
+    ///   - endpoint: 服务地址；为空时每次请求都用当前环境、当前地区的 `AuthConfig.syncServiceURL`。
     ///   - session: 网络会话。
     ///   - accessToken: 获取 access token 的动作，通常是 `AuthStore.accessTokenForSyncService()`。
     init(
-        endpoint: URL = AuthConfig.syncServiceURL,
+        endpoint: URL? = nil,
         session: URLSession = .shared,
         accessToken: @escaping @Sendable () async throws -> String
     ) {
-        self.endpoint = endpoint
+        endpointOverride = endpoint
         self.session = session
         self.accessToken = accessToken
     }

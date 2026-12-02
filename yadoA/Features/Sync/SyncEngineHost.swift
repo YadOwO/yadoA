@@ -47,7 +47,8 @@ private struct SyncEngineHostModifier: ViewModifier {
                 guard engine == nil else { return }
                 let authStore = authStore
                 let endpoint = AuthConfig.syncServiceURL
-                let api = SyncAPI(endpoint: endpoint) { try await authStore.accessTokenForSyncService() }
+                // 不固定地址：线上的服务器地区登录时才定下，接口每次请求都读当前地址
+                let api = SyncAPI { try await authStore.accessTokenForSyncService() }
                 let engine = SyncEngine(
                     container: modelContext.container,
                     api: api,
@@ -82,10 +83,7 @@ private struct SyncEngineHostModifier: ViewModifier {
                 if !wasAuthenticated, isAuthenticated {
                     isEnablePromptPending = true
                     presentEnablePromptIfReady()
-                    // 之前绑定的就是这个账号（例如登录失效后重新登录）时直接恢复同步
-                    if isNetworkAllowed {
-                        engine?.syncNow()
-                    }
+                    Task { await resumeAfterSignIn() }
                 }
             }
             .onChange(of: signInPresentation.isPresented) { _, _ in
@@ -125,6 +123,25 @@ private struct SyncEngineHostModifier: ViewModifier {
             } message: {
                 Text(text(errorKey ?? ""))
             }
+    }
+
+    /// 登录成功后核对同步服务地址，再恢复同步。
+    ///
+    /// 线上按登录时的 App Store 地区连美国或广州，这次登录的地区可能和上次绑定时不同；两边账号不通，
+    /// 旧绑定和进度对新服务无效，先解除绑定（本机数据保留）。地址没变时直接同步：
+    /// 之前绑定的就是这个账号（例如登录失效后重新登录）时由此恢复同步。
+    private func resumeAfterSignIn() async {
+        guard isEndpointReady, let lifecycle else { return }
+        do {
+            try await lifecycle.resetIfEndpointChangedSuspendingEngine(to: AuthConfig.syncServiceURL)
+        } catch {
+            // 台账没清掉时不能按旧进度请求新服务，这次不同步
+            errorKey = SyncMessages.localizationKey(forLifecycleError: error)
+            return
+        }
+        if isNetworkAllowed {
+            engine?.syncNow()
+        }
     }
 
     /// 是否允许联网；没注入同意状态时按允许处理。

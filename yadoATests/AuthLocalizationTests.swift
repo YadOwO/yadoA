@@ -6,7 +6,7 @@ import Testing
 struct AuthLocalizationTests {
     @Test("回调地址 scheme 全小写，与两套 Logto 的应用配置一致")
     func redirectUriSchemeIsLowercased() {
-        let prodScheme = URL(string: AuthConfig.prod.redirectUri)?.scheme
+        let prodScheme = URL(string: AuthConfig.prodGlobal.redirectUri)?.scheme
         #expect(prodScheme == "com.yado.yadoa")
         let devScheme = URL(string: AuthConfig.dev.redirectUri)?.scheme
         #expect(devScheme == "com.yado.yadoa.dev")
@@ -17,15 +17,16 @@ struct AuthLocalizationTests {
     @Test("dev 与线上是两套互不相干的登录和后端地址")
     func environmentsDoNotShareEndpoints() {
         let dev = AuthConfig.dev
-        let prod = AuthConfig.prod
-        #expect(dev.endpoint != prod.endpoint)
-        #expect(dev.appId != prod.appId)
-        #expect(dev.redirectUri != prod.redirectUri)
-        #expect(dev.aiServiceEndpoint != prod.aiServiceEndpoint)
-        #expect(dev.syncServiceEndpoint != prod.syncServiceEndpoint)
-        #expect(dev.hubServiceEndpoint != prod.hubServiceEndpoint)
+        for prod in [AuthConfig.prodGlobal, AuthConfig.prodMainland] {
+            #expect(dev.endpoint != prod.endpoint)
+            #expect(dev.appId != prod.appId)
+            #expect(dev.redirectUri != prod.redirectUri)
+            #expect(dev.aiServiceEndpoint != prod.aiServiceEndpoint)
+            #expect(dev.syncServiceEndpoint != prod.syncServiceEndpoint)
+            #expect(dev.hubServiceEndpoint != prod.hubServiceEndpoint)
+        }
         // 所有地址都必须是合法的 https 地址，写错会在启动时触发 preconditionFailure
-        for values in [dev, prod] {
+        for values in [dev, AuthConfig.prodGlobal, AuthConfig.prodMainland] {
             for text in [values.endpoint, values.aiServiceEndpoint, values.syncServiceEndpoint, values.hubServiceEndpoint] {
                 #expect(URL(string: text)?.scheme == "https")
                 #expect(URL(string: text)?.host() != nil)

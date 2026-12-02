@@ -250,7 +250,7 @@ struct SyncAPIContractTests {
     @Test("同步服务的 Logto resource 与后端 audience 一致")
     func syncResourceMatchesBackendAudience() {
         #expect(AuthConfig.syncServiceResource == "https://api.yado1225.top/yadoa")
-        #expect(AuthConfig.prod.syncServiceEndpoint == "https://yadoa-api.yado1225.top")
+        #expect(AuthConfig.prodGlobal.syncServiceEndpoint == "https://yadoa-api.yado1225.top")
         #expect(AuthConfig.syncServiceURL.absoluteString == AuthConfig.syncServiceEndpoint)
     }
 

@@ -23476,6 +23476,198 @@
         }
       }
     },
+    "developer.section.serverRegion" : {
+      "comment" : "开发页「服务器地区」分组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器地區"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.current" : {
+      "comment" : "开发页服务器地区：当前连的那套服务器。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.override" : {
+      "comment" : "开发页服务器地区：手动指定登录时连哪套服务器的选择行。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录时连"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入時連線"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.followStorefront" : {
+      "comment" : "开发页服务器地区选项：不手动指定，登录时按 App Store 地区判断。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow App Store"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随 App Store 地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依 App Store 地區"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.global" : {
+      "comment" : "服务器地区：美国服务器（中国大陆以外的账号）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Global (US)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全球（美国）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全球（美國）"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.mainland" : {
+      "comment" : "服务器地区：广州服务器（中国大陆的账号）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mainland China (Guangzhou)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国大陆（广州）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中國大陸（廣州）"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.footer" : {
+      "comment" : "开发页服务器地区的说明，未登录时显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in normally picks the server from the App Store region: China mainland uses Guangzhou, everywhere else uses the US. Choosing one here overrides that and stays until you change it back. Only affects production builds; dev builds always use the dev server."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录时本来按 App Store 地区选服务器：中国大陆连广州，其他地区连美国。在这里选了就不再按地区判断，直到改回来。只对线上包生效，dev 包始终连 dev 服务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入時原本依 App Store 地區選擇伺服器：中國大陸連廣州，其他地區連美國。在這裡選了就不再依地區判斷，直到改回來。只對正式版生效，dev 版一律連 dev 服務。"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.footer.signedIn" : {
+      "comment" : "开发页服务器地区的说明，已登录时显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in: the server can't change until you sign out."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登录：退出登录前不能切换服务器。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登入：登出前無法切換伺服器。"
+          }
+        }
+      }
+    },
     "developer.section.region" : {
       "comment" : "开发页「地区测试」分组的标题。",
       "extractionState" : "manual",

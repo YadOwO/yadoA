@@ -5,6 +5,7 @@ import SwiftUI
 /// 「我的 → 头像右上角 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
 /// 昨天漏签（测补签卡）；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
+/// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
 struct DeveloperView: View {
@@ -30,6 +31,12 @@ struct DeveloperView: View {
 
     /// 模拟地区（两位地区代码）；没存表示跟随手机。只在 dev 环境的开发包里生效，见 `AppRegion`。
     @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
+
+    /// 存下的服务器地区（`ServerRegion.rawValue`）；没存表示美国。只用来让本页随地区变化刷新，取值走 `ServerRegion`。
+    @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
+
+    /// 开发页手动指定的服务器地区（`ServerRegion.rawValue`）；没存表示登录时按 App Store 地区判断。
+    @AppStorage(ServerRegion.debugOverrideStorageKey) private var serverRegionOverride: String?
 
     /// 当前账本币种，地区测试里对照显示。
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
@@ -72,6 +79,8 @@ struct DeveloperView: View {
             if AppEnvironment.current == .dev {
                 regionToolsSection
             }
+
+            serverRegionSection
 
             Section(text("developer.section.sync")) {
                 infoRow("developer.sync.endpoint", value: AuthConfig.syncServiceURL.absoluteString)
@@ -241,6 +250,39 @@ struct DeveloperView: View {
                 }
                 Text(text("developer.region.footer"))
             }
+        }
+    }
+
+    /// 服务器地区：显示线上连哪套服务器；未登录时可手动指定（覆盖 App Store 地区判断），已登录时只读。
+    ///
+    /// dev 包只有一套 dev 服务，这里选了也不改地址；要测大陆那套用 DebugProd 包。
+    private var serverRegionSection: some View {
+        let current = ServerRegion(rawValue: storedServerRegion ?? "") ?? .global
+        let isSignedIn = authStore.isAuthenticated
+        return Section {
+            infoRow(
+                "developer.serverRegion.current",
+                value: "\(text(current.localizationKey)) · \(URL(string: AuthConfig.endpoint)?.host() ?? "—")"
+            )
+
+            Picker(
+                text("developer.serverRegion.override"),
+                selection: Binding(
+                    get: { serverRegionOverride.flatMap(ServerRegion.init(rawValue:)) },
+                    set: { authStore.setServerRegionOverride($0) }
+                )
+            ) {
+                Text(text("developer.serverRegion.followStorefront")).tag(ServerRegion?.none)
+                ForEach(ServerRegion.allCases, id: \.self) { region in
+                    Text(text(region.localizationKey)).tag(ServerRegion?.some(region))
+                }
+            }
+            .disabled(isSignedIn)
+            .accessibilityIdentifier("developer-server-region")
+        } header: {
+            Text(text("developer.section.serverRegion"))
+        } footer: {
+            Text(text(isSignedIn ? "developer.serverRegion.footer.signedIn" : "developer.serverRegion.footer"))
         }
     }
 
