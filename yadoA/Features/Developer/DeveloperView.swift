@@ -1,4 +1,5 @@
 #if DEBUG
+import SwiftData
 import SwiftUI
 
 /// 「我的 → 头像右上角 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
