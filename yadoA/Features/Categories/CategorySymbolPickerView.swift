@@ -2,11 +2,13 @@ import SwiftUI
 
 /// 分类图标选择页：按主题分组浏览，顶部搜索栏按中英文关键词实时过滤。
 struct CategorySymbolPickerView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
-    /// 选中的图标，点选后写回并返回上一页。
+    /// 选中的图标，点选后写回，再通知打开它的页面关闭。
     @Binding var selection: String?
+
+    /// 选中图标后由打开它的页面负责关闭本页。
+    let onPicked: () -> Void
 
     /// 搜索栏当前输入的关键词。
     @State private var query = ""
@@ -72,7 +74,7 @@ struct CategorySymbolPickerView: View {
 
         return Button {
             selection = symbol.name
-            dismiss()
+            onPicked()
         } label: {
             Image(systemName: symbol.name)
                 .font(.title2.weight(.medium))

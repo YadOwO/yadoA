@@ -23,6 +23,9 @@ struct CategoryEditView: View {
     /// 最近一次保存是否失败。
     @State private var isSaveFailed = false
 
+    /// 是否正在打开图标选择页。
+    @State private var isPickingSymbol = false
+
     /// - Parameter route: 新增或编辑的目标。
     init(route: CategoryEditorRoute) {
         self.route = route
@@ -74,8 +77,8 @@ struct CategoryEditView: View {
                     .accessibilityIdentifier("category-edit-name")
                 }
 
-                NavigationLink {
-                    CategorySymbolPickerView(selection: $symbolName)
+                Button {
+                    isPickingSymbol = true
                 } label: {
                     symbolRow
                 }
@@ -89,6 +92,9 @@ struct CategoryEditView: View {
         }
         .navigationTitle(text(editingItem == nil ? "category.edit.title.create" : "category.edit.title.edit"))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $isPickingSymbol) {
+            CategorySymbolPickerView(selection: $symbolName, onPicked: { isPickingSymbol = false })
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(text("common.cancel"), systemImage: "xmark") { dismiss() }

@@ -315,14 +315,21 @@ final class SyncLifecycle {
     ///
     /// - Parameter endpoint: 当前登录账号所在服务的地址。
     /// - Returns: 是否因地址变化解除了绑定。
-    /// - Throws: 清空台账失败时抛出 `SyncLifecycleError.storage`，此时同步状态不变。
+    /// - Throws: 清空台账失败时抛出 `SyncLifecycleError.storage`，同步状态不变，引擎保持暂停，本次运行不再同步。
     @discardableResult
     func resetIfEndpointChangedSuspendingEngine(to endpoint: URL) async throws -> Bool {
         guard loadState().serverEndpoint != endpoint.absoluteString else { return false }
-        var didUnbind = false
-        try await withEngineSuspended {
+        await engine?.suspend()
+        let didUnbind: Bool
+        do {
             didUnbind = try resetIfEndpointChanged(to: endpoint)
+        } catch {
+            // 台账没清掉：保持暂停，本次运行不再按旧进度请求新服务；下次启动时启动流程会先重试解除绑定
+            refreshState()
+            throw error
         }
+        refreshState()
+        engine?.resume()
         return didUnbind
     }
 

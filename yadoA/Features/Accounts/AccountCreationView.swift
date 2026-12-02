@@ -128,7 +128,7 @@ struct AccountCreationView: View {
                     ForEach(AccountType.allCases) { accountType in
                         NavigationLink(value: accountType.nextRoute(region: region)) {
                             HStack(spacing: 12) {
-                                AccountTypeRow(accountType: accountType)
+                                AccountTypeRow(accountType: accountType, region: region)
                                 Spacer(minLength: 8)
                                 LedgerChevron()
                             }
@@ -213,12 +213,15 @@ private struct AccountTypeRow: View {
     @Environment(\.locale) private var locale
     let accountType: AccountType
 
+    /// 按哪个地区写类型说明。
+    let region: String?
+
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(accountType.title(locale: locale))
 
-                if let subtitle = accountType.subtitle(locale: locale) {
+                if let subtitle = accountType.subtitle(locale: locale, region: region) {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)

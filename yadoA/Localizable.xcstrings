@@ -11080,6 +11080,29 @@
         }
       }
     },
+    "account.type.creditCard.subtitle.overseas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credit cards, buy now pay later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信用卡、先买后付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信用卡、先買後付"
+          }
+        }
+      }
+    },
     "account.type.creditCard.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11329,6 +11352,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他電子錢包，如雲閃付"
+          }
+        }
+      }
+    },
+    "account.type.virtualAccount.subtitle.overseas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other e-wallets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他电子钱包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他電子錢包"
           }
         }
       }
@@ -35389,6 +35435,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "微信、支付寶、雲閃付等電子錢包"
+          }
+        }
+      }
+    },
+    "account.type_order.virtualAccount.note.overseas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-wallets and payment apps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电子钱包和支付应用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子錢包和行動支付"
           }
         }
       }

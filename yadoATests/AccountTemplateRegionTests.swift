@@ -58,6 +58,19 @@ struct AccountTemplateRegionTests {
         }
     }
 
+    @Test("账户类型说明按地区换：大陆以外不提花呗、白条、云闪付")
+    func typeSubtitlesFollowRegion() {
+        #expect(AccountType.creditCard.subtitleLocalizationKey(region: "CN") == "account.type.creditCard.subtitle")
+        #expect(AccountType.virtualAccount.subtitleLocalizationKey(region: "CN") == "account.type.virtualAccount.subtitle")
+        for region in ["US", nil] as [String?] {
+            #expect(AccountType.creditCard.subtitleLocalizationKey(region: region) == "account.type.creditCard.subtitle.overseas")
+            #expect(AccountType.virtualAccount.subtitleLocalizationKey(region: region) == "account.type.virtualAccount.subtitle.overseas")
+        }
+        for region in ["CN", "US", nil] as [String?] {
+            #expect(AccountType.investment.subtitleLocalizationKey(region: region) == "account.type.investment.subtitle")
+        }
+    }
+
     @Test("没有定制的地区只列跨国钱包，银行和信用卡只有「其他」")
     func otherRegionsUseInternationalLineup() {
         for region in ["DE", "FR", nil] as [String?] {

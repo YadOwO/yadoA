@@ -118,14 +118,20 @@ enum AccountType: String, CaseIterable, Identifiable, Hashable, Sendable {
     }
 
     /// 账户类型说明对应的稳定本地化键；无需说明时为 `nil`。
-    var subtitleLocalizationKey: String? {
+    ///
+    /// 大陆以外的地区（包括取不到地区时）信用卡和虚拟账户换一套说明，不提花呗、白条、云闪付，
+    /// 因为这些地区的模板列表里没有它们；判断规则和 `AccountTemplate.lineup(region:)` 一致，只有 `CN` 用大陆列表。
+    ///
+    /// - Parameter region: 两位大写地区代码，通常取 `AppRegion.code`。
+    /// - Returns: 本地化键。
+    func subtitleLocalizationKey(region: String?) -> String? {
         switch self {
         case .cash, .debitCard, .customAsset:
             nil
         case .creditCard:
-            "account.type.creditCard.subtitle"
+            region == "CN" ? "account.type.creditCard.subtitle" : "account.type.creditCard.subtitle.overseas"
         case .virtualAccount:
-            "account.type.virtualAccount.subtitle"
+            region == "CN" ? "account.type.virtualAccount.subtitle" : "account.type.virtualAccount.subtitle.overseas"
         case .investment:
             "account.type.investment.subtitle"
         case .liability:
@@ -135,14 +141,19 @@ enum AccountType: String, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
-    /// 当前语言环境下的账户类型说明。
+    /// 当前语言环境、当前地区下的账户类型说明。
     var subtitle: String? {
-        subtitle(locale: .current)
+        subtitle(locale: .current, region: AppRegion.code)
     }
 
-    /// 解析指定语言环境下的账户类型说明。
-    func subtitle(locale: Locale) -> String? {
-        subtitleLocalizationKey.map {
+    /// 解析指定语言环境和地区下的账户类型说明。
+    ///
+    /// - Parameters:
+    ///   - locale: 用于解析文案的语言环境。
+    ///   - region: 两位大写地区代码；大陆以外的地区不提花呗、白条、云闪付，见 `subtitleLocalizationKey(region:)`。
+    /// - Returns: 本地化说明；无需说明时为 `nil`。
+    func subtitle(locale: Locale, region: String?) -> String? {
+        subtitleLocalizationKey(region: region).map {
             AccountLocalization.string($0, locale: locale)
         }
     }
