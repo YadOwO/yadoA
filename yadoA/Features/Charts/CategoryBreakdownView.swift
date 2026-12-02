@@ -59,7 +59,15 @@ struct CategoryBreakdownView: View {
                     ),
                     items: chart.categoryRanking,
                     currencyCode: currencyCode
-                )
+                ) { item in
+                    // 点一个分类，看它在当前周期里的每一笔
+                    ChartsRoute.categoryEntries(
+                        entryType: entryType,
+                        categoryID: item.id,
+                        period: period,
+                        anchorDay: TransactionDay.encode(chart.anchorDate, calendar: calendar)
+                    )
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)

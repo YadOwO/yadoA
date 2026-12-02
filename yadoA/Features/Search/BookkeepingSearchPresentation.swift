@@ -144,6 +144,37 @@ struct BookkeepingSearchSummary: Equatable, Sendable {
 
     /// 匹配流水中的支出合计（正数）。
     let expenseTotal: Decimal
+
+    /// 列表上方的一行小结：共几笔，支出和收入各多少；为零的一项不写。搜索结果和分类明细共用。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案和金额使用的语言环境。
+    ///   - currencyCode: 金额使用的账本币种。
+    /// - Returns: 例如「共 3 笔 · 支出 ¥128.00」。
+    func formatted(locale: Locale, currencyCode: String) -> String {
+        var parts = [
+            String(
+                format: AccountLocalization.string("bookkeeping.search.summary.count", locale: locale),
+                locale: locale,
+                count
+            )
+        ]
+        if expenseTotal > 0 {
+            parts.append(String(
+                format: AccountLocalization.string("bookkeeping.search.summary.expense", locale: locale),
+                locale: locale,
+                expenseTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
+            ))
+        }
+        if incomeTotal > 0 {
+            parts.append(String(
+                format: AccountLocalization.string("bookkeeping.search.summary.income", locale: locale),
+                locale: locale,
+                incomeTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
+            ))
+        }
+        return parts.joined(separator: " · ")
+    }
 }
 
 /// 最近搜索词的保存规则：最新的排最前，忽略大小写去重，只留最近几条。
@@ -351,6 +382,8 @@ struct BookkeepingSearchPresentation {
     ///   - query: 用户当前输入的原始关键词。
     ///   - timeFilter: 已提交的业务日条件。
     ///   - entryFilter: 已选中的收支方向条件。
+    ///   - categoryID: 只要这个分类的流水（含收支方向前缀，例如 `expense.dining`，与图表分类排行的标识相同）；
+    ///     为 `nil` 时不限分类。分类明细页用它列出排行榜上某个分类的每一笔。
     ///   - calendar: 提供业务日时区的日历。
     ///   - locale: 提供分类、金额和日期本地化的语言环境。
     ///   - catalog: 解析分类名称与图标使用的分类目录，含自定义分类。
@@ -360,6 +393,7 @@ struct BookkeepingSearchPresentation {
         query: String,
         timeFilter: BookkeepingSearchTimeFilter = .all,
         entryFilter: BookkeepingSearchEntryFilter = .all,
+        categoryID: String? = nil,
         calendar sourceCalendar: Calendar = .current,
         locale: Locale = .current,
         catalog: BookkeepingCategoryCatalog = .presets
@@ -373,7 +407,7 @@ struct BookkeepingSearchPresentation {
         self.timeFilter = timeFilter
         self.entryFilter = entryFilter
 
-        guard !normalizedQuery.isEmpty || !timeFilter.isUnbounded || !entryFilter.isUnbounded else {
+        guard !normalizedQuery.isEmpty || !timeFilter.isUnbounded || !entryFilter.isUnbounded || categoryID != nil else {
             self.state = .initial
             self.dayGroups = []
             self.summary = nil
@@ -404,6 +438,7 @@ struct BookkeepingSearchPresentation {
                 let matchesDate = timeFilter.dateRange?.contains(transaction.transactionDay) ?? true
                 guard matchesDate,
                       let payload = try? transaction.validatedPayload(),
+                      categoryID == nil || payload.categoryID == categoryID,
                       let searchablePayload = Self.searchablePayload(
                           from: payload,
                           locale: locale,

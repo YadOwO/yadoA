@@ -88,12 +88,18 @@ enum ChartsRoute: Hashable {
     /// 分类统计页面，沿用图表当前的收支类型、周期与业务日锚点。
     case categoryBreakdown(entryType: BookkeepingEntryType, period: ChartPeriod, anchorDay: Int)
 
+    /// 分类明细：在图表页或分类统计页的排行榜里点一个分类进入，沿用当时的收支类型、周期与业务日锚点。
+    /// `categoryID` 含收支方向前缀，与排行榜的分类标识相同，例如 `expense.dining`。
+    case categoryEntries(entryType: BookkeepingEntryType, categoryID: String, period: ChartPeriod, anchorDay: Int)
+
     /// 路由对应的页面。
     @MainActor @ViewBuilder
     var destination: some View {
         switch self {
         case let .categoryBreakdown(entryType, period, anchorDay):
             CategoryBreakdownView(entryType: entryType, period: period, anchorDay: anchorDay)
+        case let .categoryEntries(entryType, categoryID, period, anchorDay):
+            CategoryEntriesView(entryType: entryType, categoryID: categoryID, period: period, anchorDay: anchorDay)
         }
     }
 }

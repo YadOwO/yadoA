@@ -13,7 +13,10 @@ struct CategoryRankingItem: Identifiable, Equatable {
 }
 
 /// 分类排行榜，直接写在纸面上、不带卡片底；调用方传入当前筛选下的分类汇总，组件负责排序和占比展示。
-struct CategoryRankingView: View {
+///
+/// 传了 `route` 时每一行都能点，用 `NavigationLink(value:)` 推入这个分类的明细（图表页、分类统计页）；
+/// 不传时只展示（引导页的演示），用不带路由的初始化方法。
+struct CategoryRankingView<Route: Hashable>: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -23,6 +26,27 @@ struct CategoryRankingView: View {
     let items: [CategoryRankingItem]
     /// 金额展示使用的货币代码，由调用方传入（图表取账本币种）。
     let currencyCode: String
+    /// 点某个分类时推入的路由；为 `nil` 时各行不能点。
+    let route: ((CategoryRankingItem) -> Route)?
+
+    /// 创建可点的排行榜。
+    ///
+    /// - Parameters:
+    ///   - title: 已本地化的排行榜标题。
+    ///   - items: 每个分类一项的汇总数据。
+    ///   - currencyCode: 金额展示使用的货币代码。
+    ///   - route: 点某个分类时推入的路由，所在导航栈要注册这种路由的目标页。
+    init(
+        title: String,
+        items: [CategoryRankingItem],
+        currencyCode: String,
+        route: @escaping (CategoryRankingItem) -> Route
+    ) {
+        self.title = title
+        self.items = items
+        self.currencyCode = currencyCode
+        self.route = route
+    }
 
     var body: some View {
         let rankedItems = items.filter { $0.amount > 0 }.sorted {
@@ -50,21 +74,38 @@ struct CategoryRankingView: View {
                     .frame(maxWidth: .infinity, minHeight: 64)
             } else {
                 ForEach(rankedItems) { item in
-                    rankingRow(item, total: total, maximum: maximum)
+                    if let route {
+                        NavigationLink(value: route(item)) {
+                            rankingRow(item, total: total, maximum: maximum, isLink: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text(AccountLocalization.formatted(
+                            "category.ranking.open.hint",
+                            value: item.title,
+                            locale: locale
+                        )))
+                    } else {
+                        rankingRow(item, total: total, maximum: maximum, isLink: false)
+                    }
                 }
             }
         }
         .padding(.horizontal, 2)
         .padding(.top, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // 先声明为容器：各行能点进明细，整块的标识不能盖掉每一行自己的标识
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("category-ranking")
     }
 
     /// 一行分类信息；大字号下将金额移至下一行，保证名称和金额可完整阅读。
+    ///
+    /// - Parameter isLink: 能点进明细时行尾加一个箭头，整行都是点击区域。
     private func rankingRow(
         _ item: CategoryRankingItem,
         total: Decimal,
-        maximum: Decimal
+        maximum: Decimal,
+        isLink: Bool
     ) -> some View {
         let percentage = ratio(item.amount, to: total)
             .formatted(.percent.precision(.fractionLength(1)).locale(locale))
@@ -102,7 +143,14 @@ struct CategoryRankingView: View {
 
                 LedgerRankingBar(value: ratio(item.amount, to: maximum), seed: item.id.handDrawnSeed)
             }
+
+            if isLink {
+                // 和左边图标等高，箭头落在图标的垂直中线上
+                LedgerChevron()
+                    .frame(height: 36)
+            }
         }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(item.title))
         .accessibilityValue(Text("\(amount), \(percentage)"))
@@ -125,6 +173,21 @@ struct CategoryRankingView: View {
     private func ratio(_ amount: Decimal, to total: Decimal) -> Double {
         guard total > 0 else { return 0 }
         return min(max(NSDecimalNumber(decimal: amount / total).doubleValue, 0), 1)
+    }
+}
+
+extension CategoryRankingView where Route == Never {
+    /// 创建只展示、不能点的排行榜，例如引导页里的演示。
+    ///
+    /// - Parameters:
+    ///   - title: 已本地化的排行榜标题。
+    ///   - items: 每个分类一项的汇总数据。
+    ///   - currencyCode: 金额展示使用的货币代码。
+    init(title: String, items: [CategoryRankingItem], currencyCode: String) {
+        self.title = title
+        self.items = items
+        self.currencyCode = currencyCode
+        self.route = nil
     }
 }
 

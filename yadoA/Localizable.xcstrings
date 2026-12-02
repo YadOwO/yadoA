@@ -4342,6 +4342,30 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "分類統計" } }
       }
     },
+    "chart.category.entries.share" : {
+      "comment" : "分类明细顶部小结里的占比，%@ 是带百分号的比例，例如 35.6%。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of total"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "占 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "佔 %@"
+          }
+        }
+      }
+    },
     "chart.category.share": {
       "extractionState": "manual",
       "localizations": {
@@ -4400,6 +4424,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "收入排行榜"
+          }
+        }
+      }
+    },
+    "category.ranking.open.hint" : {
+      "comment" : "图表排行榜里一行分类的辅助功能提示，%@ 是分类名称；点了进入这个分类的明细。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows entries in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看%@的每一笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看%@的每一筆"
           }
         }
       }
