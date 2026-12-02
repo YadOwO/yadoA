@@ -222,20 +222,19 @@ enum AccountType: String, CaseIterable, Identifiable, Hashable, Sendable {
         !showsInstitution
     }
 
-    /// 当前账户类型支持的静态模板。
+    /// 当前账户类型登记过的全部静态模板，包括所有地区的机构，大陆的排在最前面。
+    ///
+    /// 保存校验、按编号找名称和图标都用它，不看当前地区；新建账户页上列哪些，用 `templates(region:)`。
     var templates: [AccountTemplate] {
-        switch self {
-        case .debitCard:
-            AccountTemplate.banks(for: self)
-        case .creditCard:
-            AccountTemplate.creditInstitutions
-        case .virtualAccount:
-            AccountTemplate.virtualAccounts
-        case .investment:
-            AccountTemplate.investments
-        case .cash, .liability, .receivable, .customAsset:
-            []
-        }
+        AccountTemplate.all.filter { $0.accountType == self }
+    }
+
+    /// 某个地区新建账户时可选的模板。
+    ///
+    /// - Parameter region: 两位大写地区代码，通常取 `AppRegion.code`。
+    /// - Returns: 按显示顺序排列的模板；没有模板的类型为空。
+    func templates(region: String?) -> [AccountTemplate] {
+        AccountTemplate.templates(for: self, region: region)
     }
 
     /// 创建该类型账户前是否必须选择模板。
@@ -247,7 +246,7 @@ enum AccountType: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     /// 创建页面上点了类型后不列模板、直接进表单时自动带上的模板；需要用户选模板的类型为 `nil`。
     ///
-    /// 虚拟账户里的微信、支付宝已经排到类型列表最前面，点「虚拟账户」就直接新建一个自己起名的账户，记为「其他虚拟账户」模板。
+    /// 虚拟账户里的常用钱包（大陆是微信、支付宝）已经排到类型列表最前面，点「虚拟账户」就直接新建一个自己起名的账户，记为「其他虚拟账户」模板。
     var directCreationTemplate: AccountTemplate? {
         guard self == .virtualAccount else { return nil }
         return templates.first { $0.id == "virtualAccount.other" }
@@ -296,7 +295,7 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
         AccountLocalization.string(nameLocalizationKey, locale: locale)
     }
 
-    /// 返回指定银行卡类型的机构模板。
+    /// 返回指定银行卡类型的中国大陆银行模板，末尾是「其他银行」；其他地区的银行见 `AccountTemplateCatalog.swift`。
     static func banks(for accountType: AccountType) -> [AccountTemplate] {
         let banks: [(code: String, brandImageName: String?)] = [
             ("icbc", "BrandICBC"),
@@ -323,28 +322,21 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// 信用账户可选机构模板。
+    /// 中国大陆的信用账户机构模板：花呗、白条、苏宁，再加大陆银行。
     static let creditInstitutions: [AccountTemplate] = [
         AccountTemplate(id: "creditCard.huabei", accountType: .creditCard, nameLocalizationKey: "account.template.credit.huabei", symbolName: "a.circle.fill", brandImageName: "BrandHuabei"),
         AccountTemplate(id: "creditCard.baitiao", accountType: .creditCard, nameLocalizationKey: "account.template.credit.baitiao", symbolName: "b.circle.fill", brandImageName: "BrandJDBaitiao"),
         AccountTemplate(id: "creditCard.suning", accountType: .creditCard, nameLocalizationKey: "account.template.credit.suning", symbolName: "s.circle.fill", brandImageName: "BrandSuningFinance")
     ] + banks(for: .creditCard)
 
-    /// 虚拟账户可选模板。
+    /// 中国大陆的虚拟账户模板：支付宝、微信，以及各地区共用的「其他虚拟账户」。
     static let virtualAccounts: [AccountTemplate] = [
         AccountTemplate(id: "virtualAccount.alipay", accountType: .virtualAccount, nameLocalizationKey: "account.template.virtual.alipay", symbolName: "a.circle.fill", brandImageName: "BrandAlipay"),
         AccountTemplate(id: "virtualAccount.wechat", accountType: .virtualAccount, nameLocalizationKey: "account.template.virtual.wechat", symbolName: "message.fill", brandImageName: "BrandWeChat"),
         AccountTemplate(id: "virtualAccount.other", accountType: .virtualAccount, nameLocalizationKey: "account.template.virtual.other", symbolName: "wallet.bifold.fill")
     ]
 
-    /// 创建账户时排在类型列表最前面的常用账户：微信、支付宝，点了直接进表单，不用先选「虚拟账户」。
-    ///
-    /// 虚拟账户的模板列表仍保留它们，保存校验、语音建账户和账户图标都靠这些模板；只是创建页面上不再在虚拟账户里列出来。
-    static let featured: [AccountTemplate] = ["virtualAccount.wechat", "virtualAccount.alipay"].compactMap { id in
-        virtualAccounts.first { $0.id == id }
-    }
-
-    /// 投资账户可选模板。
+    /// 投资账户可选模板，各地区相同。
     static let investments: [AccountTemplate] = [
         AccountTemplate(id: "investment.stock", accountType: .investment, nameLocalizationKey: "account.template.investment.stock", symbolName: "chart.xyaxis.line"),
         AccountTemplate(id: "investment.fund", accountType: .investment, nameLocalizationKey: "account.template.investment.fund", symbolName: "chart.pie.fill"),

@@ -43,38 +43,86 @@ enum OnboardingSyncChoice: String, Codable {
 }
 
 /// 引导里可以直接建的账户：都是不用再选机构、名字也不用改的常见账户；银行卡等之后在账户页添加。
-enum OnboardingAccountOption: String, Codable, CaseIterable, Identifiable {
+///
+/// 现金各地区都有，其余按手机地区列当地常用的钱包或先买后付（大陆是微信、支付宝、花呗），见 `options(region:)`。
+/// 原始值存进引导进度：现金是 `cash`，其余是模板编号的最后一段（如 `wechat`、`paypal`），和旧版本存的值一致。
+struct OnboardingAccountOption: RawRepresentable, Codable, Hashable, Identifiable, Sendable {
+    /// 存进引导进度和余额字典的稳定标识。
+    let rawValue: String
+
+    /// 对应的静态模板；现金没有模板。
+    let template: AccountTemplate?
+
+    /// 由存下来的标识还原选项；不认识的标识返回 `nil`。
+    ///
+    /// - Parameter rawValue: `cash`，或钱包、先买后付模板编号的最后一段。
+    init?(rawValue: String) {
+        if rawValue == Self.cashRawValue {
+            self.rawValue = rawValue
+            template = nil
+            return
+        }
+        let candidates = [AccountType.virtualAccount, .creditCard].compactMap {
+            AccountTemplate.template(id: "\($0.rawValue).\(rawValue)")
+        }
+        guard let template = candidates.first else { return nil }
+        self.rawValue = rawValue
+        self.template = template
+    }
+
+    /// 由模板编号得到选项。
+    ///
+    /// - Parameter templateID: 钱包或先买后付的模板编号，例如 `virtualAccount.paypal`。
+    init?(templateID: String) {
+        guard let code = templateID.split(separator: ".").last else { return nil }
+        self.init(rawValue: String(code))
+    }
+
+    /// 从引导进度里读出：存的是单个字符串，和旧版本的枚举原始值写法相同。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let rawValue = try container.decode(String.self)
+        guard let option = Self(rawValue: rawValue) else {
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "未知的引导账户选项：\(rawValue)"
+            )
+        }
+        self = option
+    }
+
+    /// 写进引导进度：只存原始值字符串。
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+
+    /// 现金的标识。
+    private static let cashRawValue = "cash"
+
     /// 现金。
-    case cash
+    static let cash = OnboardingAccountOption(rawValue: cashRawValue)!
     /// 微信钱包。
-    case wechat
+    static let wechat = OnboardingAccountOption(rawValue: "wechat")!
     /// 支付宝。
-    case alipay
+    static let alipay = OnboardingAccountOption(rawValue: "alipay")!
     /// 花呗，记为信用账户，填的是欠款。
-    case huabei
+    static let huabei = OnboardingAccountOption(rawValue: "huabei")!
+
+    /// 某个地区引导里列出的账户：现金在最前，后面是当地常用的钱包或先买后付。
+    ///
+    /// - Parameter region: 两位大写地区代码，通常取 `AppRegion.code`。
+    /// - Returns: 按显示顺序排列的选项。
+    static func options(region: String?) -> [OnboardingAccountOption] {
+        [.cash] + AccountTemplate.lineup(region: region).onboardingTemplateIDs.compactMap(Self.init(templateID:))
+    }
 
     /// 稳定标识。
     var id: String { rawValue }
 
     /// 对应的账户类型。
     var accountType: AccountType {
-        switch self {
-        case .cash: .cash
-        case .wechat, .alipay: .virtualAccount
-        case .huabei: .creditCard
-        }
-    }
-
-    /// 对应的静态模板；现金没有模板。
-    var template: AccountTemplate? {
-        let id: String? = switch self {
-        case .cash: nil
-        case .wechat: "virtualAccount.wechat"
-        case .alipay: "virtualAccount.alipay"
-        case .huabei: "creditCard.huabei"
-        }
-        guard let id else { return nil }
-        return accountType.templates.first { $0.id == id }
+        template?.accountType ?? .cash
     }
 
     /// 选项上显示的名称，与建好后账户页上的名称一致。

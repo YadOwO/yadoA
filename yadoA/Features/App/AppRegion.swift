@@ -5,7 +5,7 @@ import Foundation
 ///
 /// 连 dev 环境的开发包可以在「我的 › 开发 › 地区」换成别的国家或地区，用来看海外用户看到的样子；
 /// 只换地区，界面语言不变。DebugProd、正式包（Release）、UI 测试和单元测试里始终是手机的真实地区。
-/// 以后做按地区区分的账户模板，也从这里取地区，开发页切地区才能一起看到效果。
+/// 按地区区分的账户模板也从这里取地区（`code`），开发页切地区才能一起看到效果。
 nonisolated enum AppRegion {
     /// 开发页选的模拟地区（两位大写国家或地区代码，如 `US`）所用的 `UserDefaults` 键；跟随手机时不存。
     static let overrideStorageKey = "developer.region.override"
@@ -16,6 +16,14 @@ nonisolated enum AppRegion {
     /// 按地区取默认值时用的语言环境：手机的语言环境；开发包选了模拟地区时，把地区换成模拟地区。
     static var locale: Locale {
         applying(to: .current)
+    }
+
+    /// 当前生效的两位大写地区代码（如 `CN`、`US`）：手机地区，开发包选了模拟地区时为模拟地区。
+    ///
+    /// 新建账户和首次引导列哪些银行、钱包（`AccountTemplate.lineup(region:)`）按它决定；
+    /// 不能用视图环境里的语言环境取地区，App 内选了界面语言时那里不带地区。取不到两位代码时为 `nil`。
+    static var code: String? {
+        normalizedCode(locale.region?.identifier)
     }
 
     /// 当前生效的模拟地区代码：只有连 dev 环境的开发包（Debug）会读本机存的值，其他包和测试进程里始终为 `nil`。

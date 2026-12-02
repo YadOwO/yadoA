@@ -148,7 +148,10 @@ extension VoiceToolExecutor {
         }
         var template: AccountTemplate?
         if type.requiresTemplateSelection {
-            guard let matched = type.templates.first(where: { $0.id == input.templateId }) else {
+            // 查所有地区的模板，不限当前地区：服务端给的机构代码按大陆列表，换了地区也要认得
+            guard let matched = input.templateId.flatMap(AccountTemplate.template(id:)),
+                  matched.accountType == type
+            else {
                 return (.failure(.invalidInput), nil)
             }
             template = matched

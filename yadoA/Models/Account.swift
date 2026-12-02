@@ -145,7 +145,7 @@ final class Account {
         if draft.accountType.requiresTemplateSelection {
             guard let template = draft.template,
                   template.accountType == draft.accountType,
-                  draft.accountType.templates.contains(where: { $0.id == template.id })
+                  AccountTemplate.template(id: template.id) != nil
             else { throw AccountValidationError.invalidTemplate }
         } else if draft.template != nil {
             throw AccountValidationError.invalidTemplate

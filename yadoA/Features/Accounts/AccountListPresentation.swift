@@ -284,9 +284,11 @@ enum AccountListPresentation {
     }
 
     /// 仅接受与持久账户类型一致的当前静态模板，避免过期或损坏 ID 误配品牌。
+    ///
+    /// 查的是所有地区的模板，不看当前地区：换了地区以后，老账户照样显示原来的机构名称和图标。
     static func template(id: String?, accountType: AccountType?) -> AccountTemplate? {
-        guard let id, let accountType else { return nil }
-        return accountType.templates.first { $0.id == id }
+        guard let id, let accountType, let template = AccountTemplate.template(id: id) else { return nil }
+        return template.accountType == accountType ? template : nil
     }
 }
 
