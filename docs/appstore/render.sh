@@ -1,6 +1,6 @@
 #!/bin/zsh
 # 用本机 Chrome 无头模式把 screenshots.html 导出成 App Store 截图（6.9 英寸，1320 × 2868）。
-# 用法：docs/appstore/render.sh [zh|en ...]，不带参数时中英文都导出。
+# 用法：docs/appstore/render.sh [zh|en|en-GB|zh-Hant ...]，不带参数时导出简体中文和美式英文。
 # 输出：out/<语言>/01.png … 07.png，以及并排预览 out/preview-<语言>.png。
 set -euo pipefail
 

@@ -68,6 +68,12 @@ final class AuthStore {
         self.client = client
         isAuthenticated = client.isAuthenticated
         profile = Self.readProfile(from: client)
+        #if DEBUG
+        // 截内购审核图时点数页要显示已登录的样子；只改界面状态，没有凭证，真实请求照样会失败
+        if AppStoreScreenshotFixture.signsInDemoAccount {
+            isAuthenticated = true
+        }
+        #endif
     }
 
     /// 发起登录，弹出 Logto 托管的登录 / 注册页。

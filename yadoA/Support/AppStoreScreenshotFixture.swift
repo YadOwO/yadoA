@@ -4,11 +4,13 @@ import UIKit
 
 /// App Store 宣传图用的演示场景：在隔离内存账本里写入一套演示数据，语音和 AI 对话改由本地脚本回复，不联网、不碰真实账本。
 ///
-/// 启动参数为 `--ui-testing-in-memory --appstore-scene <场景>`，场景见 `Scene`；语言跟随 `-AppleLanguages`，
-/// 中文写入中文的账户名和备注，其他语言写英文。出图流程见 `docs/appstore/capture.sh`。只在 Debug 构建里存在。
+/// 启动参数为 `--ui-testing-in-memory --appstore-scene <场景>`，场景见 `Scene`；语言和地区跟随 `-AppleLanguages`、
+/// `-AppleLocale`，分成三套演示数据（`Variant`）。出图流程见 `docs/appstore/capture.sh`。只在 Debug 构建里存在。
 ///
-/// 演示数据的金额是配好的：本月支出合计 4,286.50（餐饮 1,526.00、购物 982.30、交通 612.00、居住 560.00、
-/// 娱乐 318.20，其余 288.00），净资产 92,420.35；宣传图上引用的数字与这里保持一致。
+/// 演示数据的金额是配好的：简体中文账本是人民币，本月支出合计 4,286.50（餐饮 1,526.00、购物 982.30、交通 612.00、
+/// 居住 560.00、娱乐 318.20，其余 288.00），净资产 92,420.35。英文账本是美元（地区是英国时为英镑），
+/// 每个金额都是人民币的一半，本月支出 2,143.25、餐饮 763.00。繁体中文账本是新台币，每个金额是人民币的 4 倍、取整到元。
+/// 英文和繁体都换成不带品牌的通用账户。宣传图上引用的数字与这里保持一致。
 enum AppStoreScreenshotFixture {
     /// 要截的画面。
     enum Scene: String {
@@ -22,6 +24,8 @@ enum AppStoreScreenshotFixture {
         case accounts
         /// AI 对话页：发一张超市小票记一笔，再问这个月吃饭花了多少。
         case chat
+        /// AI 点数页：已登录、有余额，充值区列出新人包和三档点数包。给 App Store Connect 的内购审核截图用，不进宣传图。
+        case points
     }
 
     /// 当前启动参数指定的场景；没有指定或不是隔离内存启动时为 nil。
@@ -46,20 +50,175 @@ enum AppStoreScreenshotFixture {
         case .home, .voice, .chat: .home
         case .charts: .charts
         case .accounts: .accounts
+        case .points: .profile
         case nil: nil
         }
     }
 
-    /// 演示数据用中文还是英文。
-    private static var isChinese: Bool {
-        Locale.preferredLanguages.first?.hasPrefix("zh") ?? true
+    /// 启动时「我的」Tab 已经打开的页面；只有点数场景直接停在 AI 点数页。
+    static var initialProfilePath: [ProfileRoute] {
+        scene == .points ? [.aiPoints] : []
+    }
+
+    /// 是否假装已经登录：点数页只有登录后才显示余额和充值区。只改界面上的登录状态，不持有任何凭证，所有真实请求照样会失败。
+    static var signsInDemoAccount: Bool { scene == .points }
+
+    /// 演示用的账号 ID，点数和充值状态据此认为有人登录。
+    private static let demoUserID = "appstore-demo"
+
+    /// 演示账本里的「现在」。
+    ///
+    /// 本月的演示流水最早排到 21 天前，本月已经过了 21 天时就是真的现在；月初出图时整套数据往前挪一个月，
+    /// 「现在」换成上个月最后一天的同一时刻，首页和图表没有本月数据时会自动停在上个月，一个月的流水不会挤在同一天。
+    private static var demoNow: Date {
+        let now = Date()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        guard calendar.component(.day, from: now) <= 21,
+              let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now)),
+              let lastDay = calendar.date(byAdding: .day, value: -1, to: monthStart)
+        else { return now }
+        return lastDay.addingTimeInterval(now.timeIntervalSince(calendar.startOfDay(for: now)))
+    }
+
+    /// 三套演示数据。
+    private enum Variant {
+        /// 简体中文：国内银行和钱包，人民币。
+        case mainland
+        /// 繁体中文：台湾用语的通用账户，新台币；香港和台湾的商店页共用这一套。
+        case taiwan
+        /// 英文：通用账户，美元；地区是英国时为英镑。
+        case english
+    }
+
+    /// 按系统首选语言选演示数据。
+    private static var variant: Variant {
+        let language = Locale.preferredLanguages.first ?? "zh-Hans"
+        if language.hasPrefix("zh-Hant") { return .taiwan }
+        return language.hasPrefix("zh") ? .mainland : .english
+    }
+
+    /// 演示数据是不是简体中文；只有简体中文用国内的银行、钱包和人民币。
+    private static var isChinese: Bool { variant == .mainland }
+
+    /// 演示账本的币种。账本币种跟着最早的账户走，所以写进账户的币种就是截图上显示的币种。
+    private static var currencyCode: String {
+        switch variant {
+        case .mainland: BookkeepingCurrency.fallbackCode
+        case .taiwan: "TWD"
+        case .english: Locale.current.region?.identifier == "GB" ? "GBP" : "USD"
+        }
+    }
+
+    /// 按演示数据选文字：简体中文、繁体中文（台湾用语）或英文。
+    ///
+    /// - Parameters:
+    ///   - zh: 简体中文。
+    ///   - en: 英文。
+    /// - Returns: 当前演示数据用的文字；繁体从 `taiwanText` 查，查不到原样返回简体。
+    private static func text(_ zh: String, _ en: String) -> String {
+        switch variant {
+        case .mainland: zh
+        case .taiwan: taiwanText[zh] ?? zh
+        case .english: en
+        }
+    }
+
+    /// 简体演示文字对应的繁体台湾说法。
+    private static let taiwanText: [String: String] = [
+        "午饭": "午餐", "晚饭": "晚餐", "咖啡": "咖啡", "火锅": "火鍋", "早餐": "早餐", "聚餐": "聚餐",
+        "外卖": "外送", "烧烤": "燒烤", "奶茶": "珍奶", "超市": "超市", "衣服": "衣服", "书": "書",
+        "耳机": "耳機", "地铁": "捷運", "打车": "計程車", "加油": "加油", "高铁": "高鐵", "物业费": "管理費",
+        "水电": "水電費", "电影": "電影", "会员": "會員", "KTV": "KTV", "游戏": "遊戲", "水果": "水果",
+        "日用品": "日用品", "话费": "電話費", "工资": "薪水", "基金收益": "基金配息", "日料": "日本料理",
+        "鞋": "鞋子", "网购": "網購", "演出": "演唱會",
+        "这个月吃饭花了多少": "這個月吃飯花了多少"
+    ]
+
+    /// 把配好的人民币金额换成当前演示数据的金额：简体原样；英文取一半（午饭 32 → 16 美元这样的量级），保留两位小数；
+    /// 繁体乘 4（午餐 32 → 新台币 128），取整到元。
+    ///
+    /// - Parameter amount: 人民币账本里的金额。
+    /// - Returns: 当前演示数据要写入的金额。
+    private static func money(_ amount: Decimal) -> Decimal {
+        var value: Decimal
+        let scale: Int
+        switch variant {
+        case .mainland: return amount
+        case .english: value = amount / 2; scale = 2
+        case .taiwan: value = amount * 4; scale = 0
+        }
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &value, scale, .plain)
+        return rounded
+    }
+
+    /// 金额按当前地区的货币格式写出，脚本回复里用，和 App 界面上显示的金额一个样子。
+    private static func moneyText(_ amount: Decimal) -> String {
+        amount.formatted(.currency(code: currencyCode).locale(Locale.current))
+    }
+
+    /// 小票上的金额显示几位小数：新台币 0 位，其他 2 位。
+    private static var fractionLength: Int { variant == .taiwan ? 0 : 2 }
+
+    /// `money(_:)` 的字符串版本，脚本回复里的金额用它。
+    private static func money(_ amount: String) -> String {
+        "\(money(Decimal(string: amount)!))"
     }
 
     // MARK: - 演示账户
 
-    /// 演示账户。
+    /// 演示账户。键名按简体中文账本起；英文和繁体账本里同一个键对应 `demoAccount(_:)` 里的通用账户。
     private enum Key: CaseIterable {
         case cmb, ccb, wechat, alipay, fund, huabei, baitiao
+    }
+
+    /// 一个演示账户写进账本时的样子。
+    private struct DemoAccount {
+        let type: AccountType
+        /// 账户模板 ID，决定图标；英文账本只用不带品牌标志的模板。
+        let templateID: String?
+        let name: String
+        let lastFour: String?
+    }
+
+    /// 演示账户在当前语言下的类型、模板和名称：简体中文用国内常见的银行和钱包；英文、繁体不带任何品牌，宣传图上不出现别家的标志。
+    ///
+    /// 通用账户的银行卡和信用卡不挂模板：这两类账户在列表里显示模板名，挂「其他」会显示成 Other Bank，不挂才显示 Checking 这类名字。
+    private static func demoAccount(_ key: Key) -> DemoAccount {
+        let isBritish = currencyCode == "GBP"
+        switch variant {
+        case .mainland:
+            return switch key {
+            case .cmb: DemoAccount(type: .debitCard, templateID: "debitCard.cmb", name: "招商银行", lastFour: "8821")
+            case .ccb: DemoAccount(type: .debitCard, templateID: "debitCard.ccb", name: "建设银行", lastFour: "0417")
+            case .wechat: DemoAccount(type: .virtualAccount, templateID: "virtualAccount.wechat", name: "微信", lastFour: nil)
+            case .alipay: DemoAccount(type: .virtualAccount, templateID: "virtualAccount.alipay", name: "支付宝", lastFour: nil)
+            case .fund: DemoAccount(type: .investment, templateID: "investment.fund", name: "基金", lastFour: nil)
+            case .huabei: DemoAccount(type: .creditCard, templateID: "creditCard.huabei", name: "花呗", lastFour: nil)
+            case .baitiao: DemoAccount(type: .creditCard, templateID: "creditCard.baitiao", name: "京东白条", lastFour: nil)
+            }
+        case .taiwan:
+            return switch key {
+            case .cmb: DemoAccount(type: .debitCard, templateID: nil, name: "薪轉帳戶", lastFour: "8821")
+            case .ccb: DemoAccount(type: .debitCard, templateID: nil, name: "儲蓄帳戶", lastFour: "0417")
+            case .wechat: DemoAccount(type: .cash, templateID: nil, name: "現金", lastFour: nil)
+            case .alipay: DemoAccount(type: .virtualAccount, templateID: nil, name: "電子支付", lastFour: nil)
+            case .fund: DemoAccount(type: .investment, templateID: "investment.stock", name: "證券", lastFour: nil)
+            case .huabei: DemoAccount(type: .creditCard, templateID: nil, name: "信用卡", lastFour: "3305")
+            case .baitiao: DemoAccount(type: .creditCard, templateID: nil, name: "聯名卡", lastFour: nil)
+            }
+        case .english:
+            return switch key {
+            case .cmb: DemoAccount(type: .debitCard, templateID: nil, name: isBritish ? "Current Account" : "Checking", lastFour: "8821")
+            case .ccb: DemoAccount(type: .debitCard, templateID: nil, name: "Savings", lastFour: "0417")
+            case .wechat: DemoAccount(type: .cash, templateID: nil, name: "Cash", lastFour: nil)
+            case .alipay: DemoAccount(type: .virtualAccount, templateID: nil, name: "Digital Wallet", lastFour: nil)
+            case .fund: DemoAccount(type: .investment, templateID: "investment.stock", name: isBritish ? "Investments" : "Brokerage", lastFour: nil)
+            case .huabei: DemoAccount(type: .creditCard, templateID: nil, name: "Credit Card", lastFour: "3305")
+            case .baitiao: DemoAccount(type: .creditCard, templateID: nil, name: "Store Card", lastFour: nil)
+            }
+        }
     }
 
     /// 固定的账户 ID，脚本回复里要引用。
@@ -87,33 +246,34 @@ enum AppStoreScreenshotFixture {
     /// - Throws: 流水无法通过模型校验或容器保存失败时抛出错误。
     static func seed(in container: ModelContainer) throws {
         let isBeforeVoice = scene == .voice
-        let now = Date()
+        let now = demoNow
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let createdAt = calendar.date(byAdding: .day, value: -120, to: now) ?? now
         let context = ModelContext(container)
         context.autosaveEnabled = false
 
-        // 说完那句话之后的余额；说之前微信多 14（付了午饭 32、退回咖啡 18），支付宝多 28（打车）
-        let accounts: [(Key, AccountType, String, String, String, String?, Decimal)] = [
-            (.cmb, .debitCard, "debitCard.cmb", "招商银行", "China Merchants Bank", "8821", Decimal(string: "48230.35")!),
-            (.ccb, .debitCard, "debitCard.ccb", "建设银行", "CCB", "0417", 21_600),
-            (.wechat, .virtualAccount, "virtualAccount.wechat", "微信", "WeChat", nil, isBeforeVoice ? 2_394 : 2_380),
-            (.alipay, .virtualAccount, "virtualAccount.alipay", "支付宝", "Alipay", nil, isBeforeVoice ? 5_418 : 5_390),
-            (.fund, .investment, "investment.fund", "基金", "Funds", nil, 25_000),
-            (.huabei, .creditCard, "creditCard.huabei", "花呗", "Huabei", nil, 6_220),
-            (.baitiao, .creditCard, "creditCard.baitiao", "京东白条", "JD Baitiao", nil, 3_960)
+        // 说完那句话之后的余额（人民币金额，其他币种按 `money(_:)` 换算）；说之前微信多 14（付了午饭 32、退回咖啡 18），支付宝多 28（打车）
+        let balances: [(Key, Decimal)] = [
+            (.cmb, Decimal(string: "48230.35")!),
+            (.ccb, 21_600),
+            (.wechat, isBeforeVoice ? 2_394 : 2_380),
+            (.alipay, isBeforeVoice ? 5_418 : 5_390),
+            (.fund, 25_000),
+            (.huabei, 6_220),
+            (.baitiao, 3_960)
         ]
-        for (key, type, templateID, zh, en, lastFour, balance) in accounts {
+        for (key, balance) in balances {
+            let account = demoAccount(key)
             context.insert(Account(
                 id: accountID(key),
-                typeRawValue: type.rawValue,
-                templateID: templateID,
-                name: isChinese ? zh : en,
+                typeRawValue: account.type.rawValue,
+                templateID: account.templateID,
+                name: account.name,
                 note: nil,
-                lastFourDigits: lastFour,
-                balance: balance,
-                currencyCode: BookkeepingCurrency.fallbackCode,
+                lastFourDigits: account.lastFour,
+                balance: money(balance),
+                currencyCode: currencyCode,
                 createdAt: createdAt,
                 updatedAt: now
             ))
@@ -143,16 +303,16 @@ enum AppStoreScreenshotFixture {
                 calendar.startOfDay(for: date).addingTimeInterval(8 * 3600 + Double(index) * 60),
                 now.addingTimeInterval(-3600 - Double(index))
             )
-            let note = isChinese ? row.zh : row.en
-            let amount = Decimal(string: row.amount)!
+            let note = text(row.zh, row.en)
+            let amount = money(Decimal(string: row.amount)!)
             let transaction = row.isIncome
                 ? try AccountTransaction.validatingIncome(
                     id: id, accountID: accountID(row.account), categoryKey: row.category,
-                    amount: amount, currencyCode: BookkeepingCurrency.fallbackCode, transactionDay: day, note: note, savedAt: saved
+                    amount: amount, currencyCode: currencyCode, transactionDay: day, note: note, savedAt: saved
                 )
                 : try AccountTransaction.validatingExpense(
                     id: id, accountID: accountID(row.account), categoryKey: row.category,
-                    amount: amount, currencyCode: BookkeepingCurrency.fallbackCode, transactionDay: day, note: note, savedAt: saved
+                    amount: amount, currencyCode: currencyCode, transactionDay: day, note: note, savedAt: saved
                 )
             context.insert(transaction)
         }
@@ -260,7 +420,7 @@ enum AppStoreScreenshotFixture {
         Row(17, transport, "地铁", "Subway", "4", .alipay),
         Row(20, transport, "打车", "Taxi", "36", .alipay),
         // 居住 560.00
-        Row(6, housing, "物业费", "Property fee", "380", .ccb),
+        Row(6, housing, "物业费", "HOA fee", "380", .ccb),
         Row(14, housing, "水电", "Utilities", "180", .ccb),
         // 娱乐 318.20
         Row(2, fun, "电影", "Movie", "76", .wechat),
@@ -274,7 +434,7 @@ enum AppStoreScreenshotFixture {
         Row(10, phone, "话费", "Phone bill", "120", .alipay),
         // 收入
         Row(7, salary, "工资", "Salary", "12500", .cmb, income: true),
-        Row(12, returns, "基金收益", "Fund returns", "186.20", .fund, income: true)
+        Row(12, returns, "基金收益", "Dividends", "186.20", .fund, income: true)
     ]
 
     /// 上个月，餐饮 1,736.00。
@@ -298,7 +458,7 @@ enum AppStoreScreenshotFixture {
         Row(9, transport, "打车", "Taxi", "48", .alipay),
         Row(16, transport, "地铁", "Subway", "12", .alipay),
         Row(22, transport, "高铁", "Train", "220", .alipay),
-        Row(6, housing, "物业费", "Property fee", "380", .ccb),
+        Row(6, housing, "物业费", "HOA fee", "380", .ccb),
         Row(14, housing, "水电", "Utilities", "180", .ccb),
         Row(12, fun, "电影", "Movie", "90", .wechat),
         Row(24, fun, "演出", "Concert", "170", .wechat),
@@ -306,7 +466,7 @@ enum AppStoreScreenshotFixture {
         Row(18, daily, "水果", "Fruit", "82", .alipay),
         Row(10, phone, "话费", "Phone bill", "120", .alipay),
         Row(15, salary, "工资", "Salary", "12500", .cmb, income: true),
-        Row(15, returns, "基金收益", "Fund returns", "152.60", .fund, income: true)
+        Row(15, returns, "基金收益", "Dividends", "152.60", .fund, income: true)
     ]
 
     /// 两个月前，餐饮 1,610.00。
@@ -326,7 +486,7 @@ enum AppStoreScreenshotFixture {
         Row(4, transport, "加油", "Gas", "310", .cmb),
         Row(11, transport, "打车", "Taxi", "52", .alipay),
         Row(20, transport, "高铁", "Train", "178", .alipay),
-        Row(6, housing, "物业费", "Property fee", "380", .ccb),
+        Row(6, housing, "物业费", "HOA fee", "380", .ccb),
         Row(14, housing, "水电", "Utilities", "180", .ccb),
         Row(16, fun, "电影", "Movie", "80", .wechat),
         Row(26, fun, "游戏", "Game", "110", .alipay),
@@ -342,35 +502,44 @@ enum AppStoreScreenshotFixture {
     ///
     /// - Returns: 当前场景的脚本接口；没有脚本的场景收到请求时按服务不可用处理。
     static func makeAPI() -> VoiceSessionTurnSending {
-        let today = dateString(Date())
-        let text = isChinese
+        let today = dateString(demoNow)
         var responses: [VoiceSessionTurnResponse] = []
         switch scene {
         case .voice:
             responses = [.toolCalls([
-                createCall("c1", "32", .wechat, dining, text ? "午饭" : "Lunch", today),
-                createCall("c2", "28", .alipay, transport, text ? "打车" : "Taxi", today),
+                createCall("c1", money("32"), .wechat, dining, text("午饭", "Lunch"), today),
+                createCall("c2", money("28"), .alipay, transport, text("打车", "Taxi"), today),
                 .deleteTransaction(id: "c3", input: VoiceDeleteTransactionInput(id: coffeeID.uuidString))
             ], canFinishLocally: true)]
         case .chat:
             let monthStart = dateString(
                 Calendar(identifier: .gregorian).date(
-                    from: Calendar(identifier: .gregorian).dateComponents([.year, .month], from: Date())
-                ) ?? Date()
+                    from: Calendar(identifier: .gregorian).dateComponents([.year, .month], from: demoNow)
+                ) ?? demoNow
             )
             responses = [
-                .toolCalls([createCall("c1", "81.40", .wechat, shopping, text ? "超市" : "Groceries", today)], canFinishLocally: true),
+                .toolCalls([createCall("c1", money("81.40"), .wechat, shopping, text("超市", "Groceries"), today)], canFinishLocally: true),
                 .toolCalls([.summarizeTransactions(id: "c2", input: VoiceSummarizeTransactionsInput(
                     filter: VoiceTransactionFilter(dateFrom: monthStart, dateTo: today, type: .expense, categoryIds: [dining])
                 ))], canFinishLocally: false),
-                .reply(text: text
-                    ? "这个月吃饭一共花了 ¥1,526.00，最大的一笔是聚餐 ¥268.00。"
-                    : "You've spent CN¥1,526.00 on dining this month. The largest was a team dinner at CN¥268.00.")
+                .reply(text: diningReply)
             ]
-        case .home, .charts, .accounts, nil:
+        case .home, .charts, .accounts, .points, nil:
             break
         }
         return ScriptedVoiceAPI(responses: responses)
+    }
+
+    /// 对话场景里回答「这个月吃饭花了多少」：本月餐饮合计和最大的一笔聚餐，金额由流水算出，和图上的数字一致。
+    private static var diningReply: String {
+        let rows = (currentMonth + voiceRows).filter { $0.category == dining }
+        let total = moneyText(rows.reduce(Decimal(0)) { $0 + money(Decimal(string: $1.amount)!) })
+        let largest = moneyText(money(Decimal(string: "268")!))
+        return switch variant {
+        case .mainland: "这个月吃饭一共花了 \(total)，最大的一笔是聚餐 \(largest)。"
+        case .taiwan: "這個月吃飯一共花了 \(total)，最大的一筆是聚餐 \(largest)。"
+        case .english: "You've spent \(total) on dining this month. The largest was a team dinner at \(largest)."
+        }
     }
 
     /// 会话创建好以后，按场景替用户说话或发图。
@@ -382,9 +551,12 @@ enum AppStoreScreenshotFixture {
         case .voice:
             // 等记账页出现，新增和删除的提示才会标到流水上
             try? await Task.sleep(for: .seconds(1.5))
-            await session.send(isChinese
-                ? "午饭 32 微信付，打车 28，早上那杯咖啡删掉"
-                : "Lunch 32 on WeChat, taxi 28, and delete this morning's coffee")
+            let sentence = switch variant {
+            case .mainland: "午饭 32 微信付，打车 28，早上那杯咖啡删掉"
+            case .taiwan: "午餐 128 付現，計程車 112，早上咖啡刪掉"
+            case .english: "Lunch 16 in cash, taxi 14, and delete this morning's coffee"
+            }
+            await session.send(sentence)
         case .chat:
             voice.isChatPresented = true
             try? await Task.sleep(for: .seconds(1))
@@ -394,10 +566,10 @@ enum AppStoreScreenshotFixture {
             }
             try? await Task.sleep(for: .milliseconds(400))
             await session.send(
-                isChinese ? "这个月吃饭花了多少" : "How much did I spend on food this month?",
+                text("这个月吃饭花了多少", "How much did I spend on food this month?"),
                 scope: .chat
             )
-        case .home, .charts, .accounts:
+        case .home, .charts, .accounts, .points:
             break
         }
     }
@@ -424,9 +596,17 @@ enum AppStoreScreenshotFixture {
         let size = CGSize(width: 900, height: 1200)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let lines: [(String, String)] = isChinese
-            ? [("牛奶", "15.80"), ("鸡蛋", "12.90"), ("西兰花", "8.60"), ("苹果", "21.20"), ("纸巾", "22.90")]
-            : [("Milk", "15.80"), ("Eggs", "12.90"), ("Broccoli", "8.60"), ("Apples", "21.20"), ("Tissues", "22.90")]
+        // 合计要等于对话场景记下的那笔：人民币 81.40，美元/英镑 40.70，新台币 326
+        let lines: [(String, String)] = switch variant {
+        case .mainland: [("牛奶", "15.80"), ("鸡蛋", "12.90"), ("西兰花", "8.60"), ("苹果", "21.20"), ("纸巾", "22.90")]
+        case .taiwan: [("牛奶", "63"), ("雞蛋", "52"), ("花椰菜", "34"), ("蘋果", "85"), ("衛生紙", "92")]
+        case .english: [("Milk", "7.90"), ("Eggs", "6.45"), ("Broccoli", "4.30"), ("Apples", "10.60"), ("Tissues", "11.45")]
+        }
+        let receiptText: (shop: String, total: String, paid: String, thanks: String) = switch variant {
+        case .mainland: ("鲜丰超市", "合计", "微信支付", "谢谢惠顾")
+        case .taiwan: ("鮮豐超市", "合計", "現金", "謝謝光臨")
+        case .english: ("FRESH MART", "TOTAL", "CASH", "THANK YOU")
+        }
         let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
             let cg = renderer.cgContext
             // 桌面
@@ -457,8 +637,8 @@ enum AppStoreScreenshotFixture {
                     withAttributes: [.font: font, .foregroundColor: ink, .paragraphStyle: style]
                 )
             }
-            draw(isChinese ? "鲜丰超市" : "FRESH MART", UIFont.systemFont(ofSize: 44, weight: .bold), at: paper.minY + 60, align: .center)
-            draw(dateString(Date()) + "  12:46", mono, at: paper.minY + 130, align: .center)
+            draw(receiptText.shop, UIFont.systemFont(ofSize: 44, weight: .bold), at: paper.minY + 60, align: .center)
+            draw(dateString(demoNow) + "  12:46", mono, at: paper.minY + 130, align: .center)
             let dash = String(repeating: "-", count: 26)
             draw(dash, mono, at: paper.minY + 190, align: .center)
             for (i, line) in lines.enumerated() {
@@ -467,11 +647,14 @@ enum AppStoreScreenshotFixture {
                 draw(line.1, mono, at: y, align: .right)
             }
             draw(dash, mono, at: paper.minY + 570, align: .center)
-            draw(isChinese ? "合计" : "TOTAL", bold, at: paper.minY + 630)
-            draw("81.40", bold, at: paper.minY + 630, align: .right)
-            draw(isChinese ? "微信支付" : "WeChat Pay", mono, at: paper.minY + 700)
-            draw("81.40", mono, at: paper.minY + 700, align: .right)
-            draw(isChinese ? "谢谢惠顾" : "THANK YOU", mono, at: paper.minY + 860, align: .center)
+            draw(receiptText.total, bold, at: paper.minY + 630)
+            let total = money(Decimal(string: "81.40")!).formatted(
+                .number.precision(.fractionLength(fractionLength)).grouping(.never).locale(Locale(identifier: "en_US"))
+            )
+            draw(total, bold, at: paper.minY + 630, align: .right)
+            draw(receiptText.paid, mono, at: paper.minY + 700)
+            draw(total, mono, at: paper.minY + 700, align: .right)
+            draw(receiptText.thanks, mono, at: paper.minY + 860, align: .center)
         }
         return image.jpegData(compressionQuality: 0.85) ?? Data()
     }
@@ -496,5 +679,128 @@ private final class ScriptedVoiceAPI: VoiceSessionTurnSending {
         guard !responses.isEmpty else { throw VoiceSessionAPIError.serviceUnavailable }
         return responses.removeFirst()
     }
+}
+
+// MARK: - 点数页
+
+extension AppStoreScreenshotFixture {
+    /// 点数场景的余额：够用一阵、又不至于多到不像新用户。
+    private static let demoBalance = 86
+
+    /// 点数场景用的点数状态：余额来自本地假接口，不联网。
+    ///
+    /// - Returns: 认为演示账号已登录的点数状态。
+    static func makePointsStore() -> AIPointsStore {
+        AIPointsStore(api: DemoBillingAPI(balance: demoBalance), currentUserID: { demoUserID })
+    }
+
+    /// 点数场景用的充值状态：商品列表和 StoreKit 都是本地假数据，点了购买也不会真的付款。
+    ///
+    /// - Parameter aiPoints: 同一场景的点数状态。
+    /// - Returns: 列出新人包和三档点数包的充值状态。
+    static func makePointsShop(aiPoints: AIPointsStore) -> AIPointsShop {
+        AIPointsShop(
+            api: DemoStoreAPI(),
+            storeKit: DemoStoreKit(isChinese: isChinese),
+            currentUserID: { demoUserID },
+            didCredit: { await aiPoints.refresh() }
+        )
+    }
+
+    /// 点数包的 sku 和点数，与 yado_ai `src/config/store.ts` 一致；新人包排第一。
+    fileprivate static let demoPacks: [(sku: String, points: Int)] = [
+        ("points_starter", 100), ("points_s", 60), ("points_m", 180), ("points_l", 450)
+    ]
+
+    /// 商品 ID：`<Bundle ID>.<sku>`，和服务端、App Store Connect 的规则一样。
+    fileprivate static func productID(_ sku: String) -> String {
+        "\(Bundle.main.bundleIdentifier ?? "top.yado1225.yadoA").\(sku)"
+    }
+}
+
+/// 点数场景的点数接口：只回余额和空流水，其余一律按网络不可用处理。
+private final class DemoBillingAPI: AIBillingFetching {
+    private let balance: Int
+
+    init(balance: Int) {
+        self.balance = balance
+    }
+
+    func fetchWallet() async throws -> AIWallet { AIWallet(balance: balance) }
+    func fetchEntries(cursor: String?) async throws -> AICreditEntryPage { AICreditEntryPage(entries: [], nextCursor: nil) }
+    func fetchModelTiers() async throws -> AIModelTierList { throw AIBillingAPIError.network }
+    func fetchCheckInStatus() async throws -> AICheckInStatus { throw AIBillingAPIError.network }
+    func checkIn(useCard: Bool) async throws -> AICheckInResult { throw AIBillingAPIError.network }
+    func fetchCheckInHistory(month: String) async throws -> AICheckInMonth { throw AIBillingAPIError.network }
+    func openCheckInGift(id: String, seq: Int) async throws -> AICheckInGiftOpenResult { throw AIBillingAPIError.network }
+    func resetCheckInForTesting(_ options: AICheckInResetOptions) async throws -> AICheckInStatus { throw AIBillingAPIError.network }
+}
+
+/// 点数场景的商品接口：列出新人包（还剩 14 天）和三档点数包，价值锚点是最小的一档；不接受上传交易。
+private final class DemoStoreAPI: AIStorePurchasing {
+    func fetchStoreCatalog(storefront: String?) async throws -> AIStoreCatalog {
+        let items = AppStoreScreenshotFixture.demoPacks.map { pack in
+            pack.sku == "points_starter"
+                ? AIStoreItem(
+                    productID: AppStoreScreenshotFixture.productID(pack.sku),
+                    points: pack.points,
+                    promotion: .starter,
+                    promotionEndsAt: Date().addingTimeInterval(14 * 86_400 - 3_600)
+                )
+                : AIStoreItem(productID: AppStoreScreenshotFixture.productID(pack.sku), points: pack.points)
+        }
+        return AIStoreCatalog(
+            isEnabled: true,
+            appAccountToken: UUID(uuidString: "A55E7000-0000-4000-8000-0000000000AA"),
+            items: items,
+            valueAnchorProductID: AppStoreScreenshotFixture.productID("points_s")
+        )
+    }
+
+    func submitPurchase(signedTransaction: String) async throws -> AIStorePurchaseResult {
+        throw AIStoreUploadError.billing(.network)
+    }
+}
+
+/// 点数场景的 StoreKit：按语言给出 App Store Connect 里定的价格（中国大陆 ¥1/6/18/45，美国 $0.99/0.99/2.99/6.99），购买一律当作取消。
+private final class DemoStoreKit: AIStoreKitProviding {
+    private let isChinese: Bool
+
+    init(isChinese: Bool) {
+        self.isChinese = isChinese
+    }
+
+    func products(for ids: [String]) async throws -> [AIStoreProduct] {
+        let prices: [String: (cny: Decimal, usd: Decimal)] = [
+            "points_starter": (1, Decimal(string: "0.99")!),
+            "points_s": (6, Decimal(string: "0.99")!),
+            "points_m": (18, Decimal(string: "2.99")!),
+            "points_l": (45, Decimal(string: "6.99")!)
+        ]
+        let currency = isChinese ? "CNY" : "USD"
+        let locale = Locale(identifier: isChinese ? "zh_CN" : "en_US")
+        return AppStoreScreenshotFixture.demoPacks.compactMap { pack in
+            guard let price = prices[pack.sku] else { return nil }
+            let amount = isChinese ? price.cny : price.usd
+            return AIStoreProduct(
+                id: AppStoreScreenshotFixture.productID(pack.sku),
+                displayName: isChinese ? "\(pack.points) 点" : "\(pack.points) Points",
+                displayPrice: amount.formatted(.currency(code: currency).locale(locale)),
+                price: amount,
+                currencyCode: currency,
+                priceLocale: locale
+            )
+        }
+        .filter { ids.contains($0.id) }
+    }
+
+    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
+    func unfinishedTransactions() async -> [AIStoreTransaction] { [] }
+
+    func observeTransactionUpdates(_ handler: @escaping @MainActor (AIStoreTransaction) async -> Void) -> Task<Void, Never> {
+        Task {}
+    }
+
+    func storefrontCountryCode() async -> String? { isChinese ? "CHN" : "USA" }
 }
 #endif

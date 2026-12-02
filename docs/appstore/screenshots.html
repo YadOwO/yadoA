@@ -30,6 +30,11 @@
   --W: 1320px;
   --H: 2868px;
 }
+/* 繁体用台湾字形的宋体、苹方 */
+html[lang="zh-TW"] {
+  --serif: "NY", "Songti TC", "STSong", serif;
+  --sans: -apple-system, "SF Pro Text", "PingFang TC", "Helvetica Neue", sans-serif;
+}
 html, body { margin: 0; background: #8f8b84; }
 body { overflow: hidden; }
 * { box-sizing: border-box; }
@@ -186,7 +191,8 @@ svg.topline path { fill: none; stroke-linecap: round; }
 
 <script>
 // ============================================================================
-// 文案：中文为主，英文对照。手机里的金额按 App 的写法：只支持人民币，英文环境显示 CN¥。
+// 文案：中文为主，英文对照。简体账本是人民币；英文账本是美元（en-GB 是英镑）、通用账户，金额是人民币的一半；
+// 繁体（zh-Hant，香港、台湾共用）是新台币、通用账户，金额是人民币的 4 倍取整（见 AppStoreScreenshotFixture）。
 // ============================================================================
 const COPY = {
   zh: {
@@ -232,7 +238,7 @@ const COPY = {
       pill: "Hold the mic and talk",
       h: ["Say it once.", "Log it all"],
       who: "You say",
-      quote: ["Lunch 32 on WeChat, ", "taxi 28, ", "and delete this morning's coffee"],
+      quote: ["Lunch 16 in cash, ", "taxi 14, ", "and delete this morning's coffee"],
       mic: "Hold to Speak",
       foot: "Voice entry requires sign-in and a network connection, and uses AI points. New accounts get free points, and you can earn more by checking in daily."
     },
@@ -240,10 +246,10 @@ const COPY = {
       title: "From talking to tracked",
       steps: ["Hold<br>to talk", "Say a few<br>entries", "Sorted &amp;<br>matched", "Saved to<br>your ledger"],
       h: ["Just say", "what you need"],
-      says: [["Add", "“Lunch 28, paid with WeChat”"], ["Edit", "“Change that taxi to 40”"], ["Delete", "“Delete this morning's coffee”"], ["Ask", "“How much did I spend on food this month?”"]]
+      says: [["Add", "“Lunch 14, paid by card”"], ["Edit", "“Change that taxi to 20”"], ["Delete", "“Delete this morning's coffee”"], ["Ask", "“How much did I spend on food this month?”"]]
     },
-    f3: { pill: "Where it went", pre: "Spent in November", cur: "¥", big: "4,286", dec: ".50", sub: "See where it goes and how it changes" },
-    f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Bank cards, e-wallets and<br>credit cards in one place" },
+    f3: { pill: "Where it went", pre: "Spent in November", cur: "$", big: "2,143", dec: ".25", sub: "See where it goes and how it changes" },
+    f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Bank accounts, cards and<br>wallets in one place" },
     f5: { pill: "Yado Assistant", h: ["Snap a receipt.", "It's recorded"], sub: "Record, edit and look up entries<br>by voice or by typing", foot: "AI chat requires sign-in and a network connection, and uses AI points." },
     f6: {
       h: ["Private", "by default"],
@@ -262,8 +268,47 @@ const COPY = {
       ],
       tagline: "Bookkeeping that starts with one sentence"
     }
+  },
+  "zh-Hant": {
+    brand: "芽豆資產",
+    f1: {
+      pill: "按住麥克風，說一句話",
+      h: ["說一句，", "記好幾筆"],
+      who: "你說",
+      quote: ["午餐 128 付現，", "計程車 112，", "早上咖啡刪掉"],
+      mic: "按住說話",
+      foot: "語音記帳需登入並連網，會消耗 AI 點數；新帳號贈送點數，每日簽到也能領。"
+    },
+    f2: {
+      title: "開口到記好，就這一句",
+      steps: ["按住<br>說話", "說出<br>幾筆", "分好類<br>選好帳戶", "記進<br>帳本"],
+      h: ["想到什麼，", "就說什麼"],
+      says: [["記一筆", "「午餐 112，刷卡付的」"], ["改一筆", "「剛才計程車那筆改成 160」"], ["刪一筆", "「早上那杯咖啡刪掉」"], ["查一查", "「這個月吃飯花了多少」"]]
+    },
+    f3: { pill: "錢去哪了", pre: "11 月一共花了", cur: "$", big: "17,147", dec: ".00", sub: "花在哪、怎麼變，一眼看清" },
+    f4: { pill: "還剩多少", h: ["淨資產，", "一直心裡有數"], sub: "銀行帳戶、電子支付、信用卡<br>放在一起看" },
+    f5: { pill: "芽豆助手", h: ["拍張收據，", "也能記帳"], sub: "記帳、改帳、查帳<br>說一句、打一句都行", foot: "AI 對話需登入並連網，會消耗 AI 點數。" },
+    f6: {
+      h: ["你的帳本，", "預設只在手機上"],
+      vows: [
+        ["不登入，也能用", "記帳、看圖表、管帳戶，都不需要帳號。"],
+        ["同不同步，你說了算", "登入不會自動上傳。雲端同步要你親手打開，隨時能關。"],
+        ["Face ID 上鎖", "打開 App 先驗證，別人拿到手機也看不到帳本。"]
+      ]
+    },
+    f7: {
+      h: ["小事，", "也替你想好了"],
+      tiles: [
+        ["訂閱管理", "扣款前提醒你"], ["週期記帳", "到日子自動記"],
+        ["每日提醒", "不再忘了記"], ["每日簽到", "領 AI 點數"],
+        ["備份匯出", "換手機也帶得走"], ["深色模式", "夜裡也不刺眼"]
+      ],
+      tagline: "記帳，從說一句話開始"
+    }
   }
 };
+// 英式英文：和美式英文只差英镑符号
+COPY["en-GB"] = { ...COPY.en, f3: { ...COPY.en.f3, cur: "£" } };
 
 // ============================================================================
 // 图标：仿 SF Symbols 的线性图标，24 × 24
@@ -442,8 +487,8 @@ const phoneW = z => 466 * z, phoneH = z => 982 * z;
 function build(lang) {
   const c = COPY[lang];
   LANG = lang;
-  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  const isEn = lang === "en";
+  const isEn = lang.startsWith("en");
+  document.documentElement.lang = isEn ? "en" : lang === "zh-Hant" ? "zh-TW" : "zh-CN";
   let h = "";
 
   // 第 6 张深色底
@@ -588,7 +633,7 @@ function decorate() {
 // 入口：#f=1..7 只显示一张；否则整幅缩放预览
 // ============================================================================
 const params = new URLSearchParams(location.hash.slice(1));
-const lang = params.get("lang") === "en" ? "en" : "zh";
+const lang = COPY[params.get("lang")] ? params.get("lang") : "zh";
 build(lang);
 const stage = document.getElementById("stage");
 const f = +params.get("f");

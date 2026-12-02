@@ -5,7 +5,8 @@
 # 按语言和场景逐个启动 App（--ui-testing-in-memory --appstore-scene <场景>，内存账本，不联网）→ 截图。
 # 演示数据和脚本回复见 yadoA/Support/AppStoreScreenshotFixture.swift。
 #
-# 用法：docs/appstore/capture.sh [zh|en ...]，不带参数时中英文都截。
+# 用法：docs/appstore/capture.sh [zh|en|en-GB|zh-Hant ...]，不带参数时截简体中文和美式英文。
+# en-GB 是英镑账本，zh-Hant 是新台币账本（香港、台湾的商店页共用）。
 # 输出：raw/<语言>/<场景>.png
 set -euo pipefail
 
@@ -20,7 +21,10 @@ langs=("$@")
 (( ${#langs} )) || langs=(zh en)
 
 # 场景:等待秒数:外观
-scenes=(voice:9:light home:6:light charts:6:light accounts:7:light chat:10:light home:6:dark)
+# points 是 AI 点数页，只给 App Store Connect 的内购审核截图用，不进宣传图
+scenes=(voice:9:light home:6:light charts:6:light accounts:7:light chat:10:light home:6:dark points:6:light)
+# 只重截其中几个场景时用环境变量 SCENES，例如 SCENES="voice:12:light chat:14:light"
+[[ -n "${SCENES:-}" ]] && scenes=(${=SCENES})
 
 udid=$(xcrun simctl list devices available | grep "$SIM_NAME (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
 if [[ -z "$udid" ]]; then
@@ -40,13 +44,23 @@ xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
   --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
 xcrun simctl install "$udid" "$app"
+# 装好后的第一次启动比较慢，先空跑一次，免得第一个场景截早了
+xcrun simctl launch "$udid" "$bundle" --ui-testing-in-memory --appstore-scene home >/dev/null
+sleep 8
 
 for lang in "${langs[@]}"; do
-  if [[ $lang == zh ]]; then lang_args=(-AppleLanguages "(zh-Hans)" -AppleLocale zh_CN)
-  else lang_args=(-AppleLanguages "(en)" -AppleLocale en_US); fi
+  case $lang in
+    zh) lang_args=(-AppleLanguages "(zh-Hans)" -AppleLocale zh_CN) ;;
+    en) lang_args=(-AppleLanguages "(en)" -AppleLocale en_US) ;;
+    en-GB) lang_args=(-AppleLanguages "(en-GB)" -AppleLocale en_GB) ;;
+    zh-Hant) lang_args=(-AppleLanguages "(zh-Hant)" -AppleLocale zh_TW) ;;
+    *) echo "不认识的语言：$lang（可选 zh、en、en-GB、zh-Hant）" >&2; exit 1 ;;
+  esac
   mkdir -p "$DIR/raw/$lang"
   for item in "${scenes[@]}"; do
     scene=${item%%:*}; rest=${item#*:}; wait=${rest%%:*}; look=${rest#*:}
+    # 内购审核图只要简体中文和美式英文各一张
+    [[ $scene == points && $lang != zh && $lang != en ]] && continue
     name=$scene; [[ $look == dark ]] && name="$scene-dark"
     xcrun simctl ui "$udid" appearance "$look"
     xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
