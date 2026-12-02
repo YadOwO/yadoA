@@ -154,7 +154,7 @@ extension VoiceToolExecutor {
             deletedRow: HomeOverviewPresentation.deletedRow(
                 for: transaction, locale: locale, calendar: calendar, catalog: catalog
             ),
-            accountName: account.localizedName(locale: locale),
+            accountName: displayName(of: account),
             catalog: catalog
         ))
     }
@@ -185,7 +185,7 @@ extension VoiceToolExecutor {
             transactionID: snapshot.id,
             transactionDay: snapshot.transactionDay,
             row: row,
-            accountName: (try? context.account(id: snapshot.accountID))?.localizedName(locale: locale),
+            accountName: (try? context.account(id: snapshot.accountID)).map { displayName(of: $0) },
             label: label(for: snapshot, catalog: catalog),
             formattedAmount: formattedAmount(snapshot.amount),
             inferredFields: inferredFields,

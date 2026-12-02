@@ -601,7 +601,7 @@ struct SettingsView: View {
             preference: preferences.first { $0.id == BookkeepingPreference.singletonID },
             accounts: accounts
         )
-        return accounts.first { $0.id == id }?.name ?? text("account.management.no_default")
+        return id.flatMap { Account.displayNames(for: accounts, locale: locale)[$0] } ?? text("account.management.no_default")
     }
 
     /// 按应用当前语言解析已有 String Catalog 文案。

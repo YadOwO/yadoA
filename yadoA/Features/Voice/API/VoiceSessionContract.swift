@@ -1753,6 +1753,13 @@ nonisolated struct VoiceAccountOption: Encodable, Equatable, Sendable {
     ///
     /// 服务端据此回答余额、总资产等问题，每一步都要按本地最新余额发送。
     var balance: String
+
+    /// 最近一次手动记收支的日期 `YYYY-MM-DD`（按记录时间），见 `VoiceSessionContext.lastUsedDates(in:timeZone:)`；
+    /// 没记过时不发送。
+    ///
+    /// 用户说的名称能对上几个账户（只说「招行」，储蓄卡、信用卡都有）时，模型选最近用的那张，不再追问。
+    /// 老版本服务端不认识这个字段，会直接忽略。
+    var lastUsedDate: String? = nil
 }
 
 /// 上下文中的一个分类；支出与收入下的 key 可能相同，需与 `type` 一起确定。

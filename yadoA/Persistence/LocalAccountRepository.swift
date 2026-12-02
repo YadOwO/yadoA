@@ -405,7 +405,11 @@ final class LocalAccountRepository {
     }
 
     /// 生成删除或停用确认界面使用的值类型预检快照。
-    func disposalPlan(for accountID: UUID) throws -> AccountDisposalPlan {
+    ///
+    /// - Parameters:
+    ///   - accountID: 要删除或停用的账户。
+    ///   - locale: 账户名称使用的语言环境；名称与记账详情一致（银行的卡带卡种，同名的带尾号）。
+    func disposalPlan(for accountID: UUID, locale: Locale = .current) throws -> AccountDisposalPlan {
         let context = makeContext()
         guard let account = try context.managedAccount(id: accountID) else {
             throw AccountRepositoryError.accountNotFound(accountID)
@@ -416,12 +420,13 @@ final class LocalAccountRepository {
             preference: preference,
             accounts: accounts
         )
+        let names = Account.displayNames(for: accounts, locale: locale)
         let candidates = AccountDisplayOrder(preference: preference)
             .sorted(accounts.filter { $0.id != accountID && $0.isEligibleForDefault })
-            .map { AccountCandidate(id: $0.id, name: $0.name) }
+            .map { AccountCandidate(id: $0.id, name: names[$0.id] ?? $0.localizedName(locale: locale)) }
         return AccountDisposalPlan(
             accountID: accountID,
-            accountName: account.name,
+            accountName: names[accountID] ?? account.localizedName(locale: locale),
             balance: account.balance,
             transactionCount: try transactionCount(for: accountID, in: context),
             defaultAccountID: defaultAccountID,

@@ -295,6 +295,26 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
         AccountLocalization.string(nameLocalizationKey, locale: locale)
     }
 
+    /// 是否是银行：同一家银行常常既有储蓄卡又有信用卡，账户名称要带上卡种才分得清，见 `Account.displayName`。
+    ///
+    /// 大陆和海外银行的模板名称键都是 `account.template.bank.<代码>`（含「其他银行」）；
+    /// 只发信用卡或做先买后付的机构（花呗、白条、Amex 等）用 `account.template.credit.<代码>`，不算银行，名称不带卡种。
+    var isBank: Bool {
+        nameLocalizationKey.hasPrefix("account.template.bank.")
+    }
+
+    /// 按编号找账户用的模板，并要求模板和账户类型一致，避免过期或损坏的编号配错机构。
+    ///
+    /// 查的是所有地区的模板，不看当前地区：换了地区以后，老账户照样显示原来的机构名称和图标。
+    /// - Parameters:
+    ///   - id: 账户存的模板编号；没有模板时为 `nil`。
+    ///   - accountType: 账户类型；未知类型为 `nil`。
+    /// - Returns: 匹配的模板；编号为空、不认识或类型对不上时为 `nil`。
+    static func template(id: String?, matching accountType: AccountType?) -> AccountTemplate? {
+        guard let id, let accountType, let match = Self.template(id: id) else { return nil }
+        return match.accountType == accountType ? match : nil
+    }
+
     /// 返回指定银行卡类型的中国大陆银行模板，末尾是「其他银行」；其他地区的银行见 `AccountTemplateCatalog.swift`。
     static func banks(for accountType: AccountType) -> [AccountTemplate] {
         let banks: [(code: String, brandImageName: String?)] = [

@@ -61,7 +61,7 @@ struct AccountDetailView: View {
             onManageLifecycle: { accountID in
                 do {
                     lifecyclePlan = try LocalAccountRepository(container: modelContext.container)
-                        .disposalPlan(for: accountID)
+                        .disposalPlan(for: accountID, locale: locale)
                 } catch {
                     lifecyclePlan = nil
                     isLifecyclePlanLoadFailed = true
@@ -287,7 +287,7 @@ private struct AccountDetailQueryContent: View {
         let days = AccountTransactionHistoryPresentation.days(
             for: transactions,
             accountID: account.id,
-            accountNames: Dictionary(allAccounts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }),
+            accountNames: Account.displayNames(for: allAccounts, locale: locale),
             locale: locale,
             catalog: BookkeepingCategoryCatalog(categories: categories)
         )

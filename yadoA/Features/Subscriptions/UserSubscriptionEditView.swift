@@ -651,10 +651,14 @@ struct UserSubscriptionEditView: View {
         .ledgerCardRow()
         .accessibilityIdentifier("subscription-edit-bookkeeping")
         if isBookkeepingOn, !isBookkeepingLocked {
+            // 同一家银行的几张卡名称带卡种，同名的再带尾号，选项才分得清
+            let accountNames = Account.displayNames(for: accounts, locale: locale)
+            let selectedAccountName = bookkeepingAccounts.first { $0.id == bookkeepingAccountID }
+                .flatMap { accountNames[$0.id] }
             pickerRow(
                 "subscription.edit.bookkeeping.account",
                 selection: $bookkeepingAccountID,
-                current: bookkeepingAccounts.first { $0.id == bookkeepingAccountID }?.localizedName(locale: locale)
+                current: selectedAccountName
                     ?? (bookkeepingAccountID == Account.unlinkedID
                         ? AccountLocalization.string("account.unlinked.name", locale: locale)
                         : text("subscription.edit.choose")),
@@ -664,7 +668,7 @@ struct UserSubscriptionEditView: View {
                     Text(text("subscription.edit.choose")).tag(UUID?.none)
                 }
                 ForEach(bookkeepingAccounts) { account in
-                    Text(account.localizedName(locale: locale)).tag(Optional(account.id))
+                    Text(accountNames[account.id] ?? account.localizedName(locale: locale)).tag(Optional(account.id))
                 }
                 // 「不关联账户」还没建时补一行，选中后保存订阅时再建
                 if !bookkeepingAccounts.contains(where: { $0.id == Account.unlinkedID }) {

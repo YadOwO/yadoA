@@ -425,6 +425,8 @@ struct BookkeepingSearchPresentation {
         for account in accounts where accountsByID[account.id] == nil {
             accountsByID[account.id] = account
         }
+        // 同一家银行的几张卡名称带卡种，同名的再带尾号，与记账详情一致
+        let accountNames = Account.displayNames(for: accounts, locale: locale)
 
         let parsedAmount = normalizedQuery.isEmpty
             ? nil
@@ -480,7 +482,7 @@ struct BookkeepingSearchPresentation {
                     symbolName: payload.categorySymbolName(in: catalog) ?? Self.fallbackSymbolName,
                     matchesAmount: parsedAmount == amount,
                     // 「不关联账户」对用户只是「这笔不动余额」，列表里不写账户名
-                    accountName: account?.isUnlinked == true ? nil : account?.name,
+                    accountName: account?.isUnlinked == true ? nil : account.flatMap { accountNames[$0.id] },
                     accountState: BookkeepingTransactionAccountState(account: account),
                     note: note
                 )
@@ -570,6 +572,7 @@ struct BookkeepingSearchPresentation {
         return detail(
             for: transaction,
             account: account,
+            accountName: account.flatMap { Account.displayNames(for: accounts, locale: locale)[$0.id] },
             ledgerCurrencyCode: ledgerCurrencyCode,
             calendar: sourceCalendar,
             locale: locale,
@@ -580,9 +583,13 @@ struct BookkeepingSearchPresentation {
     /// 将一笔合法收支流水和当前账户快照转换为只读详情。
     ///
     /// 流水或账户的币种和账本币种不同时只能查看，不能编辑。
+    /// - Parameters:
+    ///   - accountName: 账户的展示名称，由调用方按全部账户算好（同名账户带尾号，见 `Account.displayNames`）；
+    ///     不传时取 `account.localizedName(locale:)`。
     static func detail(
         for transaction: AccountTransaction,
         account: Account?,
+        accountName: String? = nil,
         ledgerCurrencyCode: String,
         calendar sourceCalendar: Calendar = .current,
         locale: Locale = .current,
@@ -618,7 +625,7 @@ struct BookkeepingSearchPresentation {
         let categoryTitle = searchablePayload.categoryTitle
 
         let accountState = BookkeepingTransactionAccountState(account: account)
-        let accountName = account?.localizedName(locale: locale)
+        let resolvedAccountName = accountName ?? account?.localizedName(locale: locale)
         let displayAmount = searchablePayload.entryType == .income ? amount : -amount
         let formattedAmount = displayAmount.formattedCurrency(locale: locale, currencyCode: transaction.currencyCode)
         let formattedDate = BookkeepingDateFormatting.shortDate(date, locale: locale, calendar: calendar)
@@ -630,7 +637,7 @@ struct BookkeepingSearchPresentation {
             lines.subtitle,
             formattedAmount,
             formattedDate,
-            accountName,
+            resolvedAccountName,
             accountStatus
         ].compactMap { $0 }
 
@@ -643,7 +650,7 @@ struct BookkeepingSearchPresentation {
             formattedAmount: formattedAmount,
             transactionDay: transaction.transactionDay,
             formattedDate: formattedDate,
-            accountName: accountName,
+            accountName: resolvedAccountName,
             accountIcon: account.map { AccountListPresentation.row(for: $0, locale: locale).icon },
             accountState: accountState,
             note: note,

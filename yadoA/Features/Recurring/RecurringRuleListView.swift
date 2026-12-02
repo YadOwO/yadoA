@@ -148,7 +148,7 @@ enum RecurringRuleListPresentation {
             subtitle: subtitle(
                 for: rule,
                 status: ruleStatus,
-                accountName: accounts.first { $0.id == rule.accountID }?.localizedName(locale: locale),
+                accountName: Account.displayNames(for: accounts, locale: locale)[rule.accountID],
                 isFromSubscription: subscriptionID != nil,
                 locale: locale,
                 calendar: calendar
