@@ -29,12 +29,19 @@ struct LedgerCurrencyModifier: ViewModifier {
     /// 账本里还没有账户时，本机存的币种选择。
     @AppStorage(BookkeepingCurrency.storageKey) private var storedCode: String?
 
+    /// 开发页选的模拟地区；观察它是为了切换地区后，空账本的默认币种马上跟着变。
+    @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
+
     func body(content: Content) -> some View {
         content.environment(
             \.ledgerCurrencyCode,
             BookkeepingCurrency.resolve(
                 earliestAccountCode: accounts.first?.currencyCode,
-                storedCode: storedCode
+                storedCode: storedCode,
+                locale: AppRegion.applying(
+                    to: .current,
+                    overrideCode: AppRegion.effectiveOverride(stored: regionOverride)
+                )
             )
         )
     }

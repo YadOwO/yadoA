@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 「我的 → 头像右上角 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
-/// 昨天漏签（测补签卡）。
+/// 昨天漏签（测补签卡）；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
 struct DeveloperView: View {
@@ -26,6 +26,17 @@ struct DeveloperView: View {
 
     /// 最近一次签到测试操作的结果，显示在签到测试的脚注里。
     @State private var checkInToolResult: String?
+
+    /// 模拟地区（两位地区代码）；没存表示跟随手机。只在 dev 环境的开发包里生效，见 `AppRegion`。
+    @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
+
+    /// 当前账本币种，地区测试里对照显示。
+    @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
+
+    @Environment(\.modelContext) private var modelContext
+
+    /// 最近一次「把账本币种改成该地区货币」的结果，显示在地区测试的脚注里。
+    @State private var regionToolResult: String?
 
     var body: some View {
         Form {
@@ -54,6 +65,11 @@ struct DeveloperView: View {
             // 签到测试只给连 dev 的包：服务端只有 dev 环境开放重置接口，DebugProd 连的是线上
             if AppEnvironment.current == .dev, let aiPoints {
                 checkInToolsSection(aiPoints)
+            }
+
+            // 模拟地区也只给连 dev 的包：DebugProd 连的是线上数据，改账本币种会同步到线上
+            if AppEnvironment.current == .dev {
+                regionToolsSection
             }
 
             Section(text("developer.section.sync")) {
@@ -173,6 +189,81 @@ struct DeveloperView: View {
         }
         // 礼包规则来自签到状态，进本页时拉一次，没拿到时只显示清空
         .task { await aiPoints.refreshCheckInStatus() }
+    }
+
+    /// 地区测试：把 App 当成在别的国家或地区使用（语言不变），看默认币种、金额写法、正负颜色等是否正常；
+    /// 账本已有账户时币种不会跟着地区变，可以一键把账本币种改成该地区的货币。
+    private var regionToolsSection: some View {
+        let selectedCode = AppRegion.normalizedCode(regionOverride)
+        let effectiveCode = selectedCode ?? Locale.current.region?.identifier
+        let regionCurrency = effectiveCode.flatMap(AppRegion.currencyCode(forRegion:))
+        return Section {
+            Picker(
+                text("developer.region.simulated"),
+                selection: Binding(
+                    get: { selectedCode },
+                    set: { code in
+                        regionOverride = code
+                        regionToolResult = nil
+                    }
+                )
+            ) {
+                Text(text("developer.region.followDevice")).tag(String?.none)
+                ForEach(AppRegion.simulatedRegionCodes, id: \.self) { code in
+                    Text(regionTitle(code)).tag(String?.some(code))
+                }
+            }
+            .accessibilityIdentifier("developer-region")
+
+            infoRow(
+                "developer.region.effective",
+                value: [effectiveCode, regionCurrency].compactMap(\.self).joined(separator: " · ")
+            )
+            infoRow("developer.region.ledgerCurrency", value: ledgerCurrencyCode)
+
+            // 账本币种已经是该地区的货币，或者该货币不在可选币种里时不显示
+            if let regionCurrency, regionCurrency != ledgerCurrencyCode, BookkeepingCurrency.isSelectable(regionCurrency) {
+                Button(
+                    AccountLocalization.formatted("developer.region.applyCurrency", value: regionCurrency, locale: locale)
+                ) {
+                    changeLedgerCurrency(to: regionCurrency)
+                }
+                .accessibilityIdentifier("developer-region-apply-currency")
+            }
+        } header: {
+            Text(text("developer.section.region"))
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if let regionToolResult {
+                    Text(regionToolResult)
+                        .foregroundStyle(.primary)
+                }
+                Text(text("developer.region.footer"))
+            }
+        }
+    }
+
+    /// 地区选项的标题：当前语言下的地区名加代码，例如「美国 (US)」。
+    ///
+    /// - Parameter code: 两位地区代码。
+    private func regionTitle(_ code: String) -> String {
+        "\(locale.localizedString(forRegionCode: code) ?? code) (\(code))"
+    }
+
+    /// 把整个账本换成某个币种（只换符号，金额不换算），和设置里改记账币种走同一个仓库方法。
+    ///
+    /// - Parameter code: 目标币种代码。
+    private func changeLedgerCurrency(to code: String) {
+        do {
+            try LocalLedgerCurrencyRepository(container: modelContext.container).change(to: code)
+            regionToolResult = text("developer.region.applyCurrency.done")
+        } catch {
+            regionToolResult = AccountLocalization.formatted(
+                "developer.region.applyCurrency.failed",
+                value: String(describing: error),
+                locale: locale
+            )
+        }
     }
 
     /// 签到状态的原始描述：今天是否已签、连签天数、待开礼包数；服务端开了补签卡时再加剩余张数和今天能保住的日子。

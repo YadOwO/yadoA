@@ -53,7 +53,7 @@ nonisolated enum AppStoreLookup {
 
     /// 依次要查的店面：先系统地区，再兜底店面，去重。
     ///
-    /// - Parameter region: 系统地区，通常取 `Locale.current.region`；不是两位国家代码时跳过。
+    /// - Parameter region: 系统地区，通常取 `AppRegion.locale.region`；不是两位国家代码时跳过。
     static func countryCodes(region: Locale.Region?) -> [String] {
         var codes: [String] = []
         if let identifier = region?.identifier, identifier.count == 2, identifier.allSatisfy(\.isLetter) {
@@ -245,7 +245,7 @@ final class AppUpdateNotice {
         self.defaults = defaults
         self.currentVersion = currentVersion
         self.bundleID = bundleID
-        self.countryCodes = countryCodes ?? AppStoreLookup.countryCodes(region: Locale.current.region)
+        self.countryCodes = countryCodes ?? AppStoreLookup.countryCodes(region: AppRegion.locale.region)
         self.fetch = fetch
         self.upgradePrompt = upgradePrompt
         if let version = defaults.string(forKey: Self.latestVersionKey),

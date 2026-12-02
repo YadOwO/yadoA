@@ -13517,6 +13517,54 @@
         }
       }
     },
+    "category.symbol.search.empty.title" : {
+      "comment" : "分类图标选择页搜索没有结果时的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching icons"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有匹配的图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有符合的圖示"
+          }
+        }
+      }
+    },
+    "category.symbol.search.empty.message" : {
+      "comment" : "分类图标选择页搜索没有结果时的说明，%@ 是用户输入的搜索词。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No icons match “%@”. Try another word."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到与“%@”匹配的图标，换个词试试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有找到與“%@”符合的圖示，換個詞試試。"
+          }
+        }
+      }
+    },
     "category.symbol.group.dining" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20431,6 +20479,222 @@
         }
       }
     },
+    "developer.section.region" : {
+      "comment" : "开发页「地区测试」分组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region Testing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地区测试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地區測試"
+          }
+        }
+      }
+    },
+    "developer.region.simulated" : {
+      "comment" : "开发页地区测试：选择模拟地区的那一行。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulated Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模拟地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模擬地區"
+          }
+        }
+      }
+    },
+    "developer.region.followDevice" : {
+      "comment" : "开发页地区测试：不模拟、跟随手机地区的选项。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随手机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟隨手機"
+          }
+        }
+      }
+    },
+    "developer.region.effective" : {
+      "comment" : "开发页地区测试：当前生效的地区和它的货币。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前地區"
+          }
+        }
+      }
+    },
+    "developer.region.ledgerCurrency" : {
+      "comment" : "开发页地区测试：当前账本币种。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本幣別"
+          }
+        }
+      }
+    },
+    "developer.region.applyCurrency" : {
+      "comment" : "开发页地区测试按钮，%@ 是该地区的货币代码，例如 USD。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch Ledger Currency to %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把账本币种改成 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把帳本幣別改成 %@"
+          }
+        }
+      }
+    },
+    "developer.region.applyCurrency.done" : {
+      "comment" : "开发页地区测试：账本币种改好后的提示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger currency changed. Amounts weren't converted."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本币种已改，金额没有换算。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本幣別已更改，金額沒有換算。"
+          }
+        }
+      }
+    },
+    "developer.region.applyCurrency.failed" : {
+      "comment" : "开发页地区测试：改账本币种失败，%@ 是错误原文。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change failed: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改失败：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改失敗：%@"
+          }
+        }
+      }
+    },
+    "developer.region.footer" : {
+      "comment" : "开发页地区测试分组的脚注。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev environment only. Changes the region but keeps the app language. The default currency of an empty ledger, how amounts and dates are written, and the default positive/negative colors follow right away; whether the privacy policy must be accepted first changes after you relaunch the app. A ledger that already has accounts keeps its currency; use the button above to switch it (symbol only, amounts aren't converted)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 环境可用。只换地区，界面语言不变。空账本的默认币种、金额和日期的写法、正负颜色的默认值马上跟着变；要不要先同意隐私政策要重启 App 后才变。账本里已经有账户时币种不会自动变，可以用上面的按钮改（只换符号，金额不换算）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 環境可用。只換地區，介面語言不變。空帳本的預設幣別、金額和日期的寫法、正負顏色的預設值馬上跟著變；要不要先同意隱私權政策要重新啟動 App 後才變。帳本裡已經有帳戶時幣別不會自動變，可以用上面的按鈕改（只換符號，金額不換算）。"
+          }
+        }
+      }
+    },
     "developer.section.account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22371,6 +22635,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋幣別"
+          }
+        }
+      }
+    },
+    "settings.currency.search.empty.title" : {
+      "comment" : "币种选择页搜索没有结果时的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching currencies"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有匹配的币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有符合的幣別"
+          }
+        }
+      }
+    },
+    "settings.currency.search.empty.message" : {
+      "comment" : "币种选择页搜索没有结果时的说明，%@ 是用户输入的搜索词。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No currencies match “%@”. Try a code like USD."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到与“%@”匹配的币种，可以试试 USD 这样的代码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有找到與“%@”符合的幣別，可以試試 USD 這樣的代碼。"
           }
         }
       }

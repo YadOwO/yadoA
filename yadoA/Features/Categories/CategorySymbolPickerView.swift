@@ -40,7 +40,20 @@ struct CategorySymbolPickerView: View {
         }
         .overlay {
             if sections.isEmpty {
-                ContentUnavailableView.search(text: query)
+                // 沿用系统搜索空状态的排版，图标换成和记账搜索页一样的手绘放大镜
+                ContentUnavailableView {
+                    Label {
+                        Text(AccountLocalization.string("category.symbol.search.empty.title", locale: locale))
+                    } icon: {
+                        HandDrawnMagnifierIllustration()
+                    }
+                } description: {
+                    Text(String(
+                        format: AccountLocalization.string("category.symbol.search.empty.message", locale: locale),
+                        locale: locale,
+                        query.trimmingCharacters(in: .whitespacesAndNewlines)
+                    ))
+                }
             }
         }
         .searchable(
