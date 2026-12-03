@@ -2662,6 +2662,78 @@
         }
       }
     },
+    "settings.serverRegion" : {
+      "comment" : "设置页最底下一行：当前账号连的服务器在哪个地区；%@ 是地区名称，例如「美国」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server region: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器地区：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器地區：%@"
+          }
+        }
+      }
+    },
+    "settings.serverRegion.global" : {
+      "comment" : "设置页服务器地区：中国大陆以外的账号，服务器在美国",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "United States"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美国"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美國"
+          }
+        }
+      }
+    },
+    "settings.serverRegion.mainland" : {
+      "comment" : "设置页服务器地区：中国大陆的账号，服务器在中国大陆",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mainland China"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国大陆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中國大陸"
+          }
+        }
+      }
+    },
     "settings.app_lock.title" : {
       "comment" : "设置页应用锁开关标题",
       "extractionState" : "manual",
@@ -20100,6 +20172,102 @@
         }
       }
     },
+    "voice.toast.created" : {
+      "comment" : "AI 记账记好一笔、卡片自动收起后的轻提示；%@ 是这笔的名称和金额，例如「午饭 ¥28.00」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记账：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已記帳：%@"
+          }
+        }
+      }
+    },
+    "voice.toast.updated" : {
+      "comment" : "AI 改好一笔流水、卡片自动收起后的轻提示；%@ 是这笔的名称和金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修改：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修改：%@"
+          }
+        }
+      }
+    },
+    "voice.toast.deleted" : {
+      "comment" : "AI 删掉一笔流水、卡片自动收起后的轻提示；%@ 是这笔的名称和金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已删除：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已刪除：%@"
+          }
+        }
+      }
+    },
+    "voice.toast.multiple" : {
+      "comment" : "AI 一句话记了或改了几笔流水、卡片自动收起后的轻提示；%d 是笔数，至少 2",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: %d transactions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成 %d 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成 %d 筆"
+          }
+        }
+      }
+    },
     "voice.timing.speech" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30519,26 +30687,50 @@
         }
       }
     },
-    "ai.consent.recipient.body" : {
-      "comment" : "“AI 记账说明”第二段正文：接收方，不写具体供应商",
+    "ai.consent.recipient.body.global" : {
+      "comment" : "“AI 记账说明”第二段正文，美国服务器上的账号（中国大陆以外）：接收方和处理地点，不写具体供应商；Markdown 链接地址不能改（yadoa-legal://sharing）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content goes to the Yado Asset servers first, which then pass it to a third-party model provider for processing. Your account identifier is not sent to the model provider."
+            "value" : "This content goes to the Yado Asset servers in the United States first, which then pass it to third-party model providers for processing, in the United States or other countries or regions. See the [Third-Party Sharing List](yadoa-legal://sharing) for who they are. Your account identifier is not sent to the model providers."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些内容先发到芽豆的服务器，再由服务器转给第三方模型供应商处理。不会把你的账号标识发给模型供应商。"
+            "value" : "这些内容先发到芽豆在美国的服务器，再转给第三方模型服务商处理，处理地点可能在美国或其他国家和地区，具体是哪几家见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给模型服务商。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些內容先傳到芽豆的伺服器，再由伺服器轉給第三方模型供應商處理。不會把你的帳號識別資訊傳給模型供應商。"
+            "value" : "這些內容先傳到芽豆在美國的伺服器，再轉給第三方模型服務商處理，處理地點可能在美國或其他國家和地區，具體是哪幾家請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給模型服務商。"
+          }
+        }
+      }
+    },
+    "ai.consent.recipient.body.mainland" : {
+      "comment" : "“AI 记账说明”第二段正文，广州服务器上的账号（中国大陆）：接收方和处理地点，不写具体供应商；Markdown 链接地址不能改（yadoa-legal://sharing）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This content goes to the Yado Asset servers in mainland China first, which then pass it to third-party model providers in China for processing. See the [Third-Party Sharing List](yadoa-legal://sharing) for who they are. Your account identifier is not sent to the model providers."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些内容先发到芽豆在中国境内的服务器，再转给中国境内的第三方模型服务商处理，具体是哪几家见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给模型服务商。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些內容先傳到芽豆在中國境內的伺服器，再轉給中國境內的第三方模型服務商處理，具體是哪幾家請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給模型服務商。"
           }
         }
       }

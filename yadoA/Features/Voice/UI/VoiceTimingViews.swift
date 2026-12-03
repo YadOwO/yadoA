@@ -2,8 +2,8 @@ import SwiftUI
 
 /// 会话卡片中一句话的耗时面板：默认只显示一行概要，dev 环境点开展开整棵耗时树。
 ///
-/// 只在 `VoiceTimingFeature.isEnabled` 时显示（与「开发」页面入口一致）；
-/// 线上环境（DebugProd 包）只有概要、没有展开箭头，见 `AuthConfig.isVoiceTimingDetailAvailable`。
+/// 只在 `VoiceTimingFeature.isSummaryVisible` 时显示（DEBUG 包和 TestFlight 包）；
+/// 线上环境（DebugProd、TestFlight 包）只有总耗时、没有展开箭头，见 `AuthConfig.isVoiceTimingDetailAvailable`。
 struct VoiceTurnTimingView: View {
     @Environment(\.locale) private var locale
 
@@ -27,7 +27,7 @@ struct VoiceTurnTimingView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("voice-turn-timing")
             } else {
-                // 线上只留一行概要：不是按钮，点了没有反应
+                // 线上只留总耗时：不是按钮，点了没有反应
                 summary(showsChevron: false)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("voice-turn-timing")
@@ -41,14 +41,18 @@ struct VoiceTurnTimingView: View {
         }
     }
 
-    /// 秒表图标加总耗时的一行概要。
+    /// 秒表图标加耗时的一行概要：能展开时是「总耗时 · 请求几次」，不能展开时只有总耗时。
     ///
     /// - Parameter showsChevron: 是否在行尾画展开 / 收起箭头；不能展开时不画。
     private func summary(showsChevron: Bool) -> some View {
         HStack(spacing: 4) {
             Image(systemName: "stopwatch")
-            Text(VoiceTimingBreakdown.summary(for: timing, locale: locale))
-                .monospacedDigit()
+            Text(
+                showsChevron
+                    ? VoiceTimingBreakdown.summary(for: timing, locale: locale)
+                    : VoiceTimingBreakdown.format(timing.totalMs)
+            )
+            .monospacedDigit()
             if showsChevron {
                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                     .font(.caption2.weight(.semibold))

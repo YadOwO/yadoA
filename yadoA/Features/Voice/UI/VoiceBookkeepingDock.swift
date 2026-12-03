@@ -6,7 +6,7 @@ import UIKit
 /// 一级页面底部的语音记账区域：唯一的会话卡片、悬浮麦克风和一次性提示。
 ///
 /// 这里只负责按住说话；打字和发图片走麦克风右侧的键盘入口 `AIChatEntryButton`，进聊天页（见 `AIChatView`）。四个一级页面各挂一份，共用根导航持有的同一个会话，切换 Tab 时卡片跟过去；
-/// 卡片在当前页面往下进入二级页面、点关闭或闲置一会儿后收起（结果不用再操作时约 10 秒，还在等用户时约 2 分钟），对话段继续；切到停在二级页面的 Tab 时卡片随页面收起，回来还在。创建会话、计时、播报和弹层只需要一份，由 `voiceBookkeepingHost(_:)` 挂在根导航上。
+/// 记账顺利完成、没有要用户确认的内容时卡片立即收起，原处浮出一条轻提示；其他情况下卡片在当前页面往下进入二级页面、点关闭或闲置一会儿后收起（结果不用再操作时约 10 秒，还在等用户时约 2 分钟），对话段继续；切到停在二级页面的 Tab 时卡片随页面收起，回来还在。创建会话、计时、播报和弹层只需要一份，由 `voiceBookkeepingHost(_:)` 挂在根导航上。
 /// 麦克风放进 Tab Bar 附属栏时（见 `VoiceMicPlacement`），这里只显示卡片和提示，麦克风由 `VoiceMicAccessory` 显示。
 struct VoiceBookkeepingDock: View {
     @Environment(\.modelContext) private var modelContext
@@ -53,6 +53,8 @@ struct VoiceBookkeepingDock: View {
         VStack(spacing: 10) {
             // 提示参与布局；短按时没有卡片和悬浮按钮，也要保留完整高度，避免空栈上的 overlay 落入附属栏。
             transientHint
+
+            completionToast
 
             if isCardVisible {
                 VoiceSessionCard(
@@ -133,6 +135,7 @@ struct VoiceBookkeepingDock: View {
         .animation(.easeOut(duration: 0.2), value: isCardVisible)
         .animation(.easeOut(duration: 0.2), value: input.isRecording)
         .animation(.easeOut(duration: 0.2), value: input.transientHint)
+        .animation(.easeOut(duration: 0.2), value: voice.completionToast?.id)
         .task {
             if isMicInAccessory {
                 // 附属栏计入列表的底部安全区，列表不用再额外留白
@@ -167,6 +170,18 @@ struct VoiceBookkeepingDock: View {
         }
     }
 
+    /// 记账顺利完成、卡片收起后的轻提示（`VoiceBookkeepingState.completionToast`），排在卡片原来的位置；点一下提前收起。
+    ///
+    /// 又开始说话、卡片重新出现时让位给卡片。计时和读屏播报不在这里：每个一级页面各挂一份语音区域，由根导航统一计时。
+    @ViewBuilder
+    private var completionToast: some View {
+        if let toast = voice.completionToast, !isCardVisible {
+            AppToastView(toast: toast)
+                .onTapGesture { voice.completionToast = nil }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+        }
+    }
+
     /// 语音区域底边伸到附属栏后面的距离。
     ///
     /// 页面内容区的底部安全区只算 Tab Bar、不算附属栏，按安全区排版的卡片和提示会压在附属栏后面，
@@ -176,9 +191,9 @@ struct VoiceBookkeepingDock: View {
         return max(0, dockMaxY - accessoryMinY)
     }
 
-    /// 悬浮麦克风上方的示例说法，告诉用户按住后可以怎么说；会话卡片或一次性提示出现时隐藏。
+    /// 悬浮麦克风上方的示例说法，告诉用户按住后可以怎么说；会话卡片、一次性提示或记账完成的轻提示出现时隐藏。
     private var floatingSpeakingPrompt: some View {
-        let isShown = !isCardVisible && input.transientHint == nil
+        let isShown = !isCardVisible && input.transientHint == nil && voice.completionToast == nil
         return VoiceRotatingHoldPrompt(isRotating: isShown && !input.isPressing)
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -345,9 +360,18 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 guard (try? await Task.sleep(for: .seconds(VoiceSession.contextIdleTimeout))) != nil else { return }
                 session?.endIfIdle()
             }
-            // 每轮结束后用触感和 VoiceOver 播报结果
+            // 每轮结束后用触感和 VoiceOver 播报结果；记账顺利完成时立即收起卡片、换成轻提示
             .onChange(of: session?.latestTurn?.outcome) { _, outcome in
                 announce(outcome)
+                closeCardIfQuietlyCompleted()
+            }
+            // 记账完成的轻提示停留一会儿后收起；换了新提示时重新计时
+            .task(id: voice.completionToast?.id) {
+                guard let toast = voice.completionToast else { return }
+                guard (try? await Task.sleep(for: toast.duration)) != nil else { return }
+                if voice.completionToast?.id == toast.id {
+                    voice.completionToast = nil
+                }
             }
             .appHaptic(trigger: session?.latestTurn?.outcome) { _, outcome -> AppHaptic? in
                 switch outcome {
@@ -449,6 +473,27 @@ private struct VoiceBookkeepingHost: ViewModifier {
             timeout: session.currentCardIdleTimeout(isVoiceOverRunning: isVoiceOverEnabled),
             isPaused: voice.isCardIdlePaused || signInPresentation.isPresented
                 || signInPresentation.pendingPromptReason != nil
+        )
+    }
+
+    /// 刚结束的一轮记账不用用户再看（`VoiceSession.quietlyCompletedCardTurn`）时立即收起首页卡片，在原处浮出轻提示。
+    ///
+    /// 有要用户确认或回应的内容时什么都不做，卡片照常留着。下面几种情况也不收，照常按闲置计时：
+    /// 聊天页盖在上面（这一轮显示在聊天页里）；开着读屏（读屏用户要在卡片上找撤销，收起后结果已由 `announce(_:)` 念过）；
+    /// 用户正碰着卡片、按着麦克风或卡片上开着弹层（`isCardIdlePaused`）。
+    private func closeCardIfQuietlyCompleted() {
+        #if DEBUG
+        // 截 App Store 宣传图时卡片要停住
+        if AppStoreScreenshotFixture.holdsHighlights { return }
+        #endif
+        guard let session, !voice.isChatPresented, !isVoiceOverEnabled, !voice.isCardIdlePaused,
+              !signInPresentation.isPresented,
+              let turn = session.quietlyCompletedCardTurn
+        else { return }
+        session.hideFinishedCardTurns()
+        voice.completionToast = .success(
+            turn.completionToastText(locale: locale, includesTiming: VoiceTimingFeature.isSummaryVisible),
+            accessibilityIdentifier: "voice-completion-toast"
         )
     }
 

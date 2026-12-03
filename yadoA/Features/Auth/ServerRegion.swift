@@ -30,7 +30,17 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
     /// - Parameter defaults: 存放地区的 UserDefaults。
     /// - Returns: 存下的地区。
     static func stored(in defaults: UserDefaults) -> ServerRegion {
-        defaults.string(forKey: storageKey).flatMap(ServerRegion.init(rawValue:)) ?? .global
+        stored(rawValue: defaults.string(forKey: storageKey))
+    }
+
+    /// 把 `storageKey` 下存的原始值换成地区；没存过或认不出时按 `.global`。
+    ///
+    /// 界面用 `@AppStorage(storageKey)` 观察存的值时经它换算，和 `stored(in:)` 的规则一致。
+    ///
+    /// - Parameter rawValue: 存下的原始值。
+    /// - Returns: 对应的地区。
+    static func stored(rawValue: String?) -> ServerRegion {
+        rawValue.flatMap(ServerRegion.init(rawValue:)) ?? .global
     }
 
     /// 存下登录时选定的地区。只能在未登录时调用：已登录时换地区，凭证就和服务器对不上了。
@@ -55,6 +65,23 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
     /// - Returns: `CHN` 为 `.mainland`，其他地区或读不到时为 `.global`。
     static func forStorefront(countryCode: String?) -> ServerRegion {
         countryCode?.trimmingCharacters(in: .whitespaces).uppercased() == "CHN" ? .mainland : .global
+    }
+
+    /// 按登录凭证的签发方认出它属于哪套线上服务器。
+    ///
+    /// 删掉 App 重装后，UserDefaults 里存的地区没了（回到默认的美国），钥匙串里的凭证却还在；
+    /// 启动时用它把地区改回凭证所属的那套，免得拿广州的凭证去连美国。
+    ///
+    /// - Parameters:
+    ///   - issuer: ID token 的 `iss`，形如 `https://cn-accounts.yado1225.top/oidc`。
+    ///   - environment: 构建所连的环境；dev 只有一套服务，恒为 nil。
+    /// - Returns: 凭证所属的地区；dev 环境或认不出时为 nil。
+    static func forIssuer(_ issuer: String, environment: AppEnvironment) -> ServerRegion? {
+        guard environment == .prod else { return nil }
+        return allCases.first { region in
+            let endpoint = AuthConfig.values(for: environment, region: region).endpoint
+            return issuer == endpoint || issuer.hasPrefix(endpoint + "/")
+        }
     }
 
     /// 按手机地区判断该连哪套服务器，只在读 App Store 地区超时时用。
@@ -140,6 +167,24 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         switch self {
         case .global: "developer.serverRegion.global"
         case .mainland: "developer.serverRegion.mainland"
+        }
+    }
+
+    /// 设置页最底下显示的地区名称（服务器所在地：美国、中国大陆）的本地化文案键。
+    var settingsLocalizationKey: String {
+        switch self {
+        case .global: "settings.serverRegion.global"
+        case .mainland: "settings.serverRegion.mainland"
+        }
+    }
+
+    /// “AI 记账说明”里“发给谁”一段的本地化文案键：两地的 AI 服务商和处理地点不同（广州只用境内的，美国用 OpenRouter）。
+    ///
+    /// 文案只写地点，不写具体服务商，名单在第三方信息共享清单里，换服务商时不用发版。
+    var aiConsentRecipientLocalizationKey: String {
+        switch self {
+        case .global: "ai.consent.recipient.body.global"
+        case .mainland: "ai.consent.recipient.body.mainland"
         }
     }
 }

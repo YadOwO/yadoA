@@ -347,8 +347,8 @@ private struct VoiceSessionTurnView: View {
                     .onAppear { tapHint.markShown(turnID: turn.id) }
                     .accessibilityIdentifier("voice-change-tap-hint")
             }
-            // DEBUG 包显示这句话的耗时；dev 环境点开看每一步，线上环境（DebugProd）只有一行概要
-            if VoiceTimingFeature.isEnabled, let timing = turn.timing {
+            // DEBUG 包和 TestFlight 包显示这句话的耗时；dev 环境点开看每一步，线上环境只有总耗时
+            if VoiceTimingFeature.isSummaryVisible, let timing = turn.timing {
                 VoiceTurnTimingView(timing: timing)
             }
             if isLatest, case let .ask(_, options) = turn.outcome, !options.isEmpty {

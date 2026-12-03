@@ -210,6 +210,11 @@ struct yadoAApp: App {
             // 付了款还没入账的交易：启动时开始监听交易更新，并在启动和每次换账号登录后补传
             .task { aiPointsShop.startObservingTransactions() }
             .task(id: authStore.userID) { await aiPointsShop.processUnfinishedTransactions() }
+            // 允许联网后问一次是不是 TestFlight 包，决定显示不显示每句话的耗时（`VoiceTimingFeature.isSummaryVisible`）
+            .task(id: privacyAgreement.allowsNetwork) {
+                guard privacyAgreement.allowsNetwork else { return }
+                await AppDistribution.load()
+            }
             // 冷启动、换账号、同意隐私政策后刷新联动列表；没登录或不允许联网时 store 里什么都不发
             .task(
                 id: DataLinkRefreshTrigger(

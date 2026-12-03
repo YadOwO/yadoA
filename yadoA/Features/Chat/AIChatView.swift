@@ -487,8 +487,8 @@ struct AIChatView: View {
     /// 当前对话段才有的操作：耗时、追问候选项、手动记账和重新发送；撤销在纸条上。
     @ViewBuilder
     private func liveControls(turn: VoiceSession.Turn, session: VoiceSession) -> some View {
-        // DEBUG 包与 TestFlight 包显示这句话的耗时，点开看每一步
-        if VoiceTimingFeature.isEnabled, let timing = turn.timing {
+        // DEBUG 包与 TestFlight 包显示这句话的耗时；dev 环境点开看每一步，线上环境只有总耗时
+        if VoiceTimingFeature.isSummaryVisible, let timing = turn.timing {
             VoiceTurnTimingView(timing: timing)
         }
         if session.latestTurn?.id == turn.id, case let .ask(_, options) = turn.outcome, !options.isEmpty {

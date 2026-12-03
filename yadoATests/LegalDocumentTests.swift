@@ -65,4 +65,17 @@ struct LegalDocumentTests {
             #expect(!plain.contains("]("))
         }
     }
+
+    @Test("AI 记账说明的“发给谁”在两个服务器地区、中英文和繁体中文下都只链到第三方信息共享清单")
+    func aiConsentRecipientLinksSharingList() {
+        for region in ServerRegion.allCases {
+            let key = region.aiConsentRecipientLocalizationKey
+            for locale in [english, simplifiedChinese, traditionalChinese] {
+                #expect(AccountLocalization.string(key, locale: locale) != key)
+                #expect(LegalDocument.linkedDocuments(in: key, locale: locale) == [.sharing])
+                let plain = String(LegalDocument.linkedText(key, locale: locale).characters)
+                #expect(!plain.contains("]("))
+            }
+        }
+    }
 }

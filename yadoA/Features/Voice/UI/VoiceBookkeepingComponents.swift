@@ -357,6 +357,37 @@ extension VoiceSession.Turn {
         return displayText
     }
 
+    /// 记账顺利完成、卡片自动收起后轻提示里的一句（见 `VoiceSession.quietlyCompletedCardTurn`），
+    /// 例如「已记账：午饭 ¥28.00」；一句话记了或改了几笔时为「已完成 3 笔」。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案使用的语言环境。
+    ///   - includesTiming: 是否在后面带上总耗时，界面上传 `VoiceTimingFeature.isSummaryVisible`：
+    ///     卡片收起后看不到卡片上的耗时那一行，挪到这里。
+    /// - Returns: 提示文字。
+    func completionToastText(locale: Locale, includesTiming: Bool) -> String {
+        let entries = changes.compactMap(\.entryChange)
+        var message: String
+        if entries.count == 1, let entry = entries.first {
+            let key = switch entry.kind {
+            case .created: "voice.toast.created"
+            case .updated: "voice.toast.updated"
+            case .deleted: "voice.toast.deleted"
+            }
+            message = AccountLocalization.formatted(key, value: "\(entry.label) \(entry.formattedAmount)", locale: locale)
+        } else {
+            message = String(
+                format: AccountLocalization.string("voice.toast.multiple", locale: locale),
+                locale: locale,
+                entries.count
+            )
+        }
+        if includesTiming, let timing {
+            message += " · \(VoiceTimingBreakdown.format(timing.totalMs))"
+        }
+        return message
+    }
+
     /// 本轮没能完成的原因；其他结果为 `nil`。
     var failure: VoiceSessionFailure? {
         if case let .failed(failure) = outcome { return failure }

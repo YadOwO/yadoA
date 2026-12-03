@@ -41,6 +41,8 @@ struct SettingsView: View {
     @AppStorage(BookkeepingReminder.isEnabledKey) private var isReminderEnabled = false
     /// 每日记账提醒的时间，从 0 点开始的分钟数。
     @AppStorage(BookkeepingReminder.minutesKey) private var reminderMinutes = BookkeepingReminder.defaultMinutes
+    /// 登录时选定的服务器地区（`ServerRegion` 的原始值）；观察它，退出后换个地区重新登录时最底下那一行马上跟着变。
+    @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
     /// 打开提醒时发现通知权限被拒绝。
     @State private var isReminderDeniedPresented = false
     /// 打开应用锁时发现设备没设置密码，提示先去系统设置里设置。
@@ -237,6 +239,17 @@ struct SettingsView: View {
                         .disabled(authStore.isBusy || authStore.isDeletingAccount || isSigningOut)
                         .accessibilityIdentifier("profile-sign-out")
                     }
+                }
+
+                // 最底下写当前账号的服务器地区：登录时按 App Store 地区定下，退出登录前不变；没登录时还没定，不显示
+                if authStore.isAuthenticated {
+                    Text(serverRegionText)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 20)
+                        .accessibilityIdentifier("settings-server-region")
                 }
             }
             .buttonStyle(.plain)
@@ -602,6 +615,19 @@ struct SettingsView: View {
             accounts: accounts
         )
         return id.flatMap { Account.displayNames(for: accounts, locale: locale)[$0] } ?? text("account.management.no_default")
+    }
+
+    /// 设置页最底下那一行，例如「服务器地区：美国」。
+    ///
+    /// dev 包不管存的地区，始终连 Mac mini 上的 dev 服务，后面标上「dev」，免得误以为连的是线上那台。
+    private var serverRegionText: String {
+        let region = ServerRegion.stored(rawValue: storedServerRegion)
+        let line = AccountLocalization.formatted(
+            "settings.serverRegion",
+            value: text(region.settingsLocalizationKey),
+            locale: locale
+        )
+        return AppEnvironment.current == .dev ? "\(line) · dev" : line
     }
 
     /// 按应用当前语言解析已有 String Catalog 文案。

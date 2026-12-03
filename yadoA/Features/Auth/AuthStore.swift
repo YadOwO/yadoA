@@ -83,7 +83,16 @@ final class AuthStore {
     ) {
         self.isNetworkAllowed = isNetworkAllowed
         self.storefrontCountryCode = storefrontCountryCode
-        let client = Self.makeClient()
+        var client = Self.makeClient()
+        // 删掉重装后存下的地区没了、钥匙串里的凭证还在：按凭证的签发方把地区改回去，再按那套服务器建客户端。
+        // 钥匙串不分地区，新客户端读到的还是同一份凭证
+        if client.isAuthenticated,
+           let issuer = try? client.getIdTokenClaims().iss,
+           let region = ServerRegion.forIssuer(issuer, environment: AppEnvironment.current),
+           region != ServerRegion.current {
+            ServerRegion.save(region, to: .standard)
+            client = Self.makeClient()
+        }
         self.client = client
         clientEndpoint = AuthConfig.endpoint
         isAuthenticated = client.isAuthenticated
