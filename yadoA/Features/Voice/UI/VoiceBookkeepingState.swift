@@ -49,6 +49,11 @@ final class VoiceBookkeepingState {
     /// 是否打开聊天页；由根导航全屏展示，关闭后回到原来的一级页面。
     var isChatPresented = false
 
+    /// 记账顺利完成、卡片立即收起后，在语音区域卡片原来的位置浮出的轻提示，例如「已记账：午饭 ¥28.00」。
+    ///
+    /// 由根导航设置并计时收起（见 `VoiceBookkeepingHost`），一级页面的语音区域负责显示；点一下提前收起。
+    var completionToast: AppToast?
+
     /// 当前账号是否已同意“AI 记账说明”；由根导航注入真实判断，默认按未同意处理，保守拦截。
     var isAIProcessingConsented: () -> Bool = { false }
 

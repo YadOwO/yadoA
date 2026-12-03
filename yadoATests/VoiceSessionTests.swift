@@ -388,6 +388,75 @@ struct VoiceSessionTests {
         #expect(!fixture.session.isActive)
     }
 
+    @Test("记好一笔、只有账户待确认时算顺利完成，轻提示写明记了哪笔，收起卡片后对话段还在")
+    func quietlyCompletedEntryHidesCard() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.toolCalls([
+            fixture.createCall("c1", amount: "28", note: "午饭", inferredFields: [.account]),
+        ], canFinishLocally: true))]
+        await fixture.session.send("午饭 28")
+
+        let turn = try #require(fixture.session.quietlyCompletedCardTurn)
+        let message = turn.completionToastText(locale: fixture.session.locale, includesTiming: false)
+        #expect(message.contains("午饭"))
+        #expect(message.contains("28"))
+        let timed = turn.completionToastText(locale: fixture.session.locale, includesTiming: true)
+        #expect(timed.hasPrefix(message + " · "))
+
+        fixture.session.hideFinishedCardTurns()
+        #expect(!fixture.session.isActive)
+        #expect(fixture.session.turns.count == 1)
+        #expect(fixture.session.undoableTurn?.id == turn.id)
+    }
+
+    @Test("一句话记了几笔，轻提示只写笔数")
+    func quietlyCompletedMultipleEntries() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.toolCalls([
+            fixture.createCall("c1", amount: "28", note: "午饭"),
+            fixture.createCall("c2", amount: "15", note: "咖啡"),
+        ], canFinishLocally: true))]
+        await fixture.session.send("午饭 28，咖啡 15")
+
+        let turn = try #require(fixture.session.quietlyCompletedCardTurn)
+        let message = turn.completionToastText(locale: fixture.session.locale, includesTiming: false)
+        #expect(message.contains("2"))
+        #expect(!message.contains("午饭"))
+    }
+
+    @Test("金额、收支类型或分类待确认时不算顺利完成，卡片留着")
+    func inferredFieldsKeepCard() async throws {
+        for field in [VoiceInferredField.amount, .type, .category] {
+            let fixture = try Fixture()
+            fixture.api.responses = [.success(.toolCalls([
+                fixture.createCall("c1", amount: "28", inferredFields: [.account, field]),
+            ], canFinishLocally: true))]
+            await fixture.session.send("午饭 28")
+            #expect(fixture.session.quietlyCompletedCardTurn == nil, "\(field)")
+        }
+    }
+
+    @Test("追问、没有改动的回复、查询结果都不算顺利完成")
+    func nonBookkeepingTurnsKeepCard() async throws {
+        let asking = try Fixture()
+        asking.api.responses = [.success(.ask(question: "打车花了多少钱？", options: []))]
+        await asking.session.send("打车")
+        #expect(asking.session.quietlyCompletedCardTurn == nil)
+
+        let chatting = try Fixture()
+        chatting.api.responses = [.success(.reply(text: "我只能帮你记账"))]
+        await chatting.session.send("你好")
+        #expect(chatting.session.quietlyCompletedCardTurn == nil)
+
+        let querying = try Fixture()
+        querying.api.responses = [
+            .success(.toolCalls([querying.summarizeCall("s1")], canFinishLocally: false)),
+            .success(.reply(text: "这个月花了 ¥0")),
+        ]
+        await querying.session.send("这个月花了多少")
+        #expect(querying.session.quietlyCompletedCardTurn == nil)
+    }
+
     @Test("开着读屏时卡片按 2 分钟收起")
     func keepsCardLongerWithVoiceOver() async throws {
         let fixture = try Fixture()

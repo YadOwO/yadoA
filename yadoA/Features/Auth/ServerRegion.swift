@@ -30,7 +30,17 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
     /// - Parameter defaults: 存放地区的 UserDefaults。
     /// - Returns: 存下的地区。
     static func stored(in defaults: UserDefaults) -> ServerRegion {
-        defaults.string(forKey: storageKey).flatMap(ServerRegion.init(rawValue:)) ?? .global
+        stored(rawValue: defaults.string(forKey: storageKey))
+    }
+
+    /// 把 `storageKey` 下存的原始值换成地区；没存过或认不出时按 `.global`。
+    ///
+    /// 界面用 `@AppStorage(storageKey)` 观察存的值时经它换算，和 `stored(in:)` 的规则一致。
+    ///
+    /// - Parameter rawValue: 存下的原始值。
+    /// - Returns: 对应的地区。
+    static func stored(rawValue: String?) -> ServerRegion {
+        rawValue.flatMap(ServerRegion.init(rawValue:)) ?? .global
     }
 
     /// 存下登录时选定的地区。只能在未登录时调用：已登录时换地区，凭证就和服务器对不上了。
@@ -140,6 +150,14 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         switch self {
         case .global: "developer.serverRegion.global"
         case .mainland: "developer.serverRegion.mainland"
+        }
+    }
+
+    /// 设置页最底下显示的地区名称（服务器所在地：美国、中国大陆）的本地化文案键。
+    var settingsLocalizationKey: String {
+        switch self {
+        case .global: "settings.serverRegion.global"
+        case .mainland: "settings.serverRegion.mainland"
         }
     }
 }

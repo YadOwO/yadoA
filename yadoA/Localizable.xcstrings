@@ -2662,6 +2662,78 @@
         }
       }
     },
+    "settings.serverRegion" : {
+      "comment" : "设置页最底下一行：当前账号连的服务器在哪个地区；%@ 是地区名称，例如「美国」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server region: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器地区：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器地區：%@"
+          }
+        }
+      }
+    },
+    "settings.serverRegion.global" : {
+      "comment" : "设置页服务器地区：中国大陆以外的账号，服务器在美国",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "United States"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美国"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美國"
+          }
+        }
+      }
+    },
+    "settings.serverRegion.mainland" : {
+      "comment" : "设置页服务器地区：中国大陆的账号，服务器在中国大陆",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mainland China"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国大陆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中國大陸"
+          }
+        }
+      }
+    },
     "settings.app_lock.title" : {
       "comment" : "设置页应用锁开关标题",
       "extractionState" : "manual",
@@ -20096,6 +20168,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ · 請求 %2$d 次"
+          }
+        }
+      }
+    },
+    "voice.toast.created" : {
+      "comment" : "AI 记账记好一笔、卡片自动收起后的轻提示；%@ 是这笔的名称和金额，例如「午饭 ¥28.00」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记账：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已記帳：%@"
+          }
+        }
+      }
+    },
+    "voice.toast.updated" : {
+      "comment" : "AI 改好一笔流水、卡片自动收起后的轻提示；%@ 是这笔的名称和金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修改：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已修改：%@"
+          }
+        }
+      }
+    },
+    "voice.toast.deleted" : {
+      "comment" : "AI 删掉一笔流水、卡片自动收起后的轻提示；%@ 是这笔的名称和金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已删除：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已刪除：%@"
+          }
+        }
+      }
+    },
+    "voice.toast.multiple" : {
+      "comment" : "AI 一句话记了或改了几笔流水、卡片自动收起后的轻提示；%d 是笔数，至少 2",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: %d transactions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成 %d 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成 %d 筆"
           }
         }
       }

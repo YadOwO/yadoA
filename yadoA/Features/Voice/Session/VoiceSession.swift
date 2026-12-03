@@ -527,7 +527,7 @@ final class VoiceSession {
 
     /// 让已结束的轮次不再显示在卡片上；还在处理的一轮保留，它的结果仍要出现。
     ///
-    /// 用于卡片闲置，以及从聊天页回到一级页面：这些轮次都能在聊天页看到。
+    /// 用于卡片闲置、记账顺利完成后立即收起，以及从聊天页回到一级页面：这些轮次都能在聊天页看到。
     func hideFinishedCardTurns() {
         cardStartIndex = isProcessing ? max(turns.count - 1, 0) : turns.count
     }
@@ -555,6 +555,23 @@ final class VoiceSession {
         case .ask, .accountRequired, .failed: return true
         case .processing, .reply: return false
         }
+    }
+
+    /// 卡片上刚结束、不用用户再看的一轮记账：只改了收支流水（记、改、删），除账户外没有待确认的字段，
+    /// 也没有查询结果要看。没有这样的一轮时为 nil。
+    ///
+    /// 一级页面据此立即收起卡片、改浮出一条轻提示（见 `VoiceBookkeepingHost`）；追问、要新建账户、没能完成，
+    /// 或金额、收支类型、分类待确认时卡片照常留着等用户。账户待确认不算，理由同 `isCardAwaitingUser`；
+    /// 账户、周期记账、订阅这些改动卡片上的说明更多，也照常留着。
+    var quietlyCompletedCardTurn: Turn? {
+        guard !isProcessing, let latest = cardTurns.last, !latest.isUndone, case .reply = latest.outcome,
+              latest.insights.isEmpty, !latest.changes.isEmpty
+        else { return nil }
+        let entries = latest.changes.compactMap(\.entryChange)
+        guard entries.count == latest.changes.count,
+              entries.allSatisfy({ $0.inferredFields.allSatisfy { $0 == .account } })
+        else { return nil }
+        return latest
     }
 
     /// 首页卡片现在闲置多久后收起。

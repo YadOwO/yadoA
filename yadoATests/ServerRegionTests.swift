@@ -146,4 +146,12 @@ struct ServerRegionTests {
         defaults.set("mars", forKey: ServerRegion.storageKey)
         #expect(ServerRegion.stored(in: defaults) == .global)
     }
+
+    @Test("设置页按存的原始值换算地区，规则与读 UserDefaults 一致；两个地区各有自己的名称")
+    func storedRawValueMatchesDefaults() {
+        #expect(ServerRegion.stored(rawValue: nil) == .global)
+        #expect(ServerRegion.stored(rawValue: "mars") == .global)
+        #expect(ServerRegion.stored(rawValue: ServerRegion.mainland.rawValue) == .mainland)
+        #expect(ServerRegion.global.settingsLocalizationKey != ServerRegion.mainland.settingsLocalizationKey)
+    }
 }

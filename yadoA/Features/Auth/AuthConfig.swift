@@ -70,8 +70,8 @@ nonisolated enum AuthConfig {
 
         /// 这套环境的语音会话卡片上，耗时概要那一行能不能点开整棵耗时树（`VoiceTurnTimingView`）。
         ///
-        /// 耗时概要本身只在 DEBUG 包显示（`VoiceTimingFeature.isEnabled`），这里只管能不能展开：
-        /// 线上环境（DebugProd 包）只留一行概要，免得排查线上问题时卡片被耗时明细撑高；要逐步细看去「开发 → 语音耗时」。
+        /// 耗时概要本身只在 DEBUG 包和 TestFlight 包显示（`VoiceTimingFeature.isSummaryVisible`），这里只管能不能展开：
+        /// 线上环境（DebugProd、TestFlight 包）只留总耗时，免得卡片被耗时明细撑高；要逐步细看去「开发 → 语音耗时」。
         let isVoiceTimingDetailAvailable: Bool
     }
 
