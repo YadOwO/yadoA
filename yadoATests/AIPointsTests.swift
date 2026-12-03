@@ -919,6 +919,30 @@ struct AIPointsTests {
         #expect(!reloaded.isAIProcessingConsented)
     }
 
+    @Test("同一个用户 ID 换了服务器地区：不沿用另一套服务器的余额，请求期间换地区时带回的余额丢弃")
+    func balanceIsPerServerRegion() async {
+        let api = FakeAIBillingAPI()
+        api.walletResults = [.success(AIWallet(balance: 40))]
+        var region = ServerRegion.mainland
+        let store = AIPointsStore(
+            api: api,
+            defaults: .isolated(),
+            currentUserID: { "user-1" },
+            currentServerRegion: { region }
+        )
+        await store.refresh()
+        #expect(store.balance == 40)
+
+        let reportForMainland = store.balanceReporter()
+        region = .global
+        api.walletResults = [.failure(.network)]
+        await store.refresh()
+        #expect(store.balance == nil)
+
+        reportForMainland(7)
+        #expect(store.balance == nil)
+    }
+
     @Test("按余额各档位还能说几句：不够一句为 0，余额未知或档位不扣点时不显示")
     func countsTurnsLeftPerTier() async {
         let api = FakeAIBillingAPI()

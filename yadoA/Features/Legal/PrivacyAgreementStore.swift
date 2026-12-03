@@ -3,7 +3,9 @@ import Observation
 
 /// 隐私政策同意状态：中国大陆地区首次启动时要用户先同意，同意之前 App 不发任何网络请求。
 ///
-/// 只对系统地区是中国大陆的用户生效（港澳台和其他地区不弹同意卡，联网不受限制）。
+/// 对系统地区是中国大陆的用户生效（港澳台和其他地区不弹同意卡，联网不受限制）；
+/// 系统地区不是中国大陆、但登录在广州服务器上的账号（App Store 地区是中国大陆，见 `ServerRegion`）也要同意，
+/// 从登录后的下一次启动起生效，在联网之前弹卡，和系统地区是中国大陆的用户走同一套流程（见 `requireAgreementForMainlandAccount()`）。
 /// 同意的是哪一版政策存在 UserDefaults 里，政策有大改时把 `currentVersion` 加 1，同意过旧版本的用户会再看到同意卡；
 /// 点「不同意」只记一个标记，App 进入完全离线的本地记账模式，之后启动不再弹卡，可以从「我的」页重新查看并同意。
 @Observable
@@ -26,6 +28,17 @@ final class PrivacyAgreementStore {
         region == .chinaMainland
     }
 
+    /// 启动时登录的账号是否因为在广州服务器上而要先同意隐私政策。
+    ///
+    /// 只看已登录的账号：服务器地区在打开登录页之前就存下了，登录中途取消时它也留着，没登录不能算。
+    ///
+    /// - Parameters:
+    ///   - isSignedIn: 本机是否持有登录凭证。
+    ///   - serverRegion: 当前的服务器地区，通常取 `ServerRegion.current`。
+    static func requiresAgreement(isSignedIn: Bool, serverRegion: ServerRegion) -> Bool {
+        isSignedIn && serverRegion == .mainland
+    }
+
     /// 清除同意状态和「不同意」标记，UI 自动化用来模拟首次启动。
     ///
     /// - Parameter defaults: 保存同意状态的存储。
@@ -43,8 +56,8 @@ final class PrivacyAgreementStore {
     /// 离线模式下用户点了「查看并同意隐私政策」，同意卡正在重新展示。
     private(set) var isReviewPresented = false
 
-    /// 当前地区是否需要先同意隐私政策。
-    private let requiresAgreement: Bool
+    /// 当前是否需要先同意隐私政策：创建时按系统地区定下，启动时登录在广州的账号再由 `requireAgreementForMainlandAccount()` 打开。
+    private var requiresAgreement: Bool
 
     /// 保存同意状态的存储。
     private let defaults: UserDefaults
@@ -62,6 +75,14 @@ final class PrivacyAgreementStore {
         self.requiresAgreement = requiresAgreement
         agreedVersion = defaults.integer(forKey: Self.agreedVersionKey)
         isDeclined = defaults.bool(forKey: Self.declinedKey)
+    }
+
+    /// 启动时登录的账号在广州服务器上：系统地区不是中国大陆也要先同意（见 `requiresAgreement(isSignedIn:serverRegion:)`）。
+    ///
+    /// 只在 App 启动、还没发任何请求时调用（`yadoAApp.init` 建好 `AuthStore` 之后），不在使用中途打开，
+    /// 免得同意卡突然盖住登录后的同步询问和引导；登录后的下一次启动起生效。
+    func requireAgreementForMainlandAccount() {
+        requiresAgreement = true
     }
 
     /// 是否已经同意当前版本的隐私政策。

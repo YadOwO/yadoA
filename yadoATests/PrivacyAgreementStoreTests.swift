@@ -22,6 +22,32 @@ struct PrivacyAgreementStoreTests {
         #expect(!PrivacyAgreementStore.requiresAgreement(region: nil))
     }
 
+    @Test("登录在广州服务器上的账号也要同意；没登录（含登录中途取消、地区已存下）或在美国的不用")
+    func mainlandAccountRequiresAgreement() {
+        #expect(PrivacyAgreementStore.requiresAgreement(isSignedIn: true, serverRegion: .mainland))
+        #expect(!PrivacyAgreementStore.requiresAgreement(isSignedIn: false, serverRegion: .mainland))
+        #expect(!PrivacyAgreementStore.requiresAgreement(isSignedIn: true, serverRegion: .global))
+        #expect(!PrivacyAgreementStore.requiresAgreement(isSignedIn: false, serverRegion: .global))
+    }
+
+    @Test("系统地区不需要同意、但启动时登录在广州：同意前不联网，同意后重启照常联网")
+    func mainlandAccountGatesNetworkUntilAgreed() throws {
+        let defaults = try makeDefaults("mainland-account")
+        let store = PrivacyAgreementStore(defaults: defaults, requiresAgreement: false)
+        #expect(store.allowsNetwork)
+
+        store.requireAgreementForMainlandAccount()
+        #expect(store.needsDecision)
+        #expect(store.isCardPresented)
+        #expect(!store.allowsNetwork)
+
+        store.agree()
+        let restarted = PrivacyAgreementStore(defaults: defaults, requiresAgreement: false)
+        restarted.requireAgreementForMainlandAccount()
+        #expect(!restarted.needsDecision)
+        #expect(restarted.allowsNetwork)
+    }
+
     @Test("不需要同意的地区总是允许联网，不弹同意卡")
     func unrestrictedRegionIsAlwaysOnline() throws {
         let store = PrivacyAgreementStore(defaults: try makeDefaults("unrestricted"), requiresAgreement: false)

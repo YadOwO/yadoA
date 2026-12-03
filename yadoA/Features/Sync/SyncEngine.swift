@@ -206,6 +206,12 @@ final class SyncEngine {
             status = .idle
             return
         }
+        // 刚换了服务器地区登录、旧绑定还没解除时，不按旧服务的进度请求新服务：
+        // 2026-12-03 复制到两边的老账号用户 ID 相同，上面的账号核对拦不住；登录后 SyncLifecycle 会暂停引擎解除绑定
+        guard Self.isBoundToCurrentEndpoint(state) else {
+            status = .idle
+            return
+        }
         if let pausedEpoch, pausedEpoch == state.epoch { return }
         pausedEpoch = nil
 
@@ -227,6 +233,16 @@ final class SyncEngine {
             SyncRecordApplier.logger.error("同步写入本地数据失败：\(String(describing: error), privacy: .public)")
             status = .failed(.storage)
         }
+    }
+
+    /// 本机记录的同步服务地址是不是当前要连的地址（`AuthConfig.syncServiceURL`，随登录时定下的服务器地区变化）。
+    ///
+    /// 没记录过时按当前地址算，与 `SyncLifecycle.resetIfEndpointChanged(to:)` 的规则一致。
+    ///
+    /// - Parameter state: 本机同步状态。
+    /// - Returns: 地址一致或没记录过时为 true。
+    static func isBoundToCurrentEndpoint(_ state: SyncState) -> Bool {
+        state.serverEndpoint.map { $0 == AuthConfig.syncServiceURL.absoluteString } ?? true
     }
 
     /// 拉取：本机进度为 0 时全量，否则逐页增量；增量时被要求重置则改做全量。

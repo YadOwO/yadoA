@@ -391,6 +391,94 @@ struct AIPointsShopTests {
         #expect(storeKit.finishedIDs.isEmpty)
     }
 
+    @Test("换了服务器地区登录后，另一套服务器给的 token 的交易不上传、不结束；没带 token 的照常上传，换回原地区后再传")
+    func keepsTransactionsFromOtherServerRegion() async throws {
+        let api = FakeStoreAPI()
+        let storeKit = FakeStoreKit()
+        storeKit.products = [Self.product("p300")]
+        api.catalogResults = [.success(Self.catalog(["p300"]))]
+        var region = ServerRegion.mainland
+        let defaults = try Self.isolatedDefaults("otherRegion")
+        let shop = AIPointsShop(
+            api: api,
+            storeKit: storeKit,
+            currentUserID: { "user-1" },
+            currentServerRegion: { region },
+            defaults: defaults
+        )
+        // 在广州拉到商品列表，记下这个 token 是广州给的
+        await shop.refresh()
+
+        region = .global
+        storeKit.unfinished = [
+            Self.transaction(1, appAccountToken: Self.token, finishedIDs: storeKit),
+            Self.transaction(2, finishedIDs: storeKit),
+        ]
+        await shop.processUnfinishedTransactions()
+        #expect(api.uploads == ["jws-2"])
+        #expect(storeKit.finishedIDs == [2])
+        let deferred = await shop.deliver(Self.transaction(1, appAccountToken: Self.token, finishedIDs: storeKit))
+        #expect(deferred == .deferred(.otherAccount))
+
+        region = .mainland
+        storeKit.unfinished = [Self.transaction(1, appAccountToken: Self.token, finishedIDs: storeKit)]
+        await shop.processUnfinishedTransactions()
+        #expect(api.uploads == ["jws-2", "jws-1"])
+        #expect(storeKit.finishedIDs == [2, 1])
+    }
+
+    @Test("本机没见过的 token（例如在另一台设备上买的）照常上传")
+    func uploadsTransactionsWithUnknownToken() async throws {
+        let api = FakeStoreAPI()
+        let storeKit = FakeStoreKit()
+        let defaults = try Self.isolatedDefaults("unknownToken")
+        let shop = AIPointsShop(
+            api: api,
+            storeKit: storeKit,
+            currentUserID: { "user-1" },
+            currentServerRegion: { .global },
+            defaults: defaults
+        )
+        storeKit.unfinished = [Self.transaction(3, appAccountToken: Self.token, finishedIDs: storeKit)]
+        await shop.processUnfinishedTransactions()
+        #expect(api.uploads == ["jws-3"])
+        #expect(storeKit.finishedIDs == [3])
+    }
+
+    @Test("同一个用户 ID 换了服务器地区：旧商品列表作废，不拿旧 token 付款，重新拉列表后用新地区的 token")
+    func catalogIsPerServerRegion() async throws {
+        let api = FakeStoreAPI()
+        let storeKit = FakeStoreKit()
+        storeKit.products = [Self.product("p300")]
+        storeKit.purchaseOutcome = .cancelled
+        let globalToken = try #require(UUID(uuidString: "0B9D3C1E-2F4A-4B5C-8D6E-7F8091A2B3C4"))
+        api.catalogResults = [
+            .success(Self.catalog(["p300"])),
+            .success(AIStoreCatalog(isEnabled: true, appAccountToken: globalToken, items: [AIStoreItem(productID: "p300", points: 300)])),
+        ]
+        var region = ServerRegion.mainland
+        let defaults = try Self.isolatedDefaults("catalogRegion")
+        let shop = AIPointsShop(
+            api: api,
+            storeKit: storeKit,
+            currentUserID: { "user-1" },
+            currentServerRegion: { region },
+            defaults: defaults
+        )
+        await shop.refresh()
+        let offer = try #require(shop.offers.first)
+
+        region = .global
+        await shop.purchase(offer)
+        #expect(storeKit.purchases.isEmpty)
+
+        await shop.refreshIfNeeded()
+        #expect(api.catalogRequests == 2)
+        let refreshedOffer = try #require(shop.offers.first)
+        await shop.purchase(refreshedOffer)
+        #expect(storeKit.purchases.map { $0.token } == [globalToken])
+    }
+
     // MARK: - 购买
 
     @Test("购买成功：带上账号 token 付款，上传入账后才结束交易，刷新余额并提示到账点数")
@@ -817,10 +905,34 @@ struct AIPointsShopTests {
     }
 
     /// 待入账的交易；结束时记进 `finishedIDs`。
-    static func transaction(_ id: UInt64, finishedIDs storeKit: FakeStoreKit? = nil) -> AIStoreTransaction {
-        AIStoreTransaction(id: id, productID: "p300", signedTransaction: "jws-\(id)") { [weak storeKit] in
+    ///
+    /// - Parameters:
+    ///   - id: 交易 ID。
+    ///   - appAccountToken: 购买时带的账号标识；不传表示没带。
+    ///   - storeKit: 记下结束过的交易的假 StoreKit。
+    static func transaction(
+        _ id: UInt64,
+        appAccountToken: UUID? = nil,
+        finishedIDs storeKit: FakeStoreKit? = nil
+    ) -> AIStoreTransaction {
+        AIStoreTransaction(
+            id: id,
+            productID: "p300",
+            signedTransaction: "jws-\(id)",
+            appAccountToken: appAccountToken
+        ) { [weak storeKit] in
             await MainActor.run { storeKit?.finishedIDs.append(id) }
         }
+    }
+
+    /// 每个用例一份隔离的本机存储，用来记 appAccountToken 所属的服务器。
+    ///
+    /// - Parameter name: 用例名，拼进 suite 名区分。
+    static func isolatedDefaults(_ name: String) throws -> UserDefaults {
+        let suiteName = "AIPointsShopTests.\(name)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        return defaults
     }
 }
 

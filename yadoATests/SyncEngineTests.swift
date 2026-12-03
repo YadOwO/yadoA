@@ -239,6 +239,41 @@ struct SyncEngineTests {
         }
     }
 
+    @Test("本机绑定的是另一套服务器（刚换地区登录、还没解除绑定）时不请求，地址对上或没记录过时照常同步")
+    func skipsWhenBoundToAnotherEndpoint() async throws {
+        try await withEnvironment { environment in
+            let device = try environment.makeDevice()
+            let accountID = UUID()
+            try saveAccount(id: accountID, in: device.container)
+            let otherEndpoint = AuthConfig.syncServiceURL.absoluteString == AuthConfig.prodMainland.syncServiceEndpoint
+                ? AuthConfig.prodGlobal.syncServiceEndpoint
+                : AuthConfig.prodMainland.syncServiceEndpoint
+            device.updateState { $0.serverEndpoint = otherEndpoint }
+
+            await device.engine.synchronize()
+            #expect(device.engine.status == .idle)
+            let skipped = await environment.server.record(.account, accountID)
+            #expect(skipped == nil)
+            #expect(try !pendingEntries(in: device.container).isEmpty)
+
+            device.updateState { $0.serverEndpoint = AuthConfig.syncServiceURL.absoluteString }
+            await device.engine.synchronize()
+            let pushed = await environment.server.record(.account, accountID)
+            #expect(pushed != nil)
+        }
+    }
+
+    @Test("没记录过服务地址的同步状态按当前地址算")
+    func missingEndpointCountsAsCurrent() {
+        var state = SyncState()
+        #expect(state.serverEndpoint == nil)
+        #expect(SyncEngine.isBoundToCurrentEndpoint(state))
+        state.serverEndpoint = AuthConfig.syncServiceURL.absoluteString
+        #expect(SyncEngine.isBoundToCurrentEndpoint(state))
+        state.serverEndpoint = "https://other.example.com"
+        #expect(!SyncEngine.isBoundToCurrentEndpoint(state))
+    }
+
     @Test("推送时服务端已有更新的版本（stale）：用服务端版本覆盖本地")
     func staleResultOverwritesLocal() async throws {
         try await withEnvironment { environment in
