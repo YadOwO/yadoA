@@ -78,6 +78,47 @@ struct BookkeepingTransactionDetailPresentationTests {
         )
 
         #expect(detail.accountIcon?.brandImageName == "BrandCMB")
+        // 银行的卡名称带上卡种，和同一家银行的信用卡分得开
+        #expect(detail.accountName == "招商银行储蓄卡")
+    }
+
+    @Test("同一家银行有两张储蓄卡时详情里的账户名带尾号")
+    func detailDistinguishesSameBankCardsByLastFourDigits() throws {
+        let accountID = UUID()
+        let transaction = try AccountTransaction.validatingDiningExpense(
+            id: UUID(),
+            accountID: accountID,
+            amount: 18,
+            currencyCode: "CNY",
+            transactionDay: 20260826
+        )
+        let accounts = [("1234", accountID), ("5678", UUID())].map { digits, id in
+            Account(
+                id: id,
+                typeRawValue: AccountType.debitCard.rawValue,
+                templateID: "debitCard.cmb",
+                name: "招商银行",
+                note: nil,
+                lastFourDigits: digits,
+                balance: 100,
+                currencyCode: "CNY",
+                createdAt: Date(timeIntervalSince1970: 1),
+                updatedAt: Date(timeIntervalSince1970: 1)
+            )
+        }
+
+        let detail = try #require(
+            BookkeepingSearchPresentation.detail(
+                transactionID: transaction.id,
+                transactions: [transaction],
+                accounts: accounts,
+                ledgerCurrencyCode: "CNY",
+                calendar: utcCalendar,
+                locale: chineseLocale
+            )
+        )
+
+        #expect(detail.accountName == "招商银行储蓄卡（1234）")
     }
 
     @Test("没写备注时详情主标题回退到分类名")

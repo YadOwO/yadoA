@@ -2,6 +2,7 @@ import Foundation
 import Logto
 import LogtoClient
 import Observation
+import StoreKit
 
 /// 登录状态中心：封装 Logto 客户端，向界面暴露登录态与用户信息。
 ///
@@ -54,20 +55,45 @@ final class AuthStore {
         isAuthenticated && BundledOSSCredentialProvider().isAvailable
     }
 
-    private let client: LogtoClient
+    /// Logto 客户端，连当前服务器地区（`ServerRegion.current`）那套 Logto。
+    ///
+    /// 只在未登录时按新地区重建（见 `rebuildClientIfEndpointChanged()`）；已登录时地区不变，客户端也不换。
+    /// 凭证存在钥匙串里、不分地区，所以存下的地区必须始终和凭证所属的服务器一致。
+    private var client: LogtoClient
+
+    /// 建 `client` 时用的 Logto 地址，用来判断地区变了以后要不要重建。
+    private var clientEndpoint: String
+
+    /// 读取 App Store 地区（StoreKit `Storefront.countryCode`）的动作，登录时用来判断服务器地区；读到空值时返回 nil。
+    ///
+    /// 登录时经 `ServerRegion.lookUpStorefront(timeout:read:)` 调用，最多等 `ServerRegion.storefrontTimeout`。
+    private let storefrontCountryCode: @Sendable () async -> String?
 
     /// 当前是否允许联网：中国大陆地区同意隐私政策之前为 false。
     ///
     /// 为 false 时登录、刷新资料和获取服务凭证都不会发出请求；默认恒为 true，预览和测试无需关心。
     private let isNetworkAllowed: () -> Bool
 
-    /// - Parameter isNetworkAllowed: 查询当前是否允许联网的闭包，由 App 入口接到隐私政策同意状态上。
-    init(isNetworkAllowed: @escaping () -> Bool = { true }) {
+    /// - Parameters:
+    ///   - isNetworkAllowed: 查询当前是否允许联网的闭包，由 App 入口接到隐私政策同意状态上。
+    ///   - storefrontCountryCode: 读取 App Store 地区的动作，默认读 StoreKit 当前的 `Storefront`。
+    init(
+        isNetworkAllowed: @escaping () -> Bool = { true },
+        storefrontCountryCode: @escaping @Sendable () async -> String? = { await Storefront.current?.countryCode }
+    ) {
         self.isNetworkAllowed = isNetworkAllowed
+        self.storefrontCountryCode = storefrontCountryCode
         let client = Self.makeClient()
         self.client = client
+        clientEndpoint = AuthConfig.endpoint
         isAuthenticated = client.isAuthenticated
         profile = Self.readProfile(from: client)
+        #if DEBUG
+        // 截内购审核图时点数页要显示已登录的样子；只改界面状态，没有凭证，真实请求照样会失败
+        if AppStoreScreenshotFixture.signsInDemoAccount {
+            isAuthenticated = true
+        }
+        #endif
     }
 
     /// 发起登录，弹出 Logto 托管的登录 / 注册页。
@@ -80,6 +106,9 @@ final class AuthStore {
         isBusy = true
         errorMessage = nil
         defer { isBusy = false }
+
+        // 打开登录页之前定下这次连哪套服务器：登录页本身就属于那套服务器的 Logto
+        await chooseServerRegionForSignIn()
 
         do {
             try await client.signInWithBrowser(
@@ -111,7 +140,66 @@ final class AuthStore {
         await client.signOut()
         isAuthenticated = client.isAuthenticated
         profile = nil
+        resetServerRegionAfterSignOut()
         if let signedOutUserID { onSignedOut?(signedOutUserID) }
+    }
+
+    // MARK: - 服务器地区
+
+    #if DEBUG
+    /// 开发页手动指定服务器地区（nil 表示按 App Store 地区判断），未登录时立即按它切换；已登录时什么都不做。
+    ///
+    /// 用来拿 DebugProd 包测大陆那套服务器：手动指定的地区会一直保留，之后每次登录都按它来，退出登录也不清掉。
+    ///
+    /// - Parameter region: 手动指定的地区；nil 表示取消手动指定。
+    func setServerRegionOverride(_ region: ServerRegion?) {
+        guard !client.isAuthenticated, !isAuthenticated, !isBusy else { return }
+        if let region {
+            UserDefaults.standard.set(region.rawValue, forKey: ServerRegion.debugOverrideStorageKey)
+            ServerRegion.save(region, to: .standard)
+        } else {
+            UserDefaults.standard.removeObject(forKey: ServerRegion.debugOverrideStorageKey)
+            ServerRegion.reset(in: .standard)
+        }
+        rebuildClientIfEndpointChanged()
+    }
+    #endif
+
+    /// 登录前定下服务器地区：开发页手动指定过就用它，否则读 App Store 地区（`CHN` 连广州，其他或读到空值连美国；
+    /// 5 秒内没读完就按手机地区，`CN` 连广州、其他连美国），存下来，地区变了就按新地区重建 Logto 客户端。
+    ///
+    /// 已登录时直接返回，绝不切换地区：钥匙串里的凭证属于原来那套服务器。
+    private func chooseServerRegionForSignIn() async {
+        guard !client.isAuthenticated else { return }
+        // StoreKit 偶尔卡住不返回，限时读取，免得登录按钮一直转圈
+        let storefront = await ServerRegion.lookUpStorefront(read: storefrontCountryCode)
+        // 等待 StoreKit 期间状态可能已变（例如别处登录成功），再确认一次
+        guard !client.isAuthenticated else { return }
+        let region = ServerRegion.resolved(
+            storefront: storefront,
+            phoneRegionCode: AppRegion.code,
+            override: ServerRegion.debugOverride
+        )
+        ServerRegion.save(region, to: .standard)
+        rebuildClientIfEndpointChanged()
+    }
+
+    /// 本机凭证清空后清掉存下的服务器地区（回到默认的美国），下次登录时重新判断；客户端跟着换回默认地区。
+    ///
+    /// 主动退出、注销后的退出、凭证失效被清掉、重新登录时换了账号都会走到这里。
+    private func resetServerRegionAfterSignOut() {
+        guard !client.isAuthenticated else { return }
+        ServerRegion.reset(in: .standard)
+        rebuildClientIfEndpointChanged()
+    }
+
+    /// 当前地区的 Logto 地址和 `client` 用的不同时重建客户端；已登录时不重建。
+    ///
+    /// 各后端的地址不用另外处理：业务代码每次请求都读 `AuthConfig` 的当前值。
+    private func rebuildClientIfEndpointChanged() {
+        guard !client.isAuthenticated, AuthConfig.endpoint != clientEndpoint else { return }
+        client = Self.makeClient()
+        clientEndpoint = AuthConfig.endpoint
     }
 
     /// 从 Logto 拉取最新资料，覆盖登录时 ID token 里的快照。
@@ -293,6 +381,7 @@ final class AuthStore {
             await client.signOut()
             isAuthenticated = client.isAuthenticated
             profile = nil
+            resetServerRegionAfterSignOut()
             onSignedOut?(originalUserID)
         } else {
             isAuthenticated = client.isAuthenticated
@@ -376,6 +465,7 @@ final class AuthStore {
         await client.signOut()
         isAuthenticated = client.isAuthenticated
         profile = nil
+        resetServerRegionAfterSignOut()
         if let signedOutUserID { onSignedOut?(signedOutUserID) }
         return true
     }

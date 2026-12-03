@@ -375,11 +375,11 @@ nonisolated enum VoiceSpeechLocale {
     ///
     /// - Parameters:
     ///   - locale: App 界面语言。
-    ///   - deviceRegion: 设备地区，默认取系统设置。
+    ///   - deviceRegion: 设备地区，默认取 `AppRegion.locale.region`（系统设置，开发包可模拟别的地区）。
     /// - Returns: 实际识别用的语言。
     @concurrent static func recognitionLocale(
         for locale: Locale,
-        deviceRegion: Locale.Region? = Locale.current.region
+        deviceRegion: Locale.Region? = AppRegion.locale.region
     ) async -> Locale {
         for candidate in preferredLocales(for: locale, deviceRegion: deviceRegion) {
             if await isSupported(candidate) {

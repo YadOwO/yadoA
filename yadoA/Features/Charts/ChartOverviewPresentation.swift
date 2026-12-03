@@ -82,6 +82,9 @@ struct ChartOverviewPresentation: Equatable {
     /// 当前语言环境下的周期范围标题。
     let formattedPeriod: String
 
+    /// 当前周期包含起止两天的业务日范围；分类明细按它筛出与排行榜同一周期的流水。日历推算失败时为 `nil`。
+    let dayRange: BookkeepingSearchDateRange?
+
     /// 当前周期所选类型的有效流水的精确总额。
     let totalAmount: Decimal
 
@@ -201,6 +204,13 @@ struct ChartOverviewPresentation: Equatable {
             locale: locale,
             calendar: calendar
         )
+        // 区间右端是开的，最后一天是结束时刻的前一天
+        self.dayRange = calendar.date(byAdding: .day, value: -1, to: interval.end).flatMap { lastDate in
+            BookkeepingSearchDateRange(
+                startDay: TransactionDay.encode(interval.start, calendar: calendar),
+                endDay: TransactionDay.encode(lastDate, calendar: calendar)
+            )
+        }
         self.totalAmount = periodTransactions.reduce(into: Decimal.zero) { total, transaction in
             total += transaction.amount
         }

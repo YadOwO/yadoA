@@ -200,7 +200,10 @@ enum AccountListPresentation {
             ?? AccountLocalization.string("account.amount.value", locale: locale)
         let formattedAmount = balance.formattedCurrency(locale: locale, currencyCode: currencyCode)
         let detail: String
-        if let suffix = lastFourDigits {
+        // 银行的卡名称里已经有卡种（「招商银行信用卡」），这一行只写尾号，不再重复卡种
+        if let suffix = lastFourDigits, template?.isBank == true {
+            detail = AccountLocalization.formatted("account.list.last_four_format", value: suffix, locale: locale)
+        } else if let suffix = lastFourDigits {
             detail = String(
                 format: AccountLocalization.string("account.list.type_suffix_format", locale: locale),
                 locale: locale,
@@ -219,9 +222,7 @@ enum AccountListPresentation {
 
         return AccountRowPresentation(
             id: id,
-            name: accountType?.showsEditableName == false
-                ? (template?.name(locale: locale) ?? name)
-                : name,
+            name: Account.displayName(accountType: accountType, templateID: templateID, name: name, locale: locale),
             detail: detail,
             formattedAmount: formattedAmount,
             amountLabel: amountLabel,
@@ -284,9 +285,10 @@ enum AccountListPresentation {
     }
 
     /// 仅接受与持久账户类型一致的当前静态模板，避免过期或损坏 ID 误配品牌。
+    ///
+    /// 查的是所有地区的模板，不看当前地区：换了地区以后，老账户照样显示原来的机构名称和图标。
     static func template(id: String?, accountType: AccountType?) -> AccountTemplate? {
-        guard let id, let accountType else { return nil }
-        return accountType.templates.first { $0.id == id }
+        AccountTemplate.template(id: id, matching: accountType)
     }
 }
 

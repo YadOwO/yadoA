@@ -23,6 +23,9 @@ struct CategoryEditView: View {
     /// 最近一次保存是否失败。
     @State private var isSaveFailed = false
 
+    /// 是否正在打开图标选择页。
+    @State private var isPickingSymbol = false
+
     /// - Parameter route: 新增或编辑的目标。
     init(route: CategoryEditorRoute) {
         self.route = route
@@ -59,47 +62,39 @@ struct CategoryEditView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                symbolPreview
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-            }
+        // 和账户编辑页同一套写法：纸面上一张手绘方框卡片，左边项目名、右边内容，不用系统表单
+        LedgerFormPage {
+            symbolPreview
+                .frame(maxWidth: .infinity)
 
-            Section {
-                TextField(
-                    text("category.edit.name.placeholder"),
-                    text: $name
-                )
-                .accessibilityIdentifier("category-edit-name")
-            } header: {
-                Text(text("category.edit.name"))
-            } footer: {
-                nameFooter
-            }
-
-            Section {
-                NavigationLink {
-                    CategorySymbolPickerView(selection: $symbolName)
-                } label: {
-                    HStack {
-                        Text(text(symbolName == nil ? "category.edit.symbol.choose" : "category.edit.symbol.change"))
-                        Spacer()
-                        if let symbolName {
-                            Image(systemName: symbolName)
-                                .foregroundStyle(.tint)
-                                .accessibilityHidden(true)
-                        }
-                    }
+            LedgerCard(seed: 612) {
+                LedgerFormRow(title: text("category.edit.name")) {
+                    TextField(
+                        text("category.edit.name"),
+                        text: $name,
+                        prompt: Text(text("category.edit.name.placeholder"))
+                    )
+                    .accessibilityIdentifier("category-edit-name")
                 }
+
+                Button {
+                    isPickingSymbol = true
+                } label: {
+                    symbolRow
+                }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("category-edit-symbol")
-            } header: {
-                Text(text("category.edit.symbol"))
             }
+
+            nameFooter
+                .font(.footnote)
+                .padding(.horizontal, 4)
         }
-        .paperPage()
         .navigationTitle(text(editingItem == nil ? "category.edit.title.create" : "category.edit.title.edit"))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $isPickingSymbol) {
+            CategorySymbolPickerView(selection: $symbolName, onPicked: { isPickingSymbol = false })
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(text("common.cancel"), systemImage: "xmark") { dismiss() }
@@ -127,6 +122,19 @@ struct CategoryEditView: View {
                     .fill(Color.accentColor.opacity(0.08))
             }
             .accessibilityHidden(true)
+    }
+
+    /// 卡片里选图标的一行：左边项目名，右边「选择图标 / 更换图标」加箭头；选中的图标已经在页面顶部放大显示。
+    private var symbolRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text(text("category.edit.symbol"))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(text(symbolName == nil ? "category.edit.symbol.choose" : "category.edit.symbol.change"))
+                .foregroundStyle(.primary)
+            LedgerChevron()
+        }
+        .ledgerCardRow()
     }
 
     /// 名称下方的字数和实时校验结果。

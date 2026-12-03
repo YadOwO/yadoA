@@ -267,6 +267,31 @@ struct SyncLifecycleTests {
         }
     }
 
+    @Test("登录后换了服务器地区：暂停引擎解除绑定、清空台账；地址没变时什么都不改")
+    func endpointChangeAfterSignInUnbinds() async throws {
+        try await SyncTestEnvironment.run { environment in
+            let device = try environment.makeDevice()
+            let accountID = UUID()
+            try saveAccount(id: accountID, in: device.container)
+            await device.engine.synchronize()
+            let lifecycle = lifecycle(for: device, in: environment)
+            try lifecycle.resetIfEndpointChanged(to: AuthConfig.syncServiceURL)
+            let before = device.state
+
+            #expect(try await lifecycle.resetIfEndpointChangedSuspendingEngine(to: AuthConfig.syncServiceURL) == false)
+            #expect(device.state == before)
+
+            let mainland = try #require(URL(string: AuthConfig.prodMainland.syncServiceEndpoint))
+            #expect(try await lifecycle.resetIfEndpointChangedSuspendingEngine(to: mainland))
+            // 恢复引擎时会立即同步一次，等它结束再看状态
+            await device.engine.waitUntilIdle()
+            #expect(!device.state.isBound)
+            #expect(device.state.serverEndpoint == mainland.absoluteString)
+            #expect(try allEntries(in: device.container).isEmpty)
+            #expect(try ModelContext(device.container).account(id: accountID) != nil)
+        }
+    }
+
     @Test("删除云端数据并解除绑定，本机数据保留")
     func deleteCloudDataUnbinds() async throws {
         try await SyncTestEnvironment.run { environment in

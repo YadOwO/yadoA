@@ -14,10 +14,14 @@ struct DeactivatedAccountListView: View {
 
         Group {
             if accounts.isEmpty {
-                ContentUnavailableView(
-                    AccountLocalization.string("account.deactivated.empty", locale: locale),
-                    systemImage: "archivebox"
-                )
+                // 与账户页的空状态一致，图标换成手绘卡片
+                ContentUnavailableView {
+                    Label {
+                        Text(AccountLocalization.string("account.deactivated.empty", locale: locale))
+                    } icon: {
+                        HandDrawnCardIllustration()
+                    }
+                }
             } else {
                 LedgerFormPage {
                     // 与账户页同样按分类分组排序。

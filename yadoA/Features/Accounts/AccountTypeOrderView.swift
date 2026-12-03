@@ -13,6 +13,9 @@ struct AccountTypeOrderView: View {
     /// 最近一次保存是否失败。
     @State private var isSaveFailed = false
 
+    /// 手机所在地区（开发包可模拟），决定分类说明里提哪些钱包和支付产品；打开页面时取一次。
+    @State private var region = AppRegion.code
+
     var body: some View {
         let order = AccountDisplayOrder(preferences: preferences)
         let accountTypes = order.accountTypes
@@ -86,15 +89,20 @@ struct AccountTypeOrderView: View {
 
     /// 分类名下面的一行说明，告诉用户这个分类里有哪些账户；没有说明的分类（现金、储蓄卡、自定义资产）为 nil。
     ///
-    /// 虚拟账户单独写明微信、支付宝：新建账户时它俩是单独的快捷入口，用户不知道排序时要拖「虚拟账户」。
-    /// 新建页里虚拟账户的说明是「其他电子钱包」，因为微信、支付宝已经列在旁边，这里不能照搬。
+    /// 虚拟账户单独写明包含哪些钱包：新建账户时当地常用钱包是单独的快捷入口，用户不知道排序时要拖「虚拟账户」。
+    /// 大陆写明微信、支付宝、云闪付，其他地区只笼统写电子钱包和支付应用。
+    /// 新建页里虚拟账户的说明是「其他电子钱包」，因为常用钱包已经列在旁边，这里不能照搬。
     ///
     /// - Parameter accountType: 要说明的分类。
     private func note(for accountType: AccountType) -> String? {
         if accountType == .virtualAccount {
-            return text("account.type_order.virtualAccount.note")
+            return text(
+                region == "CN"
+                    ? "account.type_order.virtualAccount.note"
+                    : "account.type_order.virtualAccount.note.overseas"
+            )
         }
-        return accountType.subtitle(locale: locale)
+        return accountType.subtitle(locale: locale, region: region)
     }
 
     /// 写入新的分类顺序，失败时提示。

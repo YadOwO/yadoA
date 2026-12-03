@@ -33,7 +33,7 @@ struct AccountDetailPresentationTests {
 
         #expect(resolved === selected)
         #expect(detail.id == selectedID)
-        #expect(detail.name == "China Construction Bank")
+        #expect(detail.name == "China Construction Bank Debit Card")
         #expect(detail.typeTitle == "Debit Card")
         #expect(detail.institution == "China Construction Bank")
         #expect(detail.lastFourDigits == "1234")

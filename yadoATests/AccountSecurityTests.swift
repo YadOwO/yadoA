@@ -642,33 +642,33 @@ struct AccountSecurityTests {
     @Test("邮箱账号两套环境都开放")
     func emailAccountAvailableInBothEnvironments() {
         #expect(AuthConfig.dev.isEmailAccountAvailable)
-        #expect(AuthConfig.prod.isEmailAccountAvailable)
+        #expect(AuthConfig.prodGlobal.isEmailAccountAvailable)
     }
 
     @Test("设置 / 修改密码两套环境都开放")
     func passwordChangeAvailableInBothEnvironments() {
         #expect(AuthConfig.dev.isPasswordChangeAvailable)
-        #expect(AuthConfig.prod.isPasswordChangeAvailable)
+        #expect(AuthConfig.prodGlobal.isPasswordChangeAvailable)
     }
 
     @Test("App 内关联 Apple 两套环境都开放，连接器 ID 各是各的")
     func appleLinkAvailableInBothEnvironments() {
         #expect(AuthConfig.dev.appleSocialConnectorID == "5h6hh92rverfc70a38tk8")
-        #expect(AuthConfig.prod.appleSocialConnectorID == "iyxaim1nvvp792xmq1fjr")
+        #expect(AuthConfig.prodGlobal.appleSocialConnectorID == "iyxaim1nvvp792xmq1fjr")
     }
 
     @Test("设置页的「重看引导」「截图记账」只在 dev 显示，线上暂时隐藏")
     func onboardingReplayAndScreenshotShortcutOnlyInDev() {
         #expect(AuthConfig.dev.isOnboardingReplayAvailable)
-        #expect(!AuthConfig.prod.isOnboardingReplayAvailable)
+        #expect(!AuthConfig.prodGlobal.isOnboardingReplayAvailable)
         #expect(AuthConfig.dev.isScreenshotShortcutAvailable)
-        #expect(!AuthConfig.prod.isScreenshotShortcutAvailable)
+        #expect(!AuthConfig.prodGlobal.isScreenshotShortcutAvailable)
     }
 
     @Test("语音耗时只在 dev 能点开明细，线上只留一行概要")
     func voiceTimingDetailOnlyInDev() {
         #expect(AuthConfig.dev.isVoiceTimingDetailAvailable)
-        #expect(!AuthConfig.prod.isVoiceTimingDetailAvailable)
+        #expect(!AuthConfig.prodGlobal.isVoiceTimingDetailAvailable)
     }
 
     // MARK: - 关联 Apple 的回程

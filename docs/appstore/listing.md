@@ -1,6 +1,6 @@
 # 芽豆资产 App Store 上架资料
 
-整理日期：2026-11-26。
+整理日期：2026-11-26；2026-12-01 补上订阅管理和记账币种。
 
 依据：yadoA `dev` 上的代码、yado_run `dev` 上的法律文档（`src/content/legal/yadoa/` 下的用户协议、隐私政策、第三方信息共享清单）、yado_ai `dev` 上的点数和内购配置。
 
@@ -22,8 +22,8 @@
 | 名称 | 30 | 4 | 10 |
 | 副标题 | 30 | 10 | 25 |
 | 宣传文本 | 170 | 64 | 169 |
-| 描述 | 4000 | 898 | 2555 |
-| 关键词 | 100 | 67 | 99 |
+| 描述 | 4000 | 987 | 2876 |
+| 关键词 | 100 | 72 | 99 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
 
@@ -180,11 +180,13 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 【图表】
 · 按周、月、年看收入和支出，再按分类看钱花在了哪里、怎么变化。
 
-【周期记账、每日提醒、搜索和分类】
+【订阅、周期记账、提醒、搜索和分类】
+· 订阅管理：影音会员、AI 工具、云存储这些订阅记在一处，每月花多少一眼看清，扣费前提醒你；对芽豆助手说一句也能记好。
 · 周期记账：房租、会员这类固定收支，到日子自动记上。
 · 每日记账提醒：按你设的时间轻轻提醒一下，不再忘记。
 · 搜索记账：按关键词和日期找回任何一笔。
 · 分类管理：按自己的习惯增减、调整分类。
+· 记账币种：默认跟着手机地区走，也可以在设置里换。
 
 【隐私与掌控】
 · 基础记账不登录也能用，账本默认只存在这台手机上。
@@ -201,15 +203,15 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 · 点数用于 App 内的 AI 功能，不能提现，也不能转让。具体数量和价格以 App 内显示为准。
 · AI 的结果可能有误，请核对后再保存；统计和图表只是对你所记数据的整理，不构成理财建议。
 ```
-字数：898 / 4000
+字数：987 / 4000
 
 ### 关键词
 
 <!-- field: zh-Hans keywords -->
 ```
-记账,账本,语音记账,收支,账单,流水,银行卡,信用卡,周期记账,每日提醒,小票,面容ID,备份,个人财务,AI记账,图表,分类,支出
+记账,账本,语音记账,收支,账单,流水,银行卡,信用卡,周期记账,订阅管理,每日提醒,小票,面容ID,备份,个人财务,AI记账,图表,分类,支出
 ```
-字数：67 / 100
+字数：72 / 100
 
 选词的原则：英文逗号分隔，逗号后不加空格；不重复名称里的「芽豆」「资产」（所以也没有「净资产」）；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
 
@@ -261,11 +263,13 @@ ACCOUNTS AND NET WORTH
 CHARTS
 • See income and expenses by week, month or year, then break spending down by category.
 
-RECURRING, REMINDERS, SEARCH AND CATEGORIES
+SUBSCRIPTIONS, RECURRING, REMINDERS, SEARCH AND CATEGORIES
+• Subscriptions: keep streaming, AI tools, cloud storage and other subscriptions in one list, see what they cost each month, and get a reminder before each charge. You can also add one just by telling Yado Assistant.
 • Recurring: rent, memberships and other regular items are logged when they're due.
 • Daily Reminder: a gentle nudge at the time you choose.
 • Search: find any entry by keyword or date range.
 • Categories: add, edit and arrange categories your way.
+• Currency: your ledger currency follows your region, and you can change it in Settings.
 
 PRIVATE BY DEFAULT, YOURS TO CONTROL
 • Core bookkeeping works without an account, and your ledger stays on this phone by default.
@@ -282,7 +286,7 @@ AI POINTS
 • Points work for AI features inside the app and can't be cashed out or transferred. Amounts and prices are shown in the app.
 • AI results can be wrong, so check entries before you save them. Charts and stats summarize what you record and are not financial advice.
 ```
-字数：2555 / 4000
+字数：2876 / 4000
 
 ### 关键词
 
@@ -293,6 +297,164 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 字数：99 / 100
 
 选词的原则同中文：英文逗号分隔，逗号后不加空格；不重复名称里的 Yado、Asset；不写别家的商标；没有 budget，因为 App 没有预算功能。「net worth」中间的空格是词内的空格，不是逗号后的空格。
+
+## 三之二、繁體中文（zh-Hant）和英式英文（en-GB）
+
+2026-12-02 加。苹果的商店按语言显示：英国、新加坡、韩国、香港、台湾的商店不显示美式英文（en-US），所以要单独建这两个版本。繁体给香港和台湾共用，用台湾用语，金额例子按台币；英式英文沿用美式英文的文案，只改英式拼写。法律页网址仍填简体中文和英文那两个（官网没有繁体版）。
+
+### 繁體名稱
+
+<!-- field: zh-Hant name -->
+```
+芽豆資產
+```
+字数：4 / 30
+
+### 繁體副標題
+
+<!-- field: zh-Hant subtitle -->
+```
+說一句話，帳就記好了
+```
+字数：10 / 30
+
+### 繁體宣傳文本
+
+<!-- field: zh-Hant promo -->
+```
+會聽話的帳本。說一句話，帳就記好了：語音、打字、拍收據都能記。AI 記帳需登入並連網，會消耗 AI 點數；基本記帳不登入也能用。
+```
+字数：64 / 170
+
+### 繁體描述
+
+<!-- field: zh-Hant description -->
+```
+會聽話的帳本。說一句話，帳就記好了。
+
+芽豆資產是一本放在手機裡的帳本：想到什麼，就說什麼。帳戶、淨資產和圖表放在一起，錢花到哪、還剩多少，心裡有數。
+
+【語音記帳與芽豆助手】
+· 按住螢幕底部的麥克風，說「午餐 120，計程車 180」，一句話記成兩筆，自動分好類、選好帳戶。
+· 記、改、刪、查都可以用說的：「剛剛計程車那筆改成 200」「早上那杯咖啡刪掉」「這個月吃飯花了多少」。
+· 不方便說話，就點麥克風右邊的鍵盤圖示，在芽豆助手裡打字；拍張收據或從相簿選一張圖，也能記帳。
+
+【帳戶與淨資產】
+· 現金、金融卡、信用卡、虛擬帳戶、投資、負債、債權，都可以建成帳戶，放在一起看。
+· 帳戶頁彙總淨資產，資產分析按淨資產、資產、負債看走勢和組成。
+
+【圖表】
+· 按週、月、年看收入和支出，再按分類看錢花在哪裡、怎麼變化。
+
+【訂閱、週期記帳、提醒、搜尋和分類】
+· 訂閱：影音會員、AI 工具、雲端儲存這些訂閱記在一起，每月花多少一眼看清，扣款前提醒你；對芽豆助手說一句也能記好。
+· 週期記帳：房租、會員這類固定收支，到日子自動記上。
+· 每日記帳提醒：按你設定的時間輕輕提醒一下，不再忘記。
+· 搜尋記帳：按關鍵字和日期找回任何一筆。
+· 分類管理：按自己的習慣增減、調整分類。
+· 記帳幣別：預設跟著手機地區，也可以在設定裡更換。
+
+【隱私與掌控】
+· 基本記帳不登入也能用，帳本預設只存在這支手機上。
+· 雲端同步預設關閉，要不要同步由你開啟，隨時能關；登入本身不會上傳帳本。
+· 語音由 iOS 系統轉成文字，錄音不會傳送到芽豆的伺服器。
+· Face ID / 密碼鎖：打開 App 先驗證，防止他人查看你的帳本。
+· 隨時「匯出全部資料」做備份，換手機時用「從備份回復」找回。
+· 深色模式：晚上也不刺眼。
+
+【AI 點數】
+· AI 記帳（語音、打字、拍收據）需要登入並連網，使用時會消耗 AI 點數。
+· 新帳號會贈送點數，每日簽到也能免費領取，也可以在 App 內購買。
+· 在 App 內購買的點數永不過期；簽到等免費獲得的點數有有效期限，以 App 內顯示為準。
+· 點數用於 App 內的 AI 功能，不能提領，也不能轉讓。具體數量和價格以 App 內顯示為準。
+· AI 的結果可能有誤，請核對後再儲存；統計和圖表只是對你所記資料的整理，不構成理財建議。
+```
+字数：996 / 4000
+
+### 繁體關鍵詞
+
+<!-- field: zh-Hant keywords -->
+```
+記帳,帳本,語音記帳,收支,帳單,金融卡,信用卡,週期記帳,訂閱,每日提醒,收據,密碼鎖,備份,個人理財,AI記帳,圖表,分類,支出
+```
+字数：66 / 100
+
+### 英式英文名称
+
+<!-- field: en-GB name -->
+```
+Yado Asset
+```
+字数：10 / 30
+
+### 英式英文副标题
+
+<!-- field: en-GB subtitle -->
+```
+Say it once. It's logged.
+```
+字数：25 / 30
+
+### 英式英文宣传文本
+
+<!-- field: en-GB promo -->
+```
+A ledger that listens. Say it once, and it's written down. Speak, type or snap a receipt. AI bookkeeping needs sign-in and uses AI points; basic entries need no account.
+```
+字数：169 / 170
+
+### 英式英文描述
+
+<!-- field: en-GB description -->
+```
+A ledger that listens. Say it once, and it's written down.
+
+Yado Asset is a ledger that lives on your phone. Say what you spent and it's recorded. Accounts, net worth and charts sit in one place, so you can see where your money went and what's left.
+
+VOICE ENTRY AND YADO ASSISTANT
+• Hold the mic at the bottom of the screen and say "Lunch 32, taxi 28." One sentence becomes two entries, sorted into categories and matched to your accounts.
+• Add, edit, delete and look things up by voice: "Change that taxi to 40." "Delete this morning's coffee." "How much did I spend on food this month?"
+• Can't talk? Tap the keyboard icon beside the mic to open Yado Assistant and type. Take a photo of a receipt or pick a picture, and it can be recorded too.
+
+ACCOUNTS AND NET WORTH
+• Cash, debit cards, credit cards, virtual accounts, investments, debts and receivables, all in one view.
+• The Accounts tab sums up your net worth, and asset analysis shows trends and breakdowns for net worth, assets and liabilities.
+
+CHARTS
+• See income and expenses by week, month or year, then break spending down by category.
+
+SUBSCRIPTIONS, RECURRING, REMINDERS, SEARCH AND CATEGORIES
+• Subscriptions: keep streaming, AI tools, cloud storage and other subscriptions in one list, see what they cost each month, and get a reminder before each charge. You can also add one just by telling Yado Assistant.
+• Recurring: rent, memberships and other regular items are logged when they're due.
+• Daily Reminder: a gentle nudge at the time you choose.
+• Search: find any entry by keyword or date range.
+• Categories: add, edit and arrange categories your way.
+• Currency: your ledger currency follows your region, and you can change it in Settings.
+
+PRIVATE BY DEFAULT, YOURS TO CONTROL
+• Core bookkeeping works without an account, and your ledger stays on this phone by default.
+• Cloud sync is off until you turn it on, and you can turn it off anytime. Signing in does not upload your ledger.
+• Speech is turned into text by iOS, and recordings are not sent to Yado's servers.
+• Face ID / Passcode Lock asks for verification when the app opens, so others can't look through your ledger.
+• Use Export all data to back up, and Restore from backup to bring everything to a new phone.
+• Dark mode keeps it easy on the eyes at night.
+
+AI POINTS
+• AI bookkeeping (voice, typing and receipt photos) requires signing in and a network connection, and uses AI points.
+• New accounts get points, Daily Check-in gives free points, and you can also buy points in the app.
+• Points you buy in the app never expire. Free points expire as shown in the app.
+• Points work for AI features inside the app and can't be cashed out or transferred. Amounts and prices are shown in the app.
+• AI results can be wrong, so check entries before you save them. Charts and stats summarise what you record and are not financial advice.
+```
+字数：2876 / 4000
+
+### 英式英文关键词
+
+<!-- field: en-GB keywords -->
+```
+bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt,reminder,backup,AI
+```
+字数：99 / 100
 
 ## 四、App 信息
 
@@ -394,6 +556,8 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 | 净资产与资产分析 | 账户页汇总净资产，资产分析看走势和构成 | 账户 Tab 顶部的汇总卡片，点进资产分析 | 不要 | - [ ] |
 | 图表 | 按周、月、年看收入和支出，再按分类看 | 图表 Tab，点分类进入分类统计 | 不要 | - [ ] |
 | 周期记账 | 房租、会员这类固定收支到日子自动记 | 我的 › 周期记账 | 不要 | - [ ] |
+| 订阅管理 | 订阅记在一处，看每月花多少，扣费前提醒，也能对芽豆助手说 | 我的 › 订阅（记账那组，挨着周期记账）；说着加要登录 | 不要（AI 添加要） | - [ ] |
+| 记账币种 | 默认跟手机地区，设置里能换 | 我的 › 设置 › 记账 › 记账币种 | 不要 | - [ ] |
 | 每日记账提醒 | 按设的时间提醒 | 我的 › 设置 › 记账 › 每日记账提醒（开关加提醒时间） | 不要；要允许通知 | - [ ] |
 | 搜索记账 | 按关键词和日期找回任何一笔 | 记账 Tab 右上角的放大镜「搜索记账」；账本里至少有一笔流水才会出现 | 不要 | - [ ] |
 | 分类管理 | 增减、调整分类 | 我的 › 分类管理 | 不要 | - [ ] |
@@ -440,10 +604,7 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 
 ### 3. 已知不一致
 
-只记录，这次不改。
-
-- `docs/appstore/screenshots.html` 的第 7 张图（f7）里有一个小方块写着「轻点背面 / 截图记账」（英文 Back Tap / Log a screenshot），可线上包里这个入口是藏着的。交给截图那条想法处理；描述和核对表里都没有写截图记账。
-- 同一个文件第 6 张图（f6）的标题是「你的账本，只存在这台手机上」（英文 Your ledger lives on this phone），而云端同步是可选的、打开后账本会上传。要再看一下口径，和描述里的「默认只存在这台手机上」对齐。
+2026-12-01 已处理：`screenshots.html` 第 7 张图的「轻点背面 / 截图记账」（线上包里藏着）换成「订阅管理 / 扣费前提醒你」；第 6 张图标题从「只存在这台手机上」改成「默认只在手机上」（英文 Private by default），和描述的口径一致。
 
 ## 八、字数统计
 
@@ -459,7 +620,7 @@ from pathlib import Path
 LIMITS = {"name": 30, "subtitle": 30, "promo": 170, "description": 4000, "keywords": 100}
 LABELS = {"name": "名称", "subtitle": "副标题", "promo": "宣传文本", "description": "描述", "keywords": "关键词"}
 # 关键词里不能重复名称里的词（按小写比较）
-NAME_WORDS = {"zh-Hans": ["芽豆", "资产"], "en-US": ["yado", "asset"]}
+NAME_WORDS = {"zh-Hans": ["芽豆", "资产"], "en-US": ["yado", "asset"], "zh-Hant": ["芽豆", "資產"], "en-GB": ["yado", "asset"]}
 # 文案里不能出现的写法（第一节第 3 条），按正则匹配、不分大小写
 BANNED = [
     r"广告", r"\bads?\b", r"advertis", r"端到端", r"end-to-end", r"ipad", r"横屏", r"landscape",
@@ -517,7 +678,7 @@ sys.exit(1 if problems else 0)
 EOF
 ```
 
-实际输出（2026-11-26 运行，退出码 0）：
+实际输出（2026-12-01 运行，退出码 0）：
 
 ```text
 字段 | 语言 | 字数 | 上限 | 是否超限
@@ -528,12 +689,12 @@ EOF
 名称 | zh-Hans | 4 | 30 | 未超限
 副标题 | zh-Hans | 10 | 30 | 未超限
 宣传文本 | zh-Hans | 64 | 170 | 未超限
-描述 | zh-Hans | 898 | 4000 | 未超限
-关键词 | zh-Hans | 67 | 100 | 未超限
+描述 | zh-Hans | 987 | 4000 | 未超限
+关键词 | zh-Hans | 72 | 100 | 未超限
 名称 | en-US | 10 | 30 | 未超限
 副标题 | en-US | 25 | 30 | 未超限
 宣传文本 | en-US | 169 | 170 | 未超限
-描述 | en-US | 2555 | 4000 | 未超限
+描述 | en-US | 2876 | 4000 | 未超限
 关键词 | en-US | 99 | 100 | 未超限
 关键词检查 zh-Hans：通过
 关键词检查 en-US：通过

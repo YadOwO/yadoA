@@ -182,7 +182,10 @@ struct VoiceSessionContractTests {
             now: "2026-10-20T12:30:00-07:00",
             defaultAccountId: nil,
             accounts: [
-                VoiceAccountOption(id: "A1", name: "微信", isActive: true, type: "virtualAccount", balance: "12.5"),
+                VoiceAccountOption(
+                    id: "A1", name: "微信", isActive: true, type: "virtualAccount", balance: "12.5",
+                    lastUsedDate: "2026-10-19"
+                ),
                 VoiceAccountOption(id: "A2", name: "花呗", isActive: true, type: "creditCard", balance: "-800"),
             ],
             categories: [VoiceCategoryOption(id: "other", name: "其他", type: .expense)],
@@ -202,6 +205,9 @@ struct VoiceSessionContractTests {
         let accounts = try #require(object["accounts"] as? [[String: Any]])
         #expect(accounts.map { $0["type"] as? String } == ["virtualAccount", "creditCard"])
         #expect(accounts.map { $0["balance"] as? String } == ["12.5", "-800"])
+        // 没记过收支的账户不带最近记账日期
+        #expect(accounts[0]["lastUsedDate"] as? String == "2026-10-19")
+        #expect(!accounts[1].keys.contains("lastUsedDate"))
         let events = try #require(object["events"] as? [[String: Any]])
         #expect(events.map { $0["kind"] as? String } == ["user", "tool_call", "tool_result", "tool_result", "assistant"])
         #expect(!events[0].keys.contains("selectedOptionId"))

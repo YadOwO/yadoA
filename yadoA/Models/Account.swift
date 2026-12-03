@@ -145,7 +145,7 @@ final class Account {
         if draft.accountType.requiresTemplateSelection {
             guard let template = draft.template,
                   template.accountType == draft.accountType,
-                  draft.accountType.templates.contains(where: { $0.id == template.id })
+                  AccountTemplate.template(id: template.id) != nil
             else { throw AccountValidationError.invalidTemplate }
         } else if draft.template != nil {
             throw AccountValidationError.invalidTemplate
@@ -214,14 +214,71 @@ extension Account {
         )
     }
 
-    /// 面向用户展示的账户名称。
+    /// 面向用户展示的账户名称，记账详情、搜索、AI 对话等单独写出账户名的地方都用它（或 `displayNames(for:locale:)`）。
     ///
     /// 「不关联账户」的名称按当前语言取词，不读创建时写进 `name` 的文案，切换语言或从另一种语言的设备同步后也不会串语言；
+    /// 银行卡、信用卡按 `displayName(accountType:templateID:name:locale:)` 显示机构名称，银行的卡带上卡种；
     /// 其他账户返回用户填的名称。
-    /// - Parameter locale: 解析「不关联账户」名称使用的语言环境。
-    /// - Returns: 展示用的账户名称。
+    /// - Parameter locale: 解析名称使用的语言环境。
+    /// - Returns: 展示用的账户名称，不带卡号尾号。
     func localizedName(locale: Locale = .current) -> String {
-        isUnlinked ? AccountLocalization.string("account.unlinked.name", locale: locale) : name
+        if isUnlinked { return AccountLocalization.string("account.unlinked.name", locale: locale) }
+        return Self.displayName(accountType: accountType, templateID: templateID, name: name, locale: locale)
+    }
+
+    /// 由账户字段得出展示名称，账户页的行和其他地方共用这条规则。
+    ///
+    /// 银行卡、信用卡不能改名，固定显示机构名称（按当前语言取，不读创建时存的 `name`）；
+    /// 机构是银行时再带上卡种，例如「招商银行储蓄卡」「招商银行信用卡」，同一家银行的两种卡一眼分得清，
+    /// AI 拿到的也是这个名字。花呗、Amex 这类只有信用账户的机构不带卡种。模板找不到时退回存的名称。
+    /// - Parameters:
+    ///   - accountType: 账户类型；未知类型为 `nil`。
+    ///   - templateID: 账户存的模板编号。
+    ///   - name: 账户存的名称。
+    ///   - locale: 文案使用的语言环境。
+    /// - Returns: 展示用的账户名称，不带卡号尾号。
+    static func displayName(accountType: AccountType?, templateID: String?, name: String, locale: Locale) -> String {
+        guard let accountType, !accountType.showsEditableName,
+              let template = AccountTemplate.template(id: templateID, matching: accountType)
+        else { return name }
+        let institution = template.name(locale: locale)
+        guard template.isBank else { return institution }
+        return String(
+            format: AccountLocalization.string("account.name.bank_card_format", locale: locale),
+            locale: locale,
+            institution,
+            accountType.title(locale: locale)
+        )
+    }
+
+    /// 一批账户各自的展示名称：先取 `localizedName(locale:)`，有几个账户名称相同时，填了卡号尾号的再在后面加上尾号，
+    /// 例如两张招行储蓄卡显示成「招商银行储蓄卡（1234）」「招商银行储蓄卡（5678）」。
+    ///
+    /// 传入全部账户（含停用的），同一个账户在各处的名称才一致；只拿得到一个账户的地方直接用 `localizedName(locale:)`。
+    /// 账户页、选账户的列表每一行下面已经写了尾号，名称不加。
+    /// - Parameters:
+    ///   - accounts: 本机的全部账户。
+    ///   - locale: 文案使用的语言环境。
+    /// - Returns: 账户 ID 到展示名称；同一个 ID 出现多次时以第一次为准。
+    static func displayNames(for accounts: some Sequence<Account>, locale: Locale = .current) -> [UUID: String] {
+        var baseNames: [UUID: String] = [:]
+        var sameNameCounts: [String: Int] = [:]
+        var lastFourDigits: [UUID: String] = [:]
+        for account in accounts where baseNames[account.id] == nil {
+            let name = account.localizedName(locale: locale)
+            baseNames[account.id] = name
+            sameNameCounts[name, default: 0] += 1
+            if let digits = account.lastFourDigits, !digits.isEmpty {
+                lastFourDigits[account.id] = digits
+            }
+        }
+        let format = AccountLocalization.string("account.name.last_four_format", locale: locale)
+        var names = baseNames
+        for (id, name) in baseNames where sameNameCounts[name, default: 0] > 1 {
+            guard let digits = lastFourDigits[id] else { continue }
+            names[id] = String(format: format, locale: locale, name, digits)
+        }
+        return names
     }
 
     /// 将资料编辑草稿应用到现有账户，保留余额、类型、模板和创建时间。

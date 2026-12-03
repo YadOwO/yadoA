@@ -2,7 +2,9 @@ import SwiftUI
 
 /// 记账币种选择页，「我的 › 设置 › 记账币种」和首次引导的建账户一步共用。
 ///
-/// 常用币种排在前面，其余 ISO 常用币种按名称排在「全部币种」里；搜索时只显示按代码、名称或符号匹配上的项。
+/// 常用币种排在前面，其余 ISO 常用币种按名称排在「全部币种」里；搜索时只显示按代码、名称或符号匹配上的项，
+/// 一项都没搜到时显示手绘放大镜的空状态。
+/// 外观和默认账户选择页一致：纸面上衬线小标题加手绘方框卡片（`LedgerFormPage`、`LedgerCard`），不用系统分组列表。
 /// 点一行只回传所选代码，由调用方决定要不要关闭页面、要不要确认；页面本身只负责左上角的关闭按钮。
 struct LedgerCurrencyPicker: View {
     @Environment(\.dismiss) private var dismiss
@@ -47,25 +49,25 @@ struct LedgerCurrencyPicker: View {
     }
 
     var body: some View {
-        let displayedGroups = groups(matching: query.trimmingCharacters(in: .whitespacesAndNewlines))
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayedGroups = groups(matching: trimmedQuery)
 
         NavigationStack {
-            List {
+            // 骨架自带宽屏时约 620pt 居中、纸色底铺满
+            LedgerFormPage {
                 ForEach(displayedGroups) { group in
-                    Section(text(group.titleKey)) {
-                        ForEach(group.entries) { entry in
-                            row(entry)
-                        }
-                    }
+                    section(group)
                 }
             }
+            // 先声明为容器，列表的标识才不会盖掉每一行的标识
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ledger-currency-list")
-            .scrollContentBackground(.hidden)
-            // 表单页在宽屏上固定宽度居中，背景照样铺满
-            .frame(maxWidth: 620)
-            .frame(maxWidth: .infinity)
-            .background(Color(.paperBackground).ignoresSafeArea())
+            // 滚动视图一直在，搜索栏不会因为结果清空而收起
+            .overlay {
+                if displayedGroups.isEmpty {
+                    noResultsContent(trimmedQuery)
+                }
+            }
             .navigationTitle(text("settings.currency.title"))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: text("settings.currency.search"))
@@ -109,7 +111,24 @@ struct LedgerCurrencyPicker: View {
             .filter { !$0.entries.isEmpty }
     }
 
-    /// 一行：名称、代码、符号，当前选中的打勾。
+    /// 一个分组：衬线小标题加一张手绘方框卡片，和默认账户选择页的分组写法一致。
+    private func section(_ group: EntryGroup) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text(group.titleKey))
+                .font(.system(.subheadline, design: .serif, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .accessibilityAddTraits(.isHeader)
+
+            LedgerCard(seed: group.titleKey.handDrawnSeed) {
+                ForEach(group.entries) { entry in
+                    row(entry)
+                }
+            }
+        }
+    }
+
+    /// 一行：名称、代码、符号，当前选中的打勾；勾不论选没选都占位，符号才能上下对齐。
     private func row(_ entry: Entry) -> some View {
         let isSelected = entry.code == selection
         return Button {
@@ -126,18 +145,34 @@ struct LedgerCurrencyPicker: View {
                 Spacer(minLength: 8)
                 Text(entry.symbol)
                     .foregroundStyle(.secondary)
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .accessibilityHidden(true)
-                }
+                Image(systemName: "checkmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tint)
+                    .opacity(isSelected ? 1 : 0)
+                    .accessibilityHidden(true)
             }
-            .contentShape(Rectangle())
+            .ledgerCardRow()
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("ledger-currency-row-\(entry.code)")
+    }
+
+    /// 搜索没有命中任何币种：沿用系统空状态的排版，图标换成手绘放大镜，和记账搜索页一致。
+    ///
+    /// - Parameter query: 去掉首尾空白后的搜索词。
+    private func noResultsContent(_ query: String) -> some View {
+        ContentUnavailableView {
+            Label {
+                Text(text("settings.currency.search.empty.title"))
+            } icon: {
+                HandDrawnMagnifierIllustration()
+            }
+        } description: {
+            Text(String(format: text("settings.currency.search.empty.message"), locale: locale, query))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ledger-currency-empty")
     }
 
     /// 按应用当前语言解析 String Catalog 文案。

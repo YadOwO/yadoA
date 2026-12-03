@@ -88,12 +88,18 @@ enum ChartsRoute: Hashable {
     /// 分类统计页面，沿用图表当前的收支类型、周期与业务日锚点。
     case categoryBreakdown(entryType: BookkeepingEntryType, period: ChartPeriod, anchorDay: Int)
 
+    /// 分类明细：在图表页或分类统计页的排行榜里点一个分类进入，沿用当时的收支类型、周期与业务日锚点。
+    /// `categoryID` 含收支方向前缀，与排行榜的分类标识相同，例如 `expense.dining`。
+    case categoryEntries(entryType: BookkeepingEntryType, categoryID: String, period: ChartPeriod, anchorDay: Int)
+
     /// 路由对应的页面。
     @MainActor @ViewBuilder
     var destination: some View {
         switch self {
         case let .categoryBreakdown(entryType, period, anchorDay):
             CategoryBreakdownView(entryType: entryType, period: period, anchorDay: anchorDay)
+        case let .categoryEntries(entryType, categoryID, period, anchorDay):
+            CategoryEntriesView(entryType: entryType, categoryID: categoryID, period: period, anchorDay: anchorDay)
         }
     }
 }
@@ -264,7 +270,7 @@ struct AppTabView: View {
     @State private var homePath: [HomeRoute] = []
     @State private var chartsPath: [ChartsRoute] = []
     @State private var accountsPath: [AccountsRoute] = []
-    @State private var profilePath: [ProfileRoute] = []
+    @State private var profilePath: [ProfileRoute] = Self.launchProfilePath
     /// 语音记账的共享状态；麦克风可能在 Tab Bar 附属栏里，与各一级页面的会话卡片分属两处，由这里统一持有。
     @State private var voice = VoiceBookkeepingState()
     /// 余额走势的数据缓存，账户页、资产分析页和账户详情共用；切 Tab 时保留，回来不用重新汇总流水。
@@ -278,6 +284,15 @@ struct AppTabView: View {
         if let tab = AppStoreScreenshotFixture.initialTab { return tab }
         #endif
         return AppStartPage.stored().tab
+    }
+
+    /// 冷启动时「我的」Tab 已经打开的页面：平时为空；Debug 构建截内购审核图时直接停在 AI 点数页。
+    private static var launchProfilePath: [ProfileRoute] {
+        #if DEBUG
+        return AppStoreScreenshotFixture.initialProfilePath
+        #else
+        return []
+        #endif
     }
 
     /// 是否允许联网；没注入同意状态时按允许处理。

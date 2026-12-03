@@ -72,10 +72,12 @@ struct ExpenseAccountSelectionView: View {
     /// 当前没有账户时展示唯一的上下文创建入口。
     private var emptyContent: some View {
         ContentUnavailableView {
-            Label(
-                AccountLocalization.string("account.list.empty.title", locale: locale),
-                systemImage: "tray"
-            )
+            // 与账户页、默认账户选择页的空状态一致，图标换成手绘卡片
+            Label {
+                Text(AccountLocalization.string("account.list.empty.title", locale: locale))
+            } icon: {
+                HandDrawnCardIllustration()
+            }
         } description: {
             Text(AccountLocalization.string("account.list.empty.message", locale: locale))
         } actions: {

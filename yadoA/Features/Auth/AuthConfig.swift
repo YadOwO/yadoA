@@ -3,7 +3,9 @@ import Foundation
 /// 登录（Logto）与各后端的配置，以及只在部分环境开放的功能入口，按环境取值，见 `AppEnvironment`。
 ///
 /// 每套环境有自己的 Logto：线上的与 yadoI 共用同一租户（同一账号两个 App 通用）；dev 的部署在 Mac mini 上，
-/// 账号、应用都与线上无关。业务代码只读 `AuthConfig.endpoint` 这类当前环境的值，不要自己按环境分支。
+/// 账号、应用都与线上无关。线上又分美国、广州两套服务器，按登录时定下的 `ServerRegion` 选（`prodGlobal` / `prodMainland`）。
+/// 业务代码只读 `AuthConfig.endpoint` 这类当前环境、当前地区的值，不要自己按环境或地区分支，也不要把地址缓存下来：
+/// 未登录时地区可能在下次登录时改变。
 nonisolated enum AuthConfig {
     /// 随环境变化的一组取值。
     nonisolated struct Values: Sendable {
@@ -73,7 +75,7 @@ nonisolated enum AuthConfig {
         let isVoiceTimingDetailAvailable: Bool
     }
 
-    // 两套取值对模块内可见（而非 private），测试可以同时断言两套环境；业务代码只读下面的当前值。
+    // 各套取值对模块内可见（而非 private），测试可以同时断言各套环境；业务代码只读下面的当前值。
 
     /// dev 环境：Mac mini 上的整套服务，对外是公网域名（`dev-` 开头），由云服务器的 nginx 转发到 mini。
     /// 设备不需要装 Tailscale，能上网就能访问。
@@ -93,8 +95,10 @@ nonisolated enum AuthConfig {
         isVoiceTimingDetailAvailable: true
     )
 
-    /// 线上环境。
-    static let prod = Values(
+    /// 线上环境的美国服务器：中国大陆以外的账号（`ServerRegion.global`）。
+    ///
+    /// 主域名一直指向美国，不认地区的旧版本 App 也连这里。
+    static let prodGlobal = Values(
         endpoint: "https://accounts.yado1225.top",
         appId: "rgne9x102v0qrifpqakl6",
         redirectUri: "com.yado.yadoa://callback",
@@ -110,12 +114,45 @@ nonisolated enum AuthConfig {
         isVoiceTimingDetailAvailable: false
     )
 
-    /// 当前环境的取值。
-    static var current: Values {
-        switch AppEnvironment.current {
-        case .dev: dev
-        case .prod: prod
+    /// 线上环境的广州服务器：App Store 地区为中国大陆的账号（`ServerRegion.mainland`），域名在美国那套前面加 `cn-`。
+    ///
+    /// 广州的 Logto 是从美国复制过去的，应用 ID、回调地址、Apple 连接器 ID 都和美国相同，只换域名；
+    /// 各开关也和美国保持一致。Apple 关联的回程 `{endpoint}/callback/{连接器 ID}` 要在 Apple 开发者后台另外登记一次。
+    static let prodMainland = Values(
+        endpoint: "https://cn-accounts.yado1225.top",
+        appId: prodGlobal.appId,
+        redirectUri: prodGlobal.redirectUri,
+        aiServiceEndpoint: "https://cn-ai-api.yado1225.top",
+        syncServiceEndpoint: "https://cn-yadoa-api.yado1225.top",
+        hubServiceEndpoint: "https://cn-hub-api.yado1225.top",
+        isAITraceConsentAvailable: prodGlobal.isAITraceConsentAvailable,
+        isEmailAccountAvailable: prodGlobal.isEmailAccountAvailable,
+        isPasswordChangeAvailable: prodGlobal.isPasswordChangeAvailable,
+        appleSocialConnectorID: prodGlobal.appleSocialConnectorID,
+        isOnboardingReplayAvailable: prodGlobal.isOnboardingReplayAvailable,
+        isScreenshotShortcutAvailable: prodGlobal.isScreenshotShortcutAvailable,
+        isVoiceTimingDetailAvailable: prodGlobal.isVoiceTimingDetailAvailable
+    )
+
+    /// 某个环境、某个服务器地区对应的取值。
+    ///
+    /// - Parameters:
+    ///   - environment: 构建所连的环境。
+    ///   - region: 服务器地区；dev 环境只有一套服务，忽略它。
+    /// - Returns: 对应的一组取值。
+    static func values(for environment: AppEnvironment, region: ServerRegion) -> Values {
+        switch (environment, region) {
+        case (.dev, _): dev
+        case (.prod, .global): prodGlobal
+        case (.prod, .mainland): prodMainland
         }
+    }
+
+    /// 当前环境、当前服务器地区（`ServerRegion.current`）的取值。
+    ///
+    /// 线上环境的地区在登录时定下、退出登录前不变，所以每次读到的都和当前登录凭证是同一套服务器。
+    static var current: Values {
+        values(for: AppEnvironment.current, region: ServerRegion.current)
     }
 
     /// Logto 服务地址（不含路径）。

@@ -167,7 +167,7 @@ final class SyncEngine {
     /// 暂停同步并等待正在进行的一轮结束。
     ///
     /// `SyncLifecycle` 在清空数据、解除绑定、切换代次前调用，避免和同步同时改本地数据或同步状态；
-    /// 必须与 `resume()` 成对调用。
+    /// 必须与 `resume()` 成对调用。例外：`SyncLifecycle` 切换服务地址失败时有意不恢复。
     func suspend() async {
         suspendCount += 1
         scheduledTask?.cancel()

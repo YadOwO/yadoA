@@ -30,6 +30,11 @@
   --W: 1320px;
   --H: 2868px;
 }
+/* 繁体用台湾字形的宋体、苹方 */
+html[lang="zh-TW"] {
+  --serif: "NY", "Songti TC", "STSong", serif;
+  --sans: -apple-system, "SF Pro Text", "PingFang TC", "Helvetica Neue", sans-serif;
+}
 html, body { margin: 0; background: #8f8b84; }
 body { overflow: hidden; }
 * { box-sizing: border-box; }
@@ -186,7 +191,8 @@ svg.topline path { fill: none; stroke-linecap: round; }
 
 <script>
 // ============================================================================
-// 文案：中文为主，英文对照。手机里的金额按 App 的写法：只支持人民币，英文环境显示 CN¥。
+// 文案：中文为主，英文对照。简体账本是人民币；英文账本是美元（en-GB 是英镑）、通用账户，金额是人民币的一半；
+// 繁体（zh-Hant，香港、台湾共用）是新台币、通用账户，金额是人民币的 4 倍取整（见 AppStoreScreenshotFixture）。
 // ============================================================================
 const COPY = {
   zh: {
@@ -209,7 +215,7 @@ const COPY = {
     f4: { pill: "还剩多少", h: ["净资产，", "一直心里有数"], sub: "银行卡、微信、支付宝、信用卡<br>放在一处看" },
     f5: { pill: "芽豆助手", h: ["拍张小票，", "也能记账"], sub: "记账、改账、查账<br>说一句、打一句都行", foot: "AI 对话需登录并联网，会消耗 AI 点数。" },
     f6: {
-      h: ["你的账本，", "只存在这台手机上"],
+      h: ["你的账本，", "默认只在手机上"],
       vows: [
         ["不登录，也能用", "记账、看图表、管账户，都不需要账号。"],
         ["同不同步，你说了算", "登录不会自动上传。云端同步要你亲手打开，随时能关。"],
@@ -219,7 +225,7 @@ const COPY = {
     f7: {
       h: ["小事，", "也替你想好了"],
       tiles: [
-        ["轻点背面", "截图记账"], ["周期记账", "到日子自动记"],
+        ["订阅管理", "扣费前提醒你"], ["周期记账", "到日子自动记"],
         ["每日提醒", "不再忘了记"], ["每日签到", "领 AI 点数"],
         ["备份导出", "换手机也带得走"], ["深色模式", "夜里也不刺眼"]
       ],
@@ -232,7 +238,7 @@ const COPY = {
       pill: "Hold the mic and talk",
       h: ["Say it once.", "Log it all"],
       who: "You say",
-      quote: ["Lunch 32 on WeChat, ", "taxi 28, ", "and delete this morning's coffee"],
+      quote: ["Lunch 16 in cash, ", "taxi 14, ", "and delete this morning's coffee"],
       mic: "Hold to Speak",
       foot: "Voice entry requires sign-in and a network connection, and uses AI points. New accounts get free points, and you can earn more by checking in daily."
     },
@@ -240,13 +246,13 @@ const COPY = {
       title: "From talking to tracked",
       steps: ["Hold<br>to talk", "Say a few<br>entries", "Sorted &amp;<br>matched", "Saved to<br>your ledger"],
       h: ["Just say", "what you need"],
-      says: [["Add", "“Lunch 28, paid with WeChat”"], ["Edit", "“Change that taxi to 40”"], ["Delete", "“Delete this morning's coffee”"], ["Ask", "“How much did I spend on food this month?”"]]
+      says: [["Add", "“Lunch 14, paid by card”"], ["Edit", "“Change that taxi to 20”"], ["Delete", "“Delete this morning's coffee”"], ["Ask", "“How much did I spend on food this month?”"]]
     },
-    f3: { pill: "Where it went", pre: "Spent in November", cur: "¥", big: "4,286", dec: ".50", sub: "See where it goes and how it changes" },
-    f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Bank cards, e-wallets and<br>credit cards in one place" },
+    f3: { pill: "Where it went", pre: "Spent in November", cur: "$", big: "2,143", dec: ".25", sub: "See where it goes and how it changes" },
+    f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Bank accounts, cards and<br>wallets in one place" },
     f5: { pill: "Yado Assistant", h: ["Snap a receipt.", "It's recorded"], sub: "Record, edit and look up entries<br>by voice or by typing", foot: "AI chat requires sign-in and a network connection, and uses AI points." },
     f6: {
-      h: ["Your ledger", "lives on this phone"],
+      h: ["Private", "by default"],
       vows: [
         ["No account needed", "Record, chart and manage accounts without signing in."],
         ["Sync is your call", "Signing in uploads nothing. Turn on cloud sync yourself, and turn it off anytime."],
@@ -256,14 +262,53 @@ const COPY = {
     f7: {
       h: ["The little things,", "taken care of"],
       tiles: [
-        ["Back Tap", "Log a screenshot"], ["Recurring", "Logged when due"],
+        ["Subscriptions", "Reminded before charges"], ["Recurring", "Logged when due"],
         ["Reminders", "Never forget a day"], ["Check-in", "Earn AI points"],
         ["Backup", "Take it to a new phone"], ["Dark Mode", "Easy on the eyes"]
       ],
       tagline: "Bookkeeping that starts with one sentence"
     }
+  },
+  "zh-Hant": {
+    brand: "芽豆資產",
+    f1: {
+      pill: "按住麥克風，說一句話",
+      h: ["說一句，", "記好幾筆"],
+      who: "你說",
+      quote: ["午餐 128 付現，", "計程車 112，", "早上咖啡刪掉"],
+      mic: "按住說話",
+      foot: "語音記帳需登入並連網，會消耗 AI 點數；新帳號贈送點數，每日簽到也能領。"
+    },
+    f2: {
+      title: "開口到記好，就這一句",
+      steps: ["按住<br>說話", "說出<br>幾筆", "分好類<br>選好帳戶", "記進<br>帳本"],
+      h: ["想到什麼，", "就說什麼"],
+      says: [["記一筆", "「午餐 112，刷卡付的」"], ["改一筆", "「剛才計程車那筆改成 160」"], ["刪一筆", "「早上那杯咖啡刪掉」"], ["查一查", "「這個月吃飯花了多少」"]]
+    },
+    f3: { pill: "錢去哪了", pre: "11 月一共花了", cur: "$", big: "17,147", dec: ".00", sub: "花在哪、怎麼變，一眼看清" },
+    f4: { pill: "還剩多少", h: ["淨資產，", "一直心裡有數"], sub: "銀行帳戶、電子支付、信用卡<br>放在一起看" },
+    f5: { pill: "芽豆助手", h: ["拍張收據，", "也能記帳"], sub: "記帳、改帳、查帳<br>說一句、打一句都行", foot: "AI 對話需登入並連網，會消耗 AI 點數。" },
+    f6: {
+      h: ["你的帳本，", "預設只在手機上"],
+      vows: [
+        ["不登入，也能用", "記帳、看圖表、管帳戶，都不需要帳號。"],
+        ["同不同步，你說了算", "登入不會自動上傳。雲端同步要你親手打開，隨時能關。"],
+        ["Face ID 上鎖", "打開 App 先驗證，別人拿到手機也看不到帳本。"]
+      ]
+    },
+    f7: {
+      h: ["小事，", "也替你想好了"],
+      tiles: [
+        ["訂閱管理", "扣款前提醒你"], ["週期記帳", "到日子自動記"],
+        ["每日提醒", "不再忘了記"], ["每日簽到", "領 AI 點數"],
+        ["備份匯出", "換手機也帶得走"], ["深色模式", "夜裡也不刺眼"]
+      ],
+      tagline: "記帳，從說一句話開始"
+    }
   }
 };
+// 英式英文：和美式英文只差英镑符号
+COPY["en-GB"] = { ...COPY.en, f3: { ...COPY.en.f3, cur: "£" } };
 
 // ============================================================================
 // 图标：仿 SF Symbols 的线性图标，24 × 24
@@ -442,8 +487,8 @@ const phoneW = z => 466 * z, phoneH = z => 982 * z;
 function build(lang) {
   const c = COPY[lang];
   LANG = lang;
-  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  const isEn = lang === "en";
+  const isEn = lang.startsWith("en");
+  document.documentElement.lang = isEn ? "en" : lang === "zh-Hant" ? "zh-TW" : "zh-CN";
   let h = "";
 
   // 第 6 张深色底
@@ -538,7 +583,7 @@ function build(lang) {
     h += `<div class="snap" style="left:${W * 4 + 880}px;top:1230px;transform:rotate(6deg)"><img src="raw/${lang}/receipt.jpg"></div>`;
   }
 
-  // ---------- 6. 只存在这台手机上（深色） ----------
+  // ---------- 6. 默认只在手机上（深色） ----------
   h += `<section class="frame dk" style="left:${W * 5}px">
     <h2 class="hl" style="top:270px;left:94px;font-size:${isEn ? 134 : 128}px"><span>${c.f6.h[0]}</span><span>${c.f6.h[1]}<i class="bean dot"></i></span></h2>
     <div class="vow" style="top:1460px;left:90px;width:1140px">${c.f6.vows.map((v, i) => `<div class="v rough ${i === 1 ? "hot" : ""}" data-rough="${210 + i}">${blob(ic(["person", "cloud", "faceid"][i]), "vi", 220 + i)}<div><h4>${v[0]}</h4><p>${v[1]}</p></div></div>`).join("")}</div>
@@ -552,7 +597,7 @@ function build(lang) {
   // ---------- 7. 小事也替你想好了 ----------
   h += `<section class="frame" style="left:${W * 6}px">
     <h2 class="hl" style="top:270px;left:94px;font-size:${isEn ? 128 : 140}px">${c.f7.h.map(s => `<span>${s}</span>`).join("")}</h2>
-    <div class="tiles" style="top:690px;left:90px;width:1140px">${c.f7.tiles.map((t, i) => `<div class="tile rough" data-rough="${300 + i}">${blob(ic(["backtap", "repeat", "bell", "gift", "export", "moon"][i]), "ti" + (i === 0 ? " hot" : ""), 310 + i)}<h4>${t[0]}</h4><p>${t[1]}</p></div>`).join("")}</div>
+    <div class="tiles" style="top:690px;left:90px;width:1140px">${c.f7.tiles.map((t, i) => `<div class="tile rough" data-rough="${300 + i}">${blob(ic(["card", "repeat", "bell", "gift", "export", "moon"][i]), "ti" + (i === 0 ? " hot" : ""), 310 + i)}<h4>${t[0]}</h4><p>${t[1]}</p></div>`).join("")}</div>
     ${sproutSVG({ size: 440, left: W / 2 - 117 * 440 / 240, top: 2002 })}
     <div class="wm center" style="top:2490px;text-align:center">${c.brand}</div>
     <p class="sub center" style="top:2640px;font-size:44px">${c.f7.tagline}</p>
@@ -588,7 +633,7 @@ function decorate() {
 // 入口：#f=1..7 只显示一张；否则整幅缩放预览
 // ============================================================================
 const params = new URLSearchParams(location.hash.slice(1));
-const lang = params.get("lang") === "en" ? "en" : "zh";
+const lang = COPY[params.get("lang")] ? params.get("lang") : "zh";
 build(lang);
 const stage = document.getElementById("stage");
 const f = +params.get("f");

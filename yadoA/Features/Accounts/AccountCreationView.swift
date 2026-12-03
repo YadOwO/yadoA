@@ -83,6 +83,9 @@ struct AccountCreationView: View {
     @State private var path: [AccountCreationRoute] = []
     @State private var isSaving = false
 
+    /// 手机所在地区（开发包可模拟），决定列出哪些银行和钱包；打开页面时取一次。
+    @State private var region = AppRegion.code
+
     /// 由账户列表注入的显式保存动作。
     private let saveAction: AccountCreationSaveAction
 
@@ -108,8 +111,8 @@ struct AccountCreationView: View {
         NavigationStack(path: $path) {
             LedgerFormPage {
                 LedgerCard(seed: 111) {
-                    // 微信、支付宝最常用，不用先点进「虚拟账户」再选，直接排在最前面
-                    ForEach(AccountTemplate.featured) { template in
+                    // 当地最常用的钱包（大陆是微信、支付宝）不用先点进「虚拟账户」再选，直接排在最前面
+                    ForEach(AccountTemplate.featured(region: region)) { template in
                         NavigationLink(value: AccountCreationRoute.form(template.accountType, template)) {
                             HStack(spacing: 12) {
                                 FeaturedTemplateRow(template: template)
@@ -123,9 +126,9 @@ struct AccountCreationView: View {
                     }
 
                     ForEach(AccountType.allCases) { accountType in
-                        NavigationLink(value: accountType.nextRoute) {
+                        NavigationLink(value: accountType.nextRoute(region: region)) {
                             HStack(spacing: 12) {
-                                AccountTypeRow(accountType: accountType)
+                                AccountTypeRow(accountType: accountType, region: region)
                                 Spacer(minLength: 8)
                                 LedgerChevron()
                             }
@@ -157,7 +160,7 @@ struct AccountCreationView: View {
     private func destination(for route: AccountCreationRoute) -> some View {
         switch route {
         case let .templates(accountType):
-            AccountTemplateListView(accountType: accountType)
+            AccountTemplateListView(accountType: accountType, region: region)
         case let .form(accountType, template):
             AccountFormView(
                 accountType: accountType,
@@ -185,11 +188,20 @@ private enum AccountCreationRoute: Hashable {
 }
 
 private extension AccountType {
-    var nextRoute: AccountCreationRoute {
+    /// 点了某个类型之后去哪：不用选机构的直接进表单；该地区只有「其他」一个机构时也直接带上它进表单，不列只有一行的列表。
+    ///
+    /// - Parameter region: 两位大写地区代码。
+    /// - Returns: 下一个页面。
+    func nextRoute(region: String?) -> AccountCreationRoute {
         if let directCreationTemplate {
             return .form(self, directCreationTemplate)
         }
-        return requiresTemplateSelection ? .templates(self) : .form(self, nil)
+        guard requiresTemplateSelection else { return .form(self, nil) }
+        let templates = self.templates(region: region)
+        if templates.count == 1, let onlyTemplate = templates.first {
+            return .form(self, onlyTemplate)
+        }
+        return .templates(self)
     }
 }
 
@@ -201,12 +213,15 @@ private struct AccountTypeRow: View {
     @Environment(\.locale) private var locale
     let accountType: AccountType
 
+    /// 按哪个地区写类型说明。
+    let region: String?
+
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(accountType.title(locale: locale))
 
-                if let subtitle = accountType.subtitle(locale: locale) {
+                if let subtitle = accountType.subtitle(locale: locale, region: region) {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -220,7 +235,7 @@ private struct AccountTypeRow: View {
     }
 }
 
-/// 类型列表最前面的常用账户行（微信、支付宝），点了直接进表单。
+/// 类型列表最前面的常用账户行（当地常用钱包，大陆是微信、支付宝），点了直接进表单。
 private struct FeaturedTemplateRow: View {
     @Environment(\.locale) private var locale
 
@@ -241,10 +256,13 @@ private struct AccountTemplateListView: View {
     @Environment(\.locale) private var locale
     let accountType: AccountType
 
+    /// 列出哪个地区的机构。
+    let region: String?
+
     var body: some View {
         LedgerFormPage {
             LedgerCard(seed: 112) {
-                ForEach(accountType.templates) { template in
+                ForEach(accountType.templates(region: region)) { template in
                     NavigationLink(value: AccountCreationRoute.form(accountType, template)) {
                         HStack(spacing: 12) {
                             AccountTemplateIcon(template: template)

@@ -143,6 +143,15 @@ struct OnboardingAccountsStep: View {
     /// 正在输入余额的账户。
     @FocusState private var focusedOption: OnboardingAccountOption?
 
+    /// 手机所在地区（开发包可模拟），决定列出哪些钱包；进入这一步时取一次。
+    @State private var region = AppRegion.code
+
+    /// 列出的账户：该地区的选项，再加上草稿里已选、但不在这个地区列表里的（例如中途换了地区），选过的不会消失。
+    private var options: [OnboardingAccountOption] {
+        let regional = OnboardingAccountOption.options(region: region)
+        return regional + store.draft.accounts.filter { !regional.contains($0) }
+    }
+
     /// 是否打开记账币种选择。
     @State private var isPresentingCurrencyPicker = false
 
@@ -177,7 +186,7 @@ struct OnboardingAccountsStep: View {
                 .onboardingReveal(isDetailVisible, delay: 0.05)
 
             LedgerFlowLayout(spacing: 10) {
-                ForEach(Array(OnboardingAccountOption.allCases.enumerated()), id: \.element) { index, option in
+                ForEach(Array(options.enumerated()), id: \.element) { index, option in
                     let isSelected = store.draft.accounts.contains(option)
                     Button {
                         toggle(option)

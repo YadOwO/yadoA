@@ -118,7 +118,7 @@ struct BookkeepingSearchView: View {
         case .results:
             VStack(spacing: 0) {
                 if let summary = presentation.summary {
-                    Text(summaryText(summary))
+                    Text(summary.formatted(locale: locale, currencyCode: currencyCode))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,47 +135,12 @@ struct BookkeepingSearchView: View {
     /// 与首页同一写法的按日流水：日期下压一条重线，行与行之间是账本细线。
     private func resultList(_ presentation: BookkeepingSearchPresentation) -> some View {
         List {
-            ForEach(presentation.dayGroups) { day in
-                Section {
-                    ForEach(day.rows) { row in
-                        Button {
-                            openDetail(transactionID: row.id)
-                        } label: {
-                            BookkeepingSearchRowView(row: row, query: presentation.normalizedQuery, locale: locale)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .ledgerRow(
-                            seed: row.id.handDrawnSeed,
-                            showsRule: row.id != day.rows.last?.id
-                        )
-                        .accessibilityLabel(Text(row.accessibilityLabel))
-                        .accessibilityHint(
-                            Text(
-                                AccountLocalization.formatted(
-                                    "bookkeeping.detail.open",
-                                    value: row.lines.title,
-                                    locale: locale
-                                )
-                            )
-                        )
-                        .accessibilityIdentifier("bookkeeping-search-result-\(row.id.uuidString)")
-                    }
-                } header: {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(day.formattedDate)
-                            .font(.system(.callout, design: .serif, weight: .medium))
-                            .foregroundStyle(Color.primary)
-                        Text(day.formattedWeekday)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 2)
-                    .ledgerHeadingRule(seed: UInt64(truncatingIfNeeded: day.transactionDay))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("bookkeeping-search-day-\(day.transactionDay)")
-                }
-            }
+            BookkeepingDayGroupSections(
+                dayGroups: presentation.dayGroups,
+                query: presentation.normalizedQuery,
+                identifierPrefix: "bookkeeping-search",
+                onOpen: openDetail(transactionID:)
+            )
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(22)
@@ -214,28 +179,6 @@ struct BookkeepingSearchView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bookkeeping-search-no-results")
-    }
-
-    /// 结果上方的一行小结：共几笔，支出和收入各多少；为零的一项不写。
-    private func summaryText(_ summary: BookkeepingSearchSummary) -> String {
-        var parts = [
-            String(format: text("bookkeeping.search.summary.count"), locale: locale, summary.count)
-        ]
-        if summary.expenseTotal > 0 {
-            parts.append(String(
-                format: text("bookkeeping.search.summary.expense"),
-                locale: locale,
-                summary.expenseTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
-            ))
-        }
-        if summary.incomeTotal > 0 {
-            parts.append(String(
-                format: text("bookkeeping.search.summary.income"),
-                locale: locale,
-                summary.incomeTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
-            ))
-        }
-        return parts.joined(separator: " · ")
     }
 
     /// 把用过的关键词记入最近搜索。
@@ -598,6 +541,69 @@ private struct SearchChipLabel: View {
         .padding(.horizontal, 13)
         .frame(minHeight: 36)
         .modifier(SearchChipStyle(isSelected: isSelected, seed: seed))
+    }
+}
+
+/// 按业务日分组的收支段落，放在 `List` 里用：日期标题下压一条重线，行与行之间是账本细线，和首页同一写法。
+///
+/// 记账搜索结果和图表的分类明细共用；点一行做什么（推入详情、记下搜索词等）由调用方决定。
+struct BookkeepingDayGroupSections: View {
+    @Environment(\.locale) private var locale
+
+    /// 按业务日倒序排好的分组。
+    let dayGroups: [BookkeepingSearchDayPresentation]
+
+    /// 要用账本红标出的关键词；不是搜索时传空串。
+    var query: String = ""
+
+    /// 行和日期标题的辅助功能标识前缀：行是 `<前缀>-result-<流水 UUID>`，日期是 `<前缀>-day-<业务日>`。
+    let identifierPrefix: String
+
+    /// 点了某一笔，参数是流水 UUID。
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        ForEach(dayGroups) { day in
+            Section {
+                ForEach(day.rows) { row in
+                    Button {
+                        onOpen(row.id)
+                    } label: {
+                        BookkeepingSearchRowView(row: row, query: query, locale: locale)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .ledgerRow(
+                        seed: row.id.handDrawnSeed,
+                        showsRule: row.id != day.rows.last?.id
+                    )
+                    .accessibilityLabel(Text(row.accessibilityLabel))
+                    .accessibilityHint(
+                        Text(
+                            AccountLocalization.formatted(
+                                "bookkeeping.detail.open",
+                                value: row.lines.title,
+                                locale: locale
+                            )
+                        )
+                    )
+                    .accessibilityIdentifier("\(identifierPrefix)-result-\(row.id.uuidString)")
+                }
+            } header: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(day.formattedDate)
+                        .font(.system(.callout, design: .serif, weight: .medium))
+                        .foregroundStyle(Color.primary)
+                    Text(day.formattedWeekday)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top, 2)
+                .ledgerHeadingRule(seed: UInt64(truncatingIfNeeded: day.transactionDay))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("\(identifierPrefix)-day-\(day.transactionDay)")
+            }
+        }
     }
 }
 

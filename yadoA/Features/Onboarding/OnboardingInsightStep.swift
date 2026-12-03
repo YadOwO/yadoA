@@ -385,14 +385,24 @@ enum OnboardingInsightSamples {
         }
     }
 
-    /// 示例账户：招商银行储蓄卡、微信、现金，以及欠款的花呗。
-    static func accounts(locale: Locale, currencyCode: String) -> [AccountRowPresentation] {
-        sampleAccounts.map { account in
-            AccountListPresentation.row(
+    /// 示例账户：一张储蓄卡、一个钱包、现金，以及一个欠款的信用账户。
+    ///
+    /// 机构跟着地区换：大陆是招商银行、微信、花呗，其他地区取当地列表里的第一家银行、钱包和信用机构；
+    /// 当地没有列出银行或信用机构时显示类型名称。
+    /// - Parameters:
+    ///   - locale: 文案与金额使用的语言环境。
+    ///   - currencyCode: 金额的币种。
+    ///   - region: 两位大写地区代码，默认取 `AppRegion.code`。
+    /// - Returns: 示例账户行。
+    static func accounts(locale: Locale, currencyCode: String, region: String? = AppRegion.code) -> [AccountRowPresentation] {
+        let templateIDs = sampleTemplateIDs(region: region)
+        return sampleAccounts.map { account in
+            let templateID = templateIDs[account.type]
+            return AccountListPresentation.row(
                 id: account.id,
                 accountType: account.type,
-                templateID: account.templateID,
-                name: AccountListPresentation.template(id: account.templateID, accountType: account.type)?.name(locale: locale)
+                templateID: templateID,
+                name: AccountListPresentation.template(id: templateID, accountType: account.type)?.name(locale: locale)
                     ?? account.type.title(locale: locale),
                 lastFourDigits: nil,
                 balance: account.balance,
@@ -421,11 +431,30 @@ enum OnboardingInsightSamples {
         )
     }
 
-    /// 示例账户的字段；资产 13,710，负债 2,300，净资产 11,410。
-    private static let sampleAccounts: [(id: UUID, type: AccountType, templateID: String?, balance: Decimal)] = [
-        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B1")!, .debitCard, "debitCard.cmb", 12_400),
-        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B2")!, .virtualAccount, "virtualAccount.wechat", 1_050),
-        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B3")!, .cash, nil, 260),
-        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B4")!, .creditCard, "creditCard.huabei", 2_300),
+    /// 示例账户各类型用的模板编号；没有对应机构的类型不在字典里，显示类型名称。
+    ///
+    /// - Parameter region: 两位大写地区代码。
+    /// - Returns: 账户类型到模板编号的映射。
+    static func sampleTemplateIDs(region: String?) -> [AccountType: String] {
+        let lineup = AccountTemplate.lineup(region: region)
+        // 大陆沿用原来的招商银行、微信、花呗
+        if lineup.walletCodes.contains("wechat") {
+            return [.debitCard: "debitCard.cmb", .virtualAccount: "virtualAccount.wechat", .creditCard: "creditCard.huabei"]
+        }
+        var ids: [AccountType: String] = [:]
+        let bank = lineup.bankCodes.first
+        ids[.debitCard] = bank.map { "debitCard.\($0)" }
+        ids[.virtualAccount] = lineup.walletCodes.first.map { "virtualAccount.\($0)" }
+        // 信用账户避开和储蓄卡同一家，示例里不出现两行同名
+        ids[.creditCard] = lineup.creditCodes.first { $0 != bank }.map { "creditCard.\($0)" }
+        return ids
+    }
+
+    /// 示例账户的字段；资产 13,710，负债 2,300，净资产 11,410。机构按地区取，见 `sampleTemplateIDs(region:)`。
+    private static let sampleAccounts: [(id: UUID, type: AccountType, balance: Decimal)] = [
+        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B1")!, .debitCard, 12_400),
+        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B2")!, .virtualAccount, 1_050),
+        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B3")!, .cash, 260),
+        (UUID(uuidString: "6F1D2C6E-0000-4000-8000-0000000000B4")!, .creditCard, 2_300),
     ]
 }

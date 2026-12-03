@@ -37,11 +37,9 @@ struct yadoAApp: App {
         let isNetworkAllowed = { privacyAgreement.allowsNetwork }
         let authStore = AuthStore(isNetworkAllowed: isNetworkAllowed)
         _authStore = State(initialValue: authStore)
-        let aiPoints = AIPointsStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
+        let (aiPoints, aiPointsShop) = Self.makeAIPoints(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
         _aiPoints = State(initialValue: aiPoints)
-        _aiPointsShop = State(
-            initialValue: AIPointsShop(authStore: authStore, aiPoints: aiPoints, isNetworkAllowed: isNetworkAllowed)
-        )
+        _aiPointsShop = State(initialValue: aiPointsShop)
         _feedback = State(initialValue: FeedbackStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
         _seriesCatalog = State(initialValue: SeriesCatalogStore(isNetworkAllowed: isNetworkAllowed))
         _dataLinks = State(initialValue: DataLinkStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
@@ -115,6 +113,28 @@ struct yadoAApp: App {
         // Release 构建始终使用生产文件存储，忽略任何自动化启动参数。
         uiTestingDataContainer = nil
         #endif
+    }
+
+    /// 创建 AI 点数和充值状态，充值入账后刷新点数余额。
+    ///
+    /// Debug 构建截内购审核图（`--appstore-scene points`）时换成本地假数据，不联网。
+    ///
+    /// - Parameters:
+    ///   - authStore: 全局登录状态。
+    ///   - isNetworkAllowed: 查询当前是否允许联网的动作。
+    /// - Returns: 点数状态和充值状态。
+    private static func makeAIPoints(
+        authStore: AuthStore,
+        isNetworkAllowed: @escaping () -> Bool
+    ) -> (AIPointsStore, AIPointsShop) {
+        #if DEBUG
+        if AppStoreScreenshotFixture.signsInDemoAccount {
+            let aiPoints = AppStoreScreenshotFixture.makePointsStore()
+            return (aiPoints, AppStoreScreenshotFixture.makePointsShop(aiPoints: aiPoints))
+        }
+        #endif
+        let aiPoints = AIPointsStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
+        return (aiPoints, AIPointsShop(authStore: authStore, aiPoints: aiPoints, isNetworkAllowed: isNetworkAllowed))
     }
 
     /// 创建隐私政策同意状态。

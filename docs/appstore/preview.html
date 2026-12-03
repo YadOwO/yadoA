@@ -13,7 +13,8 @@
 <body>
 <div class="row" id="row"></div>
 <script>
-  const lang = new URLSearchParams(location.hash.slice(1)).get("lang") === "en" ? "en" : "zh";
+  const asked = new URLSearchParams(location.hash.slice(1)).get("lang");
+  const lang = ["zh", "en", "en-GB", "zh-Hant"].includes(asked) ? asked : "zh";
   document.getElementById("row").innerHTML = [1, 2, 3, 4, 5, 6, 7].map(i => `<img src="out/${lang}/0${i}.png">`).join("");
 </script>
 </body>

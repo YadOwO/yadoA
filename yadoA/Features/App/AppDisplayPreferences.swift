@@ -121,9 +121,9 @@ enum AmountColorConvention: String, CaseIterable, Identifiable {
     /// 用户没选过时按手机地区定的默认值：中国大陆（CN）为正数红，其他地区为正数绿。
     ///
     /// 全部 `@AppStorage(storageKey)` 的初始值都引用它，默认值只在这里计算；用户自己选过的值存在 `UserDefaults` 里，`@AppStorage` 优先读它，不受影响。
-    /// - Parameter locale: 取地区的语言环境。
+    /// - Parameter locale: 取地区的语言环境，默认是 `AppRegion.locale`（开发包可模拟别的地区）。
     /// - Returns: 该地区的默认正负颜色。
-    static func regionDefault(locale: Locale = .current) -> AmountColorConvention {
+    static func regionDefault(locale: Locale = AppRegion.locale) -> AmountColorConvention {
         locale.region?.identifier == "CN" ? .positiveRed : .positiveGreen
     }
 
@@ -159,14 +159,24 @@ enum AmountColorConvention: String, CaseIterable, Identifiable {
 }
 
 /// 在窗口根部应用显示偏好，使各 Tab 与其弹层共享同一语言和外观。
+///
+/// 开发包在开发页选了模拟地区时，语言环境里的地区也换成模拟地区（语言不变），金额、日期的写法跟着那个地区走。
 struct AppDisplayPreferencesModifier: ViewModifier {
     @Environment(\.locale) private var systemLocale
     @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = .system
     @AppStorage(AppAppearance.storageKey) private var appearance: AppAppearance = .system
+    /// 开发页选的模拟地区；正式包里经 `AppRegion.effectiveOverride` 换算后始终不生效。
+    @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
 
     func body(content: Content) -> some View {
         content
-            .environment(\.locale, language.resolvedLocale(systemLocale: systemLocale))
+            .environment(
+                \.locale,
+                AppRegion.applying(
+                    to: language.resolvedLocale(systemLocale: systemLocale),
+                    overrideCode: AppRegion.effectiveOverride(stored: regionOverride)
+                )
+            )
             .preferredColorScheme(appearance.colorScheme)
     }
 }

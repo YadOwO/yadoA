@@ -1,0 +1,178 @@
+import Foundation
+import os
+
+/// 线上包连哪一套服务器：中国大陆的账号在广州（`cn-` 开头的域名），其他地区的账号在美国。
+///
+/// 两套服务器的账号和数据互不相通，所以地区在**登录时**按 App Store 地区（StoreKit `Storefront`）定下来
+/// （读 App Store 地区超时才退回按手机地区判断，见 `lookUpStorefront(timeout:read:)`），
+/// 存在本机，到退出登录前都不变：出差、开 VPN、换 App Store 地区都不影响已登录的账号。退出登录或注销后清掉，
+/// 下次登录重新判断。本机没存过（含这个功能上线前就已登录的老用户，他们的账号都在美国）一律按 `.global`。
+///
+/// 只影响线上环境（`AppEnvironment.prod`）；dev 环境只有 Mac mini 上一套服务，地区存了也不起作用，见 `AuthConfig.values(for:region:)`。
+/// 和开发页「地区测试」里的 `AppRegion`（模拟手机地区，影响币种、金额写法）是两回事。
+nonisolated enum ServerRegion: String, CaseIterable, Sendable {
+    /// 美国服务器：中国大陆以外的所有地区，以及读到的 App Store 地区为空（没登 App Store）的情况。
+    case global
+
+    /// 广州服务器：App Store 地区为中国大陆（`CHN`）的账号。
+    case mainland
+
+    /// 本机存放已选定地区的 UserDefaults 键；值是 `rawValue`。
+    static let storageKey = "auth.serverRegion"
+
+    /// 当前选定的地区，读 `UserDefaults.standard`。
+    static var current: ServerRegion {
+        stored(in: .standard)
+    }
+
+    /// 读取存下的地区；没存过或存的值认不出时按 `.global`。
+    ///
+    /// - Parameter defaults: 存放地区的 UserDefaults。
+    /// - Returns: 存下的地区。
+    static func stored(in defaults: UserDefaults) -> ServerRegion {
+        defaults.string(forKey: storageKey).flatMap(ServerRegion.init(rawValue:)) ?? .global
+    }
+
+    /// 存下登录时选定的地区。只能在未登录时调用：已登录时换地区，凭证就和服务器对不上了。
+    ///
+    /// - Parameters:
+    ///   - region: 选定的地区。
+    ///   - defaults: 存放地区的 UserDefaults。
+    static func save(_ region: ServerRegion, to defaults: UserDefaults) {
+        defaults.set(region.rawValue, forKey: storageKey)
+    }
+
+    /// 退出登录或注销后清掉存下的地区，回到默认的 `.global`，下次登录时重新判断。
+    ///
+    /// - Parameter defaults: 存放地区的 UserDefaults。
+    static func reset(in defaults: UserDefaults) {
+        defaults.removeObject(forKey: storageKey)
+    }
+
+    /// 按 App Store 地区判断该连哪套服务器。
+    ///
+    /// - Parameter countryCode: StoreKit `Storefront.countryCode`（ISO 3166-1 三位字母码，大陆是 `CHN`）；读不到时为 nil。
+    /// - Returns: `CHN` 为 `.mainland`，其他地区或读不到时为 `.global`。
+    static func forStorefront(countryCode: String?) -> ServerRegion {
+        countryCode?.trimmingCharacters(in: .whitespaces).uppercased() == "CHN" ? .mainland : .global
+    }
+
+    /// 按手机地区判断该连哪套服务器，只在读 App Store 地区超时时用。
+    ///
+    /// - Parameter code: 手机地区的两位代码，登录时传 `AppRegion.code`；取不到时为 nil。
+    /// - Returns: `CN` 为 `.mainland`，其他地区或取不到时为 `.global`。
+    static func forPhoneRegion(code: String?) -> ServerRegion {
+        AppRegion.normalizedCode(code) == "CN" ? .mainland : .global
+    }
+
+    /// 登录时最终采用的地区：开发页手动选过时用手动选的；否则读到 App Store 地区就按它判断（读到空值按 `.global`），
+    /// 读超时才按手机地区判断。
+    ///
+    /// - Parameters:
+    ///   - storefront: 读 App Store 地区的结果。
+    ///   - phoneRegionCode: 手机地区的两位代码（`AppRegion.code`），只在超时时用。
+    ///   - override: 开发页手动选的地区；没选时为 nil（正式包恒为 nil）。
+    /// - Returns: 本次登录要连的地区。
+    static func resolved(
+        storefront: StorefrontLookup,
+        phoneRegionCode: String?,
+        override: ServerRegion?
+    ) -> ServerRegion {
+        if let override { return override }
+        switch storefront {
+        case let .read(countryCode):
+            return forStorefront(countryCode: countryCode)
+        case .timedOut:
+            return forPhoneRegion(code: phoneRegionCode)
+        }
+    }
+
+    /// 登录时读 App Store 地区最多等多久。StoreKit 偶尔会卡住不返回，不设上限时登录按钮会一直转圈。
+    static let storefrontTimeout: Duration = .seconds(5)
+
+    /// 读 App Store 地区，最多等 `timeout`；到点还没读完就返回 `.timedOut`，不等那次读取结束。
+    ///
+    /// 不用 TaskGroup 赛跑：TaskGroup 退出前要等所有子任务结束，卡住的读取会把它一起拖住。
+    /// 这里让读取和计时各跑在一个独立任务里，谁先完成谁恢复续体，只恢复一次（`StorefrontLookupGate`）；
+    /// 读取先完成时取消计时，超时后读取任务留着自己结束，结果被丢弃。
+    ///
+    /// - Parameters:
+    ///   - timeout: 最多等多久，默认 `storefrontTimeout`；测试里传很短的值。
+    ///   - read: 读取 App Store 地区（`Storefront.countryCode`）的动作，读到空值时返回 nil。
+    /// - Returns: 读到的结果，或 `.timedOut`。
+    static func lookUpStorefront(
+        timeout: Duration = storefrontTimeout,
+        read: @escaping @Sendable () async -> String?
+    ) async -> StorefrontLookup {
+        await withCheckedContinuation { continuation in
+            let gate = StorefrontLookupGate(continuation)
+            let timer = Task {
+                // 被取消说明已经读完，不再恢复
+                guard (try? await Task.sleep(for: timeout)) != nil else { return }
+                gate.resume(returning: .timedOut)
+            }
+            Task {
+                let countryCode = await read()
+                gate.resume(returning: .read(countryCode))
+                timer.cancel()
+            }
+        }
+    }
+
+    #if DEBUG
+    /// 开发页手动指定地区时存放的 UserDefaults 键；没存表示登录时按 App Store 地区判断。
+    ///
+    /// 用来拿 DebugProd 包测大陆那套服务器。退出登录不清掉它，下次登录照样按它来。
+    static let debugOverrideStorageKey = "developer.serverRegionOverride"
+    #endif
+
+    /// 开发页手动指定的地区；没指定或正式包为 nil。
+    static var debugOverride: ServerRegion? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: debugOverrideStorageKey).flatMap(ServerRegion.init(rawValue:))
+        #else
+        nil
+        #endif
+    }
+
+    /// 开发页显示用的本地化文案键。
+    var localizationKey: String {
+        switch self {
+        case .global: "developer.serverRegion.global"
+        case .mainland: "developer.serverRegion.mainland"
+        }
+    }
+}
+
+/// 登录时读 App Store 地区的结果。
+nonisolated enum StorefrontLookup: Equatable, Sendable {
+    /// 在时限内读完了；值为 `Storefront.countryCode`，没登 App Store 等读到空值时为 nil。
+    case read(String?)
+
+    /// 到时限还没读完，改按手机地区判断。
+    case timedOut
+}
+
+/// 保证读 App Store 地区的续体只恢复一次：读取和计时谁先到谁恢复，后到的什么都不做。
+///
+/// 续体放在锁里，取出即清空，两个任务同时到达也只有一个拿得到。
+nonisolated private final class StorefrontLookupGate: Sendable {
+    /// 还没恢复的续体；恢复后为 nil。
+    private let continuation: OSAllocatedUnfairLock<CheckedContinuation<StorefrontLookup, Never>?>
+
+    /// - Parameter continuation: 要恢复的续体。
+    init(_ continuation: CheckedContinuation<StorefrontLookup, Never>) {
+        self.continuation = OSAllocatedUnfairLock(initialState: continuation)
+    }
+
+    /// 第一次调用时用 `result` 恢复续体，之后的调用直接忽略。
+    ///
+    /// - Parameter result: 读取结果或超时。
+    func resume(returning result: StorefrontLookup) {
+        let pending = continuation.withLock { state in
+            defer { state = nil }
+            return state
+        }
+        pending?.resume(returning: result)
+    }
+}

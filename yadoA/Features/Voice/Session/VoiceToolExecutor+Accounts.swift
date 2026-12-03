@@ -148,7 +148,10 @@ extension VoiceToolExecutor {
         }
         var template: AccountTemplate?
         if type.requiresTemplateSelection {
-            guard let matched = type.templates.first(where: { $0.id == input.templateId }) else {
+            // 查所有地区的模板，不限当前地区：服务端给的机构代码按大陆列表，换了地区也要认得
+            guard let matched = input.templateId.flatMap(AccountTemplate.template(id:)),
+                  matched.accountType == type
+            else {
                 return (.failure(.invalidInput), nil)
             }
             template = matched
@@ -177,14 +180,17 @@ extension VoiceToolExecutor {
             case .balance: text("voice.inferred.balance")
             }
         }
+        // 结果里写 App 里显示的名称，例如「招商银行储蓄卡」，不是存的机构名称
+        let shownName = (try? container.makeManualSaveContext().managedAccount(id: id)).map { displayName(of: $0) }
+            ?? Account.displayName(accountType: type, templateID: template?.id, name: name, locale: locale)
         let change = VoiceAccountChange(
             accountIDs: [id],
             actionText: text("voice.account.action.create"),
-            title: name,
+            title: shownName,
             symbolName: template?.symbolName ?? type.symbolName,
             formattedAmount: formattedAmount(balance),
             detail: Self.detail([type.title(locale: locale), inferredText(inferredNames)]),
-            summary: AccountLocalization.formatted("voice.summary.accountCreated", value: name, locale: locale),
+            summary: AccountLocalization.formatted("voice.summary.accountCreated", value: shownName, locale: locale),
             inverse: .account(.remove(accountID: id), defaultChange: defaultChange(since: defaultBefore))
         )
         return (.created(id: id.uuidString), change)
@@ -336,13 +342,12 @@ extension VoiceToolExecutor {
         String((note ?? "").prefix(VoiceSessionLimits.maxWrittenNoteLength))
     }
 
-    /// 账户在账户页显示的名称：银行卡、信用卡显示机构名称。
+    /// 账户在 App 里显示的名称，与发给服务端的账户选项一致：银行的卡带卡种，同名账户带尾号（见 `Account.displayNames`）。
+    ///
+    /// AI 对话里「换账户」的按钮按名称标出当前账户，两边必须用同一套名称。
     func displayName(of account: Account) -> String {
-        if account.isUnlinked { return account.localizedName(locale: locale) }
-        guard account.accountType?.showsEditableName == false, let template = template(of: account) else {
-            return account.name
-        }
-        return template.name(locale: locale)
+        let accounts = (try? container.makeManualSaveContext().fetch(FetchDescriptor<Account>())) ?? []
+        return Account.displayNames(for: accounts, locale: locale)[account.id] ?? account.localizedName(locale: locale)
     }
 
     /// 账户的图标：优先模板图标，其次类型图标。

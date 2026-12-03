@@ -107,7 +107,15 @@ struct ChartView: View {
                                 ),
                                 items: chart.categoryRanking,
                                 currencyCode: currencyCode
-                            )
+                            ) { item in
+                                // 点一个分类，看它在当前周期里的每一笔
+                                ChartsRoute.categoryEntries(
+                                    entryType: selectedEntryType,
+                                    categoryID: item.id,
+                                    period: selectedPeriod,
+                                    anchorDay: TransactionDay.encode(chart.anchorDate, calendar: environmentCalendar)
+                                )
+                            }
                         }
                     }
                     .padding(.horizontal, 20)

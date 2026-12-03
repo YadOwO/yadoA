@@ -6,7 +6,7 @@ import SwiftData
 /// 账户、流水和周期记账生成的流水都写同一个账本币种，不做按账户分币种，也不接汇率；
 /// 换币种只换符号，金额不换算。账本币种不单独存库，而是从已有数据推出来：
 /// 本机有账户时取最早建的账户的 `currencyCode`；没有账户时取本机存的选择（`storageKey`）；
-/// 也没有时取手机地区的货币；都拿不到时用 `fallbackCode`。
+/// 也没有时取手机地区的货币（地区统一取 `AppRegion.locale`，开发包可在开发页模拟别的地区）；都拿不到时用 `fallbackCode`。
 /// 币种解析、小数位和可选币种列表只在这里写一份，视图、仓库、语音、备份都调它，不要在别处重复实现。
 nonisolated enum BookkeepingCurrency {
     /// 拿不到地区货币、旧备份缺币种字段时使用的 ISO 4217 货币代码（旧版本的账本都是人民币）。
@@ -53,9 +53,9 @@ nonisolated enum BookkeepingCurrency {
 
     /// 手机地区对应的默认币种：只认 `selectableCodes()` 里的币种，拿不到或不认识时用 `fallbackCode`。
     ///
-    /// - Parameter locale: 取地区货币的语言环境。
+    /// - Parameter locale: 取地区货币的语言环境，默认是 `AppRegion.locale`。
     /// - Returns: 默认币种代码。
-    static func regionDefault(locale: Locale = .current) -> String {
+    static func regionDefault(locale: Locale = AppRegion.locale) -> String {
         if let code = locale.currency?.identifier, isSelectable(code) {
             return code
         }
@@ -68,12 +68,12 @@ nonisolated enum BookkeepingCurrency {
     /// - Parameters:
     ///   - earliestAccountCode: 最早建的账户的币种；本机没有账户时为 `nil`。
     ///   - storedCode: 本机存的币种选择；没存过时为 `nil`。
-    ///   - locale: 取地区默认币种的语言环境。
+    ///   - locale: 取地区默认币种的语言环境，默认是 `AppRegion.locale`。
     /// - Returns: 账本币种代码。
     static func resolve(
         earliestAccountCode: String?,
         storedCode: String?,
-        locale: Locale = .current
+        locale: Locale = AppRegion.locale
     ) -> String {
         if let earliestAccountCode, isWellFormed(earliestAccountCode) {
             return earliestAccountCode
@@ -90,14 +90,14 @@ nonisolated enum BookkeepingCurrency {
     /// - Parameters:
     ///   - context: 读取账户的 context。
     ///   - defaults: 读取本机存的币种选择。
-    ///   - locale: 取地区默认币种的语言环境。
+    ///   - locale: 取地区默认币种的语言环境，默认是 `AppRegion.locale`。
     /// - Returns: 账本币种代码。
     /// - Throws: 读取账户失败时抛出。
     @MainActor
     static func current(
         in context: ModelContext,
         defaults: UserDefaults = .standard,
-        locale: Locale = .current
+        locale: Locale = AppRegion.locale
     ) throws -> String {
         var descriptor = FetchDescriptor<Account>(sortBy: [SortDescriptor(\.createdAt)])
         descriptor.fetchLimit = 1

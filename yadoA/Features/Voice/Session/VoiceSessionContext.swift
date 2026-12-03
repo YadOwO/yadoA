@@ -33,15 +33,19 @@ struct VoiceSessionContext: Equatable {
             .sorted((try? context.fetch(FetchDescriptor<Account>())) ?? [])
         let catalog = VoiceToolExecutor.catalog(in: context)
 
+        // 名称与 App 里显示的一致：银行的卡带卡种（「招商银行储蓄卡」），同名的再带尾号，模型才分得清同一家银行的几张卡
+        let names = Account.displayNames(for: accounts, locale: locale)
+        let usedDates = Self.lastUsedDates(in: context)
+
         // 停用账户也要发送，用于识别查询结果中的历史流水；超出上限时优先保留启用账户。
         // 「不关联账户」单独放在启用账户之后，本机还没建时也发送，用户说「不关联账户」「别动余额」时 AI 才能选它；
         // 启用账户先截断一次，给它留一个名额，启用账户满额时它也不会被总上限截掉
         let ownAccounts = accounts.filter { !$0.isUnlinked }
         let activeOptions = ownAccounts.filter(\.isActive).compactMap {
-            option(for: $0, ledgerCurrencyCode: currencyCode)
+            option(for: $0, name: names[$0.id], lastUsedDate: usedDates[$0.id], ledgerCurrencyCode: currencyCode)
         }
         let inactiveOptions = ownAccounts.filter { !$0.isActive }.compactMap {
-            option(for: $0, ledgerCurrencyCode: currencyCode)
+            option(for: $0, name: names[$0.id], lastUsedDate: usedDates[$0.id], ledgerCurrencyCode: currencyCode)
         }
         let accountOptions = (
             Array(activeOptions.prefix(VoiceSessionLimits.maxAccounts - 1))
@@ -89,20 +93,60 @@ struct VoiceSessionContext: Equatable {
     ///
     /// - Parameters:
     ///   - account: 本机账户。
+    ///   - name: App 里显示的名称（`Account.displayNames`）；没有时取存的名称。
+    ///   - lastUsedDate: 最近一次手动记收支的日期 `YYYY-MM-DD`；没有时不发送。
     ///   - ledgerCurrencyCode: 当前账本币种；账户币种和它不同时不能记账。
     /// - Returns: 账户选项；名称或类型为空的是损坏数据，不符合契约，返回 `nil` 不发送。
-    private static func option(for account: Account, ledgerCurrencyCode: String) -> VoiceAccountOption? {
-        let name = String(account.name.prefix(VoiceSessionLimits.maxOptionNameLength))
+    private static func option(
+        for account: Account,
+        name: String?,
+        lastUsedDate: String?,
+        ledgerCurrencyCode: String
+    ) -> VoiceAccountOption? {
+        let optionName = String((name ?? account.name).prefix(VoiceSessionLimits.maxOptionNameLength))
         let type = String(account.typeRawValue.prefix(VoiceSessionLimits.maxAccountTypeLength))
-        guard !name.isEmpty, !type.isEmpty else { return nil }
+        guard !optionName.isEmpty, !type.isEmpty else { return nil }
         return VoiceAccountOption(
             id: account.id.uuidString,
-            name: name,
+            name: optionName,
             // 只有币种和账本币种一致、可记账的账户才能新增或改入流水
             isActive: account.acceptsBookkeepingEntries(ledgerCurrencyCode: ledgerCurrencyCode),
             type: type,
-            balance: balanceString(account.balance)
+            balance: balanceString(account.balance),
+            lastUsedDate: lastUsedDate
         )
+    }
+
+    /// 最近记收支时读取的流水条数：够看出最近常用哪几个账户，又不用每一步都把整个账本读一遍。
+    static let recentEntryScanLimit = 300
+
+    /// 各账户最近一次手动记收支的日期，按记录时间（不是记账日）算，用来看出用户最近常用哪张卡。
+    ///
+    /// 用户只说「招行」、招行储蓄卡和信用卡都有时，模型按它选最近用的那张，不再追问。
+    /// 只看最近 `recentEntryScanLimit` 条流水；转账、余额调整和周期记账自动记的不算，那些不是用户挑的账户。
+    /// - Parameters:
+    ///   - context: 读取流水的上下文。
+    ///   - timeZone: 把记录时间换成日期用的时区，与发给服务端的「今天」一致。
+    /// - Returns: 账户 ID 到公历的 `YYYY-MM-DD`；读取失败或没记过收支的账户没有值。
+    static func lastUsedDates(in context: ModelContext, timeZone: TimeZone = .current) -> [UUID: String] {
+        var descriptor = FetchDescriptor<AccountTransaction>(sortBy: [SortDescriptor(\.savedAt, order: .reverse)])
+        descriptor.fetchLimit = recentEntryScanLimit
+        guard let transactions = try? context.fetch(descriptor) else { return [:] }
+        // 契约里的日期是公历；手机设成其他历法时也按公历算
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var dates: [UUID: String] = [:]
+        for transaction in transactions where dates[transaction.accountID] == nil && transaction.recurringRuleID == nil {
+            switch transaction.transactionType {
+            case .expense, .income:
+                let day = calendar.dateComponents([.year, .month, .day], from: transaction.savedAt)
+                guard let year = day.year, let month = day.month, let dayOfMonth = day.day else { continue }
+                dates[transaction.accountID] = VoiceToolExecutor.dateString(from: year * 10_000 + month * 100 + dayOfMonth)
+            case .balanceAdjustment, .transfer, nil:
+                continue
+            }
+        }
+        return dates
     }
 
     /// 「不关联账户」的选项：始终可记账、余额为 0；本机还没建时，记第一笔时由仓库建好。
@@ -118,7 +162,8 @@ struct VoiceSessionContext: Equatable {
             ),
             isActive: true,
             type: Account.unlinkedTypeRawValue,
-            balance: balanceString(0)
+            balance: balanceString(0),
+            lastUsedDate: nil
         )
     }
 

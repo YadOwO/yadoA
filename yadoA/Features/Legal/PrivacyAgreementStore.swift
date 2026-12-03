@@ -21,7 +21,7 @@ final class PrivacyAgreementStore {
     ///
     /// 按系统地区判断；App 内选的语言只影响界面语言，不影响这里。
     ///
-    /// - Parameter region: 系统地区，通常取 `Locale.current.region`。
+    /// - Parameter region: 系统地区，通常取 `AppRegion.locale.region`（开发包可模拟别的地区）。
     static func requiresAgreement(region: Locale.Region?) -> Bool {
         region == .chinaMainland
     }
@@ -56,7 +56,7 @@ final class PrivacyAgreementStore {
     ///   - requiresAgreement: 当前是否需要同意，默认按系统地区判断。
     init(
         defaults: UserDefaults = .standard,
-        requiresAgreement: Bool = PrivacyAgreementStore.requiresAgreement(region: Locale.current.region)
+        requiresAgreement: Bool = PrivacyAgreementStore.requiresAgreement(region: AppRegion.locale.region)
     ) {
         self.defaults = defaults
         self.requiresAgreement = requiresAgreement

@@ -4172,6 +4172,30 @@
         }
       }
     },
+    "settings.about.trademark_notice" : {
+      "comment" : "设置页「关于」分组下的第三方商标声明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank, wallet and card names and logos shown in the app are trademarks of their respective owners. They are used only to label your own accounts and do not imply any partnership or endorsement."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 里出现的银行、钱包和信用卡名称及标志属于各自的商标所有者，仅用于标出你自己的账户，不代表与这些机构有合作或获得其认可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 裡出現的銀行、錢包和信用卡名稱及標誌屬於各自的商標所有者，僅用於標示你自己的帳戶，不代表與這些機構有合作或獲得其認可。"
+          }
+        }
+      }
+    },
     "settings.amount_colors.positive_green": {
       "comment": "正负颜色选项：正数绿、负数红。",
       "extractionState": "manual",
@@ -4342,6 +4366,30 @@
         "zh-Hant": { "stringUnit": { "state": "translated", "value": "分類統計" } }
       }
     },
+    "chart.category.entries.share" : {
+      "comment" : "分类明细顶部小结里的占比，%@ 是带百分号的比例，例如 35.6%。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of total"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "占 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "佔 %@"
+          }
+        }
+      }
+    },
     "chart.category.share": {
       "extractionState": "manual",
       "localizations": {
@@ -4400,6 +4448,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "收入排行榜"
+          }
+        }
+      }
+    },
+    "category.ranking.open.hint" : {
+      "comment" : "图表排行榜里一行分类的辅助功能提示，%@ 是分类名称；点了进入这个分类的明细。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows entries in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看%@的每一笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看%@的每一筆"
           }
         }
       }
@@ -6220,6 +6292,75 @@
         }
       }
     },
+    "account.list.last_four_format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•••• %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•••• %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•••• %@"
+          }
+        }
+      }
+    },
+    "account.name.bank_card_format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@"
+          }
+        }
+      }
+    },
+    "account.name.last_four_format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）"
+          }
+        }
+      }
+    },
     "account.management.choose_default" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7761,6 +7902,2862 @@
         }
       }
     },
+    "account.template.bank.anz" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ANZ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澳新银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澳新銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.asb" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ASB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ASB"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ASB"
+          }
+        }
+      }
+    },
+    "account.template.bank.barclays" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barclays"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巴克莱银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巴克萊銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.bea" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank of East Asia"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "东亚银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "東亞銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.bendigo" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bendigo Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bendigo Bank"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bendigo Bank"
+          }
+        }
+      }
+    },
+    "account.template.bank.bmo" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BMO"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "满地可银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滿地可銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.bnz" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BNZ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新西兰银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紐西蘭銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.bochk" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank of China (Hong Kong)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中银香港"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中銀香港"
+          }
+        }
+      }
+    },
+    "account.template.bank.bofa" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank of America"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美国银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美國銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.capitalone" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capital One"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一资本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一資本"
+          }
+        }
+      }
+    },
+    "account.template.bank.cathay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cathay United Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "国泰世华银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "國泰世華銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.chase" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chase"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大通银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大通銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.chime" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chime"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chime"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chime"
+          }
+        }
+      }
+    },
+    "account.template.bank.chunghwapost" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chunghwa Post"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中华邮政"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中華郵政"
+          }
+        }
+      }
+    },
+    "account.template.bank.cibc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CIBC"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加拿大帝国商业银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加拿大帝國商業銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.citi" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花旗银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花旗銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.commbank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CommBank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澳洲联邦银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澳洲聯邦銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.ctbc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CTBC Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国信托"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中國信託"
+          }
+        }
+      }
+    },
+    "account.template.bank.dbs" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DBS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星展银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星展銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.desjardins" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desjardins"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desjardins"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desjardins"
+          }
+        }
+      }
+    },
+    "account.template.bank.esun" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E.SUN Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玉山银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玉山銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.firstbank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.fubon" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taipei Fubon Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "台北富邦银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "台北富邦銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.halifax" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halifax"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halifax"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halifax"
+          }
+        }
+      }
+    },
+    "account.template.bank.hana" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hana Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "韩亚银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "韓亞銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.hangseng" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hang Seng Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恒生银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恒生銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.hsbc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HSBC"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "汇丰银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滙豐銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.ibk" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IBK Industrial Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IBK 企业银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IBK 企業銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.ing" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ING"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ING"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ING"
+          }
+        }
+      }
+    },
+    "account.template.bank.kakaobank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KakaoBank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KakaoBank"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KakaoBank"
+          }
+        }
+      }
+    },
+    "account.template.bank.kb" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KB Kookmin Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KB 国民银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KB 國民銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.kiwibank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiwibank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiwibank"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiwibank"
+          }
+        }
+      }
+    },
+    "account.template.bank.lloyds" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lloyds Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "劳埃德银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "勞埃德銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.macquarie" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macquarie Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麦格理银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "麥格理銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.mega" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mega Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兆丰银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兆豐銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.mizuho" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mizuho Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瑞穗银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瑞穗銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.monzo" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monzo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monzo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monzo"
+          }
+        }
+      }
+    },
+    "account.template.bank.mox" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mox Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mox Bank"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mox Bank"
+          }
+        }
+      }
+    },
+    "account.template.bank.mufg" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MUFG Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三菱日联银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三菱日聯銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.nab" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澳大利亚国民银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "澳洲國民銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.nationwide" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nationwide"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nationwide"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nationwide"
+          }
+        }
+      }
+    },
+    "account.template.bank.natwest" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NatWest"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "国民西敏寺银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "國民西敏寺銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.nbc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "National Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加拿大国家银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加拿大國家銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.nh" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NH NongHyup Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NH 农协银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NH 農協銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.ocbc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OCBC"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "华侨银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "華僑銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.paypaybank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPay Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPay 银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPay 銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.pnc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNC Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNC 银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNC 銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.posb" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "POSB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "POSB"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "POSB"
+          }
+        }
+      }
+    },
+    "account.template.bank.rakutenbank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rakuten Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乐天银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樂天銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.rbc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RBC Royal Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加拿大皇家银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加拿大皇家銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.resona" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resona Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "理索纳银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "理索納銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.santander" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Santander"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桑坦德银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桑坦德銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.sbi" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SBI Sumishin Net Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住信SBI网络银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住信SBI網路銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.sc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard Chartered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "渣打银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "渣打銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.scotiabank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scotiabank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丰业银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豐業銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.shinhan" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shinhan Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新韩银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新韓銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.sinopac" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank SinoPac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永丰银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永豐銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.smbc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SMBC"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三井住友银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三井住友銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.starling" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starling Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starling Bank"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starling Bank"
+          }
+        }
+      }
+    },
+    "account.template.bank.taishin" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taishin Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "台新银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "台新銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.tangerine" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tangerine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tangerine"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tangerine"
+          }
+        }
+      }
+    },
+    "account.template.bank.td" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TD Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "道明银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "道明銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.tossbank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toss Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toss 银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toss 銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.trust" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trust Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trust Bank"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trust Bank"
+          }
+        }
+      }
+    },
+    "account.template.bank.tsb" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TSB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TSB"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TSB"
+          }
+        }
+      }
+    },
+    "account.template.bank.ubank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ubank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ubank"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ubank"
+          }
+        }
+      }
+    },
+    "account.template.bank.uob" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UOB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大华银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大華銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.usbank" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "U.S. Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美国合众银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美國合眾銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.wellsfargo" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wells Fargo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "富国银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "富國銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.westpac" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Westpac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "西太平洋银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "西太平洋銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.woori" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woori Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "友利银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "友利銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.yucho" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japan Post Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日本邮政银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日本郵政銀行"
+          }
+        }
+      }
+    },
+    "account.template.bank.za" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZA Bank"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "众安银行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "眾安銀行"
+          }
+        }
+      }
+    },
+    "account.template.credit.aeon" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AEON Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永旺卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永旺卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.afterpay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterpay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterpay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterpay"
+          }
+        }
+      }
+    },
+    "account.template.credit.amex" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "American Express"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美国运通"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美國運通"
+          }
+        }
+      }
+    },
+    "account.template.credit.applecard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Card"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Card"
+          }
+        }
+      }
+    },
+    "account.template.credit.barclaycard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barclaycard"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barclaycard"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barclaycard"
+          }
+        }
+      }
+    },
+    "account.template.credit.bccard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BC Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BC 卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BC 卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.dcard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d 卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d 卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.discover" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discover"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discover"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discover"
+          }
+        }
+      }
+    },
+    "account.template.credit.epos" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EPOS Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EPOS 卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EPOS 卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.hanacard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hana Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "韩亚卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "韓亞卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.hyundaicard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyundai Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现代卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現代卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.jcb" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JCB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JCB"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JCB"
+          }
+        }
+      }
+    },
+    "account.template.credit.kbcard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KB Kookmin Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KB 国民卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KB 國民卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.klarna" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klarna"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klarna"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klarna"
+          }
+        }
+      }
+    },
+    "account.template.credit.lottecard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lotte Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LOTTE 卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LOTTE 卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.pcfinancial" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PC Financial"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PC Financial"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PC Financial"
+          }
+        }
+      }
+    },
+    "account.template.credit.rakutencard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rakuten Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乐天卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樂天卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.saison" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison 卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saison 卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.samsungcard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samsung Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三星卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三星卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.shinhancard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shinhan Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新韩卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新韓卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.smcc" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sumitomo Mitsui Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三井住友卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三井住友卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.wooricard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woori Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "友利卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "友利卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.zip" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zip"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zip"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zip"
+          }
+        }
+      }
+    },
+    "account.template.virtual.bocpay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BoC Pay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BoC Pay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BoC Pay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.cashapp" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cash App"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cash App"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cash App"
+          }
+        }
+      }
+    },
+    "account.template.virtual.dbarai" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d Barai"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d 支付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d 支付"
+          }
+        }
+      }
+    },
+    "account.template.virtual.easycard" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EasyCard"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悠游卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悠遊卡"
+          }
+        }
+      }
+    },
+    "account.template.virtual.ezlink" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EZ-Link"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EZ-Link"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EZ-Link"
+          }
+        }
+      }
+    },
+    "account.template.virtual.grabpay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GrabPay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GrabPay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GrabPay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.ipass" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPASS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一卡通"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一卡通"
+          }
+        }
+      }
+    },
+    "account.template.virtual.jkopay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JKOPAY"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "街口支付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "街口支付"
+          }
+        }
+      }
+    },
+    "account.template.virtual.kakaopay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KakaoPay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KakaoPay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KakaoPay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.linepay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LINE Pay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LINE Pay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LINE Pay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.naverpay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naver Pay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naver Pay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naver Pay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.octopus" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Octopus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "八达通"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "八達通"
+          }
+        }
+      }
+    },
+    "account.template.virtual.paylah" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DBS PayLah!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DBS PayLah!"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DBS PayLah!"
+          }
+        }
+      }
+    },
+    "account.template.virtual.payme" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayMe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayMe"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayMe"
+          }
+        }
+      }
+    },
+    "account.template.virtual.paypal" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPal"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPal"
+          }
+        }
+      }
+    },
+    "account.template.virtual.paypay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PayPay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.rakutenpay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rakuten Pay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "乐天支付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樂天支付"
+          }
+        }
+      }
+    },
+    "account.template.virtual.revolut" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revolut"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revolut"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revolut"
+          }
+        }
+      }
+    },
+    "account.template.virtual.shopeepay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShopeePay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShopeePay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ShopeePay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.suica" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suica"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suica"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suica"
+          }
+        }
+      }
+    },
+    "account.template.virtual.tosspay" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toss Pay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toss Pay"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toss Pay"
+          }
+        }
+      }
+    },
+    "account.template.virtual.venmo" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venmo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venmo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venmo"
+          }
+        }
+      }
+    },
+    "account.template.virtual.wise" : {
+      "comment" : "新建账户可选的海外机构名称，按地区列出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wise"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wise"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wise"
+          }
+        }
+      }
+    },
     "account.template.bank.icbc" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8083,6 +11080,29 @@
         }
       }
     },
+    "account.type.creditCard.subtitle.overseas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credit cards, buy now pay later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信用卡、先买后付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信用卡、先買後付"
+          }
+        }
+      }
+    },
     "account.type.creditCard.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8332,6 +11352,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他電子錢包，如雲閃付"
+          }
+        }
+      }
+    },
+    "account.type.virtualAccount.subtitle.overseas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other e-wallets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他电子钱包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他電子錢包"
           }
         }
       }
@@ -13513,6 +16556,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋圖示，如：咖啡"
+          }
+        }
+      }
+    },
+    "category.symbol.search.empty.title" : {
+      "comment" : "分类图标选择页搜索没有结果时的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching icons"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有匹配的图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有符合的圖示"
+          }
+        }
+      }
+    },
+    "category.symbol.search.empty.message" : {
+      "comment" : "分类图标选择页搜索没有结果时的说明，%@ 是用户输入的搜索词。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No icons match “%@”. Try another word."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到与“%@”匹配的图标，换个词试试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有找到與“%@”符合的圖示，換個詞試試。"
           }
         }
       }
@@ -20431,6 +23522,414 @@
         }
       }
     },
+    "developer.section.serverRegion" : {
+      "comment" : "开发页「服务器地区」分组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伺服器地區"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.current" : {
+      "comment" : "开发页服务器地区：当前连的那套服务器。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.override" : {
+      "comment" : "开发页服务器地区：手动指定登录时连哪套服务器的选择行。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录时连"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入時連線"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.followStorefront" : {
+      "comment" : "开发页服务器地区选项：不手动指定，登录时按 App Store 地区判断。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow App Store"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随 App Store 地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依 App Store 地區"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.global" : {
+      "comment" : "服务器地区：美国服务器（中国大陆以外的账号）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Global (US)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全球（美国）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全球（美國）"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.mainland" : {
+      "comment" : "服务器地区：广州服务器（中国大陆的账号）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mainland China (Guangzhou)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中国大陆（广州）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中國大陸（廣州）"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.footer" : {
+      "comment" : "开发页服务器地区的说明，未登录时显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in normally picks the server from the App Store region: China mainland uses Guangzhou, everywhere else uses the US. Choosing one here overrides that and stays until you change it back. Only affects production builds; dev builds always use the dev server."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录时本来按 App Store 地区选服务器：中国大陆连广州，其他地区连美国。在这里选了就不再按地区判断，直到改回来。只对线上包生效，dev 包始终连 dev 服务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入時原本依 App Store 地區選擇伺服器：中國大陸連廣州，其他地區連美國。在這裡選了就不再依地區判斷，直到改回來。只對正式版生效，dev 版一律連 dev 服務。"
+          }
+        }
+      }
+    },
+    "developer.serverRegion.footer.signedIn" : {
+      "comment" : "开发页服务器地区的说明，已登录时显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in: the server can't change until you sign out."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登录：退出登录前不能切换服务器。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登入：登出前無法切換伺服器。"
+          }
+        }
+      }
+    },
+    "developer.section.region" : {
+      "comment" : "开发页「地区测试」分组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region Testing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地区测试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地區測試"
+          }
+        }
+      }
+    },
+    "developer.region.simulated" : {
+      "comment" : "开发页地区测试：选择模拟地区的那一行。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulated Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模拟地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模擬地區"
+          }
+        }
+      }
+    },
+    "developer.region.followDevice" : {
+      "comment" : "开发页地区测试：不模拟、跟随手机地区的选项。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随手机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟隨手機"
+          }
+        }
+      }
+    },
+    "developer.region.effective" : {
+      "comment" : "开发页地区测试：当前生效的地区和它的货币。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Region"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前地区"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前地區"
+          }
+        }
+      }
+    },
+    "developer.region.ledgerCurrency" : {
+      "comment" : "开发页地区测试：当前账本币种。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本幣別"
+          }
+        }
+      }
+    },
+    "developer.region.applyCurrency" : {
+      "comment" : "开发页地区测试按钮，%@ 是该地区的货币代码，例如 USD。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch Ledger Currency to %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把账本币种改成 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把帳本幣別改成 %@"
+          }
+        }
+      }
+    },
+    "developer.region.applyCurrency.done" : {
+      "comment" : "开发页地区测试：账本币种改好后的提示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger currency changed. Amounts weren't converted."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本币种已改，金额没有换算。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本幣別已更改，金額沒有換算。"
+          }
+        }
+      }
+    },
+    "developer.region.applyCurrency.failed" : {
+      "comment" : "开发页地区测试：改账本币种失败，%@ 是错误原文。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change failed: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改失败：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改失敗：%@"
+          }
+        }
+      }
+    },
+    "developer.region.footer" : {
+      "comment" : "开发页地区测试分组的脚注。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev environment only. Changes the region but keeps the app language. The default currency of an empty ledger, how amounts and dates are written, and the default positive/negative colors follow right away; whether the privacy policy must be accepted first changes after you relaunch the app. A ledger that already has accounts keeps its currency; use the button above to switch it (symbol only, amounts aren't converted)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 环境可用。只换地区，界面语言不变。空账本的默认币种、金额和日期的写法、正负颜色的默认值马上跟着变；要不要先同意隐私政策要重启 App 后才变。账本里已经有账户时币种不会自动变，可以用上面的按钮改（只换符号，金额不换算）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 環境可用。只換地區，介面語言不變。空帳本的預設幣別、金額和日期的寫法、正負顏色的預設值馬上跟著變；要不要先同意隱私權政策要重新啟動 App 後才變。帳本裡已經有帳戶時幣別不會自動變，可以用上面的按鈕改（只換符號，金額不換算）。"
+          }
+        }
+      }
+    },
     "developer.section.account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22371,6 +25870,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋幣別"
+          }
+        }
+      }
+    },
+    "settings.currency.search.empty.title" : {
+      "comment" : "币种选择页搜索没有结果时的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching currencies"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有匹配的币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有符合的幣別"
+          }
+        }
+      }
+    },
+    "settings.currency.search.empty.message" : {
+      "comment" : "币种选择页搜索没有结果时的说明，%@ 是用户输入的搜索词。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No currencies match “%@”. Try a code like USD."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到与“%@”匹配的币种，可以试试 USD 这样的代码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有找到與“%@”符合的幣別，可以試試 USD 這樣的代碼。"
           }
         }
       }
@@ -31888,6 +35435,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "微信、支付寶、雲閃付等電子錢包"
+          }
+        }
+      }
+    },
+    "account.type_order.virtualAccount.note.overseas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-wallets and payment apps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电子钱包和支付应用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子錢包和行動支付"
           }
         }
       }

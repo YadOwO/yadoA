@@ -176,11 +176,12 @@ struct AccountListPresentationTests {
             locale: Locale(identifier: "zh-Hans")
         )
 
-        #expect(english.name == "China Construction Bank")
-        #expect(chinese.name == "建设银行")
+        // 银行的卡名称带上卡种，下面一行只写尾号
+        #expect(english.name == "China Construction Bank Debit Card")
+        #expect(chinese.name == "建设银行储蓄卡")
         #expect(english.icon.brandImageName == "BrandCCB")
-        #expect(english.detail.contains("1234"))
-        #expect(english.detail.contains("••••"))
+        #expect(english.detail == "•••• 1234")
+        #expect(chinese.detail == "•••• 1234")
     }
 
     @Test("模板缺失或未知时保留名称并使用类型图标")

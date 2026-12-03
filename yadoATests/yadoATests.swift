@@ -127,9 +127,10 @@ struct yadoATests {
         #expect(draft.isFormValid == false)
     }
 
-    @Test func featuredTemplatesAreWeChatThenAlipay() {
-        #expect(AccountTemplate.featured.map(\.id) == ["virtualAccount.wechat", "virtualAccount.alipay"])
-        #expect(AccountTemplate.featured.allSatisfy { $0.accountType == .virtualAccount })
+    @Test func mainlandFeaturedTemplatesAreWeChatThenAlipay() {
+        let featured = AccountTemplate.featured(region: "CN")
+        #expect(featured.map(\.id) == ["virtualAccount.wechat", "virtualAccount.alipay"])
+        #expect(featured.allSatisfy { $0.accountType == .virtualAccount })
     }
 
     /// 点「虚拟账户」直接进表单：自动带「其他虚拟账户」模板保证能通过保存校验，名字按类型预填。
