@@ -31,7 +31,10 @@ struct CategorySymbolPickerView: View {
 
                         LazyVGrid(columns: columns, spacing: 12) {
                             ForEach(section.symbols) { symbol in
-                                symbolButton(symbol)
+                                CategorySymbolButton(symbol: symbol, isSelected: symbol.name == selection) {
+                                    selection = symbol.name
+                                    onPicked()
+                                }
                             }
                         }
                     }
@@ -67,14 +70,30 @@ struct CategorySymbolPickerView: View {
         .navigationTitle(AccountLocalization.string("category.symbol.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
     }
+}
 
-    /// 单个图标；当前选中的涂成实墨色。
-    private func symbolButton(_ symbol: CategorySymbol) -> some View {
-        let isSelected = symbol.name == selection
+/// 单个图标；当前选中的涂成实墨色。
+///
+/// 点选时必须先收起搜索再通知上层：搜索处于激活状态时直接弹出页面，上一页的导航栏按钮可能会消失。
+/// `dismissSearch` 只有在 `.searchable` 修饰的内容内部才读得到，所以单独拆成子视图。
+private struct CategorySymbolButton: View {
+    /// 收起当前的搜索交互。
+    @Environment(\.dismissSearch) private var dismissSearch
 
-        return Button {
-            selection = symbol.name
-            onPicked()
+    /// 按钮展示的图标。
+    let symbol: CategorySymbol
+
+    /// 是否是当前选中的图标。
+    let isSelected: Bool
+
+    /// 收起搜索之后执行的选中动作。
+    let onSelect: () -> Void
+
+    var body: some View {
+        Button {
+            // 顺序不能反：要在写回选中值、弹出页面之前收起搜索
+            dismissSearch()
+            onSelect()
         } label: {
             Image(systemName: symbol.name)
                 .font(.title2.weight(.medium))
