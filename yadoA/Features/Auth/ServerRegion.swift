@@ -160,6 +160,16 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         case .mainland: "settings.serverRegion.mainland"
         }
     }
+
+    /// “AI 记账说明”里“发给谁”一段的本地化文案键：两地的 AI 服务商和处理地点不同（广州只用境内的，美国用 OpenRouter）。
+    ///
+    /// 文案只写地点，不写具体服务商，名单在第三方信息共享清单里，换服务商时不用发版。
+    var aiConsentRecipientLocalizationKey: String {
+        switch self {
+        case .global: "ai.consent.recipient.body.global"
+        case .mainland: "ai.consent.recipient.body.mainland"
+        }
+    }
 }
 
 /// 登录时读 App Store 地区的结果。

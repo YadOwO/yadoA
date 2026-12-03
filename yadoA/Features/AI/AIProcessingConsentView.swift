@@ -3,13 +3,18 @@ import SwiftUI
 /// “AI 记账说明”的正文：发出哪些内容、发给谁、语音怎么处理、用途和保存时间，共四段。
 ///
 /// 首次使用 AI 时的弹层（`AIProcessingConsentSheet`）和“我的 › AI 点数 › AI 记账说明”页（`AIProcessingConsentView`）共用。
+/// “发给谁”一段按登录时定下的服务器地区写处理地点，并链到第三方信息共享清单，点链接在 App 内打开。
 struct AIProcessingConsentDetails: View {
     @Environment(\.locale) private var locale
+    /// 登录时定下的服务器地区（`ServerRegion` 的原始值）；AI 要登录才能用，这里一定已经存过。
+    @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
+    /// 正在 App 内打开的法律文档（点了“发给谁”里的共享清单链接）。
+    @State private var presentedLegalDocument: LegalDocument?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             section(symbol: "text.bubble", title: "ai.consent.data.title", body: "ai.consent.data.body")
-            section(symbol: "server.rack", title: "ai.consent.recipient.title", body: "ai.consent.recipient.body")
+            recipientSection
             section(symbol: "waveform", title: "ai.consent.speech.title", body: "ai.consent.speech.body")
             // 线上包没有“帮助改进 AI”，所以不提这个开关
             section(
@@ -19,15 +24,42 @@ struct AIProcessingConsentDetails: View {
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .legalDocumentSheet($presentedLegalDocument)
     }
 
-    /// 一段说明：图标、小标题和正文。
+    /// “发给谁”：正文带第三方信息共享清单的链接，点链接在 App 内打开，不交给系统。
+    private var recipientSection: some View {
+        let key = ServerRegion.stored(rawValue: storedServerRegion).aiConsentRecipientLocalizationKey
+        return section(
+            symbol: "server.rack",
+            title: "ai.consent.recipient.title",
+            body: Text(LegalDocument.linkedText(key, locale: locale))
+        )
+        .tint(Color.primary)
+        .environment(\.openURL, OpenURLAction { url in
+            guard let document = LegalDocument(linkURL: url) else { return .systemAction }
+            presentedLegalDocument = document
+            return .handled
+        })
+    }
+
+    /// 一段纯文字说明：图标、小标题和正文。
     ///
     /// - Parameters:
     ///   - symbol: SF Symbols 图标名。
     ///   - title: 小标题的本地化 key。
     ///   - body: 正文的本地化 key。
     private func section(symbol: String, title: String, body: String) -> some View {
+        section(symbol: symbol, title: title, body: Text(AccountLocalization.string(body, locale: locale)))
+    }
+
+    /// 一段说明：图标、小标题和已经排好的正文。
+    ///
+    /// - Parameters:
+    ///   - symbol: SF Symbols 图标名。
+    ///   - title: 小标题的本地化 key。
+    ///   - body: 正文。
+    private func section(symbol: String, title: String, body: Text) -> some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
                 .font(.title3)
@@ -38,7 +70,7 @@ struct AIProcessingConsentDetails: View {
                 Text(AccountLocalization.string(title, locale: locale))
                     .font(.headline)
                     .foregroundStyle(.primary)
-                Text(AccountLocalization.string(body, locale: locale))
+                body
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
