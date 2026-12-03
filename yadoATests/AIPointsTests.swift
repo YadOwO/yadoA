@@ -865,6 +865,24 @@ struct AIPointsTests {
         #expect(!afterWithdraw.isAIProcessingConsented)
     }
 
+    @Test("AI 记账同意：共享清单新增服务商后旧的同意不再算数，要重新同意；旧记录启动时清掉")
+    func retiredAIProcessingConsentNeedsNewConsent() {
+        let defaults = UserDefaults.isolated()
+        for key in AIPointsStore.retiredAIProcessingConsentStorageKeys {
+            defaults.set(["user-1"], forKey: key)
+        }
+        let store = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { "user-1" }
+        #expect(!store.isAIProcessingConsented)
+        for key in AIPointsStore.retiredAIProcessingConsentStorageKeys {
+            #expect(defaults.object(forKey: key) == nil)
+        }
+        #expect(!AIPointsStore.retiredAIProcessingConsentStorageKeys.contains(AIPointsStore.aiProcessingConsentStorageKey))
+
+        store.setAIProcessingConsented(true)
+        let reloaded = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { "user-1" }
+        #expect(reloaded.isAIProcessingConsented)
+    }
+
     @Test("按余额各档位还能说几句：不够一句为 0，余额未知或档位不扣点时不显示")
     func countsTurnsLeftPerTier() async {
         let api = FakeAIBillingAPI()

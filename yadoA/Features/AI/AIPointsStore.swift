@@ -114,6 +114,10 @@ final class AIPointsStore {
         }
         traceConsentedUserIDs = Set(defaults.stringArray(forKey: Self.traceConsentStorageKey) ?? [])
         aiProcessingConsentedUserIDs = Set(defaults.stringArray(forKey: Self.aiProcessingConsentStorageKey) ?? [])
+        // 旧版本的同意记录不再算数，顺手清掉
+        for key in Self.retiredAIProcessingConsentStorageKeys {
+            defaults.removeObject(forKey: key)
+        }
         checkInGuideShownUserIDs = Set(defaults.stringArray(forKey: Self.checkInGuideStorageKey) ?? [])
     }
 
@@ -200,7 +204,14 @@ final class AIPointsStore {
     }
 
     /// 保存已同意“AI 记账说明”的账号的本机偏好键。
-    private static let aiProcessingConsentStorageKey = "ai.processingConsentUserIDs"
+    ///
+    /// 键名带版本：第三方信息共享清单新增了模型服务商（2026-12 起中国大陆以外的账号改用 OpenRouter），
+    /// 按隐私政策要在下次使用 AI 前重新征得同意，所以换了新键，之前的同意不再算数。以后再新增接收方时同样换键，
+    /// 并把旧键加进 `retiredAIProcessingConsentStorageKeys`。
+    static let aiProcessingConsentStorageKey = "ai.processingConsentUserIDs.2026-12"
+
+    /// 已作废的同意记录键；启动时删掉，不再读取。
+    static let retiredAIProcessingConsentStorageKeys = ["ai.processingConsentUserIDs"]
 
     /// 当前账号是否同意了“AI 记账说明”；未登录时为 false。
     var isAIProcessingConsented: Bool {
