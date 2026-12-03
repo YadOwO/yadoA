@@ -436,6 +436,38 @@ struct VoiceSessionTests {
         }
     }
 
+    @Test("有一笔没记上时不算顺利完成")
+    func partialToolFailureKeepsCard() async throws {
+        let fixture = try Fixture()
+        let failingCall = VoiceToolCall.createTransaction(id: "c2", input: VoiceCreateTransactionInput(
+            type: .expense, amount: "15", accountId: "not-a-uuid", categoryId: "dining",
+            date: "2026-10-20", note: nil, inferredFields: []
+        ))
+        fixture.api.responses = [
+            .success(.toolCalls([fixture.createCall("c1", amount: "28"), failingCall], canFinishLocally: true)),
+            .success(.reply(text: "咖啡那笔没记上")),
+        ]
+
+        await fixture.session.send("午饭 28，咖啡 15")
+
+        #expect(fixture.session.latestTurn?.changes.count == 1)
+        #expect(fixture.session.quietlyCompletedCardTurn == nil)
+    }
+
+    @Test("已写入后请求失败时不算顺利完成")
+    func failureAfterWriteKeepsCard() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [
+            .success(.toolCalls([fixture.createCall("c1", amount: "28", note: "午饭")], canFinishLocally: false)),
+            .failure(.timeout),
+        ]
+
+        await fixture.session.send("午饭 28")
+
+        #expect(fixture.session.latestTurn?.changes.count == 1)
+        #expect(fixture.session.quietlyCompletedCardTurn == nil)
+    }
+
     @Test("追问、没有改动的回复、查询结果都不算顺利完成")
     func nonBookkeepingTurnsKeepCard() async throws {
         let asking = try Fixture()
