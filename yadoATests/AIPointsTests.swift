@@ -883,6 +883,42 @@ struct AIPointsTests {
         #expect(reloaded.isAIProcessingConsented)
     }
 
+    @Test("AI 记账同意按服务器地区分开：同一个用户 ID 换到另一套服务器要重新同意，撤回也只撤这一边")
+    func aiProcessingConsentIsPerServerRegion() {
+        let defaults = UserDefaults.isolated()
+        var region = ServerRegion.mainland
+        let store = AIPointsStore(
+            api: FakeAIBillingAPI(),
+            defaults: defaults,
+            currentUserID: { "user-1" },
+            currentServerRegion: { region }
+        )
+        store.setAIProcessingConsented(true)
+        #expect(store.isAIProcessingConsented)
+
+        region = .global
+        #expect(!store.isAIProcessingConsented)
+        store.setAIProcessingConsented(true)
+        #expect(store.isAIProcessingConsented)
+
+        region = .mainland
+        store.setAIProcessingConsented(false)
+        #expect(!store.isAIProcessingConsented)
+        region = .global
+        #expect(store.isAIProcessingConsented)
+
+        // 重启后仍按地区区分
+        let reloaded = AIPointsStore(
+            api: FakeAIBillingAPI(),
+            defaults: defaults,
+            currentUserID: { "user-1" },
+            currentServerRegion: { region }
+        )
+        #expect(reloaded.isAIProcessingConsented)
+        region = .mainland
+        #expect(!reloaded.isAIProcessingConsented)
+    }
+
     @Test("按余额各档位还能说几句：不够一句为 0，余额未知或档位不扣点时不显示")
     func countsTurnsLeftPerTier() async {
         let api = FakeAIBillingAPI()

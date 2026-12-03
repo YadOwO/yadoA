@@ -41,8 +41,9 @@ final class AIPointsStore {
     /// 在本机授权过“帮助改进 AI”的账号。按账号保存：同一台设备换账号时，新账号不能继承别人的授权。
     private var traceConsentedUserIDs: Set<String>
 
-    /// 在本机同意过“AI 记账说明”的账号。按账号保存：同一台设备换账号时，新账号要重新同意。
-    private var aiProcessingConsentedUserIDs: Set<String>
+    /// 在本机同意过“AI 记账说明”的账号，条目是“服务器地区:用户 ID”（见 `aiProcessingConsentEntry(for:)`）。
+    /// 按账号保存：同一台设备换账号时，新账号要重新同意；同一个用户 ID 换到另一套服务器时也要重新同意。
+    private var aiProcessingConsentEntries: Set<String>
 
     /// 签到状态；未登录或还没拿到时为 nil。刷新失败时保留上一次拿到的，签到页不会因为一次网络抖动整页清空。
     private(set) var checkInStatus: AICheckInStatus?
@@ -80,6 +81,9 @@ final class AIPointsStore {
     /// 读取当前登录账号 ID 的动作；未登录时返回 nil。
     private let currentUserID: () -> String?
 
+    /// 读取当前服务器地区的动作；“AI 记账说明”的同意按地区分开记。
+    private let currentServerRegion: () -> ServerRegion
+
     /// 保存所选模型档位的本机偏好。
     private let defaults: UserDefaults
 
@@ -96,24 +100,27 @@ final class AIPointsStore {
     ///   - defaults: 保存所选模型档位的本机偏好；测试传入独立的存储。
     ///   - isTraceConsentAvailable: 当前环境是否提供“帮助改进 AI”，默认取 `AuthConfig`，测试可以传 false 模拟线上包。
     ///   - currentUserID: 读取当前登录账号 ID 的动作。
+    ///   - currentServerRegion: 读取当前服务器地区的动作，默认读登录时存下的地区。
     ///   - isNetworkAllowed: 查询当前是否允许联网的动作，默认恒为允许。
     init(
         api: AIBillingFetching,
         defaults: UserDefaults = .standard,
         isTraceConsentAvailable: Bool = AuthConfig.isAITraceConsentAvailable,
         currentUserID: @escaping () -> String?,
+        currentServerRegion: @escaping () -> ServerRegion = { ServerRegion.current },
         isNetworkAllowed: @escaping () -> Bool = { true }
     ) {
         self.api = api
         self.defaults = defaults
         self.isTraceConsentAvailable = isTraceConsentAvailable
         self.currentUserID = currentUserID
+        self.currentServerRegion = currentServerRegion
         self.isNetworkAllowed = isNetworkAllowed
         selectedTiers = AIModelScope.allCases.reduce(into: [:]) { result, scope in
             result[scope] = defaults.string(forKey: scope.storageKey).flatMap(AIModelTier.init(rawValue:))
         }
         traceConsentedUserIDs = Set(defaults.stringArray(forKey: Self.traceConsentStorageKey) ?? [])
-        aiProcessingConsentedUserIDs = Set(defaults.stringArray(forKey: Self.aiProcessingConsentStorageKey) ?? [])
+        aiProcessingConsentEntries = Set(defaults.stringArray(forKey: Self.aiProcessingConsentStorageKey) ?? [])
         // 旧版本的同意记录不再算数，顺手清掉
         for key in Self.retiredAIProcessingConsentStorageKeys {
             defaults.removeObject(forKey: key)
@@ -207,7 +214,7 @@ final class AIPointsStore {
     ///
     /// 键名带版本：第三方信息共享清单新增了模型服务商（2026-12 起中国大陆以外的账号改用 OpenRouter），
     /// 按隐私政策要在下次使用 AI 前重新征得同意，所以换了新键，之前的同意不再算数。以后再新增接收方时同样换键，
-    /// 并把旧键加进 `retiredAIProcessingConsentStorageKeys`。
+    /// 并把旧键加进 `retiredAIProcessingConsentStorageKeys`。新键里的条目是“服务器地区:用户 ID”，旧键里只有用户 ID。
     static let aiProcessingConsentStorageKey = "ai.processingConsentUserIDs.2026-12"
 
     /// 已作废的同意记录键；启动时删掉，不再读取。
@@ -216,7 +223,18 @@ final class AIPointsStore {
     /// 当前账号是否同意了“AI 记账说明”；未登录时为 false。
     var isAIProcessingConsented: Bool {
         guard let userID = currentUserID() else { return false }
-        return aiProcessingConsentedUserIDs.contains(userID)
+        return aiProcessingConsentEntries.contains(aiProcessingConsentEntry(for: userID))
+    }
+
+    /// 同意记录里一个账号的条目：服务器地区加用户 ID，例如 `mainland:abc123`。
+    ///
+    /// 两套服务器的说明写的接收方和处理地点不同（广州只发境内服务商，美国发 OpenRouter），
+    /// 而 2026-12-03 复制到两边的老账号用户 ID 相同；只按用户 ID 记，在一边同意的说明会被当成另一边也同意了。
+    ///
+    /// - Parameter userID: 当前登录账号的 ID。
+    /// - Returns: 存进同意记录的条目。
+    private func aiProcessingConsentEntry(for userID: String) -> String {
+        "\(currentServerRegion().rawValue):\(userID)"
     }
 
     /// 同意或撤回当前账号的“AI 记账说明”，从下一次使用 AI 开始生效；未登录时不做任何事。
@@ -224,12 +242,13 @@ final class AIPointsStore {
     /// - Parameter isConsented: 用户是否同意。
     func setAIProcessingConsented(_ isConsented: Bool) {
         guard let userID = currentUserID() else { return }
+        let entry = aiProcessingConsentEntry(for: userID)
         if isConsented {
-            aiProcessingConsentedUserIDs.insert(userID)
+            aiProcessingConsentEntries.insert(entry)
         } else {
-            aiProcessingConsentedUserIDs.remove(userID)
+            aiProcessingConsentEntries.remove(entry)
         }
-        defaults.set(aiProcessingConsentedUserIDs.sorted(), forKey: Self.aiProcessingConsentStorageKey)
+        defaults.set(aiProcessingConsentEntries.sorted(), forKey: Self.aiProcessingConsentStorageKey)
     }
 
     /// 余额是否已经不够这个入口说一句；还不知道每轮点数时按 1 点判断，余额未知时不算用完。

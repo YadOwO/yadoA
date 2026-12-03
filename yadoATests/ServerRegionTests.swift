@@ -154,4 +154,15 @@ struct ServerRegionTests {
         #expect(ServerRegion.stored(rawValue: ServerRegion.mainland.rawValue) == .mainland)
         #expect(ServerRegion.global.settingsLocalizationKey != ServerRegion.mainland.settingsLocalizationKey)
     }
+
+    @Test("重装后按凭证的签发方认回地区：cn-accounts 是广州，accounts 是美国，dev 和认不出的不认")
+    func regionFromTokenIssuer() {
+        #expect(ServerRegion.forIssuer("https://cn-accounts.yado1225.top/oidc", environment: .prod) == .mainland)
+        #expect(ServerRegion.forIssuer("https://accounts.yado1225.top/oidc", environment: .prod) == .global)
+        #expect(ServerRegion.forIssuer("https://accounts.yado1225.top", environment: .prod) == .global)
+        // 只认前缀加斜杠，不能把别的主机名当成美国
+        #expect(ServerRegion.forIssuer("https://accounts.yado1225.top.example.com/oidc", environment: .prod) == nil)
+        #expect(ServerRegion.forIssuer("https://dev-accounts.yado1225.top/oidc", environment: .prod) == nil)
+        #expect(ServerRegion.forIssuer("https://cn-accounts.yado1225.top/oidc", environment: .dev) == nil)
+    }
 }

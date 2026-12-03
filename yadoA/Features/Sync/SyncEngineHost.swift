@@ -58,8 +58,13 @@ private struct SyncEngineHostModifier: ViewModifier {
                 self.engine = engine
                 self.lifecycle = lifecycle
                 do {
-                    // 同步服务地址变了时，旧绑定和进度对新服务无效，先解除绑定
-                    try lifecycle.resetIfEndpointChanged(to: endpoint)
+                    // 同步服务地址变了时，旧绑定和进度对新服务无效，先解除绑定。
+                    // 没登录时不核对：登录失效被自动退出时服务器地区已清回默认的美国，同步绑定却按设计保留，
+                    // 这时拿默认地址比会把广州账号的绑定误清掉；等重新登录后由 resumeAfterSignIn 按真正的地区核对。
+                    // 没登录时绑定的账号不是当前账号，引擎不会发请求，跳过是安全的。
+                    if authStore.isAuthenticated {
+                        try lifecycle.resetIfEndpointChanged(to: endpoint)
+                    }
                 } catch {
                     // 台账没清掉时不能按旧进度请求新服务，本次启动不同步
                     errorKey = SyncMessages.localizationKey(forLifecycleError: error)

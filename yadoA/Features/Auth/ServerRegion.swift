@@ -67,6 +67,23 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         countryCode?.trimmingCharacters(in: .whitespaces).uppercased() == "CHN" ? .mainland : .global
     }
 
+    /// 按登录凭证的签发方认出它属于哪套线上服务器。
+    ///
+    /// 删掉 App 重装后，UserDefaults 里存的地区没了（回到默认的美国），钥匙串里的凭证却还在；
+    /// 启动时用它把地区改回凭证所属的那套，免得拿广州的凭证去连美国。
+    ///
+    /// - Parameters:
+    ///   - issuer: ID token 的 `iss`，形如 `https://cn-accounts.yado1225.top/oidc`。
+    ///   - environment: 构建所连的环境；dev 只有一套服务，恒为 nil。
+    /// - Returns: 凭证所属的地区；dev 环境或认不出时为 nil。
+    static func forIssuer(_ issuer: String, environment: AppEnvironment) -> ServerRegion? {
+        guard environment == .prod else { return nil }
+        return allCases.first { region in
+            let endpoint = AuthConfig.values(for: environment, region: region).endpoint
+            return issuer == endpoint || issuer.hasPrefix(endpoint + "/")
+        }
+    }
+
     /// 按手机地区判断该连哪套服务器，只在读 App Store 地区超时时用。
     ///
     /// - Parameter code: 手机地区的两位代码，登录时传 `AppRegion.code`；取不到时为 nil。
