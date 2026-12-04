@@ -37,6 +37,8 @@ struct yadoAApp: App {
         let isNetworkAllowed = { privacyAgreement.allowsNetwork }
         let authStore = AuthStore(isNetworkAllowed: isNetworkAllowed)
         _authStore = State(initialValue: authStore)
+        // 建好 AuthStore 再判断：重装后按凭证认回的广州地区也要算上；这时还没发任何请求
+        Self.applyMainlandAccountAgreement(privacyAgreement, authStore: authStore)
         let (aiPoints, aiPointsShop) = Self.makeAIPoints(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
         _aiPoints = State(initialValue: aiPoints)
         _aiPointsShop = State(initialValue: aiPointsShop)
@@ -153,6 +155,22 @@ struct yadoAApp: App {
         }
         #endif
         return PrivacyAgreementStore()
+    }
+
+    /// 启动时登录的账号在广州服务器上时，系统地区不是中国大陆也要先同意隐私政策（同意之前不联网）。
+    ///
+    /// Debug 构建的 UI 自动化（`--ui-testing-in-memory`）下不管，同意卡只按启动参数出现，见 `makePrivacyAgreement()`。
+    ///
+    /// - Parameters:
+    ///   - privacyAgreement: 隐私政策同意状态。
+    ///   - authStore: 刚建好的登录状态。
+    private static func applyMainlandAccountAgreement(_ privacyAgreement: PrivacyAgreementStore, authStore: AuthStore) {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing-in-memory") { return }
+        #endif
+        if PrivacyAgreementStore.requiresAgreement(isSignedIn: authStore.isAuthenticated, serverRegion: ServerRegion.current) {
+            privacyAgreement.requireAgreementForMainlandAccount()
+        }
     }
 
     /// 创建应用锁状态机。

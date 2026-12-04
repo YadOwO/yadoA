@@ -72,8 +72,26 @@ struct AIStoreTransaction: Sendable {
     /// Apple 签名的交易（JWS），上传给服务端校验入账。
     let signedTransaction: String
 
+    /// 购买时带的 appAccountToken（服务端给每个账号的标识）；在 App Store 商品页直接购买等没带时为 nil。
+    let appAccountToken: UUID?
+
     /// 结束这笔交易；只能在服务端入账成功（或确定永远入不了账）之后调用，否则 StoreKit 不会再交付它。
     let finish: @Sendable () async -> Void
+
+    /// 逐字段创建。
+    init(
+        id: UInt64,
+        productID: String,
+        signedTransaction: String,
+        appAccountToken: UUID? = nil,
+        finish: @escaping @Sendable () async -> Void
+    ) {
+        self.id = id
+        self.productID = productID
+        self.signedTransaction = signedTransaction
+        self.appAccountToken = appAccountToken
+        self.finish = finish
+    }
 }
 
 /// 一次购买在 StoreKit 这一侧的结果。
@@ -231,6 +249,7 @@ final class AIStoreKitClient: AIStoreKitProviding {
             id: transaction.id,
             productID: transaction.productID,
             signedTransaction: verification.jwsRepresentation,
+            appAccountToken: transaction.appAccountToken,
             finish: { await transaction.finish() }
         )
     }

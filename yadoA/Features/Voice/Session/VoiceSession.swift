@@ -104,6 +104,9 @@ final class VoiceSession {
         /// 本轮的事件是否仍在会话记录中；失败且没有写入的轮次、已撤销的轮次会被移出。
         var isInContext = true
 
+        /// 本轮是否只完成了一部分：有工具调用失败，或已写入后请求失败、按已执行的内容结束。这样的轮次不自动收起卡片。
+        var isPartiallyCompleted = false
+
         /// 本轮第一条事件在会话记录中的位置。
         let eventStartIndex: Int
 
@@ -403,6 +406,9 @@ final class VoiceSession {
             events.append(.toolCall(call))
             events.append(.toolResult(execution.result))
             isAllSucceeded = isAllSucceeded && execution.result.output.isSuccess
+            if !execution.result.output.isSuccess {
+                updateTurn(turnID) { $0.isPartiallyCompleted = true }
+            }
             if let insight = execution.insight {
                 updateTurn(turnID) { $0.insights.append(insight) }
             }
@@ -562,10 +568,10 @@ final class VoiceSession {
     ///
     /// 一级页面据此立即收起卡片、改浮出一条轻提示（见 `VoiceBookkeepingHost`）；追问、要新建账户、没能完成，
     /// 或金额、收支类型、分类待确认时卡片照常留着等用户。账户待确认不算，理由同 `isCardAwaitingUser`；
-    /// 账户、周期记账、订阅这些改动卡片上的说明更多，也照常留着。
+    /// 账户、周期记账、订阅这些改动卡片上的说明更多，也照常留着；有调用失败或中途失败的轮次也照常留着。
     var quietlyCompletedCardTurn: Turn? {
         guard !isProcessing, let latest = cardTurns.last, !latest.isUndone, case .reply = latest.outcome,
-              latest.insights.isEmpty, !latest.changes.isEmpty
+              !latest.isPartiallyCompleted, latest.insights.isEmpty, !latest.changes.isEmpty
         else { return nil }
         let entries = latest.changes.compactMap(\.entryChange)
         guard entries.count == latest.changes.count,
@@ -818,6 +824,7 @@ final class VoiceSession {
                 $0.isInContext = false
             }
         } else {
+            updateTurn(id) { $0.isPartiallyCompleted = true }
             finishTurnLocally(id)
         }
     }

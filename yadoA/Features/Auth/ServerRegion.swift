@@ -84,6 +84,17 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         }
     }
 
+    /// 按服务器地区区分的账号键：“地区:用户 ID”，例如 `mainland:abc123`。
+    ///
+    /// 2026-12-03 复制到两套服务器的老账号用户 ID 相同，本机按账号记的东西（AI 记账说明的同意、内存里的余额、
+    /// 商品列表、未读数）只按用户 ID 区分，会把一套服务器上的状态当成另一套的。
+    ///
+    /// - Parameter userID: 登录账号的用户 ID。
+    /// - Returns: 带地区的账号键。
+    func accountKey(for userID: String) -> String {
+        "\(rawValue):\(userID)"
+    }
+
     /// 按手机地区判断该连哪套服务器，只在读 App Store 地区超时时用。
     ///
     /// - Parameter code: 手机地区的两位代码，登录时传 `AppRegion.code`；取不到时为 nil。

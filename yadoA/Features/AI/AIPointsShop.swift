@@ -75,8 +75,9 @@ final class AIPointsShop {
     /// 在售商品列表；`offers` 的服务端来源，也带着本账号的 appAccountToken。
     private var catalog: AIStoreCatalog?
 
-    /// 当前商品列表所属的账号；换账号或退出登录时清空。
-    private var ownerUserID: String?
+    /// 当前商品列表所属的账号键（“服务器地区:用户 ID”，见 `ServerRegion.accountKey(for:)`）；换账号或退出登录时清空。
+    /// 带地区：两套服务器上复制过去的老账号用户 ID 相同，换地区登录后不能拿另一套服务器给的 appAccountToken 付款。
+    private var ownerKey: String?
 
     /// 正在上传的交易 ID；同一笔交易同时从购买结果和交易更新两条路过来时只传一次。
     private var uploadingTransactionIDs: Set<UInt64> = []
@@ -93,6 +94,12 @@ final class AIPointsShop {
     /// 读取当前登录账号 ID 的动作；未登录时返回 nil。
     private let currentUserID: () -> String?
 
+    /// 读取当前服务器地区的动作；商品列表和 appAccountToken 按地区区分。
+    private let currentServerRegion: () -> ServerRegion
+
+    /// 记下每个 appAccountToken 由哪套服务器给出的本机存储，见 `tokenRegionsStorageKey`。
+    private let defaults: UserDefaults
+
     /// 当前是否允许联网：中国大陆地区同意隐私政策之前为 false，此时不查商品、不上传交易（交易留到能联网后再传）。
     private let isNetworkAllowed: () -> Bool
 
@@ -105,18 +112,24 @@ final class AIPointsShop {
     ///   - api: 服务端接口。
     ///   - storeKit: StoreKit。
     ///   - currentUserID: 读取当前登录账号 ID 的动作。
+    ///   - currentServerRegion: 读取当前服务器地区的动作，默认读登录时存下的地区。
+    ///   - defaults: 记下 appAccountToken 所属服务器的本机存储；测试传入独立的存储。
     ///   - isNetworkAllowed: 查询当前是否允许联网的动作。
     ///   - didCredit: 入账成功后调用，用来刷新余额。
     init(
         api: AIStorePurchasing,
         storeKit: AIStoreKitProviding,
         currentUserID: @escaping () -> String?,
+        currentServerRegion: @escaping () -> ServerRegion = { ServerRegion.current },
+        defaults: UserDefaults = .standard,
         isNetworkAllowed: @escaping () -> Bool = { true },
         didCredit: @escaping () async -> Void = {}
     ) {
         self.api = api
         self.storeKit = storeKit
         self.currentUserID = currentUserID
+        self.currentServerRegion = currentServerRegion
+        self.defaults = defaults
         self.isNetworkAllowed = isNetworkAllowed
         self.didCredit = didCredit
     }
@@ -186,9 +199,11 @@ final class AIPointsShop {
             clear()
             return
         }
-        if ownerUserID != userID {
+        let region = currentServerRegion()
+        let owner = region.accountKey(for: userID)
+        if ownerKey != owner {
             clear()
-            ownerUserID = userID
+            ownerKey = owner
         }
         isLoading = true
         defer { isLoading = false }
@@ -200,7 +215,10 @@ final class AIPointsShop {
             if catalog.isEnabled, catalog.appAccountToken != nil {
                 products = try await storeKit.products(for: catalog.items.map(\.productID))
             }
-            guard currentUserID() == userID else { return }
+            guard currentOwnerKey() == owner else { return }
+            if let token = catalog.appAccountToken {
+                remember(token, issuedBy: region)
+            }
             self.catalog = catalog
             offers = Self.offers(items: catalog.items, products: products)
             pointValue = Self.pointValue(catalog: catalog, products: products)
@@ -214,7 +232,7 @@ final class AIPointsShop {
     ///
     /// 调用方不要让签到、余额、日历等加载等它：它只是在后台准备点数价值。
     func refreshIfNeeded() async {
-        guard !isLoading, catalog == nil || ownerUserID != currentUserID() else { return }
+        guard !isLoading, catalog == nil || ownerKey != currentOwnerKey() else { return }
         await refresh()
     }
 
@@ -230,8 +248,8 @@ final class AIPointsShop {
     /// - Parameter offer: 要买的商品。
     func purchase(_ offer: Offer) async {
         guard purchasingProductID == nil,
-              let userID = currentUserID(),
-              userID == ownerUserID,
+              let owner = currentOwnerKey(),
+              owner == ownerKey,
               let token = catalog?.appAccountToken else { return }
         purchasingProductID = offer.id
         defer { purchasingProductID = nil }
@@ -265,11 +283,20 @@ final class AIPointsShop {
 
     /// 上传一笔交易，服务端确认后结束它；没传成时交易留着。同一笔交易正在上传时直接返回 `.deferred(nil)`。
     ///
+    /// 交易带的 appAccountToken 是本机从另一套服务器拿到的（买完还没入账就换了服务器地区登录）时不上传，
+    /// 返回 `.deferred(.otherAccount)`：这边的服务器不认识这个标识，会当成已注销账号的交易让 App 结束它，点数就入不了账了。
+    /// 交易留着，换回那套服务器登录后再传。
+    ///
     /// - Parameter transaction: 待入账的交易。
     /// - Returns: 上传结果。
     @discardableResult
     func deliver(_ transaction: AIStoreTransaction) async -> DeliveryResult {
         guard isNetworkAllowed(), currentUserID() != nil else { return .deferred(.billing(.notSignedIn)) }
+        if let token = transaction.appAccountToken,
+           let issuer = issuingRegion(of: token),
+           issuer != currentServerRegion() {
+            return .deferred(.otherAccount)
+        }
         guard uploadingTransactionIDs.insert(transaction.id).inserted else { return .deferred(nil) }
         defer { uploadingTransactionIDs.remove(transaction.id) }
         do {
@@ -297,7 +324,39 @@ final class AIPointsShop {
         catalog = nil
         offers = []
         pointValue = nil
-        ownerUserID = nil
+        ownerKey = nil
+    }
+
+    /// 当前登录账号的账号键：服务器地区加用户 ID（`ServerRegion.accountKey(for:)`）；未登录时为 nil。
+    private func currentOwnerKey() -> String? {
+        currentUserID().map { currentServerRegion().accountKey(for: $0) }
+    }
+
+    /// 本机记下 appAccountToken 由哪套服务器给出的存储键：值是字典，键为小写的 token，值为 `ServerRegion.rawValue`。
+    ///
+    /// 每个账号在每套服务器上只有一个 token，条目很少，不清理；退出登录后也要留着，换回那套服务器时才认得出没入账的交易。
+    static let tokenRegionsStorageKey = "ai.store.accountTokenRegions"
+
+    /// 记下一个 appAccountToken 由哪套服务器给出。
+    ///
+    /// - Parameters:
+    ///   - token: 商品列表里带的 appAccountToken。
+    ///   - region: 给出它的服务器地区。
+    private func remember(_ token: UUID, issuedBy region: ServerRegion) {
+        var regions = defaults.dictionary(forKey: Self.tokenRegionsStorageKey) as? [String: String] ?? [:]
+        let key = token.uuidString.lowercased()
+        guard regions[key] != region.rawValue else { return }
+        regions[key] = region.rawValue
+        defaults.set(regions, forKey: Self.tokenRegionsStorageKey)
+    }
+
+    /// 一个 appAccountToken 由哪套服务器给出。
+    ///
+    /// - Parameter token: 交易带的 appAccountToken。
+    /// - Returns: 给出它的服务器地区；本机没见过（例如在另一台设备上买的）时为 nil，照常上传。
+    private func issuingRegion(of token: UUID) -> ServerRegion? {
+        let regions = defaults.dictionary(forKey: Self.tokenRegionsStorageKey) as? [String: String]
+        return regions?[token.uuidString.lowercased()].flatMap(ServerRegion.init(rawValue:))
     }
 
     /// 按服务端的顺序，留下 StoreKit 也查得到的商品；新人包挪到最前面，其余保持服务端顺序。

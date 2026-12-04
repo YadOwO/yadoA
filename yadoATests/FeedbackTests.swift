@@ -330,6 +330,40 @@ struct FeedbackTests {
         #expect(store.unreadCount == 0)
     }
 
+    @Test("同一个用户 ID 换了服务器地区：未读数先清零，另一套服务器晚到的刷新结果丢弃")
+    func unreadIsPerServerRegion() async {
+        let api = FakeFeedbackAPI()
+        let gate = AsyncSaveGate()
+        var region = ServerRegion.mainland
+        let store = FeedbackStore(api: api, currentUserID: { "user-1" }, currentServerRegion: { region })
+
+        api.unreadResults = [.success(2)]
+        await store.refreshUnread()
+        #expect(store.unreadCount == 2)
+
+        // 广州的刷新还没回来就换到了美国：晚到的 4 不写入
+        api.unreadGate = gate
+        api.unreadResults = [.success(4)]
+        let refresh = Task { await store.refreshUnread() }
+        while !gate.hasStarted {
+            await Task.yield()
+        }
+        region = .global
+        gate.resume()
+        await refresh.value
+        #expect(store.unreadCount != 4)
+
+        // 美国这边第一次刷新先清零，查询失败也不留广州的条数
+        api.unreadGate = nil
+        api.unreadResults = [.failure(.network)]
+        await store.refreshUnread()
+        #expect(store.unreadCount == 0)
+
+        api.unreadResults = [.success(1)]
+        await store.refreshUnread()
+        #expect(store.unreadCount == 1)
+    }
+
     @Test("刷新进行中反馈页标记了已读，晚到的旧刷新结果不再覆盖")
     func staleRefreshDoesNotOverrideMarkRead() async {
         let api = FakeFeedbackAPI()

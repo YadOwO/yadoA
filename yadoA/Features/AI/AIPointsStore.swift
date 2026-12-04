@@ -8,6 +8,7 @@ import Observation
 ///
 /// 余额以服务端为准，只保存在内存里：进入“我的”或 AI 点数页时刷新，语音记账得到响应后用服务端带回的余额就地更新。
 /// 余额记着所属账号；刷新和语音回报都核对账号，换账号或退出登录后不会把旧账号的余额记到当前账号上。
+/// 账号按“服务器地区:用户 ID”区分，同一个用户 ID 换了服务器地区也算换账号。
 /// 每日签到的状态也在这里：进入“我的”或签到页时刷新，签到、打开礼包成功后直接用服务端返回的余额和批次更新，不再多发请求。
 /// 签到状态里带着当前连签天数和还没开完的礼包；签到日历按月现查，不存在这里。
 /// 签到引导（第一次在“我的”看到签到气泡时的说明）是否看过，按账号保存在本机。
@@ -19,8 +20,8 @@ import Observation
 final class AIPointsStore {
     /// 进行中的一次刷新及其所属账号。
     private struct RefreshRequest {
-        /// 发起刷新时的账号。
-        let userID: String
+        /// 发起刷新时的账号键（`ServerRegion.accountKey(for:)`）。
+        let owner: String
 
         /// 刷新任务。
         let task: Task<Void, Never>
@@ -41,7 +42,7 @@ final class AIPointsStore {
     /// 在本机授权过“帮助改进 AI”的账号。按账号保存：同一台设备换账号时，新账号不能继承别人的授权。
     private var traceConsentedUserIDs: Set<String>
 
-    /// 在本机同意过“AI 记账说明”的账号，条目是“服务器地区:用户 ID”（见 `aiProcessingConsentEntry(for:)`）。
+    /// 在本机同意过“AI 记账说明”的账号，条目是“服务器地区:用户 ID”（见 `ServerRegion.accountKey(for:)`）。
     /// 按账号保存：同一台设备换账号时，新账号要重新同意；同一个用户 ID 换到另一套服务器时也要重新同意。
     private var aiProcessingConsentEntries: Set<String>
 
@@ -66,8 +67,9 @@ final class AIPointsStore {
     /// 进行中的刷新；同一账号同时发起的刷新共用这一次请求，换了账号则另起一次。
     private var refreshRequest: RefreshRequest?
 
-    /// 当前余额所属的账号；与当前登录账号不一致时先清空再刷新。
-    private var ownerUserID: String?
+    /// 当前余额所属的账号键（“服务器地区:用户 ID”）；与当前登录账号不一致时先清空再刷新。
+    /// 带地区：两套服务器上复制过去的老账号用户 ID 相同，换地区登录后不能沿用另一套服务器的余额和签到状态。
+    private var ownerKey: String?
 
     /// 下一次余额写入的序号；刷新发起时、语音回报写入时各取一个。
     private var nextWriteToken = 0
@@ -81,7 +83,7 @@ final class AIPointsStore {
     /// 读取当前登录账号 ID 的动作；未登录时返回 nil。
     private let currentUserID: () -> String?
 
-    /// 读取当前服务器地区的动作；“AI 记账说明”的同意按地区分开记。
+    /// 读取当前服务器地区的动作；“AI 记账说明”的同意和内存里的余额都按地区分开记。
     private let currentServerRegion: () -> ServerRegion
 
     /// 保存所选模型档位的本机偏好。
@@ -221,28 +223,19 @@ final class AIPointsStore {
     static let retiredAIProcessingConsentStorageKeys = ["ai.processingConsentUserIDs"]
 
     /// 当前账号是否同意了“AI 记账说明”；未登录时为 false。
-    var isAIProcessingConsented: Bool {
-        guard let userID = currentUserID() else { return false }
-        return aiProcessingConsentEntries.contains(aiProcessingConsentEntry(for: userID))
-    }
-
-    /// 同意记录里一个账号的条目：服务器地区加用户 ID，例如 `mainland:abc123`。
     ///
-    /// 两套服务器的说明写的接收方和处理地点不同（广州只发境内服务商，美国发 OpenRouter），
+    /// 按“服务器地区:用户 ID”记：两套服务器的说明写的接收方和处理地点不同（广州只发境内服务商，美国发 OpenRouter），
     /// 而 2026-12-03 复制到两边的老账号用户 ID 相同；只按用户 ID 记，在一边同意的说明会被当成另一边也同意了。
-    ///
-    /// - Parameter userID: 当前登录账号的 ID。
-    /// - Returns: 存进同意记录的条目。
-    private func aiProcessingConsentEntry(for userID: String) -> String {
-        "\(currentServerRegion().rawValue):\(userID)"
+    var isAIProcessingConsented: Bool {
+        guard let entry = currentOwnerKey() else { return false }
+        return aiProcessingConsentEntries.contains(entry)
     }
 
     /// 同意或撤回当前账号的“AI 记账说明”，从下一次使用 AI 开始生效；未登录时不做任何事。
     ///
     /// - Parameter isConsented: 用户是否同意。
     func setAIProcessingConsented(_ isConsented: Bool) {
-        guard let userID = currentUserID() else { return }
-        let entry = aiProcessingConsentEntry(for: userID)
+        guard let entry = currentOwnerKey() else { return }
         if isConsented {
             aiProcessingConsentEntries.insert(entry)
         } else {
@@ -346,18 +339,18 @@ final class AIPointsStore {
     /// 明细要等钱包建好（含新用户赠送）再查。正在刷新的是别的账号时另起一次，旧账号的结果回来后丢弃。
     func refresh() async {
         guard isNetworkAllowed() else { return }
-        guard let userID = currentUserID() else {
+        guard let owner = currentOwnerKey() else {
             clearBalance()
             return
         }
-        adopt(userID)
-        if let refreshRequest, refreshRequest.userID == userID {
+        adopt(owner)
+        if let refreshRequest, refreshRequest.owner == owner {
             await refreshRequest.task.value
             return
         }
         let writeToken = beginWrite()
-        let task = Task { await performRefresh(for: userID, writeToken: writeToken) }
-        refreshRequest = RefreshRequest(userID: userID, task: task)
+        let task = Task { await performRefresh(for: owner, writeToken: writeToken) }
+        refreshRequest = RefreshRequest(owner: owner, task: task)
         await task.value
         // 等待期间可能已为另一个账号另起刷新，只清掉自己这一次
         if refreshRequest?.task == task {
@@ -368,16 +361,16 @@ final class AIPointsStore {
     /// 刷新签到状态；未登录时清空。失败时保留上一次拿到的状态，不影响余额和 `failure`。
     func refreshCheckInStatus() async {
         guard isNetworkAllowed() else { return }
-        guard let userID = currentUserID() else {
+        guard let owner = currentOwnerKey() else {
             checkInStatus = nil
             return
         }
-        adopt(userID)
+        adopt(owner)
         let version = checkInStatusVersion
         do {
             let status = try await api.fetchCheckInStatus()
             // 请求期间本机签到、开礼包或重置改写过状态时，这份结果是改写之前的，丢掉
-            if isCurrentOwner(userID), checkInStatusVersion == version {
+            if isCurrentOwner(owner), checkInStatusVersion == version {
                 checkInStatus = status
             }
         } catch {
@@ -394,14 +387,14 @@ final class AIPointsStore {
     /// - Parameter useCard: 是否用补签卡保住昨天，由用户在签到前的弹窗里选择。
     /// - Returns: 签到结果；失败时为对应错误，余额不变。
     func checkIn(useCard: Bool = false) async -> Result<AICheckInResult, AIBillingAPIError> {
-        guard let userID = currentUserID() else { return .failure(.notSignedIn) }
+        guard let owner = currentOwnerKey() else { return .failure(.notSignedIn) }
         guard !isCheckingIn else { return .failure(.invalidContract) }
-        adopt(userID)
+        adopt(owner)
         isCheckingIn = true
         defer { isCheckingIn = false }
         do {
             let result = try await api.checkIn(useCard: useCard)
-            guard isCurrentOwner(userID) else { return .success(result) }
+            guard isCurrentOwner(owner) else { return .success(result) }
             noteAppliedWrite(beginWrite())
             balance = result.balance
             failure = nil
@@ -446,7 +439,7 @@ final class AIPointsStore {
             return .success(result)
         } catch {
             let apiError = error as? AIBillingAPIError ?? .network
-            if apiError == .checkInProtectionUnavailable, isCurrentOwner(userID) {
+            if apiError == .checkInProtectionUnavailable, isCurrentOwner(owner) {
                 await refreshCheckInStatus()
             }
             return .failure(apiError)
@@ -461,14 +454,14 @@ final class AIPointsStore {
     /// - Parameter gift: 要打开的礼包。
     /// - Returns: 打开结果；失败时为对应错误，余额不变。
     func openGift(_ gift: AICheckInGift) async -> Result<AICheckInGiftOpenResult, AIBillingAPIError> {
-        guard let userID = currentUserID() else { return .failure(.notSignedIn) }
+        guard let owner = currentOwnerKey() else { return .failure(.notSignedIn) }
         guard !isOpeningGift, !gift.isFinished else { return .failure(.invalidContract) }
-        adopt(userID)
+        adopt(owner)
         isOpeningGift = true
         defer { isOpeningGift = false }
         do {
             let result = try await api.openCheckInGift(id: gift.id, seq: gift.nextSeq)
-            guard isCurrentOwner(userID) else { return .success(result) }
+            guard isCurrentOwner(owner) else { return .success(result) }
             if let checkInStatus {
                 let gifts = checkInStatus.gifts.map { $0.id == result.gift.id ? result.gift : $0 }
                 checkInStatusVersion += 1
@@ -493,7 +486,7 @@ final class AIPointsStore {
         } catch {
             let apiError = error as? AIBillingAPIError ?? .network
             // 404、409 都映射成 invalidContract：礼包已被别的设备开过或不存在，重新拉一次列表；网络错误不拉，免得把列表清空
-            if apiError == .invalidContract, isCurrentOwner(userID) {
+            if apiError == .invalidContract, isCurrentOwner(owner) {
                 await refreshCheckInStatus()
             }
             return .failure(apiError)
@@ -509,12 +502,12 @@ final class AIPointsStore {
     /// - Returns: 重置后的签到状态；失败时为对应错误，本机状态不变。
     func resetCheckInForTesting(_ options: AICheckInResetOptions) async -> Result<AICheckInStatus, AIBillingAPIError> {
         guard isNetworkAllowed() else { return .failure(.network) }
-        guard let userID = currentUserID() else { return .failure(.notSignedIn) }
+        guard let owner = currentOwnerKey() else { return .failure(.notSignedIn) }
         guard !isCheckingIn, !isOpeningGift else { return .failure(.invalidContract) }
-        adopt(userID)
+        adopt(owner)
         do {
             let status = try await api.resetCheckInForTesting(options)
-            guard isCurrentOwner(userID) else { return .success(status) }
+            guard isCurrentOwner(owner) else { return .success(status) }
             checkInStatusVersion += 1
             checkInStatus = status
             await refresh()
@@ -545,10 +538,10 @@ final class AIPointsStore {
     ///
     /// - Returns: 用服务端带回的余额（扣点后的响应头，或点数不足时错误详情里的余额）就地更新的动作。
     func balanceReporter() -> (Int) -> Void {
-        guard let requestUserID = currentUserID() else { return { _ in } }
+        guard let requestOwner = currentOwnerKey() else { return { _ in } }
         return { [weak self] newBalance in
-            guard let self, self.currentUserID() == requestUserID else { return }
-            self.adopt(requestUserID)
+            guard let self, self.currentOwnerKey() == requestOwner else { return }
+            self.adopt(requestOwner)
             self.noteAppliedWrite(self.beginWrite())
             self.applyReportedBalance(newBalance)
         }
@@ -564,21 +557,21 @@ final class AIPointsStore {
     /// 实际执行一次刷新：失败时保留已有余额并记下原因；等待期间换了账号、退出登录，或已有更新的余额写入时丢弃结果。
     ///
     /// - Parameters:
-    ///   - userID: 发起刷新时的账号。
+    ///   - owner: 发起刷新时的账号键（`ServerRegion.accountKey(for:)`）。
     ///   - writeToken: 这次刷新的写入序号。
-    private func performRefresh(for userID: String, writeToken: Int) async {
+    private func performRefresh(for owner: String, writeToken: Int) async {
         // 档位列表不调用模型、不扣点，每次都重新查，服务端停用或恢复档位后跟着更新；与余额并行，不拖慢明细加载
         async let latestTierList = fetchTierList()
         do {
             let wallet = try await api.fetchWallet()
-            if isCurrentOwner(userID), canApplyWrite(writeToken) {
+            if isCurrentOwner(owner), canApplyWrite(writeToken) {
                 noteAppliedWrite(writeToken)
                 balance = wallet.balance
                 lots = wallet.lots
                 failure = nil
             }
         } catch {
-            if isCurrentOwner(userID), canApplyWrite(writeToken) {
+            if isCurrentOwner(owner), canApplyWrite(writeToken) {
                 failure = error as? AIBillingAPIError ?? .network
             }
         }
@@ -638,11 +631,16 @@ final class AIPointsStore {
         failure = nil
     }
 
-    /// 余额是否仍属于这个账号，且它仍是当前登录账号。
+    /// 当前登录账号的账号键：服务器地区加用户 ID（`ServerRegion.accountKey(for:)`）；未登录时为 nil。
+    private func currentOwnerKey() -> String? {
+        currentUserID().map { currentServerRegion().accountKey(for: $0) }
+    }
+
+    /// 余额是否仍属于这个账号，且它仍是当前登录账号（同一套服务器上的）。
     ///
-    /// - Parameter userID: 发起请求时的账号。
-    private func isCurrentOwner(_ userID: String) -> Bool {
-        ownerUserID == userID && currentUserID() == userID
+    /// - Parameter owner: 发起请求时的账号键。
+    private func isCurrentOwner(_ owner: String) -> Bool {
+        ownerKey == owner && currentOwnerKey() == owner
     }
 
     /// 登记一次即将写入余额的操作。
@@ -668,13 +666,13 @@ final class AIPointsStore {
         appliedWriteToken = token
     }
 
-    /// 切到指定账号；与当前余额所属账号不同时先清空旧余额。
+    /// 切到指定账号；与当前余额所属账号不同（含同一个用户 ID 换了服务器地区）时先清空旧余额。
     ///
-    /// - Parameter userID: 当前登录账号 ID。
-    private func adopt(_ userID: String) {
-        guard ownerUserID != userID else { return }
+    /// - Parameter owner: 当前登录账号的账号键。
+    private func adopt(_ owner: String) {
+        guard ownerKey != owner else { return }
         clearBalance()
-        ownerUserID = userID
+        ownerKey = owner
     }
 
     /// 清空与账号相关的状态；模型档位列表与所选档位与账号无关，保留。
@@ -685,6 +683,6 @@ final class AIPointsStore {
         checkInStatus = nil
         isCheckingIn = false
         isOpeningGift = false
-        ownerUserID = nil
+        ownerKey = nil
     }
 }
