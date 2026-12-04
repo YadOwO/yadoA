@@ -147,6 +147,9 @@ struct ReviewPromptModifier: ViewModifier {
     /// 应用锁；锁着时不弹。预览中没有注入时为 nil。
     @Environment(AppLockController.self) private var appLock: AppLockController?
 
+    /// 整屏登录页和去登录的询问框；开着时不弹。
+    @Environment(SignInPresentation.self) private var signInPresentation
+
     /// 全局评分状态。
     @State private var store = ReviewPromptStore.shared
 
@@ -175,11 +178,14 @@ struct ReviewPromptModifier: ViewModifier {
             }
     }
 
-    /// 现在弹会不会打断用户：没在按麦克风、收音、收尾识别或处理下一句，没碰卡片，没锁屏，界面上除了聊天页没有别的弹层。
+    /// 现在弹会不会打断用户：没在按麦克风、收音、收尾识别或处理下一句，没碰卡片，没锁屏，
+    /// 登录页或去登录的询问框没开着，界面上除了聊天页没有别的弹层。
     private var isGoodMoment: Bool {
         guard !voice.isProcessing, !voice.isTouchingCard,
               !voice.input.isPressing, !voice.input.isRecording, !voice.input.isFinishing,
-              appLock?.isLocked != true
+              appLock?.isLocked != true,
+              !signInPresentation.isPresented,
+              signInPresentation.pendingPromptReason == nil
         else { return false }
         return Self.hasNoOtherPresentation(allowingChat: voice.isChatPresented)
     }
