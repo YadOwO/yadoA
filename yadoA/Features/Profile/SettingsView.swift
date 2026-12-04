@@ -6,12 +6,15 @@ import UIKit
 ///
 /// 分组顺序为通用、隐私与安全、记账、数据、关于、账号；「清除所有数据」在「数据」分组最后一行，红色显示，点了还要二次确认。
 /// 账号分组第一行进入「账号与安全」（登录方式、绑定邮箱、注销芽豆账号），第二行退出登录。
+/// 「关于」分组最后一行「给芽豆资产评分」，跳到 App Store 的写评论页。
 /// 「截图记账」和「重看引导」按环境开关显示，线上暂时隐藏（`AuthConfig.isScreenshotShortcutAvailable` / `isOnboardingReplayAvailable`）。
 struct SettingsView: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.modelContext) private var modelContext
+    /// 打开 App Store 的评分页。
+    @Environment(\.openURL) private var openURL
     /// 全局登录状态；只决定是否显示退出登录分组。
     @Environment(AuthStore.self) private var authStore
     /// 云端同步的绑定状态，退出登录时据此决定是否询问保留本机数据；预览中没有注入时为 nil。
@@ -205,6 +208,18 @@ struct SettingsView: View {
                             ProfileSettingsRow(titleKey: document.titleLocalizationKey, symbol: document.systemImage)
                         }
                         .accessibilityIdentifier("settings-legal-\(document.rawValue)")
+                    }
+
+                    // 跳到 App Store 的写评论页；和系统评分弹窗不同，用户主动点时不受系统次数限制
+                    if let reviewURL = AppStoreLink.writeReviewURL(id: AppUpdatePrompt.appStoreID) {
+                        ProfileSettingsRowDivider()
+
+                        Button {
+                            openURL(reviewURL)
+                        } label: {
+                            ProfileSettingsRow(titleKey: "settings.about.rateApp", symbol: "star")
+                        }
+                        .accessibilityIdentifier("settings-rate-app")
                     }
                 }
 

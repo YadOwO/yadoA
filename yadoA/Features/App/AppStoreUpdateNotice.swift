@@ -30,8 +30,8 @@ nonisolated struct AppStoreRelease: Equatable, Identifiable, Sendable {
 /// 接口按店面（国家 / 地区）返回结果，App 没在某个店面上架时那个店面查不到；
 /// 先查系统地区对应的店面，查不到再查 `fallbackCountryCodes` 里的店面。
 nonisolated enum AppStoreLookup {
-    /// 系统地区的店面查不到时再试的店面：芽豆记账主要在中国大陆店面上架。
-    static let fallbackCountryCodes = ["cn"]
+    /// 系统地区的店面查不到时再试的店面：首发不上中国大陆店面，美国是主要店面。
+    static let fallbackCountryCodes = ["us"]
 
     /// 单次查询的超时时间；查不到就算了，不影响使用。
     static let timeout: TimeInterval = 10
@@ -40,7 +40,7 @@ nonisolated enum AppStoreLookup {
     ///
     /// - Parameters:
     ///   - bundleID: 本 App 的 Bundle ID。
-    ///   - countryCode: 两位店面代码（小写），例如 `cn`。
+    ///   - countryCode: 两位店面代码（小写），例如 `us`。
     /// - Returns: iTunes Lookup 接口地址。
     static func url(bundleID: String, countryCode: String) -> URL? {
         var components = URLComponents(string: "https://itunes.apple.com/lookup")
