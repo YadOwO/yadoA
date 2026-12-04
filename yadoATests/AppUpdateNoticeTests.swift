@@ -22,11 +22,13 @@ struct AppUpdateNoticeTests {
         #expect(!AppStoreLookup.isVersion("1.0", newerThan: ""))
     }
 
-    @Test("先查系统地区的店面，查不到再查中国大陆店面，不重复")
+    @Test("先查系统地区的店面，查不到再查美国店面，不重复")
     func ordersCountryCodes() {
-        #expect(AppStoreLookup.countryCodes(region: Locale.Region("US")) == ["us", "cn"])
-        #expect(AppStoreLookup.countryCodes(region: Locale.Region("CN")) == ["cn"])
-        #expect(AppStoreLookup.countryCodes(region: nil) == ["cn"])
+        #expect(AppStoreLookup.fallbackCountryCodes == ["us"])
+        #expect(AppStoreLookup.countryCodes(region: Locale.Region("CN")) == ["cn", "us"])
+        #expect(AppStoreLookup.countryCodes(region: Locale.Region("JP")) == ["jp", "us"])
+        #expect(AppStoreLookup.countryCodes(region: Locale.Region("US")) == ["us"])
+        #expect(AppStoreLookup.countryCodes(region: nil) == ["us"])
     }
 
     @Test("查询地址带 Bundle ID 和店面代码")

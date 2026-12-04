@@ -302,6 +302,14 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     calendar: calendar,
                     history: history
                 )
+                // AI 记账顺利记上流水后给评分弹窗计数；到时机时由 `ReviewPromptModifier` 稍后弹出
+                voice.session?.onTurnFinished = { turn in
+                    #if DEBUG
+                    // 截宣传图时由本地脚本回复，不算用户真的记了账
+                    if AppStoreScreenshotFixture.isEnabled { return }
+                    #endif
+                    ReviewPromptStore.shared.recordSuccessfulEntries(turn.successfulCreatedEntryCount)
+                }
                 #if DEBUG
                 // UI 自动化没有真实账号，从入口打不开聊天页；夹具启用时直接盖上
                 if AIChatUITestFixture.isEnabled {
@@ -360,6 +368,8 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 guard (try? await Task.sleep(for: .seconds(VoiceSession.contextIdleTimeout))) != nil else { return }
                 session?.endIfIdle()
             }
+            // AI 记账累计成功若干笔后，稍等片刻、不打断用户时弹一次系统评分
+            .modifier(ReviewPromptModifier(voice: voice))
             // 每轮结束后用触感和 VoiceOver 播报结果；记账顺利完成时立即收起卡片、换成轻提示
             .onChange(of: session?.latestTurn?.outcome) { _, outcome in
                 announce(outcome)

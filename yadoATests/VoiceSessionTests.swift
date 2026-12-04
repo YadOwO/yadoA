@@ -272,6 +272,79 @@ struct VoiceSessionTests {
         #expect(!fixture.session.hasUndoFailure)
     }
 
+    // MARK: - 评分弹窗计数
+
+    @Test("评分计数：顺利记上几笔就算几笔，每轮结束时回调")
+    func countsSuccessfulEntriesForReviewPrompt() async throws {
+        let fixture = try Fixture()
+        let store = try Self.reviewPromptStore()
+        fixture.session.onTurnFinished = { turn in
+            store.recordSuccessfulEntries(turn.successfulCreatedEntryCount)
+        }
+        fixture.api.responses = [.success(.toolCalls([
+            fixture.createCall("c1", amount: "28", note: "午饭"),
+            fixture.createCall("c2", amount: "15", note: "咖啡"),
+        ], canFinishLocally: true))]
+
+        await fixture.session.send("午饭 28，咖啡 15")
+
+        #expect(fixture.session.latestTurn?.successfulCreatedEntryCount == 2)
+        #expect(store.policy.successfulEntryCount == 2)
+    }
+
+    @Test("评分计数：没写入就失败、追问、已写入后失败都不算")
+    func skipsUnsuccessfulTurnsForReviewPrompt() async throws {
+        let store = try Self.reviewPromptStore()
+
+        let failed = try Fixture()
+        failed.session.onTurnFinished = { store.recordSuccessfulEntries($0.successfulCreatedEntryCount) }
+        failed.api.responses = [.failure(.rateLimited(isDaily: true))]
+        await failed.session.send("午饭 28")
+        #expect(failed.session.latestTurn?.successfulCreatedEntryCount == 0)
+
+        let asked = try Fixture()
+        asked.session.onTurnFinished = { store.recordSuccessfulEntries($0.successfulCreatedEntryCount) }
+        asked.api.responses = [
+            .success(.toolCalls([asked.createCall("c1", amount: "28")], canFinishLocally: false)),
+            .success(.ask(question: "打车花了多少钱？", options: [])),
+        ]
+        await asked.session.send("午饭 28，还打了车")
+        #expect(asked.session.latestTurn?.changes.count == 1)
+        #expect(asked.session.latestTurn?.successfulCreatedEntryCount == 0)
+
+        let interrupted = try Fixture()
+        interrupted.session.onTurnFinished = { store.recordSuccessfulEntries($0.successfulCreatedEntryCount) }
+        interrupted.api.responses = [
+            .success(.toolCalls([interrupted.createCall("c1", amount: "28")], canFinishLocally: false)),
+            .failure(.timeout),
+        ]
+        await interrupted.session.send("午饭 28")
+        #expect(interrupted.session.latestTurn?.isPartiallyCompleted == true)
+        #expect(interrupted.session.latestTurn?.successfulCreatedEntryCount == 0)
+
+        #expect(store.policy.successfulEntryCount == 0)
+    }
+
+    @Test("评分计数：撤销后的一轮不算")
+    func undoneTurnHasNoSuccessfulEntries() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.toolCalls([fixture.createCall("c1", amount: "28")], canFinishLocally: true))]
+        await fixture.session.send("午饭 28")
+        #expect(fixture.session.latestTurn?.successfulCreatedEntryCount == 1)
+
+        fixture.session.undoLatestTurn()
+
+        #expect(fixture.session.latestTurn?.successfulCreatedEntryCount == 0)
+    }
+
+    /// 用独立存储创建一个启用的评分状态，不碰 App 共用的计数。
+    private static func reviewPromptStore() throws -> ReviewPromptStore {
+        let suiteName = "VoiceSessionTests.reviewPrompt.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        return ReviewPromptStore(defaults: defaults, currentVersion: "1.1", isEnabled: true)
+    }
+
     @Test("引导新建账户的一轮：要新建账户、不提供手动记账，不进入上下文，再说一次同样的请求")
     func keepsAccountRequiredTurnOutOfContext() async throws {
         let fixture = try Fixture()

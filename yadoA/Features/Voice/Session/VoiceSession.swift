@@ -113,6 +113,15 @@ final class VoiceSession {
         /// 本轮的耗时；处理结束后才有。
         var timing: VoiceTurnTiming?
 
+        /// 本轮顺利新记上的收支笔数，评分弹窗据此计数（见 `ReviewPromptStore`）。
+        ///
+        /// 只算以回复结束、没有调用失败或中途失败、没被撤销的一轮里新增的流水；修改、删除、查询、账户和周期记账的改动不算，
+        /// 追问、要新建账户、没能完成的一轮都为 0。
+        var successfulCreatedEntryCount: Int {
+            guard case .reply = outcome, !isPartiallyCompleted, !isUndone else { return 0 }
+            return changes.filter { $0.entryChange?.kind == .created }.count
+        }
+
         /// 本轮最终展示给用户的文字：回复、追问或空。
         var displayText: String? {
             switch outcome {
@@ -176,6 +185,9 @@ final class VoiceSession {
 
     /// 对话记录；每轮结束和撤销时写入。测试和预览可以不提供。
     let history: AIChatHistoryStore?
+
+    /// 每轮处理结束（会话没在等待期间被结束）时回调，传入结束的这一轮；根导航据此给评分弹窗计数。为 nil 时不回调。
+    var onTurnFinished: (@MainActor (Turn) -> Void)?
 
     /// 界面语言，决定分类名称、结果提示和 AI 回复的语言。
     var locale: Locale
@@ -295,6 +307,9 @@ final class VoiceSession {
                     removeImagesFromEvents()
                 }
                 saveToHistory(turnID)
+                if let onTurnFinished, let turn = turns.first(where: { $0.id == turnID }) {
+                    onTurnFinished(turn)
+                }
             }
         }
         turnCount += 1

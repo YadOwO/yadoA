@@ -16,13 +16,14 @@ final class AppUpdatePrompt {
     /// 服务端要求升级时返回的 HTTP 状态码。
     nonisolated static let upgradeRequiredStatusCode = 426
 
-    /// App 的 App Store 数字 ID；上架后填 App Store 的数字 ID。
+    /// App 的 App Store 数字 ID（正式包的 ID）。
     ///
-    /// 为 nil 时改用 `AppUpdateNotice` 查到的产品页地址；也没查到过时提示里只有文字和「知道了」按钮，没有跳转按钮。
-    nonisolated static let appStoreID: String? = nil
+    /// dev 包没有自己的 App Store 页面，共用这个 ID，不按环境分支。「需要更新」提示的跳转、「我的」页的「给芽豆资产评分」都用它。
+    /// 置为 nil 时改用 `AppUpdateNotice` 查到的产品页地址；也没查到过时提示里只有文字和「知道了」按钮，没有跳转按钮。
+    nonisolated static let appStoreID: String? = "6835818369"
 
     /// App 在 App Store 上的产品页地址：优先用配置的数字 ID，没配置时用「发现新版本」查 App Store 时存下的地址；
-    /// 两者都没有时为 nil，提示里就不显示跳转按钮。
+    /// 两者都没有时为 nil，提示里就不显示跳转按钮。配置了 ID 后总有地址，提示里总有「前往 App Store」。
     static var appStoreURL: URL? {
         AppStoreLink.productURL(id: appStoreID) ?? AppUpdateNotice.shared.storeURL
     }
@@ -60,7 +61,8 @@ final class AppUpdatePrompt {
 
 /// 在应用根视图上挂「需要更新」系统 alert。
 ///
-/// 只拦联网功能，本机记账照常可用；有 App Store 地址时给「前往 App Store」和「稍后」，没有时只给「知道了」。
+/// 只拦联网功能，本机记账照常可用；有 App Store 地址时给「前往 App Store」和「稍后」，没有时只给「知道了」
+/// （配置了 `AppUpdatePrompt.appStoreID` 后总有地址）。
 /// 用系统 alert 和系统按钮样式，浅色、深色外观自动适配。
 struct AppUpdatePromptModifier: ViewModifier {
     /// 全局提示状态。

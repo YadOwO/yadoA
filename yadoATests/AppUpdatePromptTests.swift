@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 验证「需要更新」提示：每次启动只弹一次、426 判定、App Store 地址拼法。
+/// 验证「需要更新」提示：每次启动只弹一次、426 判定、App Store 产品页和写评论页地址拼法。
 @Suite("升级提示")
 @MainActor
 struct AppUpdatePromptTests {
@@ -53,8 +53,23 @@ struct AppUpdatePromptTests {
         // 全角数字不是 ASCII 数字。
         #expect(AppStoreLink.productURL(id: "１２３") == nil)
 
-        // 当前没配置 App Store ID，跳转地址退回「发现新版本」查到的产品页；还没查到过时为 nil，不显示跳转按钮。
-        #expect(AppUpdatePrompt.appStoreID == nil)
-        #expect(AppUpdatePrompt.appStoreURL == AppUpdateNotice.shared.storeURL)
+        // 已配置正式包的 App Store ID：跳转地址固定是它的产品页，不依赖「发现新版本」查没查到，提示里总有「前往 App Store」。
+        #expect(AppUpdatePrompt.appStoreID == "6835818369")
+        #expect(AppUpdatePrompt.appStoreURL?.absoluteString == "https://apps.apple.com/app/id6835818369")
+    }
+
+    @Test("写评论页地址：产品页后面带 action=write-review，ID 不合法时为 nil")
+    func buildsWriteReviewURL() {
+        #expect(
+            AppStoreLink.writeReviewURL(id: "6835818369")?.absoluteString
+                == "https://apps.apple.com/app/id6835818369?action=write-review"
+        )
+        #expect(
+            AppStoreLink.writeReviewURL(id: AppUpdatePrompt.appStoreID)?.absoluteString
+                == "https://apps.apple.com/app/id6835818369?action=write-review"
+        )
+        #expect(AppStoreLink.writeReviewURL(id: nil) == nil)
+        #expect(AppStoreLink.writeReviewURL(id: "") == nil)
+        #expect(AppStoreLink.writeReviewURL(id: "id123?x=1") == nil)
     }
 }
