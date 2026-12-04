@@ -24,7 +24,7 @@
 | --- | --- | --- | --- | --- |
 | 登录 | Logto 账号 ID（`sub`）、昵称、头像地址；Apple 登录时 Apple 提供的姓名和邮箱（可能是中转邮箱）；邮箱注册时填的邮箱 | 自建 Logto（`accounts.yado1225.top` 或 `cn-accounts.yado1225.top`） | 用户点登录 | `Features/Auth/` |
 | 修改资料 | 昵称；头像图片（目前只有 Debug 构建能上传，Release 隐藏入口） | Logto；阿里云 OSS `yado-avatars` | 用户主动修改 | `Features/Profile/ProfileEditView.swift`、`Features/Profile/Avatar/` |
-| 云同步 | 账户（名称、备注、卡号后四位、期初余额、币种）、流水（金额、分类、备注、日期、对方账户）、分类、默认账户、周期规则、订阅（名称、金额、周期、扣款账户等）；App 随机生成的设备 ID | yadoA_be（`yadoa-api.yado1225.top`），**明文 JSON，无端到端加密** | 默认关闭，用户开启后自动同步 | `Features/Sync/`、`Persistence/Sync/` |
+| 云同步 | 账户（名称、备注、卡号后四位、期初余额、币种）、流水（金额、分类、备注、日期、对方账户）、分类、默认账户、周期规则、订阅（名称、金额、周期、扣款账户等）；App 随机生成的设备 ID | yadoA_be（`yadoa-api.yado1225.top`），服务器上加密保存（密钥在服务器，服务器自己能解开，**不是端到端加密**） | 默认关闭，用户开启后自动同步 | `Features/Sync/`、`Persistence/Sync/` |
 | AI 记账 | 说的话转成的文字或打的字、图片、账户列表（名称、类型、余额、是否停用）、分类列表、对话上下文（含查到的流水、周期规则和订阅）、当前时间和时区、App 语言 | yado_ai，再转发给 AI 服务商（美国用 OpenRouter，广州用魔搭，见共享清单）；不转发账号 ID | 用户每次发起 | `Features/Voice/API/VoiceSessionContract.swift` |
 | AI 点数、签到 | 点数获得和消耗记录（时间、功能、模型档位、点数）、签到日期与连签天数、连签礼包的获得和打开记录、每次请求的不可还原输入指纹 | yado_ai | 使用 AI、点签到、开礼包时 | `Features/AI/AIBillingAPI.swift` |
 | 购买点数 | App 内购买的交易（Apple 签名的 JWS：交易编号、商品、购买时间、环境、appAccountToken）；服务端保存交易编号、商品、购买与退款时间、点数和随机生成的 appAccountToken。付款由 Apple 处理，收不到卡号和 Apple 账号 | yado_ai；Apple 的购买、退款通知也直接推给 yado_ai | 用户购买、App 启动补传、Apple 推送 | `Features/AI/AIPointsShop.swift`、`Features/AI/AIStoreKitClient.swift` |
@@ -50,7 +50,7 @@
 | App Store Connect 分类 | 数据类型 | 对应的数据 |
 | --- | --- | --- |
 | 联系信息 | 姓名 | 昵称、Apple 登录提供的姓名 |
-| 联系信息 | 电子邮件地址 | Apple 登录提供的邮箱（存在 Logto） |
+| 联系信息 | 电子邮件地址 | 邮箱注册时填的邮箱、Apple 登录提供的邮箱（都存在 Logto；验证码邮件经阿里云邮件推送发出） |
 | 财务信息 | 其他财务信息 | 同步的账本（含订阅）；AI 记账时发送的账户余额、流水和订阅 |
 | 用户内容 | 照片或视频 | 发给 AI 的图片；头像 |
 | 用户内容 | 客户支持 | 意见反馈 |
