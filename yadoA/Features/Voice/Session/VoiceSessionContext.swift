@@ -26,7 +26,7 @@ struct VoiceSessionContext: Equatable {
     static func make(container: ModelContainer, locale: Locale) -> VoiceSessionContext {
         let context = container.makeManualSaveContext()
         // 读取失败时按 CNY 处理，与服务端不带币种时的行为一致
-        let currencyCode = (try? BookkeepingCurrency.current(in: context)) ?? BookkeepingCurrency.fallbackCode
+        let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
         let preference = try? context.canonicalBookkeepingPreference()
         // 与账户页同一顺序，AI 对话里的账户菜单也直接沿用
         let accounts = AccountDisplayOrder(preference: preference)

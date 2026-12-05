@@ -684,12 +684,7 @@ struct ProfileView: View {
     /// 头像右上角的「开发」页面入口，是否显示见 `DeveloperTools.isEnabled`。
     private var developerEntry: some View {
         TabRouteLink(value: ProfileRoute.developer, marksSelection: false) {
-            Image(systemName: "hammer")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(Color(uiColor: .secondarySystemBackground)))
-                .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+            headerBadge(systemImage: "hammer")
         }
         .offset(x: 4, y: -4)
         .accessibilityLabel(text("developer.title"))
@@ -697,14 +692,22 @@ struct ProfileView: View {
     }
     #endif
 
-    /// 头像右下角的铅笔角标，提示可以修改资料。
-    private var editBadge: some View {
-        Image(systemName: "pencil")
+    /// 页头头像上的圆形小徽章：「开发」入口和编辑铅笔角标共用的样式。
+    ///
+    /// - Parameter systemImage: 徽章里的 SF Symbol 名称。
+    /// - Returns: 32pt 圆底、细描边的图标。
+    private func headerBadge(systemImage: String) -> some View {
+        Image(systemName: systemImage)
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.primary)
             .frame(width: 32, height: 32)
             .background(Circle().fill(Color(uiColor: .secondarySystemBackground)))
             .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+    }
+
+    /// 头像右下角的铅笔角标，提示可以修改资料。
+    private var editBadge: some View {
+        headerBadge(systemImage: "pencil")
             .offset(x: 4, y: 4)
             .accessibilityHidden(true)
     }

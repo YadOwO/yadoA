@@ -109,6 +109,16 @@ nonisolated enum BookkeepingCurrency {
         )
     }
 
+    /// 取当前账本币种，读取账户失败时退回 `fallbackCode`（不是地区默认币种）。
+    ///
+    /// 给读失败也不能中断流程的地方用（语音请求上下文、语音工具执行器、订阅提醒）；需要把读取错误往外抛的写入和校验仍用 `current(in:)`。
+    /// - Parameter context: 读取账户的 context。
+    /// - Returns: 账本币种代码。
+    @MainActor
+    static func currentOrFallback(in context: ModelContext) -> String {
+        (try? current(in: context)) ?? fallbackCode
+    }
+
     /// 币种自己的小数位数，例如 CNY、USD 是 2，JPY、KRW 是 0，KWD 是 3。
     ///
     /// - Parameter code: ISO 4217 货币代码。

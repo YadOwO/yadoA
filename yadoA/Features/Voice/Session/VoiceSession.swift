@@ -722,8 +722,7 @@ final class VoiceSession {
             container: container,
             locale: locale,
             calendar: calendar,
-            currencyCode: (try? BookkeepingCurrency.current(in: container.makeManualSaveContext()))
-                ?? BookkeepingCurrency.fallbackCode,
+            currencyCode: BookkeepingCurrency.currentOrFallback(in: container.makeManualSaveContext()),
             now: now
         )
     }

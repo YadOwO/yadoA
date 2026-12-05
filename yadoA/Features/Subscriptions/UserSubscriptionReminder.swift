@@ -129,7 +129,7 @@ enum UserSubscriptionReminderScheduler {
         let context = container.makeManualSaveContext()
         let subscriptions = (try? context.fetch(FetchDescriptor<UserSubscription>())) ?? []
         // 金额按账本币种写，不换算；读不到时退回默认币种
-        let currencyCode = (try? BookkeepingCurrency.current(in: context)) ?? BookkeepingCurrency.fallbackCode
+        let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
         let plans = UserSubscriptionReminder.plans(for: subscriptions, now: now, calendar: calendar)
         for plan in plans {
             let content = UNMutableNotificationContent()
