@@ -35,7 +35,7 @@ struct AssetRankingRow: Identifiable, Equatable {
 
 /// 资产分析页的展示数据：资产负债率、按账户类型的构成和按账户的排行。
 ///
-/// 与账户页汇总卡片同一口径：只算启用中的账户；信用卡、负债的余额是欠款，算负债；未知类型按资产算。
+/// 与账户页汇总卡片同一口径：只算启用中、计入净资产的账户（`Account.countsTowardNetWorth`）；信用卡、负债的余额是欠款，算负债；未知类型按资产算。
 /// 计入净资产的芽豆有物物品估值作为一项额外的资产，进资产合计、构成和排行。
 /// 走势部分不在这里，仍由 `AccountBalanceHistory` 按日推算，不含估值。
 struct AssetAnalysisPresentation: Equatable {
@@ -86,16 +86,15 @@ struct AssetAnalysisPresentation: Equatable {
     /// 由账户生成分析数据。
     ///
     /// - Parameters:
-    ///   - accounts: 账户；停用的和「不关联账户」会被排除。
+    ///   - accounts: 账户；停用的、「不关联账户」和用户关掉「计入净资产」的会被排除。
     ///   - itemValuation: 计入净资产的芽豆有物物品估值；为 nil 或不大于 0 时没有这一项，结果与不传完全一致。
     ///   - locale: 名称、金额和合并项使用的语言环境。
     ///   - currencyCode: 估值行金额使用的账本币种。
     init(accounts: [Account], itemValuation: Decimal? = nil, locale: Locale = .current, currencyCode: String) {
         let valuation = itemValuation.flatMap { $0 > 0 ? $0 : nil }
-        let active = accounts.filter { $0.isActive && !$0.isUnlinked }
         var assetAccounts: [Account] = []
         var liabilityAccounts: [Account] = []
-        for account in active {
+        for account in accounts where account.countsTowardNetWorth {
             if account.accountType?.expenseBalanceEffect == .increaseDebt {
                 liabilityAccounts.append(account)
             } else {

@@ -194,6 +194,22 @@ private struct AccountEditFormView: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
 
+            // 「计入净资产」单独一张卡片放在最下面，和名称、备注一起保存
+            LedgerCard(seed: 115) {
+                Toggle(isOn: $flow.draft.countsTowardNetWorth) {
+                    Text(text("account.edit.counts_in_net_worth"))
+                        .foregroundStyle(.secondary)
+                }
+                .ledgerCardRow()
+                .accessibilityIdentifier("account-edit-counts-in-net-worth")
+            }
+
+            Text(text("account.edit.counts_in_net_worth.footnote"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
+
             if flow.hasSaveError {
                 Label(
                     text("account.edit.save_error.message"),

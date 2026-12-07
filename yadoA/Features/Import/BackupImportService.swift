@@ -474,6 +474,7 @@ extension Account {
         createdAt = other.createdAt
         updatedAt = other.updatedAt
         deactivatedAt = other.deactivatedAt
+        excludedFromNetWorth = other.excludedFromNetWorth
     }
 }
 
@@ -544,7 +545,8 @@ extension BackupAccount {
             currencyCode: currencyCode,
             createdAt: createdAt,
             updatedAt: updatedAt,
-            deactivatedAt: deactivatedAt
+            deactivatedAt: deactivatedAt,
+            excludedFromNetWorth: excludedFromNetWorth
         )
     }
 }

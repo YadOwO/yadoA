@@ -1760,6 +1760,11 @@ nonisolated struct VoiceAccountOption: Encodable, Equatable, Sendable {
     /// 用户说的名称能对上几个账户（只说「招行」，储蓄卡、信用卡都有）时，模型选最近用的那张，不再追问。
     /// 老版本服务端不认识这个字段，会直接忽略。
     var lastUsedDate: String? = nil
+
+    /// 用户关掉了这个账户的「计入净资产」时为 `true`，计入时不发送。
+    ///
+    /// 服务端据此把它排除在资产、负债、净资产合计之外；目前的服务端还不认识这个字段，会直接忽略，合计里仍算着它。
+    var excludedFromNetWorth: Bool? = nil
 }
 
 /// 上下文中的一个分类；支出与收入下的 key 可能相同，需与 `type` 一起确定。

@@ -142,6 +142,13 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
     /// 停用时间；为 `nil` 表示账户仍处于启用状态。
     let deactivatedAt: Date?
 
+    /// 用户是否关掉了「计入净资产」，镜像 `Account.excludedFromNetWorth`。
+    ///
+    /// 只在为 `true` 时写出这个键；旧文件、旧版本同步来的记录缺这个键时按 `false`（计入）读。
+    /// 计入的账户编码结果和加这个字段之前逐字节相同，同步台账里已有的内容哈希不会因为升级而变，
+    /// 也就不会把所有账户当成本地修改重新推送。
+    let excludedFromNetWorth: Bool
+
     /// 从持久化账户生成值快照。
     init(_ account: Account) {
         id = account.id
@@ -156,9 +163,12 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         createdAt = account.createdAt
         updatedAt = account.updatedAt
         deactivatedAt = account.deactivatedAt
+        excludedFromNetWorth = account.excludedFromNetWorth
     }
 
     /// 编码账户快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
+    ///
+    /// 例外是 `excludedFromNetWorth`：只在不计入净资产时写出，原因见该属性的说明。
     ///
     /// UUID 显式使用小写连字符字符串，避免依赖 Foundation 默认编码的大小写。
     func encode(to encoder: Encoder) throws {
@@ -175,6 +185,9 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encode(deactivatedAt, forKey: .deactivatedAt)
+        if excludedFromNetWorth {
+            try container.encode(true, forKey: .excludedFromNetWorth)
+        }
     }
 
     /// 成员逐一初始化，供测试构造精确夹具。
@@ -190,7 +203,8 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         currencyCode: String,
         createdAt: Date,
         updatedAt: Date,
-        deactivatedAt: Date?
+        deactivatedAt: Date?,
+        excludedFromNetWorth: Bool = false
     ) {
         self.id = id
         self.type = type
@@ -204,6 +218,7 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deactivatedAt = deactivatedAt
+        self.excludedFromNetWorth = excludedFromNetWorth
     }
 
     /// 从备份 JSON 解码账户快照。
@@ -224,6 +239,7 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .distantPast
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
         deactivatedAt = try container.decodeIfPresent(Date.self, forKey: .deactivatedAt)
+        excludedFromNetWorth = try container.decodeIfPresent(Bool.self, forKey: .excludedFromNetWorth) ?? false
     }
 }
 

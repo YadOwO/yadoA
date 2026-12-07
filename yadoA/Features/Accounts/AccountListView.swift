@@ -384,14 +384,14 @@ struct AccountListView: View {
         .navigationLinkIndicatorVisibility(.hidden)
     }
 
-    /// 启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
+    /// 计入净资产的启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
     ///
-    /// - Parameter accounts: 列表里的启用账户。
+    /// - Parameter accounts: 列表里的启用账户；关掉「计入净资产」的在这里排除。
     private func netWorthTrend(of accounts: [Account]) -> BalanceTrendSeries? {
         guard let ledgers = balanceHistory.ledgers else { return nil }
         let history = AccountBalanceHistory(
             ledgers: ledgers,
-            accountIDs: Set(accounts.map(\.id)),
+            accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
             calendar: calendar
         )
         guard history.hasHistory() else { return nil }

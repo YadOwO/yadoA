@@ -6,7 +6,7 @@ import SwiftUI
 /// - 净资产：净资产走势，资产负债率（负债 ÷ 资产）和一句大白话说明，一道「负债 | 净资产」的比例条。
 /// - 资产、负债：这一侧的走势，按账户类型的构成环形图（只有一类时不画），按账户的排行，点一行进账户详情（物品估值那一行进估值详情）。
 ///
-/// 与汇总卡片同一口径：只算启用中的账户，未知类型按资产算；计入净资产的芽豆有物物品估值作为一项额外的资产，
+/// 与汇总卡片同一口径：只算启用中、计入净资产的账户（`Account.countsTowardNetWorth`），未知类型按资产算；计入净资产的芽豆有物物品估值作为一项额外的资产，
 /// 进资产合计、构成和排行，走势不含它，走势卡片下面有一句说明。走势用 `BalanceHistoryStore` 汇总好的材料，
 /// 构成和排行按各账户当前余额算，这一页都不读流水。
 struct AssetAnalysisView: View {
@@ -26,10 +26,10 @@ struct AssetAnalysisView: View {
     @State private var range: BalanceTrendRange = .threeMonths
 
     var body: some View {
-        let activeAccounts = accounts.filter(\.isActive)
+        // 用户关掉「计入净资产」的账户整页都不算：负债率、构成和排行由 AssetAnalysisPresentation 排除，走势见 trendCard
         let itemValuation = dataLinks?.netWorthValuation
         let analysis = AssetAnalysisPresentation(
-            accounts: activeAccounts,
+            accounts: accounts,
             itemValuation: itemValuation,
             locale: locale,
             currencyCode: currencyCode
@@ -39,7 +39,7 @@ struct AssetAnalysisView: View {
             VStack(alignment: .leading, spacing: 24) {
                 tabSwitch
 
-                trendCard(activeAccounts: activeAccounts, excludesItemValuation: itemValuation != nil)
+                trendCard(excludesItemValuation: itemValuation != nil)
 
                 switch tab {
                 case .netAssets:
@@ -85,14 +85,14 @@ struct AssetAnalysisView: View {
 
     /// 当前 tab 的走势卡片，右上角切换三个月、一年、全部。
     ///
-    /// - Parameters:
-    ///   - activeAccounts: 启用中的账户，走势只算它们。
-    ///   - excludesItemValuation: 物品估值已计入资产合计时为 true：走势不含它，卡片底部补一句说明。
-    private func trendCard(activeAccounts: [Account], excludesItemValuation: Bool) -> some View {
+    /// 走势只算启用中、计入净资产的账户（`AccountBalanceHistory.netWorthAccountIDs(in:)`）。
+    ///
+    /// - Parameter excludesItemValuation: 物品估值已计入资产合计时为 true：走势不含它，卡片底部补一句说明。
+    private func trendCard(excludesItemValuation: Bool) -> some View {
         let ledgers = balanceHistory.ledgers
         let history = AccountBalanceHistory(
             ledgers: ledgers ?? [:],
-            accountIDs: Set(activeAccounts.map(\.id)),
+            accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
             calendar: calendar
         )
         let series = history.netWorthSeries(tab, range: range)

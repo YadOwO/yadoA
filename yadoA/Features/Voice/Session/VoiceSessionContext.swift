@@ -113,7 +113,8 @@ struct VoiceSessionContext: Equatable {
             isActive: account.acceptsBookkeepingEntries(ledgerCurrencyCode: ledgerCurrencyCode),
             type: type,
             balance: balanceString(account.balance),
-            lastUsedDate: lastUsedDate
+            lastUsedDate: lastUsedDate,
+            excludedFromNetWorth: account.excludedFromNetWorth ? true : nil
         )
     }
 

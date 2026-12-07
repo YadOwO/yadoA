@@ -137,6 +137,44 @@ struct AccountPersistenceTests {
         #expect(account.updatedAt == updatedAt)
     }
 
+    /// 防止编辑页的「计入净资产」开关没和名称、备注一起保存，或只改名称时把已关掉的开关重置。
+    @Test("编辑资料可以关掉、再打开「计入净资产」；只改名称的草稿保留原来的设置")
+    func updatesCountsTowardNetWorthWithProfile() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let repository = LocalAccountRepository(container: dataContainer.modelContainer, defaults: LedgerTestDefaults.cny)
+        let id = UUID()
+        try repository.save(
+            AccountDraft(id: id, accountType: .customAsset, name: "公积金", amountText: "30000")
+        )
+
+        let created = try #require(try repository.account(id: id))
+        #expect(created.excludedFromNetWorth == false)
+        #expect(AccountEditDraft(account: created).countsTowardNetWorth)
+
+        var exclude = AccountEditDraft(account: created)
+        exclude.countsTowardNetWorth = false
+        try repository.update(exclude)
+        let excluded = try #require(try repository.account(id: id))
+        #expect(excluded.excludedFromNetWorth)
+        #expect(!excluded.countsTowardNetWorth)
+        #expect(excluded.isActive)
+        #expect(excluded.balance == 30000)
+
+        // 语音这类只改名称的流程从账户取草稿，不碰开关
+        var rename = AccountEditDraft(account: excluded)
+        #expect(rename.countsTowardNetWorth == false)
+        rename.name = "住房公积金"
+        try repository.update(rename)
+        let renamed = try #require(try repository.account(id: id))
+        #expect(renamed.name == "住房公积金")
+        #expect(renamed.excludedFromNetWorth)
+
+        var include = AccountEditDraft(account: renamed)
+        include.countsTowardNetWorth = true
+        try repository.update(include)
+        #expect(try repository.account(id: id)?.excludedFromNetWorth == false)
+    }
+
     @Test("编辑保存失败会回滚资料并支持同一草稿重试")
     func failedUpdateRollsBackAndRetrySucceeds() throws {
         let dataContainer = try AccountDataContainer.inMemory()
