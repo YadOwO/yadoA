@@ -36627,13 +36627,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "趋势不含芽豆有物物品估值"
+            "value" : "走势不含芽豆有物的物品估值"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "趨勢不含芽豆有物物品估值"
+            "value" : "走勢不含芽豆有物的物品估值"
           }
         }
       }

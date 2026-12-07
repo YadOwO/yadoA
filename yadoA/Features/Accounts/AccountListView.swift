@@ -244,11 +244,11 @@ struct AccountListView: View {
     ///   - accounts: 按统一顺序排好的启用账户。
     ///   - sections: 同一批账户按分类分好的组。
     private func accountList(_ accounts: [Account], sections: [AccountTypeSection]) -> some View {
-        // 估值只在「计入净资产」打开时加进资产；走势不含它
-        let netWorthValuation = valuationStore?.netWorthValuation
+        // 估值只在「计入净资产」打开时加进资产。迷你走势不含它，但不用说明：估值每天都一样，
+        // 加不加只是整条线平移，没有坐标轴的线走向不变，「较某天」的变化也不变；有坐标的走势在资产分析页另有说明
         let summary = AccountSummaryPresentation.summary(
             for: accounts,
-            additionalAssets: netWorthValuation ?? 0,
+            additionalAssets: valuationStore?.netWorthValuation ?? 0,
             locale: locale,
             currencyCode: currencyCode
         )
@@ -274,13 +274,7 @@ struct AccountListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                summaryCard(
-                    summary,
-                    trend: netWorthTrend(of: accounts),
-                    trendFootnote: netWorthValuation == nil
-                        ? nil
-                        : AccountLocalization.string("dataLink.trend.excludes_item_value", locale: locale)
-                )
+                summaryCard(summary, trend: netWorthTrend(of: accounts))
                     .listRowInsets(
                         EdgeInsets(top: 12, leading: 2, bottom: 8, trailing: 2)
                     )
@@ -380,15 +374,10 @@ struct AccountListView: View {
     /// - Parameters:
     ///   - summary: 资产、负债和净资产汇总。
     ///   - trend: 净资产近三个月的走势；还没记过账时为 `nil`，卡片里不画迷你走势。
-    ///   - trendFootnote: 走势下面的说明；估值计入净资产时说明走势不含它，否则为 `nil`。
-    private func summaryCard(
-        _ summary: AccountSummaryPresentation,
-        trend: BalanceTrendSeries?,
-        trendFootnote: String?
-    ) -> some View {
+    private func summaryCard(_ summary: AccountSummaryPresentation, trend: BalanceTrendSeries?) -> some View {
         // 卡片自带手绘方框，不再垫选中底色
         TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
-            AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true, trendFootnote: trendFootnote)
+            AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true)
                 // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
                 .foregroundStyle(Color.primary)
         }

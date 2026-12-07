@@ -190,7 +190,7 @@ struct AssetAnalysisPresentationTests {
         #expect(ranking[1].amount == 3_000)
         #expect(ranking[1].row.name == "物品估值")
         #expect(ranking[1].row.amountLabel == "估值")
-        #expect(ranking[1].row.icon.symbolName == "shippingbox.fill")
+        #expect(ranking[1].row.icon.brandImageName == "SeriesIconYadoI")
         #expect(analysis.ranking(for: .assets) == ranking)
         #expect(analysis.liabilityRanking.isEmpty)
     }

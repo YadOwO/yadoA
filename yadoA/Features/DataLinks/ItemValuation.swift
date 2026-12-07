@@ -140,6 +140,9 @@ enum ItemValuationPresentation {
     /// 这一行固定的标识：不是任何账户的 ID，只用来给行、无障碍标识和笔迹种子一个稳定的值。
     static let rowID = UUID(uuid: (0x59, 0x4F, 0x49, 0x56, 0x41, 0x4C, 0x55, 0x45, 0, 0, 0, 0, 0, 0, 0, 1))
 
+    /// 芽豆有物的图标：用它的 App 图标（素材从芽豆有物仓库原样拷来，带深色版）；账户页、资产分析排行和数据联动页共用。
+    static let icon = AccountIconPresentation(brandImageName: "SeriesIconYadoI", symbolName: "shippingbox.fill", tint: .secondary)
+
     /// 账户页那一行：副标题写明购入价、折扣和件数；不计入净资产时金额上方的标签改成「不计入净资产」。
     ///
     /// - Parameters:
@@ -218,7 +221,7 @@ enum ItemValuationPresentation {
             ),
             amountTone: .neutral,
             isDefault: false,
-            icon: AccountIconPresentation(brandImageName: nil, symbolName: "shippingbox.fill", tint: .secondary)
+            icon: icon
         )
     }
 

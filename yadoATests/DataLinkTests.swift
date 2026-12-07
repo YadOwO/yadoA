@@ -381,8 +381,7 @@ struct DataLinkTests {
         #expect(row.amountLabel == "估值")
         #expect(row.amountTone == .neutral)
         #expect(!row.isDefault)
-        #expect(row.icon.symbolName == "shippingbox.fill")
-        #expect(row.icon.brandImageName == nil)
+        #expect(row.icon.brandImageName == "SeriesIconYadoI")
 
         let notCounted = ItemValuationPresentation.row(
             summary: summary,
