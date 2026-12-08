@@ -46,9 +46,23 @@ final class BookkeepingTransactionMutationUITests: XCTestCase {
         let day = app.staticTexts["15"].firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 3))
         day.tap()
-        // 紧凑日期弹层点选后点击标题回到表单。
-        app.navigationBars["Edit Transaction"].staticTexts["Edit Transaction"].tap()
-        app.buttons["expense-edit-save"].tap()
+        // 紧凑日期弹层点选后不会自动收起，盖在表单上时点保存会被静默丢弃；
+        // 先点弹层外关掉它，确认保存按钮可点击后再点。
+        let dismissRegion = app.buttons["PopoverDismissRegion"]
+        if dismissRegion.waitForExistence(timeout: 2) {
+            dismissRegion.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        }
+        XCTAssertTrue(day.waitForNonExistence(timeout: 3), "日期弹层应已收起")
+        let save = app.buttons["expense-edit-save"]
+        let saveHittable = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isHittable == true"),
+            object: save
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [saveHittable], timeout: 3), .completed, "日期弹层收起后保存按钮应可点击")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Edit Transaction"].waitForNonExistence(timeout: 3), "保存后编辑页应关闭")
 
         XCTAssertTrue(app.navigationBars["Transaction Details"].waitForExistence(timeout: 3))
         let title = app.staticTexts["bookkeeping-detail-title"]
