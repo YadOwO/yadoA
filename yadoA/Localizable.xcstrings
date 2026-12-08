@@ -14739,19 +14739,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your existing local data has been preserved. Retry without deleting the app. If the problem continues, contact support."
+            "value" : "Your existing local data has been preserved. Please don’t delete the app. If retrying doesn’t help, you can email us, or export the raw ledger file to keep a copy yourself."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "现有本地数据已保留。请重试且不要删除应用；若问题持续，请联系支持。"
+            "value" : "现有本地数据已保留，请不要删除 App。若重试后仍打不开，可以发邮件联系我们，或导出原始账本文件自己留一份。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "現有的本機資料已保留。請重試且不要刪除 App；若問題持續，請聯絡支援。"
+            "value" : "現有的本機資料已保留，請不要刪除 App。若重試後仍打不開，可以寄電子郵件聯絡我們，或匯出原始帳本檔案自己留一份。"
           }
         }
       }
@@ -39418,6 +39418,390 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我有哪些訂閱"
+          }
+        }
+      }
+    },
+    "local_data.error.reference" : {
+      "comment" : "本地数据阻断页上的错误编号，%@ 为形如 NSCocoa-134110/NSCocoa-640 的编号，可长按拷贝。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error code: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误编号：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錯誤代碼：%@"
+          }
+        }
+      }
+    },
+    "local_data.support.email" : {
+      "comment" : "本地数据阻断页按钮：打开系统邮件联系我们。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email Us"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发邮件联系我们"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寄電子郵件聯絡我們"
+          }
+        }
+      }
+    },
+    "local_data.support.mail.subject" : {
+      "comment" : "本地数据打不开时求助邮件的标题，%@ 为错误编号。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yado Asset: local data won’t open (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芽豆资产：本地数据打不开（%@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芽豆資產：本機資料打不開（%@）"
+          }
+        }
+      }
+    },
+    "local_data.support.mail.body" : {
+      "comment" : "本地数据打不开时求助邮件的正文；%1$@ 为 App 版本，%2$@ 为系统版本，%3$@ 为错误编号。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please tell us what happened before the ledger stopped opening (for example, did you just update the app, or is your storage full?):\n\n\n—— Please keep the info below ——\nApp version: %1$@\niOS version: %2$@\nError code: %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请简单说说打不开之前发生了什么（例如刚更新了 App、手机存储空间满了）：\n\n\n—— 以下信息请保留 ——\nApp 版本：%1$@\n系统版本：%2$@\n错误编号：%3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請簡單說說打不開之前發生了什麼（例如剛更新了 App、手機儲存空間滿了）：\n\n\n—— 以下資訊請保留 ——\nApp 版本：%1$@\n系統版本：%2$@\n錯誤代碼：%3$@"
+          }
+        }
+      }
+    },
+    "local_data.support.mail.unavailable.title" : {
+      "comment" : "打不开系统邮件时弹窗的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t Open Mail"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开邮件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟郵件"
+          }
+        }
+      }
+    },
+    "local_data.support.mail.unavailable.message" : {
+      "comment" : "打不开系统邮件时弹窗的说明，%@ 为求助邮箱。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please email %@ and include the error code shown on this page."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请发邮件到 %@，并写上本页的错误编号。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請寄電子郵件到 %@，並附上本頁的錯誤代碼。"
+          }
+        }
+      }
+    },
+    "local_data.support.mail.copy_address" : {
+      "comment" : "打不开系统邮件时弹窗按钮：拷贝求助邮箱。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Email Address"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝邮箱地址"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複製電子郵件地址"
+          }
+        }
+      }
+    },
+    "local_data.export.button" : {
+      "comment" : "本地数据阻断页按钮：导出原始账本文件。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Raw Ledger File"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出原始账本文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出原始帳本檔案"
+          }
+        }
+      }
+    },
+    "local_data.export.confirm.title" : {
+      "comment" : "导出原始账本文件前确认弹窗的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Raw Ledger File?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出原始账本文件？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出原始帳本檔案？"
+          }
+        }
+      }
+    },
+    "local_data.export.confirm.message" : {
+      "comment" : "导出原始账本文件前确认弹窗的说明，必须提醒文件包含全部账本且没有加密。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file contains your entire ledger and is not encrypted. Only save it somewhere you control, or send it to someone you trust. The original file won’t be changed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件里是你全部的账本，没有加密。请只存到自己能掌控的地方，或发给你信任的人。原文件不会被改动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案裡是你全部的帳本，沒有加密。請只存到自己能掌控的地方，或傳給你信任的人。原始檔案不會被更動。"
+          }
+        }
+      }
+    },
+    "local_data.export.confirm.action" : {
+      "comment" : "导出原始账本文件确认弹窗的确认按钮。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出"
+          }
+        }
+      }
+    },
+    "local_data.export.error.title" : {
+      "comment" : "导出原始账本文件失败时弹窗的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出失败"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出失敗"
+          }
+        }
+      }
+    },
+    "local_data.export.error.message" : {
+      "comment" : "导出原始账本文件失败时弹窗的说明。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ledger file couldn’t be found, or there isn’t enough storage on this device. The original file was not changed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到账本文件，或设备存储空间不足。原文件没有被改动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到帳本檔案，或裝置儲存空間不足。原始檔案沒有被更動。"
+          }
+        }
+      }
+    },
+    "developer.section.localData" : {
+      "comment" : "开发页「本地数据」分组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local Data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機資料"
+          }
+        }
+      }
+    },
+    "developer.localData.simulateFailure" : {
+      "comment" : "开发页开关：下次启动时模拟账本打不开。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simulate Ledger Failure on Next Launch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次启动时模拟账本打不开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次啟動時模擬帳本打不開"
+          }
+        }
+      }
+    },
+    "developer.localData.footer" : {
+      "comment" : "开发页「本地数据」分组的脚注。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the next cold launch fails to open the ledger, with error code NSCocoa-134110/NSCocoa-640; retrying keeps failing during that launch. The original file is untouched. Swipe the app away and reopen it to see it; the launch after that is normal again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有下一次冷启动会模拟账本打不开，错误编号为 NSCocoa-134110/NSCocoa-640，那次启动内重试也一直失败。原账本文件不会被改动。打开后把 App 从后台划掉再重新打开即可看到，再下一次启动自动恢复正常。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有下一次冷啟動會模擬帳本打不開，錯誤代碼為 NSCocoa-134110/NSCocoa-640，那次啟動內重試也一直失敗。原始帳本檔案不會被更動。開啟後把 App 從背景滑掉再重新開啟即可看到，再下一次啟動自動恢復正常。"
           }
         }
       }

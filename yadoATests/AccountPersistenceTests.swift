@@ -353,6 +353,7 @@ struct AccountPersistenceTests {
         #expect(bootstrap.phase == .failed(attempts: 2))
         #expect(bootstrap.failureKind == .dataPreserved)
         #expect(bootstrap.dataContainer == nil)
+        #expect(bootstrap.lastFailure != nil)
         #expect(try Data(contentsOf: storeURL) == sentinel)
     }
 

@@ -190,11 +190,20 @@ final class BackupExportService {
 
     /// 生成确定性的备份文件名：产品名 + 日期到分钟，规避同日重复导出重名。
     private func makeFileURL(exportedAt: Date) -> URL {
+        let fileName = "yadoA-backup-\(Self.fileNameTimestamp(for: exportedAt)).yadoabackup"
+        return exportDirectory.appending(path: fileName)
+    }
+
+    /// 导出文件名里的时间：`yyyy-MM-dd-HHmm`，固定 en_US_POSIX、UTC，不随用户语言和时区变化。
+    ///
+    /// 备份导出和账本打不开时的原始文件导出共用，保证两种文件的命名一致。
+    /// - Parameter date: 导出时间。
+    /// - Returns: 精确到分钟的时间字符串，例如 `2026-12-08-0930`。
+    nonisolated static func fileNameTimestamp(for date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HHmm"
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        let fileName = "yadoA-backup-\(formatter.string(from: exportedAt)).yadoabackup"
-        return exportDirectory.appending(path: fileName)
+        return formatter.string(from: date)
     }
 }

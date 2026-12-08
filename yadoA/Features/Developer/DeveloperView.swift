@@ -6,6 +6,7 @@ import SwiftUI
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
 /// 昨天漏签（测补签卡）；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
+/// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
 struct DeveloperView: View {
@@ -37,6 +38,9 @@ struct DeveloperView: View {
 
     /// 开发页手动指定的服务器地区（`ServerRegion.rawValue`）；没存表示登录时按 App Store 地区判断。
     @AppStorage(ServerRegion.debugOverrideStorageKey) private var serverRegionOverride: String?
+
+    /// 下次冷启动时是否模拟账本打不开；启动时读一次就清掉，见 `LocalDataFailureSimulation`。
+    @AppStorage(LocalDataFailureSimulation.storageKey) private var simulatesLocalDataFailure = false
 
     /// 当前账本币种，地区测试里对照显示。
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
@@ -79,6 +83,8 @@ struct DeveloperView: View {
             if AppEnvironment.current == .dev {
                 regionToolsSection
             }
+
+            localDataSection
 
             serverRegionSection
 
@@ -250,6 +256,22 @@ struct DeveloperView: View {
                 }
                 Text(text("developer.region.footer"))
             }
+        }
+    }
+
+    /// 本地数据：打开后只有下一次冷启动模拟账本打不开（错误编号 `NSCocoa-134110/NSCocoa-640`），原账本文件不动。
+    ///
+    /// dev 包和 DebugProd 包都显示；那次启动内重试也一直失败，再下一次启动自动恢复正常。
+    private var localDataSection: some View {
+        Section {
+            Toggle(isOn: $simulatesLocalDataFailure) {
+                Text(text("developer.localData.simulateFailure"))
+            }
+            .accessibilityIdentifier("developer-simulate-local-data-failure")
+        } header: {
+            Text(text("developer.section.localData"))
+        } footer: {
+            Text(text("developer.localData.footer"))
         }
     }
 

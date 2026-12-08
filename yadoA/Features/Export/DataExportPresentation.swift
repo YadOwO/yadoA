@@ -106,7 +106,9 @@ extension View {
 }
 
 /// 以系统 UIKit 分享面板呈现备份文件，支持保存到 Files 或分享给其他目标。
-private struct DataExportShareSheet: UIViewControllerRepresentable {
+///
+/// 账本打不开时的阻断页（`LocalDataBootstrapView`）也用它分享原始账本文件的 zip。
+struct DataExportShareSheet: UIViewControllerRepresentable {
     /// 已生成的备份文件地址。
     let url: URL
 

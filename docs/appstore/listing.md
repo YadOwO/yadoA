@@ -473,7 +473,7 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 
 ### 需要维护者决定
 
-1. **联系邮箱不是同一个。** 官网片尾用 yado_run `src/i18n/index.ts` 里 `contact.email`（yado.async@gmail.com）；隐私政策和用户协议「联系我们」写的是 yado.dev@proton.me。用户从上架页点进官网看到的邮箱，和隐私政策里写的邮箱对不上。建议统一成一个，改哪边由维护者决定，这次都不改。
+1. **联系邮箱（已决定）。** 2026-12-08 维护者决定统一用 yado.support@gmail.com：官网片尾用的 yado_run `src/i18n/index.ts` 里 `contact.email`，以及隐私政策和用户协议「联系我们」都已经是这个地址；App 里本地账本打不开时阻断页的「发邮件联系我们」读 `AuthConfig.supportEmail`，也是这个地址。
 2. **官网产品页现在是「即将上映」，还带着 TestFlight 入口。** `products.ts` 里 `testFlight` 的注释写着「上架后删掉」。上架后要在 yado_run 改产品状态、去掉 TestFlight 链接，这样用户从 App Store 点进来看到的才是对的。这次不改。
 3. 主要语言、次分类、版权里的运营者名称，见上表。
 
