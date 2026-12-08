@@ -222,6 +222,82 @@ enum UserSubscriptionSchedule {
         else { return chargeDay }
         return TransactionDay.encode(previous, calendar: calendar)
     }
+
+    /// 计算某个自然月内所有的实际扣费日（按日期升序）。
+    ///
+    /// - 试用中（`status == .trial`）：`anchorDay` 是试用结束即首次扣费日，在此之前没有扣费；只算不早于 `anchorDay` 的各期。
+    /// - 订阅中（`status == .active`）：表单填的是「下次扣费日」，当用户在本月某次扣费已过之后才录入（例如 12 月 8 日录入每月 1 日扣费、下次扣费填 1 月 1 日），
+    ///   除从 `anchorDay` 往后推算外，还会按同一周期往回推算严格早于 `today` 的已发生扣费日，让当月已扣与月历回看保持准确；`today ..< anchorDay` 之间不会补出扣费。
+    /// - 已取消（`status == .cancelled`）：不再扣费，返回空数组。
+    ///
+    /// - Parameters:
+    ///   - year: 公历年份。
+    ///   - month: 公历月份（1...12）。
+    ///   - anchorDay: 排期起始扣费日 `YYYYMMDD`。
+    ///   - frequency: 扣费周期。
+    ///   - status: 订阅状态。
+    ///   - today: 今天的 `YYYYMMDD`。
+    /// - Returns: 落在该自然月内的全部扣费日 `YYYYMMDD`，升序且不重复。
+    static func chargeDaysInMonth(
+        year: Int,
+        month: Int,
+        anchorDay: Int,
+        frequency: RecurringFrequency,
+        status: UserSubscriptionStatus,
+        today: Int
+    ) -> [Int] {
+        guard year >= 1, (1...12).contains(month), status != .cancelled else { return [] }
+        let monthStart = year * 10_000 + month * 100 + 1
+        let monthEnd = year * 10_000 + month * 100 + 31
+
+        var forwardDays: [Int] = []
+        var current = RecurringSchedule.firstDay(
+            onOrAfter: monthStart,
+            from: anchorDay,
+            frequency: frequency,
+            anchorDay: anchorDay
+        )
+        while current <= monthEnd {
+            if current >= monthStart {
+                forwardDays.append(current)
+            }
+            guard let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
+                  next > current
+            else { break }
+            current = next
+        }
+
+        guard status == .active, monthStart < min(anchorDay, today) else {
+            return forwardDays
+        }
+
+        var backwardDays: [Int] = []
+        var cursor = anchorDay
+        while let previous = RecurringSchedule.day(before: cursor, frequency: frequency, anchorDay: anchorDay),
+              previous < cursor,
+              previous >= monthStart {
+            if previous <= monthEnd, previous < today {
+                backwardDays.append(previous)
+            }
+            cursor = previous
+        }
+        return backwardDays.reversed() + forwardDays
+    }
+
+    /// 两个 `YYYYMMDD` 业务日之间相差的天数（`endDay - startDay`）。
+    ///
+    /// - Parameters:
+    ///   - startDay: 起始业务日。
+    ///   - endDay: 目标业务日。
+    ///   - calendar: 提供公历规则的日历。
+    /// - Returns: 相差天数；任一日期无效时返回 0。
+    static func daysBetween(from startDay: Int, to endDay: Int, calendar: Calendar) -> Int {
+        let gregorian = TransactionDay.gregorianCalendar(basedOn: calendar)
+        guard let start = TransactionDay.date(from: startDay, calendar: gregorian),
+              let end = TransactionDay.date(from: endDay, calendar: gregorian)
+        else { return 0 }
+        return gregorian.dateComponents([.day], from: start, to: end).day ?? 0
+    }
 }
 
 /// 扣费提醒可选的提前天数。
@@ -429,6 +505,25 @@ final class UserSubscription {
             if let accessEndDay, accessEndDay < today { return .expired }
             return .cancelled(accessEndDay: accessEndDay)
         }
+    }
+
+    /// 订阅在某个自然月内的全部实际扣费日；状态或周期未知、已取消时为空。
+    ///
+    /// - Parameters:
+    ///   - year: 公历年份。
+    ///   - month: 公历月份（1...12）。
+    ///   - today: 今天的 `YYYYMMDD`。
+    /// - Returns: 按日期升序排列的 `YYYYMMDD` 数组。
+    func chargeDays(inYear year: Int, month: Int, today: Int) -> [Int] {
+        guard let status, let frequency else { return [] }
+        return UserSubscriptionSchedule.chargeDaysInMonth(
+            year: year,
+            month: month,
+            anchorDay: anchorDay,
+            frequency: frequency,
+            status: status,
+            today: today
+        )
     }
 }
 

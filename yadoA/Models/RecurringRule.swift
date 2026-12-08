@@ -58,6 +58,24 @@ enum RecurringSchedule {
         }
     }
 
+    /// 计算某一期之前的上一期；按月、按年的月末规则与 `day(after:frequency:anchorDay:)` 对称。
+    ///
+    /// - Parameters:
+    ///   - day: 当前这一期的 `YYYYMMDD`。
+    ///   - frequency: 重复频率。
+    ///   - anchorDay: 起始日的 `YYYYMMDD`。
+    /// - Returns: 上一期；日期无效或越过公历起点时返回 `nil`。
+    static func day(before day: Int, frequency: RecurringFrequency, anchorDay: Int) -> Int? {
+        switch frequency {
+        case .daily: adding(days: -1, to: day)
+        case .weekly: adding(days: -7, to: day)
+        case .biweekly: adding(days: -14, to: day)
+        case .monthly: adding(months: -1, to: day, anchorDay: anchorDay)
+        case .quarterly: adding(months: -3, to: day, anchorDay: anchorDay)
+        case .yearly: adding(months: -12, to: day, anchorDay: anchorDay)
+        }
+    }
+
     /// 从某一期开始往后找，第一个不早于目标日期的一期；恢复暂停的规则时用来跳过暂停期间的日期。
     ///
     /// - Parameters:
@@ -88,6 +106,7 @@ enum RecurringSchedule {
     /// 按月推进，日子取起始日当天，目标月没有这一天时取月末。
     private static func adding(months: Int, to day: Int, anchorDay: Int) -> Int? {
         let monthIndex = day / 10_000 * 12 + (day / 100 % 100 - 1) + months
+        guard monthIndex >= 12 else { return nil }
         let year = monthIndex / 12
         let month = monthIndex % 12 + 1
         guard let firstOfMonth = TransactionDay.date(from: year * 10_000 + month * 100 + 1, calendar: calendar),
