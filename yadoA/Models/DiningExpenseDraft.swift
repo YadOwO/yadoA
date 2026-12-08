@@ -35,8 +35,11 @@ struct DiningExpenseDraft: Hashable, Sendable {
     /// 收入方向下选择的分类 key，新草稿默认工资。
     var incomeCategoryKey: String
 
-    /// 系统数字键盘维护的金额字符缓冲区。
+    /// 系统数字键盘维护的金额字符缓冲区；选了外币时是原币金额。
     var amountText: String
+
+    /// 选的外币和汇率；为空表示按主货币记。
+    var foreignCurrency: ForeignCurrencySelection?
 
     /// 用户选择的公历记账日，使用 `YYYYMMDD` 整数表达。
     var transactionDay: Int
@@ -55,6 +58,7 @@ struct DiningExpenseDraft: Hashable, Sendable {
     ///   - amountText: 系统数字键盘生成的金额字符。
     ///   - transactionDay: `YYYYMMDD` 公历记账日。
     ///   - note: 允许为空的备注。
+    ///   - foreignCurrency: 选的外币和汇率，默认按主货币记。
     init(
         id: UUID = UUID(),
         accountID: UUID? = nil,
@@ -63,7 +67,8 @@ struct DiningExpenseDraft: Hashable, Sendable {
         incomeCategoryKey: String = IncomeCategory.salary.rawValue,
         amountText: String = "",
         transactionDay: Int,
-        note: String = ""
+        note: String = "",
+        foreignCurrency: ForeignCurrencySelection? = nil
     ) {
         self.id = id
         self.accountID = accountID
@@ -73,6 +78,7 @@ struct DiningExpenseDraft: Hashable, Sendable {
         self.amountText = amountText
         self.transactionDay = transactionDay
         self.note = note
+        self.foreignCurrency = foreignCurrency
     }
 
     /// 以一笔已有收支为模板创建“再记一笔”的新草稿：沿用方向、分类、金额、账户和备注，日期改为指定日期。
@@ -105,7 +111,9 @@ struct DiningExpenseDraft: Hashable, Sendable {
             incomeCategoryKey: source.incomeCategoryKey,
             amountText: source.amountText,
             transactionDay: transactionDay,
-            note: source.note
+            note: source.note,
+            // 沿用原来的币种，但汇率留空：新的一笔要用现在的汇率，由记账页从本机汇率补上
+            foreignCurrency: source.foreignCurrency.map { ForeignCurrencySelection(currencyCode: $0.currencyCode, rate: nil) }
         )
     }
 
@@ -121,6 +129,26 @@ struct DiningExpenseDraft: Hashable, Sendable {
         else { return nil }
         return amount
     }
+
+    /// 选了外币时配上原币金额的原币信息；按主货币记、没有汇率或金额不合法时为 `nil`。
+    var foreignAmount: ForeignAmount? {
+        foreignCurrency?.foreignAmount(amount: amount)
+    }
+
+    /// 金额和币种是否已经可以保存：金额合法，选了外币时还要有汇率。
+    var hasSavableAmount: Bool {
+        amount != nil && (foreignCurrency == nil || foreignAmount != nil)
+    }
+
+    /// 记进账本的主货币金额：按主货币记时就是填的金额，外币时按汇率折算。
+    ///
+    /// - Parameter mainCurrencyCode: 主货币代码，决定折算结果保留几位小数。
+    /// - Returns: 大于零的主货币金额；金额不合法、外币缺汇率或折算后舍入成零时为 `nil`。
+    func ledgerAmount(mainCurrencyCode: String) -> Decimal? {
+        guard foreignCurrency != nil else { return amount }
+        guard let converted = foreignAmount?.convertedAmount(into: mainCurrencyCode), converted > 0 else { return nil }
+        return converted
+    }
 }
 
 extension AccountTransaction {
@@ -128,9 +156,9 @@ extension AccountTransaction {
     ///
     /// - Parameters:
     ///   - draft: 页面提交时复制的记账草稿。
-    ///   - currencyCode: 写进流水的币种，即当前账本币种。
+    ///   - currencyCode: 写进流水的币种，即当前账本币种；外币金额按汇率折成它。
     ///   - savedAt: 注入的真实保存时间。
-    /// - Returns: 已校验账户选择、金额、日期和备注的流水。
+    /// - Returns: 已校验账户选择、金额、日期和备注的流水；选了外币时带上原币信息。
     /// - Throws: 账户未选择或流水字段无效时抛出对应校验错误。
     static func validating(
         draft: DiningExpenseDraft,
@@ -140,13 +168,13 @@ extension AccountTransaction {
         guard let accountID = draft.accountID else {
             throw DiningExpenseDraftValidationError.accountRequired
         }
-        guard let amount = draft.amount else {
+        guard let amount = draft.ledgerAmount(mainCurrencyCode: currencyCode) else {
             throw AccountTransactionValidationError.invalidAmount
         }
 
-        switch draft.entryType {
+        let transaction = switch draft.entryType {
         case .expense:
-            return try validatingExpense(
+            try validatingExpense(
                 id: draft.id,
                 accountID: accountID,
                 categoryKey: draft.expenseCategoryKey,
@@ -157,7 +185,7 @@ extension AccountTransaction {
                 savedAt: savedAt
             )
         case .income:
-            return try validatingIncome(
+            try validatingIncome(
                 id: draft.id,
                 accountID: accountID,
                 categoryKey: draft.incomeCategoryKey,
@@ -168,5 +196,7 @@ extension AccountTransaction {
                 savedAt: savedAt
             )
         }
+        transaction.setForeignAmount(draft.foreignAmount)
+        return transaction
     }
 }

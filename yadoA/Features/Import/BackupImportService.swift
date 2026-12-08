@@ -507,6 +507,9 @@ extension AccountTransaction {
         note = other.note
         savedAt = other.savedAt
         recurringRuleID = other.recurringRuleID
+        originalAmount = other.originalAmount
+        originalCurrencyCode = other.originalCurrencyCode
+        exchangeRate = other.exchangeRate
     }
 }
 
@@ -577,6 +580,8 @@ extension BackupTransaction {
             savedAt: savedAt
         )
         record.recurringRuleID = recurringRuleID
+        // 原币字段不合法时按普通记录收下，主货币金额照常可用
+        record.setForeignAmount(foreign?.validated)
         return record
     }
 }
@@ -643,7 +648,7 @@ extension BackupSubscription {
               accessEndDay.map(TransactionDay.isValid) ?? true,
               reminderDaysBefore.map(UserSubscriptionReminderOption.validRange.contains) ?? true
         else { throw BackupImportError.invalidContent }
-        return UserSubscription(
+        let subscription = UserSubscription(
             id: id,
             name: trimmedName,
             amount: amount,
@@ -659,6 +664,8 @@ extension BackupSubscription {
             createdAt: createdAt,
             updatedAt: updatedAt
         )
+        subscription.setForeignAmount(foreign?.validated)
+        return subscription
     }
 }
 
@@ -681,7 +688,7 @@ extension BackupRecurringRule {
               TransactionDay.isValid(nextDueDay),
               endDay.map(TransactionDay.isValid) ?? true
         else { throw BackupImportError.invalidContent }
-        return RecurringRule(
+        let rule = RecurringRule(
             id: id,
             entryTypeRawValue: entryType,
             accountID: accountID,
@@ -696,5 +703,7 @@ extension BackupRecurringRule {
             createdAt: createdAt,
             updatedAt: updatedAt
         )
+        rule.setForeignAmount(foreign?.validated)
+        return rule
     }
 }

@@ -18,8 +18,11 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
     /// 收入方向下使用的分类 key。
     var incomeCategoryKey: String
 
-    /// 系统数字键盘维护的金额字符缓冲区。
+    /// 系统数字键盘维护的金额字符缓冲区；选了外币时是原币金额。
     var amountText: String
+
+    /// 选的外币和汇率；为空表示按主货币记。编辑外币记录时带着当初锁定的汇率。
+    var foreignCurrency: ForeignCurrencySelection?
 
     /// 公历业务日；修改日期只影响归属与展示，不重放历史余额。
     var transactionDay: Int
@@ -38,6 +41,7 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
     ///   - amountText: 使用英文句点的小数金额字符。
     ///   - transactionDay: 有效的公历业务日。
     ///   - note: 允许为空的备注。
+    ///   - foreignCurrency: 选的外币和汇率，默认按主货币记。
     init(
         id: UUID,
         accountID: UUID,
@@ -46,7 +50,8 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
         incomeCategoryKey: String = IncomeCategory.salary.rawValue,
         amountText: String,
         transactionDay: Int,
-        note: String = ""
+        note: String = "",
+        foreignCurrency: ForeignCurrencySelection? = nil
     ) {
         self.id = id
         self.accountID = accountID
@@ -56,6 +61,7 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
         self.amountText = amountText
         self.transactionDay = transactionDay
         self.note = note
+        self.foreignCurrency = foreignCurrency
     }
 
     /// 从合法收入或支出初始化完整草稿；余额调整与损坏数据不进入编辑流程。
@@ -82,7 +88,9 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
         case .expense: expenseCategoryKey = reference.key
         case .income: incomeCategoryKey = reference.key
         }
-        var value = entry.amount
+        // 外币记录编辑的是原币金额，汇率沿用当初锁定的那个
+        let foreign = transaction.foreignAmount
+        var value = foreign?.amount ?? entry.amount
         self.init(
             id: transaction.id,
             accountID: transaction.accountID,
@@ -91,7 +99,8 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
             incomeCategoryKey: incomeCategoryKey,
             amountText: NSDecimalString(&value, Locale(identifier: "en_US_POSIX")),
             transactionDay: transaction.transactionDay,
-            note: transaction.note ?? ""
+            note: transaction.note ?? "",
+            foreignCurrency: foreign.map { ForeignCurrencySelection($0) }
         )
     }
 
@@ -105,7 +114,8 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
             draft: DiningExpenseDraft(
                 id: id, accountID: accountID, entryType: entryType,
                 expenseCategoryKey: expenseCategoryKey, incomeCategoryKey: incomeCategoryKey,
-                amountText: amountText, transactionDay: transactionDay, note: note
+                amountText: amountText, transactionDay: transactionDay, note: note,
+                foreignCurrency: foreignCurrency
             ),
             currencyCode: currencyCode,
             savedAt: savedAt
@@ -118,6 +128,16 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
               amount > 0
         else { return nil }
         return amount
+    }
+
+    /// 选了外币时配上原币金额的原币信息；按主货币记、没有汇率或金额不合法时为 `nil`。
+    var foreignAmount: ForeignAmount? {
+        foreignCurrency?.foreignAmount(amount: amount)
+    }
+
+    /// 金额和币种是否已经可以保存：金额合法，选了外币时还要有汇率。
+    var hasSavableAmount: Bool {
+        amount != nil && (foreignCurrency == nil || foreignAmount != nil)
     }
 }
 
@@ -185,7 +205,7 @@ final class DiningExpenseEditFlow: ObservableObject {
 
     /// 金额与业务日均有效、当前方向的分类仍然可用、流水仍然存在且没有保存任务时允许提交。
     var canSubmit: Bool {
-        draft.amount != nil
+        draft.hasSavableAmount
             && TransactionDay.isValid(draft.transactionDay)
             && !directionsAwaitingCategory.contains(draft.entryType)
             && !isTransactionRemoved && !isSaving

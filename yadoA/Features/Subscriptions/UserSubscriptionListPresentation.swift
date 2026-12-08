@@ -11,8 +11,11 @@ struct UserSubscriptionRowPresentation: Identifiable, Equatable {
     /// 分类图标。
     let symbolName: String
 
-    /// 每期金额，不带正负号。
+    /// 每期金额，不带正负号；外币订阅是原币价格。
     let formattedAmount: String
+
+    /// 外币订阅按今天汇率折成主货币的金额，例如「≈ ¥145.20」；普通订阅为 `nil`。
+    let convertedAmountText: String?
 
     /// 副行文字：周期、下次扣费日和扣费渠道，或试用、取消的状态。
     let subtitle: String
@@ -47,7 +50,8 @@ enum UserSubscriptionListPresentation {
     ///   - subscriptions: 全部订阅。
     ///   - existingRuleIDs: 本地现有周期记账规则的 UUID，用来判断自动记账是否还在。
     ///   - today: 今天的 `YYYYMMDD`。
-    ///   - ledgerCurrencyCode: 当前账本币种；金额按它展示，不换算。
+    ///   - ledgerCurrencyCode: 当前账本币种；普通订阅的金额按它展示。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币；外币订阅的折算小字用它。
     ///   - locale: 语言环境。
     ///   - calendar: 日历。
     /// - Returns: 排好序的列表行。
@@ -56,16 +60,24 @@ enum UserSubscriptionListPresentation {
         existingRuleIDs: Set<UUID>,
         today: Int,
         ledgerCurrencyCode: String,
+        latestRate: (String) -> Decimal? = { _ in nil },
         locale: Locale,
         calendar: Calendar
     ) -> [UserSubscriptionRowPresentation] {
         sorted(subscriptions, today: today).map { subscription in
             let phase = subscription.phase(today: today)
+            let foreign = subscription.foreignAmount.flatMap { $0.currencyCode == ledgerCurrencyCode ? nil : $0 }
             return UserSubscriptionRowPresentation(
                 id: subscription.id,
                 title: subscription.name,
                 symbolName: subscription.category.symbolName,
-                formattedAmount: subscription.amount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
+                formattedAmount: foreign.map { ExchangeRateFormatting.originalAmountText($0, locale: locale) }
+                    ?? subscription.ledgerAmount(mainCurrencyCode: ledgerCurrencyCode, latestRate: latestRate)
+                        .formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
+                convertedAmountText: foreign.map { _ in
+                    "≈ " + subscription.ledgerAmount(mainCurrencyCode: ledgerCurrencyCode, latestRate: latestRate)
+                        .formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode)
+                },
                 subtitle: subtitle(for: subscription, phase: phase, locale: locale, calendar: calendar),
                 isInactive: phase.upcomingChargeDay == nil,
                 hasAutoBookkeeping: subscription.recurringRuleID.map(existingRuleIDs.contains) ?? false
@@ -105,21 +117,27 @@ enum UserSubscriptionListPresentation {
 
     /// 合计和饼图：只算订阅中的（试用中、已取消的不算），没有在扣费的订阅时为 `nil`。
     ///
+    /// 外币订阅按今天的汇率折成主货币再加。
+    ///
     /// - Parameters:
     ///   - subscriptions: 全部订阅。
     ///   - today: 今天的 `YYYYMMDD`。
+    ///   - ledgerCurrencyCode: 当前账本币种，合计按它算。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币。
     ///   - locale: 合并项名称使用的语言环境。
     /// - Returns: 合计和饼图数据。
     static func summary(
         subscriptions: [UserSubscription],
         today: Int,
+        ledgerCurrencyCode: String,
+        latestRate: (String) -> Decimal? = { _ in nil },
         locale: Locale
     ) -> UserSubscriptionSummary? {
         var yearlyByCategory: [UserSubscriptionCategory: Decimal] = [:]
         for subscription in subscriptions where subscription.phase(today: today).isCharging {
             guard let frequency = subscription.frequency else { continue }
             yearlyByCategory[subscription.category, default: 0] += UserSubscriptionSchedule.yearlyAmount(
-                subscription.amount,
+                subscription.ledgerAmount(mainCurrencyCode: ledgerCurrencyCode, latestRate: latestRate),
                 frequency: frequency
             )
         }

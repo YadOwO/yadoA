@@ -26,15 +26,25 @@ struct UserSubscriptionListView: View {
 
     var body: some View {
         let today = TransactionDay.encode(.now, calendar: calendar)
+        // 外币订阅按本机最新汇率折算；读汇率表会让汇率更新后列表跟着刷新
+        let mainCurrencyCode = ledgerCurrencyCode
+        let latestRate: (String) -> Decimal? = { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         let rows = UserSubscriptionListPresentation.rows(
             subscriptions: subscriptions,
             existingRuleIDs: Set(rules.map(\.id)),
             today: today,
             ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
             locale: locale,
             calendar: calendar
         )
-        let summary = UserSubscriptionListPresentation.summary(subscriptions: subscriptions, today: today, locale: locale)
+        let summary = UserSubscriptionListPresentation.summary(
+            subscriptions: subscriptions,
+            today: today,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
+            locale: locale
+        )
         Group {
             if rows.isEmpty {
                 emptyState
@@ -301,12 +311,22 @@ private struct UserSubscriptionRow: View {
                     .foregroundStyle(Color.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(row.formattedAmount)
-                .font(.system(.body, design: .serif).monospacedDigit())
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .layoutPriority(1)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(row.formattedAmount)
+                    .font(.system(.body, design: .serif).monospacedDigit())
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                // 外币订阅在原币价格下面用灰色小字写折成主货币多少
+                if let convertedAmountText = row.convertedAmountText {
+                    Text(verbatim: convertedAmountText)
+                        .font(.system(.caption, design: .serif).monospacedDigit())
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+            }
+            .layoutPriority(1)
         }
         .opacity(row.isInactive ? 0.55 : 1)
         .frame(minHeight: 44)

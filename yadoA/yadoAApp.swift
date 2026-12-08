@@ -44,6 +44,8 @@ struct yadoAApp: App {
         _aiPointsShop = State(initialValue: aiPointsShop)
         _feedback = State(initialValue: FeedbackStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
         _seriesCatalog = State(initialValue: SeriesCatalogStore(isNetworkAllowed: isNetworkAllowed))
+        // 汇率是公开数据、不用登录，但同样要等同意隐私协议、不在离线模式才联网
+        ExchangeRateStore.shared.isNetworkAllowed = isNetworkAllowed
         _dataLinks = State(initialValue: DataLinkStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
         // Release 同样启用；诊断只存本机，只有用户在意见反馈里勾选后才上传
         MetricKitCollector.shared.start()

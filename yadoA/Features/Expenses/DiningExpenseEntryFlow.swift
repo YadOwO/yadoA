@@ -84,7 +84,7 @@ final class DiningExpenseEntryFlow: ObservableObject {
 
     /// 草稿是否已经具备明确分类、有效金额和账户选择。
     var canSubmit: Bool {
-        hasConfirmedCategory && draft.amount != nil && draft.accountID != nil && !isSaving
+        hasConfirmedCategory && draft.hasSavableAmount && draft.accountID != nil && !isSaving
     }
 
     /// 当前 `YYYYMMDD` 草稿值对应的公历日期。
@@ -109,6 +109,27 @@ final class DiningExpenseEntryFlow: ObservableObject {
         else { return }
 
         draft.amountText = normalizedAmountText
+        markAsEditing()
+    }
+
+    /// 换记账币种：`nil` 回到主货币。已填的金额按新币种的小数位截掉多余的小数（例如换成日元时去掉小数）。
+    ///
+    /// - Parameters:
+    ///   - selection: 选的外币和本机算出的汇率；`nil` 表示主货币。
+    ///   - fractionDigits: 新币种的输入小数位数。
+    func selectForeignCurrency(_ selection: ForeignCurrencySelection?, fractionDigits: Int) {
+        guard !isSaving else { return }
+        draft.foreignCurrency = selection
+        draft.amountText = AmountExpression.droppingFractionDigits(from: draft.amountText, fractionDigits: fractionDigits)
+        markAsEditing()
+    }
+
+    /// 写入外币的汇率：本机后来取到了汇率，或用户手改了主货币金额。没选外币时忽略。
+    ///
+    /// - Parameter rate: 1 原币折合多少主货币。
+    func updateExchangeRate(_ rate: Decimal) {
+        guard !isSaving, draft.foreignCurrency != nil, rate > 0 else { return }
+        draft.foreignCurrency?.rate = ForeignAmount.roundedRate(rate)
         markAsEditing()
     }
 

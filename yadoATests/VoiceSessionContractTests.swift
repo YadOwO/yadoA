@@ -429,13 +429,16 @@ struct VoiceSessionContractTests {
         }
     }
 
-    @Test("当前版本声明账户工具、周期记账工具和订阅工具")
+    @Test("当前版本声明账户工具、周期记账工具、订阅工具和外币")
     func declaresCapabilities() throws {
         let request = VoiceSessionTurnRequest(
             locale: "zh-Hans", capabilities: VoiceSessionCapability.declared, now: "2026-10-20T12:30:00+08:00",
             defaultAccountId: nil, accounts: [], categories: [], events: [], currency: "CNY"
         )
-        #expect(try jsonObject(request)["capabilities"] as? [String] == ["account_tools", "recurring_tools", "subscription_tools"])
+        #expect(
+            try jsonObject(request)["capabilities"] as? [String]
+                == ["account_tools", "recurring_tools", "subscription_tools", "foreign_currency"]
+        )
     }
 
     @Test("获取凭证失败时也记下凭证耗时，且没有发出请求")

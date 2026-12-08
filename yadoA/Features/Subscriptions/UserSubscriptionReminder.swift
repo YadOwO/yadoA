@@ -24,8 +24,11 @@ enum UserSubscriptionReminder {
         /// 订阅名称。
         let name: String
 
-        /// 每期金额。
+        /// 每期金额；外币订阅是原币价格。
         let amount: Decimal
+
+        /// 外币订阅的原币代码；普通订阅为 `nil`，金额按账本币种显示。
+        var currencyCode: String? = nil
 
         /// 这次扣费（或试用结束）的 `YYYYMMDD`。
         let chargeDay: Int
@@ -84,7 +87,9 @@ enum UserSubscriptionReminder {
                     Plan(
                         subscriptionID: subscription.id,
                         name: subscription.name,
-                        amount: subscription.amount,
+                        // 外币订阅提醒写原币价格（「明天扣 $20.00」），和卡上扣的一致
+                        amount: subscription.foreignAmount?.amount ?? subscription.amount,
+                        currencyCode: subscription.foreignAmount?.currencyCode,
                         chargeDay: chargeDay,
                         isTrialEnd: isTrialEnd,
                         fireDate: fireDate,
@@ -166,7 +171,7 @@ enum UserSubscriptionReminderScheduler {
             locale: locale,
             plan.name,
             day,
-            plan.amount.formattedCurrency(locale: locale, currencyCode: currencyCode)
+            plan.amount.formattedCurrency(locale: locale, currencyCode: plan.currencyCode ?? currencyCode)
         )
     }
 }

@@ -98,6 +98,7 @@ struct UserSubscriptionTests {
         let summary = UserSubscriptionListPresentation.summary(
             subscriptions: all,
             today: today,
+            ledgerCurrencyCode: "CNY",
             locale: Locale(identifier: "zh-Hans")
         )
         // 140 + 25 + 120 / 12 = 175
@@ -114,13 +115,25 @@ struct UserSubscriptionTests {
         let subscriptions = categories.enumerated().map { index, category in
             Self.subscription(name: category.rawValue, amount: Decimal(40 - index * 10), category: category, anchorDay: 20261210)
         }
-        let summary = UserSubscriptionListPresentation.summary(subscriptions: subscriptions, today: today, locale: Locale(identifier: "zh-Hans"))
+        let summary = UserSubscriptionListPresentation.summary(
+            subscriptions: subscriptions,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            locale: Locale(identifier: "zh-Hans")
+        )
         #expect(summary?.categoryCount == 4)
         #expect(summary?.breakdown.segments.count == 4)
         #expect(summary?.breakdown.segments.last?.id == CategoryBreakdownPresentation.remainingID)
 
         let trialOnly = [Self.subscription(status: .trial, anchorDay: 20261210)]
-        #expect(UserSubscriptionListPresentation.summary(subscriptions: trialOnly, today: today, locale: .current) == nil)
+        #expect(
+            UserSubscriptionListPresentation.summary(
+                subscriptions: trialOnly,
+                today: today,
+                ledgerCurrencyCode: "CNY",
+                locale: .current
+            ) == nil
+        )
     }
 
     // MARK: - 保存

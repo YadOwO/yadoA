@@ -13,7 +13,7 @@ extension VoiceToolExecutor {
         }
         let activeAccountIDs = Self.activeAccountIDs(in: context)
         let items = matches.prefix(max(1, min(input.limit, 20))).map { entry in
-            VoiceTransactionItem(
+            var item = VoiceTransactionItem(
                 id: entry.id.uuidString,
                 date: Self.dateString(from: entry.transactionDay),
                 type: VoiceEntryType(entry.entryType),
@@ -25,6 +25,9 @@ extension VoiceToolExecutor {
                 isEditable: activeAccountIDs.contains(entry.accountID),
                 recurringRuleId: entry.recurringRuleID?.uuidString
             )
+            // 外币记录带上原币，模型说「€20（约 $21.63）」；金额和合计仍按账本币种
+            (item.originalAmount, item.originalCurrency) = originalFields(entry.foreign)
+            return item
         }
         return .searchResult(total: matches.count, items: Array(items))
     }

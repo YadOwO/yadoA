@@ -245,8 +245,20 @@ final class UserSubscription {
     /// 订阅名称，例如「ChatGPT Plus」。
     var name: String
 
-    /// 每期的正数金额，按账本币种记，最多两位小数。
+    /// 每期的正数金额，按主货币（账本币种）记，最多两位小数。
+    ///
+    /// 外币订阅里它是按保存时的汇率估出来的主货币金额，只给还没升级的旧版 App 看；
+    /// 新版显示原币价格，合计按当天汇率重新折算。
     var amount: Decimal
+
+    /// 外币订阅每期的原币价格；普通订阅为 `nil`。
+    var originalAmount: Decimal?
+
+    /// 外币订阅的原币 ISO 4217 代码；普通订阅为 `nil`。
+    var originalCurrencyCode: String?
+
+    /// 外币订阅保存时用的汇率（1 原币折合多少主货币）；本机没有汇率时按它折算。普通订阅为 `nil`。
+    var exchangeRate: Decimal?
 
     /// `RecurringFrequency.rawValue` 的持久化值；未知值只展示不计算。
     var frequencyRawValue: String
@@ -284,6 +296,37 @@ final class UserSubscription {
     /// 已知持久化值对应的扣费周期；未知值返回 `nil`。
     var frequency: RecurringFrequency? {
         RecurringFrequency(rawValue: frequencyRawValue)
+    }
+
+    /// 外币订阅的原币信息；三个字段不全或不合法时为 `nil`，按普通订阅处理。
+    var foreignAmount: ForeignAmount? {
+        ForeignAmount(amount: originalAmount, currencyCode: originalCurrencyCode, rate: exchangeRate)
+    }
+
+    /// 写入或清空原币信息。
+    ///
+    /// - Parameter foreign: 原币信息，`nil` 表示普通的主货币订阅。
+    func setForeignAmount(_ foreign: ForeignAmount?) {
+        originalAmount = foreign?.amount
+        originalCurrencyCode = foreign?.currencyCode
+        exchangeRate = foreign?.rate
+    }
+
+    /// 按今天的汇率折成主货币的每期金额，订阅合计、饼图和语音查询共用。
+    ///
+    /// 普通订阅就是 `amount`；外币订阅按给的最新汇率折算，查不到时用保存时的汇率；
+    /// 原币正好是主货币时（改过账本币种）直接用原币价格。
+    ///
+    /// - Parameters:
+    ///   - mainCurrencyCode: 主货币代码。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币。
+    /// - Returns: 主货币金额。
+    func ledgerAmount(mainCurrencyCode: String, latestRate: (String) -> Decimal?) -> Decimal {
+        guard let foreign = foreignAmount else { return amount }
+        guard foreign.currencyCode != mainCurrencyCode else { return foreign.amount }
+        let rate = latestRate(foreign.currencyCode) ?? foreign.rate
+        let converted = ForeignAmount.converting(foreign.amount, rate: rate, into: mainCurrencyCode)
+        return converted > 0 ? converted : amount
     }
 
     /// 已知持久化值对应的状态；未知值返回 `nil`。
@@ -360,6 +403,9 @@ final class UserSubscription {
         recurringRuleID = other.recurringRuleID
         createdAt = other.createdAt
         updatedAt = other.updatedAt
+        originalAmount = other.originalAmount
+        originalCurrencyCode = other.originalCurrencyCode
+        exchangeRate = other.exchangeRate
     }
 
     /// 订阅在某一天的实际状态。
@@ -403,8 +449,11 @@ struct UserSubscriptionInput: Equatable, Sendable {
     /// 名称，首尾空白会被去掉。
     let name: String
 
-    /// 每期金额。
+    /// 每期金额，按主货币（账本币种）记；外币订阅是按汇率估出来的主货币金额。
     let amount: Decimal
+
+    /// 外币订阅的原币价格、币种和汇率；普通订阅为 `nil`。
+    var foreign: ForeignAmount? = nil
 
     /// 扣费周期。
     let frequency: RecurringFrequency

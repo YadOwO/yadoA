@@ -6,7 +6,7 @@ extension VoiceToolExecutor {
 
     /// 周期记账仓库，与其他仓库共用保存前故障点。
     private var recurringRepository: LocalRecurringRuleRepository {
-        LocalRecurringRuleRepository(container: container, beforeSave: beforeSave)
+        LocalRecurringRuleRepository(container: container, beforeSave: beforeSave, exchangeRate: exchangeRate)
     }
 
     /// 今天的 `YYYYMMDD`：新建、修改时下一期不能早于它，到了它的当场记入。
@@ -60,12 +60,20 @@ extension VoiceToolExecutor {
 
     func createRecurringRule(_ input: VoiceCreateRecurringRuleInput) -> (VoiceToolOutput, [VoiceChange]) {
         guard let accountID = UUID(uuidString: input.accountId),
-              let amount = Self.amount(from: input.amount, fractionDigits: amountFractionDigits),
               let nextDueDay = Self.transactionDay(from: input.nextDueDate),
               // 与编辑页一致，下一期只能是今天及以后；补记过去的账由 create_transaction 负责
               nextDueDay >= today,
               let endDay = Self.endDay(from: input.endDate)
         else { return (.failure(.invalidInput), []) }
+        // 说了外币时按原币记规则，每期生成时再按当时的汇率折算
+        let amount: Decimal
+        let foreign: ForeignAmount?
+        switch resolvedAmount(input.amount, currency: input.currency) {
+        case let .success(resolved):
+            amount = resolved.amount
+            foreign = resolved.foreign
+        case let .failure(code): return (.failure(code), [])
+        }
 
         let id = UUID()
         let repository = recurringRepository
@@ -77,6 +85,7 @@ extension VoiceToolExecutor {
                     entryType: BookkeepingEntryType(input.type),
                     categoryKey: input.categoryId,
                     amount: amount,
+                    foreign: foreign,
                     note: Self.writtenNote(input.note),
                     frequency: RecurringFrequency(input.frequency),
                     nextDueDay: nextDueDay,
@@ -114,11 +123,18 @@ extension VoiceToolExecutor {
         if (try? context.userSubscription(owningRuleID: id)) != nil {
             return (.failure(.notEditable), [])
         }
-        guard let change = Self.recurringRuleChange(
-            from: input.patch, today: today, fractionDigits: amountFractionDigits
-        ), !change.isEmpty else {
+        guard var change = Self.recurringRuleChange(from: input.patch, today: today) else {
             return (.failure(.invalidInput), [])
         }
+        // 金额按改完后的币种理解；换了外币时带上最新汇率，币种没变时沿用规则的汇率
+        switch recurringAmountChange(of: rule, amountText: input.patch.amount, currency: input.patch.currency) {
+        case let .success(resolved):
+            change.amount = resolved.amount
+            change.foreignCurrency = resolved.currency
+        case let .failure(code):
+            return (.failure(code), [])
+        }
+        guard !change.isEmpty else { return (.failure(.invalidInput), []) }
         let snapshot = RecurringRuleSnapshot(rule: rule)
         let repository = recurringRepository
         do {
@@ -284,7 +300,10 @@ extension VoiceToolExecutor {
                 categoryTitle: category?.title(locale: locale) ?? text("recurring.title")
             ).title,
             symbolName: category?.symbolName ?? "repeat",
-            formattedAmount: formattedAmount(rule.amount),
+            // 外币规则写每期的原币金额，和周期记账列表一致
+            formattedAmount: rule.foreignAmount.flatMap { $0.currencyCode == currencyCode ? nil : $0 }
+                .map { $0.amount.formattedCurrency(locale: locale, currencyCode: $0.currencyCode) }
+                ?? formattedAmount(rule.amount),
             frequencyText: rule.frequency.map { text($0.titleKey) },
             status: RecurringRuleListPresentation.status(
                 of: rule, accounts: accounts, ledgerCurrencyCode: currencyCode, catalog: catalog
@@ -324,10 +343,14 @@ extension VoiceToolExecutor {
         catalog: BookkeepingCategoryCatalog
     ) -> VoiceRecurringRuleItem? {
         guard let entryType = rule.entryType, let frequency = rule.frequency else { return nil }
+        let original = originalFields(rule.foreignAmount)
         return VoiceRecurringRuleItem(
             id: rule.id.uuidString,
             type: VoiceEntryType(entryType),
             amount: Self.amountString(rule.amount),
+            // 外币规则带上每期的原币金额；amount 是按上次汇率估的账本币种金额
+            originalAmount: original.amount,
+            originalCurrency: original.currency,
             categoryId: rule.categoryKey,
             accountId: rule.accountID.uuidString,
             note: rule.note.map { String($0.prefix(VoiceSessionLimits.maxResultNoteLength)) },
@@ -342,25 +365,19 @@ extension VoiceToolExecutor {
         )
     }
 
-    /// 把契约的修改字段转为仓库的修改内容。
+    /// 把契约的修改字段转为仓库的修改内容；金额和币种由 `recurringAmountChange` 另算。
     ///
     /// - Parameters:
     ///   - patch: 契约的修改字段。
     ///   - today: 今天的 `YYYYMMDD`。
-    ///   - fractionDigits: 金额允许的小数位数，取账本币种的 `amountFractionDigits`。
-    /// - Returns: 修改内容；金额、账户、日期格式不对，或下一期早于今天时为 `nil`。
+    /// - Returns: 修改内容；账户、日期格式不对，或下一期早于今天时为 `nil`。
     private static func recurringRuleChange(
         from patch: VoiceRecurringRulePatch,
-        today: Int,
-        fractionDigits: Int
+        today: Int
     ) -> RecurringRuleChange? {
         var change = RecurringRuleChange()
         change.entryType = patch.type.map { BookkeepingEntryType($0) }
         change.categoryKey = patch.categoryId
-        if let amountText = patch.amount {
-            guard let amount = Self.amount(from: amountText, fractionDigits: fractionDigits) else { return nil }
-            change.amount = amount
-        }
         if let accountText = patch.accountId {
             guard let accountID = UUID(uuidString: accountText) else { return nil }
             change.accountID = accountID

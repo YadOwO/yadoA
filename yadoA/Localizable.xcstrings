@@ -26145,19 +26145,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only the symbol changes; amounts are not converted. All accounts and transactions will use %@, and other devices will follow if sync is on."
+            "value" : "Only the symbol changes; amounts are not converted. All accounts and transactions will use %@, and other devices will follow if sync is on. Entries recorded in a foreign currency keep their original amount and are reconverted at the latest rate."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只换符号，金额不换算。所有账户和流水都会改为 %@，开了云同步时其他设备也会跟着改。"
+            "value" : "只换符号，金额不换算。所有账户和流水都会改为 %@，开了云同步时其他设备也会跟着改。用外币记的账保留原币，按最新汇率重新折算。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只換符號，金額不換算。所有帳戶和收支紀錄都會改為 %@，開啟雲端同步時其他裝置也會跟著改。"
+            "value" : "只換符號，金額不換算。所有帳戶和收支紀錄都會改為 %@，開啟雲端同步時其他裝置也會跟著改。用外幣記的帳保留原幣，按最新匯率重新換算。"
           }
         }
       }
@@ -39490,6 +39490,294 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我有哪些訂閱"
+          }
+        }
+      }
+    },
+    "currency.entry.picker.title" : {
+      "comment" : "记账页、订阅编辑页点金额下面的币种按钮后，币种选择页的导航标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇幣別"
+          }
+        }
+      }
+    },
+    "currency.entry.picker.main" : {
+      "comment" : "记账时的币种选择页里第一组的标题：主货币（账本币种）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主货币"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要貨幣"
+          }
+        }
+      }
+    },
+    "currency.entry.picker.recent" : {
+      "comment" : "记账时的币种选择页里「最近用过的外币」一组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently Used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近用过"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近用過"
+          }
+        }
+      }
+    },
+    "currency.entry.button" : {
+      "comment" : "金额下面币种按钮的读屏标签，读屏会接着念出当前币种名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幣別"
+          }
+        }
+      }
+    },
+    "currency.entry.rate_missing" : {
+      "comment" : "选了外币但手机上还没有这个币种的汇率时，金额下面的红色提示。%1$@ 是外币名称，%2$@ 是主货币名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No %1$@ rate yet. Tap to enter the amount in %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有%1$@的汇率，点这里填折合多少%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有%1$@的匯率，點這裡填換算成多少%2$@"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.title" : {
+      "comment" : "点外币折算说明后弹窗的标题：填这笔实际记进账本的主货币金额。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount Recorded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记入金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記入金額"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.placeholder" : {
+      "comment" : "填记入金额弹窗里输入框的占位文字。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金額"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.message" : {
+      "comment" : "填记入金额弹窗的说明。%@ 是现在用的汇率，例如「1 EUR = 1.0815 USD」。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converted at %@. If your card was charged a different amount, enter that instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在按 %@ 折算。卡上实际扣的不一样时，填实际扣的金额。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前按 %@ 換算。卡片實際扣款不同時，請填實際扣款金額。"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.message_no_rate" : {
+      "comment" : "手机上没有汇率时，填记入金额弹窗的说明。%@ 是主货币名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This currency's rate isn't on your phone yet. Enter how much this is in %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机上还没有这个币种的汇率，填这笔折合多少%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機上還沒有這個幣別的匯率，請填這筆換算成多少%@。"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.hint" : {
+      "comment" : "外币折算说明那一行的读屏提示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the amount in your main currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填写折合的主货币金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填寫換算後的主要貨幣金額"
+          }
+        }
+      }
+    },
+    "bookkeeping.search.detail.original_amount" : {
+      "comment" : "流水详情里外币记录的「原币金额」一行，例如 €20.00。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original Amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原币金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原幣金額"
+          }
+        }
+      }
+    },
+    "bookkeeping.search.detail.exchange_rate" : {
+      "comment" : "流水详情里外币记录记账时锁定的汇率，例如 1 EUR = 1.0815 USD。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exchange Rate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "汇率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯率"
           }
         }
       }

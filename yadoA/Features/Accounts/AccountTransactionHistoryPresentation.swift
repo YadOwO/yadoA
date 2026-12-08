@@ -193,7 +193,10 @@ enum AccountTransactionHistoryPresentation {
             canOpenBookkeepingDetail = true
             let lines = BookkeepingEntryLines(
                 note: transaction.note,
-                categoryTitle: payload.categoryTitle(locale: locale, catalog: catalog) ?? ""
+                categoryTitle: payload.categoryTitle(locale: locale, catalog: catalog) ?? "",
+                originalAmountText: transaction.foreignAmount.map {
+                    ExchangeRateFormatting.originalAmountText($0, locale: locale)
+                }
             )
             title = lines.title
             subtitle = lines.subtitle
@@ -205,7 +208,10 @@ enum AccountTransactionHistoryPresentation {
             canOpenBookkeepingDetail = true
             let lines = BookkeepingEntryLines(
                 note: transaction.note,
-                categoryTitle: payload.categoryTitle(locale: locale, catalog: catalog) ?? ""
+                categoryTitle: payload.categoryTitle(locale: locale, catalog: catalog) ?? "",
+                originalAmountText: transaction.foreignAmount.map {
+                    ExchangeRateFormatting.originalAmountText($0, locale: locale)
+                }
             )
             title = lines.title
             subtitle = lines.subtitle

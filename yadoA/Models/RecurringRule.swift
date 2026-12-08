@@ -115,8 +115,20 @@ final class RecurringRule {
     /// 收支分类 key（预置 rawValue 或 `custom.<uuid>`）。
     var categoryKey: String
 
-    /// 每期的正数金额，最多两位小数。
+    /// 每期的正数金额，最多两位小数，按主货币（账本币种）记。
+    ///
+    /// 外币规则里它是按上次的汇率估出来的主货币金额：每期生成时按当时的汇率重算并更新，
+    /// 还没升级的旧版 App 收到同步后用它生成流水，金额也大致对。
     var amount: Decimal
+
+    /// 外币规则每期的原币金额；普通规则为 `nil`。
+    var originalAmount: Decimal?
+
+    /// 外币规则的原币 ISO 4217 代码；普通规则为 `nil`。
+    var originalCurrencyCode: String?
+
+    /// 外币规则上次用的汇率（1 原币折合多少主货币）；本机没有汇率时按它生成。普通规则为 `nil`。
+    var exchangeRate: Decimal?
 
     /// 写入每期流水的可选备注。
     var note: String?
@@ -150,6 +162,20 @@ final class RecurringRule {
     /// 已知持久化值对应的重复频率；未知值返回 `nil`。
     var frequency: RecurringFrequency? {
         RecurringFrequency(rawValue: frequencyRawValue)
+    }
+
+    /// 外币规则的原币信息；三个字段不全或不合法时为 `nil`，按普通规则处理。
+    var foreignAmount: ForeignAmount? {
+        ForeignAmount(amount: originalAmount, currencyCode: originalCurrencyCode, rate: exchangeRate)
+    }
+
+    /// 写入或清空原币信息。
+    ///
+    /// - Parameter foreign: 原币信息，`nil` 表示普通的主货币规则。
+    func setForeignAmount(_ foreign: ForeignAmount?) {
+        originalAmount = foreign?.amount
+        originalCurrencyCode = foreign?.currencyCode
+        exchangeRate = foreign?.rate
     }
 
     /// 是否已经过了结束日期，不会再生成。
@@ -202,6 +228,9 @@ final class RecurringRule {
         pausedAt = other.pausedAt
         createdAt = other.createdAt
         updatedAt = other.updatedAt
+        originalAmount = other.originalAmount
+        originalCurrencyCode = other.originalCurrencyCode
+        exchangeRate = other.exchangeRate
     }
 
     /// 计算某条规则某一期流水的标识。
@@ -239,8 +268,11 @@ struct RecurringRuleInput: Equatable, Sendable {
     /// 收支分类 key。
     let categoryKey: String
 
-    /// 每期金额。
+    /// 每期金额，按主货币（账本币种）记；外币规则是按汇率折算后的金额。
     let amount: Decimal
+
+    /// 外币规则的原币金额、币种和汇率；普通规则为 `nil`。
+    let foreign: ForeignAmount?
 
     /// 可选备注，空白会被清理。
     let note: String
@@ -260,15 +292,19 @@ struct RecurringRuleInput: Equatable, Sendable {
     ///   - draft: 记账表单的草稿，`transactionDay` 表示下一期，`id` 表示规则。
     ///   - frequency: 重复频率。
     ///   - endDay: 结束日期。
-    /// - Returns: 提交内容；草稿缺少账户或金额时为 `nil`。
-    init?(draft: DiningExpenseDraft, frequency: RecurringFrequency, endDay: Int?) {
-        guard let accountID = draft.accountID, let amount = draft.amount else { return nil }
+    ///   - mainCurrencyCode: 主货币代码；草稿选了外币时按它折算每期金额。
+    /// - Returns: 提交内容；草稿缺少账户或金额、外币缺汇率时为 `nil`。
+    init?(draft: DiningExpenseDraft, frequency: RecurringFrequency, endDay: Int?, mainCurrencyCode: String) {
+        guard let accountID = draft.accountID,
+              let amount = draft.ledgerAmount(mainCurrencyCode: mainCurrencyCode)
+        else { return nil }
         self.init(
             id: draft.id,
             accountID: accountID,
             entryType: draft.entryType,
             categoryKey: draft.categoryKey,
             amount: amount,
+            foreign: draft.foreignAmount,
             note: draft.note,
             frequency: frequency,
             nextDueDay: draft.transactionDay,
@@ -283,6 +319,7 @@ struct RecurringRuleInput: Equatable, Sendable {
         entryType: BookkeepingEntryType,
         categoryKey: String,
         amount: Decimal,
+        foreign: ForeignAmount? = nil,
         note: String,
         frequency: RecurringFrequency,
         nextDueDay: Int,
@@ -293,6 +330,7 @@ struct RecurringRuleInput: Equatable, Sendable {
         self.entryType = entryType
         self.categoryKey = categoryKey
         self.amount = amount
+        self.foreign = foreign
         self.note = note
         self.frequency = frequency
         self.nextDueDay = nextDueDay
@@ -322,8 +360,12 @@ struct RecurringRuleChange: Equatable, Sendable {
     /// 新的记入账户。
     var accountID: UUID?
 
-    /// 新的每期金额。
+    /// 新的每期金额，按改完后的币种填：外币规则是原币金额，普通规则是主货币金额。
     var amount: Decimal?
+
+    /// 币种的修改方式：改成某种外币（必须带汇率），或改回主货币；`nil` 表示币种不变。
+    /// 只改币种不改金额时，原来的数字按新币种理解（「其实是 20 美元」）。
+    var foreignCurrency: Clearable<ForeignCurrencySelection>?
 
     /// 备注的修改方式。
     var note: Clearable<String>?
@@ -342,8 +384,8 @@ struct RecurringRuleChange: Equatable, Sendable {
 
     /// 是否改了规则内容（暂停、恢复以外的字段）。
     var changesContent: Bool {
-        entryType != nil || categoryKey != nil || accountID != nil || amount != nil || note != nil
-            || frequency != nil || nextDueDay != nil || endDay != nil
+        entryType != nil || categoryKey != nil || accountID != nil || amount != nil || foreignCurrency != nil
+            || note != nil || frequency != nil || nextDueDay != nil || endDay != nil
     }
 
     /// 是否什么都没改。
@@ -393,6 +435,15 @@ struct RecurringRuleSnapshot: Equatable, Sendable {
     /// 最近一次修改时间。
     let updatedAt: Date
 
+    /// 外币规则的原币金额；普通规则为 `nil`。
+    let originalAmount: Decimal?
+
+    /// 外币规则的原币代码；普通规则为 `nil`。
+    let originalCurrencyCode: String?
+
+    /// 外币规则上次用的汇率；普通规则为 `nil`。
+    let exchangeRate: Decimal?
+
     /// 拷贝规则当前的全部字段。
     init(rule: RecurringRule) {
         id = rule.id
@@ -408,15 +459,22 @@ struct RecurringRuleSnapshot: Equatable, Sendable {
         pausedAt = rule.pausedAt
         createdAt = rule.createdAt
         updatedAt = rule.updatedAt
+        originalAmount = rule.originalAmount
+        originalCurrencyCode = rule.originalCurrencyCode
+        exchangeRate = rule.exchangeRate
     }
 
     /// 按快照生成尚未插入 context 的规则。
     func makeRule() -> RecurringRule {
-        RecurringRule(
+        let rule = RecurringRule(
             id: id, entryTypeRawValue: entryTypeRawValue, accountID: accountID, categoryKey: categoryKey,
             amount: amount, note: note, frequencyRawValue: frequencyRawValue, anchorDay: anchorDay,
             nextDueDay: nextDueDay, endDay: endDay, pausedAt: pausedAt, createdAt: createdAt, updatedAt: updatedAt
         )
+        rule.originalAmount = originalAmount
+        rule.originalCurrencyCode = originalCurrencyCode
+        rule.exchangeRate = exchangeRate
+        return rule
     }
 }
 

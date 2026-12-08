@@ -35,14 +35,23 @@ final class LocalRecurringRuleRepository {
     /// 内存修改完成后、显式保存前执行的故障点；测试用来模拟保存失败。
     private let beforeSave: () throws -> Void
 
+    /// 查汇率：1 原币折合多少主货币；为空时用本机的 `ExchangeRateStore.shared`。测试注入固定汇率。
+    private let exchangeRate: ((_ from: String, _ to: String) -> Decimal?)?
+
     /// 创建仓库。
     ///
     /// - Parameters:
     ///   - container: 应用或测试持有的完整本地财务容器。
     ///   - beforeSave: 内存修改完成后、显式保存前执行的故障点。
-    init(container: ModelContainer, beforeSave: @escaping () throws -> Void = {}) {
+    ///   - exchangeRate: 生成外币规则时查汇率；默认用本机汇率。
+    init(
+        container: ModelContainer,
+        beforeSave: @escaping () throws -> Void = {},
+        exchangeRate: ((_ from: String, _ to: String) -> Decimal?)? = nil
+    ) {
         self.container = container
         self.beforeSave = beforeSave
+        self.exchangeRate = exchangeRate
     }
 
     /// 新建或修改一条规则。
@@ -59,23 +68,23 @@ final class LocalRecurringRuleRepository {
         if let rule = try context.recurringRule(id: input.id) {
             Self.apply(input, to: rule, now: now)
         } else {
-            context.insert(
-                RecurringRule(
-                    id: input.id,
-                    entryTypeRawValue: input.entryType.rawValue,
-                    accountID: input.accountID,
-                    categoryKey: input.categoryKey,
-                    amount: input.amount,
-                    note: Self.normalizedNote(input.note),
-                    frequencyRawValue: input.frequency.rawValue,
-                    anchorDay: input.nextDueDay,
-                    nextDueDay: input.nextDueDay,
-                    endDay: input.endDay,
-                    pausedAt: nil,
-                    createdAt: now,
-                    updatedAt: now
-                )
+            let rule = RecurringRule(
+                id: input.id,
+                entryTypeRawValue: input.entryType.rawValue,
+                accountID: input.accountID,
+                categoryKey: input.categoryKey,
+                amount: input.amount,
+                note: Self.normalizedNote(input.note),
+                frequencyRawValue: input.frequency.rawValue,
+                anchorDay: input.nextDueDay,
+                nextDueDay: input.nextDueDay,
+                endDay: input.endDay,
+                pausedAt: nil,
+                createdAt: now,
+                updatedAt: now
             )
+            rule.setForeignAmount(input.foreign)
+            context.insert(rule)
         }
         try context.saveOrRollback(beforeSave: beforeSave)
     }
@@ -114,13 +123,15 @@ final class LocalRecurringRuleRepository {
             case .clear: nil
             case nil: rule.endDay
             }
+            let (amount, foreign) = try Self.amounts(for: change, of: rule, in: context)
             // 恢复已推后的下一期在这里作为当前值，没改下一期时不会被当成改了排期
             let input = RecurringRuleInput(
                 id: rule.id,
                 accountID: change.accountID ?? rule.accountID,
                 entryType: entryType,
                 categoryKey: change.categoryKey ?? rule.categoryKey,
-                amount: change.amount ?? rule.amount,
+                amount: amount,
+                foreign: foreign,
                 note: note,
                 frequency: frequency,
                 nextDueDay: change.nextDueDay ?? rule.nextDueDay,
@@ -136,12 +147,45 @@ final class LocalRecurringRuleRepository {
         try context.saveOrRollback(beforeSave: beforeSave)
     }
 
+    /// 按修改内容算出规则改完后的主货币金额和原币信息。
+    ///
+    /// 金额按改完后的币种理解：外币规则是原币金额；只改币种不改金额时，原来的数字按新币种理解。
+    /// 外币汇率用修改里带的；币种没变时沿用规则上次的汇率。
+    ///
+    /// - Parameters:
+    ///   - change: 要改的内容。
+    ///   - rule: 要改的规则。
+    ///   - context: 读取账本币种的 context。
+    /// - Returns: 主货币金额和原币信息（普通规则为 `nil`）。
+    /// - Throws: 外币缺汇率或金额不合法时抛出 `invalidInput`。
+    static func amounts(
+        for change: RecurringRuleChange,
+        of rule: RecurringRule,
+        in context: ModelContext
+    ) throws -> (Decimal, ForeignAmount?) {
+        let current = rule.foreignAmount
+        let selection: ForeignCurrencySelection? = switch change.foreignCurrency {
+        case let .set(value): value
+        case .clear: nil
+        case nil: current.map { ForeignCurrencySelection($0) }
+        }
+        let typedAmount = change.amount ?? current?.amount ?? rule.amount
+        guard let selection else { return (typedAmount, nil) }
+        let mainCurrencyCode = try BookkeepingCurrency.current(in: context)
+        guard selection.currencyCode != mainCurrencyCode else { return (typedAmount, nil) }
+        guard let foreign = selection.foreignAmount(amount: typedAmount) else {
+            throw RecurringRuleRepositoryError.invalidInput
+        }
+        return (foreign.convertedAmount(into: mainCurrencyCode), foreign)
+    }
+
     /// 校验提交内容：金额、日期、分类 key 合法，结束日期不早于下一期，账户可以记账，分类可用。
     ///
     /// 订阅打开自动记账时，也用它在同一个 context 里校验要建或要改的规则。
     static func validate(_ input: RecurringRuleInput, in context: ModelContext) throws {
         guard input.amount > 0,
               AccountAmountParser.hasCNYPrecision(input.amount),
+              input.foreign.map({ AccountAmountParser.hasCNYPrecision($0.amount) }) ?? true,
               TransactionDay.isValid(input.nextDueDay),
               BookkeepingCategoryKey.isValid(input.categoryKey, direction: input.entryType),
               input.endDay.map({ TransactionDay.isValid($0) && $0 >= input.nextDueDay }) ?? true
@@ -162,6 +206,7 @@ final class LocalRecurringRuleRepository {
         rule.accountID = input.accountID
         rule.categoryKey = input.categoryKey
         rule.amount = input.amount
+        rule.setForeignAmount(input.foreign)
         rule.note = normalizedNote(input.note)
         rule.frequencyRawValue = input.frequency.rawValue
         rule.nextDueDay = input.nextDueDay
@@ -314,6 +359,8 @@ final class LocalRecurringRuleRepository {
         else { return [] }
 
         let expenses = LocalExpenseRepository(container: container)
+        // 外币规则这一次按本机最新的汇率折算（没有就用规则上次的汇率），并把汇率和估算的主货币金额写回规则
+        let (amount, foreign) = try currentAmounts(of: rule, in: context)
         var generated: [RecurringGeneratedEntry] = []
         var day = rule.nextDueDay
         var periods = 0
@@ -327,11 +374,12 @@ final class LocalRecurringRuleRepository {
                             accountID: rule.accountID,
                             entryType: entryType,
                             categoryKey: rule.categoryKey,
-                            amount: rule.amount,
+                            amount: amount,
                             transactionDay: day,
                             note: rule.note,
                             savedAt: now,
-                            recurringRuleID: rule.id
+                            recurringRuleID: rule.id,
+                            foreign: foreign
                         )
                     ),
                     in: context
@@ -346,8 +394,36 @@ final class LocalRecurringRuleRepository {
         }
         guard day != rule.nextDueDay else { return [] }
         rule.nextDueDay = day
+        if let foreign, !generated.isEmpty {
+            rule.amount = amount
+            rule.exchangeRate = foreign.rate
+        }
         try context.saveOrRollback(beforeSave: beforeSave)
         return generated
+    }
+
+    /// 这一次生成用的主货币金额和原币信息。
+    ///
+    /// 普通规则直接用 `amount`；外币规则按本机最新汇率折算，本机没有这两种币的汇率时用规则上次存的汇率。
+    /// 原币正好是账本币种时（例如改过账本币种）按普通规则、用原币金额记。
+    ///
+    /// - Parameters:
+    ///   - rule: 要生成的规则。
+    ///   - context: 读取账本币种的 context。
+    /// - Returns: 每期的主货币金额和原币信息。
+    /// - Throws: 读取账本币种失败时抛出。
+    private func currentAmounts(of rule: RecurringRule, in context: ModelContext) throws -> (Decimal, ForeignAmount?) {
+        guard let stored = rule.foreignAmount else { return (rule.amount, nil) }
+        let mainCurrencyCode = try BookkeepingCurrency.current(in: context)
+        guard stored.currencyCode != mainCurrencyCode else { return (stored.amount, nil) }
+        let latestRate = exchangeRate?(stored.currencyCode, mainCurrencyCode)
+            ?? ExchangeRateStore.shared.rate(from: stored.currencyCode, to: mainCurrencyCode)
+        let foreign = latestRate.flatMap {
+            ForeignAmount(amount: stored.amount, currencyCode: stored.currencyCode, rate: $0)
+        } ?? stored
+        let converted = foreign.convertedAmount(into: mainCurrencyCode)
+        // 折算后舍入成零（金额极小）时退回规则存的估算值，免得整条规则卡住
+        return (converted > 0 ? converted : rule.amount, foreign)
     }
 }
 

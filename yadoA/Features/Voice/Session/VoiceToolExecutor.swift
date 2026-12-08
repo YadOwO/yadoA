@@ -28,6 +28,9 @@ struct VoiceToolExecutor {
     /// 测试可注入的保存前故障点。
     var beforeSave: () throws -> Void = {}
 
+    /// 查汇率：1 外币折合多少账本币种；为空时用本机的 `ExchangeRateStore.shared`。测试注入固定汇率。
+    var exchangeRate: ((_ from: String, _ to: String) -> Decimal?)? = nil
+
     /// 执行一次工具调用；任何错误都转换为失败结果回传，不向调用方抛出。
     ///
     /// - Parameter call: 服务端下发的工具调用。
