@@ -5,6 +5,7 @@ import SwiftUI
 /// 每次启动 App 后第一次打开时播放进场：芽豆有物图标出现在刻度的位置，底板放大淡进纸里，竖条躺下拉长成刻度条；
 /// 图标里的缺口躺下后正好落在 7 成处（默认值），右上角那道蓝灰斜面滑到条上方变成显示成新的气泡；
 /// 刻度从左往右依次出现，估值从购入价合计滚到折算后的数。打开「减弱动态效果」时直接显示最后的样子。
+/// 开发包（Xcode 装的 DEBUG 包）每次打开都播，右上角还有一个重播按钮，方便反复看效果。
 ///
 /// 成新可以直接在刻度上拖（也能点一下跳过去）：指针跟手走，每过一格（半成）一下触感，松手吸到最近一格；
 /// 拉过两端会有阻力并弹回。下面设置里的 −/+ 改成新时，缺口和气泡用弹簧滑过去，数字跟着滚动。
@@ -47,8 +48,14 @@ struct ItemValuationHero: View {
     /// 刻度的触感。
     @State private var haptics = ValuationGaugeHaptics()
 
+    /// 正在播的进场；重播时先取消上一次。
+    @State private var introTask: Task<Void, Never>?
+
     /// 本次启动是否已经播过进场：只在每次启动后第一次打开这一页时播放，来回进出不重复。
     private static var hasPlayedIntro = false
+
+    /// 开发包里每次打开都播进场，并显示重播按钮。
+    private static var replaysIntro: Bool { DeveloperTools.isEnabled }
 
     /// 创建页首；本次启动已经播过进场时直接从最后的样子开始，不闪一下图标。
     ///
@@ -58,7 +65,7 @@ struct ItemValuationHero: View {
     init(store: DataLinkStore, summary: ItemValueSummary) {
         self.store = store
         self.summary = summary
-        let played = Self.hasPlayedIntro
+        let played = Self.hasPlayedIntro && !Self.replaysIntro
         _intro = State(initialValue: played ? 1 : 0)
         _showsAmount = State(initialValue: played)
         _rollsFromPurchase = State(initialValue: !played)
@@ -88,6 +95,9 @@ struct ItemValuationHero: View {
 
             gauge(percent: percent)
                 .padding(.top, 16)
+        }
+        .overlay(alignment: .topTrailing) {
+            if Self.replaysIntro { replayButton }
         }
         .onAppear {
             haptics.start()
@@ -186,28 +196,59 @@ struct ItemValuationHero: View {
 
     // MARK: - 进场
 
-    /// 本次启动第一次打开时播放进场；减弱动态效果时直接显示最后的样子。
+    /// 本次启动第一次打开时播放进场（开发包每次打开都播）。
     private func playIntroIfNeeded() {
-        guard !Self.hasPlayedIntro else { return }
+        guard Self.replaysIntro || !Self.hasPlayedIntro else { return }
         Self.hasPlayedIntro = true
-        guard !reduceMotion else {
-            intro = 1
-            showsAmount = true
-            rollsFromPurchase = false
-            return
+        playIntro()
+    }
+
+    /// 从图标开始播一遍进场；正在播时先停掉上一遍。减弱动态效果时直接显示最后的样子。
+    private func playIntro() {
+        introTask?.cancel()
+        // 不带动画地回到图标，盖掉还在跑的弹簧
+        var reset = Transaction()
+        reset.disablesAnimations = true
+        withTransaction(reset) {
+            intro = reduceMotion ? 1 : 0
+            showsAmount = reduceMotion
+            rollsFromPurchase = !reduceMotion
+            press = 0
+            level = CGFloat(store.settings.conditionPercent) / 100
         }
-        Task { @MainActor in
-            // 先让图标在原地停一拍，看清是芽豆有物
-            try? await Task.sleep(for: .milliseconds(320))
-            haptics.playIntro()
-            withAnimation(.spring(response: 0.9, dampingFraction: 0.86)) { intro = 1 }
-            // 条快躺平时数字浮上来
-            try? await Task.sleep(for: .milliseconds(340))
-            withAnimation(.smooth(duration: 0.45)) { showsAmount = true }
-            // 再从购入价合计滚到估值
-            try? await Task.sleep(for: .milliseconds(260))
-            withAnimation(.smooth(duration: 0.8)) { rollsFromPurchase = false }
+        guard !reduceMotion else { return }
+        introTask = Task { @MainActor in
+            do {
+                // 先让图标在原地停一拍，看清是芽豆有物
+                try await Task.sleep(for: .milliseconds(320))
+                haptics.playIntro()
+                withAnimation(.spring(response: 0.9, dampingFraction: 0.86)) { intro = 1 }
+                // 条快躺平时数字浮上来
+                try await Task.sleep(for: .milliseconds(340))
+                withAnimation(.smooth(duration: 0.45)) { showsAmount = true }
+                // 再从购入价合计滚到估值
+                try await Task.sleep(for: .milliseconds(260))
+                withAnimation(.smooth(duration: 0.8)) { rollsFromPurchase = false }
+            } catch {
+                // 被重播取消：新的一遍已经接手
+            }
         }
+    }
+
+    /// 开发包里的重播按钮，只给自己看效果用，不做多语言。
+    private var replayButton: some View {
+        Button {
+            playIntro()
+        } label: {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 30, height: 30)
+                .background(.quaternary, in: Circle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(verbatim: "Replay intro"))
+        .accessibilityIdentifier("item-valuation-replay-intro")
     }
 
     // MARK: - 工具
@@ -428,8 +469,9 @@ private struct ValuationGaugeCanvas: View, Animatable {
         let labelV = top + ValuationGaugeLayout.majorTick + 4
         let zero = labels.resolve(Text(verbatim: "0").font(.caption).foregroundStyle(palette.secondary))
         labels.draw(zero, at: barPoint(ValuationGaugeLayout.slantX(0, at: labelV), labelV), anchor: .top)
+        // 满格的标注右边贴着画布右缘：再顺着斜线往右就会被画布裁掉
         let full = labels.resolve(Text(maxText).font(.caption).foregroundStyle(palette.secondary))
-        labels.draw(full, at: barPoint(ValuationGaugeLayout.slantX(layout.length, at: labelV) + 4, labelV), anchor: .topTrailing)
+        labels.draw(full, at: barPoint(layout.length + Self.sideInset, labelV), anchor: .topTrailing)
     }
 
     /// 填一块竖条/横条：先铺图标里的白色质地，再按进度盖上刻度条的蓝灰质地。
