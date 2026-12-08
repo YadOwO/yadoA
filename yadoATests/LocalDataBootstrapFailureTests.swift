@@ -81,6 +81,113 @@ struct LocalDataBootstrapFailureTests {
         #expect(LocalDataFailureInfo.abbreviation(forDomain: "...") == "Unknown")
     }
 
+    /// 4096 个字节 `0x41` 的假账本文件内容，不是 SQLite 数据库。
+    nonisolated private static let garbageStoreData = Data(repeating: 0x41, count: 4096)
+
+    @Test("编号拼上只读探测的错误码和 SQLite 结果码")
+    func referenceIncludesProbeCodes() {
+        let probeError = NSError(
+            domain: NSCocoaErrorDomain,
+            code: 259,
+            userInfo: ["NSSQLiteErrorDomain": 26]
+        )
+        let info = LocalDataFailureInfo(
+            error: LocalDataOpenFailure(
+                openError: NSError(domain: "SwiftData.SwiftDataError", code: 1),
+                probeError: probeError
+            )
+        )
+
+        #expect(info.reference == "SD-1/NSCocoa-259/SQLite-26")
+        #expect(info.probeDomain == NSCocoaErrorDomain)
+        #expect(info.probeCode == 259)
+        #expect(info.probeUnderlyingDomain == "NSSQLiteErrorDomain")
+        #expect(info.probeUnderlyingCode == 26)
+    }
+
+    @Test("编号里重复的段只保留一次")
+    func referenceDropsDuplicateSegments() {
+        let openError = NSError(
+            domain: "SwiftData.SwiftDataError",
+            code: 1,
+            userInfo: [NSUnderlyingErrorKey: NSError(domain: NSCocoaErrorDomain, code: 259)]
+        )
+        let probeError = NSError(
+            domain: NSCocoaErrorDomain,
+            code: 259,
+            userInfo: ["NSSQLiteErrorDomain": 26]
+        )
+        let info = LocalDataFailureInfo(
+            error: LocalDataOpenFailure(openError: openError, probeError: probeError)
+        )
+
+        #expect(info.reference == "SD-1/NSCocoa-259/SQLite-26")
+    }
+
+    @Test("真实打不开的账本文件记下探测错误码，编号里没有路径")
+    func realOpenFailureRecordsProbeCode() async throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "accounts.store")
+        try Self.garbageStoreData.write(to: storeURL)
+        let bootstrap = LocalDataBootstrap {
+            try AccountDataContainer.openProbingOnFailure(storeURL: storeURL)
+        }
+
+        await bootstrap.activate()
+
+        #expect(bootstrap.phase == .failed(attempts: 1))
+        #expect(bootstrap.lastFailure?.probeCode != nil)
+        let reference = bootstrap.lastFailure?.reference ?? ""
+        #expect(
+            reference.range(
+                of: "^[A-Za-z0-9]+-[0-9]+(/[A-Za-z0-9]+-[0-9]+)+$",
+                options: .regularExpression
+            ) != nil
+        )
+        #expect(!reference.contains(directory.lastPathComponent))
+        #expect(!reference.contains("accounts"))
+        #expect(!reference.contains(".store"))
+    }
+
+    @Test("只读探测损坏的账本文件报错且不改动文件")
+    func probeReportsGarbageStoreWithoutModifyingIt() throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "accounts.store")
+        try Self.garbageStoreData.write(to: storeURL)
+
+        let error = LocalDataStoreProbe.probe(storeURL: storeURL)
+
+        #expect(error != nil)
+        #expect(try Data(contentsOf: storeURL) == Self.garbageStoreData)
+    }
+
+    @Test("只读探测不存在的账本文件报找不到文件且不新建")
+    func probeReportsMissingStoreWithoutCreatingIt() throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "accounts.store")
+
+        let error = LocalDataStoreProbe.probe(storeURL: storeURL)
+
+        #expect(error?.domain == NSCocoaErrorDomain)
+        #expect(error?.code == NSFileReadNoSuchFileError)
+        #expect(!FileManager.default.fileExists(atPath: storeURL.path(percentEncoded: false)))
+    }
+
+    @Test("只读探测正常的账本文件不报错")
+    func probeAcceptsValidStore() throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "accounts.store")
+        do {
+            _ = try AccountDataContainer.fileBacked(storeURL: storeURL)
+        }
+
+        #expect(LocalDataStoreProbe.probe(storeURL: storeURL) == nil)
+    }
+
     @Test("mailto 链接把中文、换行、+ 和 & 全部编码且能还原")
     func supportMailURLEncodesEverything() throws {
         let subject = "芽豆资产：本地数据打不开（NSCocoa-134110/NSCocoa-640）"

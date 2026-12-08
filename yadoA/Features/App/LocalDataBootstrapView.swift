@@ -33,6 +33,8 @@ final class LocalDataBootstrap: ObservableObject {
     @Published private(set) var dataContainer: AccountDataContainer?
 
     /// 最近一次初始化失败的错误编号来源，只有域和错误码；成功或重试成功后清空。
+    ///
+    /// 生产工厂打开失败时，还带着失败后只读探测账本得到的底层错误码（探测码），编号里会一起显示。
     @Published private(set) var lastFailure: LocalDataFailureInfo?
 
     /// 生产容器工厂；失败时不会调用内存容器作为降级。
@@ -62,7 +64,10 @@ final class LocalDataBootstrap: ObservableObject {
                     throw LocalDataFailureSimulation.makeSimulatedError()
                 }
                 #endif
-                return try AccountDataContainer.production()
+                // 失败时只读探测一次账本，把底层错误码一起带出来（SwiftData 只会报 SD-1）。
+                return try AccountDataContainer.openProbingOnFailure(
+                    storeURL: AccountDataContainer.defaultStoreURL()
+                )
             }.value
         }
     ) {
