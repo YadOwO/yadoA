@@ -1320,6 +1320,8 @@ struct AIPointsTests {
             "ai.store.notice.delayed.message", "ai.store.notice.otherAccount.title", "ai.store.notice.otherAccount.message",
             "ai.store.notice.cannotCredit.title", "ai.store.notice.cannotCredit.message",
             "ai.store.notice.failed.title", "ai.store.notice.failed.message",
+            "ai.store.notice.testWithheld.title", "ai.store.notice.testWithheld.message",
+            "ai.store.notice.testWithheld.dailyCap.message",
             "ai.store.promotion.starter", "ai.store.promotion.bonus", "ai.store.promotion.bonusPoints",
             "ai.store.promotion.daysLeft", "ai.store.promotion.endsOn", "voice.failure.insufficientPoints.starterHint",
         ]
