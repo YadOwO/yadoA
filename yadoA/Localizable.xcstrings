@@ -28901,6 +28901,78 @@
         }
       }
     },
+    "ai.store.notice.testWithheld.title" : {
+      "comment" : "测试版（TestFlight）购买不发放点数提示的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test Purchase"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试购买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "測試購買"
+          }
+        }
+      }
+    },
+    "ai.store.notice.testWithheld.message" : {
+      "comment" : "测试版（TestFlight）购买不发放点数的说明：不扣款，也不加点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a test version of the app, so you weren't charged and no points were added."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是测试版的购买，不会扣款，也不发放点数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是測試版的購買，不會扣款，也不發放點數。"
+          }
+        }
+      }
+    },
+    "ai.store.notice.testWithheld.dailyCap.message" : {
+      "comment" : "测试版（TestFlight）购买当天额度已用完的说明：不扣款，这次不加点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's test purchases are used up, so no points were added this time. You weren't charged."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的测试购买额度已用完，这次没有发放点数，也不会扣款。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的測試購買額度已用完，這次沒有發放點數，也不會扣款。"
+          }
+        }
+      }
+    },
     "ai.entry.other" : {
       "extractionState" : "manual",
       "localizations" : {

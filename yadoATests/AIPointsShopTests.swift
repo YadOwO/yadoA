@@ -143,6 +143,17 @@ struct AIPointsShopTests {
             data: Data(#"{"status":"queued","points":0,"balance":98}"#.utf8)
         )
         #expect(future.status == .unknown)
+        let withheld = try AIBillingAPI.purchaseResult(
+            statusCode: 200,
+            data: Data(#"{"status":"withheld","points":0,"withheldReason":"daily_cap","balance":98}"#.utf8)
+        )
+        #expect(withheld == AIStorePurchaseResult(status: .withheld, points: 0, withheldReason: .dailyCap, balance: 98))
+        // 以后新增的不发放原因客户端不认识，按「不发放」提示，不让解码失败
+        let futureReason = try AIBillingAPI.purchaseResult(
+            statusCode: 200,
+            data: Data(#"{"status":"withheld","points":0,"withheldReason":"other","balance":98}"#.utf8)
+        )
+        #expect(futureReason.withheldReason == .notAllowlisted)
 
         func failure(_ statusCode: Int, _ body: String) -> Error? {
             do {
@@ -609,6 +620,17 @@ struct AIPointsShopTests {
         let revoked = await shop.deliver(Self.transaction(4, finishedIDs: storeKit))
         #expect(storeKit.finishedIDs == [3, 4])
         #expect(AIPointsShop.notice(for: revoked) == nil)
+
+        // 测试购买不发放点数：交易照样结束，按原因提示
+        api.uploadResults = [
+            .success(AIStorePurchaseResult(status: .withheld, points: 0, withheldReason: .notAllowlisted, balance: 98)),
+            .success(AIStorePurchaseResult(status: .withheld, points: 0, withheldReason: .dailyCap, balance: 98)),
+        ]
+        let notAllowlisted = await shop.deliver(Self.transaction(5, finishedIDs: storeKit))
+        let dailyCap = await shop.deliver(Self.transaction(6, finishedIDs: storeKit))
+        #expect(storeKit.finishedIDs == [3, 4, 5, 6])
+        #expect(AIPointsShop.notice(for: notAllowlisted) == .testPurchaseWithheld(.notAllowlisted))
+        #expect(AIPointsShop.notice(for: dailyCap) == .testPurchaseWithheld(.dailyCap))
     }
 
     @Test("取消购买不提示；等待批准提示批准后到账；没能发起购买提示没有扣款")
