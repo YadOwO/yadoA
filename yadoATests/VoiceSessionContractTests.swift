@@ -174,6 +174,13 @@ struct VoiceSessionContractTests {
         #expect(try jsonObject(VoiceToolOutput.failure(.hasTransactions))["code"] as? String == "has_transactions")
     }
 
+    @Test("免费版上限拦下新建时按契约编码为 membership_required")
+    func encodesMembershipRequired() throws {
+        let output = try jsonObject(VoiceToolOutput.failure(.membershipRequired))
+        #expect(output["ok"] as? Bool == false)
+        #expect(output["code"] as? String == "membership_required")
+    }
+
     @Test("请求与事件按契约编码")
     func encodesRequestAndEvents() throws {
         let request = VoiceSessionTurnRequest(

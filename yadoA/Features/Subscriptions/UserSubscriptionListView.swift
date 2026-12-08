@@ -15,6 +15,12 @@ struct UserSubscriptionListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: UserSubscriptionEditSeed?
 
+    /// 会员：免费版最多记 3 个订阅（已取消的不算），到上限时点「新增」打开会员页。没注入时不限。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+
+    /// 是否打开会员页。
+    @State private var isPresentingMembership = false
+
     /// 等待确认删除的订阅。
     @State private var deletionCandidate: UserSubscriptionRowPresentation?
 
@@ -48,13 +54,18 @@ struct UserSubscriptionListView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    editSeed = .new()
+                    if isAtFreeLimit {
+                        isPresentingMembership = true
+                    } else {
+                        editSeed = .new()
+                    }
                 } label: {
                     Label(text("subscription.add"), systemImage: "plus")
                 }
                 .accessibilityIdentifier("subscription-add")
             }
         }
+        .membershipSheet(isPresented: $isPresentingMembership)
         .sheet(item: $editSeed) { seed in
             NavigationStack {
                 UserSubscriptionEditView(seed: seed, calendar: calendar, locale: locale)
@@ -77,9 +88,26 @@ struct UserSubscriptionListView: View {
         }
     }
 
+    /// 免费版是否已经记满：不是会员、并且算进上限的订阅已有 3 个。已有的照常显示和提醒，只是不能再新增。
+    private var isAtFreeLimit: Bool {
+        guard let membership else { return false }
+        return !MembershipLimits.canAddSubscription(
+            existingCount: MembershipLimits.countedSubscriptions(subscriptions),
+            isMember: membership.isMember
+        )
+    }
+
     /// 合计、饼图和订阅列表。
     private func list(_ rows: [UserSubscriptionRowPresentation], summary: UserSubscriptionSummary?) -> some View {
         List {
+            if isAtFreeLimit {
+                Section {
+                    MembershipLimitCard(kind: .subscriptions)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
+                }
+            }
             if let summary {
                 Section {
                     summaryView(summary)

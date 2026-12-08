@@ -22,6 +22,10 @@ struct AccountListView: View {
     /// 隐私政策同意状态；读它是为了允许或禁止联网时重绘估值。预览中没有注入时为 nil。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     @State private var isPresentingCreation = false
+    /// 会员：资产分析页只给会员，非会员点汇总卡片打开会员页。没注入时不锁。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+    /// 是否打开会员页（非会员点汇总卡片时）。
+    @State private var isPresentingMembership = false
     @State private var isPresentingManagement = false
     @State private var isPresentingDeactivated = false
     /// 正在填写的转账；为空时不显示转账表单。
@@ -375,13 +379,27 @@ struct AccountListView: View {
     ///   - summary: 资产、负债和净资产汇总。
     ///   - trend: 净资产近三个月的走势；还没记过账时为 `nil`，卡片里不画迷你走势。
     private func summaryCard(_ summary: AccountSummaryPresentation, trend: BalanceTrendSeries?) -> some View {
-        // 卡片自带手绘方框，不再垫选中底色
-        TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
-            AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true)
-                // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
-                .foregroundStyle(Color.primary)
+        Group {
+            if membership?.isMember ?? true {
+                // 卡片自带手绘方框，不再垫选中底色
+                TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
+                    AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true)
+                        // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
+                        .foregroundStyle(Color.primary)
+                }
+                .navigationLinkIndicatorVisibility(.hidden)
+            } else {
+                // 资产分析只给会员：箭头前加会员标识，点开是会员页
+                Button {
+                    isPresentingMembership = true
+                } label: {
+                    AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true, showsMembershipBadge: true)
+                        .foregroundStyle(Color.primary)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .navigationLinkIndicatorVisibility(.hidden)
+        .membershipSheet(isPresented: $isPresentingMembership)
     }
 
     /// 启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。

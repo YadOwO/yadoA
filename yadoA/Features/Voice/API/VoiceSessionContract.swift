@@ -1376,6 +1376,9 @@ nonisolated enum VoiceToolErrorCode: String, Codable, Equatable, Sendable {
     /// 删除账户时账户还有流水。
     case hasTransactions = "has_transactions"
 
+    /// 免费版新建订阅或周期记账已到上限（见 `MembershipLimits`），这次没有新建；开通会员后不限。
+    case membershipRequired = "membership_required"
+
     /// 其他本地错误，例如保存失败。
     case failed
 }

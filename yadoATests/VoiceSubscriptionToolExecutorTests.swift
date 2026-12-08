@@ -97,6 +97,86 @@ struct VoiceSubscriptionToolExecutorTests {
         #expect(try subscriptionCount(in: container) == 0)
     }
 
+    // MARK: - 免费版上限
+
+    @Test("免费版已有 3 个订阅时新建第 4 个被拦下、什么都不写；已取消的不算，取消一个后又能新建")
+    func freeUserBlockedAtSubscriptionLimit() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let executor = makeExecutor(container, isMember: false)
+        var created: [UUID] = []
+        for name in ["Netflix", "Spotify", "iCloud"] {
+            let saved = try #require(SavedOutput(executor.execute(createCall(name: name, nextChargeDate: "2026-10-28")).result.output))
+            created.append(saved.subscriptionID)
+        }
+
+        let blocked = executor.execute(createCall(name: "ChatGPT Plus", nextChargeDate: "2026-10-28"))
+
+        #expect(blocked.result.output == .failure(.membershipRequired))
+        #expect(blocked.changes.isEmpty)
+        #expect(try subscriptionCount(in: container) == 3)
+
+        let first = try #require(created.first)
+        #expect(executor.execute(updateCall(first, patch: VoiceSubscriptionPatch(status: .cancelled))).result.output.isSuccess)
+        let retried = executor.execute(createCall(name: "ChatGPT Plus", nextChargeDate: "2026-10-28"))
+        #expect(retried.result.output.isSuccess)
+        #expect(try subscriptionCount(in: container) == 4)
+    }
+
+    @Test("免费版到了上限，已有的订阅照常能改、能删")
+    func freeUserCanStillEditSubscriptionsOverLimit() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let member = makeExecutor(container)
+        var created: [UUID] = []
+        for name in ["Netflix", "Spotify", "iCloud", "ChatGPT Plus"] {
+            let saved = try #require(SavedOutput(member.execute(createCall(name: name, nextChargeDate: "2026-10-28")).result.output))
+            created.append(saved.subscriptionID)
+        }
+        let executor = makeExecutor(container, isMember: false)
+        let first = try #require(created.first)
+        let last = try #require(created.last)
+
+        #expect(executor.execute(updateCall(first, patch: VoiceSubscriptionPatch(amount: "78"))).result.output.isSuccess)
+        let deleted = executor.execute(.deleteSubscription(id: "c", input: VoiceDeleteSubscriptionInput(
+            subscriptionId: last.uuidString, keepsRecurringRule: false
+        )))
+        #expect(deleted.result.output == .succeeded)
+        #expect(try subscriptionCount(in: container) == 3)
+    }
+
+    @Test("会员不受订阅个数的上限")
+    func memberIsNotLimited() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let executor = makeExecutor(container, isMember: true)
+
+        for name in ["Netflix", "Spotify", "iCloud", "ChatGPT Plus"] {
+            #expect(executor.execute(createCall(name: name, nextChargeDate: "2026-10-28")).result.output.isSuccess)
+        }
+        #expect(try subscriptionCount(in: container) == 4)
+    }
+
+    @Test("免费版已有 3 条周期记账时，仍能新建打开自动记账的订阅；带出来的规则不算周期记账的上限")
+    func subscriptionBookkeepingIgnoresRecurringLimit() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container, isMember: false)
+        for _ in 0..<3 {
+            #expect(executor.execute(recurringCall(accountID: cash)).result.output.isSuccess)
+        }
+        #expect(executor.execute(recurringCall(accountID: cash)).result.output == .failure(.membershipRequired))
+
+        let execution = executor.execute(createCall(
+            nextChargeDate: "2026-10-28",
+            bookkeeping: VoiceSubscriptionBookkeeping(accountId: cash.uuidString, categoryId: nil)
+        ))
+
+        let saved = try #require(SavedOutput(execution.result.output))
+        #expect(saved.ruleID != nil)
+        #expect(try ruleCount(in: container) == 4)
+        // 订阅带出来的那条不算：自己建的仍是 3 条，还是不能再建
+        #expect(executor.execute(recurringCall(accountID: cash)).result.output == .failure(.membershipRequired))
+        #expect(try ruleCount(in: container) == 4)
+    }
+
     // MARK: - 修改
 
     @Test("取消：可用日期默认取下次扣费的前一天，规则今天以后不再记；撤销后都还原")
@@ -394,9 +474,21 @@ struct VoiceSubscriptionToolExecutorTests {
         }
     }
 
-    private func makeExecutor(_ container: ModelContainer) -> VoiceToolExecutor {
+    /// 创建执行器；默认按会员处理，免费版上限的用例传 `isMember: false`。
+    private func makeExecutor(_ container: ModelContainer, isMember: Bool = true) -> VoiceToolExecutor {
         let date = savedAt
-        return VoiceToolExecutor(container: container, locale: locale, calendar: calendar, currencyCode: "CNY", now: { date })
+        return VoiceToolExecutor(
+            container: container, locale: locale, calendar: calendar, currencyCode: "CNY", now: { date },
+            isMember: { isMember }
+        )
+    }
+
+    /// 新建一条用户自己建的每月周期记账（房租），下一期在以后，不当场记入。
+    private func recurringCall(accountID: UUID) -> VoiceToolCall {
+        .createRecurringRule(id: "r", input: VoiceCreateRecurringRuleInput(
+            type: .expense, amount: "800", accountId: accountID.uuidString, categoryId: ExpenseCategory.housing.rawValue,
+            note: "房租", frequency: .monthly, nextDueDate: "2026-11-01", endDate: nil, inferredFields: []
+        ))
     }
 
     private func createCall(

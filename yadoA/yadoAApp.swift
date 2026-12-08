@@ -22,6 +22,10 @@ struct yadoAApp: App {
     @State private var aiPoints: AIPointsStore
     /// 点数充值：在售商品、购买与交易入账，只在登录后出现；入账后刷新 `aiPoints` 的余额。
     @State private var aiPointsShop: AIPointsShop
+    /// 会员：谁是会员、会员页的档位与价格、购买和恢复购买；会员交易经 `aiPointsShop` 上传入账。
+    @State private var membership: MembershipStore
+    /// App 前后台状态；回到前台时刷新会员状态（可能在别处续费、取消或退款了）。
+    @Environment(\.scenePhase) private var scenePhase
     /// 意见反馈的未读回复数，“我的”入口和 Tab 角标共用；凭证与账号取自 `authStore`。
     @State private var feedback: FeedbackStore
     /// 芽豆系列的产品目录，“我的”入口和「更多芽豆产品」页共用；公开数据，与登录状态无关。
@@ -42,6 +46,7 @@ struct yadoAApp: App {
         let (aiPoints, aiPointsShop) = Self.makeAIPoints(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
         _aiPoints = State(initialValue: aiPoints)
         _aiPointsShop = State(initialValue: aiPointsShop)
+        _membership = State(initialValue: Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed))
         _feedback = State(initialValue: FeedbackStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
         _seriesCatalog = State(initialValue: SeriesCatalogStore(isNetworkAllowed: isNetworkAllowed))
         _dataLinks = State(initialValue: DataLinkStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
@@ -139,6 +144,32 @@ struct yadoAApp: App {
         return (aiPoints, AIPointsShop(authStore: authStore, aiPoints: aiPoints, isNetworkAllowed: isNetworkAllowed))
     }
 
+    /// 创建会员状态。
+    ///
+    /// UI 自动化（`--ui-testing-in-memory`）和宣传图模式下默认当作会员，原有用例照常进分类统计、资产分析；
+    /// 要测锁住的样子时再加 `--ui-testing-membership-locked`。
+    ///
+    /// - Parameters:
+    ///   - authStore: 全局登录状态。
+    ///   - shop: 点数充值，负责交易上传。
+    ///   - isNetworkAllowed: 查询当前是否允许联网的动作。
+    /// - Returns: 会员状态。
+    private static func makeMembership(
+        authStore: AuthStore,
+        shop: AIPointsShop,
+        isNetworkAllowed: @escaping () -> Bool
+    ) -> MembershipStore {
+        let store = MembershipStore(authStore: authStore, shop: shop, isNetworkAllowed: isNetworkAllowed)
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--ui-testing-in-memory") || AppStoreScreenshotFixture.isEnabled,
+           !arguments.contains("--ui-testing-membership-locked") {
+            store.unlocksForTesting()
+        }
+        #endif
+        return store
+    }
+
     /// 创建隐私政策同意状态。
     ///
     /// Debug 构建的 UI 自动化（`--ui-testing-in-memory`）下默认不需要同意，现有用例不会出现同意卡；
@@ -220,6 +251,7 @@ struct yadoAApp: App {
             .environment(authStore)
             .environment(aiPoints)
             .environment(aiPointsShop)
+            .environment(membership)
             .environment(feedback)
             .environment(seriesCatalog)
             .environment(dataLinks)
@@ -228,6 +260,14 @@ struct yadoAApp: App {
             // 付了款还没入账的交易：启动时开始监听交易更新，并在启动和每次换账号登录后补传
             .task { aiPointsShop.startObservingTransactions() }
             .task(id: authStore.userID) { await aiPointsShop.processUnfinishedTransactions() }
+            // 会员状态：启动、换账号、同意隐私政策后、回到前台时各刷新一次
+            .task(id: MembershipRefreshTrigger(userID: authStore.userID, allowsNetwork: privacyAgreement.allowsNetwork)) {
+                await membership.refresh()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await membership.refresh() }
+            }
             // 允许联网后问一次是不是 TestFlight 包，决定显示不显示每句话的耗时（`VoiceTimingFeature.isSummaryVisible`）
             .task(id: privacyAgreement.allowsNetwork) {
                 guard privacyAgreement.allowsNetwork else { return }

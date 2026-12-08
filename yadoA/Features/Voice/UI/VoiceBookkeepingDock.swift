@@ -73,6 +73,7 @@ struct VoiceBookkeepingDock: View {
                     onCreateAccount: { voice.accountCreationTurn = $0 },
                     onOpenRecurringRules: { voice.isRecurringRulesPresented = true },
                     onOpenSubscriptions: { voice.isSubscriptionsPresented = true },
+                    onOpenMembership: { voice.isMembershipPresented = true },
                     onTouchingChange: { voice.isTouchingCard = $0 },
                     isShowingDetail: voice.presentedTransaction != nil || voice.presentedAccount != nil
                         || voice.isRecurringRulesPresented || voice.isSubscriptionsPresented
@@ -267,6 +268,8 @@ private struct VoiceBookkeepingHost: ViewModifier {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     /// 当前账号的 AI 点数；每句话结算后用服务端带回的余额就地更新，每句开始时从这里取模型档位。预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 当前账号的会员状态；AI 新建订阅、周期记账时据此判断免费版上限。预览中没有注入时为 nil，按会员处理、不拦。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     /// 根导航持有的语音状态。
     @Bindable var voice: VoiceBookkeepingState
@@ -298,6 +301,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     container: modelContext.container,
                     api: api,
                     modelTier: { [aiPoints] scope in aiPoints?.requestTier(for: scope) },
+                    isMember: { [membership] in membership?.isMember ?? true },
                     locale: locale,
                     calendar: calendar,
                     history: history
@@ -447,6 +451,8 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     AIModelTierView(scope: .quickVoice)
                 }
             }
+            // 卡片上新建被免费版上限拦下时打开；聊天页盖在上面时由聊天页自己弹
+            .membershipSheet(isPresented: $voice.isMembershipPresented)
             // 聊天页盖在上面时，这些提示由聊天页自己弹，这里弹不出来
             .voiceInputAlerts(voice.input, isEnabled: !voice.isChatPresented) {
                 signInPresentation.present(reason: .voiceBookkeeping)

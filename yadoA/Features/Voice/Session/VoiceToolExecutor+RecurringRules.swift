@@ -66,6 +66,8 @@ extension VoiceToolExecutor {
               nextDueDay >= today,
               let endDay = Self.endDay(from: input.endDate)
         else { return (.failure(.invalidInput), []) }
+        // 免费版已有 3 条自己建的周期记账时不新建，模型据此告诉用户开通会员
+        guard canAddRecurringRule() else { return (.failure(.membershipRequired), []) }
 
         let id = UUID()
         let repository = recurringRepository

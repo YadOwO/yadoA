@@ -140,6 +140,9 @@ struct AIChatView: View {
     /// 是否打开 AI 对话的模型选择页。
     @State private var isModelTierPresented = false
 
+    /// 是否打开会员页：新建订阅或周期记账被免费版上限拦下时，从那一轮下面的入口打开。
+    @State private var isMembershipPresented = false
+
     /// 因为没有账户没能记上、正在为它新建账户的一轮；建好后接着处理这句话。
     @State private var accountCreationTurn: VoiceSession.Turn?
 
@@ -228,6 +231,8 @@ struct AIChatView: View {
                     }
             }
         }
+        // 聊天页是全屏盖住的，根导航的会员页弹层盖不上来，由这里弹
+        .membershipSheet(isPresented: $isMembershipPresented)
         .voiceInputAlerts(input) { signIn() }
         // 聊天页是全屏盖住的，根导航的说明弹层盖不上来，由这里弹
         .aiProcessingConsentSheet(voice, isEnabled: true)
@@ -484,7 +489,7 @@ struct AIChatView: View {
         }
     }
 
-    /// 当前对话段才有的操作：耗时、追问候选项、手动记账和重新发送；撤销在纸条上。
+    /// 当前对话段才有的操作：耗时、追问候选项、手动记账、重新发送和开通会员；撤销在纸条上。
     @ViewBuilder
     private func liveControls(turn: VoiceSession.Turn, session: VoiceSession) -> some View {
         // DEBUG 包与 TestFlight 包显示这句话的耗时；dev 环境点开看每一步，线上环境只有总耗时
@@ -504,6 +509,7 @@ struct AIChatView: View {
             onSwitchModelTier: { isModelTierPresented = true },
             onCreateAccount: { accountCreationTurn = turn },
             onRetry: { voice.resend(turn) },
+            onOpenMembership: { isMembershipPresented = true },
             showsUndo: false,
             modelScope: .chat
         )

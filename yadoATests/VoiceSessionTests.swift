@@ -527,6 +527,42 @@ struct VoiceSessionTests {
         #expect(fixture.session.quietlyCompletedCardTurn == nil)
     }
 
+    @Test("免费版新建周期记账被上限拦下：结果回传 membership_required，本轮标出要开通会员，卡片按 2 分钟收起")
+    func membershipRequiredMarksTurn() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [
+            .success(.toolCalls(
+                [fixture.recurringCall("r1"), fixture.recurringCall("r2"), fixture.recurringCall("r3")],
+                canFinishLocally: true
+            )),
+        ]
+        await fixture.session.send("房租、物业、停车费每月都记上")
+        #expect(fixture.session.latestTurn?.requiresMembership == false)
+
+        // 会话进行中变成免费版：执行器每次新建时现读会员状态
+        fixture.membership.isMember = false
+        let reply = "免费版最多 3 条周期记账，开通芽豆资产会员后不限。"
+        fixture.api.responses = [
+            .success(.toolCalls([fixture.recurringCall("r4")], canFinishLocally: true)),
+            .success(.reply(text: reply)),
+        ]
+        await fixture.session.send("网费每月 100 也记上")
+
+        let request = try #require(fixture.api.requests.last)
+        guard case let .toolResult(result)? = request.events.last else {
+            Issue.record("第二次请求应以执行结果结尾")
+            return
+        }
+        #expect(result.output == .failure(.membershipRequired))
+        let turn = try #require(fixture.session.latestTurn)
+        #expect(turn.outcome == .reply(reply))
+        #expect(turn.requiresMembership)
+        #expect(turn.changes.isEmpty)
+        #expect(fixture.session.quietlyCompletedCardTurn == nil)
+        #expect(fixture.session.isCardAwaitingUser)
+        #expect(try ModelContext(fixture.container).fetchCount(FetchDescriptor<RecurringRule>()) == 3)
+    }
+
     @Test("已写入后请求失败时不算顺利完成")
     func failureAfterWriteKeepsCard() async throws {
         let fixture = try Fixture()
@@ -930,6 +966,7 @@ struct VoiceSessionTests {
         let api: FakeVoiceSessionAPI
         let clock: TestClock
         let tierChoice: TestTierChoice
+        let membership: TestMembership
         let timingStore = VoiceTimingStore(fileURL: nil)
         let session: VoiceSession
 
@@ -957,13 +994,16 @@ struct VoiceSessionTests {
             let api = FakeVoiceSessionAPI()
             let clock = TestClock()
             let tierChoice = TestTierChoice()
+            let membership = TestMembership()
             self.api = api
             self.clock = clock
             self.tierChoice = tierChoice
+            self.membership = membership
             session = VoiceSession(
                 container: container,
                 api: api,
                 modelTier: { scope in tierChoice.tiers[scope] },
+                isMember: { membership.isMember },
                 locale: Locale(identifier: "zh-Hans"),
                 calendar: calendar,
                 timingStore: timingStore,
@@ -981,6 +1021,14 @@ struct VoiceSessionTests {
             .createTransaction(id: id, input: VoiceCreateTransactionInput(
                 type: .expense, amount: amount, accountId: accountID.uuidString, categoryId: "dining",
                 date: date, note: note, inferredFields: inferredFields
+            ))
+        }
+
+        /// 新建一条下一期在以后的每月周期记账的调用。
+        func recurringCall(_ id: String) -> VoiceToolCall {
+            .createRecurringRule(id: id, input: VoiceCreateRecurringRuleInput(
+                type: .expense, amount: "100", accountId: accountID.uuidString, categoryId: "dining", note: nil,
+                frequency: .monthly, nextDueDate: "2026-11-01", endDate: nil, inferredFields: []
             ))
         }
 
@@ -1026,6 +1074,13 @@ private final class TestClock {
 private final class TestTierChoice {
     /// 各入口当前的档位；没有的入口不带档位。
     var tiers: [AIModelScope: AIModelTier] = [:]
+}
+
+/// 当前账号是否是会员，用例中途可以改。
+@MainActor
+private final class TestMembership {
+    /// 是否是会员；默认是，不受免费版上限影响。
+    var isMember = true
 }
 
 /// 按顺序返回预设响应、记录每次请求的假接口；预设用完后视为服务不可用。

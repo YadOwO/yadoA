@@ -74,6 +74,8 @@ extension VoiceToolExecutor {
                 categoryKey: setting.categoryId ?? category.defaultExpenseCategoryKey(in: catalog)
             )
         }
+        // 免费版已有 3 个订阅时不新建，模型据此告诉用户开通会员；自动记账带出来的规则不算周期记账的上限
+        guard canAddSubscription() else { return (.failure(.membershipRequired), []) }
 
         let id = UUID()
         let ruleID: UUID?

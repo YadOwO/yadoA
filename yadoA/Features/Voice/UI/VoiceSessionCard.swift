@@ -45,6 +45,9 @@ struct VoiceSessionCard: View {
     /// 打开订阅列表，查看语音改过的订阅。
     var onOpenSubscriptions: () -> Void = {}
 
+    /// 打开会员页：新建订阅或周期记账被免费版上限拦下时，这一轮下面给出入口。
+    var onOpenMembership: () -> Void = {}
+
     /// 用户开始或停止碰卡片时回调：手指按着（点、拖动、长按选字）或内容还在惯性滚动算在碰；碰着时卡片不因闲置收起。
     var onTouchingChange: (Bool) -> Void = { _ in }
 
@@ -220,6 +223,7 @@ struct VoiceSessionCard: View {
                         onCreateAccount: onCreateAccount,
                         onOpenRecurringRules: onOpenRecurringRules,
                         onOpenSubscriptions: onOpenSubscriptions,
+                        onOpenMembership: onOpenMembership,
                         isShowingDetail: isShowingDetail
                     )
                     .id(turn.id)
@@ -281,6 +285,9 @@ private struct VoiceSessionTurnView: View {
 
     /// 打开订阅列表。
     let onOpenSubscriptions: () -> Void
+
+    /// 打开会员页。
+    let onOpenMembership: () -> Void
 
     /// 卡片上是否正盖着流水、账户详情或周期记账列表；关掉时重新检查结果行的目标还在不在。
     let isShowingDetail: Bool
@@ -363,7 +370,8 @@ private struct VoiceSessionTurnView: View {
                 onManualEntry: onManualEntry,
                 onSignIn: onSignIn,
                 onSwitchModelTier: onSwitchModelTier,
-                onCreateAccount: { onCreateAccount(turn) }
+                onCreateAccount: { onCreateAccount(turn) },
+                onOpenMembership: onOpenMembership
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -456,13 +464,15 @@ private struct VoiceSessionTurnView: View {
     }
 }
 
-/// 一轮可用的操作：撤销、手动记账、登录、换模型、新建账户和重新发送；卡片和聊天页共用。
+/// 一轮可用的操作：撤销、手动记账、登录、换模型、新建账户、重新发送和开通会员；卡片和聊天页共用。
 struct VoiceTurnActions: View {
     @Environment(\.locale) private var locale
     /// 当前账号的 AI 点数，用来判断点数不足时能否换用扣点更少的档位；预览和测试中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
     /// 点数充值，用来判断当前账号有没有新人包可买；预览和测试中没有注入时为 nil。
     @Environment(AIPointsShop.self) private var shop: AIPointsShop?
+    /// 当前账号的会员状态：新建被免费版上限拦下后，已经开通了会员就不再给入口；预览和测试中没有注入时为 nil，不给入口。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     /// 当前会话。
     let session: VoiceSession
@@ -484,6 +494,9 @@ struct VoiceTurnActions: View {
 
     /// 重新发送没能完成的这一轮；只有聊天页提供，打字和图片不重发就没了。
     var onRetry: (() -> Void)?
+
+    /// 打开会员页：这一轮新建订阅或周期记账被免费版上限拦下时给出入口；为 nil 时不给。
+    var onOpenMembership: (() -> Void)?
 
     /// 是否在这里放撤销按钮；聊天页的撤销在结果纸条上，这里不再重复。
     ///
@@ -507,7 +520,10 @@ struct VoiceTurnActions: View {
             && aiPoints?.canAffordCheaperTier(for: modelScope) == true
         let offersRetry = isLatest && !session.isProcessing && turn.failure != nil && !requiresSignIn && onRetry != nil
         let offersAccountCreation = isLatest && turn.requiresAccount
-        let showsButtons = isUndoable || offersManualEntry || requiresSignIn || offersAccountCreation
+        // 新建被免费版上限拦下：模型的回复已经说明了，回复出来后这里只放一个开通入口；开通以后不再显示
+        let offersMembership = turn.requiresMembership && turn.outcome != .processing && !turn.isUndone
+            && membership?.isMember == false && onOpenMembership != nil
+        let showsButtons = isUndoable || offersManualEntry || requiresSignIn || offersAccountCreation || offersMembership
         // 点数不足的最近一轮：要拿到商品列表才知道账号有没有新人包，有就在按钮上面多写一句引导（不弹窗、不加按钮）
         let isInsufficientPointsLatest = isLatest && turn.failure == .insufficientPoints
         let offersStarterHint = isInsufficientPointsLatest && shop?.starterOffer != nil
@@ -525,6 +541,12 @@ struct VoiceTurnActions: View {
                 if showsButtons {
                     HStack(spacing: 12) {
                         Spacer(minLength: 0)
+                        if offersMembership, let onOpenMembership {
+                            Button(text("voice.turn.openMembership"), action: onOpenMembership)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .accessibilityIdentifier("voice-open-membership")
+                        }
                         if offersAccountCreation {
                             Button(text("voice.turn.createAccount"), action: onCreateAccount)
                                 .buttonStyle(.borderedProminent)
