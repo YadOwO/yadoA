@@ -135,7 +135,7 @@ final class DataLinkStore {
         return links.first { $0.source == DataLinkCode.source }?.granted == true
     }
 
-    /// 当前账号的估值设置；没存过时是默认值。写入时折扣夹进范围并对齐到步长，没登录时忽略。
+    /// 当前账号的估值设置；没存过时是默认值。写入时成新夹进范围并对齐到步长，没登录时忽略。
     var settings: ItemValuationSettings {
         get {
             _ = cacheRevision
@@ -150,7 +150,7 @@ final class DataLinkStore {
             let normalized = ItemValuationSettings(
                 showsOnAccounts: newValue.showsOnAccounts,
                 countsInNetWorth: newValue.countsInNetWorth,
-                discountPercent: newValue.discountPercent
+                conditionPercent: newValue.conditionPercent
             )
             guard let data = try? JSONEncoder().encode(normalized) else { return }
             defaults.set(data, forKey: Self.settingsKey(userID: userID))
@@ -176,7 +176,7 @@ final class DataLinkStore {
     /// 账户页那一行和汇总用的估值金额：已授权、有汇总、至少有一件填了购入价才有值，否则为 nil。
     var accountValuation: Decimal? {
         guard isItemValueGranted, let summary = cachedSummary, summary.pricedItemCount > 0 else { return nil }
-        return ItemValuation.amount(summary: summary, discountPercent: settings.discountPercent)
+        return ItemValuation.amount(summary: summary, conditionPercent: settings.conditionPercent)
     }
 
     /// 账户页是否显示「物品估值」那一行：有估值，并且打开了「显示在账户页」。

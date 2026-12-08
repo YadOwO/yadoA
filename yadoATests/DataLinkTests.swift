@@ -284,73 +284,81 @@ struct DataLinkTests {
     @Test("估值：(1234.56 + 100.01) × 75% = 1000.9275，四舍五入到分是 1000.93")
     func valuationRoundsToCents() {
         let summary = Self.summary(inService: Self.decimal("1234.56"), retired: Self.decimal("100.01"))
-        #expect(ItemValuation.amount(summary: summary, discountPercent: 75) == Self.decimal("1000.93"))
+        #expect(ItemValuation.amount(summary: summary, conditionPercent: 75) == Self.decimal("1000.93"))
     }
 
     @Test("估值舍入到分的边界：半分进位，不到半分舍去，在用和退役一起算")
     func valuationRoundingBoundaries() {
         // 0.05 × 10% = 0.005，正好半分，进到 0.01
         let half = Self.summary(inService: Self.decimal("0.05"), retired: 0)
-        #expect(ItemValuation.amount(summary: half, discountPercent: 10) == Self.decimal("0.01"))
+        #expect(ItemValuation.amount(summary: half, conditionPercent: 10) == Self.decimal("0.01"))
 
         // 0.04 × 10% = 0.004，不到半分，舍成 0
         let below = Self.summary(inService: Self.decimal("0.04"), retired: 0)
-        #expect(ItemValuation.amount(summary: below, discountPercent: 10) == 0)
+        #expect(ItemValuation.amount(summary: below, conditionPercent: 10) == 0)
 
         // 12.35 × 70% = 8.645，进到 8.65
         let seventy = Self.summary(inService: Self.decimal("12.35"), retired: 0)
-        #expect(ItemValuation.amount(summary: seventy, discountPercent: 70) == Self.decimal("8.65"))
+        #expect(ItemValuation.amount(summary: seventy, conditionPercent: 70) == Self.decimal("8.65"))
 
-        // 在用 1000 + 退役 200，七折 840；100% 是原价；全 0 是 0
+        // 在用 1000 + 退役 200，7 成新 840；全新是原价；全 0 是 0
         let both = Self.summary(inService: 1000, retired: 200)
-        #expect(ItemValuation.amount(summary: both, discountPercent: 70) == 840)
-        #expect(ItemValuation.amount(summary: both, discountPercent: 100) == 1200)
-        #expect(ItemValuation.amount(summary: Self.summary(inService: 0, retired: 0, priced: 0, unpriced: 0), discountPercent: 70) == 0)
+        #expect(ItemValuation.amount(summary: both, conditionPercent: 70) == 840)
+        #expect(ItemValuation.amount(summary: both, conditionPercent: 100) == 1200)
+        #expect(ItemValuation.amount(summary: Self.summary(inService: 0, retired: 0, priced: 0, unpriced: 0), conditionPercent: 70) == 0)
     }
 
-    @Test("折扣取值：夹进 10%～100%，并对齐到 5 的倍数")
-    func clampsDiscount() {
-        #expect(ItemValuationSettings.clampedDiscount(7) == 10)
-        #expect(ItemValuationSettings.clampedDiscount(103) == 100)
-        #expect(ItemValuationSettings.clampedDiscount(72) == 70)
-        #expect(ItemValuationSettings.clampedDiscount(73) == 75)
-        #expect(ItemValuationSettings.clampedDiscount(10) == 10)
-        #expect(ItemValuationSettings.clampedDiscount(100) == 100)
-        #expect(ItemValuationSettings.clampedDiscount(0) == 10)
-        #expect(ItemValuationSettings.clampedDiscount(-5) == 10)
-        #expect(ItemValuationSettings.discountRange == 10...100)
-        #expect(ItemValuationSettings.discountStep == 5)
+    @Test("成新取值：夹进 10%～100%，并对齐到 5 的倍数")
+    func clampsCondition() {
+        #expect(ItemValuationSettings.clampedCondition(7) == 10)
+        #expect(ItemValuationSettings.clampedCondition(103) == 100)
+        #expect(ItemValuationSettings.clampedCondition(72) == 70)
+        #expect(ItemValuationSettings.clampedCondition(73) == 75)
+        #expect(ItemValuationSettings.clampedCondition(10) == 10)
+        #expect(ItemValuationSettings.clampedCondition(100) == 100)
+        #expect(ItemValuationSettings.clampedCondition(0) == 10)
+        #expect(ItemValuationSettings.clampedCondition(-5) == 10)
+        #expect(ItemValuationSettings.conditionRange == 10...100)
+        #expect(ItemValuationSettings.conditionStep == 5)
     }
 
-    @Test("估值设置：默认全开七折，缺字段取默认值，读出来的折扣也会夹进范围，编码再解码不变")
+    @Test("估值设置：默认全开、7 成新，缺字段取默认值，读出来的成新也会夹进范围，编码再解码不变，存储键沿用 discountPercent")
     func settingsDefaultsAndCoding() throws {
         let defaults = ItemValuationSettings()
         #expect(defaults.showsOnAccounts)
         #expect(defaults.countsInNetWorth)
-        #expect(defaults.discountPercent == 70)
+        #expect(defaults.conditionPercent == 70)
 
         let empty = try JSONDecoder().decode(ItemValuationSettings.self, from: Data("{}".utf8))
         #expect(empty == defaults)
 
         let wild = #"{"showsOnAccounts":false,"countsInNetWorth":false,"discountPercent":999}"#
         let clamped = try JSONDecoder().decode(ItemValuationSettings.self, from: Data(wild.utf8))
-        #expect(clamped == ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: false, discountPercent: 100))
+        #expect(clamped == ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: false, conditionPercent: 100))
 
-        let custom = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, discountPercent: 85)
-        let roundTripped = try JSONDecoder().decode(ItemValuationSettings.self, from: JSONEncoder().encode(custom))
+        let custom = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, conditionPercent: 85)
+        let encoded = try JSONEncoder().encode(custom)
+        let roundTripped = try JSONDecoder().decode(ItemValuationSettings.self, from: encoded)
         #expect(roundTripped == custom)
+
+        // 「折扣」改名「成新」前存的设置照常读出：存储键仍是 discountPercent
+        let stored = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(stored["discountPercent"] as? Int == 85)
+        #expect(stored["conditionPercent"] == nil)
+        let legacy = #"{"showsOnAccounts":true,"countsInNetWorth":true,"discountPercent":55}"#
+        #expect(try JSONDecoder().decode(ItemValuationSettings.self, from: Data(legacy.utf8)).conditionPercent == 55)
     }
 
-    @Test("折扣文案：中文写「7 折」「7.5 折」「原价」，英文写百分比")
-    func discountText() {
+    @Test("成新文案：中文写「7 成新」「7.5 成新」「全新」，英文写百分比")
+    func conditionText() {
         let chinese = Locale(identifier: "zh-Hans")
-        #expect(ItemValuation.discountText(percent: 70, locale: chinese) == "7 折")
-        #expect(ItemValuation.discountText(percent: 75, locale: chinese) == "7.5 折")
-        #expect(ItemValuation.discountText(percent: 100, locale: chinese) == "原价")
+        #expect(ItemValuation.conditionText(percent: 70, locale: chinese) == "7 成新")
+        #expect(ItemValuation.conditionText(percent: 75, locale: chinese) == "7.5 成新")
+        #expect(ItemValuation.conditionText(percent: 100, locale: chinese) == "全新")
 
         let english = Locale(identifier: "en")
-        #expect(ItemValuation.discountText(percent: 70, locale: english) == "70%")
-        #expect(ItemValuation.discountText(percent: 100, locale: english) == "100%")
+        #expect(ItemValuation.conditionText(percent: 70, locale: english) == "70%")
+        #expect(ItemValuation.conditionText(percent: 100, locale: english) == "100%")
     }
 
     // MARK: - 联动状态与账户页的一行
@@ -374,7 +382,8 @@ struct DataLinkTests {
         let row = ItemValuationPresentation.row(summary: summary, settings: ItemValuationSettings(), locale: chinese, currencyCode: "CNY")
         #expect(row.id == ItemValuationPresentation.rowID)
         #expect(row.name == "物品估值")
-        #expect(row.detail.contains("7 折"))
+        #expect(row.detail.contains("按 7 成新"))
+        #expect(row.detail.hasPrefix("购入价 "))
         #expect(row.detail.contains("· 5 件"))
         #expect(row.detail.contains("另有 1 件没填价格"))
         #expect(row.formattedAmount.contains("840"))
@@ -752,7 +761,7 @@ struct DataLinkTests {
         let store = env.makeStore()
         await store.refreshLinks()
         await store.refreshItemValueIfStale()
-        store.settings = ItemValuationSettings(discountPercent: 85)
+        store.settings = ItemValuationSettings(conditionPercent: 85)
 
         env.api.revokeResult = .failure(.network)
         let failed = await store.revoke()
@@ -768,7 +777,7 @@ struct DataLinkTests {
         #expect(store.linkState == .notGranted)
         #expect(store.cachedSummary == nil)
         #expect(env.defaults.data(forKey: DataLinkStore.summaryKey(userID: "user-1")) == nil)
-        #expect(store.settings.discountPercent == 85)
+        #expect(store.settings.conditionPercent == 85)
         #expect(store.accountValuation == nil)
     }
 
@@ -786,14 +795,14 @@ struct DataLinkTests {
         env.api.summaryResult = .success(summary1)
         await store.refreshLinks()
         await store.refreshItemValueIfStale()
-        store.settings = ItemValuationSettings(discountPercent: 85)
+        store.settings = ItemValuationSettings(conditionPercent: 85)
         #expect(store.cachedSummary == summary1)
 
         // 换成 user-2：列表还没刷新就按不可用，刷新失败也不会沿用 user-1 的内存状态
         env.userID = "user-2"
         #expect(!store.isItemValueLinkAvailable)
         #expect(store.cachedSummary == nil)
-        #expect(store.settings.discountPercent == 70)
+        #expect(store.settings.conditionPercent == 70)
         env.api.linksResult = .failure(.network)
         await store.refreshLinks()
         #expect(store.links == nil)
@@ -809,7 +818,7 @@ struct DataLinkTests {
         env.userID = "user-1"
         await store.refreshLinks()
         #expect(store.cachedSummary == summary1)
-        #expect(store.settings.discountPercent == 85)
+        #expect(store.settings.conditionPercent == 85)
     }
 
     @Test("退出登录只清汇总缓存，注销账号连设置一起清")
@@ -820,7 +829,7 @@ struct DataLinkTests {
         let store = env.makeStore()
         await store.refreshLinks()
         await store.refreshItemValueIfStale()
-        let custom = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, discountPercent: 85)
+        let custom = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, conditionPercent: 85)
         store.settings = custom
         #expect(store.cachedSummary != nil)
 
@@ -854,7 +863,7 @@ struct DataLinkTests {
         let store = env.makeStore()
         await store.refreshLinks()
         await store.refreshItemValueIfStale()
-        let custom = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, discountPercent: 85)
+        let custom = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, conditionPercent: 85)
         store.settings = custom
         env.defaults.set(Data("other".utf8), forKey: DataLinkStore.summaryKey(userID: "user-2"))
         #expect(env.defaults.data(forKey: DataLinkStore.summaryKey(userID: "user-1")) != nil)
@@ -869,7 +878,7 @@ struct DataLinkTests {
         #expect(store.settings == custom)
     }
 
-    @Test("存储的键带账号 ID；设置写入时折扣夹进范围并对齐，没登录时写入被忽略")
+    @Test("存储的键带账号 ID；设置写入时成新夹进范围并对齐，没登录时写入被忽略")
     func settingsStorage() {
         #expect(DataLinkStore.summaryKey(userID: "u1") == "dataLink.yadoi.itemValue.summary.u1")
         #expect(DataLinkStore.settingsKey(userID: "u1") == "dataLink.yadoi.itemValue.settings.u1")
@@ -879,19 +888,19 @@ struct DataLinkTests {
         #expect(store.settings == ItemValuationSettings())
 
         var settings = store.settings
-        settings.discountPercent = 7
+        settings.conditionPercent = 7
         store.settings = settings
-        #expect(store.settings.discountPercent == 10)
-        settings.discountPercent = 72
+        #expect(store.settings.conditionPercent == 10)
+        settings.conditionPercent = 72
         store.settings = settings
-        #expect(store.settings.discountPercent == 70)
+        #expect(store.settings.conditionPercent == 70)
         #expect(env.defaults.data(forKey: DataLinkStore.settingsKey(userID: "user-1")) != nil)
 
         env.userID = nil
-        settings.discountPercent = 90
+        settings.conditionPercent = 90
         store.settings = settings
         env.userID = "user-1"
-        #expect(store.settings.discountPercent == 70)
+        #expect(store.settings.conditionPercent == 70)
     }
 
     // MARK: - Store：账户页和净资产怎么用估值
@@ -916,7 +925,7 @@ struct DataLinkTests {
         #expect(store.linkState == .linkedNoItems)
     }
 
-    @Test("关掉「显示在账户页」时也不计入净资产，原来的「计入净资产」选择保留；折扣改了估值跟着变")
+    @Test("关掉「显示在账户页」时也不计入净资产，原来的「计入净资产」选择保留；成新改了估值跟着变")
     func hidingRowAlsoExcludesFromNetWorth() async {
         let env = DataLinkEnvironment()
         env.api.linksResult = .success(Self.grantedLinks)
@@ -925,36 +934,36 @@ struct DataLinkTests {
         await store.refreshLinks()
         await store.refreshItemValueIfStale()
 
-        // 默认都开、七折：(1000 + 200) × 70% = 840
+        // 默认都开、7 成新：(1000 + 200) × 70% = 840
         #expect(store.accountValuation == 840)
         #expect(store.showsAccountRow)
         #expect(store.netWorthValuation == 840)
 
         // 只关显示：账户页没有这一行，估值也不计入净资产；存的「计入净资产」仍是开
-        store.settings = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, discountPercent: 70)
+        store.settings = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: true, conditionPercent: 70)
         #expect(!store.showsAccountRow)
         #expect(store.netWorthValuation == nil)
         #expect(store.settings.countsInNetWorth)
         #expect(!store.settings.countsTowardNetWorth)
 
         // 重新打开显示：恢复计入
-        store.settings = ItemValuationSettings(showsOnAccounts: true, countsInNetWorth: true, discountPercent: 70)
+        store.settings = ItemValuationSettings(showsOnAccounts: true, countsInNetWorth: true, conditionPercent: 70)
         #expect(store.showsAccountRow)
         #expect(store.netWorthValuation == 840)
 
         // 只关计入：这一行还在，但不计入净资产
-        store.settings = ItemValuationSettings(showsOnAccounts: true, countsInNetWorth: false, discountPercent: 70)
+        store.settings = ItemValuationSettings(showsOnAccounts: true, countsInNetWorth: false, conditionPercent: 70)
         #expect(store.showsAccountRow)
         #expect(store.netWorthValuation == nil)
         #expect(store.accountValuation == 840)
 
         // 都关
-        store.settings = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: false, discountPercent: 70)
+        store.settings = ItemValuationSettings(showsOnAccounts: false, countsInNetWorth: false, conditionPercent: 70)
         #expect(!store.showsAccountRow)
         #expect(store.netWorthValuation == nil)
 
-        // 折扣改成原价
-        store.settings = ItemValuationSettings(showsOnAccounts: true, countsInNetWorth: true, discountPercent: 100)
+        // 成新改成全新
+        store.settings = ItemValuationSettings(showsOnAccounts: true, countsInNetWorth: true, conditionPercent: 100)
         #expect(store.accountValuation == 1200)
         #expect(store.netWorthValuation == 1200)
     }

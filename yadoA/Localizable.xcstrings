@@ -36783,25 +36783,25 @@
       }
     },
     "itemValuation.detail.format" : {
-      "comment" : "账户页物品估值的副标题：%1$@ 为购入价合计，%2$@ 为折扣（例如 7 折），%3$lld 为填了价格的件数",
+      "comment" : "账户页物品估值的副标题：%1$@ 为购入价合计，%2$@ 为成新（例如 7 成新；英文是 70%），%3$lld 为填了价格的件数",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purchase price %1$@ × %2$@ · %3$lld item(s)"
+            "value" : "Purchase price %1$@ · valued at %2$@ · %3$lld item(s)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "购入价 %1$@ × %2$@ · %3$lld 件"
+            "value" : "购入价 %1$@ · 按 %2$@ · %3$lld 件"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "購入價 %1$@ × %2$@ · %3$lld 件"
+            "value" : "購入價 %1$@ · 按 %2$@ · %3$lld 件"
           }
         }
       }
@@ -36854,8 +36854,8 @@
         }
       }
     },
-    "itemValuation.discount.format" : {
-      "comment" : "折扣的写法：中文 %@ 是折数（7 折），英文 %@ 是百分比（70%）",
+    "itemValuation.condition.format" : {
+      "comment" : "成新的写法：中文 %@ 是成数（7 成新），英文 %@ 是百分比（70%）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -36867,37 +36867,37 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 折"
+            "value" : "%@ 成新"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 折"
+            "value" : "%@ 成新"
           }
         }
       }
     },
-    "itemValuation.discount.original" : {
-      "comment" : "折扣为 100% 时的写法（中文）",
+    "itemValuation.condition.new" : {
+      "comment" : "成新为 100% 时的写法（中文）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Full price"
+            "value" : "Like new"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原价"
+            "value" : "全新"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原價"
+            "value" : "全新"
           }
         }
       }
@@ -36974,26 +36974,26 @@
         }
       }
     },
-    "itemValuation.setting.discount" : {
-      "comment" : "物品估值设置：折扣",
+    "itemValuation.setting.condition" : {
+      "comment" : "物品估值设置：按几成新算估值",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Discount"
+            "value" : "Value Kept"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "折扣"
+            "value" : "按几成新算"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "折扣"
+            "value" : "按幾成新算"
           }
         }
       }
@@ -37005,19 +37005,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Valuation = total purchase price × discount. With both “Show on Accounts” and “Count in Net Worth” on, the Accounts summary and Net Worth Analysis include it; the net worth trend does not."
+            "value" : "Valuation = total purchase price × value kept. Things you’ve used for a few years are worth less than you paid; this is how much of the price they still hold. With both “Show on Accounts” and “Count in Net Worth” on, the Accounts summary and Net Worth Analysis include it; the net worth trend does not."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "估值 = 购入价合计 × 折扣。「显示在账户页」和「计入净资产」都打开时，账户页汇总卡片和资产分析会加上它，净资产走势不含这一项。"
+            "value" : "估值 = 购入价合计 × 成新。用过几年的东西不再值原价，按几成新算更接近它现在值多少。「显示在账户页」和「计入净资产」都打开时，账户页汇总卡片和资产分析会加上它，净资产走势不含这一项。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "估值 = 購入價合計 × 折扣。「顯示在帳戶頁」和「計入淨資產」都開啟時，帳戶頁彙總卡片和資產分析會加上它，淨資產走勢不含這一項。"
+            "value" : "估值 = 購入價合計 × 成新。用過幾年的東西不再值原價，按幾成新算更接近它現在值多少。「顯示在帳戶頁」和「計入淨資產」都開啟時，帳戶頁彙總卡片和資產分析會加上它，淨資產走勢不含這一項。"
           }
         }
       }
@@ -37138,6 +37138,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新時間"
+          }
+        }
+      }
+    },
+    "itemValuation.gauge.max" : {
+      "comment" : "成新刻度右端的标注：满格（全新）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 成"
+          }
+        }
+      }
+    },
+    "itemValuation.gauge.hint" : {
+      "comment" : "成新刻度的读屏提示：上下轻扫调整",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe up or down to adjust."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下轻扫可以调整。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下滑動可以調整。"
           }
         }
       }
