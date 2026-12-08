@@ -36615,7 +36615,7 @@
       }
     },
     "dataLink.trend.excludes_item_value" : {
-      "comment" : "估值计入净资产时，汇总卡片迷你走势和资产分析走势卡片下面的说明",
+      "comment" : "估值计入净资产时，资产分析走势卡片下面的说明",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
