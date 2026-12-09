@@ -40634,6 +40634,918 @@
         }
       }
     },
+    "membership.preview.badge" : {
+      "comment" : "会员功能演示页标题上方的小标。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Member feature"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员功能"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員功能"
+          }
+        }
+      }
+    },
+    "membership.preview.join" : {
+      "comment" : "会员功能演示页底部按钮，点了换成会员页。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Become a Member"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开通会员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開通會員"
+          }
+        }
+      }
+    },
+    "membership.preview.fine.intro_format" : {
+      "comment" : "会员功能演示页按钮下的一行：%1$@ 是新人首年价，%2$@ 是每月送的点数。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New members: %1$@ for the first year · plus %2$@ points every month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新人首年 %1$@ · 每月还送 %2$@ 点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新人首年 %1$@ · 每月還送 %2$@ 點"
+          }
+        }
+      }
+    },
+    "membership.preview.fine.points_format" : {
+      "comment" : "会员功能演示页按钮下的一行（没有新人价时）：%@ 是每月送的点数。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Members also get %@ points every month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员每月还送 %@ 点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員每月還送 %@ 點"
+          }
+        }
+      }
+    },
+    "membership.preview.sample" : {
+      "comment" : "会员功能演示框右上角的小字，说明里面是示例数据。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SAMPLE"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.accessibility" : {
+      "comment" : "读屏：会员功能演示框，里面是示例数据。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo with sample data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例演示，用的是示例数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例演示，用的是示例資料"
+          }
+        }
+      }
+    },
+    "membership.preview.limitLine" : {
+      "comment" : "会员功能演示里免费版上限那道虚线中间的字。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free version ends here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费版到这里"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費版到這裡"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBreakdown.title" : {
+      "comment" : "会员功能演示：分类统计的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category breakdown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类统计"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類統計"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBreakdown.detail" : {
+      "comment" : "会员功能演示：分类统计的一句话说明。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See how much each category takes, all in one ring."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每类花了多少、占几成，一个圆环看清楚。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每類花了多少、佔幾成，一個圓環看清楚。"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBreakdown.point1" : {
+      "comment" : "会员功能演示：分类统计的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One ring shows each category's share"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个圆环看清每类占几成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一個圓環看清每類佔幾成"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBreakdown.point2" : {
+      "comment" : "会员功能演示：分类统计的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a slice to see how much went there"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点一块，看这一类花了多少"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一塊，看這一類花了多少"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBreakdown.point3" : {
+      "comment" : "会员功能演示：分类统计的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spending or income, by week, month or year"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支出、收入，周、月、年都能切"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支出、收入，週、月、年都能切"
+          }
+        }
+      }
+    },
+    "membership.preview.assetAnalysis.title" : {
+      "comment" : "会员功能演示：资产分析的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Net worth analysis"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资产分析"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資產分析"
+          }
+        }
+      }
+    },
+    "membership.preview.assetAnalysis.detail" : {
+      "comment" : "会员功能演示：资产分析的一句话说明。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How your net worth is changing and how much you owe, on one page."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "净资产怎么变的、欠了多少，一页看明白。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淨資產怎麼變的、欠了多少，一頁看明白。"
+          }
+        }
+      }
+    },
+    "membership.preview.assetAnalysis.point1" : {
+      "comment" : "会员功能演示：资产分析的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Net worth trend over 3 months, a year or all time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "净资产走势：三个月、一年、全部"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "淨資產走勢：三個月、一年、全部"
+          }
+        }
+      }
+    },
+    "membership.preview.assetAnalysis.point2" : {
+      "comment" : "会员功能演示：资产分析的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debt ratio, explained in plain words"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资产负债率，一句大白话说清"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資產負債比，一句大白話說清"
+          }
+        }
+      }
+    },
+    "membership.preview.assetAnalysis.point3" : {
+      "comment" : "会员功能演示：资产分析的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assets and debts ranked by account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资产、负债按账户排好"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資產、負債按帳戶排好"
+          }
+        }
+      }
+    },
+    "membership.preview.subscriptions.title" : {
+      "comment" : "会员功能演示：订阅不限个数的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlimited subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅不限个数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱不限個數"
+          }
+        }
+      }
+    },
+    "membership.preview.subscriptions.detail" : {
+      "comment" : "会员功能演示：订阅不限个数的一句话说明；%@ 是免费版上限。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The free version tracks up to %@ subscriptions. Members can track as many as they like."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费版可以记 %@ 个订阅，会员想记多少记多少。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費版可以記 %@ 個訂閱，會員想記多少記多少。"
+          }
+        }
+      }
+    },
+    "membership.preview.subscriptions.point1" : {
+      "comment" : "会员功能演示：订阅的要点；%@ 是免费版上限。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free version: up to %@. Members: no limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费版最多 %@ 个，会员不限个数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費版最多 %@ 個，會員不限個數"
+          }
+        }
+      }
+    },
+    "membership.preview.subscriptions.point2" : {
+      "comment" : "会员功能演示：订阅的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ones you have keep reminding and recording as usual"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经记的照常提醒、自动记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經記的照常提醒、自動記帳"
+          }
+        }
+      }
+    },
+    "membership.preview.recurringRules.title" : {
+      "comment" : "会员功能演示：周期记账不限条数的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlimited recurring entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周期记账不限条数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "週期記帳不限筆數"
+          }
+        }
+      }
+    },
+    "membership.preview.recurringRules.detail" : {
+      "comment" : "会员功能演示：周期记账不限条数的一句话说明；%@ 是免费版上限。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The free version allows %@ recurring entries. Members can add as many as they like."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费版可以建 %@ 条，会员想建多少建多少。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費版可以建 %@ 筆，會員想建多少建多少。"
+          }
+        }
+      }
+    },
+    "membership.preview.recurringRules.point1" : {
+      "comment" : "会员功能演示：周期记账的要点；%@ 是免费版上限。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free version: up to %@. Members: no limit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费版最多 %@ 条，会员不限条数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費版最多 %@ 筆，會員不限筆數"
+          }
+        }
+      }
+    },
+    "membership.preview.recurringRules.point2" : {
+      "comment" : "会员功能演示：周期记账的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Existing ones keep recording on schedule"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经建的照常按时自动记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經建的照常按時自動記帳"
+          }
+        }
+      }
+    },
+    "membership.preview.foreignCurrency.title" : {
+      "comment" : "会员功能演示：外币记账的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foreign currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外币记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外幣記帳"
+          }
+        }
+      }
+    },
+    "membership.preview.foreignCurrency.detail" : {
+      "comment" : "会员功能演示：外币记账的一句话说明；%@ 是账本币种的名称，例如「人民币」。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record what you paid abroad or online in its own currency, converted to %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出国、海淘直接记外币，按汇率折成%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出國、海淘直接記外幣，按匯率折成%@。"
+          }
+        }
+      }
+    },
+    "membership.preview.foreignCurrency.point1" : {
+      "comment" : "会员功能演示：外币记账的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works for entries, recurring entries and subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账、周期记账、订阅都能用外币"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳、週期記帳、訂閱都能用外幣"
+          }
+        }
+      }
+    },
+    "membership.preview.foreignCurrency.point2" : {
+      "comment" : "会员功能演示：外币记账的要点。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converted at today's rate, and you can enter what your card actually charged"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按当天汇率折算，卡上实扣多少也能改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按當天匯率折算，卡上實扣多少也能改"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.subscription.video" : {
+      "comment" : "会员功能演示里的示例订阅名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video streaming"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频会员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影音會員"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.subscription.music" : {
+      "comment" : "会员功能演示里的示例订阅名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音乐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音樂"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.subscription.cloud" : {
+      "comment" : "会员功能演示里的示例订阅名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloud storage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雲端硬碟"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.subscription.ai" : {
+      "comment" : "会员功能演示里的示例订阅名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI assistant"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 助手"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 助手"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.rule.rent" : {
+      "comment" : "会员功能演示里的示例周期记账名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房租"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房租"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.rule.salary" : {
+      "comment" : "会员功能演示里的示例周期记账名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salary"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工资"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "薪水"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.rule.phone" : {
+      "comment" : "会员功能演示里的示例周期记账名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone bill"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "话费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電話費"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.rule.gym" : {
+      "comment" : "会员功能演示里的示例周期记账名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gym"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "健身"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "健身"
+          }
+        }
+      }
+    },
+    "membership.preview.sample.rule.insurance" : {
+      "comment" : "会员功能演示里的示例周期记账名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insurance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保险"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保險"
+          }
+        }
+      }
+    },
     "membership.points.unit" : {
       "comment" : "会员卡上每月点数的单位",
       "extractionState" : "manual",
@@ -40990,6 +41902,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "免費版最多 3 筆"
+          }
+        }
+      }
+    },
+    "membership.perk.foreignCurrency.title" : {
+      "comment" : "会员页权益：外币记账。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foreign currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外币记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外幣記帳"
+          }
+        }
+      }
+    },
+    "membership.perk.foreignCurrency.detail" : {
+      "comment" : "会员页权益：外币记账的说明。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record in other currencies, converted for you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出国、海淘记外币，按汇率折算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出國、海淘記外幣，按匯率折算"
           }
         }
       }

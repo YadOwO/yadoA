@@ -30,11 +30,11 @@ struct UserSubscriptionListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: UserSubscriptionEditSeed?
 
-    /// 会员：免费版最多记 3 个订阅（已取消的不算），到上限时点「新增」打开会员页。没注入时不限。
+    /// 会员：免费版最多记 3 个订阅（已取消的不算），到上限时点「新增」先打开会员功能演示。没注入时不限。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
-    /// 是否打开会员页。
-    @State private var isPresentingMembership = false
+    /// 是否打开订阅不限个数的会员功能演示（免费版记满后点「+」时）。
+    @State private var isPresentingFeaturePreview = false
 
     /// 等待确认删除的订阅候选。
     @State private var deletionCandidate: DeletionCandidate?
@@ -105,7 +105,7 @@ struct UserSubscriptionListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     if isAtFreeLimit {
-                        isPresentingMembership = true
+                        isPresentingFeaturePreview = true
                     } else {
                         editSeed = .new()
                     }
@@ -115,7 +115,7 @@ struct UserSubscriptionListView: View {
                 .accessibilityIdentifier("subscription-add")
             }
         }
-        .membershipSheet(isPresented: $isPresentingMembership)
+        .membershipFeaturePreview(.subscriptions, isPresented: $isPresentingFeaturePreview)
         .sheet(item: $editSeed) { seed in
             NavigationStack {
                 UserSubscriptionEditView(seed: seed, calendar: calendar, locale: locale)

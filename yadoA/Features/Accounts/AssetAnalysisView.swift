@@ -138,7 +138,8 @@ struct AssetAnalysisView: View {
 /// 净资产 tab 的资产负债率卡片：大字写比率，下面一道「负债 | 净资产」的比例条和图例，再配一句大白话。
 ///
 /// 资产不为正时比率没有意义，写成「—」，也不画比例条。说明只陈述事实，不评价好坏。
-private struct DebtRatioCard: View {
+/// 会员功能演示也用它（嵌在演示框里，见 `isEmbedded`）。
+struct DebtRatioCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.colorScheme) private var colorScheme
@@ -147,7 +148,25 @@ private struct DebtRatioCard: View {
     /// 当前账户的分析数据。
     let analysis: AssetAnalysisPresentation
 
+    /// 嵌在别的框里（会员功能演示）：不画自己的方框和内边距，也不写大白话和公式。
+    var isEmbedded = false
+
     var body: some View {
+        if isEmbedded {
+            content
+        } else {
+            content
+                .padding(.horizontal, 20)
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .analysisCardBorder(seed: 43)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("asset-analysis-debt-ratio-card")
+        }
+    }
+
+    /// 标题、大字比率、比例条、图例，不嵌入时再加大白话和公式。
+    private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(AccountLocalization.string("account.analysis.debt_ratio.title", locale: locale))
                 .font(.system(.headline, design: .serif))
@@ -170,22 +189,19 @@ private struct DebtRatioCard: View {
                 VStack(alignment: .leading, spacing: 8) { legendItems }
             }
 
-            Text(explanation)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("asset-analysis-debt-ratio-explanation")
+            if !isEmbedded {
+                Text(explanation)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("asset-analysis-debt-ratio-explanation")
 
-            Text(AccountLocalization.string("account.analysis.debt_ratio.formula", locale: locale))
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
+                Text(AccountLocalization.string("account.analysis.debt_ratio.formula", locale: locale))
+                    .font(.footnote)
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .analysisCardBorder(seed: 43)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("asset-analysis-debt-ratio-card")
     }
 
     /// 负债和净资产两项图例：色块只负责对上比例条，名称和金额用墨色写清楚。

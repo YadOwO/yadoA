@@ -9,7 +9,7 @@ import Observation
 /// 两条任意一条满足就算会员，所以断网、服务端暂时不可用都不会把会员锁住。
 /// 未登录时一律不是会员（会员属于账号）。同一个 Apple ID 在另一个芽豆账号下买的会员不算，界面提示「这个会员属于另一个账号」。
 ///
-/// 免费版的上限（订阅 3 个、周期记账 3 条）见 `MembershipLimits`；锁住的地方点开都是会员页，不弹窗打断。
+/// 免费版的上限（订阅 3 个、周期记账 3 条）见 `MembershipLimits`；锁住的地方（含记账时选外币）点开先看会员功能演示（`MembershipFeature`），再从演示里开通。
 @Observable
 final class MembershipStore {
     /// 会员页上的一档：服务端的档位加上 StoreKit 的价格和首期优惠资格。

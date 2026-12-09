@@ -26,6 +26,12 @@ struct ShareDonutBreakdown: View {
     /// 自动化标识前缀：圆环为 `<前缀>-donut`，圆心为 `<前缀>-total`，图例为 `<前缀>-legend-<id>`。
     let identifierPrefix: String
 
+    /// 紧凑排法：圆环小一圈、和图例总是并排，图例行距收紧。会员功能演示里用，弹层放得下。
+    var isCompact = false
+
+    /// 由外面指定选中哪一项：会员功能演示自动“点”图例时用，每次变化都覆盖当前选中；平时为 nil，不影响点选。
+    var demoSelectionID: String?
+
     /// 点选扇区或图例后展示的一项，空值表示全部。
     @State private var selectedID: String?
 
@@ -37,6 +43,12 @@ struct ShareDonutBreakdown: View {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 18) {
                     totalLabel
+                    legend
+                }
+            } else if isCompact {
+                HStack(spacing: 14) {
+                    donut
+                        .frame(width: 150, height: 150)
                     legend
                 }
             } else {
@@ -59,6 +71,13 @@ struct ShareDonutBreakdown: View {
         .onChange(of: breakdown) { _, _ in
             selectedAngle = nil
             selectedID = nil
+        }
+        .onChange(of: demoSelectionID, initial: true) { _, id in
+            guard id != nil || selectedID != nil else { return }
+            withAnimation(.snappy(duration: 0.3)) {
+                selectedAngle = nil
+                selectedID = id
+            }
         }
     }
 
@@ -151,11 +170,12 @@ struct ShareDonutBreakdown: View {
                         }
                     }
                     .foregroundStyle(.primary)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 44)
+                    .padding(.vertical, isCompact ? 4 : 8)
+                    .frame(minHeight: isCompact ? 28 : 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .featureDemoTapTarget("\(identifierPrefix)-legend-\(segment.id)")
                 .accessibilityLabel(segment.title)
                 .accessibilityValue(Text(detail(for: segment)))
                 .accessibilityAddTraits(selectedID == segment.id ? .isSelected : [])

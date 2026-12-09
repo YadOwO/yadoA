@@ -87,6 +87,7 @@ struct LedgerSwitch<Value: Hashable>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .featureDemoTapTarget(option.identifier)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(option.identifier)
     }

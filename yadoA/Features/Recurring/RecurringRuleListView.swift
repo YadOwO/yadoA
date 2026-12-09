@@ -217,11 +217,11 @@ struct RecurringRuleListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: RecurringRuleEditSeed?
 
-    /// 会员：免费版最多 3 条周期记账（订阅带出来的、已结束的不算），到上限时点「新增」打开会员页。没注入时不限。
+    /// 会员：免费版最多 3 条周期记账（订阅带出来的、已结束的不算），到上限时点「新增」先打开会员功能演示。没注入时不限。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
-    /// 是否打开会员页。
-    @State private var isPresentingMembership = false
+    /// 是否打开周期记账不限条数的会员功能演示（免费版建满后点「+」时）。
+    @State private var isPresentingFeaturePreview = false
 
     /// 正在打开的订阅编辑页：订阅建的规则点开后改的是订阅。
     @State private var subscriptionSeed: UserSubscriptionEditSeed?
@@ -264,7 +264,7 @@ struct RecurringRuleListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     if isAtFreeLimit {
-                        isPresentingMembership = true
+                        isPresentingFeaturePreview = true
                     } else {
                         editSeed = RecurringRuleEditSeed.new()
                     }
@@ -274,7 +274,7 @@ struct RecurringRuleListView: View {
                 .accessibilityIdentifier("recurring-add")
             }
         }
-        .membershipSheet(isPresented: $isPresentingMembership)
+        .membershipFeaturePreview(.recurringRules, isPresented: $isPresentingFeaturePreview)
         .sheet(item: $editSeed) { seed in
             NavigationStack {
                 RecurringRuleEditView(seed: seed, container: modelContext.container, calendar: calendar)
@@ -436,8 +436,8 @@ struct RecurringRuleListView: View {
     }
 }
 
-/// 一条规则的纸面样式：与流水行一致，暂停和已结束的变淡，不可用的提示用账本红。
-private struct RecurringRuleRow: View {
+/// 一条规则的纸面样式：与流水行一致，暂停和已结束的变淡，不可用的提示用账本红。会员功能演示也用它画示例规则。
+struct RecurringRuleRow: View {
     /// 展示数据。
     let row: RecurringRuleRowPresentation
 

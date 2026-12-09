@@ -110,6 +110,20 @@ struct AssetAnalysisPresentation: Equatable {
         liabilityRanking = Self.ranking(of: liabilityAccounts, locale: locale, currencyCode: currencyCode)
     }
 
+    /// 只有资产、负债合计的分析数据，没有构成和排行：会员功能演示里画资产负债率用。
+    ///
+    /// - Parameters:
+    ///   - assets: 资产合计。
+    ///   - liabilities: 负债合计。
+    init(assets: Decimal, liabilities: Decimal) {
+        self.assets = assets
+        self.liabilities = liabilities
+        assetComposition = CategoryBreakdownPresentation(items: [])
+        liabilityComposition = CategoryBreakdownPresentation(items: [])
+        assetRanking = []
+        liabilityRanking = []
+    }
+
     /// 某个 tab 的构成；净资产没有构成，返回资产的构成。
     ///
     /// - Parameter metric: 资产或负债。

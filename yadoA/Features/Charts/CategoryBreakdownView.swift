@@ -48,7 +48,7 @@ struct CategoryBreakdownView: View {
                     onSelectMonth: { isMonthPickerPresented = true }
                 )
 
-                CategoryBreakdownCard(chart: chart)
+                CategoryBreakdownCard(items: chart.categoryRanking, totalTitleKey: chart.totalTitleLocalizationKey)
 
                 CategoryRankingView(
                     title: AccountLocalization.string(
@@ -102,17 +102,28 @@ struct CategoryBreakdownView: View {
 }
 
 /// 原生环形图和可点选的图例；完整金额同时由下方排行榜提供。
-private struct CategoryBreakdownCard: View {
+///
+/// 会员功能演示也用它，塞示例数据、用紧凑排法，由演示自动选中分类。
+struct CategoryBreakdownCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
-    /// 与排行榜使用相同筛选条件的统计结果。
-    let chart: ChartOverviewPresentation
+    /// 各分类的汇总，与排行榜使用相同的筛选条件。
+    let items: [CategoryRankingItem]
+
+    /// 圆心总额上方标题的本地化键，例如「总支出」。
+    let totalTitleKey: String
+
+    /// 紧凑排法，见 `ShareDonutBreakdown.isCompact`。
+    var isCompact = false
+
+    /// 会员功能演示自动选中的分类；平时为 nil。
+    var demoSelectionID: String?
 
     var body: some View {
-        let breakdown = CategoryBreakdownPresentation(items: chart.categoryRanking, locale: locale)
-        let totalTitle = AccountLocalization.string(chart.totalTitleLocalizationKey, locale: locale)
+        let breakdown = CategoryBreakdownPresentation(items: items, locale: locale)
+        let totalTitle = AccountLocalization.string(totalTitleKey, locale: locale)
         VStack(alignment: .leading, spacing: 18) {
             Text(AccountLocalization.string("chart.category.share", locale: locale))
                 .font(.system(.headline, design: .serif))
@@ -140,7 +151,9 @@ private struct CategoryBreakdownCard: View {
                     breakdown: breakdown,
                     totalTitle: totalTitle,
                     color: color(for:),
-                    identifierPrefix: "category-breakdown"
+                    identifierPrefix: "category-breakdown",
+                    isCompact: isCompact,
+                    demoSelectionID: demoSelectionID
                 )
             }
         }
