@@ -23786,6 +23786,174 @@
         }
       }
     },
+    "developer.section.membership" : {
+      "comment" : "开发页「会员」分组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membership"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員"
+          }
+        }
+      }
+    },
+    "developer.membership.override" : {
+      "comment" : "开发页会员测试：手动指定会员状态的选择器标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membership Status"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员状态"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員狀態"
+          }
+        }
+      }
+    },
+    "developer.membership.followAccount" : {
+      "comment" : "开发页会员测试：不手动指定，跟随账号真实的会员状态。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟隨帳號"
+          }
+        }
+      }
+    },
+    "developer.membership.member" : {
+      "comment" : "开发页会员测试：本机当作会员。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treat as Member"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当作会员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當作會員"
+          }
+        }
+      }
+    },
+    "developer.membership.notMember" : {
+      "comment" : "开发页会员测试：本机当作非会员。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treat as Non-member"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当作非会员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當作非會員"
+          }
+        }
+      }
+    },
+    "developer.membership.accountState" : {
+      "comment" : "开发页会员测试：账号真实的会员状态（原始值）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account Status"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账号实际状态"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳號實際狀態"
+          }
+        }
+      }
+    },
+    "developer.membership.footer" : {
+      "comment" : "开发页会员测试的脚注。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only changes how this device decides membership, so you can check locked entries, feature previews and the membership page. The server and App Store aren't touched; monthly points still follow the real membership."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只改本机怎么判断是不是会员，用来看锁住的入口、功能演示和会员页。不碰服务端和 App Store，每月点数还是按真实会员发。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只改本機怎麼判斷是不是會員，用來看鎖住的入口、功能演示和會員頁。不碰伺服器和 App Store，每月點數還是按真實會員發。"
+          }
+        }
+      }
+    },
     "developer.serverRegion.current" : {
       "comment" : "开发页服务器地区：当前连的那套服务器。",
       "extractionState" : "manual",
