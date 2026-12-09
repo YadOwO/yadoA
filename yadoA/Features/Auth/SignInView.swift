@@ -351,7 +351,7 @@ struct SignInView: View {
 
 /// 登录页上列出的登录权益，只列已经上线、登录后真实可用的能力。
 enum SignInBenefit: String, CaseIterable {
-    /// 语音记账：需要登录才能调用 AI 服务。
+    /// 语音记账：不登录只能免费试用几次，登录后按账号里的 AI 点数继续使用。
     case voice
     /// 云同步：登录后可在设置中开启，多设备共享账本。
     case sync

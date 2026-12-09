@@ -177,6 +177,17 @@ nonisolated enum AuthConfig {
     /// AI 交互服务在当前环境的地址，供发请求用。
     static var aiServiceURL: URL { url(aiServiceEndpoint, name: "aiServiceEndpoint") }
 
+    /// AI 交互服务在当前环境、指定服务器地区的地址，供未登录试用 AI 时发请求用。
+    ///
+    /// 未登录时没有登录时定下的地区（`ServerRegion.current` 回到默认），试用按 `GuestAITrialStore.region` 连对应的那套；
+    /// dev 环境只有一套服务，忽略地区。
+    ///
+    /// - Parameter region: 未登录时判断出的服务器地区。
+    /// - Returns: 该地区的 AI 服务地址（不含路径）。
+    static func aiServiceURL(for region: ServerRegion) -> URL {
+        url(values(for: AppEnvironment.current, region: region).aiServiceEndpoint, name: "aiServiceEndpoint")
+    }
+
     /// yadoA 后端（yadoA_be，云端同步）在 Logto 中注册的 API resource 标识；调用同步接口时请求它的 access token。
     ///
     /// 与后端的 `LOGTO_AUDIENCE` 逐字一致，两套环境用同一个值；登录时同样必须一并申请，新增前已登录的设备需要重新登录一次。

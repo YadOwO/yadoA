@@ -5,8 +5,8 @@ import UIKit
 
 /// 按住说话时需要弹出的提示。
 enum VoiceInputAlert: Identifiable, Equatable {
-    /// 未登录：询问是否去登录，登录后才能使用语音记账。
-    case signInRequired
+    /// 未登录的免费试用已用完：说明 AI 按点数计费、点数在账号里，询问是去登录还是手动记账。
+    case guestTrialExhausted
 
     /// 麦克风或语音识别权限被拒绝。
     case permissionDenied
@@ -133,28 +133,33 @@ final class VoiceInputController {
     /// 手指按下：按住满 `holdDelay` 才开始收音。
     ///
     /// - Parameters:
-    ///   - isSignedIn: 当前是否已登录；未登录时不收音，松手后弹窗询问是否去登录。
+    ///   - blockingAlert: 这次不能收音时要弹的提示，例如未登录的免费试用已用完；为 nil 时照常收音。有值时不收音，松手后弹出。
     ///   - locale: 识别语言。
     ///   - contextualStrings: 读取识别专有名词的动作，只在可以收音时调用。
     ///   - shortPressHintKey: 没按满时长就松手时提示的文案键；默认只说「按住说话」。
     func pressBegan(
-        isSignedIn: Bool,
+        blockingAlert: VoiceInputAlert? = nil,
         locale: Locale,
         contextualStrings: () -> [String],
         shortPressHintKey: String = VoiceInputController.defaultShortPressHintKey
     ) {
         self.shortPressHintKey = shortPressHintKey
-        begin(isSignedIn: isSignedIn, locale: locale, contextualStrings: contextualStrings, delay: holdDelay)
+        begin(blockingAlert: blockingAlert, locale: locale, contextualStrings: contextualStrings, delay: holdDelay)
     }
 
     /// 开始一次输入。
     ///
     /// - Parameters:
-    ///   - isSignedIn: 当前是否已登录。
+    ///   - blockingAlert: 这次不能收音时要弹的提示；为 nil 时照常收音。
     ///   - locale: 识别语言。
     ///   - contextualStrings: 读取识别专有名词的动作。
     ///   - delay: 开始收音前的等待；VoiceOver 切换时为零。
-    private func begin(isSignedIn: Bool, locale: Locale, contextualStrings: () -> [String], delay: Duration) {
+    private func begin(
+        blockingAlert: VoiceInputAlert?,
+        locale: Locale,
+        contextualStrings: () -> [String],
+        delay: Duration
+    ) {
         guard !isPressing, !isFinishing else { return }
         inputGeneration += 1
         speechFinalizeDuration = nil
@@ -163,8 +168,8 @@ final class VoiceInputController {
         isCancelArmed = false
         transientHint = nil
         self.locale = locale
-        guard isSignedIn else {
-            pressIntent = .alert(.signInRequired)
+        if let blockingAlert {
+            pressIntent = .alert(blockingAlert)
             return
         }
         switch permission() {
@@ -286,12 +291,12 @@ final class VoiceInputController {
     /// VoiceOver 下切换收音：轻点两下开始，再轻点两下结束并发送。
     ///
     /// - Parameters:
-    ///   - isSignedIn: 当前是否已登录。
+    ///   - blockingAlert: 这次不能收音时要弹的提示；为 nil 时照常收音。
     ///   - locale: 识别语言。
     ///   - contextualStrings: 读取识别专有名词的动作。
     ///   - onText: 识别出文字时执行。
     func toggleRecording(
-        isSignedIn: Bool,
+        blockingAlert: VoiceInputAlert? = nil,
         locale: Locale,
         contextualStrings: () -> [String],
         onText: @escaping (String) -> Void
@@ -301,7 +306,7 @@ final class VoiceInputController {
             pressEnded(onText: onText)
         } else {
             // VoiceOver 下没有按住的动作，立即开始收音
-            begin(isSignedIn: isSignedIn, locale: locale, contextualStrings: contextualStrings, delay: .zero)
+            begin(blockingAlert: blockingAlert, locale: locale, contextualStrings: contextualStrings, delay: .zero)
             if case .record = pressIntent {
                 return
             }
