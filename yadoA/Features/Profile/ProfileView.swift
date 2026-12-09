@@ -14,6 +14,8 @@ struct ProfileView: View {
     @Environment(\.locale) private var locale
     /// 全局登录状态；登录与否只影响页头身份，不影响本地账本。
     @Environment(AuthStore.self) private var authStore
+    /// 会员：页首的会员入口用；没注入时不显示入口。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
     /// 整屏登录页的展示状态。
     @Environment(SignInPresentation.self) private var signInPresentation
     /// 云端同步的绑定与开关；预览中没有注入时为 nil。
@@ -93,6 +95,12 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     profileHeader
+
+                    // 会员入口：登录且允许联网后显示；本环境没开放会员购买时只给已经是会员的人看
+                    if isNetworkAllowed, authStore.isAuthenticated,
+                       let membership, membership.isPurchaseEnabled || membership.isMember {
+                        MembershipProfileCard()
+                    }
 
                     ProfileSettingsSection(nil, seed: "profile.section.bookkeeping") {
                         // 账单是按月、按年回看的汇总，不是日常记账操作，放在这里不占记账页导航栏。

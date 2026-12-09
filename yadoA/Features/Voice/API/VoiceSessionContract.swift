@@ -1415,6 +1415,9 @@ nonisolated enum VoiceToolErrorCode: String, Codable, Equatable, Sendable {
     /// 用户说的外币本机还没有汇率（从来没联网取到过），记不成；模型应请用户联网后再试或在 App 里手动记。
     case exchangeRateUnavailable = "exchange_rate_unavailable"
 
+    /// 免费版新建订阅或周期记账已到上限（见 `MembershipLimits`），这次没有新建；开通会员后不限。
+    case membershipRequired = "membership_required"
+
     /// 其他本地错误，例如保存失败。
     case failed
 }

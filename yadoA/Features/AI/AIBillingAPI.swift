@@ -136,6 +136,9 @@ final class AIBillingAPI: AIBillingFetching {
         /// `POST /v1/store/purchases`：上传 Apple 签名的交易入账。
         case submitPurchase(signedTransaction: String)
 
+        /// 会员页：档位、appAccountToken 和当前账号的会员状态（查询时服务端顺便补发当月会员点数）。
+        case membership
+
         /// 上传交易的请求体。
         private nonisolated struct PurchaseBody: Encodable, Sendable {
             /// 本产品代号。
@@ -176,13 +179,14 @@ final class AIBillingAPI: AIBillingFetching {
             case .devResetCheckIn: "v1/billing/check-in/dev-reset"
             case .storeCatalog: "v1/store/catalog"
             case .submitPurchase: "v1/store/purchases"
+            case .membership: "v1/store/membership"
             }
         }
 
         /// 查询参数；余额和流水都要带本产品代号，服务端缺这个参数时返回 400；商品列表在拿得到商店地区时再带上 `storefront`。
         var queryItems: [URLQueryItem] {
             switch self {
-            case .wallet, .checkInStatus:
+            case .wallet, .checkInStatus, .membership:
                 return [URLQueryItem(name: "product", value: AIBillingAPI.product)]
             case let .storeCatalog(storefront):
                 var items = [URLQueryItem(name: "product", value: AIBillingAPI.product)]
@@ -502,5 +506,22 @@ extension AIBillingAPI: AIStorePurchasing {
         default:
             throw error(statusCode: statusCode)
         }
+    }
+}
+
+// MARK: - 会员
+
+/// 查询会员页（档位、购买用的 appAccountToken、当前账号的会员状态）的能力；测试注入假实现。
+protocol AIMembershipFetching {
+    /// 查询会员页；服务端会顺便补发当月的会员点数。
+    ///
+    /// - Returns: 会员页；本产品没开放会员时 `isEnabled` 为 false。
+    /// - Throws: `AIBillingAPIError`。
+    func fetchMembershipPage() async throws -> AIMembershipPage
+}
+
+extension AIBillingAPI: AIMembershipFetching {
+    func fetchMembershipPage() async throws -> AIMembershipPage {
+        try await send(.membership)
     }
 }

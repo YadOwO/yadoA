@@ -217,6 +217,12 @@ struct RecurringRuleListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: RecurringRuleEditSeed?
 
+    /// 会员：免费版最多 3 条周期记账（订阅带出来的、已结束的不算），到上限时点「新增」打开会员页。没注入时不限。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+
+    /// 是否打开会员页。
+    @State private var isPresentingMembership = false
+
     /// 正在打开的订阅编辑页：订阅建的规则点开后改的是订阅。
     @State private var subscriptionSeed: UserSubscriptionEditSeed?
 
@@ -257,13 +263,18 @@ struct RecurringRuleListView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    editSeed = RecurringRuleEditSeed.new()
+                    if isAtFreeLimit {
+                        isPresentingMembership = true
+                    } else {
+                        editSeed = RecurringRuleEditSeed.new()
+                    }
                 } label: {
                     Label(text("recurring.add"), systemImage: "plus")
                 }
                 .accessibilityIdentifier("recurring-add")
             }
         }
+        .membershipSheet(isPresented: $isPresentingMembership)
         .sheet(item: $editSeed) { seed in
             NavigationStack {
                 RecurringRuleEditView(seed: seed, container: modelContext.container, calendar: calendar)
@@ -291,9 +302,26 @@ struct RecurringRuleListView: View {
         }
     }
 
+    /// 免费版是否已经建满：不是会员、并且算进上限的周期记账已有 3 条。已有的照常自动记账，只是不能再新增。
+    private var isAtFreeLimit: Bool {
+        guard let membership else { return false }
+        return !MembershipLimits.canAddRecurringRule(
+            existingCount: MembershipLimits.countedRecurringRules(rules, subscriptions: subscriptions),
+            isMember: membership.isMember
+        )
+    }
+
     /// 规则列表。
     private func list(_ rows: [RecurringRuleRowPresentation]) -> some View {
         List {
+            if isAtFreeLimit {
+                Section {
+                    MembershipLimitCard(kind: .recurringRules)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
+                }
+            }
             Section {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     rowView(row)

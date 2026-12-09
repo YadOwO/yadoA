@@ -53,6 +53,9 @@ final class VoiceBookkeepingState {
     /// 是否打开模型选择：点数不够所用档位但够更便宜的档位时，从卡片上打开；由根导航以弹层展示，切换后关掉可以接着说。
     var isModelTierPresented = false
 
+    /// 是否打开会员页：新建订阅或周期记账被免费版上限拦下时，从卡片上打开；由根导航以弹层展示，关掉后会话卡片还在。
+    var isMembershipPresented = false
+
     /// 是否打开聊天页；由根导航全屏展示，关闭后回到原来的一级页面。
     var isChatPresented = false
 
@@ -94,12 +97,13 @@ final class VoiceBookkeepingState {
         isTouchingCard || input.isPressing || input.isRecording || input.isFinishing || isPresentingOverCard
     }
 
-    /// 卡片上点开的弹层或提示是否还开着：详情、周期记账、订阅、手动记账、新建账户、模型选择、聊天页、AI 记账说明，
+    /// 卡片上点开的弹层或提示是否还开着：详情、周期记账、订阅、手动记账、新建账户、模型选择、会员页、聊天页、AI 记账说明，
     /// 以及按住说话和撤销失败的提示。
     private var isPresentingOverCard: Bool {
         presentedTransaction != nil || presentedAccount != nil || isRecurringRulesPresented || isSubscriptionsPresented
             || manualEntryNote != nil
-            || accountCreationTurn != nil || isModelTierPresented || isChatPresented || isAIConsentPresented
+            || accountCreationTurn != nil || isModelTierPresented || isMembershipPresented || isChatPresented
+            || isAIConsentPresented
             || input.alert != nil || session?.hasUndoFailure == true
     }
 

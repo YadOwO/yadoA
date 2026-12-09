@@ -65,6 +65,9 @@ extension VoiceToolExecutor {
               nextDueDay >= today,
               let endDay = Self.endDay(from: input.endDate)
         else { return (.failure(.invalidInput), []) }
+        // 免费版已有 3 条自己建的周期记账时不新建，模型据此告诉用户开通会员
+        guard canAddRecurringRule() else { return (.failure(.membershipRequired), []) }
+
         // 说了外币时按原币记规则，每期生成时再按当时的汇率折算
         let amount: Decimal
         let foreign: ForeignAmount?

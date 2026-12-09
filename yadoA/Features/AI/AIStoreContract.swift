@@ -179,16 +179,27 @@ nonisolated struct AIStorePurchaseResult: Decodable, Equatable, Sendable {
     /// 操作后的余额。
     let balance: Int
 
+    /// 上传的是会员交易时，操作后的会员状态（已到期、已退款时为 nil）；点数包交易和旧服务端为 nil。
+    /// 会员交易的 `status`、`points` 说的是这次补发的当月会员点数。
+    let membership: AIMembershipStatus?
+
     private enum CodingKeys: String, CodingKey {
-        case status, points, withheldReason, balance
+        case status, points, withheldReason, balance, membership
     }
 
     /// 逐字段创建，供测试使用。
-    init(status: Status, points: Int, withheldReason: AIStoreWithheldReason? = nil, balance: Int) {
+    init(
+        status: Status,
+        points: Int,
+        withheldReason: AIStoreWithheldReason? = nil,
+        balance: Int,
+        membership: AIMembershipStatus? = nil
+    ) {
         self.status = status
         self.points = points
         self.withheldReason = withheldReason
         self.balance = balance
+        self.membership = membership
     }
 
     init(from decoder: Decoder) throws {
@@ -199,6 +210,8 @@ nonisolated struct AIStorePurchaseResult: Decodable, Equatable, Sendable {
         // 旧服务端没有这个字段；新增的原因客户端不认识时按「不发放」处理，不让整个结果解码失败
         let reason = (try? container.decodeIfPresent(String.self, forKey: .withheldReason)) ?? nil
         withheldReason = reason.map { AIStoreWithheldReason(rawValue: $0) ?? .notAllowlisted }
+        // 会员状态解不了时当作没有，不影响入账结果（交易照样可以结束）
+        membership = (try? container.decodeIfPresent(AIMembershipStatus.self, forKey: .membership)) ?? nil
     }
 }
 
