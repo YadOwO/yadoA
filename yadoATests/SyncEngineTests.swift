@@ -776,6 +776,35 @@ struct SyncEngineTests {
         }
     }
 
+    @Test("墓碑清理后数据多于一页：新设备全量拉取能翻完所有页")
+    func fullPullPagesPastPurgeBoundary() async throws {
+        try await withEnvironment { environment in
+            let deviceA = try environment.makeDevice()
+            let deviceB = try environment.makeDevice()
+            let accountIDs = (0 ..< 5).map { _ in UUID() }
+            for accountID in accountIDs {
+                try saveAccount(id: accountID, in: deviceA.container)
+            }
+            await deviceA.engine.synchronize()
+            // 清理边界推进到所有剩余记录的序号之后，剩下 4 条在每页 2 条时要翻多页
+            await environment.server.purge([
+                SyncLedgerEntry.key(entityType: .account, recordID: accountIDs[0])
+            ])
+            await environment.server.setPageLimit(2)
+
+            await deviceB.engine.synchronize()
+
+            let context = ModelContext(deviceB.container)
+            let purgedAccount = try context.account(id: accountIDs[0])
+            #expect(purgedAccount == nil)
+            for accountID in accountIDs.dropFirst() {
+                #expect(try context.account(id: accountID) != nil)
+            }
+            let lastVersion = await environment.server.lastVersion
+            #expect(deviceB.state.since == lastVersion)
+        }
+    }
+
     @Test("同步格式版本升级时重新全量同步")
     func schemaUpgradeTriggersFullSync() async throws {
         try await withEnvironment { environment in
