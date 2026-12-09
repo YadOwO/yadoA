@@ -225,8 +225,9 @@ struct UserSubscriptionTests {
         #expect(byName["Claude"]?.badge == .upcoming(daysUntil: 6))
         #expect(byName["试用工具"]?.badge == .trial)
         #expect(byName["宽带"]?.badge == .paidThisMonth(stampDateText: "12.01"))
-        #expect(byName["iCloud+"]?.badge == .none)
-        #expect(byName["旧会员"]?.badge == .none)
+        // 可选链结果是 Optional，裸 `.none` 会被推断成 Optional.none，这里必须写全类型名。
+        #expect(byName["iCloud+"]?.badge == UserSubscriptionRowBadge.none)
+        #expect(byName["旧会员"]?.badge == UserSubscriptionRowBadge.none)
 
         let upcoming = UserSubscriptionListPresentation.upcomingItems(
             subscriptions: all,
@@ -236,7 +237,8 @@ struct UserSubscriptionTests {
             locale: locale,
             calendar: calendar
         )
-        #expect(upcoming.map(\.title) == ["X 订阅", "Claude", "试用工具", "宽带", "iCloud+"])
+        // 窗口内收集全部扣费：X 订阅今天扣一期，31 天后（2027-01-04）的第二期仍在 35 天内。
+        #expect(upcoming.map(\.title) == ["X 订阅", "Claude", "试用工具", "宽带", "X 订阅", "iCloud+"])
         #expect(upcoming.first?.daysUntil == 0)
         #expect(upcoming[1].daysUntil == 6)
         #expect(upcoming[2].isTrialFirstCharge)
