@@ -327,11 +327,9 @@ struct DeveloperView: View {
     private func membershipStateDescription(_ membership: MembershipStore) -> String {
         switch membership.state {
         case let .member(info):
-            "member, expires: \(info.expiresAt.map(formatted) ?? "—"), sandbox: \(info.isSandbox)"
+            "member, expires: \(info.expiresAt.map(formatted) ?? "—"), sandbox: \(info.isSandbox), points: \(info.pointsRecipient)"
         case .notMember:
             "notMember"
-        case .ownedByOtherAccount:
-            "ownedByOtherAccount"
         }
     }
 

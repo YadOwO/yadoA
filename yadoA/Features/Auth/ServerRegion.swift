@@ -125,6 +125,19 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         }
     }
 
+    /// 按 App Store 地区判断该连哪套服务器，规则同 `resolved(storefront:phoneRegionCode:override:)`：
+    /// 开发页手动选过时用手动选的，否则限时读 App Store 地区，超时才按手机地区。只算出结果，不存下来。
+    ///
+    /// 登录前定地区、未登录时发不带凭证的请求（例如会员页的档位）都用它；未登录时本机没存地区，`current` 恒为 `.global`，不能代表用户所在的商店。
+    ///
+    /// - Parameter read: 读取 App Store 地区（`Storefront.countryCode`）的动作，读到空值时返回 nil。
+    /// - Returns: 该连的地区。
+    static func resolvedFromStorefront(read: @escaping @Sendable () async -> String?) async -> ServerRegion {
+        // StoreKit 偶尔卡住不返回，限时读取
+        let storefront = await lookUpStorefront(read: read)
+        return resolved(storefront: storefront, phoneRegionCode: AppRegion.code, override: debugOverride)
+    }
+
     /// 登录时读 App Store 地区最多等多久。StoreKit 偶尔会卡住不返回，不设上限时登录按钮会一直转圈。
     static let storefrontTimeout: Duration = .seconds(5)
 

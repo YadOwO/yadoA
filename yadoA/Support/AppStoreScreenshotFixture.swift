@@ -915,7 +915,7 @@ private final class DemoStoreKit: AIStoreKitProviding {
         .filter { ids.contains($0.id) }
     }
 
-    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
+    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
     func unfinishedTransactions() async -> [AIStoreTransaction] { [] }
 
     func observeTransactionUpdates(_ handler: @escaping @MainActor (AIStoreTransaction) async -> Void) -> Task<Void, Never> {
@@ -955,9 +955,18 @@ extension AppStoreScreenshotFixture {
 /// 会员场景的会员接口：开放会员、还不是会员，每月送 300 点。
 private final class DemoMembershipAPI: AIMembershipFetching {
     func fetchMembershipPage() async throws -> AIMembershipPage {
+        page(appAccountToken: UUID(uuidString: "A55E7000-0000-4000-8000-0000000000AA"))
+    }
+
+    func fetchGuestMembershipPage(region: ServerRegion) async throws -> AIMembershipPage {
+        page(appAccountToken: nil)
+    }
+
+    /// 会员页：两档、每月 300 点、还不是会员；未登录时不带 appAccountToken。
+    private func page(appAccountToken: UUID?) -> AIMembershipPage {
         AIMembershipPage(
             isEnabled: true,
-            appAccountToken: UUID(uuidString: "A55E7000-0000-4000-8000-0000000000AA"),
+            appAccountToken: appAccountToken,
             plans: AppStoreScreenshotFixture.demoMembershipPlans.map {
                 AIMembershipPlan(productID: AppStoreScreenshotFixture.productID($0.sku), period: $0.period)
             },
@@ -1005,7 +1014,7 @@ private final class DemoMembershipStoreKit: AIStoreKitProviding {
     /// 和 `AppStoreScreenshotFixture.text(_:_:)` 一样按演示语言取文案。
     private func text(_ zh: String, _ en: String) -> String { isChinese ? zh : en }
 
-    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
+    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
     func unfinishedTransactions() async -> [AIStoreTransaction] { [] }
 
     func observeTransactionUpdates(_ handler: @escaping @MainActor (AIStoreTransaction) async -> Void) -> Task<Void, Never> {

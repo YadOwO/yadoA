@@ -318,10 +318,11 @@ final class AIBillingAPI: AIBillingFetching {
     ///
     /// - Parameters:
     ///   - route: 接口。
-    ///   - token: access token。
+    ///   - token: access token；为 nil 时不带鉴权头（只有允许匿名访问的接口这样发，例如未登录时的会员页）。
+    ///   - endpoint: 要连的 AI 服务地址；为 nil 时用本客户端的地址（当前服务器地区）。
     /// - Returns: 按接口方法构造、带鉴权头和超时设置的请求；有请求体时带 JSON 内容类型。
-    func makeURLRequest(_ route: Route, token: String) -> URLRequest {
-        var url = endpoint.appending(path: route.path)
+    func makeURLRequest(_ route: Route, token: String?, endpoint: URL? = nil) -> URLRequest {
+        var url = (endpoint ?? self.endpoint).appending(path: route.path)
         let queryItems = route.queryItems
         if !queryItems.isEmpty {
             url.append(queryItems: queryItems)
@@ -330,7 +331,9 @@ final class AIBillingAPI: AIBillingFetching {
         request.httpMethod = route.httpMethod
         request.timeoutInterval = Self.requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         AppVersion.apply(to: &request)
         if let body = route.httpBody {
             request.httpBody = body
@@ -411,11 +414,19 @@ final class AIBillingAPI: AIBillingFetching {
         } catch {
             throw AIBillingAPIError.network
         }
+        return try await perform(makeURLRequest(route, token: token))
+    }
 
+    /// 发出一个已经构造好的请求，返回响应体和 HTTP 响应，不判断状态码；需要升级时直接抛出。
+    ///
+    /// - Parameter request: 请求。
+    /// - Returns: 响应体和 HTTP 响应。
+    /// - Throws: `AIBillingAPIError`。
+    private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: makeURLRequest(route, token: token))
+            (data, response) = try await session.data(for: request)
         } catch let error as URLError where error.code == .timedOut {
             throw AIBillingAPIError.timeout
         } catch {
@@ -518,10 +529,26 @@ protocol AIMembershipFetching {
     /// - Returns: 会员页；本产品没开放会员时 `isEnabled` 为 false。
     /// - Throws: `AIBillingAPIError`。
     func fetchMembershipPage() async throws -> AIMembershipPage
+
+    /// 未登录时查询会员页：不带凭证，服务端只给档位、商品 ID 和每月点数，没有 appAccountToken 和会员状态。
+    ///
+    /// - Parameter region: 要连的服务器地区；未登录时本机没存地区，由调用方按 App Store 地区现算。
+    /// - Returns: 会员页。
+    /// - Throws: `AIBillingAPIError`。
+    func fetchGuestMembershipPage(region: ServerRegion) async throws -> AIMembershipPage
 }
 
 extension AIBillingAPI: AIMembershipFetching {
     func fetchMembershipPage() async throws -> AIMembershipPage {
         try await send(.membership)
+    }
+
+    func fetchGuestMembershipPage(region: ServerRegion) async throws -> AIMembershipPage {
+        let endpoint = endpointOverride ?? AuthConfig.aiServiceURL(for: region)
+        let (data, httpResponse) = try await perform(makeURLRequest(.membership, token: nil, endpoint: endpoint))
+        guard httpResponse.statusCode == 200 else {
+            throw Self.error(statusCode: httpResponse.statusCode, route: .membership)
+        }
+        return try Self.decode(data)
     }
 }

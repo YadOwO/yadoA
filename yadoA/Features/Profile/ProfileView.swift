@@ -96,9 +96,8 @@ struct ProfileView: View {
                 VStack(spacing: 28) {
                     profileHeader
 
-                    // 会员入口：登录且允许联网后显示；本环境没开放会员购买时只给已经是会员的人看
-                    if isNetworkAllowed, authStore.isAuthenticated,
-                       let membership, membership.isPurchaseEnabled || membership.isMember {
+                    // 会员入口：允许联网后显示，不登录也能开通；本环境没开放会员购买时只给已经是会员的人看
+                    if isNetworkAllowed, let membership, membership.isPurchaseEnabled || membership.isMember {
                         MembershipProfileCard()
                     }
 

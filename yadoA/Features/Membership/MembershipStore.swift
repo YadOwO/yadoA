@@ -1,13 +1,18 @@
 import Foundation
 import Observation
+import StoreKit
 
 /// 会员：谁是会员、会员页的档位与价格、购买和恢复购买。整个 App 共用一份，在根视图注入环境。
 ///
-/// 会员绑定芽豆账号（买的时候带上服务端给的 appAccountToken），判断规则：
-/// 1. 服务端说是会员（本机缓存到这一期的到期时刻）；或
-/// 2. 当前 Apple 账号在 StoreKit 里有有效的会员订阅，并且它带的 appAccountToken 是当前账号的（本机还不知道当前账号的 token 时也认）。
-/// 两条任意一条满足就算会员，所以断网、服务端暂时不可用都不会把会员锁住。
-/// 未登录时一律不是会员（会员属于账号）。同一个 Apple ID 在另一个芽豆账号下买的会员不算，界面提示「这个会员属于另一个账号」。
+/// 会员功能大多在本机（分类统计、资产分析、外币记账、不限订阅和周期记账），按 App Store 审核规则不能要求先注册才能买，
+/// 所以不登录也能开通（购买不带 appAccountToken），登录时购买照旧带上服务端给的 appAccountToken。判断规则：
+/// 1. 这台设备的 Apple 账号在 StoreKit 里有有效的会员订阅（没退款、没到期），不论登录的是哪个芽豆账号、有没有登录；或
+/// 2. 服务端说当前芽豆账号是会员（本机缓存到这一期的到期时刻），例如在另一台设备上买的。
+/// 两条任意一条满足就解锁本机的会员功能，所以断网、服务端暂时不可用都不会把会员锁住。
+///
+/// 每月的会员点数只由服务端发到绑定的芽豆账号：带 token 的订阅绑定买的那个账号，不带 token 的由第一个上传它的账号认领
+/// （登录、启动、回到前台时上传，见 `uploadUnknownEntitlements()`）。点数发到哪里记在 `Membership.pointsRecipient`：
+/// 未登录时提示登录后到账；服务端说属于另一个芽豆账号时功能照样解锁，会员页只安静地写一句点数发到那个账号，不弹错误。
 ///
 /// 免费版的上限（订阅 3 个、周期记账 3 条）见 `MembershipLimits`；锁住的地方（含记账时选外币）点开先看会员功能演示（`MembershipFeature`），再从演示里开通。
 @Observable
@@ -40,16 +45,25 @@ final class MembershipStore {
         case notMember
     }
 
-    /// 当前账号的会员状态。
+    /// 本机的会员状态：决定会员功能解不解锁。
     enum State: Equatable {
-        /// 是会员。
+        /// 是会员，会员功能解锁。
         case member(Membership)
 
         /// 不是会员。
         case notMember
+    }
 
-        /// 当前 Apple 账号有有效的会员，但属于另一个芽豆账号。
-        case ownedByOtherAccount
+    /// 每月的会员点数发到哪里。
+    enum PointsRecipient: Equatable {
+        /// 当前登录的芽豆账号（服务端认定的会员，或这个账号自己的订阅、还在等服务端确认）。
+        case currentAccount
+
+        /// 还没登录：会员来自这台设备的 Apple 账号，登录后点数发到登录的账号。
+        case afterSignIn
+
+        /// 另一个芽豆账号：这个 Apple 账号的会员已经绑定在那边，当前账号只解锁本机功能。
+        case otherAccount
     }
 
     /// 一个有效会员的信息，界面显示到期日和是否自动续费用。
@@ -65,6 +79,9 @@ final class MembershipStore {
 
         /// 是否是测试购买（沙盒）。
         let isSandbox: Bool
+
+        /// 每月点数发到哪里。
+        var pointsRecipient: PointsRecipient = .currentAccount
     }
 
     /// 开通成功后欢迎页要显示的内容。
@@ -78,16 +95,18 @@ final class MembershipStore {
         /// 测试购买不发点数的原因；正式购买为 nil。
         let withheldReason: AIStoreWithheldReason?
 
+        /// 每月点数发到哪里：未登录开通时登录后才发，属于另一个芽豆账号时发到那边。
+        var pointsRecipient: PointsRecipient = .currentAccount
+
         var id: String { "\(expiresAt?.timeIntervalSince1970 ?? 0)-\(creditedPoints ?? -1)" }
     }
 
     /// 购买、恢复购买的结果提示；用户关掉后清空。
+    ///
+    /// 会员绑定在另一个芽豆账号不算错误，不弹提示，会员页底部安静地写一句（见 `PointsRecipient.otherAccount`）。
     enum Notice: Equatable, Identifiable {
         /// 等待批准（询问购买、银行验证），批准后自动开通。
         case pending
-
-        /// 已付款，但这个会员属于另一个芽豆账号。
-        case otherAccount
 
         /// 没能发起购买，没有扣款。
         case failed
@@ -104,7 +123,6 @@ final class MembershipStore {
         var id: String {
             switch self {
             case .pending: "pending"
-            case .otherAccount: "otherAccount"
             case .failed: "failed"
             case .nothingToRestore: "nothingToRestore"
             case .restored: "restored"
@@ -137,7 +155,7 @@ final class MembershipStore {
     /// 刚开通会员，欢迎页要显示的内容；会员页显示后调用 `dismissWelcome()` 清空。
     private(set) var welcome: Welcome?
 
-    /// 当前账号的会员状态；登录、刷新、购买后更新。
+    /// 本机的会员状态；登录、刷新、购买后更新。
     private(set) var state: State = .notMember
 
     /// UI 自动化和宣传图用：不论登录和购买，一律当作会员（见 `unlocksForTesting()`）。
@@ -169,16 +187,16 @@ final class MembershipStore {
         return nil
     }
 
-    /// 服务端认定的会员缓存（按账号），断网时用；见 `Cache`。
+    /// 服务端认定的会员和会员页的档位（按账号，未登录时单独一份），断网时用；见 `Cache`。
     private var cache: Cache?
 
     /// 当前 Apple 账号在 StoreKit 里有效的会员订阅。
     private var entitlements: [AIStoreSubscriptionEntitlement] = []
 
-    /// 上传时服务端说属于另一个账号的交易 ID；这些会员不算当前账号的。
+    /// 上传时服务端说属于另一个账号的交易 ID；这些会员照样解锁本机功能，只是点数不发到当前账号。
     private var foreignTransactionIDs: Set<UInt64> = []
 
-    /// 当前状态所属的账号键（服务器地区:用户 ID）；换账号时清空状态。
+    /// 当前状态所属的账号键（服务器地区:用户 ID）；未登录时为 nil。换账号时清空状态。
     private var ownerKey: String?
 
     /// 服务端接口。
@@ -196,6 +214,9 @@ final class MembershipStore {
     /// 读取当前服务器地区的动作。
     private let currentServerRegion: () -> ServerRegion
 
+    /// 未登录时查会员页该连哪套服务器：本机没存地区，按 App Store 地区现算。
+    private let guestServerRegion: () async -> ServerRegion
+
     /// 当前是否允许联网（中国大陆地区同意隐私政策之前为 false）。
     private let isNetworkAllowed: () -> Bool
 
@@ -208,8 +229,11 @@ final class MembershipStore {
     /// 服务端没给每月点数时的默认值，和 yado_ai `STORE_MEMBERSHIPS` 一致。
     static let defaultMonthlyPoints = 300
 
-    /// 本机缓存的存储键：值是字典，键为账号键，值为 `Cache` 的 JSON。
+    /// 本机缓存的存储键：值是字典，键为账号键（未登录时为 `guestCacheKey`），值为 `Cache` 的 JSON。
     static let cacheStorageKey = "membership.cache"
+
+    /// 未登录时缓存用的键：只存会员页的档位和每月点数，没有 appAccountToken 和会员状态。
+    static let guestCacheKey = "guest"
 
     /// 开发页手动指定会员状态的存储键，值为 `DebugOverride.rawValue`；没存表示跟随账号。
     static let debugOverrideStorageKey = "membership.debugOverride"
@@ -222,6 +246,7 @@ final class MembershipStore {
     ///   - deliver: 上传一笔交易入账，通常是 `AIPointsShop.deliver(_:)`。
     ///   - currentUserID: 读取当前登录账号 ID 的动作。
     ///   - currentServerRegion: 读取当前服务器地区的动作。
+    ///   - guestServerRegion: 未登录时查会员页该连哪套服务器，默认按 App Store 地区现算；测试注入固定值。
     ///   - isNetworkAllowed: 查询当前是否允许联网的动作。
     ///   - defaults: 缓存会员状态的本机存储；测试传入独立的存储。
     ///   - now: 当前时间；测试注入。
@@ -231,6 +256,9 @@ final class MembershipStore {
         deliver: @escaping (AIStoreTransaction) async -> AIPointsShop.DeliveryResult,
         currentUserID: @escaping () -> String?,
         currentServerRegion: @escaping () -> ServerRegion = { ServerRegion.current },
+        guestServerRegion: @escaping () async -> ServerRegion = {
+            await ServerRegion.resolvedFromStorefront { await Storefront.current?.countryCode }
+        },
         isNetworkAllowed: @escaping () -> Bool = { true },
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = Date.init
@@ -240,6 +268,7 @@ final class MembershipStore {
         self.deliver = deliver
         self.currentUserID = currentUserID
         self.currentServerRegion = currentServerRegion
+        self.guestServerRegion = guestServerRegion
         self.isNetworkAllowed = isNetworkAllowed
         self.defaults = defaults
         self.now = now
@@ -272,37 +301,50 @@ final class MembershipStore {
 
     /// 刷新会员状态和会员页：App 启动、回到前台、登录后、打开会员页时调用。
     ///
-    /// 先读 StoreKit 的有效订阅（本机，不联网），再在能联网时查服务端；服务端查不到时保留缓存，不提示错误。
+    /// 先读 StoreKit 的有效订阅（本机，不联网），再在能联网时查服务端；未登录时不带凭证查（只有档位）。
+    /// 服务端查不到时保留缓存的会员状态，档位按缓存里上次的列表向 StoreKit 查价格，不提示错误。
+    /// 登录时还会把服务端还不知道的有效订阅传上去（见 `uploadUnknownEntitlements()`）。
     func refresh() async {
         switchAccountIfNeeded()
-        guard let owner = ownerKey else {
-            recomputeState()
-            return
-        }
+        let owner = ownerKey
         entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
+        guard ownerKey == owner else { return }
         recomputeState()
         guard isNetworkAllowed() else { return }
         isLoading = true
         defer { isLoading = false }
-        do {
-            let page = try await api.fetchMembershipPage()
-            guard ownerKey == owner else { return }
+        let page: AIMembershipPage?
+        if owner == nil {
+            let region = await guestServerRegion()
+            page = try? await api.fetchGuestMembershipPage(region: region)
+        } else {
+            page = try? await api.fetchMembershipPage()
+        }
+        guard ownerKey == owner else { return }
+        if let page {
             apply(page)
-            var products: [AIStoreProduct] = []
-            if page.isEnabled, page.appAccountToken != nil {
-                products = (try? await storeKit.products(for: page.plans.map(\.productID))) ?? []
-            }
-            var eligible: [String: Bool] = [:]
-            for product in products where product.introOffer != nil {
-                eligible[product.id] = await storeKit.isEligibleForIntroOffer(productID: product.id)
-            }
-            entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
-            guard ownerKey == owner else { return }
-            offers = Self.offers(plans: page.plans, products: products, eligibility: eligible)
-            recomputeState()
+        }
+        // 服务端查不到时用缓存里上次的档位，断网也能向 StoreKit 查价格、开通
+        let plans = page?.plans ?? cache?.plans?.compactMap(\.plan) ?? []
+        // 登录时购买要带这个账号的 appAccountToken，没拿到过就不能开通；未登录时购买不带
+        let canPurchase = (cache?.isEnabled ?? false) && (owner == nil || cache?.appAccountToken != nil)
+        var products: [AIStoreProduct] = []
+        if canPurchase, !plans.isEmpty {
+            products = (try? await storeKit.products(for: plans.map(\.productID))) ?? []
+        }
+        var eligible: [String: Bool] = [:]
+        for product in products where product.introOffer != nil {
+            eligible[product.id] = await storeKit.isEligibleForIntroOffer(productID: product.id)
+        }
+        entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
+        guard ownerKey == owner else { return }
+        // 两边都没查到时保留上一次的档位
+        if page != nil || !products.isEmpty {
+            offers = Self.offers(plans: plans, products: products, eligibility: eligible)
+        }
+        recomputeState()
+        if owner != nil, page != nil {
             await uploadUnknownEntitlements()
-        } catch {
-            // 保留缓存的会员状态，下次再试
         }
     }
 
@@ -333,18 +375,32 @@ final class MembershipStore {
 
     // MARK: - 购买
 
-    /// 开通会员：StoreKit 付款成功后上传入账，成功时准备欢迎页，其他情况放进 `notice`。
+    /// 开通会员：StoreKit 付款成功后准备欢迎页，等待批准、失败放进 `notice`。
+    ///
+    /// 登录时带上这个账号的 appAccountToken，付款后马上上传入账；未登录时不带 token，交易留在 StoreKit 里，
+    /// 本机功能立刻解锁，登录后再上传（第一个上传它的芽豆账号认领，每月点数发到那个账号）。
     ///
     /// - Parameter offer: 要开通的一档。
     func purchase(_ offer: PlanOffer) async {
-        guard purchasingProductID == nil, let token = cache?.appAccountToken, ownerKey != nil else { return }
+        guard purchasingProductID == nil, currentOwnerKey() == ownerKey else { return }
+        let token: UUID?
+        if ownerKey == nil {
+            token = nil
+        } else {
+            guard let accountToken = cache?.appAccountToken else { return }
+            token = accountToken
+        }
         purchasingProductID = offer.id
         defer { purchasingProductID = nil }
         do {
             switch try await storeKit.purchase(productID: offer.id, appAccountToken: token) {
             case let .success(transaction):
-                let result = await deliver(transaction)
-                await handlePurchaseDelivery(result, transaction: transaction)
+                if token == nil {
+                    await handleGuestPurchase()
+                } else {
+                    let result = await deliver(transaction)
+                    await handlePurchaseDelivery(result, transaction: transaction)
+                }
             case .pending:
                 notice = .pending
             case .cancelled:
@@ -355,7 +411,9 @@ final class MembershipStore {
         }
     }
 
-    /// 恢复购买：让 App Store 同步这个 Apple 账号的购买，再把有效的会员告诉服务端。
+    /// 恢复购买：让 App Store 同步这个 Apple 账号的购买，再重新判断会员；登录时把有效的会员告诉服务端。
+    ///
+    /// 登录与否都能用。会员绑定在另一个芽豆账号也算恢复成功（本机功能解锁），会员页底部另有说明。
     func restore() async {
         guard !isRestoring else { return }
         isRestoring = true
@@ -367,18 +425,40 @@ final class MembershipStore {
             return
         }
         await refresh()
-        if isMember {
-            notice = .restored
-        } else if state == .ownedByOtherAccount {
-            notice = .otherAccount
-        } else {
-            notice = .nothingToRestore
-        }
+        notice = membership != nil ? .restored : .nothingToRestore
     }
 
     // MARK: - 私有
 
-    /// 本机缓存的会员信息（按账号）：服务端最近一次认定的结果，加上这个账号的 appAccountToken 和会员商品 ID。
+    /// 缓存里的一档会员：只存服务端给的商品 ID、周期和角标，价格以 StoreKit 为准。
+    struct CachedPlan: Codable, Equatable {
+        /// 完整的 App Store 商品 ID。
+        let productID: String
+
+        /// 计费周期，`AIMembershipPeriod.rawValue`。
+        let period: String
+
+        /// 角标，`AIMembershipPlanBadge.rawValue`；没有时为 nil。
+        let badge: String?
+
+        /// 从服务端的档位创建。
+        ///
+        /// - Parameter plan: 服务端的档位。
+        init(_ plan: AIMembershipPlan) {
+            productID = plan.productID
+            period = plan.period.rawValue
+            badge = plan.badge?.rawValue
+        }
+
+        /// 还原成档位；周期认不出时为 nil。
+        var plan: AIMembershipPlan? {
+            AIMembershipPeriod(rawValue: period).map {
+                AIMembershipPlan(productID: productID, period: $0, badge: badge.flatMap(AIMembershipPlanBadge.init(rawValue:)))
+            }
+        }
+    }
+
+    /// 本机缓存的会员信息（按账号，未登录时单独一份）：服务端最近一次认定的结果，加上这个账号的 appAccountToken 和会员页的档位。
     struct Cache: Codable, Equatable {
         /// 服务端认定的会员到期时刻；不是会员时为 nil。
         var expiresAt: Date?
@@ -400,6 +480,9 @@ final class MembershipStore {
 
         /// 本产品是否开放会员购买。
         var isEnabled: Bool
+
+        /// 上次服务端给的档位，按展示顺序；查不到服务端时用它向 StoreKit 查价格。旧版本存的缓存没有，为 nil。
+        var plans: [CachedPlan]? = nil
     }
 
     /// 会员的商品 ID：服务端给过的就用，没给过时按本环境的 Bundle ID 拼出两档。
@@ -424,7 +507,17 @@ final class MembershipStore {
         }
     }
 
+    /// 一档会员的计费周期：按商品 ID 结尾的 sku 认（`sku(for:)`），StoreKit 里的订阅只有商品 ID。
+    ///
+    /// - Parameter productID: 商品 ID。
+    /// - Returns: 计费周期；认不出时为 nil。
+    static func period(forProductID productID: String) -> AIMembershipPeriod? {
+        [AIMembershipPeriod.month, .year].first { productID.hasSuffix(".\(sku(for: $0))") }
+    }
+
     /// 换账号（或退出登录）时清空上一个账号的状态，读这个账号的缓存。
+    ///
+    /// 退出登录时正在显示的欢迎页也清掉；未登录开通后（还没登录）不会走到这里，欢迎页照常显示。
     private func switchAccountIfNeeded() {
         let owner = currentOwnerKey()
         guard owner != ownerKey else { return }
@@ -435,12 +528,11 @@ final class MembershipStore {
         loadCacheForCurrentAccount()
     }
 
-    /// 读当前账号的缓存。
+    /// 读当前账号（未登录时读 `guestCacheKey`）的缓存。
     private func loadCacheForCurrentAccount() {
         ownerKey = currentOwnerKey()
-        guard let owner = ownerKey,
-              let stored = defaults.dictionary(forKey: Self.cacheStorageKey) as? [String: Data],
-              let data = stored[owner] else {
+        guard let stored = defaults.dictionary(forKey: Self.cacheStorageKey) as? [String: Data],
+              let data = stored[ownerKey ?? Self.guestCacheKey] else {
             cache = nil
             monthlyPoints = Self.defaultMonthlyPoints
             isPurchaseEnabled = false
@@ -451,11 +543,11 @@ final class MembershipStore {
         isPurchaseEnabled = cache?.isEnabled ?? false
     }
 
-    /// 存当前账号的缓存。
+    /// 存当前账号（未登录时存到 `guestCacheKey`）的缓存。
     private func saveCache() {
-        guard let owner = ownerKey, let cache, let data = try? JSONEncoder().encode(cache) else { return }
+        guard let cache, let data = try? JSONEncoder().encode(cache) else { return }
         var stored = defaults.dictionary(forKey: Self.cacheStorageKey) as? [String: Data] ?? [:]
-        stored[owner] = data
+        stored[ownerKey ?? Self.guestCacheKey] = data
         defaults.set(stored, forKey: Self.cacheStorageKey)
     }
 
@@ -470,6 +562,7 @@ final class MembershipStore {
         }
         if !page.plans.isEmpty {
             next.productIDs = page.plans.map(\.productID)
+            next.plans = page.plans.map(CachedPlan.init)
         }
         if page.monthlyPoints > 0 {
             next.monthlyPoints = page.monthlyPoints
@@ -497,36 +590,46 @@ final class MembershipStore {
         state = Self.state(
             isSignedIn: ownerKey != nil,
             cache: cache,
-            entitlements: entitlements.filter { !foreignTransactionIDs.contains($0.transactionID) },
-            hasForeignEntitlement: entitlements.contains { foreignTransactionIDs.contains($0.transactionID) },
+            entitlements: entitlements,
+            foreignTransactionIDs: foreignTransactionIDs,
             now: now()
         )
     }
 
     /// 算出会员状态（纯函数，便于测试）。
     ///
+    /// 规则：StoreKit 里有没退款、没到期的会员订阅就是会员（不论登录的是哪个芽豆账号、有没有登录）；
+    /// 登录时服务端认定的会员没到期也是会员。两者都没有才不是会员。点数发到哪里另外算：
+    /// 未登录为 `.afterSignIn`；服务端认定的会员、或这个账号自己的订阅为 `.currentAccount`；
+    /// 只有别的芽豆账号的订阅（带着别的账号的 token，或服务端说属于另一个账号）为 `.otherAccount`。
+    ///
     /// - Parameters:
     ///   - isSignedIn: 是否已登录。
-    ///   - cache: 当前账号的缓存。
-    ///   - entitlements: StoreKit 里有效的会员订阅（已去掉服务端说属于别的账号的）。
-    ///   - hasForeignEntitlement: 是否有服务端说属于别的账号的有效订阅。
+    ///   - cache: 当前账号的缓存；未登录时只用来读档位，里面的会员状态不算。
+    ///   - entitlements: StoreKit 里有效的会员订阅。
+    ///   - foreignTransactionIDs: 上传时服务端说属于另一个芽豆账号的交易 ID。
     ///   - now: 当前时间。
     /// - Returns: 会员状态。
     static func state(
         isSignedIn: Bool,
         cache: Cache?,
         entitlements: [AIStoreSubscriptionEntitlement],
-        hasForeignEntitlement: Bool,
+        foreignTransactionIDs: Set<UInt64>,
         now: Date
     ) -> State {
-        guard isSignedIn else { return .notMember }
+        // 读出来以后 App 一直开着，这一期可能已经到期
+        let active = entitlements.filter { $0.isActive(at: now) }
+        guard isSignedIn else {
+            return latest(of: active).map { .member(membership(from: $0, pointsRecipient: .afterSignIn)) } ?? .notMember
+        }
         let token = cache?.appAccountToken
-        let mine = entitlements.filter { entitlement in
-            // 本机还不知道当前账号的 token（从没联网查过）时也认；交易没带 token 的（兑换码等）同样认，交给服务端判断
+        let mine = active.filter { entitlement in
+            guard !foreignTransactionIDs.contains(entitlement.transactionID) else { return false }
+            // 本机还不知道当前账号的 token（从没联网查过）时也认；交易没带 token 的（未登录开通、兑换码等）同样认，交给服务端判断
             guard let token, let owner = entitlement.appAccountToken else { return true }
             return owner == token
         }
-        let latestMine = mine.max { ($0.expiresAt ?? .distantPast) < ($1.expiresAt ?? .distantPast) }
+        let latestMine = latest(of: mine)
         if let expiresAt = cache?.expiresAt, expiresAt > now {
             return .member(
                 Membership(
@@ -538,24 +641,45 @@ final class MembershipStore {
             )
         }
         if let latestMine {
-            return .member(
-                Membership(
-                    expiresAt: latestMine.expiresAt,
-                    willAutoRenew: latestMine.willAutoRenew,
-                    period: nil,
-                    isSandbox: false
-                )
-            )
+            return .member(membership(from: latestMine, pointsRecipient: .currentAccount))
         }
-        if hasForeignEntitlement || entitlements.count > mine.count {
-            return .ownedByOtherAccount
+        if let latestForeign = latest(of: active) {
+            return .member(membership(from: latestForeign, pointsRecipient: .otherAccount))
         }
         return .notMember
     }
 
-    /// StoreKit 里有当前账号的有效会员、服务端却说不是会员时（例如恢复购买、在别的设备上买的还没传上去），把它传给服务端。
+    /// 到期最晚的一笔订阅。
+    ///
+    /// - Parameter entitlements: 有效的订阅。
+    /// - Returns: 到期最晚的一笔（没有到期时刻的算最早）；没有时为 nil。
+    private static func latest(of entitlements: [AIStoreSubscriptionEntitlement]) -> AIStoreSubscriptionEntitlement? {
+        entitlements.max { ($0.expiresAt ?? .distantPast) < ($1.expiresAt ?? .distantPast) }
+    }
+
+    /// 只凭 StoreKit 的订阅得出的会员信息：周期按商品 ID 认，沙盒取不到按正式购买算。
+    ///
+    /// - Parameters:
+    ///   - entitlement: 有效的订阅。
+    ///   - pointsRecipient: 每月点数发到哪里。
+    /// - Returns: 会员信息。
+    private static func membership(
+        from entitlement: AIStoreSubscriptionEntitlement,
+        pointsRecipient: PointsRecipient
+    ) -> Membership {
+        Membership(
+            expiresAt: entitlement.expiresAt,
+            willAutoRenew: entitlement.willAutoRenew,
+            period: period(forProductID: entitlement.productID),
+            isSandbox: false,
+            pointsRecipient: pointsRecipient
+        )
+    }
+
+    /// 登录后 StoreKit 里有有效会员、服务端却说当前账号不是会员时（例如未登录时开通的、恢复购买、在别的设备上买的还没传上去），
+    /// 把它传给服务端：不带 token 的订阅由第一个上传它的账号认领；服务端说属于另一个账号时记下来，本机功能照样解锁。
     private func uploadUnknownEntitlements() async {
-        guard cache?.expiresAt.map({ $0 <= now() }) ?? true else { return }
+        guard ownerKey != nil, cache?.expiresAt.map({ $0 <= now() }) ?? true else { return }
         for entitlement in entitlements where !foreignTransactionIDs.contains(entitlement.transactionID) {
             let transaction = AIStoreTransaction(
                 id: entitlement.transactionID,
@@ -578,7 +702,14 @@ final class MembershipStore {
         recomputeState()
     }
 
-    /// 处理购买后的上传结果：开通成功准备欢迎页，属于别的账号时提示。
+    /// 未登录开通后：重新读 StoreKit 的有效订阅解锁会员功能，欢迎页写明登录后才发点数。交易留着，登录后上传。
+    private func handleGuestPurchase() async {
+        entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
+        recomputeState()
+        welcome = Welcome(expiresAt: membership?.expiresAt, creditedPoints: nil, withheldReason: nil, pointsRecipient: .afterSignIn)
+    }
+
+    /// 处理购买后的上传结果：开通成功准备欢迎页；属于别的账号时同样开通（本机功能解锁），欢迎页写明点数发到那个账号。
     ///
     /// - Parameters:
     ///   - result: 上传结果。
@@ -599,7 +730,7 @@ final class MembershipStore {
         case .deferred(.otherAccount), .abandoned:
             foreignTransactionIDs.insert(transaction.id)
             recomputeState()
-            notice = .otherAccount
+            welcome = Welcome(expiresAt: membership?.expiresAt, creditedPoints: nil, withheldReason: nil, pointsRecipient: .otherAccount)
         case .deferred:
             // 付了款，服务端暂时没确认：StoreKit 里已经有效，照样开通，点数等上传成功后到账
             recomputeState()

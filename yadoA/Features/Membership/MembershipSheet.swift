@@ -20,6 +20,7 @@ extension View {
 /// - 往上滚时会员卡收成一条细栏，只留名字和小 A，把空间让给权益；权益多了按组分，组名前一个小红勾。
 /// - 价格以 StoreKit 为准：有新人首期优惠资格时显示「首年 ¥88 · 之后每年 ¥128」，不写原价、不放划线价。
 /// - 开通成功后换成欢迎页；已经是会员时底部换成到期日和「管理订阅」。
+/// - 不登录也能看价格、开通和恢复购买（App 审核不允许要求先注册才能买）；每月点数登录后才发，底部用小字说明。
 /// - 只列已经上线的会员功能（审核会因为宣传没有的功能拒绝）。
 struct MembershipSheet: View {
     @Environment(MembershipStore.self) private var store: MembershipStore?
@@ -143,15 +144,14 @@ struct MembershipSheet: View {
             }
             .accessibilityIdentifier("membership-close")
             Spacer()
-            if authStore.isAuthenticated {
-                Button(text("ai.store.restore")) {
-                    Task { await store.restore() }
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .disabled(store.isRestoring)
-                .accessibilityIdentifier("membership-restore")
+            // 登录与否都能恢复购买：会员跟着 Apple 账号，不登录也能解锁本机的会员功能
+            Button(text("ai.store.restore")) {
+                Task { await store.restore() }
             }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .disabled(store.isRestoring)
+            .accessibilityIdentifier("membership-restore")
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -281,7 +281,7 @@ struct MembershipSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(perk.title(locale: locale))
                     .font(.body.weight(.medium))
-                Text(text(perk.detailKey))
+                Text(text(authStore.isAuthenticated ? perk.detailKey : (perk.signedOutDetailKey ?? perk.detailKey)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -301,17 +301,12 @@ struct MembershipSheet: View {
 
     // MARK: - 底部
 
-    /// 固定在底部：会员显示到期日和管理订阅，非会员显示两档价格和开通按钮。
+    /// 固定在底部：会员显示到期日和管理订阅，非会员显示两档价格和开通按钮（不登录也能开通）。
     @ViewBuilder
     private func footer(store: MembershipStore) -> some View {
         VStack(spacing: 10) {
             if let membership = store.membership {
-                memberFooter(membership)
-            } else if !authStore.isAuthenticated {
-                Text(text("membership.signin.detail"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                memberFooter(membership, monthlyPoints: store.monthlyPoints)
             } else if store.offers.isEmpty {
                 if store.isLoading {
                     ProgressView()
@@ -377,7 +372,19 @@ struct MembershipSheet: View {
                 .disabled(store.purchasingProductID != nil)
                 .accessibilityIdentifier("membership-buy")
             }
+            if !authStore.isAuthenticated {
+                quietNote(text("membership.guest.join_note"))
+            }
         }
+    }
+
+    /// 底部的一句小字说明（点数发到哪里），不是错误，不用醒目的颜色。
+    private func quietNote(_ note: String) -> some View {
+        Text(note)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 一档价格：周期、标签、首期价（或标价）、之后的续费价；选中时边框加粗、右上角写出红勾。
@@ -443,14 +450,17 @@ struct MembershipSheet: View {
         .accessibilityIdentifier(isYearly ? "membership-plan-year" : "membership-plan-month")
     }
 
-    /// 会员的底部：到期日、是否自动续费、管理订阅。
-    private func memberFooter(_ membership: MembershipStore.Membership) -> some View {
+    /// 会员的底部：到期日、是否自动续费、管理订阅；点数不发到当前账号时（未登录、绑定在另一个账号）加一句说明。
+    private func memberFooter(_ membership: MembershipStore.Membership, monthlyPoints: Int) -> some View {
         VStack(spacing: 10) {
             if let expiresAt = membership.expiresAt {
                 let key = membership.willAutoRenew == false ? "membership.member.ends_format" : "membership.member.renews_format"
                 Text(String(format: text(key), locale: locale, Self.dateText(expiresAt, locale: locale)))
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
+            }
+            if let note = Self.pointsRecipientNote(membership.pointsRecipient, monthlyPoints: monthlyPoints, locale: locale) {
+                quietNote(note)
             }
             Button {
                 isManagingSubscriptions = true
@@ -518,6 +528,28 @@ struct MembershipSheet: View {
         let price = offer.activeIntroOffer?.displayPrice ?? offer.product.displayPrice
         let key = offer.plan.period == .year ? "membership.buy.year_format" : "membership.buy.month_format"
         return String(format: text(key), locale: locale, price)
+    }
+
+    /// 每月点数不发到当前账号时的一句说明：未登录时说登录后到账，绑定在另一个账号时说发到那个账号；发到当前账号时为 nil。
+    ///
+    /// - Parameters:
+    ///   - recipient: 点数发到哪里。
+    ///   - monthlyPoints: 每月送的点数，取服务端给的值。
+    ///   - locale: 当前语言。
+    /// - Returns: 说明文案。
+    static func pointsRecipientNote(_ recipient: MembershipStore.PointsRecipient, monthlyPoints: Int, locale: Locale) -> String? {
+        switch recipient {
+        case .currentAccount:
+            nil
+        case .afterSignIn:
+            AccountLocalization.formatted(
+                "membership.guest.points_note_format",
+                value: monthlyPoints.formatted(.number.locale(locale)),
+                locale: locale
+            )
+        case .otherAccount:
+            AccountLocalization.string("membership.otherAccount.note", locale: locale)
+        }
     }
 
     /// 提示的标题。
@@ -664,6 +696,9 @@ struct MembershipPerk: Identifiable, Equatable {
     /// 名称里要填的数字（每月点数）；不需要时为 nil。
     let titleNumber: Int?
 
+    /// 未登录时换用的说明的本地化 key（每月点数要登录后才发）；和登录时一样时为 nil。
+    var signedOutDetailKey: String? = nil
+
     /// 名称文案。
     ///
     /// - Parameter locale: 当前语言。
@@ -681,7 +716,14 @@ struct MembershipPerk: Identifiable, Equatable {
     static func groups(monthlyPoints: Int) -> [Group] {
         [
             Group(titleKey: "membership.group.ai", perks: [
-                MembershipPerk(id: "points", symbol: "sparkles", titleKey: "membership.perk.points.title", detailKey: "membership.perk.points.detail", titleNumber: monthlyPoints),
+                MembershipPerk(
+                    id: "points",
+                    symbol: "sparkles",
+                    titleKey: "membership.perk.points.title",
+                    detailKey: "membership.perk.points.detail",
+                    titleNumber: monthlyPoints,
+                    signedOutDetailKey: "membership.perk.points.detail.signedOut"
+                ),
             ]),
             Group(titleKey: "membership.group.insight", perks: [
                 MembershipPerk(id: "breakdown", symbol: "chart.pie", titleKey: "membership.perk.breakdown.title", detailKey: "membership.perk.breakdown.detail", titleNumber: nil),
@@ -729,15 +771,25 @@ struct MembershipWelcomeView: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, 8)
             }
-            HStack(spacing: 6) {
-                HandDrawnTick().frame(width: 15, height: 9)
-                Text(pointsLine)
+            if let note = MembershipSheet.pointsRecipientNote(welcome.pointsRecipient, monthlyPoints: monthlyPoints, locale: locale) {
+                // 点数不发到当前账号（未登录开通、绑定在另一个账号）：只写一句说明，不放打勾的胶囊
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
+            } else {
+                HStack(spacing: 6) {
+                    HandDrawnTick().frame(width: 15, height: 9)
+                    Text(pointsLine)
+                }
+                .font(.footnote)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+                .padding(.top, 14)
             }
-            .font(.footnote)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Capsule().fill(Color.primary.opacity(0.08)))
-            .padding(.top, 14)
             Spacer()
             Button(action: onStart) {
                 Text(text("membership.welcome.start"))
