@@ -65,7 +65,7 @@ nonisolated enum SyncJSONValue: Codable, Equatable, Sendable {
     /// - Parameter payload: `SyncPayloadCoder` 生成的 JSON。
     /// - Throws: JSON 不合法或顶层不是对象时抛出 `DecodingError`。
     init(payload: Data) throws {
-        let value = try JSONDecoder().decode(SyncJSONValue.self, from: payload)
+        let value = try Self.payloadDecoder.decode(SyncJSONValue.self, from: payload)
         guard case .object = value else {
             throw DecodingError.dataCorrupted(
                 DecodingError.Context(codingPath: [], debugDescription: "同步内容必须是 JSON 对象")
@@ -79,10 +79,18 @@ nonisolated enum SyncJSONValue: Codable, Equatable, Sendable {
     /// - Returns: JSON 字节。
     /// - Throws: 编码失败时抛出底层错误（如 NaN）。
     func jsonData() throws -> Data {
+        try Self.sortedKeysEncoder.encode(self)
+    }
+
+    /// 复用的解码器：推送、应用大批记录时每条都要解析，避免逐条创建。不改配置，可在多个线程共用。
+    private static let payloadDecoder = JSONDecoder()
+
+    /// 复用的按键排序编码器：全量同步应用每条记录前都要转一次，避免逐条创建。创建后不再改配置，可在多个线程共用。
+    private static let sortedKeysEncoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(self)
-    }
+        return encoder
+    }()
 }
 
 /// 推送的一条本地变更：新增、修改或删除（墓碑）。

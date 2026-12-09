@@ -127,10 +127,13 @@ enum AccountTransactionHistoryPresentation {
         var days: [AccountTransactionHistoryDayPresentation] = []
         var currentDay: Int?
         var currentRows: [AccountTransactionHistoryRowPresentation] = []
+        // 流水远多于业务日：日期解析和短日期格式化按业务日各做一次，结果与 `formattedDate(_:locale:calendar:)` 一致。
+        var dayCache = TransactionDay.DateCache(calendar: calendar, locale: locale)
+        var formattedDates: [Int: String] = [:]
 
         func closeCurrentDay() {
             guard let transactionDay = currentDay, !currentRows.isEmpty else { return }
-            let date = TransactionDay.date(from: transactionDay, calendar: calendar, locale: locale)
+            let date = dayCache.date(for: transactionDay)
             days.append(
                 AccountTransactionHistoryDayPresentation(
                     transactionDay: transactionDay,
@@ -142,14 +145,26 @@ enum AccountTransactionHistoryPresentation {
         }
 
         for transaction in transactions {
-            guard let presentation = row(
+            guard let payload = try? transaction.validatedPayload() else { continue }
+            let transactionDay = transaction.transactionDay
+            let formattedDate: String
+            if let cached = formattedDates[transactionDay] {
+                formattedDate = cached
+            } else {
+                formattedDate = dayCache.date(for: transactionDay).map {
+                    BookkeepingDateFormatting.shortDate($0, locale: locale, calendar: calendar)
+                } ?? String(transactionDay)
+                formattedDates[transactionDay] = formattedDate
+            }
+            let presentation = row(
                 for: transaction,
+                payload: payload,
+                formattedDate: formattedDate,
                 locale: locale,
-                calendar: calendar,
                 catalog: catalog,
                 accountID: accountID,
                 accountNames: accountNames
-            ) else { continue }
+            )
             if transaction.transactionDay != currentDay {
                 closeCurrentDay()
                 currentDay = transaction.transactionDay

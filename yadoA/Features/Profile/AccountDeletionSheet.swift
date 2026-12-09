@@ -566,6 +566,8 @@ struct AccountDeletionSheet: View {
         ticket: String,
         syncLifecycle: SyncLifecycle
     ) async -> AccountDeletionOutcome {
+        // 恢复、撤销或清除还在进行时先等它做完，免得清除后又被它写回数据
+        await DataOperationActivity.shared.waitUntilIdle()
         let authStore = authStore
         let api = AccountDeletionAPI(hubAccessToken: { try await authStore.accessTokenForHubService() })
         var remoteError: Error?

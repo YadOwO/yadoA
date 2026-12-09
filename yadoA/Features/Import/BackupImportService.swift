@@ -5,9 +5,13 @@ import SwiftData
 ///
 /// 错误不携带可展示的记录细节；用户界面只呈现按类别区分的通用文案，
 /// 避免把财务数据细节泄露到弹窗之外的位置。
-enum BackupImportError: Error, Equatable {
+/// 不绑定主 actor：读取和解码在后台线程进行，也要能抛出这些错误。
+nonisolated enum BackupImportError: Error, Equatable {
     /// 所选文件无法读取（含安全作用域访问失败）。
     case fileUnreadable
+
+    /// 所选文件超过备份的大小上限，不读取内容直接拒绝（多半选错了文件）。
+    case fileTooLarge
 
     /// 文件不是可解码的 yadoA 备份 JSON。
     case invalidFormat
@@ -59,6 +63,11 @@ nonisolated struct BackupImportPlan: Equatable, Sendable {
 
     /// 备份包含的流水数量。
     var transactionCount: Int { backup.transactions.count }
+
+    /// 生成计划时 `BackupImportService` 留下的校验结果编号；恢复时凭它直接复用校验结果，不再重新校验。
+    ///
+    /// 直接构造的计划（例如撤销时还原快照）为 `nil`，恢复时照常完整校验。
+    var preparationID: UUID?
 }
 
 /// 在主 actor 上完成「读取 → 解码 → 校验 → 整体替换」的本系统备份恢复服务。
@@ -66,8 +75,16 @@ nonisolated struct BackupImportPlan: Equatable, Sendable {
 /// 恢复语义为整体替换：成功后本地业务数据与备份完全一致，备份之外的记录被删除。
 /// 完整优先：任何一条记录不可靠时整次恢复失败，不写入部分数据；
 /// 全部变更在单一 context 中一次保存，保存失败时回滚，现有数据保持原样。
+///
+/// 读文件和解码在后台线程进行；校验要生成 SwiftData 模型，只能在主线程，
+/// 生成计划时校验一次并留下结果，用户确认后恢复直接复用，不再重复校验。
 @MainActor
 final class BackupImportService {
+    /// 备份文件的默认大小上限（100 MB）。
+    ///
+    /// 5 万条流水的备份约 25 MB，留足余量；超过的多半不是备份，不读进内存。
+    nonisolated static let defaultMaximumFileSize = 100 * 1024 * 1024
+
     /// 应用或测试持有的完整本地财务容器。
     private let container: ModelContainer
 
@@ -77,41 +94,61 @@ final class BackupImportService {
     /// 恢复成功后写入账本币种的本机存储；测试时可注入隔离实例。
     private let defaults: UserDefaults
 
+    /// 允许读取的备份文件大小上限（字节）；测试可注入很小的值来覆盖拒绝路径。
+    private let maximumFileSize: Int
+
+    /// 最近一次生成计划时的校验结果，等用户确认后由恢复取走；取消或重新选择文件时丢弃。
+    private var prepared: PreparedRecords?
+
+    /// 生成计划时留下的校验结果及其编号。
+    private struct PreparedRecords {
+        /// 与 `BackupImportPlan.preparationID` 对应的编号。
+        let id: UUID
+
+        /// 由计划里的备份转换出、尚未插入任何 context 的模型。
+        let records: ValidatedRecords
+    }
+
     /// 创建备份导入服务。
     ///
     /// - Parameters:
     ///   - container: 应用或测试持有的完整本地财务容器。
     ///   - beforeSave: 内存修改完成后、显式保存前执行的故障注入点。
     ///   - defaults: 读取当前账本币种、恢复后写入备份币种的本机存储。
+    ///   - maximumFileSize: 允许读取的备份文件大小上限（字节）。
     init(
         container: ModelContainer,
         beforeSave: @escaping () throws -> Void = {},
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        maximumFileSize: Int = BackupImportService.defaultMaximumFileSize
     ) {
         self.container = container
         self.beforeSave = beforeSave
         self.defaults = defaults
+        self.maximumFileSize = maximumFileSize
     }
 
     /// 读取用户选择的备份文件并生成恢复计划；不修改本地存储。
     ///
+    /// 先看文件大小，超过上限直接拒绝；读取和解码在后台线程进行，校验回到主线程。
+    ///
     /// - Parameter url: 文件选择器返回的地址，可能位于应用沙盒之外。
     /// - Returns: 已通过完整校验的恢复计划。
-    /// - Throws: 读取、解码、版本或内容校验失败时抛出 `BackupImportError`。
-    func prepare(from url: URL) throws -> BackupImportPlan {
+    /// - Throws: 读取、大小、解码、版本或内容校验失败时抛出 `BackupImportError`。
+    func prepare(from url: URL) async throws -> BackupImportPlan {
         // 沙盒外文件必须在安全作用域内读取；沙盒内地址返回 false 也可直接读取。
         let isAccessing = url.startAccessingSecurityScopedResource()
         defer {
             if isAccessing { url.stopAccessingSecurityScopedResource() }
         }
 
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch {
-            throw BackupImportError.fileUnreadable
-        }
-        return try prepare(from: data)
+        let maximumFileSize = maximumFileSize
+        let backup = try await Task.detached(priority: .userInitiated) {
+            try BackupImportService.readBackup(at: url, maximumFileSize: maximumFileSize)
+        }.value
+        // 接下来的校验要在主线程生成模型、会占住主线程一会儿，先让出一下把界面更新处理掉
+        await DataOperationActivity.letInterfaceUpdate()
+        return try makePlan(for: backup)
     }
 
     /// 解码并校验备份数据，生成恢复计划；不修改本地存储。
@@ -120,28 +157,109 @@ final class BackupImportService {
     /// - Returns: 已通过完整校验的恢复计划。
     /// - Throws: 解码、版本或内容校验失败时抛出 `BackupImportError`。
     func prepare(from data: Data) throws -> BackupImportPlan {
+        try makePlan(for: Self.decodedBackup(from: data))
+    }
+
+    /// 丢弃最近一次生成计划时留下的校验结果；用户取消确认时调用，释放这部分内存。
+    func discardPreparedRecords() {
+        prepared = nil
+    }
+
+    /// 在后台线程读取并解码备份文件；不碰本地存储。
+    ///
+    /// - Parameters:
+    ///   - url: 备份文件地址；调用方负责安全作用域。
+    ///   - maximumFileSize: 允许读取的大小上限（字节）。
+    /// - Returns: 解码后、格式版本受支持的备份信封。
+    /// - Throws: 读不到抛出 `.fileUnreadable`，超过上限抛出 `.fileTooLarge`，
+    ///   解码失败抛出 `.invalidFormat`，版本不支持抛出 `.unsupportedVersion`。
+    nonisolated static func readBackup(at url: URL, maximumFileSize: Int) throws -> BackupFile {
+        let declaredSize: Int?
+        do {
+            declaredSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        } catch {
+            throw BackupImportError.fileUnreadable
+        }
+        if let declaredSize, declaredSize > maximumFileSize {
+            throw BackupImportError.fileTooLarge
+        }
+
+        let data: Data
+        do {
+            // 能映射时不整份拷进内存，解码按需读页
+            data = try Data(contentsOf: url, options: .mappedIfSafe)
+        } catch {
+            throw BackupImportError.fileUnreadable
+        }
+        // 文件系统没报大小时以实际读到的为准
+        guard data.count <= maximumFileSize else { throw BackupImportError.fileTooLarge }
+        return try decodedBackup(from: data)
+    }
+
+    /// 解码备份 JSON 并检查格式版本；不做记录校验，也不生成模型，可以在后台线程调用。
+    ///
+    /// - Parameter data: 备份文件的原始 JSON 数据。
+    /// - Returns: 格式版本受支持的备份信封。
+    /// - Throws: 解码失败抛出 `.invalidFormat`，版本不支持抛出 `.unsupportedVersion`。
+    nonisolated static func decodedBackup(from data: Data) throws -> BackupFile {
         let backup: BackupFile
         do {
-            backup = try BackupFileEncoding.decode(data)
+            backup = try autoreleasepool { try BackupFileEncoding.decode(data) }
         } catch {
             throw BackupImportError.invalidFormat
         }
-        _ = try Self.validatedRecords(from: backup)
+        guard supportedFormatVersions.contains(backup.formatVersion) else {
+            throw BackupImportError.unsupportedVersion(backup.formatVersion)
+        }
+        return backup
+    }
+
+    /// 校验备份、读取本机现状并生成计划；校验结果留到恢复时复用。
+    ///
+    /// - Parameter backup: 已解码的备份信封。
+    /// - Returns: 带校验结果编号的恢复计划。
+    /// - Throws: 内容校验失败抛出对应 `BackupImportError`；读取本机数据失败抛出 `.restoreFailed`。
+    private func makePlan(for backup: BackupFile) throws -> BackupImportPlan {
+        prepared = nil
+        let records = try Self.validatedRecords(from: backup)
 
         let context = container.makeManualSaveContext()
+        let plan: BackupImportPlan
         do {
             let existingCount = try context.fetchCount(FetchDescriptor<Account>())
                 + context.fetchCount(FetchDescriptor<AccountTransaction>())
                 + context.fetchCount(FetchDescriptor<UserSubscription>())
                 + context.fetchCount(FetchDescriptor<RecurringRule>())
-            return BackupImportPlan(
+            plan = BackupImportPlan(
                 backup: backup,
                 replacesExistingData: existingCount > 0,
-                currentCurrencyCode: try BookkeepingCurrency.current(in: context, defaults: defaults)
+                currentCurrencyCode: try BookkeepingCurrency.current(in: context, defaults: defaults),
+                preparationID: UUID()
             )
         } catch {
             throw BackupImportError.restoreFailed
         }
+        if let id = plan.preparationID {
+            prepared = PreparedRecords(id: id, records: records)
+        }
+        return plan
+    }
+
+    /// 取出计划对应的校验结果；没有留下或编号对不上时按计划里的备份重新完整校验。
+    ///
+    /// 留下的结果只能用一次：模型插入过 context 后不能再插入另一个 context，
+    /// 所以无论恢复成败都不再保留。
+    ///
+    /// - Parameter plan: 要恢复的计划。
+    /// - Returns: 尚未插入任何 context 的模型。
+    /// - Throws: 重新校验失败时抛出对应 `BackupImportError`。
+    private func takeRecords(for plan: BackupImportPlan) throws -> ValidatedRecords {
+        let stored = prepared
+        prepared = nil
+        if let stored, let id = plan.preparationID, stored.id == id {
+            return stored.records
+        }
+        return try Self.validatedRecords(from: plan.backup)
     }
 
     /// 用备份整体替换本地业务数据。
@@ -149,77 +267,46 @@ final class BackupImportService {
     /// 与备份同 UUID 的现有记录原地覆盖，其余现有记录删除，缺少的记录插入；
     /// 不对同一唯一标识执行「先删后插」，避免唯一约束在同一次保存中冲突。
     ///
+    /// 计划由本服务的 `prepare` 生成时直接复用当时的校验结果，否则（例如撤销时还原快照）先完整校验。
+    /// 整个写入在一次同步执行里完成，中途不让出主线程，保证不会和别处的保存交错。
+    ///
     /// - Parameter plan: 用户已确认的恢复计划。
     /// - Throws: 校验失败抛出对应 `BackupImportError`；保存失败抛出
     ///   `.restoreFailed`，此时本地数据保持恢复前的状态。
     func restore(_ plan: BackupImportPlan) throws {
-        let records = try Self.validatedRecords(from: plan.backup)
+        let records = try takeRecords(for: plan)
         let context = container.makeManualSaveContext()
         do {
-            var staleAccounts = Dictionary(
-                try context.fetch(FetchDescriptor<Account>()).map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
+            try replace(
+                with: records.accounts,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
             )
-            for account in records.accounts {
-                if let existing = staleAccounts.removeValue(forKey: account.id) {
-                    existing.overwrite(with: account)
-                } else {
-                    context.insert(account)
-                }
-            }
-            staleAccounts.values.forEach(context.delete)
-
-            var staleTransactions = Dictionary(
-                try context.fetch(FetchDescriptor<AccountTransaction>()).map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
+            try replace(
+                with: records.transactions,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
             )
-            for transaction in records.transactions {
-                if let existing = staleTransactions.removeValue(forKey: transaction.id) {
-                    existing.overwrite(with: transaction)
-                } else {
-                    context.insert(transaction)
-                }
-            }
-            staleTransactions.values.forEach(context.delete)
-
-            var staleCategories = Dictionary(
-                try context.fetch(FetchDescriptor<BookkeepingCategory>()).map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
+            try replace(
+                with: records.categories,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
             )
-            for category in records.categories {
-                if let existing = staleCategories.removeValue(forKey: category.id) {
-                    existing.overwrite(with: category)
-                } else {
-                    context.insert(category)
-                }
-            }
-            staleCategories.values.forEach(context.delete)
-
-            var staleRules = Dictionary(
-                try context.fetch(FetchDescriptor<RecurringRule>()).map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
+            try replace(
+                with: records.recurringRules,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
             )
-            for rule in records.recurringRules {
-                if let existing = staleRules.removeValue(forKey: rule.id) {
-                    existing.overwrite(with: rule)
-                } else {
-                    context.insert(rule)
-                }
-            }
-            staleRules.values.forEach(context.delete)
-
-            var staleSubscriptions = Dictionary(
-                try context.fetch(FetchDescriptor<UserSubscription>()).map { ($0.id, $0) },
-                uniquingKeysWith: { first, _ in first }
+            try replace(
+                with: records.subscriptions,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
             )
-            for subscription in records.subscriptions {
-                if let existing = staleSubscriptions.removeValue(forKey: subscription.id) {
-                    existing.overwrite(with: subscription)
-                } else {
-                    context.insert(subscription)
-                }
-            }
-            staleSubscriptions.values.forEach(context.delete)
 
             try restorePreference(plan.backup.bookkeepingPreference, in: context)
             try context.saveOrRollback(beforeSave: beforeSave)
@@ -233,6 +320,44 @@ final class BackupImportService {
         }
         // 账本已被替换：对话记录保留，但当前对话段不能再撤销或引用替换前的数据
         NotificationCenter.default.post(name: .aiChatContextInvalidated, object: nil)
+    }
+
+    /// 让某一类记录与备份一致：同 UUID 的原地覆盖，备份里新增的插入，备份之外的删除。
+    ///
+    /// 按块处理，每块包一层 `autoreleasepool`，几万条流水时内存不会一路涨上去。
+    ///
+    /// - Parameters:
+    ///   - incoming: 由备份转换出、尚未插入 context 的模型。
+    ///   - context: 本次恢复独占的 context。
+    ///   - id: 取模型的稳定 UUID。
+    ///   - overwrite: 用备份模型覆盖现有模型（第一个参数）的全部持久化字段。
+    /// - Throws: 读取现有记录失败时抛出。
+    private func replace<Model: PersistentModel>(
+        with incoming: [Model],
+        in context: ModelContext,
+        id: (Model) -> UUID,
+        overwrite: (Model, Model) -> Void
+    ) throws {
+        var stale: [UUID: Model] = [:]
+        try autoreleasepool {
+            let existing = try context.fetch(FetchDescriptor<Model>())
+            stale.reserveCapacity(existing.count)
+            for model in existing where stale[id(model)] == nil {
+                stale[id(model)] = model
+            }
+        }
+        BackupBatching.forEachChunk(of: incoming) { chunk in
+            for model in chunk {
+                if let existing = stale.removeValue(forKey: id(model)) {
+                    overwrite(existing, model)
+                } else {
+                    context.insert(model)
+                }
+            }
+        }
+        BackupBatching.forEachChunk(of: Array(stale.values)) { chunk in
+            chunk.forEach(context.delete)
+        }
     }
 
     /// 让 canonical 偏好与备份一致，并清理非 canonical 的残留偏好记录。
@@ -274,7 +399,7 @@ final class BackupImportService {
 
 extension BackupImportService {
     /// 当前 App 能够恢复的备份格式版本范围。
-    static let supportedFormatVersions = 1...BackupFormatVersion.current
+    nonisolated static let supportedFormatVersions = 1...BackupFormatVersion.current
 
     /// 备份转换出的、尚未插入任何 context 的持久化模型。
     struct ValidatedRecords {
@@ -325,7 +450,9 @@ extension BackupImportService {
         )
 
         var transactionIDs = Set<UUID>()
-        let transactions = try backup.transactions.map { transaction in
+        transactionIDs.reserveCapacity(backup.transactions.count)
+        // 几万条流水时分块转换，每块释放一次临时对象
+        let transactions = try BackupBatching.map(backup.transactions) { transaction in
             guard transactionIDs.insert(transaction.id).inserted,
                   accountIDs.contains(transaction.accountID),
                   transaction.counterpartAccountID.map(accountIDs.contains) ?? true
@@ -452,65 +579,115 @@ extension BackupImportService {
     /// 严格解析备份中的十进制金额字符串（`Decimal.description` 的表达）。
     ///
     /// `Decimal(string:)` 会接受 `"12abc"` 这类前缀合法的输入，因此先做整串格式校验。同步应用远端记录时复用。
-    static func decimal(from text: String) -> Decimal? {
-        guard text.wholeMatch(of: #/-?[0-9]+(\.[0-9]+)?/#) != nil else { return nil }
-        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+    /// 每条流水要调用好几次，所以格式校验手写、语言环境只建一次，不用正则。
+    nonisolated static func decimal(from text: String) -> Decimal? {
+        guard isPlainDecimalLiteral(text) else { return nil }
+        return Decimal(string: text, locale: posixLocale)
+    }
+
+    /// 解析金额固定使用的语言环境：小数点是 `.`，不随用户设置变化。
+    nonisolated private static let posixLocale = Locale(identifier: "en_US_POSIX")
+
+    /// 整串是否为 `-?[0-9]+(\.[0-9]+)?`：可选负号、至少一位整数、可选的「小数点 + 至少一位小数」。
+    ///
+    /// 只认 ASCII 数字；正号、空白、指数、千分位和只有小数点一侧有数字的写法都不接受。
+    ///
+    /// - Parameter text: 待检查的金额字符串。
+    /// - Returns: 是否符合格式。
+    nonisolated static func isPlainDecimalLiteral(_ text: String) -> Bool {
+        var integerDigits = 0
+        var fractionDigits = 0
+        var hasDecimalPoint = false
+        for (offset, byte) in text.utf8.enumerated() {
+            switch byte {
+            case UInt8(ascii: "0")...UInt8(ascii: "9"):
+                if hasDecimalPoint {
+                    fractionDigits += 1
+                } else {
+                    integerDigits += 1
+                }
+            case UInt8(ascii: "-") where offset == 0:
+                continue
+            case UInt8(ascii: ".") where !hasDecimalPoint && integerDigits > 0:
+                hasDecimalPoint = true
+            default:
+                return false
+            }
+        }
+        return integerDigits > 0 && (!hasDecimalPoint || fractionDigits > 0)
     }
 }
 
 // MARK: - 原地覆盖（同步应用远端记录时复用）
 
+extension PersistentModel {
+    /// 值和现有值不同时才写入。
+    ///
+    /// SwiftData 只要赋值就把记录算作已修改，哪怕值没变；整体恢复时几万条没变的流水会因此
+    /// 全部进入保存和同步登记。跳过相同的值，只有真正变了的记录才算修改。
+    ///
+    /// - Parameters:
+    ///   - keyPath: 要写入的持久化属性。
+    ///   - value: 新值。
+    func setIfChanged<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<Self, Value>, to value: Value) {
+        if self[keyPath: keyPath] != value {
+            self[keyPath: keyPath] = value
+        }
+    }
+}
+
 extension Account {
-    /// 用已校验的备份账户覆盖除稳定标识外的全部持久化字段。
+    /// 用已校验的备份账户覆盖除稳定标识外的全部持久化字段；值相同的字段不写，避免把没变的账户算作修改。
     func overwrite(with other: Account) {
-        typeRawValue = other.typeRawValue
-        templateID = other.templateID
-        name = other.name
-        note = other.note
-        lastFourDigits = other.lastFourDigits
-        balance = other.balance
-        openingBalance = other.openingBalance
-        currencyCode = other.currencyCode
-        createdAt = other.createdAt
-        updatedAt = other.updatedAt
-        deactivatedAt = other.deactivatedAt
-        excludedFromNetWorth = other.excludedFromNetWorth
+        setIfChanged(\.typeRawValue, to: other.typeRawValue)
+        setIfChanged(\.templateID, to: other.templateID)
+        setIfChanged(\.name, to: other.name)
+        setIfChanged(\.note, to: other.note)
+        setIfChanged(\.lastFourDigits, to: other.lastFourDigits)
+        setIfChanged(\.balance, to: other.balance)
+        setIfChanged(\.openingBalance, to: other.openingBalance)
+        setIfChanged(\.currencyCode, to: other.currencyCode)
+        setIfChanged(\.createdAt, to: other.createdAt)
+        setIfChanged(\.updatedAt, to: other.updatedAt)
+        setIfChanged(\.deactivatedAt, to: other.deactivatedAt)
+        setIfChanged(\.excludedFromNetWorth, to: other.excludedFromNetWorth)
     }
 }
 
 extension BookkeepingCategory {
-    /// 用已校验的备份分类覆盖除稳定标识外的全部持久化字段。
+    /// 用已校验的备份分类覆盖除稳定标识外的全部持久化字段；值相同的字段不写。
     func overwrite(with other: BookkeepingCategory) {
-        directionRawValue = other.directionRawValue
-        key = other.key
-        customName = other.customName
-        symbolName = other.symbolName
-        sortIndex = other.sortIndex
-        updatedAt = other.updatedAt
-        deletedAt = other.deletedAt
-        replacementKey = other.replacementKey
+        setIfChanged(\.directionRawValue, to: other.directionRawValue)
+        setIfChanged(\.key, to: other.key)
+        setIfChanged(\.customName, to: other.customName)
+        setIfChanged(\.symbolName, to: other.symbolName)
+        setIfChanged(\.sortIndex, to: other.sortIndex)
+        setIfChanged(\.updatedAt, to: other.updatedAt)
+        setIfChanged(\.deletedAt, to: other.deletedAt)
+        setIfChanged(\.replacementKey, to: other.replacementKey)
     }
 }
 
 extension AccountTransaction {
-    /// 用已校验的备份流水覆盖除稳定标识外的全部持久化字段。
+    /// 用已校验的备份流水覆盖除稳定标识外的全部持久化字段；值相同的字段不写，
+    /// 整体恢复时没变的流水不会被算作修改、也不会进入同步登记。
     func overwrite(with other: AccountTransaction) {
-        accountID = other.accountID
-        typeRawValue = other.typeRawValue
-        categoryRawValue = other.categoryRawValue
-        amount = other.amount
-        balanceBefore = other.balanceBefore
-        balanceAfter = other.balanceAfter
-        balanceDelta = other.balanceDelta
-        counterpartAccountID = other.counterpartAccountID
-        currencyCode = other.currencyCode
-        transactionDay = other.transactionDay
-        note = other.note
-        savedAt = other.savedAt
-        recurringRuleID = other.recurringRuleID
-        originalAmount = other.originalAmount
-        originalCurrencyCode = other.originalCurrencyCode
-        exchangeRate = other.exchangeRate
+        setIfChanged(\.accountID, to: other.accountID)
+        setIfChanged(\.typeRawValue, to: other.typeRawValue)
+        setIfChanged(\.categoryRawValue, to: other.categoryRawValue)
+        setIfChanged(\.amount, to: other.amount)
+        setIfChanged(\.balanceBefore, to: other.balanceBefore)
+        setIfChanged(\.balanceAfter, to: other.balanceAfter)
+        setIfChanged(\.balanceDelta, to: other.balanceDelta)
+        setIfChanged(\.counterpartAccountID, to: other.counterpartAccountID)
+        setIfChanged(\.currencyCode, to: other.currencyCode)
+        setIfChanged(\.transactionDay, to: other.transactionDay)
+        setIfChanged(\.note, to: other.note)
+        setIfChanged(\.savedAt, to: other.savedAt)
+        setIfChanged(\.recurringRuleID, to: other.recurringRuleID)
+        setIfChanged(\.originalAmount, to: other.originalAmount)
+        setIfChanged(\.originalCurrencyCode, to: other.originalCurrencyCode)
+        setIfChanged(\.exchangeRate, to: other.exchangeRate)
     }
 }
 

@@ -12,9 +12,6 @@ enum SyncChangeTracker {
     /// 读取绑定状态的 UserDefaults；测试可替换为独立的 suite。
     static var defaults: UserDefaults = .standard
 
-    /// 一次保存涉及的记录数超过该值时，一次读出全部台账，避免谓词参数过多。
-    private static let batchLookupThreshold = 200
-
     /// 把 context 中尚未保存的新增、修改、删除登记到同步台账；不保存。
     ///
     /// - Parameters:
@@ -40,8 +37,8 @@ enum SyncChangeTracker {
         }
         guard !upserts.isEmpty || !deletions.isEmpty else { return 0 }
 
-        let entries = try existingEntries(
-            keys: Set(upserts.keys).union(deletions.keys),
+        let entries = try SyncLedgerEntry.entries(
+            forKeys: Set(upserts.keys).union(deletions.keys),
             in: context
         )
         var recordedCount = 0
@@ -86,27 +83,5 @@ enum SyncChangeTracker {
             recordedCount += 1
         }
         return recordedCount
-    }
-
-    /// 按唯一键读取已有台账。
-    private static func existingEntries(
-        keys: Set<String>,
-        in context: ModelContext
-    ) throws -> [String: SyncLedgerEntry] {
-        let entries: [SyncLedgerEntry]
-        if keys.count > batchLookupThreshold {
-            entries = try context.fetch(FetchDescriptor<SyncLedgerEntry>())
-                .filter { keys.contains($0.key) }
-        } else {
-            let keyList = Array(keys)
-            entries = try context.fetch(
-                FetchDescriptor<SyncLedgerEntry>(
-                    predicate: #Predicate<SyncLedgerEntry> { entry in
-                        keyList.contains(entry.key)
-                    }
-                )
-            )
-        }
-        return Dictionary(entries.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
     }
 }

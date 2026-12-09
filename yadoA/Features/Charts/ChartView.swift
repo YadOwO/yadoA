@@ -10,7 +10,8 @@ struct ChartView: View {
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     /// 会员：分类统计页只给会员，非会员点入口先打开会员功能演示。没注入时不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
-    @Query private var transactions: [AccountTransaction]
+    /// 最多取一条收支，仅用于判断账本是否为空；空账本时整页换成引导，分类统计入口也随之隐藏。
+    @Query private var anyBookkeepingEntry: [AccountTransaction]
     @Query private var categories: [BookkeepingCategory]
 
     /// 当前展示的收支类型，默认支出。
@@ -34,7 +35,9 @@ struct ChartView: View {
     /// - Parameter onAddEntry: 用户在空状态点击"记一笔"时的回调。
     init(onAddEntry: @escaping () -> Void = {}) {
         self.onAddEntry = onAddEntry
-        _transactions = Query(ChartOverviewPresentation.descriptor())
+        var descriptor = ChartOverviewPresentation.descriptor()
+        descriptor.fetchLimit = 1
+        _anyBookkeepingEntry = Query(descriptor)
         _categories = Query()
     }
 
@@ -46,128 +49,135 @@ struct ChartView: View {
                 locale: locale
             )
         }
-        let chart = ChartOverviewPresentation(
-            period: selectedPeriod,
-            entryType: selectedEntryType,
-            anchorDate: selectedAnchorDate,
-            transactions: transactions,
-            calendar: environmentCalendar,
-            locale: locale,
-            currencyCode: currencyCode,
-            catalog: BookkeepingCategoryCatalog(categories: categories)
-        )
 
         Group {
-            if transactions.isEmpty {
+            if anyBookkeepingEntry.isEmpty {
                 // 账本里一笔收支都没有：筛选和空坐标轴没有意义，整页换成引导。
                 ChartEmptyState(onAddEntry: onAddEntry)
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        ChartFilterSwitches(
-                            entryType: Binding(
-                                get: { selectedEntryType },
-                                set: { entryType in
-                                    // 切换收支时保留当前显示日期，便于比较同一周期。
-                                    selectAnchorDate(chart.anchorDate)
-                                    selectedEntryType = entryType
-                                }
-                            ),
-                            period: $selectedPeriod
-                        )
-
-                        ChartTimeSelector(
-                            chart: chart,
-                            onSelectPrevious: {
-                                selectAnchorDate(ChartOverviewPresentation.shiftedAnchorDate(
-                                    chart.anchorDate,
-                                    period: selectedPeriod,
-                                    by: -1,
-                                    calendar: environmentCalendar
-                                ))
-                            },
-                            onSelectNext: {
-                                selectAnchorDate(ChartOverviewPresentation.shiftedAnchorDate(
-                                    chart.anchorDate,
-                                    period: selectedPeriod,
-                                    by: 1,
-                                    calendar: environmentCalendar
-                                ))
-                            },
-                            onSelectMonth: {
-                                isMonthPickerPresented = true
-                            }
-                        )
-
-                        ChartTrendCard(chart: chart)
-
-                        // 当前周期没有记录时趋势卡已经给出提示，不再重复一段空的分类排行。
-                        if chart.transactionCount > 0 {
-                            CategoryRankingView(
-                                title: AccountLocalization.string(
-                                    selectedEntryType == .expense
-                                        ? "category.ranking.expense.title"
-                                        : "category.ranking.income.title",
-                                    locale: locale
-                                ),
-                                items: chart.categoryRanking,
-                                currencyCode: currencyCode
-                            ) { item in
-                                // 点一个分类，看它在当前周期里的每一笔
-                                ChartsRoute.categoryEntries(
-                                    entryType: selectedEntryType,
-                                    categoryID: item.id,
-                                    period: selectedPeriod,
-                                    anchorDay: TransactionDay.encode(chart.anchorDate, calendar: environmentCalendar)
-                                )
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+                // 只读取当前周期的流水；工具栏和月份选择器要用投影里的周期日期，跟着内容一起放在查询里面
+                ChartPeriodQuery(
+                    period: selectedPeriod,
+                    entryType: selectedEntryType,
+                    anchorDate: selectedAnchorDate,
+                    calendar: environmentCalendar,
+                    locale: locale,
+                    currencyCode: currencyCode,
+                    catalog: BookkeepingCategoryCatalog(categories: categories)
+                ) { chart, _ in
+                    chartContent(chart)
                 }
-                // 图表始终是单栏；宽屏时居中排成阅读宽度，内容自己带 20pt 左右留白
-                .readableContentWidth()
             }
         }
         .paperPage()
         .navigationTitle(AppTab.charts.title(locale: locale))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // 空账本没有可统计的分类，分类统计入口随空状态一起隐藏。
-            if !transactions.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if membership?.isMember ?? true {
-                        NavigationLink(
-                            value: ChartsRoute.categoryBreakdown(
-                                entryType: selectedEntryType,
-                                period: selectedPeriod,
-                                anchorDay: TransactionDay.encode(chart.anchorDate, calendar: environmentCalendar)
-                            )
-                        ) {
-                            Label(
-                                AccountLocalization.string("chart.category.title", locale: locale),
-                                systemImage: "chart.pie"
-                            )
+        .membershipFeaturePreview(.categoryBreakdown, isPresented: $isPresentingFeaturePreview)
+    }
+
+    /// 账本有收支时的图表内容，连同分类统计入口和月份选择器。
+    ///
+    /// - Parameter chart: 当前周期的图表投影。
+    @ViewBuilder
+    private func chartContent(_ chart: ChartOverviewPresentation) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                ChartFilterSwitches(
+                    entryType: Binding(
+                        get: { selectedEntryType },
+                        set: { entryType in
+                            // 切换收支时保留当前显示日期，便于比较同一周期。
+                            selectAnchorDate(chart.anchorDate)
+                            selectedEntryType = entryType
                         }
-                        .accessibilityIdentifier("chart-category-breakdown-entry")
-                    } else {
-                        // 工具栏按钮要同时给标题和图标（iPhone Duo 竖排），不放自定义的会员标识；点开是会员功能演示
-                        Button {
-                            isPresentingFeaturePreview = true
-                        } label: {
-                            Label(
-                                AccountLocalization.string("chart.category.title", locale: locale),
-                                systemImage: "chart.pie"
-                            )
-                        }
-                        .accessibilityHint(AccountLocalization.string("membership.locked.hint", locale: locale))
-                        .accessibilityIdentifier("chart-category-breakdown-entry")
+                    ),
+                    period: $selectedPeriod
+                )
+
+                ChartTimeSelector(
+                    chart: chart,
+                    onSelectPrevious: {
+                        selectAnchorDate(ChartOverviewPresentation.shiftedAnchorDate(
+                            chart.anchorDate,
+                            period: selectedPeriod,
+                            by: -1,
+                            calendar: environmentCalendar
+                        ))
+                    },
+                    onSelectNext: {
+                        selectAnchorDate(ChartOverviewPresentation.shiftedAnchorDate(
+                            chart.anchorDate,
+                            period: selectedPeriod,
+                            by: 1,
+                            calendar: environmentCalendar
+                        ))
+                    },
+                    onSelectMonth: {
+                        isMonthPickerPresented = true
+                    }
+                )
+
+                ChartTrendCard(chart: chart)
+
+                // 当前周期没有记录时趋势卡已经给出提示，不再重复一段空的分类排行。
+                if chart.transactionCount > 0 {
+                    CategoryRankingView(
+                        title: AccountLocalization.string(
+                            selectedEntryType == .expense
+                                ? "category.ranking.expense.title"
+                                : "category.ranking.income.title",
+                            locale: locale
+                        ),
+                        items: chart.categoryRanking,
+                        currencyCode: currencyCode
+                    ) { item in
+                        // 点一个分类，看它在当前周期里的每一笔
+                        ChartsRoute.categoryEntries(
+                            entryType: selectedEntryType,
+                            categoryID: item.id,
+                            period: selectedPeriod,
+                            anchorDay: TransactionDay.encode(chart.anchorDate, calendar: environmentCalendar)
+                        )
                     }
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
         }
-        .membershipFeaturePreview(.categoryBreakdown, isPresented: $isPresentingFeaturePreview)
+        // 图表始终是单栏；宽屏时居中排成阅读宽度，内容自己带 20pt 左右留白
+        .readableContentWidth()
+        .toolbar {
+            // 空账本不会走到这里，分类统计入口随空状态一起隐藏。
+            ToolbarItem(placement: .topBarTrailing) {
+                if membership?.isMember ?? true {
+                    NavigationLink(
+                        value: ChartsRoute.categoryBreakdown(
+                            entryType: selectedEntryType,
+                            period: selectedPeriod,
+                            anchorDay: TransactionDay.encode(chart.anchorDate, calendar: environmentCalendar)
+                        )
+                    ) {
+                        Label(
+                            AccountLocalization.string("chart.category.title", locale: locale),
+                            systemImage: "chart.pie"
+                        )
+                    }
+                    .accessibilityIdentifier("chart-category-breakdown-entry")
+                } else {
+                    // 工具栏按钮要同时给标题和图标（iPhone Duo 竖排），不放自定义的会员标识；点开是会员功能演示
+                    Button {
+                        isPresentingFeaturePreview = true
+                    } label: {
+                        Label(
+                            AccountLocalization.string("chart.category.title", locale: locale),
+                            systemImage: "chart.pie"
+                        )
+                    }
+                    .accessibilityHint(AccountLocalization.string("membership.locked.hint", locale: locale))
+                    .accessibilityIdentifier("chart-category-breakdown-entry")
+                }
+            }
+        }
         .sheet(isPresented: $isMonthPickerPresented) {
             NavigationStack {
                 HomeMonthPickerView(
@@ -197,6 +207,192 @@ struct ChartView: View {
         selectedAnchorDay = date.map {
             TransactionDay.encode($0, calendar: environmentCalendar)
         }
+    }
+}
+
+/// 只读取一个周期流水的图表查询外壳；图表页、分类统计和分类明细共用。
+///
+/// 还没选定日期时，用三条只取一笔的查询推算初始周期（规则同 `ChartOverviewPresentation.initialAnchorDate`），
+/// 保存新流水后这些查询自动刷新，初始周期随之变化，与以前每次重算全部流水的效果相同。
+/// 选定日期后这三条查询什么也不读。外壳的视图层级始终不变，切换周期和日期不会重建里面的内容。
+struct ChartPeriodQuery<Content: View>: View {
+    /// 本月内所选类型的任意一笔，只在推算初始周期时读取。
+    @Query private var currentMonthEntries: [AccountTransaction]
+
+    /// 本月之前所选类型最晚的一笔，只在推算初始周期时读取。
+    @Query private var latestEntryBefore: [AccountTransaction]
+
+    /// 本月之后所选类型最早的一笔，只在推算初始周期时读取。
+    @Query private var earliestEntryAfter: [AccountTransaction]
+
+    /// 当前周、月或年周期。
+    private let period: ChartPeriod
+
+    /// 要统计的收支类型。
+    private let entryType: BookkeepingEntryType
+
+    /// 已选定的周期日期；为空时按真实流水推算。
+    private let anchorDate: Date?
+
+    /// 推算初始周期时的“现在”。
+    private let now: Date
+
+    /// 提供时区和周起始规则的日历。
+    private let calendar: Calendar
+
+    /// 图表使用的语言环境。
+    private let locale: Locale
+
+    /// 金额展示使用的账本币种。
+    private let currencyCode: String
+
+    /// 分类排行解析名称与图标使用的分类目录。
+    private let catalog: BookkeepingCategoryCatalog
+
+    /// 用当前周期的投影和这个周期内所选类型的原始流水生成内容。
+    private let content: (ChartOverviewPresentation, [AccountTransaction]) -> Content
+
+    /// 创建周期查询。
+    ///
+    /// - Parameters:
+    ///   - period: 当前周、月或年周期。
+    ///   - entryType: 要统计的收支类型。
+    ///   - anchorDate: 已选定的周期日期；为空时按真实流水推算初始周期。
+    ///   - now: 推算初始周期时的当前日期。
+    ///   - calendar: 提供时区和周起始规则的日历。
+    ///   - locale: 图表使用的语言环境。
+    ///   - currencyCode: 金额展示使用的账本币种。
+    ///   - catalog: 分类目录。
+    ///   - content: 内容；第二个参数是当前周期内所选类型的原始流水，分类明细用它列出每一笔。
+    init(
+        period: ChartPeriod,
+        entryType: BookkeepingEntryType,
+        anchorDate: Date?,
+        now: Date = .now,
+        calendar: Calendar,
+        locale: Locale,
+        currencyCode: String,
+        catalog: BookkeepingCategoryCatalog,
+        @ViewBuilder content: @escaping (ChartOverviewPresentation, [AccountTransaction]) -> Content
+    ) {
+        self.period = period
+        self.entryType = entryType
+        self.anchorDate = anchorDate
+        self.now = now
+        self.calendar = calendar
+        self.locale = locale
+        self.currencyCode = currencyCode
+        self.catalog = catalog
+        self.content = content
+        // 已选定日期时不需要推算初始周期，三条查询换成什么也不读的版本
+        var descriptors = ChartOverviewPresentation.InitialAnchorDescriptors.matchingNothing
+        if anchorDate == nil,
+           let initialDescriptors = ChartOverviewPresentation.initialAnchorDescriptors(
+               entryType: entryType,
+               now: now,
+               calendar: calendar,
+               locale: locale
+           ) {
+            descriptors = initialDescriptors
+        }
+        _currentMonthEntries = Query(descriptors.currentMonth)
+        _latestEntryBefore = Query(descriptors.latestBefore)
+        _earliestEntryAfter = Query(descriptors.earliestAfter)
+    }
+
+    var body: some View {
+        let resolvedAnchorDate = anchorDate ?? ChartOverviewPresentation.initialAnchorDate(
+            currentMonthHasEntries: !currentMonthEntries.isEmpty,
+            latestDayBefore: latestEntryBefore.first?.transactionDay,
+            earliestDayAfter: earliestEntryAfter.first?.transactionDay,
+            now: now,
+            calendar: calendar,
+            locale: locale
+        )
+        ChartPeriodRangeQuery(
+            period: period,
+            entryType: entryType,
+            anchorDate: resolvedAnchorDate,
+            calendar: calendar,
+            locale: locale,
+            currencyCode: currencyCode,
+            catalog: catalog,
+            content: content
+        )
+    }
+}
+
+/// 按已确定的周期日期只读取这个周期内所选类型的流水，并生成图表投影。
+private struct ChartPeriodRangeQuery<Content: View>: View {
+    /// 当前周期内所选类型的收支。
+    @Query private var transactions: [AccountTransaction]
+
+    /// 当前周、月或年周期。
+    private let period: ChartPeriod
+
+    /// 要统计的收支类型。
+    private let entryType: BookkeepingEntryType
+
+    /// 定位周期的日期。
+    private let anchorDate: Date
+
+    /// 提供时区和周起始规则的日历。
+    private let calendar: Calendar
+
+    /// 图表使用的语言环境。
+    private let locale: Locale
+
+    /// 金额展示使用的账本币种。
+    private let currencyCode: String
+
+    /// 分类目录。
+    private let catalog: BookkeepingCategoryCatalog
+
+    /// 用投影和原始流水生成内容。
+    private let content: (ChartOverviewPresentation, [AccountTransaction]) -> Content
+
+    /// 按周期范围建立查询。
+    init(
+        period: ChartPeriod,
+        entryType: BookkeepingEntryType,
+        anchorDate: Date,
+        calendar: Calendar,
+        locale: Locale,
+        currencyCode: String,
+        catalog: BookkeepingCategoryCatalog,
+        content: @escaping (ChartOverviewPresentation, [AccountTransaction]) -> Content
+    ) {
+        self.period = period
+        self.entryType = entryType
+        self.anchorDate = anchorDate
+        self.calendar = calendar
+        self.locale = locale
+        self.currencyCode = currencyCode
+        self.catalog = catalog
+        self.content = content
+        _transactions = Query(ChartOverviewPresentation.descriptor(
+            period: period,
+            entryType: entryType,
+            anchorDate: anchorDate,
+            calendar: calendar,
+            locale: locale
+        ))
+    }
+
+    var body: some View {
+        content(
+            ChartOverviewPresentation(
+                period: period,
+                entryType: entryType,
+                anchorDate: anchorDate,
+                transactions: transactions,
+                calendar: calendar,
+                locale: locale,
+                currencyCode: currencyCode,
+                catalog: catalog
+            ),
+            transactions
+        )
     }
 }
 

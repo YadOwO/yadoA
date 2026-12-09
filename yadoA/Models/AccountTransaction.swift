@@ -685,4 +685,91 @@ extension AccountTransaction {
             }
         )
     }
+
+    /// 只读取业务日落在 `[startDay, endDay]` 闭区间内的收支，供首页月份、图表周期等只看一段时间的页面使用。
+    ///
+    /// 区间按 `YYYYMMDD` 整数比较，跨月时会把 `20261232` 这类不存在的日期也算进范围；
+    /// 这类脏数据仍由各投影的业务日校验排除，查询只负责把读取量压到这一段时间。
+    ///
+    /// - Parameters:
+    ///   - startDay: 包含在内的起始 `YYYYMMDD`。
+    ///   - endDay: 包含在内的结束 `YYYYMMDD`。
+    ///   - entryType: 只要支出或只要收入；为 `nil` 时两种都要。
+    ///   - sortBy: 排序，默认与首页一致的稳定顺序。
+    /// - Returns: 可直接交给 `@Query` 或 `ModelContext.fetch` 的描述符。
+    static func bookkeepingEntriesDescriptor(
+        from startDay: Int,
+        through endDay: Int,
+        entryType: BookkeepingEntryType? = nil,
+        sortBy: [SortDescriptor<AccountTransaction>] = AccountTransactionOrdering.sortDescriptors
+    ) -> FetchDescriptor<AccountTransaction> {
+        let (firstType, secondType) = bookkeepingTypeRawValues(for: entryType)
+        let lowerDay = startDay
+        let upperDay = endDay
+        return FetchDescriptor(
+            predicate: #Predicate<AccountTransaction> { transaction in
+                (transaction.typeRawValue == firstType || transaction.typeRawValue == secondType)
+                    && transaction.transactionDay >= lowerDay
+                    && transaction.transactionDay <= upperDay
+            },
+            sortBy: sortBy
+        )
+    }
+
+    /// 业务日早于 `day` 的收支里最晚的一笔，只取一条；用来找“往前最近一个有数据的月份或周期”。
+    ///
+    /// - Parameters:
+    ///   - day: 不包含在内的上界 `YYYYMMDD`。
+    ///   - entryType: 只要支出或只要收入；为 `nil` 时两种都要。
+    static func latestBookkeepingEntryDescriptor(
+        before day: Int,
+        entryType: BookkeepingEntryType? = nil
+    ) -> FetchDescriptor<AccountTransaction> {
+        let (firstType, secondType) = bookkeepingTypeRawValues(for: entryType)
+        let upperDay = day
+        var descriptor = FetchDescriptor(
+            predicate: #Predicate<AccountTransaction> { transaction in
+                (transaction.typeRawValue == firstType || transaction.typeRawValue == secondType)
+                    && transaction.transactionDay < upperDay
+            },
+            sortBy: [SortDescriptor(\AccountTransaction.transactionDay, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
+
+    /// 业务日晚于 `day` 的收支里最早的一笔，只取一条；用来找“往后最近一个有数据的月份或周期”。
+    ///
+    /// - Parameters:
+    ///   - day: 不包含在内的下界 `YYYYMMDD`。
+    ///   - entryType: 只要支出或只要收入；为 `nil` 时两种都要。
+    static func earliestBookkeepingEntryDescriptor(
+        after day: Int,
+        entryType: BookkeepingEntryType? = nil
+    ) -> FetchDescriptor<AccountTransaction> {
+        let (firstType, secondType) = bookkeepingTypeRawValues(for: entryType)
+        let lowerDay = day
+        var descriptor = FetchDescriptor(
+            predicate: #Predicate<AccountTransaction> { transaction in
+                (transaction.typeRawValue == firstType || transaction.typeRawValue == secondType)
+                    && transaction.transactionDay > lowerDay
+            },
+            sortBy: [SortDescriptor(\AccountTransaction.transactionDay, order: .forward)]
+        )
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
+
+    /// 谓词里比较的两个持久化类型值；只要一种方向时两个值相同，`#Predicate` 里不必分支。
+    private static func bookkeepingTypeRawValues(
+        for entryType: BookkeepingEntryType?
+    ) -> (String, String) {
+        let expenseType = AccountTransactionType.expense.rawValue
+        let incomeType = AccountTransactionType.income.rawValue
+        switch entryType {
+        case .expense: return (expenseType, expenseType)
+        case .income: return (incomeType, incomeType)
+        case nil: return (expenseType, incomeType)
+        }
+    }
 }

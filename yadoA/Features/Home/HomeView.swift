@@ -65,12 +65,11 @@ private struct HomeQueryContent: View {
     /// 语音记账共享状态；卡片上点选的流水通过它交给首页定位。
     @Environment(VoiceBookkeepingState.self) private var voice
     @Binding private var areAmountsVisible: Bool
-    @Query private var transactions: [AccountTransaction]
     @Query private var categories: [BookkeepingCategory]
     /// 判断流水所在账户是否还能修改，以及删除确认里显示账户名称。
     @Query private var accounts: [Account]
 
-    /// 当前已提交的月份；首次出现时由投影根据数据初始化。
+    /// 当前已提交的月份；首次出现时按数据选定。放在这一层而不是按月重建的子视图里，iPhone Duo 开合时不丢。
     @State private var selectedMonth: HomeMonth?
 
     /// 是否展示月份选择 Sheet。
@@ -109,7 +108,6 @@ private struct HomeQueryContent: View {
     init(areAmountsVisible: Binding<Bool>, onRepeatEntry: @escaping (DiningExpenseDraft) -> Void) {
         _areAmountsVisible = areAmountsVisible
         self.onRepeatEntry = onRepeatEntry
-        _transactions = Query(HomeOverviewPresentation.descriptor())
         _categories = Query()
     }
 
@@ -119,67 +117,21 @@ private struct HomeQueryContent: View {
     }
 
     var body: some View {
-        let presentation = HomeOverviewPresentation(
-            transactions: transactions,
-            calendar: environmentCalendar,
-            locale: locale,
-            catalog: catalog
-        )
-        let activeMonth = selectedMonth ?? presentation.initialMonth
-        let monthPresentation = presentation.presentation(for: activeMonth, retaining: deletedRows)
+        // 只有首次出现前 `selectedMonth` 还没定下来时才读库，之后不再计算
+        let activeMonth = selectedMonth ?? initialMonth()
 
-        GeometryReader { geometry in
-            VStack(spacing: 0) {
-                let header = HomeOverviewHeader(
-                    monthPresentation: monthPresentation,
-                    areAmountsVisible: $areAmountsVisible
-                )
-                // 大字号与紧凑高度下汇总可能很高，不适合压在明细上方。
-                let usesStackedHeader = dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
-                if usesStackedHeader {
-                    // 此时汇总独立滚动，给原有月份手势列表保留空间。
-                    ScrollView {
-                        // 滚动视图会裁掉超出顶边的内容，给会员印伸出汇总框顶的那一截留出位置
-                        header
-                            .padding(.top, 8)
-                    }
-                    .readableContentWidth()
-                    .frame(maxHeight: geometry.size.height * 0.5)
-                }
-
-                HomeOverviewList(
-                    monthPresentation: monthPresentation,
-                    monthNavigator: HomeMonthNavigator(availableMonths: presentation.availableMonths),
-                    selectedMonth: activeMonth,
-                    rowMarks: rowMarks,
-                    scrollRequest: scrollRequest,
-                    bottomClearance: addButtonClearance,
-                    rowActions: HomeRowActions(
-                        editableTransactionIDs: HomeOverviewPresentation.editableTransactionIDs(
-                            transactions: transactions,
-                            accounts: accounts,
-                            ledgerCurrencyCode: ledgerCurrencyCode
-                        ),
-                        onRepeat: { transactionID in
-                            repeatEntry(transactionID: transactionID)
-                        },
-                        onDelete: { row in
-                            deletionCandidate = row
-                            isDeleteConfirmationPresented = true
-                        }
-                    ),
-                    onSelectMonth: { month in
-                        selectedMonth = month
-                    }
-                )
-                // 常规布局下汇总作为明细的顶部栏：流水从它下方滑过并在边缘柔和淡出，而不是被一刀切掉。
-                // 宽屏单栏时与明细一样居中排成阅读宽度，见 `readableContentWidth(sideMargin:)`
-                .paperTopBar(isEnabled: !usesStackedHeader) {
-                    header
-                        .frame(maxWidth: ReadableContentWidth.maxContentWidth)
-                        .frame(maxWidth: .infinity)
-                }
-            }
+        HomeMonthQuery(
+            month: activeMonth,
+            catalog: catalog,
+            accounts: accounts,
+            deletedRows: deletedRows
+        ) { monthPresentation, monthNavigator, editableTransactionIDs in
+            monthContent(
+                monthPresentation: monthPresentation,
+                monthNavigator: monthNavigator,
+                editableTransactionIDs: editableTransactionIDs,
+                activeMonth: activeMonth
+            )
         }
         .paperPage()
         // 会话卡片浮在明细之上。iPhone 的 iOS 26.1 起麦克风在 Tab Bar 附属栏里，卡片出现在附属栏上方；
@@ -192,14 +144,17 @@ private struct HomeQueryContent: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                HomeMonthSelectorButton(formattedMonth: monthPresentation.formattedMonth) {
+                // 与月份投影里的标题同一写法，标题只取决于月份本身
+                HomeMonthSelectorButton(
+                    formattedMonth: activeMonth.formatted(locale: locale, calendar: environmentCalendar)
+                ) {
                     isMonthPickerPresented = true
                 }
             }
         }
         .onAppear {
             if selectedMonth == nil {
-                selectedMonth = presentation.initialMonth
+                selectedMonth = initialMonth()
             }
             isVisible = true
             recentEntryHighlight.homeDidAppear()
@@ -257,16 +212,95 @@ private struct HomeQueryContent: View {
             Button(text("common.close"), role: .cancel) {}
         }
     }
+
+    /// 当前月份的汇总和明细；由按月查询的 `HomeMonthQuery` 交来这个月的投影。
+    ///
+    /// - Parameters:
+    ///   - monthPresentation: 当前月份的汇总和按日明细。
+    ///   - monthNavigator: 前后最近的有数据月份。
+    ///   - editableTransactionIDs: 当前月份里可以修改或删除的流水。
+    ///   - activeMonth: 当前展示的月份。
+    private func monthContent(
+        monthPresentation: HomeOverviewMonthPresentation,
+        monthNavigator: HomeMonthNavigator,
+        editableTransactionIDs: Set<UUID>,
+        activeMonth: HomeMonth
+    ) -> some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                let header = HomeOverviewHeader(
+                    monthPresentation: monthPresentation,
+                    areAmountsVisible: $areAmountsVisible
+                )
+                // 大字号与紧凑高度下汇总可能很高，不适合压在明细上方。
+                let usesStackedHeader = dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
+                if usesStackedHeader {
+                    // 此时汇总独立滚动，给原有月份手势列表保留空间。
+                    ScrollView {
+                        // 滚动视图会裁掉超出顶边的内容，给会员印伸出汇总框顶的那一截留出位置
+                        header
+                            .padding(.top, 8)
+                    }
+                    .readableContentWidth()
+                    .frame(maxHeight: geometry.size.height * 0.5)
+                }
+
+                HomeOverviewList(
+                    monthPresentation: monthPresentation,
+                    monthNavigator: monthNavigator,
+                    selectedMonth: activeMonth,
+                    rowMarks: rowMarks,
+                    scrollRequest: scrollRequest,
+                    bottomClearance: addButtonClearance,
+                    rowActions: HomeRowActions(
+                        editableTransactionIDs: editableTransactionIDs,
+                        onRepeat: { transactionID in
+                            repeatEntry(transactionID: transactionID)
+                        },
+                        onDelete: { row in
+                            deletionCandidate = row
+                            isDeleteConfirmationPresented = true
+                        }
+                    ),
+                    onSelectMonth: { month in
+                        selectedMonth = month
+                    }
+                )
+                // 常规布局下汇总作为明细的顶部栏：流水从它下方滑过并在边缘柔和淡出，而不是被一刀切掉。
+                // 宽屏单栏时与明细一样居中排成阅读宽度，见 `readableContentWidth(sideMargin:)`
+                .paperTopBar(isEnabled: !usesStackedHeader) {
+                    header
+                        .frame(maxWidth: ReadableContentWidth.maxContentWidth)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
 }
 
 // MARK: - 流水快捷操作
 
 extension HomeQueryContent {
+    /// 首页首次出现时展示的月份；只读当前月和前后最近的各一条，不扫描整个账本。
+    private func initialMonth() -> HomeMonth {
+        HomeOverviewPresentation.initialMonth(in: modelContext, calendar: environmentCalendar)
+    }
+
+    /// 按 UUID 读出一笔流水；首页只查当前月，再记一笔、删除和语音定位的流水可能在别的月份，单独读。
+    ///
+    /// - Parameter id: 流水 UUID。
+    /// - Returns: 流水；已不存在或读取失败时为 `nil`。
+    private func fetchTransaction(id: UUID) -> AccountTransaction? {
+        var descriptor = BookkeepingSearchPresentation.descriptor(transactionID: id)
+        descriptor.fetchLimit = 1
+        return try? modelContext.fetch(descriptor).first
+    }
+
     /// 以这笔流水为模板再记一笔：沿用分类、金额、账户和备注，日期改为今天。
     ///
     /// - Parameter transactionID: 作为模板的流水 UUID。
     private func repeatEntry(transactionID: UUID) {
-        guard let transaction = transactions.first(where: { $0.id == transactionID }),
+        guard let transaction = fetchTransaction(id: transactionID),
               let draft = DiningExpenseDraft(
                   repeating: transaction,
                   accounts: accounts,
@@ -283,7 +317,7 @@ extension HomeQueryContent {
     /// - Parameter row: 要删除的流水行。
     private func delete(_ row: HomeOverviewRowPresentation) {
         // 删除后流水对象即失效，先拷贝首页行快照，供首页在原位置画出被划掉的残影。
-        let deletedRow = transactions.first { $0.id == row.id }.flatMap {
+        let deletedRow = fetchTransaction(id: row.id).flatMap {
             HomeOverviewPresentation.deletedRow(
                 for: $0, locale: locale, calendar: environmentCalendar, catalog: catalog
             )
@@ -310,7 +344,7 @@ extension HomeQueryContent {
     ///
     /// - Parameter transactionID: 流水 UUID。
     private func accountName(forTransaction transactionID: UUID) -> String {
-        guard let accountID = transactions.first(where: { $0.id == transactionID })?.accountID else { return "" }
+        guard let accountID = fetchTransaction(id: transactionID)?.accountID else { return "" }
         return Account.displayNames(for: accounts, locale: locale)[accountID] ?? ""
     }
 
@@ -363,7 +397,7 @@ extension HomeQueryContent {
     ///   - change: 卡片上点选的流水变更，删除和已撤销的变更不会走到这里。
     ///   - animated: 是否带动画滚动。
     private func locate(_ change: VoiceEntryChange, animated: Bool) {
-        guard let transaction = transactions.first(where: { $0.id == change.transactionID }) else { return }
+        guard let transaction = fetchTransaction(id: change.transactionID) else { return }
         // 修改不再对比旧值：之后的轮次可能又改过，只在标题和金额下补笔迹提示"就是这笔"
         let entry = HomeRecentEntryHighlight.Entry(
             id: transaction.id,
@@ -443,6 +477,88 @@ extension HomeQueryContent {
                 }
             }
         }
+    }
+}
+
+/// 首页按月读取流水的一层：只查当前月和前后最近的各一笔，换月时随新的 `month` 重新查询。
+///
+/// 选中的月份、提示、滚动请求等状态都留在 `HomeQueryContent`，这里不存任何状态，
+/// 换月或 iPhone Duo 开合时只是换一组查询条件。
+private struct HomeMonthQuery<Content: View>: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var environmentCalendar
+    @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
+
+    /// 当前月份的收支，余额调整和转账不在其中。
+    @Query private var monthTransactions: [AccountTransaction]
+
+    /// 早于当前月的收支里最晚的一笔，最多一条。
+    @Query private var earlierEntries: [AccountTransaction]
+
+    /// 晚于当前月的收支里最早的一笔，最多一条。
+    @Query private var laterEntries: [AccountTransaction]
+
+    /// 当前展示的月份。
+    private let month: HomeMonth
+
+    /// 解析分类名称与图标的目录。
+    private let catalog: BookkeepingCategoryCatalog
+
+    /// 当前账户快照，判断哪些流水还能修改。
+    private let accounts: [Account]
+
+    /// 刚删除、仍在原位置画出残影的流水。
+    private let deletedRows: [HomeOverviewDeletedRow]
+
+    /// 用这个月的投影、换月导航和可修改流水画出页面内容。
+    private let content: (HomeOverviewMonthPresentation, HomeMonthNavigator, Set<UUID>) -> Content
+
+    /// - Parameters:
+    ///   - month: 要展示的月份；变化时查询条件跟着换。
+    ///   - catalog: 解析分类名称与图标的目录。
+    ///   - accounts: 当前账户快照。
+    ///   - deletedRows: 需要保留残影的已删除流水。
+    ///   - content: 页面内容。
+    init(
+        month: HomeMonth,
+        catalog: BookkeepingCategoryCatalog,
+        accounts: [Account],
+        deletedRows: [HomeOverviewDeletedRow],
+        @ViewBuilder content: @escaping (HomeOverviewMonthPresentation, HomeMonthNavigator, Set<UUID>) -> Content
+    ) {
+        self.month = month
+        self.catalog = catalog
+        self.accounts = accounts
+        self.deletedRows = deletedRows
+        self.content = content
+        _monthTransactions = Query(HomeOverviewPresentation.descriptor(for: month))
+        _earlierEntries = Query(HomeOverviewPresentation.earlierEntryDescriptor(before: month))
+        _laterEntries = Query(HomeOverviewPresentation.laterEntryDescriptor(after: month))
+    }
+
+    var body: some View {
+        let presentation = HomeOverviewPresentation(
+            transactions: monthTransactions,
+            calendar: environmentCalendar,
+            locale: locale,
+            catalog: catalog
+        )
+        let monthNavigator = HomeOverviewPresentation.monthNavigator(
+            around: month,
+            // 只算校验通过、真正画得出来的收支，与原先按全部月份判断的口径一致
+            monthHasEntries: presentation.availableMonths.contains(month),
+            earlierEntryDay: earlierEntries.first?.transactionDay,
+            laterEntryDay: laterEntries.first?.transactionDay
+        )
+        content(
+            presentation.presentation(for: month, retaining: deletedRows),
+            monthNavigator,
+            HomeOverviewPresentation.editableTransactionIDs(
+                transactions: monthTransactions,
+                accounts: accounts,
+                ledgerCurrencyCode: ledgerCurrencyCode
+            )
+        )
     }
 }
 

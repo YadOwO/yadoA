@@ -301,6 +301,132 @@ struct ChartOverviewPresentationTests {
         )
     }
 
+    @Test("周期业务日范围跨月、跨年和闰年二月都包含起止两天，与投影的 dayRange 一致")
+    func periodDayRangeCoversInclusiveBoundaries() throws {
+        let english = Locale(identifier: "en_US")
+        // 测试日历以周一为一周开头：2026-12-31 是周四，所在周跨到 2027 年
+        let cases: [(ChartPeriod, Date, Int, Int)] = [
+            (.week, try #require(date(year: 2026, month: 12, day: 31)), 20261228, 20270103),
+            (.week, try #require(date(year: 2026, month: 9, day: 1)), 20260831, 20260906),
+            (.month, try #require(date(year: 2026, month: 12, day: 15)), 20261201, 20261231),
+            (.month, try #require(date(year: 2028, month: 2, day: 10)), 20280201, 20280229),
+            (.year, try #require(date(year: 2026, month: 6, day: 1)), 20260101, 20261231)
+        ]
+        for (period, anchorDate, startDay, endDay) in cases {
+            let range = ChartOverviewPresentation.dayRange(
+                for: period, containing: anchorDate, calendar: utcCalendar, locale: english
+            )
+            #expect(range?.startDay == startDay)
+            #expect(range?.endDay == endDay)
+            let chart = ChartOverviewPresentation(
+                period: period,
+                anchorDate: anchorDate,
+                transactions: [],
+                calendar: utcCalendar,
+                locale: english,
+                currencyCode: "CNY"
+            )
+            #expect(chart.dayRange == range)
+        }
+    }
+
+    @Test("周期查询只读取范围内所选类型的收支，含月初月末，不含相邻月份、另一方向、调整和转账")
+    func periodDescriptorFetchesOnlyInRangeEntriesOfType() throws {
+        let container = try AccountDataContainer.inMemory()
+        let context = ModelContext(container.modelContainer)
+        let firstDay = try dining(amount: "1", transactionDay: 20261201)
+        let lastDay = try dining(amount: "2", transactionDay: 20261231)
+        let salary = try income(amount: "3", transactionDay: 20261215)
+        let excluded = [
+            try dining(amount: "4", transactionDay: 20261130),
+            try dining(amount: "5", transactionDay: 20270101),
+            try AccountTransaction.validatingBalanceAdjustment(
+                id: UUID(), accountID: UUID(), balanceBefore: 0,
+                balanceAfter: 10, currencyCode: "CNY", transactionDay: 20261210
+            ),
+            try AccountTransaction.validatingTransfer(
+                id: UUID(), fromAccountID: UUID(), toAccountID: UUID(),
+                amount: 6, currencyCode: "CNY", transactionDay: 20261211
+            )
+        ]
+        for transaction in [firstDay, lastDay, salary] + excluded {
+            context.insert(transaction)
+        }
+        try context.save()
+        let anchorDate = try #require(date(year: 2026, month: 12, day: 15))
+        let english = Locale(identifier: "en_US")
+
+        let expenses = try context.fetch(ChartOverviewPresentation.descriptor(
+            period: .month, entryType: .expense, anchorDate: anchorDate, calendar: utcCalendar, locale: english
+        ))
+        #expect(Set(expenses.map(\.id)) == Set([firstDay.id, lastDay.id]))
+
+        let incomes = try context.fetch(ChartOverviewPresentation.descriptor(
+            period: .year, entryType: .income, anchorDate: anchorDate, calendar: utcCalendar, locale: english
+        ))
+        #expect(incomes.map(\.id) == [salary.id])
+
+        // 只读这个周期得到的投影与读全部收支后再筛选的结果相同
+        let all = try context.fetch(ChartOverviewPresentation.descriptor())
+        let narrowed = ChartOverviewPresentation(
+            period: .month, anchorDate: anchorDate, transactions: expenses,
+            calendar: utcCalendar, locale: english, currencyCode: "CNY"
+        )
+        let full = ChartOverviewPresentation(
+            period: .month, anchorDate: anchorDate, transactions: all,
+            calendar: utcCalendar, locale: english, currencyCode: "CNY"
+        )
+        #expect(narrowed == full)
+    }
+
+    @Test("用只取一笔的查询推算初始周期，与读全部流水推算的结果相同", arguments: [
+        [20260801, 20260720, 20260905],
+        [20260720, 20260310, 20260905],
+        [20260905, 20261120],
+        [Int]()
+    ])
+    func initialAnchorFromLimitedQueriesMatchesFullScan(expenseDays: [Int]) throws {
+        let container = try AccountDataContainer.inMemory()
+        let context = ModelContext(container.modelContainer)
+        var transactions = try expenseDays.map { try dining(amount: "1", transactionDay: $0) }
+        // 收入只在本月，不能影响支出的初始周期
+        transactions.append(try income(amount: "1", transactionDay: 20260810))
+        for transaction in transactions {
+            context.insert(transaction)
+        }
+        try context.save()
+        let now = try #require(date(year: 2026, month: 8, day: 19))
+        let english = Locale(identifier: "en_US")
+
+        let descriptors = ChartOverviewPresentation.initialAnchorDescriptors(
+            entryType: .expense, now: now, calendar: utcCalendar, locale: english
+        )
+        let resolvedDescriptors = try #require(descriptors)
+        let currentMonth = try context.fetch(resolvedDescriptors.currentMonth)
+        let latestBefore = try context.fetch(resolvedDescriptors.latestBefore)
+        let earliestAfter = try context.fetch(resolvedDescriptors.earliestAfter)
+        #expect(currentMonth.count <= 1 && latestBefore.count <= 1 && earliestAfter.count <= 1)
+
+        let resolved = ChartOverviewPresentation.initialAnchorDate(
+            currentMonthHasEntries: !currentMonth.isEmpty,
+            latestDayBefore: latestBefore.first?.transactionDay,
+            earliestDayAfter: earliestAfter.first?.transactionDay,
+            now: now,
+            calendar: utcCalendar,
+            locale: english
+        )
+        let expected = ChartOverviewPresentation.initialAnchorDate(
+            transactions: transactions, entryType: .expense, now: now, calendar: utcCalendar, locale: english
+        )
+        #expect(resolved == expected)
+
+        // 已选定日期时三条查询什么也不读
+        let nothing = ChartOverviewPresentation.InitialAnchorDescriptors.matchingNothing
+        #expect(try context.fetch(nothing.currentMonth).isEmpty)
+        #expect(try context.fetch(nothing.latestBefore).isEmpty)
+        #expect(try context.fetch(nothing.earliestAfter).isEmpty)
+    }
+
     @Test("周月年标题支持中英文且时间移动使用当前周期")
     func localizesPeriodsAndShiftsAnchor() throws {
         let english = Locale(identifier: "en")

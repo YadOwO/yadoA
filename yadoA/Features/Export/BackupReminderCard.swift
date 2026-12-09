@@ -46,7 +46,14 @@ struct BackupReminderCard: View {
                     Button {
                         isPresentingConfirmation = true
                     } label: {
-                        Text(AccountLocalization.string("backup.reminder.backup_now", locale: locale))
+                        // 准备备份期间在按钮原位转圈，宽度不变
+                        ZStack {
+                            Text(AccountLocalization.string("backup.reminder.backup_now", locale: locale))
+                                .opacity(flow.isPreparing ? 0 : 1)
+                            if flow.isPreparing {
+                                ProgressView()
+                            }
+                        }
                     }
                     .buttonStyle(.bordered)
                     .disabled(flow.isPreparing)
@@ -71,6 +78,10 @@ struct BackupReminderCard: View {
         )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("account-list-backup-reminder")
-        .dataExportPresentation(flow: flow, isPresentingConfirmation: $isPresentingConfirmation)
+        .dataExportPresentation(
+            flow: flow,
+            isPresentingConfirmation: $isPresentingConfirmation,
+            showsProgress: false
+        )
     }
 }

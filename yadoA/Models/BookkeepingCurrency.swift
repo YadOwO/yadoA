@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftData
 
 /// 本地记账统一使用的币种约定：一个账本一种币。
@@ -125,12 +126,23 @@ nonisolated enum BookkeepingCurrency {
     /// - Parameter code: ISO 4217 货币代码。
     /// - Returns: 该币种显示金额用的小数位数。
     static func fractionDigits(for code: String) -> Int {
+        if let cached = fractionDigitsCache.withLock({ $0[code] }) {
+            return cached
+        }
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.currencyCode = code
-        return formatter.maximumFractionDigits
+        let digits = formatter.maximumFractionDigits
+        fractionDigitsCache.withLock { $0[code] = digits }
+        return digits
     }
+
+    /// 已算过的币种小数位数，键为货币代码。
+    ///
+    /// 每次新建 `NumberFormatter` 成本较高，而金额输入、格式化会反复问同一个币种；币种数量有限，缓存不会无限增长。
+    /// 这个类型是 `nonisolated`，可能在多个线程同时读取，因此用锁保护。
+    private static let fractionDigitsCache = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
 
     /// 金额输入框允许的小数位数：不超过币种自己的小数位，也不超过存储精度（两位）。
     ///

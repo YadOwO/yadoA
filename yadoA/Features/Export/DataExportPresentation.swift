@@ -13,8 +13,18 @@ struct DataExportPresentation: ViewModifier {
     /// 是否正在显示导出确认弹窗；由触发导出的按钮置为 `true`。
     @Binding var isPresentingConfirmation: Bool
 
+    /// 准备备份文件期间是否在入口行右侧转圈；自己在按钮里转圈的入口（备份提醒卡片）传 `false`。
+    var showsProgress = true
+
     func body(content: Content) -> some View {
         content
+            .overlay(alignment: .trailing) {
+                // 几万条流水时准备备份要一两秒，期间在行尾转圈
+                if showsProgress, flow.isPreparing {
+                    ProgressView()
+                        .padding(.trailing, 20)
+                }
+            }
             .alert(
                 AccountLocalization.string(
                     "account.management.export.warning.title",
@@ -92,14 +102,17 @@ extension View {
     /// - Parameters:
     ///   - flow: 这个入口持有的导出流程。
     ///   - isPresentingConfirmation: 是否显示导出确认弹窗。
+    ///   - showsProgress: 准备备份文件期间是否在行尾转圈。
     func dataExportPresentation(
         flow: DataExportFlow,
-        isPresentingConfirmation: Binding<Bool>
+        isPresentingConfirmation: Binding<Bool>,
+        showsProgress: Bool = true
     ) -> some View {
         modifier(
             DataExportPresentation(
                 flow: flow,
-                isPresentingConfirmation: isPresentingConfirmation
+                isPresentingConfirmation: isPresentingConfirmation,
+                showsProgress: showsProgress
             )
         )
     }
