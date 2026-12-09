@@ -16,7 +16,7 @@ struct AccountRowPresentation: Identifiable, Equatable {
     /// 使用账户自身货币代码格式化后的金额。
     let formattedAmount: String
 
-    /// 明确表达余额、金额或债务含义的可见标签。
+    /// 明确表达余额、金额或债务含义的可见标签；不计入净资产的账户（和物品估值）写「不计入净资产」。
     let amountLabel: String
 
     /// 同时包含金融语义与金额的无障碍播报文本。
@@ -66,7 +66,7 @@ struct AccountSummaryPresentation: Equatable {
     /// 未知账户类型按资产处理，以避免损坏或未来类型的余额从总览中无提示消失；「不关联账户」不是资产，不计入。
     ///
     /// - Parameters:
-    ///   - accounts: 账户；停用的和「不关联账户」会被排除。
+    ///   - accounts: 账户；只算 `Account.countsTowardNetWorth` 的，停用的、「不关联账户」和用户关掉「计入净资产」的都排除。
     ///   - additionalAssets: 额外计入资产的金额，只用于计入净资产的芽豆有物物品估值；负债不受影响。
     ///   - locale: 金额与播报文本使用的语言环境。
     ///   - currencyCode: 金额展示使用的账本币种。
@@ -79,7 +79,7 @@ struct AccountSummaryPresentation: Equatable {
         var assets = additionalAssets
         var liabilities = Decimal.zero
 
-        for account in accounts where account.isActive && !account.isUnlinked {
+        for account in accounts where account.countsTowardNetWorth {
             if account.accountType?.expenseBalanceEffect == .increaseDebt {
                 liabilities += account.balance
             } else {
@@ -164,6 +164,7 @@ enum AccountListPresentation {
             lastFourDigits: account.lastFourDigits,
             balance: account.balance,
             currencyCode: account.currencyCode,
+            countsTowardNetWorth: !account.excludedFromNetWorth,
             locale: locale,
             isDefault: isDefault
         )
@@ -179,6 +180,7 @@ enum AccountListPresentation {
     ///   - lastFourDigits: 卡号后四位。
     ///   - balance: 当前余额或欠款。
     ///   - currencyCode: ISO 货币代码。
+    ///   - countsTowardNetWorth: 账户是否计入净资产；不计入时金额上方的标签换成「不计入净资产」，余额照常显示。
     ///   - locale: 文案与金额使用的语言环境。
     ///   - isDefault: 是否为默认记账账户。
     /// - Returns: 账户行展示数据。
@@ -190,14 +192,18 @@ enum AccountListPresentation {
         lastFourDigits: String?,
         balance: Decimal,
         currencyCode: String,
+        countsTowardNetWorth: Bool = true,
         locale: Locale = .current,
         isDefault: Bool = false
     ) -> AccountRowPresentation {
         let template = template(id: templateID, accountType: accountType)
         let typeTitle = accountType?.title(locale: locale)
             ?? AccountLocalization.string("account.type.unknown.title", locale: locale)
-        let amountLabel = accountType?.amountLabel(locale: locale)
-            ?? AccountLocalization.string("account.amount.value", locale: locale)
+        // 与物品估值同一个写法：不计入净资产时标签说明这一点，「余额」「欠款」的含义由类型那一行交代
+        let amountLabel = countsTowardNetWorth
+            ? accountType?.amountLabel(locale: locale)
+                ?? AccountLocalization.string("account.amount.value", locale: locale)
+            : AccountLocalization.string("account.amount.not_in_net_worth", locale: locale)
         let formattedAmount = balance.formattedCurrency(locale: locale, currencyCode: currencyCode)
         let detail: String
         // 银行的卡名称里已经有卡种（「招商银行信用卡」），这一行只写尾号，不再重复卡种
@@ -310,14 +316,16 @@ enum NegativeDebtHint {
         accountType?.expenseBalanceEffect == .increaseDebt && balance < 0
     }
 
-    /// 需要提示的账户：启用中、欠款为负、用户没有确认过，保持传入的顺序。
+    /// 需要提示的账户：启用中、计入净资产、欠款为负、用户没有确认过，保持传入的顺序。
+    ///
+    /// 关掉「计入净资产」的账户不提示：它的欠款不影响净资产，提示里「净资产可能偏高」的说法不成立。
     ///
     /// - Parameters:
     ///   - accounts: 按显示顺序排好的账户。
     ///   - dismissedIDs: 用户确认过「确实多还了」的账户。
     static func accounts(in accounts: [Account], dismissedIDs: Set<UUID>) -> [Account] {
         accounts.filter { account in
-            account.isActive
+            account.countsTowardNetWorth
                 && !dismissedIDs.contains(account.id)
                 && isNegativeDebt(accountType: account.accountType, balance: account.balance)
         }

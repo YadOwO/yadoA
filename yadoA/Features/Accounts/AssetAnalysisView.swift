@@ -6,7 +6,7 @@ import SwiftUI
 /// - 净资产：净资产走势，资产负债率（负债 ÷ 资产）和一句大白话说明，一道「负债 | 净资产」的比例条。
 /// - 资产、负债：这一侧的走势，按账户类型的构成环形图（只有一类时不画），按账户的排行，点一行进账户详情（物品估值那一行进估值详情）。
 ///
-/// 与汇总卡片同一口径：只算启用中的账户，未知类型按资产算；计入净资产的芽豆有物物品估值作为一项额外的资产，
+/// 与汇总卡片同一口径：只算启用中、计入净资产的账户（`Account.countsTowardNetWorth`），未知类型按资产算；计入净资产的芽豆有物物品估值作为一项额外的资产，
 /// 进资产合计、构成和排行，走势不含它，走势卡片下面有一句说明。走势用 `BalanceHistoryStore` 汇总好的材料，
 /// 构成和排行按各账户当前余额算，这一页都不读流水。
 struct AssetAnalysisView: View {
@@ -26,10 +26,10 @@ struct AssetAnalysisView: View {
     @State private var range: BalanceTrendRange = .threeMonths
 
     var body: some View {
-        let activeAccounts = accounts.filter(\.isActive)
+        // 用户关掉「计入净资产」的账户整页都不算：负债率、构成和排行由 AssetAnalysisPresentation 排除，走势见 trendCard
         let itemValuation = dataLinks?.netWorthValuation
         let analysis = AssetAnalysisPresentation(
-            accounts: activeAccounts,
+            accounts: accounts,
             itemValuation: itemValuation,
             locale: locale,
             currencyCode: currencyCode
@@ -39,7 +39,7 @@ struct AssetAnalysisView: View {
             VStack(alignment: .leading, spacing: 24) {
                 tabSwitch
 
-                trendCard(activeAccounts: activeAccounts, excludesItemValuation: itemValuation != nil)
+                trendCard(excludesItemValuation: itemValuation != nil)
 
                 switch tab {
                 case .netAssets:
@@ -85,14 +85,14 @@ struct AssetAnalysisView: View {
 
     /// 当前 tab 的走势卡片，右上角切换三个月、一年、全部。
     ///
-    /// - Parameters:
-    ///   - activeAccounts: 启用中的账户，走势只算它们。
-    ///   - excludesItemValuation: 物品估值已计入资产合计时为 true：走势不含它，卡片底部补一句说明。
-    private func trendCard(activeAccounts: [Account], excludesItemValuation: Bool) -> some View {
+    /// 走势只算启用中、计入净资产的账户（`AccountBalanceHistory.netWorthAccountIDs(in:)`）。
+    ///
+    /// - Parameter excludesItemValuation: 物品估值已计入资产合计时为 true：走势不含它，卡片底部补一句说明。
+    private func trendCard(excludesItemValuation: Bool) -> some View {
         let ledgers = balanceHistory.ledgers
         let history = AccountBalanceHistory(
             ledgers: ledgers ?? [:],
-            accountIDs: Set(activeAccounts.map(\.id)),
+            accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
             calendar: calendar
         )
         let series = history.netWorthSeries(tab, range: range)
@@ -138,7 +138,8 @@ struct AssetAnalysisView: View {
 /// 净资产 tab 的资产负债率卡片：大字写比率，下面一道「负债 | 净资产」的比例条和图例，再配一句大白话。
 ///
 /// 资产不为正时比率没有意义，写成「—」，也不画比例条。说明只陈述事实，不评价好坏。
-private struct DebtRatioCard: View {
+/// 会员功能演示也用它（嵌在演示框里，见 `isEmbedded`）。
+struct DebtRatioCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.colorScheme) private var colorScheme
@@ -147,7 +148,25 @@ private struct DebtRatioCard: View {
     /// 当前账户的分析数据。
     let analysis: AssetAnalysisPresentation
 
+    /// 嵌在别的框里（会员功能演示）：不画自己的方框和内边距，也不写大白话和公式。
+    var isEmbedded = false
+
     var body: some View {
+        if isEmbedded {
+            content
+        } else {
+            content
+                .padding(.horizontal, 20)
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .analysisCardBorder(seed: 43)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("asset-analysis-debt-ratio-card")
+        }
+    }
+
+    /// 标题、大字比率、比例条、图例，不嵌入时再加大白话和公式。
+    private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(AccountLocalization.string("account.analysis.debt_ratio.title", locale: locale))
                 .font(.system(.headline, design: .serif))
@@ -170,22 +189,19 @@ private struct DebtRatioCard: View {
                 VStack(alignment: .leading, spacing: 8) { legendItems }
             }
 
-            Text(explanation)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("asset-analysis-debt-ratio-explanation")
+            if !isEmbedded {
+                Text(explanation)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("asset-analysis-debt-ratio-explanation")
 
-            Text(AccountLocalization.string("account.analysis.debt_ratio.formula", locale: locale))
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
+                Text(AccountLocalization.string("account.analysis.debt_ratio.formula", locale: locale))
+                    .font(.footnote)
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .analysisCardBorder(seed: 43)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("asset-analysis-debt-ratio-card")
     }
 
     /// 负债和净资产两项图例：色块只负责对上比例条，名称和金额用墨色写清楚。

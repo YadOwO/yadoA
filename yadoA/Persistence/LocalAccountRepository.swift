@@ -149,6 +149,9 @@ struct AccountSnapshot: Equatable, Sendable {
     /// 停用时间；启用中为 `nil`。
     let deactivatedAt: Date?
 
+    /// 是否关掉了「计入净资产」；语音不会改它，只在插回被删除的账户时原样还原。
+    let excludedFromNetWorth: Bool
+
     /// 拷贝账户当前的全部字段。
     init(account: Account) {
         id = account.id
@@ -163,6 +166,7 @@ struct AccountSnapshot: Equatable, Sendable {
         createdAt = account.createdAt
         updatedAt = account.updatedAt
         deactivatedAt = account.deactivatedAt
+        excludedFromNetWorth = account.excludedFromNetWorth
     }
 
     /// 按快照生成尚未插入 context 的账户。
@@ -170,7 +174,8 @@ struct AccountSnapshot: Equatable, Sendable {
         Account(
             id: id, typeRawValue: typeRawValue, templateID: templateID, name: name, note: note,
             lastFourDigits: lastFourDigits, balance: balance, openingBalance: openingBalance,
-            currencyCode: currencyCode, createdAt: createdAt, updatedAt: updatedAt, deactivatedAt: deactivatedAt
+            currencyCode: currencyCode, createdAt: createdAt, updatedAt: updatedAt, deactivatedAt: deactivatedAt,
+            excludedFromNetWorth: excludedFromNetWorth
         )
     }
 }

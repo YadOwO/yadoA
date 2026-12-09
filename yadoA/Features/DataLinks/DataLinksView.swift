@@ -105,10 +105,7 @@ struct DataLinksView: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 14) {
-                AccountIconView(
-                    presentation: AccountIconPresentation(brandImageName: nil, symbolName: "shippingbox.fill", tint: .secondary),
-                    size: 44
-                )
+                AccountIconView(presentation: ItemValuationPresentation.icon, size: 44)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(text("dataLink.source.name"))

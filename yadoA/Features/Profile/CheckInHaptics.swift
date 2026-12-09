@@ -53,6 +53,7 @@ final class CheckInHaptics {
     ///   - steps: 数字跳动的次数。
     ///   - duration: 滚动总时长，单位为秒。
     func playRoll(steps: Int, duration: Double) {
+        PromoRecording.core("checkin.roll", ["steps": steps, "duration": duration])
         guard AppHaptics.isEnabled(), engine != nil, steps > 0 else { return }
         var events = (0..<steps).map { index in
             transient(at: duration * Double(index) / Double(steps), intensity: 0.18, sharpness: 0.5)
@@ -75,6 +76,7 @@ final class CheckInHaptics {
     ///
     /// - Parameter isBonus: 是否抽到了高档点数；为 true 时更重并多一次回弹余震。
     func playLanding(isBonus: Bool) {
+        PromoRecording.core("checkin.landing", ["isBonus": isBonus])
         guard AppHaptics.isEnabled() else { return }
         guard engine != nil else {
             AppHaptics.play(.landing)
@@ -111,6 +113,7 @@ final class CheckInHaptics {
     ///
     /// - Parameter times: 每一跳的时刻（从开始滚动起算），单位为秒，递增。
     func playRoll(times: [Double]) {
+        PromoRecording.core("checkin.rollTimes", ["times": times])
         guard AppHaptics.isEnabled(), engine != nil, let last = times.last, last > 0 else { return }
         var events = times.map { transient(at: $0, intensity: 0.18, sharpness: 0.5) }
         events.append(continuous(at: 0, duration: last, intensity: 0.1, sharpness: 0.2))
@@ -131,6 +134,7 @@ final class CheckInHaptics {
             playRoll(steps: 12, duration: duration)
             return
         }
+        PromoRecording.core("checkin.charge", ["level": "\(level)", "duration": duration])
         guard AppHaptics.isEnabled(), engine != nil, duration > 0 else { return }
         let isEpic = level == .epic
         let tapCount = isEpic ? 26 : 16
@@ -170,6 +174,7 @@ final class CheckInHaptics {
             playLanding(isBonus: true)
             return
         }
+        PromoRecording.core("checkin.burst", ["level": "\(level)"])
         guard AppHaptics.isEnabled() else { return }
         let isEpic = level == .epic
         guard engine != nil else {
@@ -214,6 +219,7 @@ final class CheckInHaptics {
 
     /// 播放年度礼包盖章的触感：印章落下的一下重击和一小段闷响；需在印章开始落下的同一刻调用，触感在落到纸面时（约 0.16 秒后）响起。
     func playSeal() {
+        PromoRecording.core("checkin.seal", ["delay": CheckInHaptics.sealImpactDelay])
         guard AppHaptics.isEnabled() else { return }
         guard engine != nil else {
             AppHaptics.play(.landing)

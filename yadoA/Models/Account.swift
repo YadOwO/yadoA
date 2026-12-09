@@ -52,6 +52,13 @@ final class Account {
     /// 账户停用时间；为空表示账户仍处于启用状态。
     var deactivatedAt: Date?
 
+    /// 用户是否关掉了这个账户的「计入净资产」：公积金、替别人保管的钱、押金、待报销的垫付这类不算自己的钱。
+    ///
+    /// 默认 `false` 即计入，老账户、旧备份和旧版本同步来的记录缺这一项时都按计入处理。
+    /// 不计入的账户照常显示在账户列表、照常记账、转账和调余额，只是不进净资产汇总、净资产走势和资产分析，
+    /// 口径统一看 `countsTowardNetWorth`。
+    var excludedFromNetWorth: Bool = false
+
     /// 已知持久化类型对应的账户类型；未来或损坏的值返回 `nil`。
     var accountType: AccountType? {
         AccountType(rawValue: typeRawValue)
@@ -59,6 +66,13 @@ final class Account {
 
     /// 账户当前是否可用于日常账户列表和记账入口。
     var isActive: Bool { deactivatedAt == nil }
+
+    /// 账户是否计入资产、负债和净资产：启用中、不是「不关联账户」，且用户没有关掉「计入净资产」。
+    ///
+    /// 账户页汇总卡片、净资产走势和资产分析页统一按它取账户，口径保持一致。
+    var countsTowardNetWorth: Bool {
+        isActive && !isUnlinked && !excludedFromNetWorth
+    }
 
     /// 账户当前是否具备默认记账账户资格。
     var isEligibleForDefault: Bool {
@@ -102,7 +116,8 @@ final class Account {
         currencyCode: String,
         createdAt: Date,
         updatedAt: Date,
-        deactivatedAt: Date? = nil
+        deactivatedAt: Date? = nil,
+        excludedFromNetWorth: Bool = false
     ) {
         self.id = id
         self.typeRawValue = typeRawValue
@@ -116,6 +131,7 @@ final class Account {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deactivatedAt = deactivatedAt
+        self.excludedFromNetWorth = excludedFromNetWorth
     }
 
     /// 校验并清理表单草稿，生成尚未插入 context 的账户。
@@ -281,7 +297,7 @@ extension Account {
         return names
     }
 
-    /// 将资料编辑草稿应用到现有账户，保留余额、类型、模板和创建时间。
+    /// 将资料编辑草稿应用到现有账户（名称、备注、卡号后四位和「计入净资产」），保留余额、类型、模板和创建时间。
     ///
     /// - Parameters:
     ///   - draft: 已有账户资料编辑草稿。
@@ -297,6 +313,7 @@ extension Account {
         self.name = name
         note = Self.sanitizedOptionalText(draft.note)
         lastFourDigits = Self.sanitizedLastFourDigits(draft.lastFourDigits)
+        excludedFromNetWorth = !draft.countsTowardNetWorth
         updatedAt = now
     }
 }

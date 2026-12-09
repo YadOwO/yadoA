@@ -1,22 +1,45 @@
 import SwiftData
 import SwiftUI
 
-/// “我的 › 订阅”：顶部是每月合计和按分类的饼图，下面按下次扣费排列全部订阅。
+/// “我的 › 订阅”。
+///
+/// 会员看完整版：顶部切换「概览 | 日历」两种视角，概览看近期扣费扇形卡叠、本月三态汇总、全部订阅穿孔票据和常年分类构成，日历按自然月查看每日扣费排期与整月流水。
+/// 非会员看基础版（`UserSubscriptionBasicListView`）：每月合计、分类饼图和全部订阅的列表，最多记 3 个；右上角「日历」点开先看完整版的会员功能演示。
+/// 两版共用顶栏、新增、编辑页、删除确认和免费版上限，只有列表内容不同。
 struct UserSubscriptionListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
     @Environment(\.calendar) private var calendar
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Query private var subscriptions: [UserSubscription]
     @Query private var rules: [RecurringRule]
+
+    /// 顶部模式切换：概览或日历。开合折叠屏时页面不重建，状态原样保留。
+    @State private var pageMode: UserSubscriptionPageMode = .overview
+
+    /// 概览顶部扇形卡叠当前选中的卡片下标。
+    @State private var selectedUpcomingIndex = 0
+
+    /// 日历当前查看的自然月（`YYYYMM`）；为 `nil` 时默认今天所在的自然月。
+    @State private var selectedMonthValue: Int?
+
+    /// 日历当前选中的业务日（`YYYYMMDD`）；切月后自动落到该月默认选中日。
+    @State private var selectedCalendarDay: Int?
+
+    /// 日历里是否正在展示月份滚轮选择器。
+    @State private var isMonthPickerPresented = false
 
     /// 正在打开的新建或编辑页。
     @State private var editSeed: UserSubscriptionEditSeed?
 
-    /// 等待确认删除的订阅。
-    @State private var deletionCandidate: UserSubscriptionRowPresentation?
+    /// 会员：非会员看基础版，最多记 3 个订阅（已取消的不算），到上限时点「新增」先打开会员功能演示。没注入时不限，按完整版显示。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+
+    /// 是否打开订阅页的会员功能演示（基础版点右上角「日历」，或免费版记满后点「+」时）。
+    @State private var isPresentingFeaturePreview = false
+
+    /// 等待确认删除的订阅候选。
+    @State private var deletionCandidate: DeletionCandidate?
 
     /// 是否显示删除确认。
     @State private var isDeleteConfirmationPresented = false
@@ -24,40 +47,124 @@ struct UserSubscriptionListView: View {
     /// 最近一次操作是否失败。
     @State private var isOperationFailed = false
 
+    /// 删除确认框所需的最小信息，概览票据、月历票据与基础版列表共用。
+    private struct DeletionCandidate: Equatable {
+        let id: UUID
+        let hasAutoBookkeeping: Bool
+    }
+
     var body: some View {
-        let today = TransactionDay.encode(.now, calendar: calendar)
+        let now = Date.now
+        let today = TransactionDay.encode(now, calendar: calendar)
+        let currentMonth = HomeMonth.containing(now, calendar: calendar, locale: locale)
+        let activeCalendarMonth = selectedMonthValue.flatMap(HomeMonth.init(value:)) ?? currentMonth
+
+        // 外币订阅按本机最新汇率折算；读汇率表会让汇率更新后列表跟着刷新
+        let mainCurrencyCode = ledgerCurrencyCode
+        let latestRate: (String) -> Decimal? = { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
+        let existingRuleIDs = Set(rules.map(\.id))
+
         let rows = UserSubscriptionListPresentation.rows(
             subscriptions: subscriptions,
-            existingRuleIDs: Set(rules.map(\.id)),
+            existingRuleIDs: existingRuleIDs,
             today: today,
             ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
             locale: locale,
             calendar: calendar
         )
-        let summary = UserSubscriptionListPresentation.summary(subscriptions: subscriptions, today: today, locale: locale)
+        let pageStyle = UserSubscriptionPageStyle(isMember: membership?.isMember)
+
         Group {
             if rows.isEmpty {
                 emptyState
+            } else if pageStyle == .basic {
+                UserSubscriptionBasicListView(
+                    rows: rows,
+                    summary: UserSubscriptionListPresentation.summary(
+                        subscriptions: subscriptions,
+                        today: today,
+                        ledgerCurrencyCode: ledgerCurrencyCode,
+                        latestRate: latestRate,
+                        locale: locale
+                    ),
+                    isAtFreeLimit: isAtFreeLimit,
+                    onOpen: { openEditor(for: $0) },
+                    onDelete: { row in
+                        requestDelete(DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping))
+                    }
+                )
             } else {
-                list(rows, summary: summary)
+                switch pageMode {
+                case .overview:
+                    overviewList(
+                        rows: rows,
+                        today: today,
+                        currentMonth: currentMonth,
+                        latestRate: latestRate
+                    )
+                case .calendar:
+                    calendarList(
+                        existingRuleIDs: existingRuleIDs,
+                        month: activeCalendarMonth,
+                        currentMonth: currentMonth,
+                        today: today,
+                        latestRate: latestRate
+                    )
+                }
             }
+        }
+        .paperTopBar(isEnabled: !rows.isEmpty && pageStyle == .full) {
+            modeSwitchBar
         }
         .paperPage()
         .navigationTitle(text("subscription.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if !rows.isEmpty && pageStyle == .basic {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // 概览和日历只给会员：和图表页的分类统计一样，工具栏按钮要同时给标题和图标（iPhone Duo 竖排），
+                    // 不放自定义的会员标识；点开是订阅页的会员功能演示
+                    Button {
+                        isPresentingFeaturePreview = true
+                    } label: {
+                        Label(text("subscription.mode.calendar"), systemImage: "calendar")
+                    }
+                    .accessibilityHint(text("membership.locked.hint"))
+                    .accessibilityIdentifier("subscription-member-page-entry")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    editSeed = .new()
+                    if isAtFreeLimit {
+                        isPresentingFeaturePreview = true
+                    } else {
+                        editSeed = .new()
+                    }
                 } label: {
                     Label(text("subscription.add"), systemImage: "plus")
                 }
                 .accessibilityIdentifier("subscription-add")
             }
         }
+        .membershipFeaturePreview(.subscriptions, isPresented: $isPresentingFeaturePreview)
         .sheet(item: $editSeed) { seed in
             NavigationStack {
                 UserSubscriptionEditView(seed: seed, calendar: calendar, locale: locale)
+            }
+        }
+        .sheet(isPresented: $isMonthPickerPresented) {
+            NavigationStack {
+                HomeMonthPickerView(
+                    initialMonth: activeCalendarMonth,
+                    onCancel: {
+                        isMonthPickerPresented = false
+                    },
+                    onConfirm: { month in
+                        switchCalendarMonth(to: month)
+                        isMonthPickerPresented = false
+                    }
+                )
             }
         }
         .confirmationDialog(
@@ -65,141 +172,455 @@ struct UserSubscriptionListView: View {
             isPresented: $isDeleteConfirmationPresented,
             titleVisibility: .visible,
             presenting: deletionCandidate
-        ) { row in
-            UserSubscriptionDeleteDialog.actions(hasAutoBookkeeping: row.hasAutoBookkeeping, locale: locale) { deletesRule in
-                delete(row.id, deletesRule: deletesRule)
+        ) { candidate in
+            UserSubscriptionDeleteDialog.actions(hasAutoBookkeeping: candidate.hasAutoBookkeeping, locale: locale) { deletesRule in
+                delete(candidate.id, deletesRule: deletesRule)
             }
-        } message: { row in
-            Text(text(row.hasAutoBookkeeping ? "subscription.delete.message.linked" : "subscription.delete.message"))
+        } message: { candidate in
+            Text(text(candidate.hasAutoBookkeeping ? "subscription.delete.message.linked" : "subscription.delete.message"))
         }
         .alert(text("subscription.operation_failed"), isPresented: $isOperationFailed) {
             Button(text("common.close"), role: .cancel) {}
         }
     }
 
-    /// 合计、饼图和订阅列表。
-    private func list(_ rows: [UserSubscriptionRowPresentation], summary: UserSubscriptionSummary?) -> some View {
-        List {
-            if let summary {
+    // MARK: - 顶部模式切换
+
+    /// 固定在导航栏下方的手绘衬线单选切换（概览 | 日历），与分类管理、图表页风格一致。
+    private var modeSwitchBar: some View {
+        LedgerSwitch(
+            label: text("subscription.mode.accessibility"),
+            selection: $pageMode,
+            options: UserSubscriptionPageMode.allCases.map { mode in
+                .init(
+                    value: mode,
+                    title: text(mode.titleKey),
+                    identifier: "subscription-mode-\(mode.rawValue)"
+                )
+            }
+        )
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 4)
+    }
+
+    // MARK: - 免费版上限
+
+    /// 免费版是否已经记满：不是会员、并且算进上限的订阅已有 3 个。已有的照常显示和提醒，只是不能再新增。
+    ///
+    /// 记满时基础版列表最上面贴上限提示，点「+」先打开会员功能演示。
+    private var isAtFreeLimit: Bool {
+        guard let membership else { return false }
+        return !MembershipLimits.canAddSubscription(
+            existingCount: MembershipLimits.countedSubscriptions(subscriptions),
+            isMember: membership.isMember
+        )
+    }
+
+    // MARK: - 概览模式
+
+    /// 概览视图：即将扣费扇形卡叠 + 本月三态实扣卡 + 全部订阅穿孔票据 + 常年总账分类饼图。
+    private func overviewList(
+        rows: [UserSubscriptionRowPresentation],
+        today: Int,
+        currentMonth: HomeMonth,
+        latestRate: (String) -> Decimal?
+    ) -> some View {
+        let upcoming = UserSubscriptionListPresentation.upcomingItems(
+            subscriptions: subscriptions,
+            today: today,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
+            locale: locale,
+            calendar: calendar
+        )
+        let currentMonthSummary = UserSubscriptionListPresentation.monthSummary(
+            subscriptions: subscriptions,
+            month: currentMonth,
+            today: today,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
+            locale: locale,
+            calendar: calendar
+        )
+        let annualSummary = UserSubscriptionListPresentation.summary(
+            subscriptions: subscriptions,
+            today: today,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
+            locale: locale
+        )
+
+        // 完整版只给会员，不会到免费版上限，上限提示只在基础版列表里
+        return List {
+            if !upcoming.isEmpty {
                 Section {
-                    summaryView(summary)
+                    UserSubscriptionUpcomingFanView(
+                        items: upcoming,
+                        selectedIndex: $selectedUpcomingIndex,
+                        onOpenSubscription: { openEditor(for: $0) }
+                    )
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 2, bottom: 10, trailing: 2))
+                }
+            }
+
+            Section {
+                SubscriptionMonthThreeStateCard(
+                    summary: currentMonthSummary,
+                    title: AccountLocalization.formatted(
+                        "subscription.month.overview_title",
+                        value: currentMonthSummary.shortMonthTitle,
+                        locale: locale
+                    ),
+                    seed: 29
+                ) {
+                    Text(
+                        String(
+                            format: text("subscription.month.count"),
+                            locale: locale,
+                            currentMonthSummary.totalCount
+                        )
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 10, trailing: 2))
+            }
+
+            Section {
+                ForEach(rows) { row in
+                    overviewTicketRow(row)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 2, bottom: 8, trailing: 2))
+                        .listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+                }
+            } header: {
+                sectionHeader(
+                    title: text("subscription.section.all"),
+                    trailing: String(format: text("subscription.section.count"), locale: locale, rows.count),
+                    seed: 611
+                )
+            }
+
+            if let annualSummary {
+                Section {
+                    UserSubscriptionSummaryView(summary: annualSummary, boxesSingleCategory: true)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 10, leading: 2, bottom: 8, trailing: 2))
+                } header: {
+                    sectionHeader(
+                        title: text("subscription.section.annual"),
+                        trailing: nil,
+                        seed: 619
+                    )
                 } footer: {
                     Text(text("subscription.summary.footer"))
                 }
             }
-            Section {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    rowView(row)
-                        .ledgerRow(seed: 600 + UInt64(index), showsRule: index != rows.count - 1)
-                }
-            }
         }
+        .listStyle(.insetGrouped)
         .contentMargins(.top, 4, for: .scrollContent)
-        // 宽屏单栏时居中排成阅读宽度
         .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
-    }
-
-    /// 每月合计：有两个以上分类时画饼图，圆心写每月合计；只有一类时只写数字。
-    @ViewBuilder
-    private func summaryView(_ summary: UserSubscriptionSummary) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if summary.categoryCount >= 2 {
-                ShareDonutBreakdown(
-                    breakdown: summary.breakdown,
-                    totalTitle: text("subscription.summary.monthly"),
-                    color: color(in: summary.breakdown),
-                    identifierPrefix: "subscription-breakdown"
-                )
-                Text(AccountLocalization.formatted(
-                    "subscription.summary.yearly_line",
-                    value: summary.yearlyTotal.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
-                    locale: locale
-                ))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .accessibilityIdentifier("subscription-summary-yearly")
-            } else {
-                HStack(alignment: .firstTextBaseline) {
-                    totalColumn(titleKey: "subscription.summary.monthly", amount: summary.monthlyTotal)
-                        .accessibilityIdentifier("subscription-summary-monthly")
-                    Spacer(minLength: 16)
-                    totalColumn(titleKey: "subscription.summary.yearly", amount: summary.yearlyTotal)
-                        .accessibilityIdentifier("subscription-summary-yearly")
-                }
+        .onChange(of: upcoming.count) { _, newCount in
+            if selectedUpcomingIndex >= newCount {
+                selectedUpcomingIndex = max(0, newCount - 1)
             }
         }
     }
 
-    /// 一列合计：上面小标题，下面金额。
-    private func totalColumn(titleKey: String, amount: Decimal) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(text(titleKey))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(amount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode))
-                .font(.system(.title2, design: .serif).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// 饼图配色：按从大到小的位置取前三位分类色，合并项和「区分时不仅仅依赖颜色」时用灰色，与资产构成一致。
-    private func color(in breakdown: CategoryBreakdownPresentation) -> @MainActor (CategoryRankingItem) -> Color {
-        let colorScheme = colorScheme
-        let differentiateWithoutColor = differentiateWithoutColor
-        return { segment in
-            guard !differentiateWithoutColor,
-                  segment.id != CategoryBreakdownPresentation.remainingID,
-                  let index = breakdown.segments.firstIndex(where: { $0.id == segment.id })
-            else { return ChartPalette.neutral }
-            return ChartPalette.color(slot: index, colorScheme: colorScheme)
-        }
-    }
-
-    /// 一条订阅：点开编辑，左滑或长按删除。
-    private func rowView(_ row: UserSubscriptionRowPresentation) -> some View {
-        Button {
-            guard let subscription = subscriptions.first(where: { $0.id == row.id }) else { return }
-            do {
-                editSeed = try .edit(subscription, context: modelContext)
-            } catch {
-                AppHaptics.play(.error)
-                isOperationFailed = true
-            }
+    /// 概览里的一张订阅穿孔票据：点开编辑，左滑或长按删除。
+    private func overviewTicketRow(_ row: UserSubscriptionRowPresentation) -> some View {
+        let candidate = DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping)
+        return Button {
+            openEditor(for: row.id)
         } label: {
-            UserSubscriptionRow(row: row)
+            SubscriptionTicketCard(
+                seed: row.id.handDrawnSeed,
+                title: row.title,
+                symbolName: row.symbolName,
+                subtitle: row.subtitle,
+                primaryAmountText: row.formattedAmount,
+                secondaryAmountText: row.originalForeignAmountText,
+                status: visualStatus(for: row.badge),
+                hasAutoBookkeeping: row.hasAutoBookkeeping,
+                isInactive: row.isInactive
+            )
         }
         .buttonStyle(.plain)
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
-            deleteButton(row)
-                .tint(Color(.ledgerRed))
-        }
-        .contextMenu {
-            deleteButton(row)
+        .subscriptionDeleteActions(locale: locale) {
+            requestDelete(candidate)
         }
         .accessibilityIdentifier("subscription-row-\(row.id.uuidString)")
     }
 
-    /// 删除按钮，确认由页面负责。
-    private func deleteButton(_ row: UserSubscriptionRowPresentation) -> some View {
-        Button {
-            deletionCandidate = row
-            isDeleteConfirmationPresented = true
-        } label: {
-            Label(text("subscription.action.delete"), systemImage: "trash")
+    // MARK: - 日历模式
+
+    /// 月历视图：月份切换 + 当月三态汇总 + 7 列手绘月历网格 + 选中日票据 + 当月完整扣费流水。
+    private func calendarList(
+        existingRuleIDs: Set<UUID>,
+        month: HomeMonth,
+        currentMonth: HomeMonth,
+        today: Int,
+        latestRate: (String) -> Decimal?
+    ) -> some View {
+        let monthPresentation = UserSubscriptionCalendarPresentation.monthPresentation(
+            subscriptions: subscriptions,
+            existingRuleIDs: existingRuleIDs,
+            month: month,
+            today: today,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
+            locale: locale,
+            calendar: calendar
+        )
+        let activeDayCell = monthPresentation.resolvedSelectedDayCell(
+            selectedDay: selectedCalendarDay,
+            today: today
+        )
+        let activeTransactionDay = activeDayCell?.transactionDay
+            ?? monthPresentation.defaultSelectedTransactionDay(today: today)
+
+        return List {
+            Section {
+                VStack(spacing: 14) {
+                    UserSubscriptionCalendarMonthBar(
+                        formattedMonth: monthPresentation.summary.fullMonthTitle,
+                        isCurrentMonth: month == currentMonth,
+                        onPrevious: {
+                            if let previous = month.adding(months: -1, calendar: calendar) {
+                                switchCalendarMonth(to: previous)
+                            }
+                        },
+                        onNext: {
+                            if let next = month.adding(months: 1, calendar: calendar) {
+                                switchCalendarMonth(to: next)
+                            }
+                        },
+                        onPickMonth: {
+                            isMonthPickerPresented = true
+                        },
+                        onReturnToCurrentMonth: {
+                            switchCalendarMonth(to: currentMonth)
+                            selectedCalendarDay = today
+                        }
+                    )
+
+                    SubscriptionMonthThreeStateCard(
+                        summary: monthPresentation.summary,
+                        title: AccountLocalization.formatted(
+                            "subscription.month.calendar_title",
+                            value: monthPresentation.summary.shortMonthTitle,
+                            locale: locale
+                        ),
+                        seed: 37
+                    ) {
+                        Text(
+                            String(
+                                format: text("subscription.month.count"),
+                                locale: locale,
+                                monthPresentation.summary.totalCount
+                            )
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    UserSubscriptionCalendarGridView(
+                        presentation: monthPresentation,
+                        selectedTransactionDay: activeTransactionDay,
+                        onSelectDay: { day in
+                            selectedCalendarDay = day
+                        }
+                    )
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 2, leading: 2, bottom: 10, trailing: 2))
+            }
+
+            if let dayCell = activeDayCell {
+                Section {
+                    if dayCell.occurrences.isEmpty {
+                        Text(text("subscription.calendar.day_empty"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 8)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
+                    } else {
+                        ForEach(dayCell.occurrences) { occurrence in
+                            occurrenceTicketRow(occurrence, identifierPrefix: "subscription-day-row")
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+                        }
+                    }
+                } header: {
+                    let dayTitle = dayCell.isToday
+                        ? "\(dayCell.dayHeaderTitle) · \(text("subscription.calendar.today"))"
+                        : dayCell.dayHeaderTitle
+                    let subtotalText = dayCell.occurrences.isEmpty
+                        ? nil
+                        : dayCell.subtotalAmount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode)
+                    sectionHeader(title: dayTitle, trailing: subtotalText, seed: 631)
+                }
+            }
+
+            Section {
+                if monthPresentation.occurrences.isEmpty {
+                    Text(text("subscription.calendar.month_empty"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
+                } else {
+                    ForEach(monthPresentation.occurrences) { occurrence in
+                        occurrenceTicketRow(occurrence, identifierPrefix: "subscription-month-row")
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+                    }
+                }
+            } header: {
+                sectionHeader(
+                    title: AccountLocalization.formatted(
+                        "subscription.calendar.month_section",
+                        value: monthPresentation.summary.shortMonthTitle,
+                        locale: locale
+                    ),
+                    trailing: String(
+                        format: text("subscription.month.count"),
+                        locale: locale,
+                        monthPresentation.summary.totalCount
+                    ),
+                    seed: 641
+                )
+            }
         }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, 4, for: .scrollContent)
+        .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
+    }
+
+    /// 月历里的一笔单次扣费穿孔票据：点开所属订阅编辑页，左滑或长按删除该订阅。
+    private func occurrenceTicketRow(
+        _ occurrence: UserSubscriptionOccurrencePresentation,
+        identifierPrefix: String
+    ) -> some View {
+        let candidate = DeletionCandidate(
+            id: occurrence.subscriptionID,
+            hasAutoBookkeeping: occurrence.hasAutoBookkeeping
+        )
+        return Button {
+            openEditor(for: occurrence.subscriptionID)
+        } label: {
+            SubscriptionTicketCard(
+                seed: occurrence.id.handDrawnSeed,
+                title: occurrence.title,
+                symbolName: occurrence.symbolName,
+                subtitle: occurrence.subtitle,
+                primaryAmountText: occurrence.amount.primaryText,
+                secondaryAmountText: occurrence.amount.secondaryForeignText,
+                status: visualStatus(for: occurrence),
+                hasAutoBookkeeping: occurrence.hasAutoBookkeeping
+            )
+        }
+        .buttonStyle(.plain)
+        .subscriptionDeleteActions(locale: locale) {
+            requestDelete(candidate)
+        }
+        .accessibilityIdentifier("\(identifierPrefix)-\(occurrence.id)")
+    }
+
+    // MARK: - 通用分节标题与状态转换
+
+    /// 与首页、分类管理一致的衬线分节标题加手绘重线，右侧可附笔数或当日小计。
+    private func sectionHeader(title: String, trailing: String?, seed: UInt64) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(.headline, design: .serif))
+                .foregroundStyle(Color.primary)
+            Spacer(minLength: 8)
+            if let trailing {
+                Text(trailing)
+                    .font(.system(.subheadline, design: .serif).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .ledgerHeadingRule(seed: seed)
+    }
+
+    /// 把概览行的状态标记转换为穿孔票据的视觉表现。
+    private func visualStatus(for badge: UserSubscriptionRowBadge) -> SubscriptionTicketVisualStatus {
+        switch badge {
+        case .dueToday:
+            return .dueToday(label: text("subscription.state.due_today"))
+        case let .upcoming(daysUntil):
+            let countdown = String(format: text("subscription.upcoming.in_days"), locale: locale, daysUntil)
+            return .pill(label: countdown)
+        case let .paidThisMonth(stampDateText):
+            return .paidStamp(title: text("subscription.state.paid"), dateText: stampDateText)
+        case .trial:
+            return .pill(label: text("subscription.status.trial"))
+        case .none:
+            return .plain
+        }
+    }
+
+    /// 把月历单次扣费的三态转换为穿孔票据的视觉表现。
+    private func visualStatus(for occurrence: UserSubscriptionOccurrencePresentation) -> SubscriptionTicketVisualStatus {
+        switch occurrence.state {
+        case .paid:
+            return .paidStamp(title: text("subscription.state.paid"), dateText: occurrence.stampDateText)
+        case .dueToday:
+            return .dueToday(label: text("subscription.state.due_today"))
+        case .pending:
+            return .pill(label: text("subscription.state.pending"))
+        }
+    }
+
+    // MARK: - 动作与空状态
+
+    /// 切换日历月份，并清空旧月份的选中日让新月份自动落到默认日。
+    private func switchCalendarMonth(to month: HomeMonth) {
+        selectedMonthValue = month.value
+        selectedCalendarDay = nil
+    }
+
+    /// 打开指定订阅的编辑页。
+    private func openEditor(for id: UUID) {
+        guard let subscription = subscriptions.first(where: { $0.id == id }) else { return }
+        do {
+            editSeed = try .edit(subscription, context: modelContext)
+        } catch {
+            AppHaptics.play(.error)
+            isOperationFailed = true
+        }
+    }
+
+    /// 左滑或长按点了删除：记下候选并弹出确认。
+    private func requestDelete(_ candidate: DeletionCandidate) {
+        deletionCandidate = candidate
+        isDeleteConfirmationPresented = true
     }
 
     /// 还没有订阅时的说明和入口。
     private var emptyState: some View {
         ContentUnavailableView {
-            Label(text("subscription.empty.title"), systemImage: "creditcard")
+            Label {
+                Text(text("subscription.empty.title"))
+            } icon: {
+                HandDrawnSlipIllustration()
+            }
         } description: {
             Text(text("subscription.empty.message"))
         } actions: {
@@ -266,51 +687,122 @@ enum UserSubscriptionDeleteDialog {
         }
         Button(AccountLocalization.string("common.cancel", locale: locale), role: .cancel) {}
     }
+
+    /// 行上的「删除」按钮，左滑和长按菜单里是同一个；点了只弹确认，不直接删。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案使用的语言环境。
+    ///   - action: 点了「删除」。
+    static func deleteButton(locale: Locale, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(AccountLocalization.string("subscription.action.delete", locale: locale), systemImage: "trash")
+        }
+    }
 }
 
-/// 一条订阅的纸面样式：与周期记账的行一致，已取消和到期的变淡。
-private struct UserSubscriptionRow: View {
-    @Environment(\.locale) private var locale
+extension View {
+    /// 订阅行的删除入口：左滑或长按出现「删除」，确认框由页面负责。完整版的概览、月历票据和基础版列表共用。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案使用的语言环境。
+    ///   - onDelete: 点了「删除」，由页面弹出确认。
+    func subscriptionDeleteActions(locale: Locale, onDelete: @escaping () -> Void) -> some View {
+        swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
+            UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
+                .tint(Color(.ledgerRed))
+        }
+        .contextMenu {
+            UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
+        }
+    }
+}
 
-    /// 展示数据。
-    let row: UserSubscriptionRowPresentation
+/// 订阅的常年折算合计：两个以上分类有花费时画环形饼图（与图表页、资产分析共用 `ShareDonutBreakdown`），
+/// 圆心写每月约、下面一行每年约；只有一类时并排写每月约和每年约两列数字。
+///
+/// 完整版放在概览底部，基础版放在列表顶部。
+struct UserSubscriptionSummaryView: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+
+    /// 合计和饼图数据。
+    let summary: UserSubscriptionSummary
+
+    /// 只有一类时两列数字外面是否套手绘框：完整版套框，和上面的票据、汇总框一致；基础版直接写在纸上。
+    var boxesSingleCategory = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: row.symbolName)
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 38, height: 38)
-                .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: row.id.handDrawnSeed))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
-                    Text(row.title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Color.primary)
-                    if row.hasAutoBookkeeping {
-                        // 自动记账的订阅在标题后面带一个小的重复符号，读屏另外念出
-                        Image(systemName: "repeat")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel(AccountLocalization.string("subscription.row.auto_bookkeeping", locale: locale))
-                    }
-                }
-                Text(row.subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            if summary.categoryCount >= 2 {
+                ShareDonutBreakdown(
+                    breakdown: summary.breakdown,
+                    totalTitle: text("subscription.summary.monthly"),
+                    color: color(in: summary.breakdown),
+                    identifierPrefix: "subscription-breakdown"
+                )
+                Text(AccountLocalization.formatted(
+                    "subscription.summary.yearly_line",
+                    value: summary.yearlyTotal.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
+                    locale: locale
+                ))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .accessibilityIdentifier("subscription-summary-yearly")
+            } else if boxesSingleCategory {
+                totals
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+                    .ledgerFormBorder(seed: 623)
+            } else {
+                totals
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(row.formattedAmount)
-                .font(.system(.body, design: .serif).monospacedDigit())
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .layoutPriority(1)
         }
-        .opacity(row.isInactive ? 0.55 : 1)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+    }
+
+    /// 每月约、每年约两列数字。
+    private var totals: some View {
+        HStack(alignment: .firstTextBaseline) {
+            totalColumn(titleKey: "subscription.summary.monthly", amount: summary.monthlyTotal)
+                .accessibilityIdentifier("subscription-summary-monthly")
+            Spacer(minLength: 16)
+            totalColumn(titleKey: "subscription.summary.yearly", amount: summary.yearlyTotal)
+                .accessibilityIdentifier("subscription-summary-yearly")
+        }
+    }
+
+    /// 一列合计：上面小标题，下面金额。
+    private func totalColumn(titleKey: String, amount: Decimal) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text(titleKey))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(amount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode))
+                .font(.system(.title2, design: .serif).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
         .accessibilityElement(children: .combine)
+    }
+
+    /// 饼图配色：按从大到小的位置取前三位分类色，合并项和「区分时不仅仅依赖颜色」时用灰色，与资产构成一致。
+    private func color(in breakdown: CategoryBreakdownPresentation) -> @MainActor (CategoryRankingItem) -> Color {
+        let colorScheme = colorScheme
+        let differentiateWithoutColor = differentiateWithoutColor
+        return { segment in
+            guard !differentiateWithoutColor,
+                  segment.id != CategoryBreakdownPresentation.remainingID,
+                  let index = breakdown.segments.firstIndex(where: { $0.id == segment.id })
+            else { return ChartPalette.neutral }
+            return ChartPalette.color(slot: index, colorScheme: colorScheme)
+        }
+    }
+
+    /// 按当前语言解析 String Catalog 文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
     }
 }

@@ -11,8 +11,21 @@ final class VoiceBookkeepingState {
     /// 当前语音会话；根导航第一次出现时创建。
     var session: VoiceSession?
 
-    /// 按住说话的交互逻辑。
-    let input = VoiceInputController()
+    /// 按住说话的交互逻辑；录宣传视频时（`PromoRecording`）改用脚本识别，不开麦克风。
+    let input: VoiceInputController = {
+        #if DEBUG
+        if PromoRecording.isEnabled {
+            return VoiceInputController(recognizer: PromoSpeechRecognizer(), permission: { .granted })
+        }
+        #endif
+        return VoiceInputController()
+    }()
+
+    /// 未登录时 AI 免费试用的次数和地区；未登录时语音区域、聊天页显示剩余次数，用完后按下麦克风改为询问去登录。
+    let guestTrial: GuestAITrialStore
+
+    /// 当前是否已登录；由根导航注入，默认按已登录处理（不拦）。发出一句话前据此判断免费试用是否已用完。
+    var isSignedIn: () -> Bool = { true }
 
     /// 识别时优先识别的账户名、分类名；进入一级页面时读一次，按下时不再查库，避免卡住按下后的第一帧。
     var contextualStrings: [String] = []
@@ -46,6 +59,9 @@ final class VoiceBookkeepingState {
     /// 是否打开模型选择：点数不够所用档位但够更便宜的档位时，从卡片上打开；由根导航以弹层展示，切换后关掉可以接着说。
     var isModelTierPresented = false
 
+    /// 是否打开会员页：新建订阅或周期记账被免费版上限拦下时，从卡片上打开；由根导航以弹层展示，关掉后会话卡片还在。
+    var isMembershipPresented = false
+
     /// 是否打开聊天页；由根导航全屏展示，关闭后回到原来的一级页面。
     var isChatPresented = false
 
@@ -75,9 +91,38 @@ final class VoiceBookkeepingState {
     /// 用户是否正在碰会话卡片：手指按着（点、拖动、长按选字），或内容还在惯性滚动；由当前页面上的卡片报告。
     var isTouchingCard = false
 
+    /// 创建语音状态。
+    ///
+    /// - Parameter guestTrial: 未登录时的免费试用；为空时读本机的 UserDefaults 和钥匙串，测试传入隔离的存储。
+    init(guestTrial: GuestAITrialStore? = nil) {
+        // 默认参数在非隔离上下文中求值，碰不到主线程隔离的类型，所以在初始化体内创建默认值
+        self.guestTrial = guestTrial ?? GuestAITrialStore()
+    }
+
     /// 会话是否正在处理上一句。
     var isProcessing: Bool {
         session?.isProcessing == true
+    }
+
+    /// 未登录且已知免费试用用完：这时不收音、不发请求，改为弹出「试用已用完」询问去登录还是手动记账。
+    ///
+    /// - Parameter isSignedIn: 当前是否已登录。
+    func isGuestTrialUsedUp(isSignedIn: Bool) -> Bool {
+        !isSignedIn && guestTrial.isUsedUp
+    }
+
+    /// 未登录且免费试用已用完时弹出「试用已用完」，所有发往 AI 的入口共用这一道检查。
+    ///
+    /// - Parameter isSignedIn: 当前是否已登录；为空时读根导航注入的 `isSignedIn`。
+    /// - Returns: 弹出了提示时为 true，调用方应当直接返回。
+    @discardableResult
+    func presentGuestTrialUsedUpIfNeeded(isSignedIn: Bool? = nil) -> Bool {
+        guard isGuestTrialUsedUp(isSignedIn: isSignedIn ?? self.isSignedIn()) else { return false }
+        input.transientHint = nil
+        // 这次用完已经提示了，之后不再补一遍
+        _ = guestTrial.takeUsedUpNotice()
+        input.alert = .guestTrialExhausted
+        return true
     }
 
     /// 卡片的闲置计时是否暂停：用户在碰卡片、在用麦克风，或卡片上盖着弹层和提示；恢复后重新计时。
@@ -87,12 +132,13 @@ final class VoiceBookkeepingState {
         isTouchingCard || input.isPressing || input.isRecording || input.isFinishing || isPresentingOverCard
     }
 
-    /// 卡片上点开的弹层或提示是否还开着：详情、周期记账、订阅、手动记账、新建账户、模型选择、聊天页、AI 记账说明，
+    /// 卡片上点开的弹层或提示是否还开着：详情、周期记账、订阅、手动记账、新建账户、模型选择、会员页、聊天页、AI 记账说明，
     /// 以及按住说话和撤销失败的提示。
     private var isPresentingOverCard: Bool {
         presentedTransaction != nil || presentedAccount != nil || isRecurringRulesPresented || isSubscriptionsPresented
             || manualEntryNote != nil
-            || accountCreationTurn != nil || isModelTierPresented || isChatPresented || isAIConsentPresented
+            || accountCreationTurn != nil || isModelTierPresented || isMembershipPresented || isChatPresented
+            || isAIConsentPresented
             || input.alert != nil || session?.hasUndoFailure == true
     }
 
@@ -139,18 +185,20 @@ final class VoiceBookkeepingState {
         didAcceptAIConsent = false
     }
 
-    /// 按下麦克风：未登录时松手后提示登录，已登录没同意时弹出说明，都不开始收音；已同意时开始收音。
+    /// 按下麦克风：未登录且免费试用已用完时不收音，松手后询问去登录还是手动记账；没同意“AI 记账说明”时弹出说明，
+    /// 也不收音；其他情况开始收音。未登录还有试用次数时和已登录一样。
     ///
     /// - Parameters:
     ///   - isSignedIn: 当前是否已登录。
     ///   - locale: 识别使用的语言。
     func beginPress(isSignedIn: Bool, locale: Locale) {
-        if isSignedIn,
+        let isTrialUsedUp = isGuestTrialUsedUp(isSignedIn: isSignedIn)
+        if !isTrialUsedUp,
            presentAIConsentIfNeeded(then: .hint(AccountLocalization.string("ai.consent.granted", locale: locale))) {
             return
         }
         input.pressBegan(
-            isSignedIn: isSignedIn,
+            blockingAlert: isTrialUsedUp ? .guestTrialExhausted : nil,
             locale: locale,
             contextualStrings: { [weak self] in self?.contextualStrings ?? [] },
             // 一级页面上轻点麦克风的人可能是想打字：顺带指一下右边的键盘入口；聊天页本身有输入框，只说按住说话
@@ -164,27 +212,26 @@ final class VoiceBookkeepingState {
     ///   - isSignedIn: 当前是否已登录。
     ///   - locale: 识别使用的语言。
     func toggleRecording(isSignedIn: Bool, locale: Locale) {
-        if isSignedIn,
+        let isTrialUsedUp = isGuestTrialUsedUp(isSignedIn: isSignedIn)
+        if !isTrialUsedUp,
            presentAIConsentIfNeeded(then: .hint(AccountLocalization.string("ai.consent.granted", locale: locale))) {
             return
         }
         input.toggleRecording(
-            isSignedIn: isSignedIn,
+            blockingAlert: isTrialUsedUp ? .guestTrialExhausted : nil,
             locale: locale,
             contextualStrings: { [weak self] in self?.contextualStrings ?? [] },
             onText: { [weak self] in self?.send($0) }
         )
     }
 
-    /// 打开聊天页：未登录时和按住说话一样询问是否去登录；正在说话时不响应。上一句还在处理时可以打开，结果会出现在聊天页里。
+    /// 打开聊天页：未登录且免费试用已用完时和按住说话一样询问去登录还是手动记账；正在说话时不响应。
+    /// 上一句还在处理时可以打开，结果会出现在聊天页里。
     ///
     /// - Parameter isSignedIn: 当前是否已登录。
     func openChat(isSignedIn: Bool) {
         guard !input.isPressing, !input.isFinishing else { return }
-        guard isSignedIn else {
-            input.alert = .signInRequired
-            return
-        }
+        guard !presentGuestTrialUsedUpIfNeeded(isSignedIn: isSignedIn) else { return }
         guard !presentAIConsentIfNeeded(then: .openChat) else { return }
         input.transientHint = nil
         isChatPresented = true
@@ -198,6 +245,7 @@ final class VoiceBookkeepingState {
     ///   - images: 随这句话发送的图片。
     func send(_ text: String, option: VoiceAskOption? = nil, images: [VoiceImageUpload] = []) {
         guard let session else { return }
+        guard !presentGuestTrialUsedUpIfNeeded() else { return }
         guard !presentAIConsentIfNeeded() else { return }
         // 说话发出的一句带上识别收尾耗时；点选候选项没有识别
         let speechFinalizeDuration = option == nil ? input.takeSpeechFinalizeDuration() : nil

@@ -142,7 +142,7 @@ nonisolated enum AIStoreItemBadge: String, Equatable, Sendable {
 
 // MARK: - 上传交易
 
-/// 上传交易后的入账结果；三种状态 App 都可以结束（finish）这笔交易。
+/// 上传交易后的入账结果；所有状态 App 都可以结束（finish）这笔交易。
 nonisolated struct AIStorePurchaseResult: Decodable, Equatable, Sendable {
     /// 入账状态。
     nonisolated enum Status: String, Decodable, Equatable, Sendable {
@@ -154,6 +154,9 @@ nonisolated struct AIStorePurchaseResult: Decodable, Equatable, Sendable {
 
         /// 交易已经退款，不入账。
         case revoked
+
+        /// 测试购买（TestFlight 等沙盒环境）不发放点数，原因见 `withheldReason`。
+        case withheld
 
         /// 客户端还不认识的状态；服务端返回 200 就表示交易已处理完，照样可以结束交易。
         case unknown
@@ -167,11 +170,58 @@ nonisolated struct AIStorePurchaseResult: Decodable, Equatable, Sendable {
     /// 入账状态。
     let status: Status
 
-    /// 这笔交易入账的点数；已退款时为 0。
+    /// 这笔交易入账的点数；已退款、测试购买不发放时为 0。
     let points: Int
+
+    /// 测试购买不发放点数的原因；只有 `status` 为 `.withheld` 时有值。
+    let withheldReason: AIStoreWithheldReason?
 
     /// 操作后的余额。
     let balance: Int
+
+    /// 上传的是会员交易时，操作后的会员状态（已到期、已退款时为 nil）；点数包交易和旧服务端为 nil。
+    /// 会员交易的 `status`、`points` 说的是这次补发的当月会员点数。
+    let membership: AIMembershipStatus?
+
+    private enum CodingKeys: String, CodingKey {
+        case status, points, withheldReason, balance, membership
+    }
+
+    /// 逐字段创建，供测试使用。
+    init(
+        status: Status,
+        points: Int,
+        withheldReason: AIStoreWithheldReason? = nil,
+        balance: Int,
+        membership: AIMembershipStatus? = nil
+    ) {
+        self.status = status
+        self.points = points
+        self.withheldReason = withheldReason
+        self.balance = balance
+        self.membership = membership
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        status = try container.decode(Status.self, forKey: .status)
+        points = try container.decode(Int.self, forKey: .points)
+        balance = try container.decode(Int.self, forKey: .balance)
+        // 旧服务端没有这个字段；新增的原因客户端不认识时按「不发放」处理，不让整个结果解码失败
+        let reason = (try? container.decodeIfPresent(String.self, forKey: .withheldReason)) ?? nil
+        withheldReason = reason.map { AIStoreWithheldReason(rawValue: $0) ?? .notAllowlisted }
+        // 会员状态解不了时当作没有，不影响入账结果（交易照样可以结束）
+        membership = (try? container.decodeIfPresent(AIMembershipStatus.self, forKey: .membership)) ?? nil
+    }
+}
+
+/// 测试购买不发放点数的原因，与 yado_ai `SANDBOX_WITHHELD_REASONS` 一致。
+nonisolated enum AIStoreWithheldReason: String, Equatable, Sendable {
+    /// 这个账号的测试购买不发放点数（只有审核演示账号等名单内账号发放）。
+    case notAllowlisted = "not_allowlisted"
+
+    /// 今天全站测试购买的额度已用完。
+    case dailyCap = "daily_cap"
 }
 
 /// 上传交易失败的原因，决定这笔交易要不要结束（finish）。

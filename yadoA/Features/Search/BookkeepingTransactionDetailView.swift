@@ -271,6 +271,22 @@ private struct BookkeepingTransactionDetailQueryContent: View {
                 )
                 .accessibilityIdentifier("bookkeeping-detail-category")
 
+                // 外币记的账写出原币金额和记账时锁定的汇率，上面的大字金额是折算后的主货币
+                if let originalAmountText = presentation.originalAmountText {
+                    LedgerField(
+                        title: AccountLocalization.string("bookkeeping.search.detail.original_amount", locale: locale),
+                        value: originalAmountText
+                    )
+                    .accessibilityIdentifier("bookkeeping-detail-original-amount")
+                }
+                if let exchangeRateText = presentation.exchangeRateText {
+                    LedgerField(
+                        title: AccountLocalization.string("bookkeeping.search.detail.exchange_rate", locale: locale),
+                        value: exchangeRateText
+                    )
+                    .accessibilityIdentifier("bookkeeping-detail-exchange-rate")
+                }
+
                 // 账户名前带上账户图标（如招商银行的品牌图），不必读字就能认出是哪个账户。
                 LedgerField(
                     title: AccountLocalization.string("bookkeeping.search.detail.account", locale: locale),

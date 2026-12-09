@@ -25,6 +25,9 @@ struct SettingsView: View {
     @Environment(AppLockController.self) private var appLock: AppLockController?
     /// 数据联动状态，退出登录时清掉当前账号的物品估值缓存；预览中没有注入时为 nil。
     @Environment(DataLinkStore.self) private var dataLinks: DataLinkStore?
+    /// 退出登录后回到「我的」并弹出「已退出登录」；预览里取不到时为 nil，改用 `dismiss()`。
+    @Environment(\.profileRootReturn) private var returnToProfile
+    @Environment(\.dismiss) private var dismiss
     @Query private var accounts: [Account]
     @Query private var preferences: [BookkeepingPreference]
 
@@ -339,6 +342,7 @@ struct SettingsView: View {
                     // 必须在 signOut 之前、userID 还在时清掉这个账号的联动缓存
                     dataLinks?.clearCurrentUserCache()
                     await authStore.signOut()
+                    finishSignOut()
                 }
             }
             .accessibilityIdentifier("profile-sign-out-confirm")
@@ -593,6 +597,16 @@ struct SettingsView: View {
         // 必须在 signOut 之前、userID 还在时清掉这个账号的联动缓存
         dataLinks?.clearCurrentUserCache()
         await authStore.signOut()
+        finishSignOut()
+    }
+
+    /// 退出登录做完后关掉设置页、回到「我的」，在「我的」页顶弹「已退出登录」；不在「我的」Tab 里（预览）时只关掉本页。
+    private func finishSignOut() {
+        if let returnToProfile {
+            returnToProfile(toast: .success(text("auth.sign_out.done"), accessibilityIdentifier: "profile-sign-out-toast"))
+        } else {
+            dismiss()
+        }
     }
 
     /// 币种在设置行里的写法：名称加符号，例如「美元 US$」。

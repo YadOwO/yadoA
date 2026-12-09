@@ -56,6 +56,8 @@ struct VoiceBookkeepingDock: View {
 
             completionToast
 
+            guestTrialCounter
+
             if isCardVisible {
                 VoiceSessionCard(
                     session: session,
@@ -73,6 +75,7 @@ struct VoiceBookkeepingDock: View {
                     onCreateAccount: { voice.accountCreationTurn = $0 },
                     onOpenRecurringRules: { voice.isRecurringRulesPresented = true },
                     onOpenSubscriptions: { voice.isSubscriptionsPresented = true },
+                    onOpenMembership: { voice.isMembershipPresented = true },
                     onTouchingChange: { voice.isTouchingCard = $0 },
                     isShowingDetail: voice.presentedTransaction != nil || voice.presentedAccount != nil
                         || voice.isRecurringRulesPresented || voice.isSubscriptionsPresented
@@ -147,6 +150,32 @@ struct VoiceBookkeepingDock: View {
                 locale: locale
             ).contextualStrings
             input.prepareRecognizer(locale: locale, contextualStrings: voice.contextualStrings)
+        }
+        // 未登录时查一次剩余的免费试用次数（离上次不久就不查）；刚退出登录时立即查
+        .task(id: authStore.isAuthenticated) {
+            guard !authStore.isAuthenticated else { return }
+            await voice.guestTrial.refresh()
+        }
+    }
+
+    /// 未登录时的免费试用次数，例如「免费试用还剩 3 次」：排在麦克风（或附属栏）正上方，和一次性提示同样的淡墨小字。
+    ///
+    /// 只在什么都没显示时出现：卡片、一次性提示、记账完成的轻提示出现或手指按着麦克风时让位；还没查到次数时不显示。
+    @ViewBuilder
+    private var guestTrialCounter: some View {
+        let isShown = !authStore.isAuthenticated && !isCardVisible && input.transientHint == nil
+            && voice.completionToast == nil && !input.isPressing
+        if isShown, let counter = voice.guestTrial.counterText(locale: locale) {
+            Text(counter)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .floatingGlassSurface(in: Capsule())
+                .allowsHitTesting(false)
+                .transition(.opacity)
+                .accessibilityIdentifier("voice-guest-trial-counter")
         }
     }
 
@@ -267,6 +296,8 @@ private struct VoiceBookkeepingHost: ViewModifier {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     /// 当前账号的 AI 点数；每句话结算后用服务端带回的余额就地更新，每句开始时从这里取模型档位。预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 当前账号的会员状态；AI 新建订阅、周期记账时据此判断免费版上限。预览中没有注入时为 nil，按会员处理、不拦。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     /// 根导航持有的语音状态。
     @Bindable var voice: VoiceBookkeepingState
@@ -278,13 +309,18 @@ private struct VoiceBookkeepingHost: ViewModifier {
             .task {
                 // 同意状态在 AI 点数里；放在创建会话之前，重复进入时也保证注入
                 voice.isAIProcessingConsented = { [aiPoints] in aiPoints?.isAIProcessingConsented ?? false }
+                voice.isSignedIn = { [authStore] in authStore.isAuthenticated }
+                // 未登录时“AI 记账说明”的同意按未登录试用所在的地区记
+                aiPoints?.guestServerRegion = { [guestTrial = voice.guestTrial] in guestTrial.region }
                 guard voice.session == nil else { return }
                 // 启动时清理一次；放在创建会话之前，这时还没有新一轮的图片，不会误删
                 let history = AIChatHistoryStore(container: modelContext.container)
                 history.prune()
                 var api: VoiceSessionTurnSending = VoiceSessionAPI(
                     pointsReporter: { [aiPoints] in aiPoints?.balanceReporter() ?? { _ in } },
-                    isTraceConsented: { [aiPoints] in aiPoints?.isTraceConsented ?? false }
+                    isTraceConsented: { [aiPoints] in aiPoints?.isTraceConsented ?? false },
+                    // 未登录时用免费试用的身份发请求
+                    guestTrial: voice.guestTrial
                 ) { [authStore] in
                     try await authStore.accessTokenForAIService()
                 }
@@ -298,6 +334,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     container: modelContext.container,
                     api: api,
                     modelTier: { [aiPoints] scope in aiPoints?.requestTier(for: scope) },
+                    isMember: { [membership] in membership?.isMember ?? true },
                     locale: locale,
                     calendar: calendar,
                     history: history
@@ -374,6 +411,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
             .onChange(of: session?.latestTurn?.outcome) { _, outcome in
                 announce(outcome)
                 closeCardIfQuietlyCompleted()
+                presentGuestTrialUsedUpIfNeeded(after: outcome)
             }
             // 记账完成的轻提示停留一会儿后收起；换了新提示时重新计时
             .task(id: voice.completionToast?.id) {
@@ -447,8 +485,15 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     AIModelTierView(scope: .quickVoice)
                 }
             }
+            // 卡片上新建被免费版上限拦下时打开；聊天页盖在上面时由聊天页自己弹
+            .membershipSheet(isPresented: $voice.isMembershipPresented)
             // 聊天页盖在上面时，这些提示由聊天页自己弹，这里弹不出来
-            .voiceInputAlerts(voice.input, isEnabled: !voice.isChatPresented) {
+            .voiceInputAlerts(
+                voice.input,
+                isEnabled: !voice.isChatPresented,
+                guestTrialLimit: voice.guestTrial.limit,
+                onManualEntry: { voice.manualEntryNote = VoiceManualEntryNote(text: "") }
+            ) {
                 signInPresentation.present(reason: .voiceBookkeeping)
             }
             // 同上：聊天页盖在上面时由聊天页弹说明
@@ -507,6 +552,18 @@ private struct VoiceBookkeepingHost: ViewModifier {
         )
     }
 
+    /// 未登录的一轮结束后，试用用完了就弹「试用已用完」：服务端回了“已用完”，或者这一句用掉了最后一次。
+    ///
+    /// 用掉最后一次的那句照常记账，等结果出来后再弹，不打断这一句；同一次用完只弹一次。
+    ///
+    /// - Parameter outcome: 最近一轮的结果。
+    private func presentGuestTrialUsedUpIfNeeded(after outcome: VoiceSession.Turn.Outcome?) {
+        guard let outcome, outcome != .processing, !authStore.isAuthenticated else { return }
+        let hasNotice = voice.guestTrial.takeUsedUpNotice()
+        guard outcome == .failed(.guestTrialExhausted) || hasNotice else { return }
+        voice.input.alert = .guestTrialExhausted
+    }
+
     /// VoiceOver 播报本轮结果。
     private func announce(_ outcome: VoiceSession.Turn.Outcome?) {
         guard let turn = session?.latestTurn, outcome != .processing, let text = turn.resultText(locale: locale)
@@ -542,7 +599,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
     }
 }
 
-/// 按住说话时的提示：未登录询问是否去登录，以及权限、识别不可用。
+/// 按住说话时的提示：未登录的免费试用用完时询问去登录还是手动记账，以及权限、识别不可用。
 private struct VoiceInputAlertModifier: ViewModifier {
     @Environment(\.locale) private var locale
 
@@ -552,7 +609,13 @@ private struct VoiceInputAlertModifier: ViewModifier {
     /// 是否由这一层弹出提示；同一份提示同时挂在根导航和聊天页，只有最上面的一层能弹。
     let isEnabled: Bool
 
-    /// 用户在未登录弹窗里选择去登录。
+    /// 未登录的免费试用上限，写进「N 次免费试用已用完」。
+    let guestTrialLimit: Int
+
+    /// 用户在试用用完的弹窗里选择手动记账。
+    let onManualEntry: () -> Void
+
+    /// 用户在试用用完的弹窗里选择去登录。
     let onSignIn: () -> Void
 
     func body(content: Content) -> some View {
@@ -579,7 +642,8 @@ private struct VoiceInputAlertModifier: ViewModifier {
 
     private func alertTitle(for alert: VoiceInputAlert) -> String {
         switch alert {
-        case .signInRequired: text(SignInReason.voiceBookkeeping.promptTitleLocalizationKey)
+        case .guestTrialExhausted:
+            String(format: text("voice.guestTrial.exhausted.title"), locale: locale, guestTrialLimit)
         case .permissionDenied: text("voice.permission.title")
         case .unsupported: text("voice.error.unsupported")
         case .microphoneUnavailable: text("voice.error.microphoneUnavailable")
@@ -588,7 +652,7 @@ private struct VoiceInputAlertModifier: ViewModifier {
 
     private func alertMessage(for alert: VoiceInputAlert) -> String? {
         switch alert {
-        case .signInRequired: text(SignInReason.voiceBookkeeping.messageLocalizationKey)
+        case .guestTrialExhausted: text("voice.guestTrial.exhausted.message")
         case .permissionDenied: text("voice.permission.message")
         case .unsupported, .microphoneUnavailable: nil
         }
@@ -597,8 +661,9 @@ private struct VoiceInputAlertModifier: ViewModifier {
     @ViewBuilder
     private func alertActions(for alert: VoiceInputAlert) -> some View {
         switch alert {
-        case .signInRequired:
-            Button(text("voice.signIn.action"), action: onSignIn)
+        case .guestTrialExhausted:
+            Button(text("voice.guestTrial.exhausted.signIn"), action: onSignIn)
+            Button(text("voice.guestTrial.exhausted.manualEntry"), action: onManualEntry)
             Button(text("common.cancel"), role: .cancel) {}
         case .permissionDenied:
             Button(text("voice.permission.settings")) {
@@ -623,13 +688,25 @@ extension View {
     /// - Parameters:
     ///   - input: 按住说话的交互逻辑。
     ///   - isEnabled: 是否由这一层弹出提示。
-    ///   - onSignIn: 用户在未登录弹窗里选择去登录。
+    ///   - guestTrialLimit: 未登录的免费试用上限，写进试用用完的弹窗标题。
+    ///   - onManualEntry: 用户在试用用完的弹窗里选择手动记账。
+    ///   - onSignIn: 用户在试用用完的弹窗里选择去登录。
     func voiceInputAlerts(
         _ input: VoiceInputController,
         isEnabled: Bool = true,
+        guestTrialLimit: Int,
+        onManualEntry: @escaping () -> Void,
         onSignIn: @escaping () -> Void
     ) -> some View {
-        modifier(VoiceInputAlertModifier(input: input, isEnabled: isEnabled, onSignIn: onSignIn))
+        modifier(
+            VoiceInputAlertModifier(
+                input: input,
+                isEnabled: isEnabled,
+                guestTrialLimit: guestTrialLimit,
+                onManualEntry: onManualEntry,
+                onSignIn: onSignIn
+            )
+        )
     }
 }
 

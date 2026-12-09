@@ -14,6 +14,8 @@ struct ProfileView: View {
     @Environment(\.locale) private var locale
     /// 全局登录状态；登录与否只影响页头身份，不影响本地账本。
     @Environment(AuthStore.self) private var authStore
+    /// 会员：页首的会员入口用；没注入时不显示入口。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
     /// 整屏登录页的展示状态。
     @Environment(SignInPresentation.self) private var signInPresentation
     /// 云端同步的绑定与开关；预览中没有注入时为 nil。
@@ -93,6 +95,11 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     profileHeader
+
+                    // 会员入口：允许联网后显示，不登录也能开通；本环境没开放会员购买时只给已经是会员的人看
+                    if isNetworkAllowed, let membership, membership.isPurchaseEnabled || membership.isMember {
+                        MembershipProfileCard()
+                    }
 
                     ProfileSettingsSection(nil, seed: "profile.section.bookkeeping") {
                         // 账单是按月、按年回看的汇总，不是日常记账操作，放在这里不占记账页导航栏。
@@ -446,6 +453,7 @@ struct ProfileView: View {
     /// 页头留给用户自己的头像与名称，不放产品品牌；未登录时显示占位名称和登录入口。
     ///
     /// 已登录时头像右下角带铅笔角标，点头像或名称打开修改资料弹层。
+    /// 会员的头像外多一圈墨线、左下角盖会员印，名字下面多一行「芽豆资产会员」。
     private var profileHeader: some View {
         VStack(spacing: 14) {
             // 未登录时不包成按钮，避免禁用态把头像和名称压暗
@@ -664,17 +672,35 @@ struct ProfileView: View {
         VStack(spacing: 14) {
             // 离线模式下不加载远程头像
             ProfileAvatarView(url: isNetworkAllowed ? authStore.profile?.avatarURL : nil, size: Self.avatarSize)
+                .membershipAvatarMark(isShown: showsMemberMark, avatarSize: Self.avatarSize)
                 .overlay(alignment: .bottomTrailing) {
                     if isSignedInOnline {
                         editBadge
                     }
                 }
 
-            Text(headerTitle)
-                .font(.system(.title2, design: .serif, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("profile-user-name")
+            VStack(spacing: 7) {
+                Text(headerTitle)
+                    .font(.system(.title2, design: .serif, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("profile-user-name")
+
+                // 会员在名字下面多一行身份，字距拉开，像证书上的头衔
+                if showsMemberMark {
+                    Text(text("membership.name"))
+                        .font(.system(size: 14, design: .serif))
+                        .tracking(3)
+                        .textCase(.uppercase)
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("profile-member-title")
+                }
+            }
         }
+    }
+
+    /// 页头是否带会员身份（头像墨圈、会员印、名字下的「芽豆资产会员」）：登录且联网的会员才有，和下面的会员栏同时出现。
+    private var showsMemberMark: Bool {
+        isSignedInOnline && membership?.showsMemberMark == true
     }
 
     /// 页头头像的边长。
@@ -684,12 +710,7 @@ struct ProfileView: View {
     /// 头像右上角的「开发」页面入口，是否显示见 `DeveloperTools.isEnabled`。
     private var developerEntry: some View {
         TabRouteLink(value: ProfileRoute.developer, marksSelection: false) {
-            Image(systemName: "hammer")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(Color(uiColor: .secondarySystemBackground)))
-                .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+            headerBadge(systemImage: "hammer")
         }
         .offset(x: 4, y: -4)
         .accessibilityLabel(text("developer.title"))
@@ -697,14 +718,22 @@ struct ProfileView: View {
     }
     #endif
 
-    /// 头像右下角的铅笔角标，提示可以修改资料。
-    private var editBadge: some View {
-        Image(systemName: "pencil")
+    /// 页头头像上的圆形小徽章：「开发」入口和编辑铅笔角标共用的样式。
+    ///
+    /// - Parameter systemImage: 徽章里的 SF Symbol 名称。
+    /// - Returns: 32pt 圆底、细描边的图标。
+    private func headerBadge(systemImage: String) -> some View {
+        Image(systemName: systemImage)
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.primary)
             .frame(width: 32, height: 32)
             .background(Circle().fill(Color(uiColor: .secondarySystemBackground)))
             .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+    }
+
+    /// 头像右下角的铅笔角标，提示可以修改资料。
+    private var editBadge: some View {
+        headerBadge(systemImage: "pencil")
             .offset(x: 4, y: 4)
             .accessibilityHidden(true)
     }

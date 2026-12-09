@@ -8,6 +8,8 @@ struct ChartView: View {
     @Environment(\.calendar) private var environmentCalendar
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
+    /// 会员：分类统计页只给会员，非会员点入口先打开会员功能演示。没注入时不锁。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
     @Query private var transactions: [AccountTransaction]
     @Query private var categories: [BookkeepingCategory]
 
@@ -22,6 +24,9 @@ struct ChartView: View {
 
     /// 月视图下是否展示月份滚轮选择器。
     @State private var isMonthPickerPresented = false
+
+    /// 是否打开分类统计的会员功能演示（非会员点分类统计入口时）。
+    @State private var isPresentingFeaturePreview = false
 
     /// 账本完全没有收支时空状态里的"记一笔"操作，由根导航切到首页的记账页。
     private let onAddEntry: () -> Void
@@ -132,22 +137,37 @@ struct ChartView: View {
             // 空账本没有可统计的分类，分类统计入口随空状态一起隐藏。
             if !transactions.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink(
-                        value: ChartsRoute.categoryBreakdown(
-                            entryType: selectedEntryType,
-                            period: selectedPeriod,
-                            anchorDay: TransactionDay.encode(chart.anchorDate, calendar: environmentCalendar)
-                        )
-                    ) {
-                        Label(
-                            AccountLocalization.string("chart.category.title", locale: locale),
-                            systemImage: "chart.pie"
-                        )
+                    if membership?.isMember ?? true {
+                        NavigationLink(
+                            value: ChartsRoute.categoryBreakdown(
+                                entryType: selectedEntryType,
+                                period: selectedPeriod,
+                                anchorDay: TransactionDay.encode(chart.anchorDate, calendar: environmentCalendar)
+                            )
+                        ) {
+                            Label(
+                                AccountLocalization.string("chart.category.title", locale: locale),
+                                systemImage: "chart.pie"
+                            )
+                        }
+                        .accessibilityIdentifier("chart-category-breakdown-entry")
+                    } else {
+                        // 工具栏按钮要同时给标题和图标（iPhone Duo 竖排），不放自定义的会员标识；点开是会员功能演示
+                        Button {
+                            isPresentingFeaturePreview = true
+                        } label: {
+                            Label(
+                                AccountLocalization.string("chart.category.title", locale: locale),
+                                systemImage: "chart.pie"
+                            )
+                        }
+                        .accessibilityHint(AccountLocalization.string("membership.locked.hint", locale: locale))
+                        .accessibilityIdentifier("chart-category-breakdown-entry")
                     }
-                    .accessibilityIdentifier("chart-category-breakdown-entry")
                 }
             }
         }
+        .membershipFeaturePreview(.categoryBreakdown, isPresented: $isPresentingFeaturePreview)
         .sheet(isPresented: $isMonthPickerPresented) {
             NavigationStack {
                 HomeMonthPickerView(

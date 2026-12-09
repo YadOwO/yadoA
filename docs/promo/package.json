@@ -1,0 +1,27 @@
+{
+  "name": "yadoa-promo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "yadoA 宣传视频（Remotion）",
+  "type": "module",
+  "scripts": {
+    "sfx": "node tools/sfx.mjs",
+    "sync": "node tools/sync.mjs",
+    "prepare-media": "node tools/sfx.mjs > /dev/null && node tools/sync.mjs && node tools/prepare.mjs",
+    "studio": "npm run prepare-media && remotion studio src/index.ts",
+    "render:zh": "npm run prepare-media && remotion render src/index.ts PromoZh out/yadoA-promo-zh.mp4 --codec=h264 --audio-codec=aac",
+    "render:en": "npm run prepare-media && remotion render src/index.ts PromoEn out/yadoA-promo-en.mp4 --codec=h264 --audio-codec=aac",
+    "music:zh": "node tools/music.mjs out/yadoA-promo-zh.mp4 raw/music/mixkit-839-tears-of-joy.mp3 out/yadoA-promo-zh-music.mp4",
+    "music:en": "node tools/music.mjs out/yadoA-promo-en.mp4 raw/music/mixkit-839-tears-of-joy.mp3 out/yadoA-promo-en-music.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "7.0.2"
+  }
+}

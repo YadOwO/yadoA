@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>会员身份 · 样稿</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+:root { --slow: 1; }
+body {
+  --paper: #F2EFE7; --surface: #FBF9F3; --label: #000; --accent: #17181A; --onaccent: #F2EFE7;
+  --l2: rgba(60,60,67,.6); --l3: rgba(60,60,67,.3); --red: #D5452B; --red2: #C23A22; --badge: #E9E6DF;
+}
+body.dark {
+  --paper: #101112; --surface: #1B1C1E; --label: #fff; --accent: #F2EFE7; --onaccent: #101112;
+  --l2: rgba(235,235,245,.6); --l3: rgba(235,235,245,.3); --red: #F0674C; --red2: #D5452B; --badge: #2A2B2E;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+body.dark { background: #2a2a2c; color: #e8e6e0; }
+.serif { font-family: "NY", "PingFang SC", serif; }
+.top { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.top h1 { font-size: 22px; }
+.btn { font-size: 13px; padding: 6px 12px; border-radius: 14px; background: #1d1c1a; color: #fff; cursor: pointer; user-select: none; }
+.btn.off { background: #fff; color: #1d1c1a; box-shadow: 0 0 0 1px #bbb inset; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.6; max-width: 1280px; opacity: .8; }
+h2.sec { font-size: 17px; margin: 8px 0 12px; }
+.row { display: flex; gap: 36px; margin-bottom: 36px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 92px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 3px; line-height: 1.55; opacity: .75; }
+
+.phone { width: 393px; height: 700px; border-radius: 54px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); }
+.phone.home { height: 520px; }
+.status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+
+/* 「我的」页 */
+.ptitle { text-align: center; font-size: 17px; font-weight: 600; margin-top: 4px; }
+.head { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 26px; }
+.avwrap { position: relative; width: 86px; height: 86px; }
+.avatar { width: 86px; height: 86px; border-radius: 50%; background: var(--label); position: relative; overflow: hidden; }
+.avatar::before { content: ""; position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--paper); left: 28px; top: 18px; }
+.avatar::after { content: ""; position: absolute; width: 62px; height: 40px; border-radius: 50% 50% 0 0; background: var(--paper); left: 12px; top: 58px; }
+.pencil { position: absolute; right: -6px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%; background: var(--badge); display: grid; place-items: center; font-size: 13px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--label) 12%, transparent); }
+.ring { position: absolute; left: -9px; top: -9px; width: 104px; height: 104px; }
+.pname { text-align: center; font-size: 30px; margin-top: 12px; }
+.psub { text-align: center; font-size: 15px; color: var(--l2); margin-top: 6px; }
+.pbody { padding: 22px 20px; display: flex; flex-direction: column; gap: 26px; }
+.prow { display: flex; align-items: center; gap: 12px; padding: 12px 20px; min-height: 56px; font-size: 17px; }
+.prow .ib { width: 28px; display: grid; place-items: center; }
+.prow svg.ic { width: 22px; height: 22px; }
+.prow .sp { flex: 1; }
+.prow .v { color: var(--l2); font-size: 16px; }
+.chev { width: 13px; height: 13px; color: var(--l3); }
+.prr { height: 3px; margin: 0 20px; }
+
+/* 现在的会员卡 */
+.entry { height: 76px; display: flex; align-items: center; gap: 12px; padding: 0 20px 0 16px; position: relative; }
+.entry .tt { font-size: 16px; font-weight: 600; flex: 1; }
+
+/* A：朱印 + 会员栏 */
+.title-line { display: flex; align-items: center; gap: 7px; margin-top: 7px; font-size: 14px; letter-spacing: 3px; }
+.band { position: relative; padding: 13px 4px 12px; display: flex; }
+.band .dr { position: absolute; left: 0; right: 0; height: 6px; }
+.band .dr.t { top: -2px; } .band .dr.b { bottom: -2px; }
+.band .c { flex: 1; text-align: center; position: relative; }
+.band .c + .c::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 1px; background: color-mix(in srgb, var(--label) 14%, transparent); }
+.band .c small { display: block; font-size: 11.5px; color: var(--l2); letter-spacing: .5px; }
+.band .c b { display: block; font-size: 18px; font-weight: 400; margin-top: 3px; }
+.band .c b i { font-style: normal; font-size: 12px; color: var(--l2); margin-left: 2px; }
+
+/* B：墨卡 */
+.inkcard { height: 120px; border-radius: 22px; background: linear-gradient(135deg, #2D2F33, #101113); color: #F1EFE8; position: relative; overflow: hidden; padding: 17px 20px; }
+body.dark .inkcard { background: linear-gradient(135deg, #34363B, #1A1B1E); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.inkcard .nm { font-size: 20px; font-weight: 700; }
+.inkcard .en { font-size: 10px; letter-spacing: 2.6px; opacity: .55; margin-top: 3px; font-weight: 500; }
+.inkcard .ft { position: absolute; left: 20px; bottom: 15px; font-size: 12px; opacity: .72; }
+.inkcard .ft b { font-size: 15px; font-weight: 400; opacity: 1; margin-right: 2px; }
+.inkcard .big { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); opacity: .95; }
+.inkcard .sheen { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.07) 45%, transparent 60%); transform: translateX(-100%); animation: sheen calc(1400ms * var(--slow)) ease-out calc(300ms * var(--slow)) forwards; }
+@keyframes sheen { to { transform: translateX(100%); } }
+
+/* C：藏书票 */
+.plate { position: relative; margin: 18px 20px 0; padding: 26px 16px 22px; display: flex; flex-direction: column; align-items: center; }
+.plate .inner { position: absolute; inset: 6px; }
+.plate .tab { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--paper); padding: 0 10px; font-size: 11px; letter-spacing: 3.5px; white-space: nowrap; }
+.plate .meta { font-size: 12.5px; color: var(--l2); margin-top: 6px; }
+.plate .ml { font-size: 14px; letter-spacing: 3px; margin-top: 8px; }
+
+/* 首页 */
+.nav { display: flex; justify-content: center; align-items: center; padding: 8px 16px 0; position: relative; height: 52px; }
+.nav .m { font-size: 19px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.nav .m .dn { font-size: 13px; opacity: .7; }
+.nav .caps { position: absolute; right: 16px; top: 6px; height: 46px; width: 118px; border-radius: 23px; background: var(--surface); box-shadow: 0 1px 6px rgba(0,0,0,.1); display: flex; justify-content: space-around; align-items: center; font-size: 22px; }
+.sumwrap { position: relative; margin: 22px 20px 0; }
+.sumback { position: absolute; inset: 0; transform: translate(7px, 7px); }
+.sum { position: relative; padding: 18px 22px 20px; display: flex; gap: 36px; }
+.sum .stitch { position: absolute; inset: 7px; }
+.sum small { font-size: 13px; color: var(--l2); display: block; }
+.sum b { font-size: 30px; font-weight: 600; display: block; margin-top: 4px; }
+.tape { position: absolute; left: 26px; top: -12px; width: 66px; height: 22px; background: color-mix(in srgb, var(--label) 42%, transparent); opacity: .55; transform: rotate(-5deg); clip-path: polygon(0 8%, 6% 0, 12% 10%, 18% 0, 82% 0, 88% 9%, 94% 0, 100% 8%, 100% 92%, 94% 100%, 88% 90%, 82% 100%, 18% 100%, 12% 90%, 6% 100%, 0 92%); }
+.day { margin: 26px 20px 0; display: flex; justify-content: space-between; align-items: baseline; }
+.day b { font-size: 18px; } .day span { font-size: 12.5px; color: var(--l2); }
+.dayrule { height: 4px; margin: 8px 20px 0; }
+.tx { display: flex; align-items: center; gap: 14px; padding: 12px 20px; }
+.tx .bl { width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--label) 8%, transparent); display: grid; place-items: center; font-size: 17px; }
+.tx div b { font-size: 17px; display: block; font-weight: 600; } .tx div span { font-size: 13px; color: var(--l2); }
+.tx .amt { margin-left: auto; font-size: 18px; }
+
+/* 朱印 */
+.seal { position: absolute; display: block; z-index: 3; transform: rotate(var(--r)); }
+.stamp { opacity: 0; animation: stamp calc(380ms * var(--slow)) cubic-bezier(.3,1.4,.5,1) calc(var(--delay) * var(--slow)) forwards; }
+@keyframes stamp { 0% { opacity: 0; transform: scale(1.9) rotate(calc(var(--r) - 6deg)); } 55% { opacity: 1; } 100% { opacity: 1; transform: scale(1) rotate(var(--r)); } }
+.final .stamp { animation: none; opacity: 1; transform: rotate(var(--r)); }
+.final .sheen { animation: none; transform: translateX(100%); }
+
+/* 手绘层 */
+[data-hd] { position: relative; isolation: isolate; }
+svg.hd { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
+.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw calc(var(--d) * var(--slow)) ease-out calc(var(--delay) * var(--slow)) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.final .draw { animation: none; stroke-dashoffset: 0; }
+.note { font-size: 12.5px; line-height: 1.6; opacity: .8; background: rgba(255,255,255,.45); border-radius: 12px; padding: 10px 12px; }
+body.dark .note { background: rgba(255,255,255,.06); }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="tg" x1="366" y1="716" x2="732" y2="540" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#C23A22"/><stop offset=".5" stop-color="#D5452B"/><stop offset="1" stop-color="#EC6A4C"/>
+  </linearGradient>
+  <symbol id="tickshape" viewBox="0 0 1024 1024"><path d="M756.5 526.0 C756.5 537.0 750.0 546.6 740.6 550.9 L734.7 554.2 L706.0 571.0 L677.9 588.3 L650.5 606.3 L623.2 623.9 L596.6 642.1 L570.5 661.0 L545.0 680.5 L520.1 700.6 L495.7 721.4 L486.1 729.9 C485.7 730.2 485.4 730.4 485.0 730.7 C479.5 734.4 472.0 737.7 463.6 739.6 C460.9 739.9 459.4 740.0 458.0 740.0 C449.3 739.1 441.2 736.7 433.8 732.8 C428.0 728.2 423.7 723.5 421.7 720.8 C420.7 719.4 420.1 718.4 419.6 717.4 L417.5 713.7 L404.6 692.4 L391.3 671.6 L377.5 651.0 L363.1 630.6 L348.0 610.6 C342.4 604.7 339.0 596.8 339.0 588.0 C339.0 569.8 353.8 555.0 372.0 555.0 C381.5 555.0 390.0 559.0 396.0 565.4 L418.2 586.2 L439.5 607.6 L459.8 629.7 L465.2 635.9 L491.3 617.8 L520.0 599.0 L549.3 581.1 L579.1 564.0 L609.3 547.7 L640.5 532.9 L672.2 519.1 L704.4 506.1 L717.4 501.1 C720.9 499.4 724.9 498.5 729.0 498.5 C744.2 498.5 756.5 510.8 756.5 526.0 Z"/></symbol>
+  <symbol id="abody" viewBox="0 0 1024 1024"><path d="M480.3 153.2 L488.0 156.0 L494.9 160.4 L500.6 166.3 L504.9 173.3 L537.5 241.3 L570.4 307.9 L602.1 373.9 L631.8 439.6 L660.6 504.8 L689.0 569.4 L717.2 633.4 L743.5 697.8 L768.9 762.2 L795.8 825.7 L798.0 832.7 L798.7 840.1 L797.7 847.4 L795.1 854.3 L791.0 860.4 L785.7 865.5 L779.3 869.3 L772.3 871.5 L765.0 872.2 L757.7 871.2 L750.8 868.6 L744.6 864.5 L739.5 859.2 L735.7 852.8 L705.9 790.5 L674.7 728.6 L644.1 666.1 L615.2 602.4 L586.0 538.3 L556.4 473.6 L526.8 408.0 L507.5 363.2 L504.0 371.3 L480.4 426.0 L455.8 481.7 L430.0 538.3 L403.6 595.9 L377.5 654.9 L350.5 714.5 L322.5 774.8 L295.2 836.2 L288.7 851.8 L285.1 858.3 L280.2 863.8 L274.2 868.1 L267.4 870.9 L260.1 872.1 L252.7 871.7 L245.6 869.7 L239.2 866.1 L233.7 861.2 L229.4 855.2 L226.6 848.4 L225.3 841.1 L225.8 833.8 L227.8 826.7 L252.9 763.7 L277.1 701.2 L301.7 639.9 L327.2 580.1 L351.9 521.2 L376.2 463.5 L400.7 407.3 L425.2 352.7 L449.2 299.5 L465.2 263.7 L461.7 255.7 L438.5 204.2 L435.9 196.4 L435.1 188.2 L436.2 180.1 L439.0 172.4 L443.4 165.5 L449.3 159.8 L456.3 155.6 L464.1 152.9 L472.2 152.1 Z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 5c.6 4.2 2.6 6.2 6.8 6.8-4.2.6-6.2 2.6-6.8 6.8-.6-4.2-2.6-6.2-6.8-6.8C8.4 11.2 10.4 9.2 11 5z" fill="currentColor"/><path d="M18.2 2.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z" fill="currentColor"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.5V12l6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3.5 4v16.5H21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.5 16l4-4.5 3 2.5 6-6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 7.5h4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.5 9.5h19" stroke="currentColor" stroke-width="2.4"/><rect x="5.5" y="13.5" width="4" height="2.4" rx=".6" fill="currentColor"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M19 8.5A7.5 7.5 0 0 0 5.6 7M5 15.5A7.5 7.5 0 0 0 18.4 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19.6 4v4.6H15M4.4 20v-4.6H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19m0 0-3-3m3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5m0 0 3-3m-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.5 3h7.5l4.5 4.5V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.5 3v5h5M9 13h6M9 16.5h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 9.2 4.7 4.7 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="top">
+  <h1>会员身份 · 样稿</h1>
+  <span class="btn" onclick="replay()">重播</span>
+  <span class="btn off" id="slowbtn" onclick="toggleSlow()">慢放</span>
+  <span class="btn off" id="darkbtn" onclick="toggleDark()">深色</span>
+</div>
+<p class="lead">同一个记号贯穿全 App：<b>一枚朱红小印</b>，印面是 App 图标的 A✓（阴刻，红底留出纸色）。中文里盖了章就是「有身份、作数」的意思，而且红色、手绘边、纸色都是我们已经在用的东西，不用加金色、渐变这些新元素。<br>
+「我的」页给足分量，首页只盖一个小印，其他页面不加。印第一次出现时会「盖」一下（点重播看）。</p>
+
+<h2 class="sec">一、「我的」页：已经是会员</h2>
+<div class="row">
+  <div class="col"><div class="label">现在<small>和没开通时一样的手绘框，只是右边换成红勾。看不出付了钱。</small></div>
+    <div class="phone anim" id="p0"></div></div>
+  <div class="col"><div class="label">A · 头像盖印 + 会员栏（推荐）<small>不放卡片。头像外面多一圈手画的墨线，左下角盖一枚朱印；名字下面一行「芽豆资产会员」。原来卡片的位置换成上下两道双线的一栏，像证书和存折的页眉：本月点数、方案、续费日。点这一栏打开会员页。</small></div>
+    <div class="phone anim" id="pA"></div></div>
+  <div class="col"><div class="label">B · 墨色会员卡<small>把开通时会员页顶上那张黑卡缩小放在这里：买的时候看到它，买完它就是你的。在纸色页面上黑色最显眼，但它还是一张卡片。</small></div>
+    <div class="phone anim" id="pB"></div></div>
+  <div class="col"><div class="label">C · 藏书票<small>整个页头框起来，像书里贴的藏书票：上边框断开写「MEMBER · 会员」，右下角压一枚朱印。最有仪式感，但页头变重，下面的列表显得挤。</small></div>
+    <div class="phone anim" id="pC"></div></div>
+</div>
+
+<h2 class="sec">二、首页：克制一点，只盖一个小印</h2>
+<div class="row">
+  <div class="col"><div class="label">现在</div>
+    <div class="phone home anim" id="h0"></div></div>
+  <div class="col"><div class="label">1 · 印盖在汇总框右上角（推荐）<small>像收据上盖的章，压一点框线、斜一点。不点不响应，只是个身份记号；读屏念「芽豆资产会员」。</small></div>
+    <div class="phone home anim" id="h1"></div></div>
+  <div class="col"><div class="label">2 · 小印跟在月份后面<small>更小、更不显眼，但和月份挨着，容易被当成能点的东西。</small></div>
+    <div class="phone home anim" id="h2"></div></div>
+  <div class="col"><div class="label">其他地方<small>&nbsp;</small></div>
+    <div class="note">
+      · <b>图表、账户、记账页：不加。</b>会员能进的分类统计、资产分析，进去就是正常页面，不额外标「会员」。<br>
+      · <b>会员页（点会员栏打开）：</b>已经有「续费日 + 管理订阅」，黑卡上的 A 改成盖好印的样子，不另做。<br>
+      · <b>会员到期：</b>印和会员栏一起收起，回到「开通会员」入口；首页的印也不再出现。<br>
+      · <b>深色模式：</b>印用深色下的账本红，阴刻部分是深色纸，点右上「深色」看。
+    </div></div>
+</div>
+<script>
+// ---------- 手绘图形：和 HandDrawnShapes.swift 同一套算法 ----------
+const MASK = (1n << 64n) - 1n, GOLD = 0x9E3779B97F4A7C15n;
+function J(seed) {
+  let s = (BigInt.asUintN(64, BigInt(seed)) + GOLD) & MASK;
+  return () => {
+    s = (s + GOLD) & MASK; let v = s;
+    v = ((v ^ (v >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+    v = ((v ^ (v >> 27n)) * 0x94D049BB133111EBn) & MASK;
+    v = v ^ (v >> 31n);
+    return Number(v >> 11n) / 9007199254740992 * 2 - 1;
+  };
+}
+const f = n => n.toFixed(2);
+function boxPath(w, h, cr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  let tx, ty;
+  ty = wb(); q(w - r, ty, w / 2 + wb(12), wb(1.8));
+  tx = w + wb(); q(tx, r, w + wb(), wb());
+  tx = w + wb(); q(tx, h - r, w + wb(1.8), h / 2 + wb(8));
+  ty = h + wb(); q(w - r, ty, w + wb(), h + wb());
+  ty = h + wb(); q(r, ty, w / 2 + wb(12), h + wb(1.8));
+  tx = wb(); q(tx, h - r, wb(), h + wb());
+  tx = wb(); q(tx, r, wb(1.8), h / 2 + wb(8));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+// 手绘小票：手绘方框的上下两边在副券交界处各挖一个半圆缺口
+function ticketPath(w, h, cr, stub, nr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s, nx = w - stub;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  const a = (tx, ty) => { d += ` A${nr} ${nr} 0 0 0 ${f(tx)} ${f(ty)}`; };
+  q(nx - nr, wb(0.8), (sx + nx - nr) / 2 + wb(8), wb(1.8));
+  a(nx + nr, wb(0.5));
+  q(w - r, wb(), (nx + nr + w - r) / 2 + wb(3), wb(1.2));
+  q(w + wb(), r, w + wb(), wb());
+  q(w + wb(), h - r, w + wb(1.8), h / 2 + wb(6));
+  q(w - r, h + wb(), w + wb(), h + wb());
+  q(nx + nr, h + wb(0.8), (w - r + nx + nr) / 2 + wb(3), h + wb(1.2));
+  a(nx - nr, h + wb(0.5));
+  q(r, h + wb(), (nx - nr + r) / 2 + wb(8), h + wb(1.8));
+  q(wb(), h - r, wb(), h + wb());
+  q(wb(), r, wb(1.8), h / 2 + wb(6));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+function rulePath(w, h, seed, vertical) {
+  const L = vertical ? h : w, T = vertical ? w : h;
+  const j = J(seed), amp = Math.min(T / 2, 1.1), n = Math.max(2, Math.floor(L / 80)), step = L / n, pts = [];
+  for (let i = 0; i <= n; i++) {
+    let x = step * i;
+    if (i === 0) x += (j() + 1) * 2; else if (i === n) x -= (j() + 1) * 2;
+    pts.push([x, T / 2 + j() * amp]);
+  }
+  const P = p => vertical ? `${f(p[1])} ${f(p[0])}` : `${f(p[0])} ${f(p[1])}`;
+  let d = `M${P(pts[0])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${P(pts[i])} ${P(m)}`;
+  }
+  return d + ` L${P(pts[pts.length - 1])}`;
+}
+function blobPath(w, h, seed) {
+  const j = J(seed), n = 7, pts = [];
+  for (let i = 0; i < n; i++) {
+    const ang = (i + j() * 0.22) / n * 2 * Math.PI, reach = 1.04 + j() * 0.09;
+    pts.push([w / 2 + Math.cos(ang) * w / 2 * reach, h / 2 + Math.sin(ang) * h / 2 * reach]);
+  }
+  const mid = i => { const c = pts[i % n], x = pts[(i + 1) % n]; return [(c[0] + x[0]) / 2, (c[1] + x[1]) / 2]; };
+  let d = `M${f(mid(n - 1)[0])} ${f(mid(n - 1)[1])}`;
+  for (let i = 0; i < n; i++) d += ` Q${f(pts[i][0])} ${f(pts[i][1])} ${f(mid(i)[0])} ${f(mid(i)[1])}`;
+  return d + 'Z';
+}
+const hd = o => `data-hd='${JSON.stringify(o)}'`;
+function paint(root = document) {
+  root.querySelectorAll('[data-hd]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.hd), w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    let body = '';
+    const stroke = `stroke:var(${o.c || '--label'});stroke-opacity:${o.op ?? 1};stroke-width:${o.lw || 1};fill:none;stroke-linecap:round;stroke-linejoin:round;${o.dash ? `stroke-dasharray:${o.dash}` : ''}`;
+    if (o.k === 'box' || o.k === 'ticket') {
+      const d = o.k === 'box' ? boxPath(w, h, o.r, o.seed) : ticketPath(w, h, o.r, o.stub, o.nr, o.seed);
+      if (o.fill) body += `<path d="${d}" style="fill:var(${o.fill});fill-opacity:${o.fop ?? 1}"/>`;
+      body += `<path d="${d}" style="${stroke}"/>`;
+    } else if (o.k === 'rule') {
+      body = `<path d="${rulePath(w, h, o.seed, o.v)}" style="${stroke}"/>`;
+    } else if (o.k === 'blob') {
+      body = `<path d="${blobPath(w, h, o.seed)}" style="fill:var(--accent);fill-opacity:${o.op ?? .08}"/>`;
+    }
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  });
+}
+
+// ---------- 红勾和 A ----------
+let uid = 0;
+function tickSVG(w, delay, isStatic) {
+  const id = 'm' + (uid++), h = Math.round(w * 275 / 440);
+  return `<svg width="${w}" height="${h}" viewBox="330 478 440 275" style="display:block;overflow:visible">
+    <mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <path class="${isStatic ? '' : 'draw'}" d="M372 588 L455 702 L729 526" stroke="#fff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round" fill="none" style="--len:480;--d:360ms;--delay:${delay}ms"/>
+    </mask>
+    <use href="#tickshape" width="1024" height="1024" fill="url(#tg)" mask="url(#${id})"/></svg>`;
+}
+function markSVG(w, light) {
+  const h = Math.round(w * 1.2), color = light ? '#F1EFE8' : 'currentColor';
+  return `<svg width="${w}" height="${h}" viewBox="200 130 625 750" style="display:block">
+    <use href="#abody" width="1024" height="1024" fill="${color}"/>
+    <use href="#tickshape" width="1024" height="1024" fill="url(#tg)"/></svg>`;
+}
+const ic = (id, cls = 'ic') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+const chev = `<svg class="chev"><use href="#i-chev"/></svg>`;
+const tick = (w, delay, st) => `<span data-tick="${w}" data-delay="${delay || 0}" ${st ? 'data-static="1"' : ''}></span>`;
+function hydrateTicks(root) {
+  root.querySelectorAll('[data-tick]').forEach(el => { el.innerHTML = tickSVG(+el.dataset.tick, +el.dataset.delay, el.dataset.static === '1'); });
+}
+
+// ---------- 新加的形状 ----------
+function ringPath(w, h, seed) {
+  const j = J(seed), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 1.5, n = 12, turns = 1.07, pts = [];
+  for (let i = 0; i <= n * turns; i++) {
+    const a = -Math.PI * .62 + i / n * 2 * Math.PI, rr = r + j() * .9;
+    pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
+  }
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${f(pts[i][0])} ${f(pts[i][1])} ${f(m[0])} ${f(m[1])}`;
+  }
+  return d;
+}
+function sealSVG(s, seed) {
+  const j = J(seed + 7), outer = boxPath(s, s, s * .2, seed), inset = 2.6, inner = boxPath(s - inset * 2, s - inset * 2, s * .14, seed + 1);
+  let dots = '';
+  for (let i = 0; i < Math.round(s / 2.6); i++) {
+    const x = (j() + 1) / 2 * s, y = (j() + 1) / 2 * s, r = .3 + (j() + 1) / 2 * .55;
+    dots += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" style="fill:var(--paper)" opacity=".7"/>`;
+  }
+  const pad = s * .2;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="overflow:visible;display:block">
+    <path d="${outer}" style="fill:var(--red);stroke:var(--red2);stroke-width:.8"/>
+    <path d="${inner}" transform="translate(${inset} ${inset})" style="fill:none;stroke:var(--paper);stroke-width:${s > 24 ? .9 : .7};opacity:.9"/>
+    <svg x="${f(pad)}" y="${f(pad * .92)}" width="${f(s - pad * 2)}" height="${f(s - pad * 1.84)}" viewBox="200 130 625 750">
+      <use href="#abody" width="1024" height="1024" style="fill:var(--paper)"/><use href="#tickshape" width="1024" height="1024" style="fill:var(--paper)"/></svg>
+    ${dots}</svg>`;
+}
+const seal = (s, seed, r, css, delay = 300) => `<span class="seal stamp" style="--r:${r}deg;--delay:${delay}ms;${css}">${sealSVG(s, seed)}</span>`;
+
+function paintExtra(root = document) {
+  root.querySelectorAll('[data-x]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.x), w = el.offsetWidth, h = el.offsetHeight;
+    let body = '';
+    if (o.k === 'ring') {
+      const d = ringPath(w, h, o.seed);
+      body = `<path class="draw" d="${d}" style="--len:400;--d:600ms;--delay:${o.delay || 0}ms;stroke:var(--label);stroke-opacity:${o.op};stroke-width:${o.lw};fill:none;stroke-linecap:round"/>`;
+    } else if (o.k === 'dbl') {
+      body = `<path d="${rulePath(w, 3, o.seed)}" style="stroke:var(--label);stroke-opacity:.85;stroke-width:1.4;fill:none;stroke-linecap:round"/>
+        <g transform="translate(0 3.4)"><path d="${rulePath(w, 3, o.seed + 9)}" style="stroke:var(--label);stroke-opacity:.45;stroke-width:.7;fill:none;stroke-linecap:round"/></g>`;
+    }
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="z-index:0">${body}</svg>`);
+  });
+}
+const xd = o => `data-x='${JSON.stringify(o)}'`;
+
+// ---------- 页面零件 ----------
+const status = `<div class="status"><span>9:41</span><i>●●● ◗ ▮</i></div>`;
+const settings = (seed) => {
+  const rows = [['doc', '账单'], ['repeat', '周期记账'], ['card', '订阅'], ['grid', '分类管理']];
+  return `<div ${hd({ k: 'box', r: 16, seed, op: .4, lw: 1.1 })}>` + rows.map(([i, t], k) =>
+    (k ? `<div class="prr" ${hd({ k: 'rule', seed: seed + k, op: .16, lw: 1 })}></div>` : '') +
+    `<div class="prow"><div class="ib">${ic(i)}</div><span class="sp">${t}</span>${chev}</div>`).join('') + `</div>`;
+};
+const avatar = (extra = '') => `<div class="avwrap">${extra}<div class="avatar"></div><div class="pencil">✎</div></div>`;
+const plainHead = `<div class="head">${avatar()}<div class="pname serif">yado</div><div class="psub">已开启云端同步</div></div>`;
+
+// 现在
+const entryNow = `<div class="entry" ${hd({ k: 'box', r: 22, seed: 21, op: .85, lw: 1.5 })}>${markSVG(30)}<span class="tt serif">芽豆资产会员</span><span style="transform:rotate(-8deg)">${tickSVG(40, 0, true)}</span></div>`;
+document.getElementById('p0').innerHTML = status + `<div class="ptitle">我的</div>` + plainHead + `<div class="pbody">${entryNow}${settings(40)}</div>`;
+
+// A
+const headA = `<div class="head">${avatar(`<div class="ring" ${xd({ k: 'ring', seed: 5, op: .55, lw: 1.2, delay: 0 })}></div>` + seal(30, 31, -10, 'left:-12px;bottom:-6px', 520))}
+  <div class="pname serif">yado</div>
+  <div class="title-line serif">芽豆资产会员</div>
+  <div class="psub" style="margin-top:4px;font-size:14px">已开启云端同步</div></div>`;
+const band = `<div class="band"><div class="dr t" ${xd({ k: 'dbl', seed: 61 })}></div>
+  <div class="c"><small>本月会员点数</small><b class="serif">300<i>已到账</i></b></div>
+  <div class="c"><small>方案</small><b class="serif">年付</b></div>
+  <div class="c"><small>下次续费</small><b class="serif">2027.12.08</b></div>
+  <div class="dr b" ${xd({ k: 'dbl', seed: 71 })}></div></div>`;
+document.getElementById('pA').innerHTML = status + `<div class="ptitle">我的</div>` + headA + `<div class="pbody" style="gap:24px">${band}${settings(40)}</div>`;
+
+// B
+const inkCard = `<div class="inkcard"><div class="sheen"></div><div class="nm serif">芽豆资产会员</div><div class="en">YADO ASSET PLUS</div>
+  <div class="ft"><b class="serif">300</b> 点本月已到账 · 2027.12.08 续费</div><div class="big">${markSVG(60, true)}</div></div>`;
+document.getElementById('pB').innerHTML = status + `<div class="ptitle">我的</div>` + plainHead + `<div class="pbody">${inkCard}${settings(40)}</div>`;
+
+// C
+const plate = `<div class="plate" ${hd({ k: 'box', r: 26, seed: 81, op: .85, lw: 1.5 })}>
+  <div class="inner" ${hd({ k: 'box', r: 21, seed: 82, op: .3, lw: .8 })}></div>
+  <div class="tab serif">MEMBER · 会员</div>
+  ${avatar()}<div class="pname serif" style="margin-top:10px">yado</div>
+  <div class="ml serif">芽豆资产会员</div>
+  <div class="meta">年付 · 2027.12.08 续费 · 本月 300 点已到账</div>
+  ${seal(40, 33, -8, 'right:-10px;bottom:-14px', 450)}</div>`;
+document.getElementById('pC').innerHTML = status + `<div class="ptitle">我的</div>` + plate + `<div class="pbody">${settings(40)}</div>`;
+
+// ---------- 首页 ----------
+const navHome = (after = '') => `<div class="nav"><div class="m serif">2026年11月${after}<span class="dn">⌄</span></div><div class="caps"><span>⌕</span><span>＋</span></div></div>`;
+const summary = (extra = '') => `<div class="sumwrap"><div class="sumback" ${hd({ k: 'box', r: 22, seed: 90, op: .12, lw: 1, fill: '--label', fop: .08 })}></div>
+  <div class="sum" ${hd({ k: 'box', r: 22, seed: 91, op: .9, lw: 1.5, fill: '--paper', fop: 1 })}>
+    <div class="stitch" ${hd({ k: 'box', r: 16, seed: 92, op: .35, lw: 1, dash: '4 4' })}></div>
+    <div><small>↗ 支出</small><b class="serif">¥4,286.50</b></div><div><small>↙ 收入</small><b class="serif">¥12,686.20</b></div>
+  </div><div class="tape"></div>${extra}</div>`;
+const list = `<div class="day"><b class="serif">2026/11/30 <span>星期一</span></b><span>收入：¥0.00 · 支出：¥60.00</span></div><div class="dayrule" ${hd({ k: 'rule', seed: 95, op: .7, lw: 1.4 })}></div>
+  <div class="tx"><div class="bl">🚌</div><div><b>打车</b><span>交通</span></div><span class="amt serif">-¥28.00</span></div>
+  <div class="tx"><div class="bl">🍴</div><div><b>午饭</b><span>餐饮</span></div><span class="amt serif">-¥32.00</span></div>`;
+document.getElementById('h0').innerHTML = status + navHome() + summary() + list;
+document.getElementById('h1').innerHTML = status + navHome() + summary(seal(30, 31, -9, 'right:18px;top:-13px', 300)) + list;
+document.getElementById('h2').innerHTML = status + navHome(`<span style="position:relative;display:inline-block;width:18px;height:18px;margin-left:2px">${seal(18, 34, -8, 'left:0;top:-1px', 300)}</span>`) + summary() + list;
+
+// ---------- 控制 ----------
+function paintAll() { paint(); paintExtra(); }
+function replay() {
+  document.querySelectorAll('.anim').forEach(p => {
+    p.classList.remove('final');
+    p.querySelectorAll('.stamp, .sheen, .draw').forEach(r => { r.style.animation = 'none'; void r.getBoundingClientRect(); r.style.animation = ''; });
+  });
+}
+function toggleSlow() {
+  const on = document.documentElement.style.getPropertyValue('--slow') === '4';
+  document.documentElement.style.setProperty('--slow', on ? '1' : '4');
+  document.getElementById('slowbtn').classList.toggle('off', on); replay();
+}
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  document.getElementById('darkbtn').classList.toggle('off', !document.body.classList.contains('dark'));
+}
+const qs = new URLSearchParams(location.search);
+if (qs.has('dark')) toggleDark();
+document.fonts.ready.then(paintAll);
+paintAll();
+if (qs.has('final')) document.querySelectorAll('.anim').forEach(a => a.classList.add('final'));
+</script></body></html>

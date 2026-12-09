@@ -34,6 +34,9 @@ enum VoiceSessionFailure: Equatable {
 
     /// App 版本过低，需要升级后才能使用语音记账。
     case upgradeRequired
+
+    /// 未登录的免费试用已用完，需要登录后继续使用 AI 记账。
+    case guestTrialExhausted
 }
 
 /// 一次语音记账会话：维护发给 AI 服务的事件记录，在本地执行工具调用，并支持逐轮撤销。
@@ -107,6 +110,9 @@ final class VoiceSession {
         /// 本轮是否只完成了一部分：有工具调用失败，或已写入后请求失败、按已执行的内容结束。这样的轮次不自动收起卡片。
         var isPartiallyCompleted = false
 
+        /// 本轮是否有新建订阅或周期记账被免费版上限拦下（工具回传 `membership_required`）；界面据此在这一轮下面给出开通会员的入口。
+        var requiresMembership = false
+
         /// 本轮第一条事件在会话记录中的位置。
         let eventStartIndex: Int
 
@@ -178,6 +184,8 @@ final class VoiceSession {
     private let api: VoiceSessionTurnSending
     /// 按这句话的入口读取要用的模型档位；每句开始时取一次，为 nil 时由服务端按默认档位处理。
     private let modelTier: (AIModelScope) -> AIModelTier?
+    /// 读取当前账号是否是会员，交给工具执行器判断免费版的新建上限；每次新建时现读。
+    private let isMember: () -> Bool
     private let highlight: HomeRecentEntryHighlight
     private let now: () -> Date
     /// 写入「语音耗时」的记录；未启用语音耗时（`VoiceTimingFeature.isEnabled`）时为空，不保存耗时。
@@ -201,6 +209,7 @@ final class VoiceSession {
     ///   - container: 应用持有的本地财务容器。
     ///   - api: 会话接口。
     ///   - modelTier: 按入口读取模型档位的动作，通常是 `AIPointsStore.requestTier(for:)`；默认不带档位。
+    ///   - isMember: 读取当前账号是否是会员的动作，通常读 `MembershipStore.isMember`；默认按会员处理，不拦新建。
     ///   - locale: 界面语言。
     ///   - calendar: 记账日使用的日历。
     ///   - highlight: 首页变更提示通道。
@@ -211,6 +220,7 @@ final class VoiceSession {
         container: ModelContainer,
         api: VoiceSessionTurnSending,
         modelTier: @escaping (AIModelScope) -> AIModelTier? = { _ in nil },
+        isMember: @escaping () -> Bool = { true },
         locale: Locale = .current,
         calendar: Calendar = .current,
         highlight: HomeRecentEntryHighlight = .shared,
@@ -221,6 +231,7 @@ final class VoiceSession {
         self.container = container
         self.api = api
         self.modelTier = modelTier
+        self.isMember = isMember
         self.locale = locale
         self.calendar = calendar
         self.highlight = highlight
@@ -424,6 +435,10 @@ final class VoiceSession {
             if !execution.result.output.isSuccess {
                 updateTurn(turnID) { $0.isPartiallyCompleted = true }
             }
+            // 免费版上限拦下的新建：回复下面给开通会员的入口
+            if execution.result.output == .failure(.membershipRequired) {
+                updateTurn(turnID) { $0.requiresMembership = true }
+            }
             if let insight = execution.insight {
                 updateTurn(turnID) { $0.insights.append(insight) }
             }
@@ -566,15 +581,16 @@ final class VoiceSession {
         hasUndoFailure = false
     }
 
-    /// 卡片上是否还有等用户回应的内容：最近一轮在追问、因为没有账户没记上，或者没能完成。
+    /// 卡片上是否还有等用户回应的内容：最近一轮在追问、因为没有账户没记上、没能完成，或者新建被免费版上限拦下。
     ///
-    /// 这时用户多半还在想怎么回答，或者要去点登录、新建账户、手动记账，卡片按 `cardExtendedIdleTimeout` 收起。
+    /// 这时用户多半还在想怎么回答，或者要去点登录、新建账户、手动记账、开通会员，卡片按 `cardExtendedIdleTimeout` 收起。
     /// 账户待确认不算：没说账户就按默认账户记，几乎每笔都标待确认，算进来短时长就用不上了；收起后也能在聊天页改。
     var isCardAwaitingUser: Bool {
         guard let latest = cardTurns.last, !latest.isUndone else { return false }
         switch latest.outcome {
         case .ask, .accountRequired, .failed: return true
-        case .processing, .reply: return false
+        case .reply: return latest.requiresMembership
+        case .processing: return false
         }
     }
 
@@ -722,9 +738,9 @@ final class VoiceSession {
             container: container,
             locale: locale,
             calendar: calendar,
-            currencyCode: (try? BookkeepingCurrency.current(in: container.makeManualSaveContext()))
-                ?? BookkeepingCurrency.fallbackCode,
-            now: now
+            currencyCode: BookkeepingCurrency.currentOrFallback(in: container.makeManualSaveContext()),
+            now: now,
+            isMember: isMember
         )
     }
 
@@ -856,6 +872,7 @@ final class VoiceSession {
         case .turnInvalid: .turnInvalid
         case .network: .network
         case .upgradeRequired: .upgradeRequired
+        case .guestTrialExhausted: .guestTrialExhausted
         case .serviceUnavailable, .timeout, .invalidContract, nil: .serviceUnavailable
         }
     }

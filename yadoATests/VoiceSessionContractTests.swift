@@ -174,6 +174,13 @@ struct VoiceSessionContractTests {
         #expect(try jsonObject(VoiceToolOutput.failure(.hasTransactions))["code"] as? String == "has_transactions")
     }
 
+    @Test("免费版上限拦下新建时按契约编码为 membership_required")
+    func encodesMembershipRequired() throws {
+        let output = try jsonObject(VoiceToolOutput.failure(.membershipRequired))
+        #expect(output["ok"] as? Bool == false)
+        #expect(output["code"] as? String == "membership_required")
+    }
+
     @Test("请求与事件按契约编码")
     func encodesRequestAndEvents() throws {
         let request = VoiceSessionTurnRequest(
@@ -187,6 +194,10 @@ struct VoiceSessionContractTests {
                     lastUsedDate: "2026-10-19"
                 ),
                 VoiceAccountOption(id: "A2", name: "花呗", isActive: true, type: "creditCard", balance: "-800"),
+                VoiceAccountOption(
+                    id: "A3", name: "公积金", isActive: true, type: "customAsset", balance: "30000",
+                    excludedFromNetWorth: true
+                ),
             ],
             categories: [VoiceCategoryOption(id: "other", name: "其他", type: .expense)],
             events: [
@@ -203,11 +214,15 @@ struct VoiceSessionContractTests {
         #expect(object["currency"] as? String == "CNY")
         #expect(object["capabilities"] as? [String] == ["account_tools"])
         let accounts = try #require(object["accounts"] as? [[String: Any]])
-        #expect(accounts.map { $0["type"] as? String } == ["virtualAccount", "creditCard"])
-        #expect(accounts.map { $0["balance"] as? String } == ["12.5", "-800"])
+        #expect(accounts.map { $0["type"] as? String } == ["virtualAccount", "creditCard", "customAsset"])
+        #expect(accounts.map { $0["balance"] as? String } == ["12.5", "-800", "30000"])
         // 没记过收支的账户不带最近记账日期
         #expect(accounts[0]["lastUsedDate"] as? String == "2026-10-19")
         #expect(!accounts[1].keys.contains("lastUsedDate"))
+        // 只有关掉「计入净资产」的账户带这个键，计入的不发送
+        #expect(!accounts[0].keys.contains("excludedFromNetWorth"))
+        #expect(!accounts[1].keys.contains("excludedFromNetWorth"))
+        #expect(accounts[2]["excludedFromNetWorth"] as? Bool == true)
         let events = try #require(object["events"] as? [[String: Any]])
         #expect(events.map { $0["kind"] as? String } == ["user", "tool_call", "tool_result", "tool_result", "assistant"])
         #expect(!events[0].keys.contains("selectedOptionId"))
@@ -429,13 +444,16 @@ struct VoiceSessionContractTests {
         }
     }
 
-    @Test("当前版本声明账户工具、周期记账工具和订阅工具")
+    @Test("当前版本声明账户工具、周期记账工具、订阅工具和外币")
     func declaresCapabilities() throws {
         let request = VoiceSessionTurnRequest(
             locale: "zh-Hans", capabilities: VoiceSessionCapability.declared, now: "2026-10-20T12:30:00+08:00",
             defaultAccountId: nil, accounts: [], categories: [], events: [], currency: "CNY"
         )
-        #expect(try jsonObject(request)["capabilities"] as? [String] == ["account_tools", "recurring_tools", "subscription_tools"])
+        #expect(
+            try jsonObject(request)["capabilities"] as? [String]
+                == ["account_tools", "recurring_tools", "subscription_tools", "foreign_currency"]
+        )
     }
 
     @Test("获取凭证失败时也记下凭证耗时，且没有发出请求")

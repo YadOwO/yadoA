@@ -280,9 +280,12 @@ struct BookkeepingSearchRowPresentation: Identifiable, Equatable {
     /// 包含主行、副行、金额、日期和账户状态的播报文本。
     let accessibilityLabel: String
 
-    /// 与首页一致的两行文字：主行是备注或分类名，副行在写了备注时是分类名。
+    /// 外币记录的原币金额文字，例如「€20.00」；普通记录为 `nil`。
+    var originalAmountText: String? = nil
+
+    /// 与首页一致的两行文字：主行是备注或分类名，副行在写了备注时是分类名，外币记录再接上原币金额。
     var lines: BookkeepingEntryLines {
-        BookkeepingEntryLines(note: note, categoryTitle: categoryTitle)
+        BookkeepingEntryLines(note: note, categoryTitle: categoryTitle, originalAmountText: originalAmountText)
     }
 }
 
@@ -658,7 +661,15 @@ struct BookkeepingSearchPresentation {
             isRecurring: transaction.recurringRuleID != nil,
             canEdit: accountState == .active
                 && account?.acceptsBookkeepingEntries(ledgerCurrencyCode: ledgerCurrencyCode) == true
-                && transaction.currencyCode == ledgerCurrencyCode
+                && transaction.currencyCode == ledgerCurrencyCode,
+            originalAmountText: transaction.foreignAmount.map {
+                ExchangeRateFormatting.originalAmountText($0, locale: locale)
+            },
+            exchangeRateText: transaction.foreignAmount.map {
+                ExchangeRateFormatting.rateText(
+                    from: $0.currencyCode, to: transaction.currencyCode, rate: $0.rate, locale: locale
+                )
+            }
         )
     }
 
@@ -782,7 +793,13 @@ struct BookkeepingSearchPresentation {
             locale: locale,
             currencyCode: transaction.transaction.currencyCode
         )
-        let lines = BookkeepingEntryLines(note: transaction.note, categoryTitle: transaction.categoryTitle)
+        let lines = BookkeepingEntryLines(
+            note: transaction.note,
+            categoryTitle: transaction.categoryTitle,
+            originalAmountText: transaction.transaction.foreignAmount.map {
+                ExchangeRateFormatting.originalAmountText($0, locale: locale)
+            }
+        )
         let spokenParts = [
             lines.title,
             lines.subtitle,
@@ -803,7 +820,10 @@ struct BookkeepingSearchPresentation {
             accountName: transaction.accountName,
             accountState: transaction.accountState,
             note: transaction.note,
-            accessibilityLabel: spokenParts.joined(separator: ", ")
+            accessibilityLabel: spokenParts.joined(separator: ", "),
+            originalAmountText: transaction.transaction.foreignAmount.map {
+                ExchangeRateFormatting.originalAmountText($0, locale: locale)
+            }
         )
     }
 
@@ -881,4 +901,10 @@ struct BookkeepingTransactionDetailPresentation: Equatable {
 
     /// 当前账户是否允许编辑与删除流水。
     let canEdit: Bool
+
+    /// 外币记录的原币金额，例如「€20.00」；普通记录为 `nil`。
+    var originalAmountText: String? = nil
+
+    /// 外币记录记账时锁定的汇率，例如「1 EUR = 1.0815 USD」；普通记录为 `nil`。
+    var exchangeRateText: String? = nil
 }

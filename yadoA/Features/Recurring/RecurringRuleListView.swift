@@ -139,12 +139,18 @@ enum RecurringRuleListPresentation {
         guard let entryType = rule.entryType else { return nil }
         let item = catalog.resolvedItem(direction: entryType, key: rule.categoryKey)
         let ruleStatus = status(of: rule, accounts: accounts, ledgerCurrencyCode: ledgerCurrencyCode, catalog: catalog)
-        let signedAmount = entryType == .expense ? -rule.amount : rule.amount
+        // 外币规则显示每期的原币金额（例如 -$20.00），记进账本时再按当时的汇率折算
+        let foreign = rule.foreignAmount.flatMap { $0.currencyCode == ledgerCurrencyCode ? nil : $0 }
+        let amount = foreign?.amount ?? rule.amount
+        let signedAmount = entryType == .expense ? -amount : amount
         return RecurringRuleRowPresentation(
             id: rule.id,
             title: rule.note ?? item.title(locale: locale),
             symbolName: item.symbolName,
-            formattedAmount: signedAmount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
+            formattedAmount: signedAmount.formattedCurrency(
+                locale: locale,
+                currencyCode: foreign?.currencyCode ?? ledgerCurrencyCode
+            ),
             subtitle: subtitle(
                 for: rule,
                 status: ruleStatus,
@@ -211,6 +217,12 @@ struct RecurringRuleListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: RecurringRuleEditSeed?
 
+    /// 会员：免费版最多 3 条周期记账（订阅带出来的、已结束的不算），到上限时点「新增」先打开会员功能演示。没注入时不限。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+
+    /// 是否打开周期记账不限条数的会员功能演示（免费版建满后点「+」时）。
+    @State private var isPresentingFeaturePreview = false
+
     /// 正在打开的订阅编辑页：订阅建的规则点开后改的是订阅。
     @State private var subscriptionSeed: UserSubscriptionEditSeed?
 
@@ -251,13 +263,18 @@ struct RecurringRuleListView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    editSeed = RecurringRuleEditSeed.new()
+                    if isAtFreeLimit {
+                        isPresentingFeaturePreview = true
+                    } else {
+                        editSeed = RecurringRuleEditSeed.new()
+                    }
                 } label: {
                     Label(text("recurring.add"), systemImage: "plus")
                 }
                 .accessibilityIdentifier("recurring-add")
             }
         }
+        .membershipFeaturePreview(.recurringRules, isPresented: $isPresentingFeaturePreview)
         .sheet(item: $editSeed) { seed in
             NavigationStack {
                 RecurringRuleEditView(seed: seed, container: modelContext.container, calendar: calendar)
@@ -285,9 +302,26 @@ struct RecurringRuleListView: View {
         }
     }
 
+    /// 免费版是否已经建满：不是会员、并且算进上限的周期记账已有 3 条。已有的照常自动记账，只是不能再新增。
+    private var isAtFreeLimit: Bool {
+        guard let membership else { return false }
+        return !MembershipLimits.canAddRecurringRule(
+            existingCount: MembershipLimits.countedRecurringRules(rules, subscriptions: subscriptions),
+            isMember: membership.isMember
+        )
+    }
+
     /// 规则列表。
     private func list(_ rows: [RecurringRuleRowPresentation]) -> some View {
         List {
+            if isAtFreeLimit {
+                Section {
+                    MembershipLimitCard(kind: .recurringRules)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
+                }
+            }
             Section {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     rowView(row)
@@ -402,8 +436,8 @@ struct RecurringRuleListView: View {
     }
 }
 
-/// 一条规则的纸面样式：与流水行一致，暂停和已结束的变淡，不可用的提示用账本红。
-private struct RecurringRuleRow: View {
+/// 一条规则的纸面样式：与流水行一致，暂停和已结束的变淡，不可用的提示用账本红。会员功能演示也用它画示例规则。
+struct RecurringRuleRow: View {
     /// 展示数据。
     let row: RecurringRuleRowPresentation
 

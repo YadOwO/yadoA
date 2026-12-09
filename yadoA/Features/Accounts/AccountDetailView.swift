@@ -460,10 +460,12 @@ private struct AccountDetailQueryContent: View {
         }
     }
 
-    /// 是否在余额下面提示欠款填成了负数：启用中、能调整余额、欠款为负，且用户没有确认过「确实多还了」。
+    /// 是否在余额下面提示欠款填成了负数：启用中、能调整余额、计入净资产、欠款为负，且用户没有确认过「确实多还了」。
     private func showsNegativeDebtHint(for account: Account, presentation: AccountDetailPresentation) -> Bool {
         presentation.isActive
             && account.supportsBookkeeping
+            // 不计入净资产的账户，欠款填成负数也不会让资产虚高，不提示
+            && !account.excludedFromNetWorth
             && NegativeDebtHint.isNegativeDebt(accountType: account.accountType, balance: account.balance)
             && !NegativeDebtHint.dismissedIDs(from: dismissedNegativeDebtIDs).contains(account.id)
     }

@@ -75,7 +75,8 @@ struct OnboardingVoiceDemoStep: View {
                     .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 16)))
             }
 
-            Text(text("onboarding.voice.footnote"))
+            // 不登录也能免费试几次 AI 记账，这里写的是默认次数
+            Text(String(format: text("onboarding.voice.footnote"), locale: locale, GuestAITrial.defaultLimit))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

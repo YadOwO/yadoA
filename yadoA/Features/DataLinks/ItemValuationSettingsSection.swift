@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 物品估值的三个设置：显示在账户页、计入净资产、折扣；数据联动页和估值详情页共用。
+/// 物品估值的三个设置：显示在账户页、计入净资产、按几成新算；数据联动页和估值详情页共用。
 ///
-/// 设置读写 `DataLinkStore.settings`，按 Logto 用户 ID 存在本机，写入时折扣会夹进 10%～100% 并对齐到 5%。
+/// 设置读写 `DataLinkStore.settings`，按 Logto 用户 ID 存在本机，写入时成新会夹进 1 成新到全新，并对齐到半成。
 /// 关掉「显示在账户页」时估值也不计入净资产：「计入净资产」置灰并显示为关，下面一行说明原因；
 /// 用户存的「计入净资产」不改，重新打开显示后恢复。
 struct ItemValuationSettingsSection: View {
@@ -50,29 +50,29 @@ struct ItemValuationSettingsSection: View {
 
                 Stepper(
                     value: Binding(
-                        get: { settings.discountPercent },
+                        get: { settings.conditionPercent },
                         set: { newValue in
                             var updated = store.settings
-                            updated.discountPercent = newValue
+                            updated.conditionPercent = newValue
                             store.settings = updated
                         }
                     ),
-                    in: ItemValuationSettings.discountRange,
-                    step: ItemValuationSettings.discountStep
+                    in: ItemValuationSettings.conditionRange,
+                    step: ItemValuationSettings.conditionStep
                 ) {
                     HStack(spacing: 8) {
-                        Label(text("itemValuation.setting.discount"), systemImage: "percent")
+                        Label(text("itemValuation.setting.condition"), systemImage: "sparkles")
                             .labelStyle(ProfileSettingsLabelStyle())
                         Spacer(minLength: 4)
-                        Text(discountText(settings.discountPercent))
+                        Text(conditionText(settings.conditionPercent))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)
-                .accessibilityValue(discountText(settings.discountPercent))
-                .accessibilityIdentifier("item-valuation-discount")
+                .accessibilityValue(conditionText(settings.conditionPercent))
+                .accessibilityIdentifier("item-valuation-condition")
             }
 
             Text(text("itemValuation.settings.footnote"))
@@ -96,7 +96,7 @@ struct ItemValuationSettingsSection: View {
         )
     }
 
-    /// 某个开关的双向绑定：读最新设置，写时整份写回，让存储统一夹取折扣。
+    /// 某个开关的双向绑定：读最新设置，写时整份写回，让存储统一夹取成新。
     ///
     /// - Parameter keyPath: 设置里的开关字段。
     private func binding(_ keyPath: WritableKeyPath<ItemValuationSettings, Bool>) -> Binding<Bool> {
@@ -110,9 +110,9 @@ struct ItemValuationSettingsSection: View {
         )
     }
 
-    /// 折扣在界面上的写法，例如「7 折」「70%」。
-    private func discountText(_ percent: Int) -> String {
-        ItemValuation.discountText(percent: percent, locale: locale)
+    /// 成新在界面上的写法，例如「7 成新」「70%」。
+    private func conditionText(_ percent: Int) -> String {
+        ItemValuation.conditionText(percent: percent, locale: locale)
     }
 
     /// 按应用当前语言解析 String Catalog 文案。

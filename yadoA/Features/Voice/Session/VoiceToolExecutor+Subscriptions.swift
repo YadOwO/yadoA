@@ -37,10 +37,14 @@ extension VoiceToolExecutor {
             }
             return true
         }
-        // 合计与订阅页顶部一致：只算订阅中的，年付、季付、周付都折算
+        // 合计与订阅页顶部一致：只算订阅中的，年付、季付、周付都折算，外币订阅按本机最新汇率折成账本币种
+        let mainCurrencyCode = currencyCode
         let yearlyTotal = matched.reduce(Decimal.zero) { total, subscription in
             guard subscription.phase(today: today).isCharging, let frequency = subscription.frequency else { return total }
-            return total + UserSubscriptionSchedule.yearlyAmount(subscription.amount, frequency: frequency)
+            let amount = subscription.ledgerAmount(mainCurrencyCode: mainCurrencyCode) {
+                exchangeRate?($0, mainCurrencyCode) ?? ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode)
+            }
+            return total + UserSubscriptionSchedule.yearlyAmount(amount, frequency: frequency)
         }
         let items = matched.prefix(max(1, min(input.limit, 20))).map { subscription in
             subscriptionItem(for: subscription, today: today, existingRuleIDs: existingRuleIDs)
@@ -58,11 +62,19 @@ extension VoiceToolExecutor {
         let frequency = RecurringFrequency(input.frequency)
         guard UserSubscriptionSchedule.cycles.contains(frequency),
               input.status != .cancelled,
-              let amount = Self.amount(from: input.amount, fractionDigits: amountFractionDigits),
               let chargeDay = Self.transactionDay(from: input.nextChargeDate),
               // 与编辑页一致，下次扣费只能是今天及以后
               chargeDay >= today
         else { return (.failure(.invalidInput), []) }
+        // 说了外币时价格按原币记，合计和自动记账再按汇率折算
+        let amount: Decimal
+        let foreign: ForeignAmount?
+        switch resolvedAmount(input.amount, currency: input.currency) {
+        case let .success(resolved):
+            amount = resolved.amount
+            foreign = resolved.foreign
+        case let .failure(code): return (.failure(code), [])
+        }
 
         let category = UserSubscriptionCategory(input.category)
         var bookkeeping: UserSubscriptionBookkeeping?
@@ -74,6 +86,8 @@ extension VoiceToolExecutor {
                 categoryKey: setting.categoryId ?? category.defaultExpenseCategoryKey(in: catalog)
             )
         }
+        // 免费版已有 3 个订阅时不新建，模型据此告诉用户开通会员；自动记账带出来的规则不算周期记账的上限
+        guard canAddSubscription() else { return (.failure(.membershipRequired), []) }
 
         let id = UUID()
         let ruleID: UUID?
@@ -83,6 +97,7 @@ extension VoiceToolExecutor {
                     id: id,
                     name: String(input.name.prefix(LocalUserSubscriptionRepository.nameLengthLimit)),
                     amount: amount,
+                    foreign: foreign,
                     frequency: frequency,
                     chargeDay: chargeDay,
                     category: category,
@@ -135,8 +150,20 @@ extension VoiceToolExecutor {
         }
         let today = today
         let currentRule = try? subscription.recurringRuleID.flatMap { try context.recurringRule(id: $0) }
+        // 价格和币种一起算：只改价格时按订阅现在的币种理解，外币订阅沿用保存时的汇率
+        let amounts: (amount: Decimal, foreign: ForeignAmount?)
+        switch resolvedAmountChange(
+            previousAmount: subscription.amount,
+            previousForeign: subscription.foreignAmount,
+            amountText: input.patch.amount,
+            currency: input.patch.currency
+        ) {
+        case let .success(resolved): amounts = resolved
+        case let .failure(code): return (.failure(code), [])
+        }
         guard let change = subscriptionChange(
             from: input.patch,
+            amounts: amounts,
             subscription: subscription,
             status: currentStatus,
             frequency: currentFrequency,
@@ -253,9 +280,11 @@ extension VoiceToolExecutor {
     /// 没给扣费日时沿用编辑页显示的那天，仓库据此保留原来的排期起始日；
     /// 改成已取消、没说能用到哪天时，与编辑页一样取下次扣费的前一天。
     ///
-    /// - Returns: 完整提交；金额、日期、提醒天数不合法，周期不是订阅可选的，或已取消的订阅要新打开自动记账时为 `nil`。
+    /// - Parameter amounts: 已按币种算好的主货币价格和原币信息。
+    /// - Returns: 完整提交；日期、提醒天数不合法，周期不是订阅可选的，或已取消的订阅要新打开自动记账时为 `nil`。
     private func subscriptionChange(
         from patch: VoiceSubscriptionPatch,
+        amounts: (amount: Decimal, foreign: ForeignAmount?),
         subscription: UserSubscription,
         status currentStatus: UserSubscriptionStatus,
         frequency currentFrequency: RecurringFrequency,
@@ -265,10 +294,8 @@ extension VoiceToolExecutor {
     ) -> SubscriptionChange? {
         var changesContent = false
 
-        var amount = subscription.amount
-        if let text = patch.amount {
-            guard let value = Self.amount(from: text, fractionDigits: amountFractionDigits) else { return nil }
-            amount = value
+        let amount = amounts.amount
+        if patch.amount != nil || patch.currency != nil {
             changesContent = true
         }
         var frequency = currentFrequency
@@ -360,6 +387,7 @@ extension VoiceToolExecutor {
                 id: subscription.id,
                 name: patch.name.map { String($0.prefix(LocalUserSubscriptionRepository.nameLengthLimit)) } ?? subscription.name,
                 amount: amount,
+                foreign: amounts.foreign,
                 frequency: frequency,
                 chargeDay: chargeDay,
                 category: category,
@@ -470,7 +498,10 @@ extension VoiceToolExecutor {
         return SubscriptionPresentation(
             name: subscription.name,
             symbolName: subscription.category.symbolName,
-            formattedAmount: formattedAmount(subscription.amount),
+            // 外币订阅写原币价格（「$20.00」），和订阅列表一致
+            formattedAmount: subscription.foreignAmount.flatMap { $0.currencyCode == currencyCode ? nil : $0 }
+                .map { $0.amount.formattedCurrency(locale: locale, currencyCode: $0.currencyCode) }
+                ?? formattedAmount(subscription.amount),
             frequencyText: subscription.frequency.map { text($0.titleKey) },
             subtitle: subtitle.isEmpty ? nil : subtitle
         )
@@ -487,10 +518,19 @@ extension VoiceToolExecutor {
         case .cancelled, .expired: subscription.accessEndDay
         case .active, .trial, .unknown: nil
         }
+        let original = originalFields(subscription.foreignAmount)
+        let mainCurrencyCode = currencyCode
         return VoiceSubscriptionItem(
             id: subscription.id.uuidString,
             name: String(subscription.name.prefix(LocalUserSubscriptionRepository.nameLengthLimit)),
-            amount: Self.amountString(subscription.amount),
+            // 外币订阅的 amount 按今天的汇率折成账本币种，和 monthlyTotal 一致；原币价格另给
+            amount: Self.amountString(
+                subscription.ledgerAmount(mainCurrencyCode: mainCurrencyCode) {
+                    exchangeRate?($0, mainCurrencyCode) ?? ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode)
+                }
+            ),
+            originalAmount: original.amount,
+            originalCurrency: original.currency,
             frequency: subscription.frequency.map(VoiceRecurringFrequency.init),
             category: VoiceSubscriptionCategory(subscription.category),
             channel: VoiceSubscriptionChannel(subscription.channel),

@@ -5,7 +5,7 @@ import SwiftUI
 /// 账户列表顶部的资产汇总卡片，突出净资产并并列展示资产和负债；首次引导的示例也用它。
 ///
 /// 账户页传入净资产走势时，净资产下面多一条迷你走势和「较某天」的变化；账户页上整张卡片点进资产分析页。
-/// 走势不含芽豆有物物品估值；估值计入净资产时，账户页用 `trendFootnote` 在走势下面补一句说明。
+/// 走势不含芽豆有物物品估值，这里不作说明：迷你走势没有坐标轴，估值只会让整条线平移，线的走向和「较某天」的变化都不变。
 struct AccountSummaryCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
@@ -22,8 +22,8 @@ struct AccountSummaryCard: View {
     /// 卡片能点进资产分析页时为 true：显示一个向右的箭头，读屏提示点按打开；首次引导的示例不能点，保持默认 false。
     var showsDisclosure = false
 
-    /// 迷你走势下面的一句说明，例如「趋势不含芽豆有物物品估值」；只在画了迷你走势时显示，读屏也会带上。
-    var trendFootnote: String?
+    /// 资产分析只给会员：非会员时箭头前加一个会员标识，点开是会员功能演示。
+    var showsMembershipBadge = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -90,7 +90,9 @@ struct AccountSummaryCard: View {
         .accessibilityLabel(presentation.accessibilityLabel)
         .accessibilityValue(trendAccessibilityValue)
         .accessibilityHint(
-            showsDisclosure
+            showsMembershipBadge
+                ? AccountLocalization.string("membership.locked.hint", locale: locale)
+                : showsDisclosure
                 ? AccountLocalization.string("account.trend.open_hint", locale: locale)
                 : ""
         )
@@ -102,11 +104,16 @@ struct AccountSummaryCard: View {
         trend?.canDraw == true
     }
 
-    /// 向右的箭头，提示整张卡片能点进资产分析页。
+    /// 向右的箭头，提示整张卡片能点进资产分析页；非会员时前面加会员标识。
     private var disclosureChevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.tertiary)
+        HStack(spacing: 6) {
+            if showsMembershipBadge {
+                MembershipBadge()
+            }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
     }
 
     /// 迷你走势的播报：「较 2026/8/17，+¥1,234.00」；没有走势时为空。
@@ -114,10 +121,8 @@ struct AccountSummaryCard: View {
         guard let trend, trend.canDraw, let first = trend.points.first else { return "" }
         return [
             BalanceTrendChangeLine.sinceText(first.date, locale: locale, calendar: calendar),
-            BalanceTrendChangeLine.changeText(trend, locale: locale, currencyCode: currencyCode),
-            trendFootnote
+            BalanceTrendChangeLine.changeText(trend, locale: locale, currencyCode: currencyCode)
         ]
-        .compactMap { $0 }
         .joined(separator: ", ")
     }
 
@@ -137,13 +142,6 @@ struct AccountSummaryCard: View {
                     Spacer(minLength: 8)
                     disclosureChevron
                 }
-            }
-
-            if let trendFootnote {
-                Text(trendFootnote)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

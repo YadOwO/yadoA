@@ -305,17 +305,50 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
 
             if let amountExpression,
                let result = AmountExpression.result(of: amountExpression, fractionDigits: amountFractionDigits) {
-                Text(verbatim: "= \(result.formattedCurrency(locale: locale, currencyCode: currencyCode))")
+                Text(verbatim: "= \(result.formattedCurrency(locale: locale, currencyCode: inputCurrencyCode))")
                     .font(.system(.callout, design: .serif).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("\(configuration.identifierPrefix)-amount-result")
             }
+
+            EntryCurrencyControls(
+                mainCurrencyCode: currencyCode,
+                selection: flow.formForeignCurrency,
+                amount: AccountAmountParser.cnyAmount(fromNormalized: flow.formAmountText).flatMap { $0 > 0 ? $0 : nil },
+                identifierPrefix: configuration.identifierPrefix,
+                onWillPresent: { focusedField = nil },
+                onNeedsAmount: { focusedField = .amount },
+                onSelectCurrency: { selection in
+                    flow.selectForeignCurrency(
+                        selection,
+                        fractionDigits: BookkeepingCurrency.inputFractionDigits(for: selection?.currencyCode ?? currencyCode)
+                    )
+                },
+                onUpdateRate: flow.updateExchangeRate
+            )
+        }
+        // 选了外币但当时本机没汇率（或是「再记一笔」沿用的币种）时，取到汇率后自动补上
+        .task(id: ExchangeRateStore.shared.table?.fetchedAt) {
+            fillMissingExchangeRate()
         }
     }
 
-    /// 金额框允许的小数位数：按账本币种，无小数的币种（JPY、KRW 等）不能输入小数点。
+    /// 金额框里填的是哪种币：选了外币时是外币，否则是账本币种。
+    private var inputCurrencyCode: String {
+        flow.formForeignCurrency?.currencyCode ?? currencyCode
+    }
+
+    /// 金额框允许的小数位数：按正在填的币种，无小数的币种（JPY、KRW 等）不能输入小数点。
     private var amountFractionDigits: Int {
-        BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+        BookkeepingCurrency.inputFractionDigits(for: inputCurrencyCode)
+    }
+
+    /// 选了外币却还没有汇率时，用本机汇率补上；本机也没有就等用户自己填主货币金额。
+    private func fillMissingExchangeRate() {
+        guard let selection = flow.formForeignCurrency, selection.rate == nil,
+              let rate = ExchangeRateStore.shared.rate(from: selection.currencyCode, to: currencyCode)
+        else { return }
+        flow.updateExchangeRate(rate)
     }
 
     /// 接收金额框的输入：带运算符时按算式处理，把结果写入草稿；否则走原来的金额规则。
@@ -571,8 +604,13 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     private var submitButton: some View {
         Button {
             focusedField = nil
+            let foreignCode = flow.formForeignCurrency?.currencyCode
             Task {
                 await flow.submit {
+                    // 用过的外币排到币种列表前面
+                    if let foreignCode {
+                        ExchangeRateStore.shared.noteUsed(foreignCode)
+                    }
                     provideSuccessFeedback()
                     onSaved()
                 }
@@ -701,11 +739,18 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
               flow.formEntryType == .expense,
               let account = selectedAccount,
               account.accountType?.expenseBalanceEffect == .decreaseValue,
-              let amount = AccountAmountParser.cnyAmount(fromNormalized: flow.formAmountText),
+              let amount = ledgerAmountForBalanceWarning,
               amount > 0
         else { return false }
 
         return account.balance - amount < 0
+    }
+
+    /// 余额提醒用的账本币种金额：外币按汇率折算，没有汇率时不提醒。
+    private var ledgerAmountForBalanceWarning: Decimal? {
+        guard let amount = AccountAmountParser.cnyAmount(fromNormalized: flow.formAmountText) else { return nil }
+        guard let selection = flow.formForeignCurrency else { return amount }
+        return selection.rate.map { ForeignAmount.converting(amount, rate: $0, into: currencyCode) }
     }
 
     /// 保存成功后提供系统触觉和 VoiceOver 可播报反馈。

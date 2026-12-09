@@ -14,6 +14,8 @@ private struct BookkeepingLifecycleHostModifier: ViewModifier {
         content
             .task(id: Trigger(isActive: scenePhase == .active, hasSyncEngine: syncEngine != nil)) {
                 guard scenePhase == .active else { return }
+                // 汇率旧了就在后台取一次，不挡着生成：周期记账先用本机已有的汇率
+                Task { await ExchangeRateStore.shared.refreshIfStale() }
                 await generateDueEntries()
                 await rescheduleReminders()
             }

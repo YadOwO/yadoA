@@ -271,6 +271,8 @@ struct AppTabView: View {
     @State private var chartsPath: [ChartsRoute] = []
     @State private var accountsPath: [AccountsRoute] = []
     @State private var profilePath: [ProfileRoute] = Self.launchProfilePath
+    /// 弹在「我的」一级页面上的轻提示，例如在设置里退出登录之后；由 `ProfileRootReturnAction` 设置。
+    @State private var profileToast: AppToast?
     /// 语音记账的共享状态；麦克风可能在 Tab Bar 附属栏里，与各一级页面的会话卡片分属两处，由这里统一持有。
     @State private var voice = VoiceBookkeepingState()
     /// 余额走势的数据缓存，账户页、资产分析页和账户详情共用；切 Tab 时保留，回来不用重新汇总流水。
@@ -464,6 +466,7 @@ struct AppTabView: View {
         case .profile:
             TabSplitNavigation(path: $profilePath, onExpandedChange: { isSplitExpanded = $0 }) {
                 ProfileView()
+                    .appToast($profileToast)
                     .voiceBookkeepingDock()
             } placeholder: {
                 TabDetailPlaceholder(messageKey: "app.split.placeholder.profile") {
@@ -477,7 +480,41 @@ struct AppTabView: View {
             } destination: { route in
                 route.destination
             }
+            // 二级页面拿它回到「我的」：单栏时返回，两栏时右栏换回占位
+            .environment(\.profileRootReturn, ProfileRootReturnAction { toast in
+                profilePath = []
+                profileToast = toast
+            })
         }
+    }
+}
+
+/// 回到「我的」一级页面、在页顶弹一条轻提示的动作；设置页退出登录后用它。
+///
+/// 由 `AppTabView` 提供给「我的」Tab 里的页面：清空这个 Tab 的路径（单栏时返回、两栏时右栏换回占位），
+/// 提示挂在「我的」页上，因为发起的页面这时已经关掉了。其他 Tab 和预览里取到 nil。
+struct ProfileRootReturnAction {
+    /// 清空路径并弹出提示的处理。
+    fileprivate let handler: (AppToast) -> Void
+
+    /// 回到「我的」一级页面并弹出提示。
+    ///
+    /// - Parameter toast: 要在「我的」页顶弹出的提示。
+    func callAsFunction(toast: AppToast) {
+        handler(toast)
+    }
+}
+
+/// `ProfileRootReturnAction` 的环境键。
+private nonisolated struct ProfileRootReturnKey: EnvironmentKey {
+    static var defaultValue: ProfileRootReturnAction? { nil }
+}
+
+extension EnvironmentValues {
+    /// 回到「我的」一级页面并弹出提示的动作；只在「我的」Tab 里有值。
+    nonisolated var profileRootReturn: ProfileRootReturnAction? {
+        get { self[ProfileRootReturnKey.self] }
+        set { self[ProfileRootReturnKey.self] = newValue }
     }
 }
 

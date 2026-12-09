@@ -28,3 +28,10 @@ Config/Secrets.xcconfig
 # App Store screenshots: simulator captures and rendered images, regenerate with docs/appstore/capture.sh + render.sh
 docs/appstore/raw/
 docs/appstore/out/
+
+# 宣传视频：录屏、静帧、渲染结果和 Remotion 依赖，用 docs/promo/record.sh + npm run render:* 重新生成
+docs/promo/node_modules/
+docs/promo/raw/
+docs/promo/out/
+docs/promo/public/clips/
+docs/promo/public/sfx/

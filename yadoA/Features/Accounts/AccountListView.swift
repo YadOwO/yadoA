@@ -22,6 +22,10 @@ struct AccountListView: View {
     /// 隐私政策同意状态；读它是为了允许或禁止联网时重绘估值。预览中没有注入时为 nil。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     @State private var isPresentingCreation = false
+    /// 会员：资产分析页只给会员，非会员点汇总卡片先打开会员功能演示。没注入时不锁。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+    /// 是否打开资产分析的会员功能演示（非会员点汇总卡片时）。
+    @State private var isPresentingFeaturePreview = false
     @State private var isPresentingManagement = false
     @State private var isPresentingDeactivated = false
     /// 正在填写的转账；为空时不显示转账表单。
@@ -244,11 +248,11 @@ struct AccountListView: View {
     ///   - accounts: 按统一顺序排好的启用账户。
     ///   - sections: 同一批账户按分类分好的组。
     private func accountList(_ accounts: [Account], sections: [AccountTypeSection]) -> some View {
-        // 估值只在「计入净资产」打开时加进资产；走势不含它
-        let netWorthValuation = valuationStore?.netWorthValuation
+        // 估值只在「计入净资产」打开时加进资产。迷你走势不含它，但不用说明：估值每天都一样，
+        // 加不加只是整条线平移，没有坐标轴的线走向不变，「较某天」的变化也不变；有坐标的走势在资产分析页另有说明
         let summary = AccountSummaryPresentation.summary(
             for: accounts,
-            additionalAssets: netWorthValuation ?? 0,
+            additionalAssets: valuationStore?.netWorthValuation ?? 0,
             locale: locale,
             currencyCode: currencyCode
         )
@@ -274,13 +278,7 @@ struct AccountListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                summaryCard(
-                    summary,
-                    trend: netWorthTrend(of: accounts),
-                    trendFootnote: netWorthValuation == nil
-                        ? nil
-                        : AccountLocalization.string("dataLink.trend.excludes_item_value", locale: locale)
-                )
+                summaryCard(summary, trend: netWorthTrend(of: accounts))
                     .listRowInsets(
                         EdgeInsets(top: 12, leading: 2, bottom: 8, trailing: 2)
                     )
@@ -380,29 +378,38 @@ struct AccountListView: View {
     /// - Parameters:
     ///   - summary: 资产、负债和净资产汇总。
     ///   - trend: 净资产近三个月的走势；还没记过账时为 `nil`，卡片里不画迷你走势。
-    ///   - trendFootnote: 走势下面的说明；估值计入净资产时说明走势不含它，否则为 `nil`。
-    private func summaryCard(
-        _ summary: AccountSummaryPresentation,
-        trend: BalanceTrendSeries?,
-        trendFootnote: String?
-    ) -> some View {
-        // 卡片自带手绘方框，不再垫选中底色
-        TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
-            AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true, trendFootnote: trendFootnote)
-                // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
-                .foregroundStyle(Color.primary)
+    private func summaryCard(_ summary: AccountSummaryPresentation, trend: BalanceTrendSeries?) -> some View {
+        Group {
+            if membership?.isMember ?? true {
+                // 卡片自带手绘方框，不再垫选中底色
+                TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
+                    AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true)
+                        // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
+                        .foregroundStyle(Color.primary)
+                }
+                .navigationLinkIndicatorVisibility(.hidden)
+            } else {
+                // 资产分析只给会员：箭头前加会员标识，点开是会员功能演示
+                Button {
+                    isPresentingFeaturePreview = true
+                } label: {
+                    AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true, showsMembershipBadge: true)
+                        .foregroundStyle(Color.primary)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .navigationLinkIndicatorVisibility(.hidden)
+        .membershipFeaturePreview(.assetAnalysis, isPresented: $isPresentingFeaturePreview)
     }
 
-    /// 启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
+    /// 计入净资产的启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
     ///
-    /// - Parameter accounts: 列表里的启用账户。
+    /// - Parameter accounts: 列表里的启用账户；关掉「计入净资产」的在这里排除。
     private func netWorthTrend(of accounts: [Account]) -> BalanceTrendSeries? {
         guard let ledgers = balanceHistory.ledgers else { return nil }
         let history = AccountBalanceHistory(
             ledgers: ledgers,
-            accountIDs: Set(accounts.map(\.id)),
+            accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
             calendar: calendar
         )
         guard history.hasHistory() else { return nil }

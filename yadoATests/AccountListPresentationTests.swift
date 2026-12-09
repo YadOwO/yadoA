@@ -146,6 +146,74 @@ struct AccountListPresentationTests {
         #expect(summary.netAssets == 500)
     }
 
+    /// 防止关掉「计入净资产」的账户（公积金、替别人保管的钱这类）还被算进汇总卡片的资产、负债和净资产。
+    @Test("关掉「计入净资产」的资产和负债账户都不进汇总，物品估值照常加上")
+    func summarySkipsAccountsExcludedFromNetWorth() {
+        let housingFund = makeAccount(typeRawValue: AccountType.customAsset.rawValue, name: "公积金", balance: 30_000)
+        housingFund.excludedFromNetWorth = true
+        let advance = makeAccount(typeRawValue: AccountType.liability.rawValue, name: "替朋友垫付", balance: 800)
+        advance.excludedFromNetWorth = true
+        let accounts = [
+            makeAccount(typeRawValue: AccountType.cash.rawValue, balance: 100),
+            makeAccount(typeRawValue: AccountType.creditCard.rawValue, balance: 30),
+            housingFund,
+            advance,
+        ]
+        let locale = Locale(identifier: "en_US")
+
+        let summary = AccountSummaryPresentation.summary(for: accounts, locale: locale, currencyCode: "CNY")
+        #expect(summary.assets == 100)
+        #expect(summary.liabilities == 30)
+        #expect(summary.netAssets == 70)
+
+        let withValuation = AccountSummaryPresentation.summary(
+            for: accounts,
+            additionalAssets: 500,
+            locale: locale,
+            currencyCode: "CNY"
+        )
+        #expect(withValuation.assets == 600)
+        #expect(withValuation.netAssets == 570)
+
+        // 只剩不计入的账户时汇总为零
+        let onlyExcluded = AccountSummaryPresentation.summary(for: [housingFund, advance], locale: locale, currencyCode: "CNY")
+        #expect(onlyExcluded.assets == 0)
+        #expect(onlyExcluded.liabilities == 0)
+        #expect(onlyExcluded.netAssets == 0)
+    }
+
+    /// 不计入净资产的账户仍留在账户列表里，余额照常显示，只是金额上方的标签换成「不计入净资产」。
+    @Test("不计入净资产的账户仍在列表里，金额照常显示，标签换成「不计入净资产」")
+    func excludedAccountStaysListedWithNotCountedLabel() {
+        let housingFund = makeAccount(typeRawValue: AccountType.customAsset.rawValue, name: "公积金", balance: 30_000)
+        housingFund.excludedFromNetWorth = true
+        let advance = makeAccount(typeRawValue: AccountType.liability.rawValue, name: "替朋友垫付", balance: 800)
+        advance.excludedFromNetWorth = true
+        let cash = makeAccount(typeRawValue: AccountType.cash.rawValue, balance: 100)
+
+        let sorted = AccountListPresentation.sorted([housingFund, advance, cash], order: .default)
+        #expect(Set(sorted.map(\.id)) == [housingFund.id, advance.id, cash.id])
+
+        let english = Locale(identifier: "en_US")
+        let fundRow = AccountListPresentation.row(for: housingFund, locale: english)
+        #expect(fundRow.amountLabel == "Not in net worth")
+        #expect(fundRow.amountAccessibilityLabel.contains("Not in net worth"))
+        #expect(fundRow.formattedAmount.contains("30,000"))
+
+        let advanceRow = AccountListPresentation.row(for: advance, locale: english)
+        #expect(advanceRow.amountLabel == "Not in net worth")
+        #expect(advanceRow.formattedAmount.contains("800"))
+
+        let chinese = Locale(identifier: "zh-Hans")
+        #expect(AccountListPresentation.row(for: housingFund, locale: chinese).amountLabel == "不计入净资产")
+        #expect(AccountListPresentation.row(for: cash, locale: chinese).amountLabel != "不计入净资产")
+
+        // 详情页复用同一行数据，余额上方也是这个标签
+        let detail = AccountDetailPresentationFactory.detail(for: housingFund, locale: english)
+        #expect(detail.amountLabel == "Not in net worth")
+        #expect(detail.formattedAmount.contains("30,000"))
+    }
+
     @Test("账户列表只保留启用账户，并按统一顺序排列")
     func sortedKeepsActiveAccountsInDisplayOrder() {
         let credit = makeAccount(typeRawValue: AccountType.creditCard.rawValue)
@@ -400,7 +468,7 @@ struct AccountListPresentationTests {
         #expect(!NegativeDebtHint.isNegativeDebt(accountType: nil, balance: -100))
     }
 
-    @Test("提示只列启用中、欠款为负、没确认过的账户，并保持显示顺序")
+    @Test("提示只列启用中、计入净资产、欠款为负、没确认过的账户，并保持显示顺序")
     func negativeDebtAccountsSkipInactiveAndDismissed() {
         let huabei = makeAccount(typeRawValue: AccountType.creditCard.rawValue, name: "花呗", balance: -3000)
         let loan = makeAccount(typeRawValue: AccountType.liability.rawValue, name: "房贷", balance: -200_000)
@@ -409,9 +477,12 @@ struct AccountListPresentationTests {
         inactive.deactivatedAt = Date(timeIntervalSince1970: 200)
         let owed = makeAccount(typeRawValue: AccountType.creditCard.rawValue, name: "正常欠款", balance: 800)
         let overdrawn = makeAccount(typeRawValue: AccountType.debitCard.rawValue, name: "透支的储蓄卡", balance: -20)
+        // 不计入净资产的账户欠款为负也不影响净资产，不提示
+        let excluded = makeAccount(typeRawValue: AccountType.liability.rawValue, name: "替朋友垫付", balance: -500)
+        excluded.excludedFromNetWorth = true
 
         let result = NegativeDebtHint.accounts(
-            in: [loan, owed, dismissed, overdrawn, inactive, huabei],
+            in: [loan, owed, dismissed, overdrawn, inactive, excluded, huabei],
             dismissedIDs: [dismissed.id]
         )
         #expect(result.map(\.id) == [loan.id, huabei.id])

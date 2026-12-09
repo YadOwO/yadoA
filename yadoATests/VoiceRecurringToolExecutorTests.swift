@@ -137,6 +137,80 @@ struct VoiceRecurringToolExecutorTests {
         #expect(try transactionCount(in: container) == 0)
     }
 
+    // MARK: - 免费版上限
+
+    @Test("免费版已有 3 条周期记账时新建第 4 条被拦下：不建规则、不当场记入，余额不变")
+    func freeUserBlockedAtRecurringLimit() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container, isMember: false)
+        for _ in 0..<3 {
+            _ = try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: executor)
+        }
+
+        // 第一期是今天，没拦住的话会当场记入一笔
+        let blocked = executor.execute(createCall(accountID: cash, nextDueDate: "2026-10-20"))
+
+        #expect(blocked.result.output == .failure(.membershipRequired))
+        #expect(blocked.changes.isEmpty)
+        #expect(try ruleCount(in: container) == 3)
+        #expect(try transactionCount(in: container) == 0)
+        #expect(try balance(cash, in: container) == 1000)
+    }
+
+    @Test("已结束的规则、订阅自动记账带出来的规则不算进免费版上限")
+    func finishedAndSubscriptionRulesAreNotCounted() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container, isMember: false)
+        _ = try createRule(accountID: cash, nextDueDate: "2026-10-20", endDate: "2026-10-20", executor: executor)
+        let subscription = executor.execute(.createSubscription(id: "s", input: VoiceCreateSubscriptionInput(
+            name: "Netflix", amount: "68", frequency: .monthly, category: .media, channel: .appStore, status: .active,
+            nextChargeDate: "2026-10-28", reminderDaysBefore: nil, note: nil,
+            bookkeeping: VoiceSubscriptionBookkeeping(accountId: cash.uuidString, categoryId: nil),
+            inferredFields: []
+        )))
+        #expect(subscription.result.output.isSuccess)
+        #expect(try ruleCount(in: container) == 2)
+
+        for _ in 0..<3 {
+            _ = try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: executor)
+        }
+        #expect(executor.execute(createCall(accountID: cash, nextDueDate: "2026-11-01")).result.output == .failure(.membershipRequired))
+        #expect(try ruleCount(in: container) == 5)
+    }
+
+    @Test("会员不受周期记账条数的上限")
+    func memberIsNotLimited() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container, isMember: true)
+
+        for _ in 0..<4 {
+            _ = try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: executor)
+        }
+        #expect(try ruleCount(in: container) == 4)
+    }
+
+    @Test("免费版超出上限的已有规则照常能暂停、能删")
+    func freeUserCanStillEditRulesOverLimit() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let member = makeExecutor(container)
+        var ruleIDs: [UUID] = []
+        for _ in 0..<4 {
+            ruleIDs.append(try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: member))
+        }
+        let executor = makeExecutor(container, isMember: false)
+        let first = try #require(ruleIDs.first)
+        let last = try #require(ruleIDs.last)
+
+        #expect(executor.execute(updateCall(first, patch: VoiceRecurringRulePatch(isPaused: true))).result.output.isSuccess)
+        let deleted = executor.execute(.deleteRecurringRule(id: "c", input: VoiceDeleteRecurringRuleInput(ruleId: last.uuidString)))
+        #expect(deleted.result.output.isSuccess)
+        #expect(try ruleCount(in: container) == 3)
+    }
+
     // MARK: - 修改
 
     @Test("暂停后恢复：暂停期间的日期不补记，恢复后今天正好到期的当场记入；恢复和改内容按顺序说明")
@@ -444,9 +518,13 @@ struct VoiceRecurringToolExecutorTests {
         }
     }
 
-    private func makeExecutor(_ container: ModelContainer, now: Date? = nil) -> VoiceToolExecutor {
+    /// 创建执行器；默认按会员处理，免费版上限的用例传 `isMember: false`。
+    private func makeExecutor(_ container: ModelContainer, now: Date? = nil, isMember: Bool = true) -> VoiceToolExecutor {
         let date = now ?? savedAt
-        return VoiceToolExecutor(container: container, locale: locale, calendar: calendar, currencyCode: "CNY", now: { date })
+        return VoiceToolExecutor(
+            container: container, locale: locale, calendar: calendar, currencyCode: "CNY", now: { date },
+            isMember: { isMember }
+        )
     }
 
     private func createCall(

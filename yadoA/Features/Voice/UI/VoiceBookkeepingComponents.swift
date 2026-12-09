@@ -336,13 +336,14 @@ extension VoiceSessionFailure {
         case .serviceUnavailable: "voice.failure.serviceUnavailable"
         case .network: "voice.failure.network"
         case .upgradeRequired: "appUpdate.inline"
+        case .guestTrialExhausted: "voice.failure.guestTrialExhausted"
         }
         return AccountLocalization.string(key, locale: locale)
     }
 
-    /// 是否需要（重新）登录。
+    /// 是否需要（重新）登录：未登录、登录失效，或未登录的免费试用已用完。
     var requiresSignIn: Bool {
-        self == .signInRequired || self == .sessionExpired
+        self == .signInRequired || self == .sessionExpired || self == .guestTrialExhausted
     }
 }
 

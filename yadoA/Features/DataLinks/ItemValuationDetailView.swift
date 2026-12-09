@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// “账户 › 物品估值”：从账户页那一行点进来，看估值怎么算出来的，并调整三个估值设置。
+/// “账户 › 芽豆有物”：从账户页「物品估值」那一行点进来，看估值怎么算出来的，并调整三个估值设置。
 ///
-/// 依次是：估值大字，在用、退役物品的购入价合计，没填价格的件数，更新时间，下面是和数据联动页共用的设置。
+/// 依次是：估值大字和成新刻度（`ItemValuationHero`，第一次打开时由芽豆有物图标变成刻度），
+/// 在用、退役物品的购入价合计，没填价格的件数，更新时间，下面是和数据联动页共用的设置。
 /// 已经不再授权，或没有可显示的汇总时，只显示一句说明，告诉用户去「我的 › 数据联动」看。
 /// 数据联动页的路由挂在「我的」的导航里，账户的导航里跳不过去，所以这里不做跨 Tab 跳转。
 /// 本页自己不会关闭：取消授权发生在「我的」里，回到本页时显示说明即可。
@@ -39,42 +40,21 @@ struct ItemValuationDetailView: View {
         // 宽屏单栏时居中排成阅读宽度；内容自己带 20pt 左右留白
         .readableContentWidth()
         .paperPage()
-        .navigationTitle(text("itemValuation.title"))
+        .navigationTitle(text("dataLink.source.name"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await dataLinks?.refreshItemValueIfStale()
         }
     }
 
-    /// 估值大字和它的来源：在用、退役购入价合计，没填价格的件数，更新时间。
+    /// 估值大字、成新刻度和它的来源：在用、退役购入价合计，没填价格的件数，更新时间。
     ///
     /// - Parameters:
     ///   - store: 联动状态。
     ///   - summary: 本机缓存的汇总。
     private func valuationCard(store: DataLinkStore, summary: ItemValueSummary) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(text(store.settings.countsTowardNetWorth ? "itemValuation.amount.label" : "itemValuation.notCounted"))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-
-                Text(valuationText(store: store, summary: summary))
-                    .font(.system(.largeTitle, design: .serif, weight: .medium))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-                    .accessibilityIdentifier("item-valuation-amount")
-
-                Text(ItemValuationPresentation.detail(
-                    summary: summary,
-                    discountPercent: store.settings.discountPercent,
-                    locale: locale,
-                    currencyCode: currencyCode
-                ))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
+        VStack(alignment: .leading, spacing: 20) {
+            ItemValuationHero(store: store, summary: summary)
 
             VStack(alignment: .leading, spacing: 10) {
                 metricRow(
@@ -115,12 +95,6 @@ struct ItemValuationDetailView: View {
         .ledgerFormBorder(seed: "itemValuation.detail".handDrawnSeed)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("item-valuation-card")
-    }
-
-    /// 估值大字：有填价格的物品时是折算后的金额；一件都没填价格时是 ¥0.00，下面的件数会说明原因。
-    private func valuationText(store: DataLinkStore, summary: ItemValueSummary) -> String {
-        ItemValuation.amount(summary: summary, discountPercent: store.settings.discountPercent)
-            .formattedCurrency(locale: locale, currencyCode: currencyCode)
     }
 
     /// 一行名称和数值，数值靠右。

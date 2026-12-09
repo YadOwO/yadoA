@@ -224,15 +224,37 @@ struct BookkeepingQuickEntryTests {
 
     // MARK: - 聊天入口
 
-    @Test("未登录点聊天入口询问是否去登录，不打开聊天页")
-    func chatRequiresSignIn() {
-        let voice = VoiceBookkeepingState()
+    @Test("未登录、免费试用还有次数时点聊天入口：和已登录一样先弹说明，不拦登录")
+    func chatOpensForGuestWithTriesLeft() {
+        let voice = VoiceBookkeepingState(guestTrial: Self.makeGuestTrial(remaining: 3))
 
         voice.openChat(isSignedIn: false)
 
-        #expect(voice.input.alert == .signInRequired)
+        #expect(voice.input.alert == nil)
+        #expect(voice.isAIConsentPresented)
+        #expect(!voice.isChatPresented)
+    }
+
+    @Test("未登录、免费试用已用完时点聊天入口：弹出试用已用完，不打开聊天页、不弹说明")
+    func chatAsksGuestToSignInWhenTrialUsedUp() {
+        let voice = VoiceBookkeepingState(guestTrial: Self.makeGuestTrial(remaining: 0))
+
+        voice.openChat(isSignedIn: false)
+
+        #expect(voice.input.alert == .guestTrialExhausted)
         #expect(!voice.isChatPresented)
         #expect(!voice.isAIConsentPresented)
+    }
+
+    @Test("已登录时本机记着的试用次数用完也不影响打开聊天页")
+    func signedInIgnoresGuestTrial() {
+        let voice = VoiceBookkeepingState(guestTrial: Self.makeGuestTrial(remaining: 0))
+        voice.isAIProcessingConsented = { true }
+
+        voice.openChat(isSignedIn: true)
+
+        #expect(voice.input.alert == nil)
+        #expect(voice.isChatPresented)
     }
 
     @Test("已登录点聊天入口打开聊天页")
@@ -306,13 +328,62 @@ struct BookkeepingQuickEntryTests {
         #expect(voice.input.transientHint == nil)
     }
 
-    @Test("未登录按住麦克风不弹 AI 说明，照旧走登录提示")
-    func pressSignedOutSkipsAIConsent() {
-        let voice = VoiceBookkeepingState()
+    @Test("未登录、免费试用还有次数时按住麦克风：没同意时同样先弹说明")
+    func pressAsGuestWaitsForAIConsent() {
+        let voice = VoiceBookkeepingState(guestTrial: Self.makeGuestTrial(remaining: 5))
 
         voice.beginPress(isSignedIn: false, locale: Locale(identifier: "zh-Hans"))
 
+        #expect(voice.isAIConsentPresented)
+        #expect(!voice.input.isPressing)
+    }
+
+    @Test("未登录、免费试用已用完时按住麦克风：不弹说明、不收音，松手后弹出试用已用完")
+    func pressAsGuestWithTrialUsedUpAsksToSignIn() {
+        let voice = VoiceBookkeepingState(guestTrial: Self.makeGuestTrial(remaining: 0))
+
+        voice.beginPress(isSignedIn: false, locale: Locale(identifier: "zh-Hans"))
         #expect(!voice.isAIConsentPresented)
+        voice.input.pressEnded(onText: { _ in })
+
+        #expect(voice.input.alert == .guestTrialExhausted)
+    }
+
+    @Test("未登录、免费试用已用完时发送：只弹试用已用完，不发请求")
+    func sendAsGuestWithTrialUsedUpDoesNotCallAPI() throws {
+        let voice = VoiceBookkeepingState(guestTrial: Self.makeGuestTrial(remaining: 0))
+        voice.isSignedIn = { false }
+        voice.isAIProcessingConsented = { true }
+        let api = ConsentFakeVoiceAPI()
+        voice.session = VoiceSession(
+            container: try AccountDataContainer.inMemory().modelContainer,
+            api: api,
+            locale: Locale(identifier: "zh-Hans"),
+            timingStore: VoiceTimingStore(fileURL: nil)
+        )
+
+        voice.send("午饭 30")
+
+        #expect(voice.input.alert == .guestTrialExhausted)
+        #expect(api.requestCount == 0)
+        #expect(voice.session?.turns.isEmpty == true)
+    }
+
+    /// 用独立存储建一份免费试用状态，剩余次数是给定的值；不联网，也不碰钥匙串。
+    ///
+    /// - Parameter remaining: 剩余次数。
+    private static func makeGuestTrial(remaining: Int) -> GuestAITrialStore {
+        let suite = "BookkeepingQuickEntryTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        let trial = GuestAITrialStore(
+            defaults: defaults,
+            deviceID: { nil },
+            makeDeviceCheckToken: { nil },
+            resolveRegion: { .global }
+        )
+        trial.recordRemaining(remaining)
+        return trial
     }
 
     @Test("没同意时发送只弹说明，不发请求")

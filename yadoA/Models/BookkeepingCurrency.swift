@@ -3,8 +3,9 @@ import SwiftData
 
 /// 本地记账统一使用的币种约定：一个账本一种币。
 ///
-/// 账户、流水和周期记账生成的流水都写同一个账本币种，不做按账户分币种，也不接汇率；
-/// 换币种只换符号，金额不换算。账本币种不单独存库，而是从已有数据推出来：
+/// 账户、流水和周期记账生成的流水都写同一个账本币种（也叫主货币），不做按账户分币种；
+/// 换币种只换符号，金额不换算。单笔收支、周期记账和订阅可以用外币记，按汇率折成账本币种存进 `amount`，
+/// 原币另存（`ForeignAmount`，规则见 `docs/rules/multi-currency-rules.md`）。账本币种不单独存库，而是从已有数据推出来：
 /// 本机有账户时取最早建的账户的 `currencyCode`；没有账户时取本机存的选择（`storageKey`）；
 /// 也没有时取手机地区的货币（地区统一取 `AppRegion.locale`，开发包可在开发页模拟别的地区）；都拿不到时用 `fallbackCode`。
 /// 币种解析、小数位和可选币种列表只在这里写一份，视图、仓库、语音、备份都调它，不要在别处重复实现。
@@ -107,6 +108,16 @@ nonisolated enum BookkeepingCurrency {
             storedCode: defaults.string(forKey: storageKey),
             locale: locale
         )
+    }
+
+    /// 取当前账本币种，读取账户失败时退回 `fallbackCode`（不是地区默认币种）。
+    ///
+    /// 给读失败也不能中断流程的地方用（语音请求上下文、语音工具执行器、订阅提醒）；需要把读取错误往外抛的写入和校验仍用 `current(in:)`。
+    /// - Parameter context: 读取账户的 context。
+    /// - Returns: 账本币种代码。
+    @MainActor
+    static func currentOrFallback(in context: ModelContext) -> String {
+        (try? current(in: context)) ?? fallbackCode
     }
 
     /// 币种自己的小数位数，例如 CNY、USD 是 2，JPY、KRW 是 0，KWD 是 3。
