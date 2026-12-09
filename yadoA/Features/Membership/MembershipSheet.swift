@@ -98,6 +98,8 @@ struct MembershipSheet: View {
         }
         .onDisappear {
             haptics.stop()
+            // 欢迎页状态存在共享的 store 里：下滑关掉弹层不清掉的话，下次打开会员页还会停在欢迎页
+            store?.dismissWelcome()
         }
     }
 
