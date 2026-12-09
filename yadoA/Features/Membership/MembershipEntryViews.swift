@@ -62,6 +62,15 @@ struct MembershipProfileCard: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("profile-membership-entry")
             .membershipSheet(isPresented: $isPresentingSheet)
+            #if DEBUG
+            .task {
+                // 截订阅审核图：启动后直接打开会员页
+                if AppStoreScreenshotFixture.opensMembershipSheet {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    isPresentingSheet = true
+                }
+            }
+            #endif
         }
     }
 

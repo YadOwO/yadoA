@@ -151,7 +151,7 @@ struct yadoAApp: App {
     /// 创建会员状态。
     ///
     /// UI 自动化（`--ui-testing-in-memory`）和宣传图模式下默认当作会员，原有用例照常进分类统计、资产分析；
-    /// 要测锁住的样子时再加 `--ui-testing-membership-locked`。
+    /// 要测锁住的样子时再加 `--ui-testing-membership-locked`。截订阅审核图（`--appstore-scene membership`）时换成本地假数据，还不是会员。
     ///
     /// - Parameters:
     ///   - authStore: 全局登录状态。
@@ -163,6 +163,11 @@ struct yadoAApp: App {
         shop: AIPointsShop,
         isNetworkAllowed: @escaping () -> Bool
     ) -> MembershipStore {
+        #if DEBUG
+        if AppStoreScreenshotFixture.opensMembershipSheet {
+            return AppStoreScreenshotFixture.makeMembershipStore()
+        }
+        #endif
         let store = MembershipStore(authStore: authStore, shop: shop, isNetworkAllowed: isNetworkAllowed)
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
