@@ -71,7 +71,9 @@ struct MembershipFeaturePreviewTests {
             for key in [feature.titleKey, feature.detailKey] + feature.pointKeys {
                 let entry = strings[key] as? [String: Any]
                 let localizations = entry?["localizations"] as? [String: Any]
-                #expect(Set(localizations?.keys.map { $0 } ?? []).isSuperset(of: ["en", "zh-Hans", "zh-Hant"]), "\(key)")
+                // 先取出语言集合再断言：直接写在 #expect 里，宏展开会对非可选的 Set 用可选链，编译不过
+                let languages = Set(localizations?.keys.map { $0 } ?? [])
+                #expect(languages.isSuperset(of: ["en", "zh-Hans", "zh-Hant"]), "\(key)")
             }
         }
     }

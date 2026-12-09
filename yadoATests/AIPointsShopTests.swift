@@ -1020,7 +1020,7 @@ final class FakeStoreKit: AIStoreKitProviding {
     private(set) var requestedProductIDs: [[String]] = []
 
     /// 依次发起的购买。
-    private(set) var purchases: [(productID: String, token: UUID)] = []
+    private(set) var purchases: [(productID: String, token: UUID?)] = []
 
     /// 结束过的交易 ID。
     var finishedIDs: [UInt64] = []
@@ -1030,7 +1030,7 @@ final class FakeStoreKit: AIStoreKitProviding {
         return products.filter { ids.contains($0.id) }
     }
 
-    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome {
+    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome {
         if let purchaseError { throw purchaseError }
         purchases.append((productID, appAccountToken))
         return purchaseOutcome

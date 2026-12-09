@@ -40682,6 +40682,54 @@
         }
       }
     },
+    "membership.guest.join_note" : {
+      "comment" : "未登录、还不是会员时，会员页档位和开通按钮下面的小字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can subscribe without an account. Sign in to receive the monthly AI points."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不登录也能开通；登录后每月点数会发到你的芽豆账号。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不登入也能開通；登入後每月點數會發到你的芽豆帳號。"
+          }
+        }
+      }
+    },
+    "membership.guest.points_note_format" : {
+      "comment" : "未登录但这台设备的 Apple 账号是会员时，会员页底部和欢迎页的小字；%@ 为每月会员点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to your Yado account to receive %@ AI points every month."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录芽豆账号后，每月 %@ 点 AI 点数会发到账号里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入芽豆帳號後，每月 %@ 點 AI 點數會發到帳號裡。"
+          }
+        }
+      }
+    },
     "membership.name" : {
       "comment" : "会员名称",
       "extractionState" : "manual",
@@ -40750,6 +40798,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會員功能，點按開啟會員頁"
+          }
+        }
+      }
+    },
+    "membership.otherAccount.note" : {
+      "comment" : "这台设备 Apple 账号的会员绑定在另一个芽豆账号时，会员页底部和欢迎页的小字（不是错误提示）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This membership is linked to another Yado account, so monthly points go to that account."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个会员已绑定在另一个芽豆账号，每月点数会发到那个账号。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個會員已綁定在另一個芽豆帳號，每月點數會發到那個帳號。"
+          }
+        }
+      }
+    },
+    "membership.perk.points.detail.signedOut" : {
+      "comment" : "未登录时会员页「每月点数」权益的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent after you sign in. For AI bookkeeping and chat, valid for the month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后发放，AI 记账、AI 对话都能用，当月有效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後發放，AI 記帳、AI 對話都能用，當月有效"
           }
         }
       }
@@ -42458,30 +42554,6 @@
         }
       }
     },
-    "membership.signin.detail" : {
-      "comment" : "未登录时会员页底部",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in to join. Your membership stays with your Yado account."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后才能开通，会员跟着芽豆账号走"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入後才能開通，會員跟著芽豆帳號走"
-          }
-        }
-      }
-    },
     "membership.unavailable" : {
       "comment" : "会员商品加载不出来时",
       "extractionState" : "manual",
@@ -42742,54 +42814,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "購買需要核准，核准後自動開通。"
-          }
-        }
-      }
-    },
-    "membership.notice.otherAccount.title" : {
-      "comment" : "会员属于另一个芽豆账号",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Membership Belongs to Another Account"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个会员属于另一个账号"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個會員屬於另一個帳號"
-          }
-        }
-      }
-    },
-    "membership.notice.otherAccount.message" : {
-      "comment" : "会员属于另一个芽豆账号",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This Apple Account's membership was bought under another Yado account. Sign in to that account to use it."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个 Apple 账户的会员是在另一个芽豆账号下开通的，登录那个账号就能用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Apple 帳號的會員是在另一個芽豆帳號下開通的，登入那個帳號就能用。"
           }
         }
       }

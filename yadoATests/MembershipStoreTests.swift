@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 验证会员：会员页契约解码、会员状态的判断（服务端缓存、StoreKit 有效订阅、属于别的账号）、免费版上限，以及开通流程。
+/// 验证会员：会员页契约解码、会员状态的判断（StoreKit 有效订阅、服务端缓存、未登录、属于别的账号）、免费版上限，以及开通流程（含未登录开通）。
 @Suite("会员")
 @MainActor
 struct MembershipStoreTests {
@@ -54,6 +54,21 @@ struct MembershipStoreTests {
         #expect(empty.membership == nil)
     }
 
+    @Test("未登录时的会员页解码：没有 appAccountToken、会员状态和余额字段也能解")
+    func decodesGuestPage() throws {
+        let json = """
+        {"enabled":true,
+         "plans":[{"productId":"\(Self.yearlyID)","period":"year"},{"productId":"\(Self.monthlyID)","period":"month"}],
+         "monthlyPoints":300,"pointsValidDays":31}
+        """
+        let page = try JSONDecoder().decode(AIMembershipPage.self, from: Data(json.utf8))
+        #expect(page.isEnabled)
+        #expect(page.appAccountToken == nil)
+        #expect(page.membership == nil)
+        #expect(page.balance == nil)
+        #expect(page.plans.map(\.productID) == [Self.yearlyID, Self.monthlyID])
+    }
+
     @Test("上传结果解码：会员交易带上会员状态，点数包和旧服务端没有")
     func decodesPurchaseResultMembership() throws {
         let json = """
@@ -69,6 +84,19 @@ struct MembershipStoreTests {
             from: Data(#"{"status":"credited","points":60,"balance":60}"#.utf8)
         )
         #expect(old.membership == nil)
+    }
+
+    @Test("未登录查会员页：不带鉴权头，连指定地区的服务器")
+    func guestRequestHasNoAuthorization() {
+        let endpoint = URL(string: "https://ai.example.com")!
+        let api = AIBillingAPI(endpoint: endpoint) { "unused" }
+        let guest = api.makeURLRequest(.membership, token: nil)
+        #expect(guest.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(guest.url?.path == "/v1/store/membership")
+        let signedIn = api.makeURLRequest(.membership, token: "abc")
+        #expect(signedIn.value(forHTTPHeaderField: "Authorization") == "Bearer abc")
+        let other = api.makeURLRequest(.membership, token: nil, endpoint: URL(string: "https://cn-ai.example.com")!)
+        #expect(other.url?.host == "cn-ai.example.com")
     }
 
     // MARK: - 会员状态
@@ -87,43 +115,64 @@ struct MembershipStoreTests {
     }
 
     /// 造一个 StoreKit 有效订阅。
-    private func entitlement(token: UUID?, id: UInt64 = 1) -> AIStoreSubscriptionEntitlement {
+    private func entitlement(token: UUID?, id: UInt64 = 1, expiresIn: TimeInterval = 86_400 * 30) -> AIStoreSubscriptionEntitlement {
         AIStoreSubscriptionEntitlement(
             transactionID: id,
             productID: Self.yearlyID,
             signedTransaction: "jws-\(id)",
             appAccountToken: token,
-            expiresAt: Self.now.addingTimeInterval(86_400 * 30),
+            expiresAt: Self.now.addingTimeInterval(expiresIn),
             willAutoRenew: true
         )
     }
 
-    @Test("未登录一律不是会员")
-    func signedOutIsNotMember() {
+    /// 会员状态里的会员信息；不是会员时为 nil。
+    private func membership(_ state: MembershipStore.State) -> MembershipStore.Membership? {
+        if case let .member(membership) = state { return membership }
+        return nil
+    }
+
+    @Test("未登录：StoreKit 里有有效会员就解锁，不论带的是哪个账号的 token 或没带，点数登录后才发")
+    func signedOutEntitlementUnlocks() {
+        for token in [Self.otherToken, Self.token, nil] as [UUID?] {
+            let state = MembershipStore.state(
+                isSignedIn: false,
+                cache: nil,
+                entitlements: [entitlement(token: token)],
+                foreignTransactionIDs: [],
+                now: Self.now
+            )
+            let info = membership(state)
+            #expect(info?.pointsRecipient == .afterSignIn)
+            #expect(info?.period == .year)
+            #expect(info?.expiresAt == Self.now.addingTimeInterval(86_400 * 30))
+        }
+    }
+
+    @Test("未登录、StoreKit 里没有有效会员：不是会员，缓存里的会员状态不算")
+    func signedOutWithoutEntitlementIsLocked() {
         let state = MembershipStore.state(
             isSignedIn: false,
             cache: cache(expiresAt: Self.now.addingTimeInterval(3600)),
-            entitlements: [entitlement(token: Self.token)],
-            hasForeignEntitlement: false,
+            entitlements: [],
+            foreignTransactionIDs: [],
             now: Self.now
         )
         #expect(state == .notMember)
     }
 
-    @Test("服务端缓存没到期：断网也是会员")
+    @Test("服务端缓存没到期：断网、StoreKit 里没有也是会员，点数发到当前账号")
     func cachedMembershipCounts() {
         let state = MembershipStore.state(
             isSignedIn: true,
             cache: cache(expiresAt: Self.now.addingTimeInterval(3600)),
             entitlements: [],
-            hasForeignEntitlement: false,
+            foreignTransactionIDs: [],
             now: Self.now
         )
-        guard case let .member(membership) = state else {
-            Issue.record("应当是会员")
-            return
-        }
-        #expect(membership.period == .year)
+        let info = membership(state)
+        #expect(info?.period == .year)
+        #expect(info?.pointsRecipient == .currentAccount)
     }
 
     @Test("缓存已到期：StoreKit 里当前账号的有效订阅照样算会员（例如刚续费、还没刷新）")
@@ -132,55 +181,98 @@ struct MembershipStoreTests {
             isSignedIn: true,
             cache: cache(expiresAt: Self.now.addingTimeInterval(-60)),
             entitlements: [entitlement(token: Self.token)],
-            hasForeignEntitlement: false,
+            foreignTransactionIDs: [],
             now: Self.now
         )
-        #expect(state != .notMember)
-        #expect(state != .ownedByOtherAccount)
+        #expect(membership(state)?.pointsRecipient == .currentAccount)
     }
 
-    @Test("StoreKit 里的会员带着另一个账号的 token：不算，提示属于另一个账号")
-    func entitlementOfOtherAccount() {
+    @Test("StoreKit 里的会员带着另一个账号的 token：本机功能照样解锁，点数发到那个账号")
+    func entitlementOfOtherAccountUnlocks() {
         let state = MembershipStore.state(
             isSignedIn: true,
             cache: cache(expiresAt: nil),
             entitlements: [entitlement(token: Self.otherToken)],
-            hasForeignEntitlement: false,
+            foreignTransactionIDs: [],
             now: Self.now
         )
-        #expect(state == .ownedByOtherAccount)
+        #expect(membership(state)?.pointsRecipient == .otherAccount)
     }
 
-    @Test("还不知道当前账号的 token、或交易没带 token：先认，交给服务端判断")
+    @Test("还不知道当前账号的 token、或交易没带 token（未登录开通的）：先当作当前账号的，交给服务端判断")
     func unknownTokenIsAccepted() {
         let noCacheToken = MembershipStore.state(
             isSignedIn: true,
             cache: nil,
             entitlements: [entitlement(token: Self.otherToken)],
-            hasForeignEntitlement: false,
+            foreignTransactionIDs: [],
             now: Self.now
         )
-        #expect(noCacheToken != .notMember && noCacheToken != .ownedByOtherAccount)
+        #expect(membership(noCacheToken)?.pointsRecipient == .currentAccount)
         let noTransactionToken = MembershipStore.state(
             isSignedIn: true,
             cache: cache(expiresAt: nil),
             entitlements: [entitlement(token: nil)],
-            hasForeignEntitlement: false,
+            foreignTransactionIDs: [],
             now: Self.now
         )
-        #expect(noTransactionToken != .notMember && noTransactionToken != .ownedByOtherAccount)
+        #expect(membership(noTransactionToken)?.pointsRecipient == .currentAccount)
     }
 
-    @Test("服务端说属于别的账号的订阅已经被去掉：提示属于另一个账号")
-    func foreignEntitlement() {
+    @Test("服务端说属于另一个账号的订阅：本机功能照样解锁，点数发到那个账号")
+    func foreignEntitlementUnlocks() {
         let state = MembershipStore.state(
             isSignedIn: true,
             cache: cache(expiresAt: nil),
-            entitlements: [],
-            hasForeignEntitlement: true,
+            entitlements: [entitlement(token: nil, id: 7)],
+            foreignTransactionIDs: [7],
             now: Self.now
         )
-        #expect(state == .ownedByOtherAccount)
+        #expect(membership(state)?.pointsRecipient == .otherAccount)
+    }
+
+    @Test("服务端不是会员、StoreKit 里也没有：不是会员")
+    func neitherIsLocked() {
+        let state = MembershipStore.state(
+            isSignedIn: true,
+            cache: cache(expiresAt: Self.now.addingTimeInterval(-60)),
+            entitlements: [],
+            foreignTransactionIDs: [],
+            now: Self.now
+        )
+        #expect(state == .notMember)
+    }
+
+    @Test("StoreKit 里的订阅已经到期：登录与否都不算会员")
+    func expiredEntitlementIsLocked() {
+        for isSignedIn in [true, false] {
+            let state = MembershipStore.state(
+                isSignedIn: isSignedIn,
+                cache: cache(expiresAt: nil),
+                entitlements: [entitlement(token: nil, expiresIn: -60)],
+                foreignTransactionIDs: [],
+                now: Self.now
+            )
+            #expect(state == .notMember)
+        }
+    }
+
+    @Test("有效订阅的判断：退款（撤销）或到期都不算，没有到期时刻的算有效")
+    func entitlementActivity() {
+        let later = Self.now.addingTimeInterval(3600)
+        let earlier = Self.now.addingTimeInterval(-3600)
+        #expect(AIStoreSubscriptionEntitlement.isActive(revocationDate: nil, expirationDate: later, now: Self.now))
+        #expect(AIStoreSubscriptionEntitlement.isActive(revocationDate: nil, expirationDate: nil, now: Self.now))
+        #expect(!AIStoreSubscriptionEntitlement.isActive(revocationDate: earlier, expirationDate: later, now: Self.now))
+        #expect(!AIStoreSubscriptionEntitlement.isActive(revocationDate: nil, expirationDate: earlier, now: Self.now))
+        #expect(!AIStoreSubscriptionEntitlement.isActive(revocationDate: nil, expirationDate: Self.now, now: Self.now))
+    }
+
+    @Test("按商品 ID 认计费周期")
+    func periodFromProductID() {
+        #expect(MembershipStore.period(forProductID: Self.yearlyID) == .year)
+        #expect(MembershipStore.period(forProductID: Self.monthlyID) == .month)
+        #expect(MembershipStore.period(forProductID: "top.yado1225.yadoA.p300") == nil)
     }
 
     // MARK: - 免费版上限
@@ -201,25 +293,27 @@ struct MembershipStoreTests {
     private func makeStore(
         api: FakeMembershipAPI,
         storeKit: FakeMembershipStoreKit,
+        userID: String? = "user-1",
+        defaults: UserDefaults? = nil,
         deliver: @escaping (AIStoreTransaction) async -> AIPointsShop.DeliveryResult
     ) -> MembershipStore {
-        let defaults = UserDefaults(suiteName: "membership-tests-\(UUID().uuidString)")!
-        return MembershipStore(
+        MembershipStore(
             api: api,
             storeKit: storeKit,
             deliver: deliver,
-            currentUserID: { "user-1" },
+            currentUserID: { userID },
             currentServerRegion: { .global },
-            defaults: defaults,
+            guestServerRegion: { .mainland },
+            defaults: defaults ?? UserDefaults(suiteName: "membership-tests-\(UUID().uuidString)")!,
             now: { Self.now }
         )
     }
 
     /// 服务端的会员页。
-    private func page(membership: AIMembershipStatus?) -> AIMembershipPage {
+    private func page(membership: AIMembershipStatus?, token: UUID? = MembershipStoreTests.token) -> AIMembershipPage {
         AIMembershipPage(
             isEnabled: true,
-            appAccountToken: Self.token,
+            appAccountToken: token,
             plans: [
                 AIMembershipPlan(productID: Self.yearlyID, period: .year),
                 AIMembershipPlan(productID: Self.monthlyID, period: .month),
@@ -241,6 +335,7 @@ struct MembershipStoreTests {
         #expect(store.offers.last?.activeIntroOffer == nil)
         #expect(!store.isMember)
         #expect(store.isPurchaseEnabled)
+        #expect(api.guestRegions.isEmpty)
     }
 
     @Test("开通：付款成功、服务端确认后是会员，欢迎页带上本月到账的点数")
@@ -268,9 +363,10 @@ struct MembershipStoreTests {
         #expect(store.isMember)
         #expect(store.welcome?.creditedPoints == 300)
         #expect(store.welcome?.expiresAt == expiresAt)
+        #expect(store.welcome?.pointsRecipient == .currentAccount)
     }
 
-    @Test("开通后服务端说属于另一个账号：不算会员，提示另一个账号")
+    @Test("开通后服务端说属于另一个账号：本机功能照样解锁，不弹错误，欢迎页写明点数发到那个账号")
     func purchaseOtherAccount() async {
         let api = FakeMembershipAPI(page: page(membership: nil))
         let storeKit = FakeMembershipStoreKit()
@@ -281,24 +377,126 @@ struct MembershipStoreTests {
             return
         }
         await store.purchase(yearly)
+        #expect(store.isMember)
+        #expect(store.membership?.pointsRecipient == .otherAccount)
+        #expect(store.notice == nil)
+        #expect(store.welcome?.pointsRecipient == .otherAccount)
+    }
+
+    @Test("未登录刷新：不带凭证查会员页（按 App Store 地区连服务器），照样列出档位和价格")
+    func guestRefreshBuildsOffers() async {
+        let api = FakeMembershipAPI(page: page(membership: nil), guestPage: page(membership: nil, token: nil))
+        let storeKit = FakeMembershipStoreKit()
+        let store = makeStore(api: api, storeKit: storeKit, userID: nil) { _ in .deferred(nil) }
+        await store.refresh()
+        #expect(api.guestRegions == [.mainland])
+        #expect(api.signedInFetchCount == 0)
+        #expect(store.offers.map(\.id) == [Self.yearlyID, Self.monthlyID])
+        #expect(store.isPurchaseEnabled)
         #expect(!store.isMember)
-        #expect(store.notice == .otherAccount)
-        #expect(store.welcome == nil)
+    }
+
+    @Test("未登录开通：购买不带 appAccountToken、不上传，本机功能马上解锁，欢迎页写明登录后发点数")
+    func guestPurchaseUnlocks() async {
+        let api = FakeMembershipAPI(page: page(membership: nil), guestPage: page(membership: nil, token: nil))
+        let storeKit = FakeMembershipStoreKit()
+        var deliveredIDs: [UInt64] = []
+        let store = makeStore(api: api, storeKit: storeKit, userID: nil) { transaction in
+            deliveredIDs.append(transaction.id)
+            return .deferred(nil)
+        }
+        await store.refresh()
+        guard let yearly = store.offers.first else {
+            Issue.record("应当有年付档")
+            return
+        }
+        await store.purchase(yearly)
+        #expect(storeKit.purchasedTokens == [nil])
+        #expect(deliveredIDs.isEmpty)
+        #expect(store.isMember)
+        #expect(store.membership?.pointsRecipient == .afterSignIn)
+        #expect(store.welcome?.pointsRecipient == .afterSignIn)
+        #expect(store.notice == nil)
+    }
+
+    @Test("未登录、服务端查不到：用上次缓存的档位向 StoreKit 查价格，照样能开通")
+    func guestOfflineUsesCachedPlans() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "membership-tests-\(UUID().uuidString)"))
+        let api = FakeMembershipAPI(page: page(membership: nil), guestPage: page(membership: nil, token: nil))
+        let storeKit = FakeMembershipStoreKit()
+        await makeStore(api: api, storeKit: storeKit, userID: nil, defaults: defaults) { _ in .deferred(nil) }.refresh()
+
+        api.error = AIBillingAPIError.network
+        let restarted = makeStore(api: api, storeKit: storeKit, userID: nil, defaults: defaults) { _ in .deferred(nil) }
+        await restarted.refresh()
+        #expect(restarted.offers.map(\.id) == [Self.yearlyID, Self.monthlyID])
+        #expect(restarted.isPurchaseEnabled)
+    }
+
+    @Test("未登录恢复购买：App Store 同步出有效会员后解锁")
+    func guestRestoreUnlocks() async {
+        let api = FakeMembershipAPI(page: page(membership: nil), guestPage: page(membership: nil, token: nil))
+        let storeKit = FakeMembershipStoreKit()
+        storeKit.entitlementsAfterSync = [entitlement(token: Self.otherToken)]
+        let store = makeStore(api: api, storeKit: storeKit, userID: nil) { _ in .deferred(nil) }
+        await store.refresh()
+        #expect(!store.isMember)
+        await store.restore()
+        #expect(store.isMember)
+        #expect(store.notice == .restored)
+    }
+
+    @Test("登录后：未登录时开通的会员（不带 token）上传给服务端，服务端说属于另一个账号时功能照样解锁")
+    func signInUploadsGuestEntitlement() async {
+        let api = FakeMembershipAPI(page: page(membership: nil))
+        let storeKit = FakeMembershipStoreKit()
+        storeKit.entitlements = [entitlement(token: nil, id: 5)]
+        var uploadedIDs: [UInt64] = []
+        let store = makeStore(api: api, storeKit: storeKit) { transaction in
+            uploadedIDs.append(transaction.id)
+            return .deferred(.otherAccount)
+        }
+        await store.refresh()
+        #expect(uploadedIDs == [5])
+        #expect(store.isMember)
+        #expect(store.membership?.pointsRecipient == .otherAccount)
+        #expect(store.notice == nil)
     }
 }
 
 /// 假的会员页接口。
 @MainActor
 final class FakeMembershipAPI: AIMembershipFetching {
-    /// 返回的会员页。
+    /// 登录时返回的会员页。
     var page: AIMembershipPage
 
-    init(page: AIMembershipPage) {
+    /// 未登录时返回的会员页；没给时用 `page`。
+    var guestPage: AIMembershipPage?
+
+    /// 设了时两个接口都抛出它（模拟断网）。
+    var error: Error?
+
+    /// 登录时查了几次。
+    private(set) var signedInFetchCount = 0
+
+    /// 未登录时每次查询连的服务器地区。
+    private(set) var guestRegions: [ServerRegion] = []
+
+    init(page: AIMembershipPage, guestPage: AIMembershipPage? = nil) {
         self.page = page
+        self.guestPage = guestPage
     }
 
     func fetchMembershipPage() async throws -> AIMembershipPage {
-        page
+        signedInFetchCount += 1
+        if let error { throw error }
+        return page
+    }
+
+    func fetchGuestMembershipPage(region: ServerRegion) async throws -> AIMembershipPage {
+        guestRegions.append(region)
+        if let error { throw error }
+        return guestPage ?? page
     }
 }
 
@@ -311,8 +509,11 @@ final class FakeMembershipStoreKit: AIStoreKitProviding {
     /// 当前有效的订阅；购买成功后加上一笔。
     var entitlements: [AIStoreSubscriptionEntitlement] = []
 
-    /// 购买时带的 appAccountToken。
-    private(set) var purchasedTokens: [UUID] = []
+    /// 恢复购买（App Store 同步）后换成的有效订阅；为 nil 时同步不改变什么。
+    var entitlementsAfterSync: [AIStoreSubscriptionEntitlement]?
+
+    /// 购买时带的 appAccountToken；未登录购买时为 nil。
+    private(set) var purchasedTokens: [UUID?] = []
 
     func products(for ids: [String]) async throws -> [AIStoreProduct] {
         ids.map { id in
@@ -336,7 +537,7 @@ final class FakeMembershipStoreKit: AIStoreKitProviding {
         }
     }
 
-    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome {
+    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome {
         purchasedTokens.append(appAccountToken)
         entitlements.append(
             AIStoreSubscriptionEntitlement(
@@ -371,5 +572,11 @@ final class FakeMembershipStoreKit: AIStoreKitProviding {
 
     func subscriptionEntitlements(productIDs: Set<String>) async -> [AIStoreSubscriptionEntitlement] {
         entitlements.filter { productIDs.contains($0.productID) }
+    }
+
+    func syncPurchases() async throws {
+        if let entitlementsAfterSync {
+            entitlements = entitlementsAfterSync
+        }
     }
 }

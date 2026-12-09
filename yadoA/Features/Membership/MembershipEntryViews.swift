@@ -82,7 +82,7 @@ struct MembershipProfileCard: View {
             MembershipMark(ink: .primary)
                 .frame(width: 30, height: 36)
             VStack(alignment: .leading, spacing: 3) {
-                Text(text(store.state == .ownedByOtherAccount ? "membership.notice.otherAccount.title" : "membership.entry.title"))
+                Text(text("membership.entry.title"))
                     .font(.system(size: 16, weight: .semibold))
                 Text(String(format: text("membership.entry.detail_format"), locale: locale, "\(store.monthlyPoints)"))
                     .font(.system(size: 12))

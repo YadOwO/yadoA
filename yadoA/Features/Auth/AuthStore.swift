@@ -182,14 +182,9 @@ final class AuthStore {
     private func chooseServerRegionForSignIn() async {
         guard !client.isAuthenticated else { return }
         // StoreKit 偶尔卡住不返回，限时读取，免得登录按钮一直转圈
-        let storefront = await ServerRegion.lookUpStorefront(read: storefrontCountryCode)
+        let region = await ServerRegion.resolvedFromStorefront(read: storefrontCountryCode)
         // 等待 StoreKit 期间状态可能已变（例如别处登录成功），再确认一次
         guard !client.isAuthenticated else { return }
-        let region = ServerRegion.resolved(
-            storefront: storefront,
-            phoneRegionCode: AppRegion.code,
-            override: ServerRegion.debugOverride
-        )
         ServerRegion.save(region, to: .standard)
         rebuildClientIfEndpointChanged()
     }

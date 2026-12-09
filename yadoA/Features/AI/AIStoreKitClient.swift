@@ -117,6 +117,25 @@ nonisolated struct AIStoreSubscriptionEntitlement: Equatable, Sendable {
 
     /// 是否会自动续费；取不到时为 nil。
     let willAutoRenew: Bool?
+
+    /// 一笔订阅交易此刻还算不算有效会员：没退款（撤销），也没到期；没有到期时刻的按有效算。
+    ///
+    /// - Parameters:
+    ///   - revocationDate: 交易的退款（撤销）时刻；没退款时为 nil。
+    ///   - expirationDate: 这一期的到期时刻。
+    ///   - now: 当前时间。
+    /// - Returns: 有效时为 true。
+    static func isActive(revocationDate: Date?, expirationDate: Date?, now: Date) -> Bool {
+        revocationDate == nil && (expirationDate ?? .distantFuture) > now
+    }
+
+    /// 此刻是否还没到期：读出来以后 App 一直开着，可能已经过了这一期的到期时刻。
+    ///
+    /// - Parameter now: 当前时间。
+    /// - Returns: 没有到期时刻或还没到期时为 true。
+    func isActive(at now: Date) -> Bool {
+        Self.isActive(revocationDate: nil, expirationDate: expiresAt, now: now)
+    }
 }
 
 /// 一笔已经通过 StoreKit 本机校验、等待入账的交易。
@@ -186,10 +205,11 @@ protocol AIStoreKitProviding: AnyObject {
     ///
     /// - Parameters:
     ///   - productID: 商品 ID，必须先用 `products(for:)` 查过。
-    ///   - appAccountToken: 服务端给的账号标识，Apple 原样写进交易，服务端据此确认交易属于哪个账号。
+    ///   - appAccountToken: 服务端给的账号标识，Apple 原样写进交易，服务端据此确认交易属于哪个账号；
+    ///     未登录开通会员时为 nil，交易不带标识，登录后第一个上传它的芽豆账号认领。
     /// - Returns: 购买结果。
     /// - Throws: `AIStoreKitError` 或 StoreKit 的错误。
-    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome
+    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome
 
     /// 当前 Apple 账号下还没结束的交易（付了款但还没确认入账的）。
     ///
@@ -253,11 +273,12 @@ final class AIStoreKitClient: AIStoreKitProviding {
         return products.map(Self.storeProduct)
     }
 
-    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome {
+    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome {
         guard let product = loadedProducts[productID] else {
             throw AIStoreKitError.productUnavailable
         }
-        let result = try await product.purchase(options: [.appAccountToken(appAccountToken)])
+        let options: Set<Product.PurchaseOption> = appAccountToken.map { [.appAccountToken($0)] } ?? []
+        let result = try await product.purchase(options: options)
         switch result {
         case let .success(verification):
             guard let transaction = Self.storeTransaction(from: verification) else {
@@ -309,8 +330,11 @@ final class AIStoreKitClient: AIStoreKitProviding {
             guard case let .verified(transaction) = verification,
                   transaction.productType == .autoRenewable,
                   productIDs.contains(transaction.productID),
-                  transaction.revocationDate == nil,
-                  (transaction.expirationDate ?? .distantFuture) > now else { continue }
+                  AIStoreSubscriptionEntitlement.isActive(
+                      revocationDate: transaction.revocationDate,
+                      expirationDate: transaction.expirationDate,
+                      now: now
+                  ) else { continue }
             entitlements.append(
                 AIStoreSubscriptionEntitlement(
                     transactionID: transaction.id,
