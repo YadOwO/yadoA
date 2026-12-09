@@ -190,6 +190,10 @@ final class GuestAITrialStore: GuestAITrialProviding {
     /// - Parameter locale: 文案使用的语言环境。
     /// - Returns: 文案；还没查到次数时为 nil，不显示。
     func counterText(locale: Locale) -> String? {
+        #if DEBUG
+        // 截 App Store 图时不显示试用次数（演示数据没有真实的试用状态）
+        if AppStoreScreenshotFixture.isEnabled { return nil }
+        #endif
         guard let remaining else { return nil }
         guard remaining > 0 else { return AccountLocalization.string("voice.guestTrial.usedUp", locale: locale) }
         return String(format: AccountLocalization.string("voice.guestTrial.remaining", locale: locale), locale: locale, remaining)
