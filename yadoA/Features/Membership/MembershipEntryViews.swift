@@ -21,35 +21,18 @@ struct MembershipBadge: View {
     }
 }
 
-/// 票根形状：圆角矩形，在票根分隔线的上下各挖一个半圆缺口。
-struct MembershipTicketShape: Shape {
-    /// 票根（右侧那一截）的宽度。
-    var stubWidth: CGFloat
-
-    /// 圆角半径。
-    var cornerRadius: CGFloat = 20
-
-    /// 缺口半径。
-    var notchRadius: CGFloat = 8
-
-    func path(in rect: CGRect) -> Path {
-        let x = rect.maxX - stubWidth
-        var path = Path(roundedRect: rect, cornerRadius: cornerRadius, style: .continuous)
-        var notches = Path()
-        notches.addEllipse(in: CGRect(x: x - notchRadius, y: rect.minY - notchRadius, width: notchRadius * 2, height: notchRadius * 2))
-        notches.addEllipse(in: CGRect(x: x - notchRadius, y: rect.maxY - notchRadius, width: notchRadius * 2, height: notchRadius * 2))
-        path = path.subtracting(notches)
-        return path
-    }
-}
-
-/// 「我的」页顶部的会员入口：非会员是一张纸面小票（A、开通会员、新人首年价），会员是一张墨色小卡（到期日、盖了红勾的票根）。
+/// 「我的」页顶部的会员入口：一张手绘墨线框，和账户页、首页的汇总框同一支笔，不铺白底。
+///
+/// 左边是 A，中间是名称和说明；没开通时右边写新人首年价（像账本里右对齐的金额），开通后右边换成一个红勾。
 struct MembershipProfileCard: View {
     @Environment(MembershipStore.self) private var store: MembershipStore?
     @Environment(\.locale) private var locale
 
-    /// 票根宽度。
-    private static let stubWidth: CGFloat = 86
+    /// 卡片高度。
+    private static let height: CGFloat = 76
+
+    /// 手绘框的笔迹种子。
+    private static let seed = "profile.membership".handDrawnSeed
 
     @State private var isPresentingSheet = false
 
@@ -58,11 +41,23 @@ struct MembershipProfileCard: View {
             Button {
                 isPresentingSheet = true
             } label: {
-                if store.isMember {
-                    memberCard(store.membership)
-                } else {
-                    joinCard(store: store)
+                Group {
+                    if store.isMember {
+                        memberCard(store.membership)
+                    } else {
+                        joinCard(store: store)
+                    }
                 }
+                .frame(height: Self.height)
+                .background {
+                    HandDrawnBox(cornerRadius: 22, seed: Self.seed)
+                        .stroke(
+                            Color.primary.opacity(0.85),
+                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+                        )
+                }
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("profile-membership-entry")
@@ -70,102 +65,66 @@ struct MembershipProfileCard: View {
         }
     }
 
-    /// 非会员：纸面小票。
+    /// 没开通：A、开通会员、说明，右边是新人首年价；取不到价格时放一个箭头。
     private func joinCard(store: MembershipStore) -> some View {
         let yearly = store.offers.first { $0.plan.period == .year }
-        return HStack(spacing: 0) {
-            HStack(spacing: 12) {
-                MembershipMark(ink: .primary)
-                    .frame(width: 30, height: 36)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(text(store.state == .ownedByOtherAccount ? "membership.notice.otherAccount.title" : "membership.entry.title"))
-                        .font(.system(size: 16, weight: .semibold))
-                    Text(String(format: text("membership.entry.detail_format"), locale: locale, "\(store.monthlyPoints)"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 0)
+        return HStack(spacing: 12) {
+            MembershipMark(ink: .primary)
+                .frame(width: 30, height: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(text(store.state == .ownedByOtherAccount ? "membership.notice.otherAccount.title" : "membership.entry.title"))
+                    .font(.system(size: 16, weight: .semibold))
+                Text(String(format: text("membership.entry.detail_format"), locale: locale, "\(store.monthlyPoints)"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 14)
-            VStack(spacing: 2) {
-                if let yearly, let intro = yearly.activeIntroOffer {
+            Spacer(minLength: 4)
+            if let yearly, let intro = yearly.activeIntroOffer {
+                VStack(alignment: .trailing, spacing: 2) {
                     Text(intro.displayPrice)
-                        .font(.system(size: 17, design: .serif))
+                        .font(.system(size: 18, design: .serif))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text(text("membership.entry.intro.year"))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                } else {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
                 }
+                .fixedSize()
+            } else {
+                LedgerChevron()
             }
-            .padding(.horizontal, 6)
-            .frame(width: Self.stubWidth)
         }
-        .frame(height: 76)
-        .background(MembershipTicketShape(stubWidth: Self.stubWidth).fill(Color(.paperSurface)))
-        .overlay(MembershipTicketShape(stubWidth: Self.stubWidth).stroke(Color.primary, lineWidth: 1.3))
-        .overlay(alignment: .trailing) { stubDivider(color: Color.primary.opacity(0.35)) }
-        .accessibilityElement(children: .combine)
+        .padding(.leading, 16)
+        .padding(.trailing, 18)
     }
 
-    /// 会员：墨色小卡，票根上盖一个红勾。
+    /// 已开通：A、会员名称、续费或到期日，右边盖一个红勾。
     private func memberCard(_ membership: MembershipStore.Membership?) -> some View {
-        let cardInk = Color(red: 0xF1 / 255, green: 0xEF / 255, blue: 0xE8 / 255)
-        return HStack(spacing: 0) {
-            HStack(spacing: 12) {
-                MembershipMark(ink: cardInk)
-                    .frame(width: 30, height: 36)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(text("membership.name"))
-                        .font(.system(size: 16, weight: .semibold, design: .serif))
-                    if let expiresAt = membership?.expiresAt {
-                        let key = membership?.willAutoRenew == false ? "membership.entry.member.ends_format" : "membership.entry.member.renews_format"
-                        Text(String(format: text(key), locale: locale, MembershipSheet.dateText(expiresAt, locale: locale)))
-                            .font(.system(size: 12))
-                            .foregroundStyle(cardInk.opacity(0.68))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
+        HStack(spacing: 12) {
+            MembershipMark(ink: .primary)
+                .frame(width: 30, height: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(text("membership.name"))
+                    .font(.system(size: 16, weight: .semibold, design: .serif))
+                if let expiresAt = membership?.expiresAt {
+                    let key = membership?.willAutoRenew == false ? "membership.entry.member.ends_format" : "membership.entry.member.renews_format"
+                    Text(String(format: text(key), locale: locale, MembershipSheet.dateText(expiresAt, locale: locale)))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14)
+            Spacer(minLength: 4)
             HandDrawnTick()
                 .frame(width: 40, height: 24)
                 .rotationEffect(.degrees(-8))
-                .frame(width: Self.stubWidth)
+                .accessibilityHidden(true)
         }
-        .foregroundStyle(cardInk)
-        .frame(height: 76)
-        .background(
-            MembershipTicketShape(stubWidth: Self.stubWidth)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0x2D / 255, green: 0x2F / 255, blue: 0x33 / 255), Color(red: 0x10 / 255, green: 0x11 / 255, blue: 0x13 / 255)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
-        .overlay(alignment: .trailing) { stubDivider(color: cardInk.opacity(0.25)) }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// 票根分隔的虚线。
-    private func stubDivider(color: Color) -> some View {
-        Path { path in
-            path.move(to: CGPoint(x: 0, y: 10))
-            path.addLine(to: CGPoint(x: 0, y: 66))
-        }
-        .stroke(color, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-        .frame(width: 1.5, height: 76)
-        .padding(.trailing, Self.stubWidth)
+        .padding(.leading, 16)
+        .padding(.trailing, 20)
     }
 
     /// 按应用当前语言解析 String Catalog 文案。
@@ -174,7 +133,7 @@ struct MembershipProfileCard: View {
     }
 }
 
-/// 免费版到上限时贴在列表顶部的小票：说明上限、已有的照常提醒，右边一个「开通」。
+/// 免费版到上限时贴在列表顶部的提示：铅笔线手绘框，说明上限、已有的照常提醒，右边一个「开通」。
 struct MembershipLimitCard: View {
     /// 哪一种上限。
     enum Kind {
@@ -223,8 +182,8 @@ struct MembershipLimitCard: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.paperSurface)))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.primary, lineWidth: 1.3))
+            .ledgerFormBorder(seed: "membership.limit.\(kind)".handDrawnSeed)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(kind == .subscriptions ? "subscription-membership-limit" : "recurring-membership-limit")

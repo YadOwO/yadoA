@@ -1,90 +1,5 @@
 import SwiftUI
 
-/// 横版穿孔票据轮廓：右侧副券与左侧主券交界处上下各切一个半圆缺口。
-struct PerforatedHorizontalTicketShape: Shape {
-    /// 右侧金额副券宽度（从右边缘算起）。
-    var stubWidth: CGFloat = 108
-
-    /// 上下穿孔半圆的半径。
-    var notchRadius: CGFloat = 6.5
-
-    /// 四角圆角半径。
-    var cornerRadius: CGFloat = 16
-
-    func path(in rect: CGRect) -> Path {
-        let r = min(cornerRadius, min(rect.width, rect.height) / 2)
-        let clampedStub = min(max(stubWidth, r + notchRadius + 8), rect.width - r - notchRadius - 8)
-        let notchX = rect.maxX - clampedStub
-        let nr = min(notchRadius, min(clampedStub - r, rect.width - clampedStub - r) / 2)
-
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
-
-        // 上边至上穿孔左沿
-        path.addLine(to: CGPoint(x: notchX - nr, y: rect.minY))
-        // 上穿孔（向下凹进票面的半圆）
-        path.addArc(
-            center: CGPoint(x: notchX, y: rect.minY),
-            radius: nr,
-            startAngle: .degrees(180),
-            endAngle: .degrees(0),
-            clockwise: true
-        )
-        // 上边右段与右上圆角
-        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-        path.addArc(
-            center: CGPoint(x: rect.maxX - r, y: rect.minY + r),
-            radius: r,
-            startAngle: .degrees(-90),
-            endAngle: .degrees(0),
-            clockwise: false
-        )
-
-        // 右边与右下圆角
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
-        path.addArc(
-            center: CGPoint(x: rect.maxX - r, y: rect.maxY - r),
-            radius: r,
-            startAngle: .degrees(0),
-            endAngle: .degrees(90),
-            clockwise: false
-        )
-
-        // 下边右段至下穿孔右沿
-        path.addLine(to: CGPoint(x: notchX + nr, y: rect.maxY))
-        // 下穿孔（向上凹进票面的半圆）
-        path.addArc(
-            center: CGPoint(x: notchX, y: rect.maxY),
-            radius: nr,
-            startAngle: .degrees(0),
-            endAngle: .degrees(180),
-            clockwise: true
-        )
-
-        // 下边左段与左下圆角
-        path.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
-        path.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.maxY - r),
-            radius: r,
-            startAngle: .degrees(90),
-            endAngle: .degrees(180),
-            clockwise: false
-        )
-
-        // 左边与左上圆角
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        path.addArc(
-            center: CGPoint(x: rect.minX + r, y: rect.minY + r),
-            radius: r,
-            startAngle: .degrees(180),
-            endAngle: .degrees(270),
-            clockwise: false
-        )
-        path.closeSubpath()
-        return path
-    }
-}
-
 /// 竖版穿孔票据轮廓：供概览顶部扇形卡叠使用，左右两侧在分隔线高度各切一个半圆缺口。
 struct PerforatedVerticalTicketShape: Shape {
     /// 穿孔线所在高度占整张票据高度的比例（0...1）。
@@ -343,10 +258,10 @@ struct SubscriptionTicketCard: View {
 
     /// 常规字号下的左右穿孔票据布局。
     private var standardTicketLayout: some View {
-        let shape = PerforatedHorizontalTicketShape(stubWidth: stubWidth)
+        let shape = HandDrawnTicket(stubWidth: stubWidth, seed: seed)
         let borderColor = status.highlightsToday
             ? Color(.ledgerRed).opacity(0.55)
-            : Color.primary.opacity(0.22)
+            : Color.primary.opacity(0.3)
 
         return HStack(spacing: 0) {
             HStack(spacing: 12) {
@@ -385,12 +300,12 @@ struct SubscriptionTicketCard: View {
             .padding(.vertical, 12)
 
             // 上下穿孔之间的竖向撕票虚线
-            SubscriptionVerticalPerforationLine()
+            HandDrawnRule(seed: seed &+ 1, axis: .vertical)
                 .stroke(
                     status.highlightsToday ? Color(.ledgerRed).opacity(0.38) : Color.primary.opacity(0.2),
                     style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [3.5, 3.5])
                 )
-                .frame(width: 1)
+                .frame(width: 3)
                 .padding(.vertical, 9)
                 .accessibilityHidden(true)
 
@@ -415,8 +330,11 @@ struct SubscriptionTicketCard: View {
         }
         .frame(minHeight: 68)
         .background {
-            shape.fill(Color(.paperSurface))
-            shape.stroke(borderColor, lineWidth: status.highlightsToday ? 1.35 : 1)
+            // 和其他手绘框一样直接画在纸上，不铺白底
+            shape.stroke(
+                borderColor,
+                style: StrokeStyle(lineWidth: status.highlightsToday ? 1.35 : 1.1, lineCap: .round, lineJoin: .round)
+            )
         }
     }
 
@@ -446,12 +364,10 @@ struct SubscriptionTicketCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(.paperSurface))
             HandDrawnBox(cornerRadius: 16, seed: seed)
                 .stroke(
-                    status.highlightsToday ? Color(.ledgerRed).opacity(0.6) : Color.primary.opacity(0.28),
-                    lineWidth: 1.1
+                    status.highlightsToday ? Color(.ledgerRed).opacity(0.6) : Color.primary.opacity(0.3),
+                    style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round)
                 )
         }
     }
@@ -513,16 +429,6 @@ struct SubscriptionTicketCard: View {
             parts.append(AccountLocalization.string("subscription.row.auto_bookkeeping", locale: locale))
         }
         return parts.joined(separator: "，")
-    }
-}
-
-/// 竖向穿孔虚线路径。
-private struct SubscriptionVerticalPerforationLine: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        return path
     }
 }
 

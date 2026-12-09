@@ -41,27 +41,38 @@ extension String {
 
 /// 一条随手画出的横线：整体水平，中途略有起伏，两端长短不齐。
 ///
-/// 用来代替列表分隔线和标题下的直线，线条画在给定区域的垂直中线上。
+/// 用来代替列表分隔线和标题下的直线，线条画在给定区域的垂直中线上；竖线（票据的撕票虚线）画在水平中线上。
 struct HandDrawnRule: Shape {
     /// 笔迹种子。
     var seed: UInt64 = 0
 
+    /// 线的走向，默认横线。
+    var axis: Axis = .horizontal
+
     func path(in rect: CGRect) -> Path {
+        // 竖线沿用横线的算法：沿线方向取长度，垂直方向取抖动，最后再把坐标对调回来。
+        let isVertical = axis == .vertical
+        let length = isVertical ? rect.height : rect.width
+        let thickness = isVertical ? rect.width : rect.height
+        let start = isVertical ? rect.minY : rect.minX
+        let centerLine = isVertical ? rect.midX : rect.midY
+
         var jitter = HandDrawnJitter(seed: seed)
-        let amplitude = min(rect.height / 2, 1.1)
-        let segmentCount = max(2, Int(rect.width / 80))
-        let step = rect.width / CGFloat(segmentCount)
+        let amplitude = min(thickness / 2, 1.1)
+        let segmentCount = max(2, Int(length / 80))
+        let step = length / CGFloat(segmentCount)
 
         var points: [CGPoint] = []
         for index in 0...segmentCount {
-            var x = rect.minX + step * CGFloat(index)
+            var along = start + step * CGFloat(index)
             // 两端各自缩进一点，避免每条线都整整齐齐顶到边。
             if index == 0 {
-                x += (jitter.next() + 1) * 2
+                along += (jitter.next() + 1) * 2
             } else if index == segmentCount {
-                x -= (jitter.next() + 1) * 2
+                along -= (jitter.next() + 1) * 2
             }
-            points.append(CGPoint(x: x, y: rect.midY + jitter.next() * amplitude))
+            let across = centerLine + jitter.next() * amplitude
+            points.append(isVertical ? CGPoint(x: across, y: along) : CGPoint(x: along, y: across))
         }
 
         // 以相邻点的中点为端点、原始点为控制点，得到没有折角的连续曲线。
@@ -136,6 +147,112 @@ struct HandDrawnBox: Shape {
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + wobble(), y: rect.minY + radius),
             control: CGPoint(x: rect.minX + wobble(1.8), y: rect.midY + wobble(8))
+        )
+        // 左上角收笔：越过起笔点一小段，并且没有完全对上。
+        path.addQuadCurve(
+            to: CGPoint(x: start.x + 12, y: start.y - 1.6),
+            control: CGPoint(x: rect.minX + wobble(), y: rect.minY - 1)
+        )
+        return path
+    }
+}
+
+/// 一笔画成的横版小票：和 `HandDrawnBox` 一样微微抖动，右侧副券与主券交界处上下各挖一个半圆缺口。
+///
+/// 用来代替订阅票据的电脑直线轮廓，描边即可；撕票虚线用竖向的 `HandDrawnRule` 另画。
+struct HandDrawnTicket: Shape {
+    /// 右侧副券宽度（从右边缘算起）。
+    var stubWidth: CGFloat = 108
+
+    /// 上下缺口的半径。
+    var notchRadius: CGFloat = 6.5
+
+    /// 圆角大小，超过短边一半时自动收小。
+    var cornerRadius: CGFloat = 16
+
+    /// 笔迹种子。
+    var seed: UInt64 = 0
+
+    func path(in rect: CGRect) -> Path {
+        var jitter = HandDrawnJitter(seed: seed)
+        let radius = min(cornerRadius, min(rect.width, rect.height) / 2)
+        // 副券太宽或太窄时把缺口收回到两段圆角之间，避免缺口压到圆角上。
+        let stub = min(max(stubWidth, radius + notchRadius + 8), rect.width - radius - notchRadius - 8)
+        let notchX = rect.maxX - stub
+        let notch = max(0, min(notchRadius, min(stub - radius, rect.width - stub - radius) / 2))
+
+        /// 垂直于边方向的小幅偏移。
+        func wobble(_ scale: CGFloat = 1.3) -> CGFloat {
+            jitter.next() * scale
+        }
+
+        var path = Path()
+        let start = CGPoint(x: rect.minX + radius, y: rect.minY + wobble())
+        path.move(to: start)
+
+        // 上边左段，到上缺口左沿
+        var end = CGPoint(x: notchX - notch, y: rect.minY + wobble(0.8))
+        path.addQuadCurve(
+            to: end,
+            control: CGPoint(x: (start.x + end.x) / 2 + wobble(8), y: rect.minY + wobble(1.8))
+        )
+        // 上缺口：向下凹进票面的半圆
+        path.addArc(
+            center: CGPoint(x: notchX, y: end.y),
+            radius: notch,
+            startAngle: .degrees(180),
+            endAngle: .degrees(0),
+            clockwise: true
+        )
+        // 上边右段
+        end = CGPoint(x: rect.maxX - radius, y: rect.minY + wobble())
+        path.addQuadCurve(
+            to: end,
+            control: CGPoint(x: (notchX + notch + end.x) / 2 + wobble(3), y: rect.minY + wobble(1.2))
+        )
+        // 右上角
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX + wobble(), y: rect.minY + radius),
+            control: CGPoint(x: rect.maxX + wobble(), y: rect.minY + wobble())
+        )
+        // 右边
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX + wobble(), y: rect.maxY - radius),
+            control: CGPoint(x: rect.maxX + wobble(1.8), y: rect.midY + wobble(6))
+        )
+        // 右下角
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX - radius, y: rect.maxY + wobble()),
+            control: CGPoint(x: rect.maxX + wobble(), y: rect.maxY + wobble())
+        )
+        // 下边右段，到下缺口右沿
+        end = CGPoint(x: notchX + notch, y: rect.maxY + wobble(0.8))
+        path.addQuadCurve(
+            to: end,
+            control: CGPoint(x: (rect.maxX - radius + end.x) / 2 + wobble(3), y: rect.maxY + wobble(1.2))
+        )
+        // 下缺口：向上凹进票面的半圆
+        path.addArc(
+            center: CGPoint(x: notchX, y: end.y),
+            radius: notch,
+            startAngle: .degrees(0),
+            endAngle: .degrees(180),
+            clockwise: true
+        )
+        // 下边左段
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + radius, y: rect.maxY + wobble()),
+            control: CGPoint(x: (notchX - notch + rect.minX + radius) / 2 + wobble(8), y: rect.maxY + wobble(1.8))
+        )
+        // 左下角
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + wobble(), y: rect.maxY - radius),
+            control: CGPoint(x: rect.minX + wobble(), y: rect.maxY + wobble())
+        )
+        // 左边
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + wobble(), y: rect.minY + radius),
+            control: CGPoint(x: rect.minX + wobble(1.8), y: rect.midY + wobble(6))
         )
         // 左上角收笔：越过起笔点一小段，并且没有完全对上。
         path.addQuadCurve(

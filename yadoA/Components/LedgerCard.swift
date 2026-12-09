@@ -167,6 +167,25 @@ extension View {
         }
     }
 
+    /// 可点选的手绘方框：没选中时和表单方框一样是铅笔线；选中后框里铺一层淡墨，边线加粗加深。
+    ///
+    /// AI 档位、会员价格这类"几张卡片选一张"的地方共用，选中样子保持一致。
+    ///
+    /// - Parameters:
+    ///   - seed: 方框的笔迹种子，每张卡片固定一个。
+    ///   - isSelected: 是否选中。
+    func ledgerChoiceBorder(seed: UInt64, isSelected: Bool) -> some View {
+        background {
+            HandDrawnBox(cornerRadius: 16, seed: seed)
+                .fill(Color.accentColor.opacity(isSelected ? 0.1 : 0))
+            HandDrawnBox(cornerRadius: 16, seed: seed)
+                .stroke(
+                    Color.primary.opacity(isSelected ? 0.9 : 0.4),
+                    style: StrokeStyle(lineWidth: isSelected ? 1.8 : 1.1, lineCap: .round, lineJoin: .round)
+                )
+        }
+    }
+
     /// 页面底部固定的提交栏：按钮四周留白、宽屏时限制宽度，纸色底一直铺到屏幕最下沿。
     ///
     /// 放在 `safeAreaInset(edge: .bottom)` 里用。底色要盖住 Home 指示条那一截，
