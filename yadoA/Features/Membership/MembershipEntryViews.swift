@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 会员标识：一个小红勾加「会员」，贴在锁住的入口旁边（资产分析等），点进去是会员页。会员看不到它。
+/// 会员标识：一个小红勾加「会员」，贴在锁住的入口旁边（资产分析等），点进去先看会员功能演示。会员看不到它。
 struct MembershipBadge: View {
     @Environment(\.locale) private var locale
 
@@ -133,7 +133,7 @@ struct MembershipProfileCard: View {
     }
 }
 
-/// 免费版到上限时贴在列表顶部的提示：铅笔线手绘框，说明上限、已有的照常提醒，右边一个「开通」。
+/// 免费版到上限时贴在列表顶部的提示：铅笔线手绘框，说明上限、已有的照常提醒，右边一个「开通」；点开先看对应的会员功能演示。
 struct MembershipLimitCard: View {
     /// 哪一种上限。
     enum Kind {
@@ -150,11 +150,12 @@ struct MembershipLimitCard: View {
     /// 哪一种上限。
     let kind: Kind
 
-    @State private var isPresentingSheet = false
+    /// 是否打开会员功能演示。
+    @State private var isPresentingFeaturePreview = false
 
     var body: some View {
         Button {
-            isPresentingSheet = true
+            isPresentingFeaturePreview = true
         } label: {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -187,7 +188,7 @@ struct MembershipLimitCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(kind == .subscriptions ? "subscription-membership-limit" : "recurring-membership-limit")
-        .membershipSheet(isPresented: $isPresentingSheet)
+        .membershipFeaturePreview(kind == .subscriptions ? .subscriptions : .recurringRules, isPresented: $isPresentingFeaturePreview)
     }
 
     /// 按应用当前语言解析 String Catalog 文案。

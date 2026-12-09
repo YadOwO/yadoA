@@ -6,8 +6,11 @@ import SwiftUI
 /// - 选了外币后多一行「≈ US$21.63 · 1 EUR = 1.0815 USD」，点它可以填卡上实际扣的主货币金额；
 ///   本机没有这个币的汇率时这一行改成提示，点它同样去填主货币金额。
 /// 选币种和填金额的弹层由这个视图自己管，结果通过回调交给调用方的草稿。
+/// 外币是会员功能：非会员还按主货币记时，点币种按钮先弹外币记账的会员功能演示；已经是外币的记录照常能换币种、改金额。
 struct EntryCurrencyControls: View {
     @Environment(\.locale) private var locale
+    /// 会员状态；预览中没有注入时为 nil，按会员处理、不锁。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     /// 主货币（账本币种）代码。
     let mainCurrencyCode: String
@@ -34,6 +37,8 @@ struct EntryCurrencyControls: View {
     let onUpdateRate: (Decimal) -> Void
 
     @State private var isPresentingPicker = false
+    /// 是否打开外币记账的会员功能演示。
+    @State private var isPresentingFeaturePreview = false
     @State private var isEditingConvertedAmount = false
     @State private var convertedAmountInput = ""
 
@@ -75,6 +80,7 @@ struct EntryCurrencyControls: View {
             }
             .task { await rates.refreshIfStale() }
         }
+        .membershipFeaturePreview(.foreignCurrency, isPresented: $isPresentingFeaturePreview)
         .alert(text("currency.entry.converted.title"), isPresented: $isEditingConvertedAmount) {
             TextField(text("currency.entry.converted.placeholder"), text: $convertedAmountInput)
                 .keyboardType(.decimalPad)
@@ -93,7 +99,11 @@ struct EntryCurrencyControls: View {
     private var currencyButton: some View {
         Button {
             onWillPresent()
-            isPresentingPicker = true
+            if selection == nil, membership?.isMember == false {
+                isPresentingFeaturePreview = true
+            } else {
+                isPresentingPicker = true
+            }
         } label: {
             HStack(spacing: 3) {
                 Text(verbatim: selection?.currencyCode ?? mainCurrencyCode)
@@ -107,6 +117,7 @@ struct EntryCurrencyControls: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .featureDemoTapTarget("\(identifierPrefix)-currency")
         .accessibilityLabel(text("currency.entry.button"))
         .accessibilityValue(
             BookkeepingCurrency.displayName(for: selection?.currencyCode ?? mainCurrencyCode, locale: locale)

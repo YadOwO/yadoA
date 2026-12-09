@@ -22,7 +22,7 @@ struct AccountSummaryCard: View {
     /// 卡片能点进资产分析页时为 true：显示一个向右的箭头，读屏提示点按打开；首次引导的示例不能点，保持默认 false。
     var showsDisclosure = false
 
-    /// 资产分析只给会员：非会员时箭头前加一个会员标识，点开是会员页。
+    /// 资产分析只给会员：非会员时箭头前加一个会员标识，点开是会员功能演示。
     var showsMembershipBadge = false
 
     var body: some View {

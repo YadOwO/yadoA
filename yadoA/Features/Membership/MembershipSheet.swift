@@ -1,7 +1,8 @@
 import StoreKit
 import SwiftUI
 
-/// 打开会员页：锁住的功能、订阅和周期记账的上限、「我的」页入口都用它，不做弹窗打断。
+/// 直接打开会员页：「我的」页会员卡、AI 回复里的「开通会员」用它。
+/// 锁住的功能和订阅、周期记账的上限先打开会员功能演示（`membershipFeaturePreview(_:isPresented:)`），在演示里再换成会员页。
 extension View {
     /// 用弹层打开会员页。
     ///
@@ -685,6 +686,7 @@ struct MembershipPerk: Identifiable, Equatable {
             Group(titleKey: "membership.group.manage", perks: [
                 MembershipPerk(id: "subscriptions", symbol: "creditcard", titleKey: "membership.perk.subscriptions.title", detailKey: "membership.perk.subscriptions.detail", titleNumber: nil),
                 MembershipPerk(id: "recurring", symbol: "arrow.triangle.2.circlepath", titleKey: "membership.perk.recurring.title", detailKey: "membership.perk.recurring.detail", titleNumber: nil),
+                MembershipPerk(id: "foreignCurrency", symbol: "globe", titleKey: "membership.perk.foreignCurrency.title", detailKey: "membership.perk.foreignCurrency.detail", titleNumber: nil),
             ]),
         ]
     }

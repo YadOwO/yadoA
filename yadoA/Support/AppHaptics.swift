@@ -97,9 +97,23 @@ enum AppHaptics {
     }
 }
 
-/// 受总开关控制的 `sensoryFeedback`：开关关闭时不播放，其余行为与系统修饰符一致。
+/// `EnvironmentValues.appHapticsMuted` 的环境键，默认不静音。
+private nonisolated struct AppHapticsMutedKey: EnvironmentKey {
+    static var defaultValue: Bool { false }
+}
+
+extension EnvironmentValues {
+    /// 是否不播放视图触发的触感：会员功能演示自动“点”图例、切 tab 时打开，免得演示一动手机就震。
+    nonisolated var appHapticsMuted: Bool {
+        get { self[AppHapticsMutedKey.self] }
+        set { self[AppHapticsMutedKey.self] = newValue }
+    }
+}
+
+/// 受总开关控制的 `sensoryFeedback`：开关关闭或被 `appHapticsMuted` 静音时不播放，其余行为与系统修饰符一致。
 private struct AppHapticModifier<Trigger: Equatable>: ViewModifier {
     @AppStorage(AppHaptics.storageKey) private var isEnabled = true
+    @Environment(\.appHapticsMuted) private var isMuted
 
     /// 触发触感的值，变化时调用 `feedback`。
     let trigger: Trigger
@@ -109,7 +123,7 @@ private struct AppHapticModifier<Trigger: Equatable>: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sensoryFeedback(trigger: trigger) { oldValue, newValue in
-            guard isEnabled else { return nil }
+            guard isEnabled, !isMuted else { return nil }
             let haptic = feedback(oldValue, newValue)
             if let haptic { PromoRecording.haptic(haptic) }
             return haptic?.sensoryFeedback

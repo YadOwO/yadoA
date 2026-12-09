@@ -22,10 +22,10 @@ struct AccountListView: View {
     /// 隐私政策同意状态；读它是为了允许或禁止联网时重绘估值。预览中没有注入时为 nil。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     @State private var isPresentingCreation = false
-    /// 会员：资产分析页只给会员，非会员点汇总卡片打开会员页。没注入时不锁。
+    /// 会员：资产分析页只给会员，非会员点汇总卡片先打开会员功能演示。没注入时不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
-    /// 是否打开会员页（非会员点汇总卡片时）。
-    @State private var isPresentingMembership = false
+    /// 是否打开资产分析的会员功能演示（非会员点汇总卡片时）。
+    @State private var isPresentingFeaturePreview = false
     @State private var isPresentingManagement = false
     @State private var isPresentingDeactivated = false
     /// 正在填写的转账；为空时不显示转账表单。
@@ -389,9 +389,9 @@ struct AccountListView: View {
                 }
                 .navigationLinkIndicatorVisibility(.hidden)
             } else {
-                // 资产分析只给会员：箭头前加会员标识，点开是会员页
+                // 资产分析只给会员：箭头前加会员标识，点开是会员功能演示
                 Button {
-                    isPresentingMembership = true
+                    isPresentingFeaturePreview = true
                 } label: {
                     AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true, showsMembershipBadge: true)
                         .foregroundStyle(Color.primary)
@@ -399,7 +399,7 @@ struct AccountListView: View {
                 .buttonStyle(.plain)
             }
         }
-        .membershipSheet(isPresented: $isPresentingMembership)
+        .membershipFeaturePreview(.assetAnalysis, isPresented: $isPresentingFeaturePreview)
     }
 
     /// 计入净资产的启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
