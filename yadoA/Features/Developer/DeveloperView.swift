@@ -6,6 +6,7 @@ import SwiftUI
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
 /// 昨天漏签（测补签卡）；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
+/// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
 struct DeveloperView: View {
@@ -17,6 +18,8 @@ struct DeveloperView: View {
     @Environment(SyncLifecycle.self) private var syncLifecycle: SyncLifecycle?
     /// 当前账号的 AI 点数与签到状态；预览中没有注入时为 nil，此时不显示签到测试。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 会员状态；预览中没有注入时为 nil，此时不显示会员测试。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     /// 是否正在打开线条头像选择页（原型，尚未接入修改资料）。
     @State private var isPickingLineAvatar = false
@@ -81,6 +84,10 @@ struct DeveloperView: View {
             }
 
             serverRegionSection
+
+            if let membership {
+                membershipSection(membership)
+            }
 
             Section(text("developer.section.sync")) {
                 infoRow("developer.sync.endpoint", value: AuthConfig.syncServiceURL.absoluteString)
@@ -283,6 +290,48 @@ struct DeveloperView: View {
             Text(text("developer.section.serverRegion"))
         } footer: {
             Text(text(isSignedIn ? "developer.serverRegion.footer.signedIn" : "developer.serverRegion.footer"))
+        }
+    }
+
+    /// 会员测试：不用真的买，切换跟随账号、当作会员、当作非会员；下面一行是账号真实的会员状态。
+    ///
+    /// 只改本机判断，所有调试包都有（DebugProd 也不会动线上数据）。
+    ///
+    /// - Parameter membership: 会员状态。
+    private func membershipSection(_ membership: MembershipStore) -> some View {
+        Section {
+            Picker(
+                text("developer.membership.override"),
+                selection: Binding(
+                    get: { membership.debugOverride },
+                    set: { membership.setDebugOverride($0) }
+                )
+            ) {
+                Text(text("developer.membership.followAccount")).tag(MembershipStore.DebugOverride?.none)
+                Text(text("developer.membership.member")).tag(MembershipStore.DebugOverride?.some(.member))
+                Text(text("developer.membership.notMember")).tag(MembershipStore.DebugOverride?.some(.notMember))
+            }
+            .accessibilityIdentifier("developer-membership-override")
+
+            infoRow("developer.membership.accountState", value: membershipStateDescription(membership))
+        } header: {
+            Text(text("developer.section.membership"))
+        } footer: {
+            Text(text("developer.membership.footer"))
+        }
+    }
+
+    /// 账号真实会员状态的原始描述，不受手动指定影响，例如 `member, expires: …, sandbox: true`。
+    ///
+    /// - Parameter membership: 会员状态。
+    private func membershipStateDescription(_ membership: MembershipStore) -> String {
+        switch membership.state {
+        case let .member(info):
+            "member, expires: \(info.expiresAt.map(formatted) ?? "—"), sandbox: \(info.isSandbox)"
+        case .notMember:
+            "notMember"
+        case .ownedByOtherAccount:
+            "ownedByOtherAccount"
         }
     }
 

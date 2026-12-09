@@ -31,6 +31,15 @@ final class MembershipStore {
         }
     }
 
+    /// 开发页可以手动指定的会员状态。
+    enum DebugOverride: String, CaseIterable {
+        /// 当作会员。
+        case member
+
+        /// 当作非会员。
+        case notMember
+    }
+
     /// 当前账号的会员状态。
     enum State: Equatable {
         /// 是会员。
@@ -134,9 +143,15 @@ final class MembershipStore {
     /// UI 自动化和宣传图用：不论登录和购买，一律当作会员（见 `unlocksForTesting()`）。
     private var isUnlockedForTesting = false
 
+    /// 开发页手动指定的会员状态；为 nil 时跟随账号。只有调试包会读写它，正式包里一直是 nil。
+    ///
+    /// 只改本机判断「是不是会员」，不碰服务端和 StoreKit：会员页、上限、锁住的入口都按它走，方便来回看两种样子。
+    private(set) var debugOverride: DebugOverride?
+
     /// 是否是会员。
     var isMember: Bool {
         if isUnlockedForTesting { return true }
+        if let debugOverride { return debugOverride == .member }
         if case .member = state { return true }
         return false
     }
@@ -189,6 +204,9 @@ final class MembershipStore {
     /// 本机缓存的存储键：值是字典，键为账号键，值为 `Cache` 的 JSON。
     static let cacheStorageKey = "membership.cache"
 
+    /// 开发页手动指定会员状态的存储键，值为 `DebugOverride.rawValue`；没存表示跟随账号。
+    static let debugOverrideStorageKey = "membership.debugOverride"
+
     /// 创建会员状态。
     ///
     /// - Parameters:
@@ -218,6 +236,9 @@ final class MembershipStore {
         self.isNetworkAllowed = isNetworkAllowed
         self.defaults = defaults
         self.now = now
+        #if DEBUG
+        debugOverride = defaults.string(forKey: Self.debugOverrideStorageKey).flatMap(DebugOverride.init(rawValue:))
+        #endif
         loadCacheForCurrentAccount()
         recomputeState()
     }
@@ -282,6 +303,16 @@ final class MembershipStore {
     func unlocksForTesting() {
         isUnlockedForTesting = true
     }
+
+    #if DEBUG
+    /// 开发页切换会员状态：当作会员、当作非会员，或传 nil 回到跟随账号。存在本机，重启 App 后还在。
+    ///
+    /// - Parameter value: 要指定的状态；nil 表示跟随账号。
+    func setDebugOverride(_ value: DebugOverride?) {
+        debugOverride = value
+        defaults.set(value?.rawValue, forKey: Self.debugOverrideStorageKey)
+    }
+    #endif
 
     /// 关掉购买、恢复购买的提示。
     func dismissNotice() {
