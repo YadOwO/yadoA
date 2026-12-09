@@ -23111,6 +23111,30 @@
         }
       }
     },
+    "account.delete.subscription.notice" : {
+      "comment" : "注销确认页：注销不会取消 App Store 订阅的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting your account doesn't cancel a Yado Asset Plus subscription. To stop being charged, cancel it in your App Store subscriptions first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注销账号不会取消芽豆资产会员的订阅。要停止扣费，请先到 App Store 的订阅里取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "註銷帳號不會取消芽豆資產會員的訂閱。要停止扣費，請先到 App Store 的訂閱裡取消。"
+          }
+        }
+      }
+    },
     "account.delete.summary.title" : {
       "comment" : "注销确认页：各产品云端数据清单的标题",
       "extractionState" : "manual",
@@ -31000,31 +31024,31 @@
       }
     },
     "ai.consent.recipient.body.global" : {
-      "comment" : "“AI 记账说明”第二段正文，美国服务器上的账号（中国大陆以外）：接收方和处理地点，不写具体供应商；Markdown 链接地址不能改（yadoa-legal://sharing）",
+      "comment" : "“AI 记账说明”第二段正文，美国服务器上的账号（中国大陆以外）：接收方和处理地点，写明经 OpenRouter 转给第三方模型服务商；Markdown 链接地址不能改（yadoa-legal://sharing）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content goes to the Yado Asset servers in the United States first, which then pass it to third-party model providers for processing, in the United States or other countries or regions. See the [Third-Party Sharing List](yadoa-legal://sharing) for who they are. Your account identifier is not sent to the model providers."
+            "value" : "This content goes to the Yado Asset servers in the United States first, which send it through OpenRouter to third-party AI model providers (Qwen models) for processing. Processing may take place in the United States or other countries or regions. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to OpenRouter or the model providers."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些内容先发到芽豆在美国的服务器，再转给第三方模型服务商处理，处理地点可能在美国或其他国家和地区，具体是哪几家见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给模型服务商。"
+            "value" : "这些内容先发到芽豆在美国的服务器，再经 OpenRouter 转给第三方 AI 模型服务商（通义千问 Qwen 系列模型）处理，处理地点可能在美国或其他国家和地区，详情见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给 OpenRouter 或模型服务商。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些內容先傳到芽豆在美國的伺服器，再轉給第三方模型服務商處理，處理地點可能在美國或其他國家和地區，具體是哪幾家請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給模型服務商。"
+            "value" : "這些內容先傳到芽豆在美國的伺服器，再經 OpenRouter 轉給第三方 AI 模型服務商（通義千問 Qwen 系列模型）處理，處理地點可能在美國或其他國家和地區，詳情請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給 OpenRouter 或模型服務商。"
           }
         }
       }
     },
     "ai.consent.recipient.body.mainland" : {
-      "comment" : "“AI 记账说明”第二段正文，广州服务器上的账号（中国大陆）：接收方和处理地点，不写具体供应商；Markdown 链接地址不能改（yadoa-legal://sharing）",
+      "comment" : "“AI 记账说明”第二段正文，广州服务器上的账号（中国大陆）：接收方和处理地点，写明经 OpenRouter 转给第三方模型服务商；Markdown 链接地址不能改（yadoa-legal://sharing）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -41974,30 +41998,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "出國、海淘記外幣，按匯率折算"
-          }
-        }
-      }
-    },
-    "membership.perk.future" : {
-      "comment" : "会员权益列表最后一句",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New member features are included as they launch."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以后新增的会员功能，会员直接就有。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以後新增的會員功能，會員直接就有。"
           }
         }
       }

@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -39,6 +40,8 @@ struct AccountDeletionSheet: View {
     @State private var summaryState: SummaryState = .loading
     /// 是否已经发起过数据清单查询，保证只查一次。
     @State private var hasRequestedSummary = false
+    /// 是否正在显示系统的订阅管理页。
+    @State private var isManagingSubscriptions = false
     /// 顶部的轻提示：验证码已发出、身份验证通过时弹出，由 `verificationFlow.notice` 驱动。
     @State private var toast: AppToast?
 
@@ -79,6 +82,7 @@ struct AccountDeletionSheet: View {
             }
             .paperPage()
             .appToast($toast)
+            .manageSubscriptionsSheet(isPresented: $isManagingSubscriptions)
             .navigationTitle(text("account.delete.action"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -157,6 +161,8 @@ struct AccountDeletionSheet: View {
             if authStore.isAuthenticated {
                 summarySection
             }
+
+            subscriptionNotice
 
             ProfileSettingsSection("account.delete.choice.title") {
                 choiceRow(.keepOnDevice, titleKey: "account.delete.choice.keep.option", detailKey: "account.delete.choice.keep.detail")
@@ -401,6 +407,28 @@ struct AccountDeletionSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// 提醒注销不会取消 App Store 订阅，并给一个直达系统订阅管理的按钮。
+    private var subscriptionNotice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text("account.delete.subscription.notice"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                isManagingSubscriptions = true
+            } label: {
+                Text(text("ai.store.manageSubscriptions"))
+                    .font(.footnote.weight(.semibold))
+                    .underline()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("account-deletion-manage-subscriptions")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("account-deletion-subscription-notice")
     }
 
     /// 上次注销没完成：写明原因，并提醒部分数据可能已删、重试即可完成。
