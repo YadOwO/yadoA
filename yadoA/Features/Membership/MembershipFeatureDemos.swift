@@ -169,57 +169,101 @@ struct AssetAnalysisFeatureDemo: View {
     }
 }
 
-// MARK: - 订阅、周期记账
+// MARK: - 订阅页、周期记账
 
-/// 订阅不限个数的演示：订阅票据一张张排上来，第 3 张后面一道「免费版到这里」，后面照样继续排。
+/// 订阅页完整版的演示：顶部「概览 | 日历」，概览是近期扣费的扇形卡叠，“手指”点两下「下一笔」往后翻；
+/// 再点「日历」换成本月月历，依次点两个有扣费的日子；最后点回「概览」，循环。
+///
+/// 卡叠和月历叠在一起只换透明度，高度按高的那块定，切换时弹层不跟着变高变矮。免费版上限写在要点里。
 struct SubscriptionsFeatureDemo: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// 已经排上来几张。
-    @State private var shownCount = 0
+    /// 当前视角。
+    @State private var mode: UserSubscriptionPageMode = .overview
+
+    /// 卡叠正对的那一张。
+    @State private var upcomingIndex = 0
+
+    /// 月历选中的日子 `YYYYMMDD`；为 nil 时选今天。
+    @State private var selectedDay: Int?
+
+    @State private var tap = FeatureDemoTap()
 
     var body: some View {
-        let items = MembershipFeatureSamples.subscriptions(locale: locale, calendar: calendar, currencyCode: currencyCode)
-        FeatureDemoFrame(seed: 43, tap: FeatureDemoTap()) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(text("subscription.section.all"))
-                        .font(.system(.headline, design: .serif))
-                    Spacer(minLength: 8)
-                    Text(String(format: text("subscription.section.count"), locale: locale, shownCount))
-                        .font(.system(.subheadline, design: .serif).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .contentTransition(.numericText())
-                }
-                .ledgerHeadingRule(seed: 9)
-                .padding(.bottom, 4)
-
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    VStack(spacing: 8) {
-                        if index == MembershipLimits.freeSubscriptions {
-                            FeatureDemoLimitLine(seed: 120)
-                                .opacity(shownCount > index ? 1 : 0)
-                        }
-                        SubscriptionTicketCard(
-                            seed: item.id.handDrawnSeed,
-                            title: item.title,
-                            symbolName: item.symbolName,
-                            subtitle: item.subtitle,
-                            primaryAmountText: item.amountText,
-                            secondaryAmountText: nil,
-                            status: .pill(label: item.countdown),
-                            hasAutoBookkeeping: item.hasAutoBookkeeping
-                        )
-                        .opacity(shownCount > index ? 1 : 0)
-                        .offset(y: shownCount > index ? 0 : 8)
+        let sample = MembershipFeatureSamples.subscriptionPage(locale: locale, calendar: calendar, currencyCode: currencyCode)
+        FeatureDemoFrame(seed: 43, tap: tap) {
+            VStack(spacing: 12) {
+                LedgerSwitch(
+                    label: text("subscription.mode.accessibility"),
+                    selection: $mode,
+                    options: UserSubscriptionPageMode.allCases.map {
+                        .init(value: $0, title: text($0.titleKey), identifier: modeTarget($0))
                     }
+                )
+                .frame(maxWidth: .infinity)
+
+                ZStack(alignment: .top) {
+                    if !sample.upcoming.isEmpty {
+                        UserSubscriptionUpcomingFanView(
+                            items: sample.upcoming,
+                            selectedIndex: $upcomingIndex,
+                            onOpenSubscription: { _ in }
+                        )
+                        .opacity(mode == .overview ? 1 : 0)
+                    }
+                    UserSubscriptionCalendarGridView(
+                        presentation: sample.month,
+                        selectedTransactionDay: selectedDay ?? sample.month.defaultSelectedTransactionDay(today: sample.today),
+                        onSelectDay: { _ in }
+                    )
+                    .opacity(mode == .calendar ? 1 : 0)
                 }
+                .animation(.easeInOut(duration: 0.25), value: mode)
             }
         }
-        .task { await playStacking(count: items.count, limit: MembershipLimits.freeSubscriptions, shownCount: $shownCount, reduceMotion: reduceMotion) }
+        .task { await play(sample) }
+    }
+
+    /// 一轮：卡叠往后翻两张 → 点「日历」→ 点两个有扣费的日子 → 点回「概览」，循环。
+    /// 翻回第一张、清掉选中日都趁那一块看不见的时候做。
+    private func play(_ sample: MembershipFeatureSamples.SubscriptionPageSample) async {
+        guard !reduceMotion else { return }
+        let flips = max(0, min(2, sample.upcoming.count - 1))
+        while await featureDemoPause(1.2) {
+            for index in 0 ..< flips {
+                tap.press("subscription-upcoming-next")
+                guard await featureDemoPause(0.15) else { return }
+                withAnimation(.snappy(duration: 0.25)) { upcomingIndex = index + 1 }
+                guard await featureDemoPause(1.4) else { return }
+            }
+
+            tap.press(modeTarget(.calendar))
+            guard await featureDemoPause(0.15) else { return }
+            mode = .calendar
+            guard await featureDemoPause(0.4) else { return }
+            upcomingIndex = 0
+            guard await featureDemoPause(0.8) else { return }
+            for cell in sample.tappedDays {
+                tap.press("subscription-calendar-day-\(cell.day)")
+                guard await featureDemoPause(0.15) else { return }
+                selectedDay = cell.transactionDay
+                guard await featureDemoPause(1.5) else { return }
+            }
+
+            tap.press(modeTarget(.overview))
+            guard await featureDemoPause(0.15) else { return }
+            mode = .overview
+            guard await featureDemoPause(0.4) else { return }
+            selectedDay = nil
+        }
+    }
+
+    /// 「概览 / 日历」的“手指”目标，同时是这个选项的自动化标识。
+    private func modeTarget(_ mode: UserSubscriptionPageMode) -> String {
+        "membership-preview-subscription-mode-\(mode.rawValue)"
     }
 
     private func text(_ key: String) -> String {
@@ -269,7 +313,7 @@ struct RecurringRulesFeatureDemo: View {
     }
 }
 
-/// 订阅、周期记账共用的一轮：一条条排上来，过了免费版上限多停一下，排满后停 2.6 秒收起，循环。
+/// 周期记账演示的一轮：一条条排上来，过了免费版上限多停一下，排满后停 2.6 秒收起，循环。
 ///
 /// - Parameters:
 ///   - count: 一共几条。
@@ -521,59 +565,85 @@ enum MembershipFeatureSamples {
 
     // MARK: 订阅
 
-    /// 一张示例订阅票据。
-    struct SubscriptionSample: Identifiable {
-        /// 固定标识，手绘笔迹每次一样。
-        let id: String
+    /// 订阅页演示用的一份示例：近期扣费卡叠和本月月历，都是拿示例订阅跑一遍订阅页真实的排期和展示逻辑得到的。
+    struct SubscriptionPageSample {
+        /// 今天的 `YYYYMMDD`。
+        let today: Int
 
-        /// 名称。
-        let title: String
+        /// 概览顶部的近期扣费卡叠，按扣费日从近到远。
+        let upcoming: [UserSubscriptionUpcomingItem]
 
-        /// 分类图标。
-        let symbolName: String
+        /// 今天所在自然月的月历。
+        let month: UserSubscriptionCalendarMonthPresentation
 
-        /// 副行：频率和下次扣费日。
-        let subtitle: String
-
-        /// 每期金额。
-        let amountText: String
-
-        /// 「3 天后」。
-        let countdown: String
-
-        /// 是否打开了自动记账。
-        let hasAutoBookkeeping: Bool
+        /// 演示里“手指”在月历上依次点的日子：本月有扣费、又不是今天的前两天。
+        var tappedDays: [UserSubscriptionCalendarDayCell] {
+            Array(month.days.filter { !$0.occurrences.isEmpty && !$0.isToday }.prefix(2))
+        }
     }
 
-    /// 四个按月扣费的订阅，第四个已经超过免费版上限。
-    static func subscriptions(locale: Locale, calendar: Calendar, currencyCode: String) -> [SubscriptionSample] {
-        let samples: [(String, UserSubscriptionCategory, Decimal, Int, Bool)] = [
-            ("video", .media, 25, 3, true),
-            ("music", .media, 15, 9, false),
-            ("cloud", .cloud, 21, 12, true),
-            ("ai", .ai, 140, 18, true),
+    /// 四个按月扣费的示例订阅（比免费版上限多一个）：视频会员 6 天前扣过，其余三个在接下来十来天里扣。
+    ///
+    /// 只给演示用，不写进账本。扣费日从今天往前后推，所以不管今天是几号，本月月历上每个订阅都正好有一笔，卡叠也总有四五张。
+    ///
+    /// - Parameters:
+    ///   - now: 现在；测试时传固定日期。
+    ///   - locale: 名称和日期用的语言。
+    ///   - calendar: 日历。
+    ///   - currencyCode: 账本币种。
+    static func subscriptionPage(
+        now: Date = .now,
+        locale: Locale,
+        calendar: Calendar,
+        currencyCode: String
+    ) -> SubscriptionPageSample {
+        let samples: [(String, UserSubscriptionCategory, UserSubscriptionChannel, Decimal, Int)] = [
+            ("video", .media, .appStore, 25, -6),
+            ("music", .media, .appStore, 15, 2),
+            ("cloud", .cloud, .appStore, 21, 6),
+            ("ai", .ai, .card, 140, 11),
         ]
-        let today = calendar.startOfDay(for: .now)
-        return samples.map { key, category, cny, days, autoBookkeeping in
-            let date = calendar.date(byAdding: .day, value: days, to: today) ?? today
-            let subtitle = [
-                text("recurring.frequency.monthly", locale),
-                AccountLocalization.formatted(
-                    "subscription.row.next_charge",
-                    value: BookkeepingDateFormatting.shortDate(date, locale: locale, calendar: calendar),
-                    locale: locale
-                ),
-            ].joined(separator: " · ")
-            return SubscriptionSample(
-                id: "membership.preview.subscription.\(key)",
-                title: text("membership.preview.sample.subscription.\(key)", locale),
-                symbolName: category.symbolName,
-                subtitle: subtitle,
-                amountText: amount(cny, currencyCode: currencyCode).formattedCurrency(locale: locale, currencyCode: currencyCode),
-                countdown: String(format: text("subscription.upcoming.in_days", locale), locale: locale, days),
-                hasAutoBookkeeping: autoBookkeeping
+        let today = TransactionDay.encode(now, calendar: calendar)
+        let startOfToday = calendar.startOfDay(for: now)
+        let subscriptions = samples.enumerated().map { index, sample in
+            let (key, category, channel, cny, days) = sample
+            let chargeDate = calendar.date(byAdding: .day, value: days, to: startOfToday) ?? startOfToday
+            return UserSubscription(
+                id: sampleID(20 + index),
+                name: text("membership.preview.sample.subscription.\(key)", locale),
+                amount: amount(cny, currencyCode: currencyCode),
+                frequencyRawValue: RecurringFrequency.monthly.rawValue,
+                anchorDay: TransactionDay.encode(chargeDate, calendar: calendar),
+                categoryRawValue: category.rawValue,
+                channelRawValue: channel.rawValue,
+                statusRawValue: UserSubscriptionStatus.active.rawValue,
+                accessEndDay: nil,
+                reminderDaysBefore: nil,
+                note: nil,
+                recurringRuleID: nil,
+                createdAt: now,
+                updatedAt: now
             )
         }
+        return SubscriptionPageSample(
+            today: today,
+            upcoming: UserSubscriptionListPresentation.upcomingItems(
+                subscriptions: subscriptions,
+                today: today,
+                ledgerCurrencyCode: currencyCode,
+                locale: locale,
+                calendar: calendar
+            ),
+            month: UserSubscriptionCalendarPresentation.monthPresentation(
+                subscriptions: subscriptions,
+                existingRuleIDs: [],
+                month: HomeMonth.containing(now, calendar: calendar, locale: locale),
+                today: today,
+                ledgerCurrencyCode: currencyCode,
+                locale: locale,
+                calendar: calendar
+            )
+        )
     }
 
     // MARK: 周期记账

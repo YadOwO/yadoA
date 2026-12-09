@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 验证会员功能演示：示例金额按账本币种换算取整、外币示例避开账本币种、每个功能的文案都有三种语言、开发页手动指定会员状态。
+/// 验证会员功能演示：示例金额按账本币种换算取整、外币示例避开账本币种、订阅页示例每天都排得出来、每个功能的文案都有三种语言、开发页手动指定会员状态。
 @Suite("会员功能演示")
 @MainActor
 struct MembershipFeaturePreviewTests {
@@ -34,6 +34,26 @@ struct MembershipFeaturePreviewTests {
             #expect(spends.count == 3)
             #expect(spends.allSatisfy { $0.currencyCode != ledger })
             #expect(Set(spends.map(\.row.id)).count == 3)
+        }
+    }
+
+    @Test("订阅页演示：不管今天几号，本月月历上四个示例订阅各有一笔，卡叠比免费版上限多，“手指”点的是本月有扣费、不是今天的两天")
+    func subscriptionPageSampleWorksEveryDay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let locale = Locale(identifier: "zh-Hans")
+        let start = try #require(calendar.date(from: DateComponents(year: 2027, month: 11, day: 1, hour: 10)))
+        // 2027-11-01 起五个月的每一天：30 天、31 天的月份，跨年和闰年二月都走一遍
+        for offset in 0 ..< 152 {
+            let now = try #require(calendar.date(byAdding: .day, value: offset, to: start))
+            let sample = MembershipFeatureSamples.subscriptionPage(now: now, locale: locale, calendar: calendar, currencyCode: "CNY")
+            #expect(sample.month.days.contains { $0.transactionDay == sample.today }, "\(sample.today)")
+            #expect(sample.month.occurrences.count == 4, "\(sample.today)")
+            #expect(Set(sample.month.occurrences.map(\.subscriptionID)).count == 4, "\(sample.today)")
+            #expect(sample.upcoming.count > MembershipLimits.freeSubscriptions, "\(sample.today)")
+            #expect(sample.upcoming.allSatisfy { $0.chargeDay > sample.today }, "\(sample.today)")
+            #expect(sample.tappedDays.count == 2, "\(sample.today)")
+            #expect(sample.tappedDays.allSatisfy { !$0.occurrences.isEmpty && !$0.isToday }, "\(sample.today)")
         }
     }
 

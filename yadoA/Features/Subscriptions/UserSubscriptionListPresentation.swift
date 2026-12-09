@@ -1,5 +1,21 @@
 import Foundation
 
+/// 订阅页给谁看哪一版：会员看「概览 | 日历」完整版，非会员看基础版列表。
+enum UserSubscriptionPageStyle: Equatable, Sendable {
+    /// 基础版：顶部每月合计和分类饼图，下面按下次扣费排列全部订阅；免费版最多记 3 个。
+    case basic
+
+    /// 完整版：顶部切换概览与日历，有近期扣费卡叠、本月实扣和月历；只给会员。
+    case full
+
+    /// 按会员身份选一版。
+    ///
+    /// - Parameter isMember: 是否是会员；没注入会员状态时为 `nil`，和订阅上限一样不做限制，按完整版显示（预览、单元测试）。
+    init(isMember: Bool?) {
+        self = (isMember ?? true) ? .full : .basic
+    }
+}
+
 /// 订阅页顶部的视图模式：概览或月历。
 enum UserSubscriptionPageMode: String, CaseIterable, Hashable, Sendable {
     /// 概览：近期扣费扇形卡叠、本月三态汇总、全部订阅票据与常年分类构成。

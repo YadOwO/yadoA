@@ -10,7 +10,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 账户页汇总卡点进去的资产分析。
     case assetAnalysis
 
-    /// 订阅不限个数（免费版 3 个）。
+    /// 订阅页完整版：「概览 | 日历」两种视角、不限个数。免费版是基础版列表，最多 3 个。
     case subscriptions
 
     /// 周期记账不限条数（免费版 3 条）。
@@ -30,13 +30,13 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 演示下面打勾的几条要点的本地化键。
     var pointKeys: [String] {
         let count = switch self {
-        case .categoryBreakdown, .assetAnalysis: 3
-        case .subscriptions, .recurringRules, .foreignCurrency: 2
+        case .categoryBreakdown, .assetAnalysis, .subscriptions: 3
+        case .recurringRules, .foreignCurrency: 2
         }
         return (1 ... count).map { "membership.preview.\(rawValue).point\($0)" }
     }
 
-    /// 免费版的上限：订阅、周期记账的说明和要点里要写这个数；其他功能为 nil。
+    /// 免费版的上限：订阅、周期记账的要点里要写这个数；其他功能为 nil。
     var freeLimit: Int? {
         switch self {
         case .subscriptions: MembershipLimits.freeSubscriptions
@@ -493,6 +493,13 @@ func featureDemoPause(_ seconds: Double) async -> Bool {
 #Preview("分类统计") {
     Color.clear.sheet(isPresented: .constant(true)) {
         MembershipFeaturePreviewSheet(feature: .categoryBreakdown)
+    }
+    .environment(\.locale, Locale(identifier: "zh-Hans"))
+}
+
+#Preview("订阅页") {
+    Color.clear.sheet(isPresented: .constant(true)) {
+        MembershipFeaturePreviewSheet(feature: .subscriptions)
     }
     .environment(\.locale, Locale(identifier: "zh-Hans"))
 }
