@@ -284,6 +284,89 @@ struct AccountTransactionHistoryPresentationTests {
         #expect(days[1].rows.count == 1)
     }
 
+    @Test("按日分组时日期按业务日只算一次，结果与逐笔格式化一致；无效业务日退回数字")
+    func daysReuseFormattedDatePerBusinessDay() throws {
+        let accountID = UUID()
+        let locale = Locale(identifier: "zh-Hans")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        let savedAt = Date(timeIntervalSince1970: 1_786_608_000)
+        let first = try AccountTransaction.validatingExpense(
+            id: UUID(), accountID: accountID, category: .dining, amount: 10,
+            currencyCode: "CNY", transactionDay: 20261022, savedAt: savedAt.addingTimeInterval(120)
+        )
+        let second = try AccountTransaction.validatingExpense(
+            id: UUID(), accountID: accountID, category: .shopping, amount: 20,
+            currencyCode: "CNY", transactionDay: 20261022, savedAt: savedAt.addingTimeInterval(60)
+        )
+        let earlier = try AccountTransaction.validatingIncome(
+            id: UUID(), accountID: accountID, category: .salary, amount: 30,
+            currencyCode: "CNY", transactionDay: 20261001, savedAt: savedAt
+        )
+        let invalidDay = try AccountTransaction.validatingExpense(
+            id: UUID(), accountID: accountID, category: .dining, amount: 5,
+            currencyCode: "CNY", transactionDay: 20260901, savedAt: savedAt
+        )
+        invalidDay.transactionDay = 20260231
+
+        let days = AccountTransactionHistoryPresentation.days(
+            for: [first, second, earlier, invalidDay],
+            accountID: accountID,
+            accountNames: [:],
+            locale: locale,
+            calendar: calendar
+        )
+
+        #expect(days.map(\.transactionDay) == [20261022, 20261001, 20260231])
+        #expect(days[0].rows.map(\.id) == [first.id, second.id])
+        for day in days {
+            let expected = AccountTransactionHistoryPresentation.formattedDate(
+                day.transactionDay,
+                locale: locale,
+                calendar: calendar
+            )
+            #expect(day.formattedDate == expected)
+            #expect(day.rows.allSatisfy { $0.formattedDate == expected })
+        }
+        // 每一行与单笔展示完全一致，包括播报文本里的日期
+        let singleRows = [first, second, earlier, invalidDay].compactMap {
+            AccountTransactionHistoryPresentation.row(
+                for: $0, locale: locale, calendar: calendar, accountID: accountID
+            )
+        }
+        #expect(days.flatMap(\.rows) == singleRows)
+        #expect(days[2].formattedDate == "20260231")
+        #expect(days[2].formattedWeekday.isEmpty)
+    }
+
+    @Test("公历按时区和语言缓存：同样的输入结果相同，换时区或语言得到对应的新日历")
+    func gregorianCalendarCacheKeepsTimeZoneAndLocale() {
+        var source = Calendar(identifier: .buddhist)
+        source.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        source.locale = Locale(identifier: "th_TH")
+
+        let first = TransactionDay.gregorianCalendar(basedOn: source)
+        let again = TransactionDay.gregorianCalendar(basedOn: source)
+        #expect(first.identifier == .gregorian)
+        #expect(first.timeZone == source.timeZone)
+        #expect(first.locale == source.locale)
+        #expect(again == first)
+
+        let withLocale = TransactionDay.gregorianCalendar(basedOn: source, locale: Locale(identifier: "en_US"))
+        #expect(withLocale.locale == Locale(identifier: "en_US"))
+        #expect(withLocale.timeZone == source.timeZone)
+
+        var otherZone = source
+        otherZone.timeZone = TimeZone(secondsFromGMT: -5 * 3600)!
+        let shifted = TransactionDay.gregorianCalendar(basedOn: otherZone)
+        #expect(shifted.timeZone == otherZone.timeZone)
+        #expect(shifted.identifier == .gregorian)
+        // 拿到的是副本，改它不影响缓存里的日历
+        var mutated = TransactionDay.gregorianCalendar(basedOn: source)
+        mutated.firstWeekday = 5
+        #expect(TransactionDay.gregorianCalendar(basedOn: source).firstWeekday == first.firstWeekday)
+    }
+
     /// 保存一个真实账户，供跨账户查询集成测试使用。
     private func saveAccount(
         id: UUID,

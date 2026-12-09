@@ -69,14 +69,15 @@ final class LocalDataResetService {
     func eraseAll() throws {
         let context = container.makeManualSaveContext()
         do {
-            try context.fetch(FetchDescriptor<AccountTransaction>()).forEach(context.delete)
-            try context.fetch(FetchDescriptor<Account>()).forEach(context.delete)
-            try context.fetch(FetchDescriptor<BookkeepingPreference>()).forEach(context.delete)
-            try context.fetch(FetchDescriptor<BookkeepingCategory>()).forEach(context.delete)
-            try context.fetch(FetchDescriptor<RecurringRule>()).forEach(context.delete)
-            try context.fetch(FetchDescriptor<UserSubscription>()).forEach(context.delete)
-            try context.fetch(FetchDescriptor<SyncLedgerEntry>()).forEach(context.delete)
-            try context.fetch(FetchDescriptor<AIChatTurnRecord>()).forEach(context.delete)
+            // 新增 @Model 时这里也要补上（和备份、导入、同步、判空一起）
+            try deleteAll(AccountTransaction.self, in: context)
+            try deleteAll(Account.self, in: context)
+            try deleteAll(BookkeepingPreference.self, in: context)
+            try deleteAll(BookkeepingCategory.self, in: context)
+            try deleteAll(RecurringRule.self, in: context)
+            try deleteAll(UserSubscription.self, in: context)
+            try deleteAll(SyncLedgerEntry.self, in: context)
+            try deleteAll(AIChatTurnRecord.self, in: context)
             try context.saveOrRollback(tracksSyncChanges: false, beforeSave: beforeSave)
         } catch {
             context.rollback()
@@ -89,5 +90,24 @@ final class LocalDataResetService {
         // 对话记录跟随账本一起清空，当前对话段不能再引用已清空的数据
         AIChatImageStore.production.removeAll()
         NotificationCenter.default.post(name: .aiChatContextInvalidated, object: nil)
+    }
+
+    /// 在 context 里把某类模型的全部记录标记为删除，随本次保存一起提交或回滚。
+    ///
+    /// 只取记录标识、按标识拿到未加载字段的模型再删，几万条流水时不用把每条的字段都读进内存。
+    /// 不用 `delete(model:where:)` 批量删除：它和这次保存能否一起回滚、删除后界面会不会刷新都没有明确保证，
+    /// 清除被打断时不能留下半套数据；逐条删除仍是一次保存里整体提交。
+    ///
+    /// - Parameters:
+    ///   - type: 要清空的模型类型。
+    ///   - context: 本次清除独占的 context。
+    /// - Throws: 读取标识失败时抛出。
+    private func deleteAll<Model: PersistentModel>(_ type: Model.Type, in context: ModelContext) throws {
+        let identifiers = try context.fetchIdentifiers(FetchDescriptor<Model>())
+        BackupBatching.forEachChunk(of: identifiers) { chunk in
+            for identifier in chunk {
+                context.delete(context.model(for: identifier))
+            }
+        }
     }
 }

@@ -5,7 +5,8 @@ import SwiftData
 ///
 /// 错误不携带可展示的记录细节；用户界面只呈现通用失败文案，
 /// 避免把财务数据细节泄露到弹窗或日志之外的位置。
-enum BackupExportError: Error, Equatable {
+/// 不绑定主 actor：编码和写盘在后台线程进行，也要能抛出这些错误。
+nonisolated enum BackupExportError: Error, Equatable {
     /// 某条流水无法通过持久化字段矩阵校验；关联值为该流水 UUID，仅供诊断。
     case recordUnreadable(UUID)
 
@@ -16,11 +17,12 @@ enum BackupExportError: Error, Equatable {
     case writeFailed
 }
 
-/// 在主 actor 上串行完成「清扫 → 读取 → 校验 → 编码 → 原子写盘」的备份导出服务。
+/// 串行完成「清扫 → 读取 → 校验 → 编码 → 原子写盘」的备份导出服务。
 ///
 /// 完整优先：任何一条记录不可靠时整次导出失败，不产出部分备份文件。
 /// 每次导出通过新建 context 读取，保证单一时间点一致的快照；
 /// 编辑发生在快照之后的内容不会进入本次备份，`exportedAt` 即备份边界。
+/// 读取和校验要访问 SwiftData 模型，在主线程上一次做完；编码和写盘可以放到后台线程（`exportResponsively`）。
 @MainActor
 final class BackupExportService {
     /// 应用或测试持有的完整本地财务容器。
@@ -62,7 +64,7 @@ final class BackupExportService {
         self.fileManager = fileManager
     }
 
-    /// 执行完整导出并返回写好的备份文件 URL。
+    /// 执行完整导出并返回写好的备份文件 URL；全程在主线程上同步完成。
     ///
     /// - Returns: 原子写入完成的备份文件地址。
     /// - Throws: 任一流水校验失败、编码失败或写盘失败时抛出
@@ -71,12 +73,8 @@ final class BackupExportService {
         sweepStaleExports()
         let exportedAt = now()
         let backup = try makeBackup(exportedAt: exportedAt)
-        let data = try encodeBackup(backup)
-        do {
-            try beforeWrite()
-        } catch {
-            throw BackupExportError.writeFailed
-        }
+        let data = try Self.encode(backup)
+        try runBeforeWrite()
 
         let fileURL = makeFileURL(exportedAt: exportedAt)
         do {
@@ -91,6 +89,47 @@ final class BackupExportService {
             throw BackupExportError.writeFailed
         }
         return fileURL
+    }
+
+    /// 和 `export` 相同，但编码和写盘放到后台线程，主线程只负责读取和校验。
+    ///
+    /// 开始前先让出一小段时间，让「准备中」的状态画出来。读取仍在一次同步执行里完成，备份是同一时间点的数据。
+    ///
+    /// - Returns: 原子写入完成的备份文件地址。
+    /// - Throws: 同 `export`。
+    func exportResponsively() async throws -> URL {
+        await DataOperationActivity.letInterfaceUpdate()
+        sweepStaleExports()
+        let exportedAt = now()
+        let backup = try makeBackup(exportedAt: exportedAt)
+        let data = try await Task.detached(priority: .userInitiated) {
+            try BackupExportService.encode(backup)
+        }.value
+        try runBeforeWrite()
+
+        let fileURL = makeFileURL(exportedAt: exportedAt)
+        let directory = exportDirectory
+        nonisolated(unsafe) let fileManager = fileManager
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+                try data.write(to: fileURL, options: .atomic)
+            }.value
+        } catch {
+            // 原子写入失败时也清扫可能由 Foundation 留下的临时文件。
+            sweepStaleExports()
+            throw BackupExportError.writeFailed
+        }
+        return fileURL
+    }
+
+    /// 执行写盘前故障点；失败映射为写入错误。
+    private func runBeforeWrite() throws {
+        do {
+            try beforeWrite()
+        } catch {
+            throw BackupExportError.writeFailed
+        }
     }
 
     /// 读取并校验当前全部业务数据，返回不落盘的备份信封。
@@ -127,22 +166,30 @@ final class BackupExportService {
     private func makeBackup(exportedAt: Date) throws -> BackupFile {
         let context = container.makeManualSaveContext()
 
-        let accounts = try context.fetch(FetchDescriptor<Account>()).sorted { lhs, rhs in
-            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
-        let transactions = try context.fetch(FetchDescriptor<AccountTransaction>()).sorted { lhs, rhs in
-            if lhs.savedAt != rhs.savedAt { return lhs.savedAt < rhs.savedAt }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
+        // 先转成值快照再排序：几万条流水排序要比较几十万次，读值类型的字段比读 SwiftData 模型快得多。
+        // 排序键和以前一样（时间，再按 UUID 字符串），输出顺序不变。
+        let accounts = try context.fetch(FetchDescriptor<Account>())
+            .map(BackupAccount.init)
+            .sorted { lhs, rhs in
+                if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
 
         // 完整优先：展示层允许跳过坏行，导出必须整体失败。
-        for transaction in transactions {
+        let transactionModels = try context.fetch(FetchDescriptor<AccountTransaction>())
+        var unreadable: [BackupTransaction] = []
+        let transactions = BackupBatching.map(transactionModels) { transaction in
+            let snapshot = BackupTransaction(transaction)
             do {
                 _ = try transaction.validatedPayload()
             } catch {
-                throw BackupExportError.recordUnreadable(transaction.id)
+                unreadable.append(snapshot)
             }
+            return snapshot
+        }.sorted(by: Self.isOrderedBefore)
+        // 有多条坏行时报排在最前面的那条，和逐条按顺序校验的结果一致
+        if let first = unreadable.min(by: Self.isOrderedBefore) {
+            throw BackupExportError.recordUnreadable(first.id)
         }
 
         let categories = try context.fetch(FetchDescriptor<BookkeepingCategory>()).sorted { lhs, rhs in
@@ -170,8 +217,8 @@ final class BackupExportService {
                 as? String ?? "0",
             appBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion")
                 as? String ?? "0",
-            accounts: accounts.map(BackupAccount.init),
-            transactions: transactions.map(BackupTransaction.init),
+            accounts: accounts,
+            transactions: transactions,
             bookkeepingPreference: preference.map(BackupBookkeepingPreference.init),
             categories: categories.map(BackupCategory.init),
             recurringRules: recurringRules.map(BackupRecurringRule.init),
@@ -179,22 +226,37 @@ final class BackupExportService {
         )
     }
 
-    /// 使用固定策略编码信封；编码失败映射为领域错误。
-    private func encodeBackup(_ backup: BackupFile) throws -> Data {
+    /// 流水在备份里的顺序：保存时间在前的在前，同一时间按 UUID 字符串。
+    private static func isOrderedBefore(_ lhs: BackupTransaction, _ rhs: BackupTransaction) -> Bool {
+        if lhs.savedAt != rhs.savedAt { return lhs.savedAt < rhs.savedAt }
+        return lhs.id.uuidString < rhs.id.uuidString
+    }
+
+    /// 使用固定策略编码信封；编码失败映射为领域错误。可以在后台线程调用。
+    ///
+    /// 用户导出的文件保持缩进、键排序的格式，便于人工检查；格式不随这次改动变化。
+    nonisolated private static func encode(_ backup: BackupFile) throws -> Data {
         do {
-            return try BackupFileEncoding.makeEncoder().encode(backup)
+            return try autoreleasepool {
+                try BackupFileEncoding.makeEncoder().encode(backup)
+            }
         } catch {
             throw BackupExportError.encodingFailed
         }
     }
 
-    /// 生成确定性的备份文件名：产品名 + 日期到分钟，规避同日重复导出重名。
-    private func makeFileURL(exportedAt: Date) -> URL {
+    /// 备份文件名里的时间格式器：UTC、固定格式，只建一次。
+    private static let fileNameDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HHmm"
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        let fileName = "yadoA-backup-\(formatter.string(from: exportedAt)).yadoabackup"
+        return formatter
+    }()
+
+    /// 生成确定性的备份文件名：产品名 + 日期到分钟，规避同日重复导出重名。
+    private func makeFileURL(exportedAt: Date) -> URL {
+        let fileName = "yadoA-backup-\(Self.fileNameDateFormatter.string(from: exportedAt)).yadoabackup"
         return exportDirectory.appending(path: fileName)
     }
 }

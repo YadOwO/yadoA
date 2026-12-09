@@ -78,9 +78,14 @@ enum AccountBalanceRebuilder {
         }
     }
 
+    /// 只重算部分账户时，账户数超过该值就改为读出全部流水重算：逐个账户查询流水不再划算。
+    static let scopedRebuildLimit = 32
+
     /// 在调用方的 context 中把账户余额重算为期初余额加流水影响；不保存。
     ///
     /// 只改动余额确实变化的账户。余额不属于同步内容，所以这一步不会被同步台账记成修改。
+    /// 指定的账户不多时只读这些账户和引用它们的流水（作为所属账户或转入账户），不读整张流水表；
+    /// 账户多或为 `nil` 时读出全部流水重算。context 里尚未保存的新增、修改和删除都会算进去。
     ///
     /// - Parameters:
     ///   - accountIDs: 需要重算的账户；为 `nil` 时重算全部账户。
@@ -89,18 +94,25 @@ enum AccountBalanceRebuilder {
     /// - Throws: 读取失败或精确十进制计算失败时抛出错误。
     @discardableResult
     static func rebuild(accountIDs: Set<UUID>? = nil, in context: ModelContext) throws -> Int {
-        let accounts = try context.fetch(FetchDescriptor<Account>())
-            .filter { accountIDs?.contains($0.id) ?? true }
-        guard !accounts.isEmpty else { return 0 }
+        let accounts: [Account]
+        let transactions: [AccountTransaction]
+        if let accountIDs, accountIDs.count <= scopedRebuildLimit {
+            guard !accountIDs.isEmpty else { return 0 }
+            accounts = try self.accounts(ids: accountIDs, in: context)
+            guard !accounts.isEmpty else { return 0 }
+            transactions = try self.transactions(referencing: Set(accounts.map(\.id)), in: context)
+        } else {
+            accounts = try context.fetch(FetchDescriptor<Account>())
+                .filter { accountIDs?.contains($0.id) ?? true }
+            guard !accounts.isEmpty else { return 0 }
+            transactions = try context.fetch(FetchDescriptor<AccountTransaction>())
+        }
 
         var accountTypes: [UUID: AccountType] = [:]
         for account in accounts {
             if let type = account.accountType { accountTypes[account.id] = type }
         }
-        let effects = try netEffects(
-            of: context.fetch(FetchDescriptor<AccountTransaction>()),
-            accountTypes: accountTypes
-        )
+        let effects = try netEffects(of: transactions, accountTypes: accountTypes)
 
         var changedCount = 0
         for account in accounts {
@@ -112,6 +124,60 @@ enum AccountBalanceRebuilder {
             }
         }
         return changedCount
+    }
+
+    /// 读取指定的账户，包括 context 中尚未保存的新增；已在 context 中删除的不算。
+    ///
+    /// - Parameters:
+    ///   - ids: 账户 UUID。
+    ///   - context: 调用方的 context。
+    /// - Returns: 找到的账户，每个只出现一次。
+    /// - Throws: 读取失败时抛出底层错误。
+    private static func accounts(ids: Set<UUID>, in context: ModelContext) throws -> [Account] {
+        let idList = Array(ids)
+        let fetched = try context.fetch(
+            FetchDescriptor<Account>(predicate: #Predicate<Account> { account in idList.contains(account.id) })
+        )
+        // 不依赖查询是否带上未保存的新增：再从 context 的待保存新增里补一遍，按对象去重
+        let inserted = context.insertedModelsArray.compactMap { $0 as? Account }.filter { ids.contains($0.id) }
+        var seen: Set<ObjectIdentifier> = []
+        return (fetched + inserted).filter { account in
+            !account.isDeleted && seen.insert(ObjectIdentifier(account)).inserted
+        }
+    }
+
+    /// 读取当前（含 context 中未保存的修改）作为所属账户或转入账户引用指定账户的流水。
+    ///
+    /// 逐个账户查询库里的流水，再补上 context 中待保存的新增和修改，最后按内存里的当前字段过滤：
+    /// 这样无论查询是否反映未保存的修改，结果都与「读出全部流水再筛选」一致。
+    ///
+    /// - Parameters:
+    ///   - ids: 账户 UUID，数量不超过 `scopedRebuildLimit`。
+    ///   - context: 调用方的 context。
+    /// - Returns: 引用这些账户的流水，每条只出现一次。
+    /// - Throws: 读取失败时抛出底层错误。
+    private static func transactions(referencing ids: Set<UUID>, in context: ModelContext) throws -> [AccountTransaction] {
+        var candidates: [AccountTransaction] = []
+        for id in ids {
+            let targetAccountID = id
+            candidates += try context.fetch(
+                FetchDescriptor<AccountTransaction>(
+                    predicate: #Predicate<AccountTransaction> { transaction in
+                        transaction.accountID == targetAccountID
+                            || transaction.counterpartAccountID == targetAccountID
+                    }
+                )
+            )
+        }
+        candidates += (context.insertedModelsArray + context.changedModelsArray).compactMap { $0 as? AccountTransaction }
+
+        var seen: Set<ObjectIdentifier> = []
+        return candidates.filter { transaction in
+            guard !transaction.isDeleted else { return false }
+            let isReferencing = ids.contains(transaction.accountID)
+                || transaction.counterpartAccountID.map(ids.contains) == true
+            return isReferencing && seen.insert(ObjectIdentifier(transaction)).inserted
+        }
     }
 
     /// 由期初余额和流水累计影响得出余额。

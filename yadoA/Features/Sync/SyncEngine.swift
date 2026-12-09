@@ -15,8 +15,8 @@ enum SyncFailure: Error, Equatable {
 /// 同步调度器：保证同一时间只有一轮同步，按「先拉后推」执行，失败时按指数退避重试。
 ///
 /// 一轮同步：
-/// 1. 本机进度为 0（首次、收到 resetRequired、同步格式升级）时做一轮全量拉取：翻完所有页，合并后一次性替换本地；
-///    否则逐页增量拉取并应用；
+/// 1. 本机进度为 0（首次、收到 resetRequired、同步格式升级）时做一轮全量拉取：逐页写入新增和修改，
+///    翻完所有页后再应用删除、清理云端已没有的本地记录并记下进度；否则逐页增量拉取并应用；
 /// 2. 拉取完成后分批推送待上传的台账，每批 `SyncContractLimits.maxPushChanges` 条；
 ///    推送被要求先全量拉取时，做一轮全量拉取后继续推送。
 ///
@@ -107,7 +107,7 @@ final class SyncEngine {
         currentUserID: @escaping () -> String?
     ) {
         self.api = api
-        store = SyncStore(container: container)
+        store = SyncStore(container: container, defaults: defaults)
         self.defaults = defaults
         self.currentUserID = currentUserID
         lastSyncedAt = SyncState.load(from: defaults).lastSyncedAt
@@ -201,6 +201,12 @@ final class SyncEngine {
 
     /// 执行一轮同步并处理结果。
     private func runOnce() async {
+        // 上次全量拉取写到一半被中断时先补算余额和币种；不管同步是否还开着，失败时下次再试
+        do {
+            try store.repairInterruptedFullPullIfNeeded()
+        } catch {
+            SyncRecordApplier.logger.error("补算中断的全量拉取失败：\(String(describing: error), privacy: .public)")
+        }
         var state = SyncState.load(from: defaults)
         guard state.isEnabled, let boundUserID = state.boundUserID, boundUserID == currentUserID() else {
             status = .idle
@@ -257,6 +263,8 @@ final class SyncEngine {
                 try await fullPull(&state)
                 return
             }
+            // 还有下一页却没有前移进度：再请求只会拿到同一页，按契约不符停下，不无限循环
+            guard !page.hasMore || page.nextSince > state.since else { throw SyncAPIError.invalidContract }
             if !page.changes.isEmpty {
                 try store.applyIncremental(page.changes)
             }
@@ -267,21 +275,28 @@ final class SyncEngine {
         }
     }
 
-    /// 全量拉取：翻完所有页、合并整轮结果后一次性替换本地，再记下最后一页的 nextSince。
+    /// 全量拉取：逐页写入新增和修改，翻完所有页后应用删除、清理云端已没有的本地记录，再记下最后一页的 nextSince。
     ///
-    /// 单页不是完整状态，整轮完成前不应用、不推送。
+    /// 单页不是完整状态：删除和清理要等整轮结束，整轮完成前不推送、不推进进度。
+    /// 逐页写入并保存，不把整轮内容留在内存里，见 `SyncStore.applyFullPullPage(_:progress:now:)`。
+    ///
+    /// 进度只在整轮完成后才记下，不做断点续传：中途失败或 App 被杀时下次从头全量拉取，
+    /// 已写入的记录按「本机已是这个版本」跳过；若从中途的进度续拉，就不知道前面几页出现过哪些记录，
+    /// 无法判断本地哪些已同步的记录在云端已被删除。
     private func fullPull(_ state: inout SyncState) async throws {
-        var records: [SyncRemoteRecord] = []
+        var progress = SyncFullPullProgress()
         var cursor: Int64 = 0
         while true {
             let page = try await api.pull(since: cursor, deviceID: state.deviceID, epoch: state.epoch, limit: nil)
             // since = 0 时服务端不会要求重置；出现即契约不符
             guard !page.resetRequired else { throw SyncAPIError.invalidContract }
-            records.append(contentsOf: page.changes)
+            // 还有下一页却没有前移进度：再请求只会拿到同一页，按契约不符停下，不无限循环
+            guard !page.hasMore || page.nextSince > cursor else { throw SyncAPIError.invalidContract }
+            try store.applyFullPullPage(page.changes, progress: &progress)
             cursor = page.nextSince
             guard page.hasMore else { break }
         }
-        try store.replaceAll(with: records)
+        try store.finishFullPull(progress)
         state.since = cursor
         state.syncSchemaVersion = Self.currentSchemaVersion
         persistProgress(of: state)

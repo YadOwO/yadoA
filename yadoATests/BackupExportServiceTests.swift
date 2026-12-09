@@ -169,6 +169,47 @@ struct BackupExportServiceTests {
         #expect(residue.isEmpty)
     }
 
+    @Test("后台编码写盘的导出与同步导出逐字节相同，文件格式不变")
+    func responsiveExportMatchesSynchronousExport() async throws {
+        let (container, _) = try makeSeededContainer()
+        let fixedNow = Date(timeIntervalSince1970: 1_000)
+        let syncURL = try BackupExportService(
+            container: container.modelContainer,
+            exportDirectory: makeExportDirectory(),
+            now: { fixedNow }
+        ).export()
+        let responsiveURL = try await BackupExportService(
+            container: container.modelContainer,
+            exportDirectory: makeExportDirectory(),
+            now: { fixedNow }
+        ).exportResponsively()
+
+        #expect(responsiveURL.lastPathComponent == syncURL.lastPathComponent)
+        #expect(try Data(contentsOf: responsiveURL) == Data(contentsOf: syncURL))
+        // 用户导出的文件仍是缩进格式
+        #expect(String(decoding: try Data(contentsOf: responsiveURL), as: UTF8.self).contains("\n  "))
+    }
+
+    @Test("多条损坏流水时报保存时间最早的那条，和逐条按顺序校验一致")
+    func reportsEarliestCorruptRecord() throws {
+        let (container, _) = try makeSeededContainer()
+        let service = BackupExportService(container: container.modelContainer, exportDirectory: makeExportDirectory())
+
+        let context = ModelContext(container.modelContainer)
+        context.autosaveEnabled = false
+        let transactions = try context.fetch(FetchDescriptor<AccountTransaction>())
+            .sorted { $0.savedAt < $1.savedAt }
+        #expect(transactions.count == 3)
+        for transaction in transactions.dropFirst() {
+            transaction.typeRawValue = "corruptedType"
+        }
+        try context.save()
+
+        #expect(throws: BackupExportError.recordUnreadable(transactions[1].id)) {
+            try service.export()
+        }
+    }
+
     @Test("空库导出成功：空数组且偏好记为无记录")
     func emptyStoreExportsValidBackup() throws {
         let container = try AccountDataContainer.inMemory()

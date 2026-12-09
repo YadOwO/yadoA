@@ -245,6 +245,137 @@ struct HomeOverviewPresentationTests {
         #expect(presentation.presentation(for: empty).isEmpty)
     }
 
+    @Test("按月查询只读当月收支，含月初月末，不含相邻月份、余额调整和转账")
+    func monthDescriptorFetchesOnlyThatMonth() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let context = ModelContext(dataContainer.modelContainer)
+        context.autosaveEnabled = false
+        let accountID = UUID()
+        let firstDay = try dining(id: UUID(), accountID: accountID, amount: "1", transactionDay: 20261201)
+        let lastDay = try dining(id: UUID(), accountID: accountID, amount: "2", transactionDay: 20261231)
+        let income = try AccountTransaction.validatingIncome(
+            id: UUID(),
+            accountID: accountID,
+            category: .salary,
+            amount: 3,
+            currencyCode: "CNY",
+            transactionDay: 20261215
+        )
+        let rows = [
+            firstDay,
+            lastDay,
+            income,
+            try dining(id: UUID(), accountID: accountID, amount: "4", transactionDay: 20261130),
+            try dining(id: UUID(), accountID: accountID, amount: "5", transactionDay: 20270101),
+            try balanceAdjustment(accountID: accountID, transactionDay: 20261210, savedAt: .now),
+            try AccountTransaction.validatingTransfer(
+                id: UUID(),
+                fromAccountID: accountID,
+                toAccountID: UUID(),
+                amount: 6,
+                currencyCode: "CNY",
+                transactionDay: 20261220
+            )
+        ]
+        rows.forEach { context.insert($0) }
+        try context.save()
+
+        let month = try #require(HomeMonth(year: 2026, month: 12))
+        let fetched = try ModelContext(dataContainer.modelContainer).fetch(
+            HomeOverviewPresentation.descriptor(for: month)
+        )
+
+        #expect(fetched.map(\.id) == [lastDay.id, income.id, firstDay.id])
+    }
+
+    @Test("前后最近的有数据月份只读一条，跳过中间的空月和余额调整")
+    func neighborDescriptorsFindNearestMonthsWithEntries() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let context = ModelContext(dataContainer.modelContainer)
+        context.autosaveEnabled = false
+        let accountID = UUID()
+        let rows = [
+            try dining(id: UUID(), accountID: accountID, amount: "1", transactionDay: 20260315),
+            try dining(id: UUID(), accountID: accountID, amount: "2", transactionDay: 20260520),
+            try dining(id: UUID(), accountID: accountID, amount: "3", transactionDay: 20260810),
+            try dining(id: UUID(), accountID: accountID, amount: "4", transactionDay: 20261101),
+            try dining(id: UUID(), accountID: accountID, amount: "5", transactionDay: 20270105),
+            // 余额调整不算有数据的月份
+            try balanceAdjustment(accountID: accountID, transactionDay: 20260701, savedAt: .now),
+            try balanceAdjustment(accountID: accountID, transactionDay: 20260901, savedAt: .now)
+        ]
+        rows.forEach { context.insert($0) }
+        try context.save()
+        let reader = ModelContext(dataContainer.modelContainer)
+
+        let selected = try #require(HomeMonth(year: 2026, month: 8))
+        let earlierDay = try reader.fetch(HomeOverviewPresentation.earlierEntryDescriptor(before: selected)).first?.transactionDay
+        let laterDay = try reader.fetch(HomeOverviewPresentation.laterEntryDescriptor(after: selected)).first?.transactionDay
+        #expect(earlierDay == 20260520)
+        #expect(laterDay == 20261101)
+
+        let navigator = HomeOverviewPresentation.monthNavigator(
+            around: selected,
+            monthHasEntries: true,
+            earlierEntryDay: earlierDay,
+            laterEntryDay: laterDay
+        )
+        #expect(navigator.earlierMonth(from: selected) == HomeMonth(year: 2026, month: 5))
+        #expect(navigator.laterMonth(from: selected) == HomeMonth(year: 2026, month: 11))
+        #expect(!navigator.availableMonths.isEmpty)
+
+        // 最早和最晚的月份往外没有数据
+        let oldest = try #require(HomeMonth(year: 2026, month: 3))
+        #expect(try reader.fetch(HomeOverviewPresentation.earlierEntryDescriptor(before: oldest)).isEmpty)
+        let newest = try #require(HomeMonth(year: 2027, month: 1))
+        #expect(try reader.fetch(HomeOverviewPresentation.laterEntryDescriptor(after: newest)).isEmpty)
+
+        // 空月份两边都没有数据时，导航器为空，首页据此显示“账本还空着”
+        let emptyNavigator = HomeOverviewPresentation.monthNavigator(
+            around: selected,
+            monthHasEntries: false,
+            earlierEntryDay: nil,
+            laterEntryDay: nil
+        )
+        #expect(emptyNavigator.availableMonths.isEmpty)
+    }
+
+    @Test("按需读取的初始月份与按全部月份计算的结果一致")
+    func initialMonthFromContextMatchesFullRule() throws {
+        let now = try #require(date(year: 2026, month: 8, day: 20))
+        let cases: [(days: [Int], expected: HomeMonth?)] = [
+            ([20260805, 20260710], HomeMonth(year: 2026, month: 8)),
+            ([20260501, 20260731], HomeMonth(year: 2026, month: 7)),
+            ([20261102, 20260901], HomeMonth(year: 2026, month: 9)),
+            ([], HomeMonth(year: 2026, month: 8))
+        ]
+        for testCase in cases {
+            let dataContainer = try AccountDataContainer.inMemory()
+            let context = ModelContext(dataContainer.modelContainer)
+            context.autosaveEnabled = false
+            for day in testCase.days {
+                context.insert(try dining(id: UUID(), accountID: UUID(), amount: "1", transactionDay: day))
+            }
+            // 当前月只有余额调整时不算有数据
+            context.insert(try balanceAdjustment(accountID: UUID(), transactionDay: 20260815, savedAt: now))
+            try context.save()
+
+            let expected = try #require(testCase.expected)
+            let fromContext = HomeOverviewPresentation.initialMonth(
+                in: ModelContext(dataContainer.modelContainer),
+                now: now,
+                calendar: utcCalendar
+            )
+            let fromAllMonths = HomeOverviewPresentation.initialMonth(
+                now: now,
+                calendar: utcCalendar,
+                availableMonths: testCase.days.compactMap { HomeMonth(value: $0 / 100) }
+            )
+            #expect(fromContext == expected)
+            #expect(fromContext == fromAllMonths)
+        }
+    }
+
     @Test("日期、月份、分类和金额跟随注入语言环境本地化")
     func localizesMonthDayAndRows() throws {
         let transaction = try dining(

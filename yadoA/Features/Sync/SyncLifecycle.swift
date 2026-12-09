@@ -88,7 +88,7 @@ final class SyncLifecycle {
         self.api = api
         self.defaults = defaults
         self.engine = engine
-        store = SyncStore(container: container)
+        store = SyncStore(container: container, defaults: defaults)
         state = SyncState.load(from: defaults)
     }
 

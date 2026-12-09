@@ -32,7 +32,7 @@ final class DataExportFlow: ObservableObject {
     @Published private(set) var state: DataExportState = .idle
 
     /// 实际导出动作；生产环境由 `BackupExportService` 提供，测试可注入。
-    private let exportAction: () throws -> URL
+    private let exportAction: () async throws -> URL
 
     /// 分享面板关闭后的临时文件清理动作。
     private let removeExportedFile: (URL) -> Void
@@ -49,7 +49,7 @@ final class DataExportFlow: ObservableObject {
     ///
     /// - Parameter service: 当前本地财务容器对应的导出服务。
     init(service: BackupExportService) {
-        exportAction = { try service.export() }
+        exportAction = { try await service.exportResponsively() }
         removeExportedFile = service.removeExportedFile
         recordBackup = { BackupReminderStore.recordBackup(at: .now) }
         service.sweepStaleExports()
@@ -62,7 +62,7 @@ final class DataExportFlow: ObservableObject {
     ///   - removeExportedFile: 分享关闭后删除临时文件的动作。
     ///   - recordBackup: 分享真正完成后记录备份的动作；默认不记录。
     init(
-        exportAction: @escaping () throws -> URL,
+        exportAction: @escaping () async throws -> URL,
         removeExportedFile: @escaping (URL) -> Void = { _ in },
         recordBackup: @escaping () -> Void = {}
     ) {
@@ -90,26 +90,35 @@ final class DataExportFlow: ObservableObject {
 
     /// 执行一次从新鲜本地数据开始的完整导出。
     ///
-    /// 只有空闲或失败状态可以开始；分享面板仍打开时拒绝重入。
-    func startExport() {
-        guard state == .idle || failure != nil else { return }
+    /// 只有空闲或失败状态可以开始；准备中或分享面板仍打开时拒绝重入。
+    /// `.preparing` 在调用当下同步切换，入口能立刻转圈；导出本身在返回的任务里进行。
+    ///
+    /// - Returns: 执行导出的任务，测试可等待它完成；拒绝重入时为 `nil`。
+    @discardableResult
+    func startExport() -> Task<Void, Never>? {
+        guard state == .idle || failure != nil else { return nil }
 
         isShareCompletionPending = false
         state = .preparing
-        do {
-            state = .sharing(try exportAction())
-        } catch let error as BackupExportError {
-            state = .failed(error)
-        } catch {
-            // 注入动作不应绕过统一的本地化错误反馈。
-            state = .failed(.encodingFailed)
+        return Task {
+            do {
+                state = .sharing(try await exportAction())
+            } catch let error as BackupExportError {
+                state = .failed(error)
+            } catch {
+                // 注入动作不应绕过统一的本地化错误反馈。
+                state = .failed(.encodingFailed)
+            }
         }
     }
 
     /// 从失败状态重新读取并执行完整导出管线。
-    func retry() {
-        guard failure != nil else { return }
-        startExport()
+    ///
+    /// - Returns: 执行导出的任务；不在失败状态时为 `nil`。
+    @discardableResult
+    func retry() -> Task<Void, Never>? {
+        guard failure != nil else { return nil }
+        return startExport()
     }
 
     /// 系统分享面板报告「真正完成」（存好文件或发出去，不含取消）时调用。
