@@ -169,60 +169,65 @@ struct MembershipSheet: View {
         let height = Self.cardHeight - range * progress
         let fade = max(1 - progress * 1.6, 0)
         let cardInk = Color(red: 0xF1 / 255, green: 0xEF / 255, blue: 0xE8 / 255)
-        return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0x2D / 255, green: 0x2F / 255, blue: 0x33 / 255), Color(red: 0x10 / 255, green: 0x11 / 255, blue: 0x13 / 255)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
+        // 用固定高度的卡片底色做基准，标题、点数和大 A 都放 overlay，避免大 A 固定 110pt 的布局高度在收起后把内部坐标撑高、导致标题被居中裁顶
+        return RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .fill(
+                LinearGradient(
+                    colors: [Color(red: 0x2D / 255, green: 0x2F / 255, blue: 0x33 / 255), Color(red: 0x10 / 255, green: 0x11 / 255, blue: 0x13 / 255)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
-            shine
-            VStack(alignment: .leading, spacing: 3) {
-                Text(text("membership.name"))
-                    .font(.system(size: 22, weight: .bold, design: .serif))
-                    .scaleEffect(1 - progress * 4 / 22, anchor: .leading)
-                Text(verbatim: "YADO ASSET PLUS")
-                    .font(.system(size: 10.5, weight: .medium))
-                    .tracking(2.4)
-                    .foregroundStyle(cardInk.opacity(0.6))
-                    .opacity(fade)
-            }
-            .padding(.leading, 20)
-            .padding(.top, 18 + progress * 2)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: "\(store.monthlyPoints)")
-                    .font(.system(size: 36, design: .serif))
-                Text(pointsCaption(store: store))
-                    .font(.system(size: 12))
-                    .foregroundStyle(cardInk.opacity(0.72))
-            }
-            .padding(.leading, 20)
-            .padding(.bottom, 16)
-            .frame(maxHeight: .infinity, alignment: .bottomLeading)
-            .opacity(fade * (intro.showsPoints ? 1 : 0))
-            .offset(y: intro.showsPoints ? 0 : 10)
-            MembershipMark(
-                leftProgress: intro.leftStroke,
-                rightProgress: intro.rightStroke,
-                tickProgress: intro.tick,
-                ink: cardInk
             )
-            .frame(width: 92, height: 110)
-            .scaleEffect(1 - progress * 0.62, anchor: .trailing)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-            .padding(.trailing, 20 - progress * 6)
-        }
-        .foregroundStyle(cardInk)
-        .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: .black.opacity(progress >= 1 ? 0.22 : 0), radius: 10, y: 6)
-        .rotation3DEffect(.degrees(intro.isCardIn ? 0 : 18), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
-        .offset(y: intro.isCardIn ? 0 : 16)
-        .opacity(intro.isCardIn ? 1 : 0)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(text("membership.name")))
+            .frame(height: height)
+            .overlay { shine }
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(text("membership.name"))
+                        .font(.system(size: 22, weight: .bold, design: .serif))
+                        .scaleEffect(1 - progress * 4 / 22, anchor: .leading)
+                    Text(verbatim: "YADO ASSET PLUS")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .tracking(2.4)
+                        .foregroundStyle(cardInk.opacity(0.6))
+                        .opacity(fade)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 20)
+                .padding(.top, 18)
+            }
+            .overlay(alignment: .bottomLeading) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: "\(store.monthlyPoints)")
+                        .font(.system(size: 36, design: .serif))
+                    Text(pointsCaption(store: store))
+                        .font(.system(size: 12))
+                        .foregroundStyle(cardInk.opacity(0.72))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 20)
+                .padding(.bottom, 16)
+                .opacity(fade * (intro.showsPoints ? 1 : 0))
+                .offset(y: intro.showsPoints ? 0 : 10)
+            }
+            .overlay(alignment: .trailing) {
+                MembershipMark(
+                    leftProgress: intro.leftStroke,
+                    rightProgress: intro.rightStroke,
+                    tickProgress: intro.tick,
+                    ink: cardInk
+                )
+                .frame(width: 92, height: 110)
+                .scaleEffect(1 - progress * 0.62, anchor: .trailing)
+                .padding(.trailing, 20 - progress * 6)
+            }
+            .foregroundStyle(cardInk)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: .black.opacity(progress >= 1 ? 0.22 : 0), radius: 10, y: 6)
+            .rotation3DEffect(.degrees(intro.isCardIn ? 0 : 18), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
+            .offset(y: intro.isCardIn ? 0 : 16)
+            .opacity(intro.isCardIn ? 1 : 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(text("membership.name")))
     }
 
     /// 卡面扫过的一道高光。
