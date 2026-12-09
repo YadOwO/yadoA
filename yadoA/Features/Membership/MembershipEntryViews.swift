@@ -21,14 +21,15 @@ struct MembershipBadge: View {
     }
 }
 
-/// 「我的」页顶部的会员入口：一张手绘墨线框，和账户页、首页的汇总框同一支笔，不铺白底。
+/// 「我的」页顶部的会员入口，点开会员页。
 ///
-/// 左边是 A，中间是名称和说明；没开通时右边写新人首年价（像账本里右对齐的金额），开通后右边换成一个红勾。
+/// 没开通时是一张手绘墨线框，和账户页、首页的汇总框同一支笔，不铺白底：左边是 A，中间是名称和说明，右边写新人首年价（像账本里右对齐的金额）。
+/// 开通后不再是卡片，换成上下两道双线夹着的一栏（`MembershipProfileBand`），像证书和存折的页眉；页头的头像同时盖上会员印。
 struct MembershipProfileCard: View {
     @Environment(MembershipStore.self) private var store: MembershipStore?
     @Environment(\.locale) private var locale
 
-    /// 卡片高度。
+    /// 没开通时卡片的高度。
     private static let height: CGFloat = 76
 
     /// 手绘框的笔迹种子。
@@ -43,18 +44,18 @@ struct MembershipProfileCard: View {
             } label: {
                 Group {
                     if store.isMember {
-                        memberCard(store.membership)
+                        MembershipProfileBand(membership: store.membership, monthlyPoints: store.monthlyPoints)
                     } else {
                         joinCard(store: store)
+                            .frame(height: Self.height)
+                            .background {
+                                HandDrawnBox(cornerRadius: 22, seed: Self.seed)
+                                    .stroke(
+                                        Color.primary.opacity(0.85),
+                                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+                                    )
+                            }
                     }
-                }
-                .frame(height: Self.height)
-                .background {
-                    HandDrawnBox(cornerRadius: 22, seed: Self.seed)
-                        .stroke(
-                            Color.primary.opacity(0.85),
-                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
-                        )
                 }
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
@@ -109,36 +110,154 @@ struct MembershipProfileCard: View {
         .padding(.trailing, 18)
     }
 
-    /// 已开通：A、会员名称、续费或到期日，右边盖一个红勾。
-    private func memberCard(_ membership: MembershipStore.Membership?) -> some View {
-        HStack(spacing: 12) {
-            MembershipMark(ink: .primary)
-                .frame(width: 30, height: 36)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(text("membership.name"))
-                    .font(.system(size: 16, weight: .semibold, design: .serif))
-                if let expiresAt = membership?.expiresAt {
-                    let key = membership?.willAutoRenew == false ? "membership.entry.member.ends_format" : "membership.entry.member.renews_format"
-                    Text(String(format: text(key), locale: locale, MembershipSheet.dateText(expiresAt, locale: locale)))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
-            Spacer(minLength: 4)
-            HandDrawnTick()
-                .frame(width: 40, height: 24)
-                .rotationEffect(.degrees(-8))
-                .accessibilityHidden(true)
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 20)
-    }
-
     /// 按应用当前语言解析 String Catalog 文案。
     private func text(_ key: String) -> String {
         AccountLocalization.string(key, locale: locale)
+    }
+}
+
+/// 会员的「我的」页入口：上下两道手画双线夹着一栏，像证书和存折的页眉。
+///
+/// 分成几格：每月会员点数、方案（年付、月付）、下次续费日（不再续费时写到期日）；方案和日期取不到时那一格不显示。
+struct MembershipProfileBand: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+
+    /// 当前会员的信息；开发页指定成会员时可能为 nil。
+    let membership: MembershipStore.Membership?
+
+    /// 每月送的点数。
+    let monthlyPoints: Int
+
+    /// 一格的内容。
+    struct Column: Equatable {
+        /// 上面的小字标题的文案键。
+        let titleKey: String
+
+        /// 下面的数目。
+        let value: String
+
+        /// 数目后面的小字单位；没有时为 nil。
+        let unit: String?
+    }
+
+    var body: some View {
+        let columns = Self.columns(membership: membership, monthlyPoints: monthlyPoints, locale: locale, calendar: calendar)
+        HStack(spacing: 0) {
+            ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
+                if index > 0 {
+                    HandDrawnRule(seed: "profile.membership.band.divider.\(index)".handDrawnSeed, axis: .vertical)
+                        .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                        .frame(width: 3)
+                        .frame(maxHeight: .infinity)
+                        .padding(.vertical, 6)
+                }
+                columnView(column)
+            }
+        }
+        // 让竖线和最高的一格一样高
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 4)
+        .padding(.top, 13)
+        .padding(.bottom, 12)
+        .overlay(alignment: .top) {
+            doubleRule(seed: "profile.membership.band.top".handDrawnSeed, heavyFirst: true)
+                .offset(y: -2)
+        }
+        .overlay(alignment: .bottom) {
+            doubleRule(seed: "profile.membership.band.bottom".handDrawnSeed, heavyFirst: false)
+                .offset(y: 2)
+        }
+    }
+
+    /// 一格：上面小字标题，下面衬线数目，后面可带小字单位。
+    private func columnView(_ column: Column) -> some View {
+        VStack(spacing: 3) {
+            Text(AccountLocalization.string(column.titleKey, locale: locale))
+                .font(.system(size: 11.5))
+                .tracking(0.5)
+                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(column.value)
+                    .font(.system(size: 18, design: .serif).monospacedDigit())
+                    .foregroundStyle(.primary)
+                if let unit = column.unit {
+                    Text(unit)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// 一道双线：一粗一细；上边粗线在外，下边粗线也在外，细线都朝里。
+    ///
+    /// - Parameters:
+    ///   - seed: 笔迹种子。
+    ///   - heavyFirst: 粗线在上为 true。
+    private func doubleRule(seed: UInt64, heavyFirst: Bool) -> some View {
+        let heavy = HandDrawnRule(seed: seed)
+            .stroke(Color.primary.opacity(0.85), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+            .frame(height: 3)
+        let light = HandDrawnRule(seed: seed &+ 9)
+            .stroke(Color.primary.opacity(0.45), style: StrokeStyle(lineWidth: 0.7, lineCap: .round))
+            .frame(height: 3)
+        return VStack(spacing: 0.4) {
+            if heavyFirst {
+                heavy
+                light
+            } else {
+                light
+                heavy
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// 算出这一栏有哪几格。
+    ///
+    /// - Parameters:
+    ///   - membership: 当前会员的信息；nil 时只有点数一格。
+    ///   - monthlyPoints: 每月送的点数。
+    ///   - locale: 语言环境。
+    ///   - calendar: 格式化日期用的日历。
+    /// - Returns: 从左到右的几格。
+    static func columns(
+        membership: MembershipStore.Membership?,
+        monthlyPoints: Int,
+        locale: Locale,
+        calendar: Calendar
+    ) -> [Column] {
+        var columns = [
+            Column(
+                titleKey: "membership.band.points",
+                value: "\(monthlyPoints)",
+                unit: AccountLocalization.string("membership.points.unit", locale: locale)
+            )
+        ]
+        if let period = membership?.period {
+            columns.append(
+                Column(
+                    titleKey: "membership.band.plan",
+                    value: AccountLocalization.string(period == .year ? "membership.plan.year" : "membership.plan.month", locale: locale),
+                    unit: nil
+                )
+            )
+        }
+        if let expiresAt = membership?.expiresAt {
+            columns.append(
+                Column(
+                    // 取不到是否续费时按会续费显示，和会员页一致
+                    titleKey: membership?.willAutoRenew == false ? "membership.band.ends" : "membership.band.renews",
+                    value: BookkeepingDateFormatting.shortDate(expiresAt, locale: locale, calendar: calendar),
+                    unit: nil
+                )
+            )
+        }
+        return columns
     }
 }
 

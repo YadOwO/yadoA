@@ -139,7 +139,9 @@ private struct HomeQueryContent: View {
                 if usesStackedHeader {
                     // 此时汇总独立滚动，给原有月份手势列表保留空间。
                     ScrollView {
+                        // 滚动视图会裁掉超出顶边的内容，给会员印伸出汇总框顶的那一截留出位置
                         header
+                            .padding(.top, 8)
                     }
                     .readableContentWidth()
                     .frame(maxHeight: geometry.size.height * 0.5)

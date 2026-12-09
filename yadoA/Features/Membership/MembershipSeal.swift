@@ -1,0 +1,239 @@
+import SwiftUI
+
+/// 会员身份标记出现的位置；每一处在一次启动里只播一次落印动画。
+nonisolated enum MembershipMarkPlacement: String, Sendable {
+    /// 「我的」页头像左下角（连同头像外的墨圈）。
+    case profileAvatar
+
+    /// 首页汇总框右上角。
+    case homeSummary
+}
+
+/// 记下这次启动里哪些位置已经播过落印动画：同一处之后再出现（切 Tab、返回）直接是盖好的样子，不反复盖。
+enum MembershipMarkPlayback {
+    /// 这次启动里播过动画的位置。
+    private static var played: Set<MembershipMarkPlacement> = []
+
+    /// 这一处是否已经播过。
+    ///
+    /// - Parameter placement: 位置。
+    /// - Returns: 播过为 true。
+    static func hasPlayed(_ placement: MembershipMarkPlacement) -> Bool {
+        played.contains(placement)
+    }
+
+    /// 记下这一处已经播过。
+    ///
+    /// - Parameter placement: 位置。
+    static func markPlayed(_ placement: MembershipMarkPlacement) {
+        played.insert(placement)
+    }
+}
+
+/// 会员印：一枚朱红小方印，印面是 App 图标上的 A 和红勾，用纸色阴刻出来，印面上有几点没吃上印泥的斑驳。
+///
+/// 盖在会员头像的左下角和首页汇总框的右上角，只是身份记号，不响应点击。
+/// 每一处在一次启动里第一次出现时「盖」下来一次：从大一圈、多斜一点的地方落下压实；
+/// 之后再出现直接是盖好的样子。打开「减弱动态效果」时不动，直接显示。
+struct MembershipSeal: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 印的边长。
+    let size: CGFloat
+
+    /// 印面的笔迹种子：不同位置的印，边缘和斑驳各不一样。
+    let seed: UInt64
+
+    /// 盖歪的角度（度），负数往左歪。
+    let angle: Double
+
+    /// 位置，决定这次启动里还要不要播落印动画。
+    let placement: MembershipMarkPlacement
+
+    /// 出现后等多久再落下。
+    let delay: Duration
+
+    /// 是否已经落下压实。
+    @State private var isPressed: Bool
+
+    /// - Parameters:
+    ///   - size: 印的边长。
+    ///   - seed: 印面的笔迹种子。
+    ///   - angle: 盖歪的角度（度）。
+    ///   - placement: 位置。
+    ///   - delay: 出现后等多久再落下。
+    init(size: CGFloat, seed: UInt64, angle: Double, placement: MembershipMarkPlacement, delay: Duration = .milliseconds(300)) {
+        self.size = size
+        self.seed = seed
+        self.angle = angle
+        self.placement = placement
+        self.delay = delay
+        _isPressed = State(initialValue: MembershipMarkPlayback.hasPlayed(placement))
+    }
+
+    var body: some View {
+        MembershipSealFace(size: size, seed: seed)
+            .scaleEffect(isPressed ? 1 : 1.9)
+            .rotationEffect(.degrees(angle + (isPressed ? 0 : -6)))
+            .opacity(isPressed ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(AccountLocalization.string("membership.name", locale: locale)))
+            .accessibilityAddTraits(.isImage)
+            .task {
+                await press()
+            }
+    }
+
+    /// 第一次出现时等一小会儿，带一点回弹落下；播过或减弱动态效果时直接压实。
+    private func press() async {
+        guard !isPressed else { return }
+        MembershipMarkPlayback.markPlayed(placement)
+        guard !reduceMotion else {
+            isPressed = true
+            return
+        }
+        try? await Task.sleep(for: delay)
+        withAnimation(.spring(duration: 0.38, bounce: 0.35)) {
+            isPressed = true
+        }
+    }
+}
+
+/// 会员印的印面：手画的圆角方块填账本红，内侧一圈纸色细边，中间阴刻 A 和红勾，再撒几点斑驳。
+private struct MembershipSealFace: View {
+    /// 边长。
+    let size: CGFloat
+
+    /// 笔迹种子。
+    let seed: UInt64
+
+    var body: some View {
+        let paper = Color(.paperBackground)
+        let outline = HandDrawnBox(cornerRadius: size * 0.2, seed: seed)
+        ZStack {
+            outline
+                .fill(Color(.ledgerRed))
+            // 印泥边缘积得厚一点，颜色略深
+            outline
+                .stroke(Color.black.opacity(0.12), lineWidth: 0.8)
+            HandDrawnBox(cornerRadius: size * 0.14, seed: seed &+ 1)
+                .stroke(paper.opacity(0.9), lineWidth: size > 24 ? 0.9 : 0.7)
+                .padding(size * 0.087)
+            MembershipMarkSilhouette(color: paper)
+                .frame(width: size * 0.6, height: size * 0.632)
+            MembershipSealSpeckles(seed: seed &+ 7)
+                .fill(paper.opacity(0.7))
+                .mask(outline)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+/// 印面上没吃上印泥的小白点，按种子撒开，每次画成同一个样子。
+private struct MembershipSealSpeckles: Shape {
+    /// 笔迹种子。
+    let seed: UInt64
+
+    func path(in rect: CGRect) -> Path {
+        var jitter = HandDrawnJitter(seed: seed)
+        // 印越大点越多，30pt 的印十来个
+        let count = Int((rect.width / 2.6).rounded())
+        var path = Path()
+        for _ in 0..<count {
+            let x = rect.minX + (jitter.next() + 1) / 2 * rect.width
+            let y = rect.minY + (jitter.next() + 1) / 2 * rect.height
+            let radius = 0.3 + (jitter.next() + 1) / 2 * 0.55
+            path.addEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
+        }
+        return path
+    }
+}
+
+/// 会员头像：外面一笔圈出的淡墨圈，左下角盖一枚会员印；墨圈先画，快画完时印落下。
+private struct MembershipAvatarMark: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 是否显示；不是会员时为 false，头像保持原样。
+    let isShown: Bool
+
+    /// 头像直径。
+    let avatarSize: CGFloat
+
+    /// 墨圈画到哪儿了（0 没画，1 画完）；这次启动里播过时一出现就是画完的。
+    @State private var ringProgress: CGFloat = MembershipMarkPlayback.hasPlayed(.profileAvatar) ? 1 : 0
+
+    /// 墨圈离头像边缘的距离。
+    private static let ringGap: CGFloat = 10
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if isShown {
+                    HandDrawnRing(seed: "profile.avatar.ring".handDrawnSeed)
+                        .trim(from: 0, to: ringProgress)
+                        .stroke(Color.primary.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                        .frame(width: avatarSize + Self.ringGap * 2, height: avatarSize + Self.ringGap * 2)
+                        .accessibilityHidden(true)
+                        .task {
+                            await drawRing()
+                        }
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if isShown {
+                    // 和右下角的铅笔角标一样大，左右对称
+                    MembershipSeal(
+                        size: 32,
+                        seed: "profile.avatar.seal".handDrawnSeed,
+                        angle: -10,
+                        placement: .profileAvatar,
+                        delay: .milliseconds(520)
+                    )
+                    .offset(x: -12, y: 6)
+                    // 页头下面有「芽豆资产会员」一行，读屏不用再念一遍
+                    .accessibilityHidden(true)
+                }
+            }
+    }
+
+    /// 第一次出现时从起笔画到收笔；播过或减弱动态效果时直接画完。
+    private func drawRing() async {
+        guard ringProgress < 1 else { return }
+        guard !reduceMotion else {
+            ringProgress = 1
+            return
+        }
+        withAnimation(.easeOut(duration: 0.6)) {
+            ringProgress = 1
+        }
+    }
+}
+
+extension View {
+    /// 给会员的头像套上手画的墨圈、左下角盖一枚会员印。
+    ///
+    /// - Parameters:
+    ///   - isShown: 是否显示；为 false 时什么都不加。
+    ///   - avatarSize: 头像直径。
+    func membershipAvatarMark(isShown: Bool, avatarSize: CGFloat) -> some View {
+        modifier(MembershipAvatarMark(isShown: isShown, avatarSize: avatarSize))
+    }
+}
+
+#Preview {
+    VStack(spacing: 40) {
+        HStack(spacing: 24) {
+            ForEach([18, 30, 44] as [CGFloat], id: \.self) { size in
+                MembershipSeal(size: size, seed: UInt64(size), angle: -9, placement: .homeSummary)
+            }
+        }
+        Circle()
+            .fill(Color.primary)
+            .frame(width: 96, height: 96)
+            .membershipAvatarMark(isShown: true, avatarSize: 96)
+    }
+    .padding(40)
+    .paperPage()
+}

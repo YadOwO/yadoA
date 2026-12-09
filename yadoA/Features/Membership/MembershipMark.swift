@@ -2,7 +2,7 @@ import CoreHaptics
 import QuartzCore
 import SwiftUI
 
-/// App 图标上的 A，会员卡右侧的大 A 和欢迎页都用它；红勾用现成的 `HandDrawnTick`。
+/// App 图标上的 A，会员卡右侧的大 A、欢迎页和会员印（`MembershipSeal`）都用它；红勾用现成的 `HandDrawnTick`。
 ///
 /// A 的形状取自 `AppIcon.icon` 的 01-body，坐标是图标的 1024 × 1024 画布。
 /// 「写出来」的效果和样稿一致：每一笔用一条沿笔画中线的粗线做遮罩，遮罩按进度从起笔画到收笔，
@@ -123,6 +123,30 @@ struct MembershipMark: View {
                     .trim(from: 0, to: progress)
                     .stroke(style: StrokeStyle(lineWidth: MembershipMarkGeometry.bodyStrokeWidth * scale, lineCap: .round, lineJoin: .round))
             }
+    }
+}
+
+/// 整个 A 记号（两笔和红勾）用同一种颜色填满，不带书写动画；会员印上阴刻的印面用它。
+struct MembershipMarkSilhouette: View {
+    /// 填充颜色。
+    let color: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let rect = CGRect(origin: .zero, size: proxy.size)
+            let transform = MembershipMarkGeometry.transform(viewBox: MembershipMarkGeometry.markViewBox, in: rect)
+            let tickFrame = MembershipMarkGeometry.tickBounds.applying(transform)
+            ZStack(alignment: .topLeading) {
+                MarkOutlineShape(points: MembershipMarkGeometry.bodyPolyline, viewBox: MembershipMarkGeometry.markViewBox)
+                    .fill(color)
+                HandDrawnTickShape()
+                    .fill(color)
+                    .frame(width: tickFrame.width, height: tickFrame.height)
+                    .offset(x: tickFrame.minX, y: tickFrame.minY)
+            }
+        }
+        .aspectRatio(MembershipMarkGeometry.markViewBox.width / MembershipMarkGeometry.markViewBox.height, contentMode: .fit)
+        .accessibilityHidden(true)
     }
 }
 
