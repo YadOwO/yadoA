@@ -178,6 +178,8 @@ struct UserSubscriptionCalendarGridView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // 会员功能演示里“手指”点日子用的目标，和自动化标识一致
+        .featureDemoTapTarget("subscription-calendar-day-\(cell.day)")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(for: cell))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

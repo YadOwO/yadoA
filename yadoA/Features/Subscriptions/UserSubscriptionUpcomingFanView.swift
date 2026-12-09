@@ -100,6 +100,7 @@ struct UserSubscriptionUpcomingFanView: View {
                     stepButton(
                         symbol: "chevron.left",
                         labelKey: "subscription.upcoming.previous",
+                        identifier: "subscription-upcoming-previous",
                         isEnabled: index > 0
                     ) {
                         select(index - 1)
@@ -113,6 +114,7 @@ struct UserSubscriptionUpcomingFanView: View {
                     stepButton(
                         symbol: "chevron.right",
                         labelKey: "subscription.upcoming.next",
+                        identifier: "subscription-upcoming-next",
                         isEnabled: index < items.count - 1
                     ) {
                         select(index + 1)
@@ -123,9 +125,17 @@ struct UserSubscriptionUpcomingFanView: View {
     }
 
     /// 前后切换一张近期扣费卡片的小按钮，保留 44pt 触控高。
+    ///
+    /// - Parameters:
+    ///   - symbol: SF Symbol 名称。
+    ///   - labelKey: 读屏名称的本地化键。
+    ///   - identifier: 自动化标识，同时是会员功能演示里“手指”点它用的目标。
+    ///   - isEnabled: 是否还能往这个方向翻。
+    ///   - action: 点按后翻页。
     private func stepButton(
         symbol: String,
         labelKey: String,
+        identifier: String,
         isEnabled: Bool,
         action: @escaping () -> Void
     ) -> some View {
@@ -138,7 +148,9 @@ struct UserSubscriptionUpcomingFanView: View {
         .buttonStyle(.plain)
         .foregroundStyle(isEnabled ? Color.primary : Color.secondary.opacity(0.32))
         .disabled(!isEnabled)
+        .featureDemoTapTarget(identifier)
         .accessibilityLabel(AccountLocalization.string(labelKey, locale: locale))
+        .accessibilityIdentifier(identifier)
     }
 
     // MARK: - 扇形竖票舞台

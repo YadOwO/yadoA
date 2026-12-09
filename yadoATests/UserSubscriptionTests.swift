@@ -253,6 +253,13 @@ struct UserSubscriptionTests {
         #expect(ticks[4].targetItemIndex == 1)
     }
 
+    @Test("非会员看基础版列表；会员和没注入会员状态时（预览、测试）看「概览 | 日历」完整版")
+    func pageStyleFollowsMembership() {
+        #expect(UserSubscriptionPageStyle(isMember: false) == .basic)
+        #expect(UserSubscriptionPageStyle(isMember: true) == .full)
+        #expect(UserSubscriptionPageStyle(isMember: nil) == .full)
+    }
+
     @Test("订阅月历：按日聚合多笔扣费与小计，默认选中日随当月和其他月份自动切换")
     func calendarMonthPresentation() throws {
         let today = 20261204

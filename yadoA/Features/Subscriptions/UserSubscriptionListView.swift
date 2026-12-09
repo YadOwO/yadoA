@@ -1,14 +1,16 @@
 import SwiftData
 import SwiftUI
 
-/// “我的 › 订阅”：顶部切换「概览 | 日历」两种视角，概览看近期扣费扇形卡叠、本月三态汇总、全部订阅穿孔票据和常年分类构成，日历按自然月查看每日扣费排期与整月流水。
+/// “我的 › 订阅”。
+///
+/// 会员看完整版：顶部切换「概览 | 日历」两种视角，概览看近期扣费扇形卡叠、本月三态汇总、全部订阅穿孔票据和常年分类构成，日历按自然月查看每日扣费排期与整月流水。
+/// 非会员看基础版（`UserSubscriptionBasicListView`）：每月合计、分类饼图和全部订阅的列表，最多记 3 个；右上角「日历」点开先看完整版的会员功能演示。
+/// 两版共用顶栏、新增、编辑页、删除确认和免费版上限，只有列表内容不同。
 struct UserSubscriptionListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
     @Environment(\.calendar) private var calendar
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Query private var subscriptions: [UserSubscription]
     @Query private var rules: [RecurringRule]
 
@@ -30,10 +32,10 @@ struct UserSubscriptionListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: UserSubscriptionEditSeed?
 
-    /// 会员：免费版最多记 3 个订阅（已取消的不算），到上限时点「新增」先打开会员功能演示。没注入时不限。
+    /// 会员：非会员看基础版，最多记 3 个订阅（已取消的不算），到上限时点「新增」先打开会员功能演示。没注入时不限，按完整版显示。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
-    /// 是否打开订阅不限个数的会员功能演示（免费版记满后点「+」时）。
+    /// 是否打开订阅页的会员功能演示（基础版点右上角「日历」，或免费版记满后点「+」时）。
     @State private var isPresentingFeaturePreview = false
 
     /// 等待确认删除的订阅候选。
@@ -45,7 +47,7 @@ struct UserSubscriptionListView: View {
     /// 最近一次操作是否失败。
     @State private var isOperationFailed = false
 
-    /// 删除确认框所需的最小信息，概览票据与月历票据共用。
+    /// 删除确认框所需的最小信息，概览票据、月历票据与基础版列表共用。
     private struct DeletionCandidate: Equatable {
         let id: UUID
         let hasAutoBookkeeping: Bool
@@ -71,10 +73,27 @@ struct UserSubscriptionListView: View {
             locale: locale,
             calendar: calendar
         )
+        let pageStyle = UserSubscriptionPageStyle(isMember: membership?.isMember)
 
         Group {
             if rows.isEmpty {
                 emptyState
+            } else if pageStyle == .basic {
+                UserSubscriptionBasicListView(
+                    rows: rows,
+                    summary: UserSubscriptionListPresentation.summary(
+                        subscriptions: subscriptions,
+                        today: today,
+                        ledgerCurrencyCode: ledgerCurrencyCode,
+                        latestRate: latestRate,
+                        locale: locale
+                    ),
+                    isAtFreeLimit: isAtFreeLimit,
+                    onOpen: { openEditor(for: $0) },
+                    onDelete: { row in
+                        requestDelete(DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping))
+                    }
+                )
             } else {
                 switch pageMode {
                 case .overview:
@@ -95,13 +114,26 @@ struct UserSubscriptionListView: View {
                 }
             }
         }
-        .paperTopBar(isEnabled: !rows.isEmpty) {
+        .paperTopBar(isEnabled: !rows.isEmpty && pageStyle == .full) {
             modeSwitchBar
         }
         .paperPage()
         .navigationTitle(text("subscription.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if !rows.isEmpty && pageStyle == .basic {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // 概览和日历只给会员：和图表页的分类统计一样，工具栏按钮要同时给标题和图标（iPhone Duo 竖排），
+                    // 不放自定义的会员标识；点开是订阅页的会员功能演示
+                    Button {
+                        isPresentingFeaturePreview = true
+                    } label: {
+                        Label(text("subscription.mode.calendar"), systemImage: "calendar")
+                    }
+                    .accessibilityHint(text("membership.locked.hint"))
+                    .accessibilityIdentifier("subscription-member-page-entry")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     if isAtFreeLimit {
@@ -171,9 +203,11 @@ struct UserSubscriptionListView: View {
         .padding(.bottom, 4)
     }
 
-    // MARK: - 概览模式
+    // MARK: - 免费版上限
 
     /// 免费版是否已经记满：不是会员、并且算进上限的订阅已有 3 个。已有的照常显示和提醒，只是不能再新增。
+    ///
+    /// 记满时基础版列表最上面贴上限提示，点「+」先打开会员功能演示。
     private var isAtFreeLimit: Bool {
         guard let membership else { return false }
         return !MembershipLimits.canAddSubscription(
@@ -181,6 +215,8 @@ struct UserSubscriptionListView: View {
             isMember: membership.isMember
         )
     }
+
+    // MARK: - 概览模式
 
     /// 概览视图：即将扣费扇形卡叠 + 本月三态实扣卡 + 全部订阅穿孔票据 + 常年总账分类饼图。
     private func overviewList(
@@ -214,15 +250,8 @@ struct UserSubscriptionListView: View {
             locale: locale
         )
 
+        // 完整版只给会员，不会到免费版上限，上限提示只在基础版列表里
         return List {
-            if isAtFreeLimit {
-                Section {
-                    MembershipLimitCard(kind: .subscriptions)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
-                }
-            }
             if !upcoming.isEmpty {
                 Section {
                     UserSubscriptionUpcomingFanView(
@@ -278,7 +307,7 @@ struct UserSubscriptionListView: View {
 
             if let annualSummary {
                 Section {
-                    annualSummaryView(annualSummary)
+                    UserSubscriptionSummaryView(summary: annualSummary, boxesSingleCategory: true)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 10, leading: 2, bottom: 8, trailing: 2))
@@ -322,13 +351,8 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
-            deleteButton(candidate)
-                .tint(Color(.ledgerRed))
-        }
-        .contextMenu {
-            deleteButton(candidate)
+        .subscriptionDeleteActions(locale: locale) {
+            requestDelete(candidate)
         }
         .accessibilityIdentifier("subscription-row-\(row.id.uuidString)")
     }
@@ -511,78 +535,10 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            deleteButton(candidate)
-                .tint(Color(.ledgerRed))
-        }
-        .contextMenu {
-            deleteButton(candidate)
+        .subscriptionDeleteActions(locale: locale) {
+            requestDelete(candidate)
         }
         .accessibilityIdentifier("\(identifierPrefix)-\(occurrence.id)")
-    }
-
-    // MARK: - 常年总账与分类构成
-
-    /// 常年折算合计：有两个以上分类时画手账同款环形饼图，圆心写每月约；只有一类时只写每月约和每年约两列数字。
-    @ViewBuilder
-    private func annualSummaryView(_ summary: UserSubscriptionSummary) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if summary.categoryCount >= 2 {
-                ShareDonutBreakdown(
-                    breakdown: summary.breakdown,
-                    totalTitle: text("subscription.summary.monthly"),
-                    color: color(in: summary.breakdown),
-                    identifierPrefix: "subscription-breakdown"
-                )
-                Text(AccountLocalization.formatted(
-                    "subscription.summary.yearly_line",
-                    value: summary.yearlyTotal.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
-                    locale: locale
-                ))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .accessibilityIdentifier("subscription-summary-yearly")
-            } else {
-                HStack(alignment: .firstTextBaseline) {
-                    totalColumn(titleKey: "subscription.summary.monthly", amount: summary.monthlyTotal)
-                        .accessibilityIdentifier("subscription-summary-monthly")
-                    Spacer(minLength: 16)
-                    totalColumn(titleKey: "subscription.summary.yearly", amount: summary.yearlyTotal)
-                        .accessibilityIdentifier("subscription-summary-yearly")
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
-                .ledgerFormBorder(seed: 623)
-            }
-        }
-    }
-
-    /// 一列合计：上面小标题，下面金额。
-    private func totalColumn(titleKey: String, amount: Decimal) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(text(titleKey))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(amount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode))
-                .font(.system(.title2, design: .serif).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// 饼图配色：按从大到小的位置取前三位分类色，合并项和「区分时不仅仅依赖颜色」时用灰色，与资产构成一致。
-    private func color(in breakdown: CategoryBreakdownPresentation) -> @MainActor (CategoryRankingItem) -> Color {
-        let colorScheme = colorScheme
-        let differentiateWithoutColor = differentiateWithoutColor
-        return { segment in
-            guard !differentiateWithoutColor,
-                  segment.id != CategoryBreakdownPresentation.remainingID,
-                  let index = breakdown.segments.firstIndex(where: { $0.id == segment.id })
-            else { return ChartPalette.neutral }
-            return ChartPalette.color(slot: index, colorScheme: colorScheme)
-        }
     }
 
     // MARK: - 通用分节标题与状态转换
@@ -651,14 +607,10 @@ struct UserSubscriptionListView: View {
         }
     }
 
-    /// 删除按钮，确认由页面负责。
-    private func deleteButton(_ candidate: DeletionCandidate) -> some View {
-        Button {
-            deletionCandidate = candidate
-            isDeleteConfirmationPresented = true
-        } label: {
-            Label(text("subscription.action.delete"), systemImage: "trash")
-        }
+    /// 左滑或长按点了删除：记下候选并弹出确认。
+    private func requestDelete(_ candidate: DeletionCandidate) {
+        deletionCandidate = candidate
+        isDeleteConfirmationPresented = true
     }
 
     /// 还没有订阅时的说明和入口。
@@ -734,5 +686,123 @@ enum UserSubscriptionDeleteDialog {
             .accessibilityIdentifier("subscription-delete-confirm")
         }
         Button(AccountLocalization.string("common.cancel", locale: locale), role: .cancel) {}
+    }
+
+    /// 行上的「删除」按钮，左滑和长按菜单里是同一个；点了只弹确认，不直接删。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案使用的语言环境。
+    ///   - action: 点了「删除」。
+    static func deleteButton(locale: Locale, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(AccountLocalization.string("subscription.action.delete", locale: locale), systemImage: "trash")
+        }
+    }
+}
+
+extension View {
+    /// 订阅行的删除入口：左滑或长按出现「删除」，确认框由页面负责。完整版的概览、月历票据和基础版列表共用。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案使用的语言环境。
+    ///   - onDelete: 点了「删除」，由页面弹出确认。
+    func subscriptionDeleteActions(locale: Locale, onDelete: @escaping () -> Void) -> some View {
+        swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
+            UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
+                .tint(Color(.ledgerRed))
+        }
+        .contextMenu {
+            UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
+        }
+    }
+}
+
+/// 订阅的常年折算合计：两个以上分类有花费时画环形饼图（与图表页、资产分析共用 `ShareDonutBreakdown`），
+/// 圆心写每月约、下面一行每年约；只有一类时并排写每月约和每年约两列数字。
+///
+/// 完整版放在概览底部，基础版放在列表顶部。
+struct UserSubscriptionSummaryView: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+
+    /// 合计和饼图数据。
+    let summary: UserSubscriptionSummary
+
+    /// 只有一类时两列数字外面是否套手绘框：完整版套框，和上面的票据、汇总框一致；基础版直接写在纸上。
+    var boxesSingleCategory = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if summary.categoryCount >= 2 {
+                ShareDonutBreakdown(
+                    breakdown: summary.breakdown,
+                    totalTitle: text("subscription.summary.monthly"),
+                    color: color(in: summary.breakdown),
+                    identifierPrefix: "subscription-breakdown"
+                )
+                Text(AccountLocalization.formatted(
+                    "subscription.summary.yearly_line",
+                    value: summary.yearlyTotal.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
+                    locale: locale
+                ))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .accessibilityIdentifier("subscription-summary-yearly")
+            } else if boxesSingleCategory {
+                totals
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+                    .ledgerFormBorder(seed: 623)
+            } else {
+                totals
+            }
+        }
+    }
+
+    /// 每月约、每年约两列数字。
+    private var totals: some View {
+        HStack(alignment: .firstTextBaseline) {
+            totalColumn(titleKey: "subscription.summary.monthly", amount: summary.monthlyTotal)
+                .accessibilityIdentifier("subscription-summary-monthly")
+            Spacer(minLength: 16)
+            totalColumn(titleKey: "subscription.summary.yearly", amount: summary.yearlyTotal)
+                .accessibilityIdentifier("subscription-summary-yearly")
+        }
+    }
+
+    /// 一列合计：上面小标题，下面金额。
+    private func totalColumn(titleKey: String, amount: Decimal) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text(titleKey))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(amount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode))
+                .font(.system(.title2, design: .serif).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 饼图配色：按从大到小的位置取前三位分类色，合并项和「区分时不仅仅依赖颜色」时用灰色，与资产构成一致。
+    private func color(in breakdown: CategoryBreakdownPresentation) -> @MainActor (CategoryRankingItem) -> Color {
+        let colorScheme = colorScheme
+        let differentiateWithoutColor = differentiateWithoutColor
+        return { segment in
+            guard !differentiateWithoutColor,
+                  segment.id != CategoryBreakdownPresentation.remainingID,
+                  let index = breakdown.segments.firstIndex(where: { $0.id == segment.id })
+            else { return ChartPalette.neutral }
+            return ChartPalette.color(slot: index, colorScheme: colorScheme)
+        }
+    }
+
+    /// 按当前语言解析 String Catalog 文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
     }
 }

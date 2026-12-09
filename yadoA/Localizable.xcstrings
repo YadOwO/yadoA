@@ -41043,54 +41043,102 @@
       }
     },
     "membership.preview.subscriptions.title" : {
-      "comment" : "会员功能演示：订阅不限个数的标题。",
+      "comment" : "会员功能演示：订阅页完整版（概览与日历）的标题。",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlimited subscriptions"
+            "value" : "Subscription overview and calendar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订阅不限个数"
+            "value" : "订阅概览与日历"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "訂閱不限個數"
+            "value" : "訂閱總覽與月曆"
           }
         }
       }
     },
     "membership.preview.subscriptions.detail" : {
-      "comment" : "会员功能演示：订阅不限个数的一句话说明；%@ 是免费版上限。",
+      "comment" : "会员功能演示：订阅页完整版的一句话说明。",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The free version tracks up to %@ subscriptions. Members can track as many as they like."
+            "value" : "Upcoming charges lined up card by card, a calendar to see each day, and as many subscriptions as you like."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免费版可以记 %@ 个订阅，会员想记多少记多少。"
+            "value" : "近期扣费一张张排好，月历上按天看；订阅想记多少记多少。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免費版可以記 %@ 個訂閱，會員想記多少記多少。"
+            "value" : "近期扣款一張張排好，月曆上按天看；訂閱想記多少記多少。"
           }
         }
       }
     },
     "membership.preview.subscriptions.point1" : {
+      "comment" : "会员功能演示：订阅页完整版的要点（近期扣费卡叠）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See when the next charge comes and how much"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一笔哪天扣、扣多少，一眼看到"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一筆哪天扣、扣多少，一眼看到"
+          }
+        }
+      }
+    },
+    "membership.preview.subscriptions.point2" : {
+      "comment" : "会员功能演示：订阅页完整版的要点（月历）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A calendar of charges by day, with this month's total"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月历按天看扣费，这个月扣了多少一清二楚"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月曆按天看扣款，這個月扣了多少一清二楚"
+          }
+        }
+      }
+    },
+    "membership.preview.subscriptions.point3" : {
       "comment" : "会员功能演示：订阅的要点；%@ 是免费版上限。",
       "extractionState" : "manual",
       "localizations" : {
@@ -41110,30 +41158,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "免費版最多 %@ 個，會員不限個數"
-          }
-        }
-      }
-    },
-    "membership.preview.subscriptions.point2" : {
-      "comment" : "会员功能演示：订阅的要点。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The ones you have keep reminding and recording as usual"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已经记的照常提醒、自动记账"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已經記的照常提醒、自動記帳"
           }
         }
       }
