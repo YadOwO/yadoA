@@ -21,8 +21,8 @@ langs=("$@")
 (( ${#langs} )) || langs=(zh en)
 
 # 场景:等待秒数:外观
-# points 是 AI 点数页，只给 App Store Connect 的内购审核截图用，不进宣传图
-scenes=(voice:9:light home:6:light charts:6:light accounts:7:light chat:10:light home:6:dark points:6:light)
+# points 是 AI 点数页、membership 是会员页，只给 App Store Connect 的内购和订阅审核截图用，不进宣传图
+scenes=(voice:9:light home:6:light charts:6:light accounts:7:light chat:10:light home:6:dark points:6:light membership:9:light)
 # 只重截其中几个场景时用环境变量 SCENES，例如 SCENES="voice:12:light chat:14:light"
 [[ -n "${SCENES:-}" ]] && scenes=(${=SCENES})
 
@@ -60,7 +60,7 @@ for lang in "${langs[@]}"; do
   for item in "${scenes[@]}"; do
     scene=${item%%:*}; rest=${item#*:}; wait=${rest%%:*}; look=${rest#*:}
     # 内购审核图只要简体中文和美式英文各一张
-    [[ $scene == points && $lang != zh && $lang != en ]] && continue
+    [[ ( $scene == points || $scene == membership ) && $lang != zh && $lang != en ]] && continue
     name=$scene; [[ $look == dark ]] && name="$scene-dark"
     xcrun simctl ui "$udid" appearance "$look"
     xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true

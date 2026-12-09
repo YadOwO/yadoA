@@ -395,15 +395,21 @@ struct MembershipSheet: View {
                 HStack(spacing: 6) {
                     Text(text(isYearly ? "membership.plan.year" : "membership.plan.month"))
                         .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                        .layoutPriority(1)
                     if let tagKey = tagKey(offer) {
                         Text(text(tagKey))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.08)))
                     }
                 }
+                // 右上角留给选中时写出的红勾，标签不压到勾上；窄屏放不下时标签缩小，不换行
+                .padding(.trailing, 24)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(intro?.displayPrice ?? offer.product.displayPrice)
                         .font(.system(size: 24, design: .serif))

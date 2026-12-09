@@ -32,6 +32,8 @@ enum AppStoreScreenshotFixture {
         case points
         /// 「我的」页：已登录、今天还没签到，点签到气泡会抽到一次高档点数。只给宣传视频用。
         case checkin
+        /// 会员页：已登录、还不是会员，列出年付、月付两档和新人首期价。给 App Store Connect 的订阅审核截图用，不进宣传图。
+        case membership
     }
 
     /// 当前启动参数指定的场景；没有指定或不是隔离内存启动时为 nil。
@@ -58,10 +60,13 @@ enum AppStoreScreenshotFixture {
         case .home, .voice, .chat: .home
         case .charts: .charts
         case .accounts: .accounts
-        case .points, .checkin: .profile
+        case .points, .checkin, .membership: .profile
         case nil: nil
         }
     }
+
+    /// 启动时是否直接打开会员页；只有会员场景打开。
+    static var opensMembershipSheet: Bool { scene == .membership }
 
     /// 启动时「我的」Tab 已经打开的页面；只有点数场景直接停在 AI 点数页。
     static var initialProfilePath: [ProfileRoute] {
@@ -73,7 +78,7 @@ enum AppStoreScreenshotFixture {
     /// 签到要登录；录宣传视频时按住说话也要登录，语音场景同样假装登录。
     static var signsInDemoAccount: Bool {
         switch scene {
-        case .points, .checkin: true
+        case .points, .checkin, .membership: true
         case .voice: PromoRecording.isEnabled
         case .home, .charts, .accounts, .chat, nil: false
         }
@@ -580,7 +585,7 @@ enum AppStoreScreenshotFixture {
                 ))], canFinishLocally: false),
                 .reply(text: diningReply)
             ]
-        case .home, .charts, .accounts, .points, .checkin, nil:
+        case .home, .charts, .accounts, .points, .checkin, .membership, nil:
             break
         }
         return ScriptedVoiceAPI(responses: responses)
@@ -632,7 +637,7 @@ enum AppStoreScreenshotFixture {
                 text("这个月吃饭花了多少", "How much did I spend on food this month?"),
                 scope: .chat
             )
-        case .home, .charts, .accounts, .points, .checkin:
+        case .home, .charts, .accounts, .points, .checkin, .membership:
             break
         }
     }
@@ -918,5 +923,96 @@ private final class DemoStoreKit: AIStoreKitProviding {
     }
 
     func storefrontCountryCode() async -> String? { isChinese ? "CHN" : "USA" }
+}
+
+// MARK: - 会员页
+
+extension AppStoreScreenshotFixture {
+    /// 会员场景用的会员状态：会员页和 StoreKit 都是本地假数据，还不是会员、有新人首期优惠资格，点了开通也不会真的付款。
+    ///
+    /// 缓存和开发页的会员开关存在单独的存储里，每次启动清空，不受这台模拟器上次调试留下的状态影响。
+    ///
+    /// - Returns: 认为演示账号已登录、还不是会员的会员状态。
+    static func makeMembershipStore() -> MembershipStore {
+        let suiteName = "yadoA.appstore-screenshot.membership"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        defaults.removePersistentDomain(forName: suiteName)
+        return MembershipStore(
+            api: DemoMembershipAPI(),
+            storeKit: DemoMembershipStoreKit(isChinese: isChinese),
+            deliver: { _ in .deferred(nil) },
+            currentUserID: { demoUserID },
+            defaults: defaults
+        )
+    }
+
+    /// 会员的两档，顺序和 yado_ai `STORE_MEMBERSHIPS` 一致：年付在前。
+    fileprivate static let demoMembershipPlans: [(sku: String, period: AIMembershipPeriod)] = [
+        ("member_yearly", .year), ("member_monthly", .month)
+    ]
+}
+
+/// 会员场景的会员接口：开放会员、还不是会员，每月送 300 点。
+private final class DemoMembershipAPI: AIMembershipFetching {
+    func fetchMembershipPage() async throws -> AIMembershipPage {
+        AIMembershipPage(
+            isEnabled: true,
+            appAccountToken: UUID(uuidString: "A55E7000-0000-4000-8000-0000000000AA"),
+            plans: AppStoreScreenshotFixture.demoMembershipPlans.map {
+                AIMembershipPlan(productID: AppStoreScreenshotFixture.productID($0.sku), period: $0.period)
+            },
+            monthlyPoints: MembershipStore.defaultMonthlyPoints,
+            membership: nil
+        )
+    }
+}
+
+/// 会员场景的 StoreKit：按语言给出 App Store Connect 里定的价格和新人首期价（中国大陆月付 ¥18、首月 ¥6，年付 ¥128、首年 ¥88；
+/// 美国 $4.99、首月 $1.99，$34.99、首年 $24.99），都有首期优惠资格，没有有效订阅，购买一律当作取消。
+private final class DemoMembershipStoreKit: AIStoreKitProviding {
+    private let isChinese: Bool
+
+    init(isChinese: Bool) {
+        self.isChinese = isChinese
+    }
+
+    func products(for ids: [String]) async throws -> [AIStoreProduct] {
+        let prices: [String: (cny: (Decimal, Decimal), usd: (Decimal, Decimal))] = [
+            "member_monthly": ((18, 6), (Decimal(string: "4.99")!, Decimal(string: "1.99")!)),
+            "member_yearly": ((128, 88), (Decimal(string: "34.99")!, Decimal(string: "24.99")!))
+        ]
+        let currency = isChinese ? "CNY" : "USD"
+        let locale = Locale(identifier: isChinese ? "zh_CN" : "en_US")
+        let format = { (amount: Decimal) in amount.formatted(.currency(code: currency).locale(locale)) }
+        return AppStoreScreenshotFixture.demoMembershipPlans.compactMap { plan in
+            guard let price = prices[plan.sku] else { return nil }
+            let (regular, intro) = isChinese ? price.cny : price.usd
+            let unit: AIStoreProduct.PeriodUnit = plan.period == .year ? .year : .month
+            return AIStoreProduct(
+                id: AppStoreScreenshotFixture.productID(plan.sku),
+                displayName: plan.period == .year ? text("会员·年付", "Plus Yearly") : text("会员·月付", "Plus Monthly"),
+                displayPrice: format(regular),
+                price: regular,
+                currencyCode: currency,
+                priceLocale: locale,
+                subscriptionPeriod: (unit: unit, value: 1),
+                introOffer: AIStoreIntroOffer(displayPrice: format(intro), unit: unit, value: 1, periodCount: 1, paymentMode: .payUpFront)
+            )
+        }
+        .filter { ids.contains($0.id) }
+    }
+
+    /// 和 `AppStoreScreenshotFixture.text(_:_:)` 一样按演示语言取文案。
+    private func text(_ zh: String, _ en: String) -> String { isChinese ? zh : en }
+
+    func purchase(productID: String, appAccountToken: UUID) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
+    func unfinishedTransactions() async -> [AIStoreTransaction] { [] }
+
+    func observeTransactionUpdates(_ handler: @escaping @MainActor (AIStoreTransaction) async -> Void) -> Task<Void, Never> {
+        Task {}
+    }
+
+    func storefrontCountryCode() async -> String? { isChinese ? "CHN" : "USA" }
+    func isEligibleForIntroOffer(productID: String) async -> Bool { true }
 }
 #endif
