@@ -6850,6 +6850,29 @@
         }
       }
     },
+    "account.management.import.error.too_large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is too large to be a Yado Asset backup. Please choose the backup file you exported."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件太大，不像是芽豆资产的备份。请选择你导出的备份文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案太大，不像是芽豆資產的備份。請選擇你匯出的備份檔案。"
+          }
+        }
+      }
+    },
     "account.management.import.error.invalid" : {
       "extractionState" : "manual",
       "localizations" : {

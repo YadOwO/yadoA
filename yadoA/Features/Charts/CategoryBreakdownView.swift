@@ -7,7 +7,6 @@ struct CategoryBreakdownView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
-    @Query private var transactions: [AccountTransaction]
     @Query private var categories: [BookkeepingCategory]
 
     /// 当前收支类型、周期与业务日锚点。
@@ -22,22 +21,29 @@ struct CategoryBreakdownView: View {
         _entryType = State(initialValue: entryType)
         _period = State(initialValue: period)
         _anchorDay = State(initialValue: anchorDay)
-        _transactions = Query(ChartOverviewPresentation.descriptor())
         _categories = Query()
     }
 
     var body: some View {
-        let chart = ChartOverviewPresentation(
+        // 只读取当前周期内所选类型的流水
+        ChartPeriodQuery(
             period: period,
             entryType: entryType,
             anchorDate: TransactionDay.date(from: anchorDay, calendar: calendar, locale: locale),
-            transactions: transactions,
             calendar: calendar,
             locale: locale,
             currencyCode: currencyCode,
             catalog: BookkeepingCategoryCatalog(categories: categories)
-        )
+        ) { chart, _ in
+            content(chart)
+        }
+    }
 
+    /// 当前周期的分类统计内容，连同月份选择器。
+    ///
+    /// - Parameter chart: 当前周期的图表投影。
+    @ViewBuilder
+    private func content(_ chart: ChartOverviewPresentation) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ChartFilterSwitches(entryType: $entryType, period: $period)

@@ -4,6 +4,7 @@ import SwiftUI
 /// “撤销上次恢复 / 清除”入口及其确认、失败和完成反馈。
 ///
 /// 只有存在保留期内的快照时才显示；没有可撤销内容时整行（含分隔线）不占位。
+/// 显隐和提示只读快照的摘要小文件，真正撤销时才读完整快照。
 struct DataUndoEntryView<Divider: View>: View {
     @Environment(\.locale) private var locale
 
@@ -13,10 +14,12 @@ struct DataUndoEntryView<Divider: View>: View {
     /// 显示在本行上方的分隔线，随本行一起显隐。
     private let divider: Divider
 
-    /// 当前可撤销的快照；为 `nil` 时入口隐藏。
-    @State private var snapshot: DataUndoSnapshot?
-    /// 等待用户确认的快照。
-    @State private var pendingSnapshot: DataUndoSnapshot?
+    /// 当前可撤销的快照摘要；为 `nil` 时入口隐藏。
+    @State private var snapshot: DataUndoSnapshotInfo?
+    /// 等待用户确认的快照摘要。
+    @State private var pendingSnapshot: DataUndoSnapshotInfo?
+    /// 正在撤销，期间在图标位置转圈。
+    @State private var isUndoing = false
     /// 刚完成撤销的操作类型，用于完成提示。
     @State private var completedOperation: DataUndoOperation?
     /// 撤销失败的原因，用于失败提示。
@@ -50,23 +53,31 @@ struct DataUndoEntryView<Divider: View>: View {
                                 .foregroundStyle(.secondary)
                         }
                     } icon: {
-                        Image(systemName: "arrow.uturn.backward")
+                        if isUndoing {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.uturn.backward")
+                        }
                     }
                 }
+                .disabled(isUndoing || DataOperationActivity.shared.isRunning)
                 .accessibilityIdentifier("profile-undo-data")
             }
         }
-        .onAppear(perform: reload)
+        // 和 onAppear 一样在容器出现时触发；读摘要很快，旧快照补写摘要放在后台
+        .task { await reload() }
         .onReceive(NotificationCenter.default.publisher(for: .dataUndoSnapshotDidChange)) { _ in
-            reload()
+            Task { await reload() }
         }
         .alert(
             text(Self.confirmTitleKey(for: pendingSnapshot?.operation ?? .restore)),
             isPresented: isPresented($pendingSnapshot),
             presenting: pendingSnapshot
-        ) { _ in
+        ) { snapshot in
             Button(text("profile.undo.confirm.action"), role: .destructive) {
-                undo()
+                // 操作类型在这里取下：提示关闭会先清空 pendingSnapshot，任务开始时已经读不到
+                let operation = snapshot.operation
+                Task { await undo(operation) }
             }
             .accessibilityIdentifier("profile-undo-confirm")
 
@@ -96,23 +107,30 @@ struct DataUndoEntryView<Divider: View>: View {
         }
     }
 
-    /// 重新读取可用快照；过期快照在读取时被清理，入口随之隐藏。
-    private func reload() {
-        snapshot = service.availableSnapshot()
+    /// 重新读取可用快照的摘要；过期快照在读取时被清理，入口随之隐藏。
+    private func reload() async {
+        snapshot = await service.loadSnapshotInfo()
     }
 
     /// 用户确认后执行撤销，并按结果展示完成或失败提示。
-    private func undo() {
-        guard let operation = pendingSnapshot?.operation else { return }
+    ///
+    /// - Parameter operation: 被撤销的操作类型，用于完成提示。
+    private func undo(_ operation: DataUndoOperation) async {
+        isUndoing = true
+        defer { isUndoing = false }
         do {
-            try service.undo()
+            let didRun = try await DataOperationActivity.shared.run {
+                try await service.undoResponsively()
+            }
+            // 恢复或清除正在进行（入口已禁用，正常走不到）：什么都不做
+            guard didRun else { return }
             AppHaptics.play(.restore)
             completedOperation = operation
         } catch {
             AppHaptics.play(.error)
             failure = error as? DataUndoError ?? .undoFailed
         }
-        reload()
+        await reload()
     }
 
     /// 把可选状态转换为系统 Alert 的布尔绑定；关闭提示即清空该状态。
@@ -124,7 +142,7 @@ struct DataUndoEntryView<Divider: View>: View {
     }
 
     /// 入口副标题：最晚可以撤销到哪一天。
-    private func deadline(for snapshot: DataUndoSnapshot) -> String {
+    private func deadline(for snapshot: DataUndoSnapshotInfo) -> String {
         String(
             format: text("profile.undo.deadline"),
             locale: locale,
@@ -135,7 +153,7 @@ struct DataUndoEntryView<Divider: View>: View {
     }
 
     /// 确认提示正文：撤销后会回来多少数据，以及之后的改动会丢失。
-    private func confirmationMessage(for snapshot: DataUndoSnapshot) -> String {
+    private func confirmationMessage(for snapshot: DataUndoSnapshotInfo) -> String {
         let key = switch snapshot.operation {
         case .restore: "profile.undo.confirm.message.restore"
         case .reset: "profile.undo.confirm.message.reset"

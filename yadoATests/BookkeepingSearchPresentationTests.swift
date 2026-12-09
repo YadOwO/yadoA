@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import yadoA
 
@@ -559,6 +560,236 @@ struct BookkeepingSearchPresentationTests {
         #expect(note[range] == "火锅")
         #expect(BookkeepingSearchPresentation.matchRange(of: "  ", in: note, locale: chineseLocale) == nil)
         #expect(BookkeepingSearchPresentation.matchRange(of: "烧烤", in: note, locale: chineseLocale) == nil)
+    }
+
+    @Test("搜索页走的索引路径与一次性投影结果完全一致，含时间、收支方向和关键词的各种组合")
+    func indexedSearchMatchesOneShotProjection() throws {
+        let cashID = UUID()
+        let cardID = UUID()
+        let goneID = UUID()
+        let accounts = [account(id: cashID, name: "Cash"), account(id: cardID, name: "Card", deactivatedAt: Date(timeIntervalSince1970: 2))]
+        let transactions = [
+            try dining(id: UUID(), accountID: cashID, amount: "30", transactionDay: 20260731, note: "火锅"),
+            try dining(id: UUID(), accountID: cashID, amount: "12.5", transactionDay: 20260801, note: "Café latte"),
+            try dining(id: UUID(), accountID: cardID, amount: "30", transactionDay: 20260815, note: "  "),
+            try dining(id: UUID(), accountID: goneID, amount: "8", transactionDay: 20260831, note: "ＡＢ便利店"),
+            try AccountTransaction.validatingIncome(
+                id: UUID(), accountID: cashID, category: .salary,
+                amount: 500, currencyCode: "CNY", transactionDay: 20260815
+            ),
+            try AccountTransaction.validatingBalanceAdjustment(
+                id: UUID(), accountID: cashID, balanceBefore: 100,
+                balanceAfter: 200, currencyCode: "CNY", transactionDay: 20260810
+            ),
+            try dining(id: UUID(), accountID: cashID, amount: "30", transactionDay: 20260901, note: "火锅")
+        ]
+        let august = try #require(BookkeepingSearchDateRange(startDay: 20260801, endDay: 20260831))
+        let cases: [(String, BookkeepingSearchTimeFilter, BookkeepingSearchEntryFilter)] = [
+            ("火锅", .all, .all),
+            ("30", .all, .all),
+            ("30", .custom(august), .all),
+            ("cafe", .all, .all),
+            ("ab", .all, .expense),
+            ("", .custom(august), .all),
+            ("", .all, .income),
+            ("餐", .custom(august), .expense),
+            ("没有这个", .all, .all)
+        ]
+        for locale in [chineseLocale, englishLocale] {
+            // 搜索页的索引按最宽的范围建一次，再在索引上筛选
+            let index = BookkeepingSearchIndex(transactions: transactions, accounts: accounts, locale: locale)
+            for (query, timeFilter, entryFilter) in cases {
+                let oneShot = BookkeepingSearchPresentation(
+                    transactions: transactions, accounts: accounts, query: query,
+                    timeFilter: timeFilter, entryFilter: entryFilter, locale: locale
+                )
+                let indexed = indexedPresentation(
+                    index: index, query: query, timeFilter: timeFilter, entryFilter: entryFilter, locale: locale
+                )
+                #expect(indexed.state == oneShot.state)
+                #expect(indexed.dayGroups == oneShot.dayGroups)
+                #expect(indexed.summary == oneShot.summary)
+                #expect(indexed.normalizedQuery == oneShot.normalizedQuery)
+            }
+        }
+
+        let hotpot = indexedPresentation(
+            index: BookkeepingSearchIndex(transactions: transactions, accounts: accounts, locale: chineseLocale),
+            query: "火锅", timeFilter: .all, entryFilter: .all, locale: chineseLocale
+        )
+        #expect(hotpot.dayGroups.map(\.transactionDay) == [20260901, 20260731])
+        let byAmount = indexedPresentation(
+            index: BookkeepingSearchIndex(transactions: transactions, accounts: accounts, locale: chineseLocale),
+            query: "30", timeFilter: .custom(august), entryFilter: .all, locale: chineseLocale
+        )
+        let row = try #require(byAmount.dayGroups.first?.rows.first)
+        #expect(byAmount.dayGroups.flatMap(\.rows).count == 1)
+        #expect(row.matchesAmount)
+        #expect(row.accountName == "Card")
+        #expect(row.accountState == .deactivated)
+        #expect(row.note == nil)
+    }
+
+    @Test("结果项读 row 时才格式化，格式化结果与分组里的 rows 相同")
+    func resultItemsFormatOnDemand() throws {
+        let accountID = UUID()
+        let transaction = try dining(id: UUID(), accountID: accountID, amount: "30", transactionDay: 20260815, note: "午餐")
+        let presentation = BookkeepingSearchPresentation(
+            transactions: [transaction], accounts: [account(id: accountID, name: "Cash")],
+            query: "午餐", locale: chineseLocale
+        )
+        let day = try #require(presentation.dayGroups.first)
+        #expect(day.items.map(\.id) == [transaction.id])
+        #expect(day.items.map(\.row) == day.rows)
+        #expect(day.rows.first?.formattedDate == day.formattedDate)
+        #expect(day.rows.first?.lines.title == "午餐")
+    }
+
+    @Test("后台比对与主线程比对结果相同")
+    func backgroundMatchingEqualsSynchronous() async throws {
+        let accountID = UUID()
+        let transactions = try (0..<3_000).map { index in
+            try dining(
+                id: UUID(), accountID: accountID, amount: index.isMultiple(of: 7) ? "30" : "10",
+                transactionDay: 20260101 + index % 28, note: index.isMultiple(of: 5) ? "火锅 \(index)" : "普通餐"
+            )
+        }
+        let index = BookkeepingSearchIndex(transactions: transactions, accounts: [], locale: chineseLocale)
+        let candidates = BookkeepingSearchPresentation.candidateOffsets(in: index, timeFilter: .all, entryFilter: .all)
+        for query in ["火锅", "30", "餐", "x"] {
+            let parsedAmount = BookkeepingSearchPresentation.parsedAmount(from: query, locale: chineseLocale)
+            let synchronous = BookkeepingSearchMatcher.matchingOffsets(
+                keys: index.matchKeys, among: candidates, normalizedQuery: query,
+                parsedAmount: parsedAmount, locale: chineseLocale
+            )
+            let background = await BookkeepingSearchMatcher.matchingOffsetsInBackground(
+                keys: index.matchKeys, among: candidates, normalizedQuery: query,
+                parsedAmount: parsedAmount, locale: chineseLocale
+            )
+            #expect(synchronous == background)
+        }
+    }
+
+    @Test("关键词匹配忽略大小写、变音符和全半角，搜索结果与标出命中位置的判断始终一致")
+    func matchingHandlesFoldingEdgeCases() throws {
+        let accountID = UUID()
+        let notes = ["Café latte", "ＡＢ便利店", "Straße", "İstanbul", "ﬁsh"]
+        let transactions = try notes.enumerated().map { offset, note in
+            try dining(id: UUID(), accountID: accountID, amount: "10", transactionDay: 20260801 + offset, note: note)
+        }
+        let account = account(id: accountID, name: "Cash")
+        for query in ["cafe", "CAFÉ", "ab", "ａｂ", "ss", "STRASSE", "straße", "istanbul", "fish", "fi"] {
+            for locale in [englishLocale, chineseLocale, Locale(identifier: "de_DE"), Locale(identifier: "tr_TR")] {
+                let presentation = BookkeepingSearchPresentation(
+                    transactions: transactions, accounts: [account], query: query, locale: locale
+                )
+                let matchedNotes = Set(presentation.dayGroups.flatMap(\.rows).compactMap(\.note))
+                // 搜索判断命中与结果行标红用的是同一个规则，不会出现搜到了却标不出、或标出了却没搜到
+                let expected = Set(notes.filter {
+                    BookkeepingSearchPresentation.matchRange(of: query, in: $0, locale: locale) != nil
+                })
+                #expect(matchedNotes == expected, "query \(query) locale \(locale.identifier)")
+            }
+        }
+        let cafe = BookkeepingSearchPresentation(
+            transactions: transactions, accounts: [account], query: "CAFE", locale: englishLocale
+        )
+        let wide = BookkeepingSearchPresentation(
+            transactions: transactions, accounts: [account], query: "ab", locale: englishLocale
+        )
+        #expect(cafe.dayGroups.flatMap(\.rows).compactMap(\.note) == ["Café latte"])
+        #expect(wide.dayGroups.flatMap(\.rows).compactMap(\.note) == ["ＡＢ便利店"])
+    }
+
+    @Test("搜索页只读收支，并按时间范围（含首尾两天）和收支方向缩小读取")
+    func searchDescriptorNarrowsFetch() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let context = ModelContext(container)
+        let accountID = UUID()
+        let july31 = try dining(id: UUID(), accountID: accountID, amount: "1", transactionDay: 20260731)
+        let august1 = try dining(id: UUID(), accountID: accountID, amount: "2", transactionDay: 20260801)
+        let august31 = try dining(id: UUID(), accountID: accountID, amount: "3", transactionDay: 20260831)
+        let september1 = try dining(id: UUID(), accountID: accountID, amount: "4", transactionDay: 20260901)
+        let salary = try AccountTransaction.validatingIncome(
+            id: UUID(), accountID: accountID, category: .salary,
+            amount: 500, currencyCode: "CNY", transactionDay: 20260815
+        )
+        let adjustment = try AccountTransaction.validatingBalanceAdjustment(
+            id: UUID(), accountID: accountID, balanceBefore: 100,
+            balanceAfter: 200, currencyCode: "CNY", transactionDay: 20260810
+        )
+        for transaction in [july31, august1, august31, september1, salary, adjustment] {
+            context.insert(transaction)
+        }
+        try context.save()
+        let august = try #require(BookkeepingSearchDateRange(startDay: 20260801, endDay: 20260831))
+
+        func fetchedIDs(
+            _ timeFilter: BookkeepingSearchTimeFilter,
+            _ entryFilter: BookkeepingSearchEntryFilter
+        ) throws -> Set<UUID> {
+            Set(try context.fetch(
+                BookkeepingSearchPresentation.descriptor(timeFilter: timeFilter, entryFilter: entryFilter)
+            ).map(\.id))
+        }
+
+        #expect(try fetchedIDs(.all, .all) == [july31.id, august1.id, august31.id, september1.id, salary.id])
+        #expect(try fetchedIDs(.custom(august), .all) == [august1.id, august31.id, salary.id])
+        #expect(try fetchedIDs(.custom(august), .expense) == [august1.id, august31.id])
+        #expect(try fetchedIDs(.all, .income) == [salary.id])
+
+        let recent = try context.fetch(BookkeepingSearchPresentation.suggestionDescriptor())
+        #expect(BookkeepingSearchPresentation.suggestionDescriptor().fetchLimit == BookkeepingSearchPresentation.suggestionFetchLimit)
+        #expect(recent.map(\.id) == [september1.id, august31.id, salary.id, august1.id, july31.id])
+    }
+
+    @Test("输入停顿后才生效，清空或只差首尾空白时立即生效；没有任何条件时是初始页")
+    func queryDebounceAndInitialState() throws {
+        let pause = BookkeepingSearchQueryDebounce.pause
+        #expect(BookkeepingSearchQueryDebounce.delay(for: "火", committed: "") == pause)
+        #expect(BookkeepingSearchQueryDebounce.delay(for: "火锅", committed: "火") == pause)
+        #expect(BookkeepingSearchQueryDebounce.delay(for: "", committed: "火锅") == nil)
+        #expect(BookkeepingSearchQueryDebounce.delay(for: "   ", committed: "火锅") == nil)
+        #expect(BookkeepingSearchQueryDebounce.delay(for: " 火锅 ", committed: "火锅") == nil)
+
+        let range = try #require(BookkeepingSearchDateRange(startDay: 20260801, endDay: 20260831))
+        #expect(BookkeepingSearchPresentation.isInitial(query: "  ", timeFilter: .all, entryFilter: .all))
+        #expect(!BookkeepingSearchPresentation.isInitial(query: "a", timeFilter: .all, entryFilter: .all))
+        #expect(!BookkeepingSearchPresentation.isInitial(query: "", timeFilter: .custom(range), entryFilter: .all))
+        #expect(!BookkeepingSearchPresentation.isInitial(query: "", timeFilter: .all, entryFilter: .income))
+        #expect(!BookkeepingSearchPresentation.isInitial(
+            query: "", timeFilter: .all, entryFilter: .all, categoryID: "expense.dining"
+        ))
+    }
+
+    /// 按搜索页的做法在已建好的索引上筛选：先按时间、收支方向挑候选，再比对关键词。
+    private func indexedPresentation(
+        index: BookkeepingSearchIndex,
+        query: String,
+        timeFilter: BookkeepingSearchTimeFilter,
+        entryFilter: BookkeepingSearchEntryFilter,
+        locale: Locale
+    ) -> BookkeepingSearchPresentation {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsedAmount = BookkeepingSearchPresentation.parsedAmount(from: normalizedQuery, locale: locale)
+        let candidates = BookkeepingSearchPresentation.candidateOffsets(
+            in: index, timeFilter: timeFilter, entryFilter: entryFilter
+        )
+        let matchedOffsets = normalizedQuery.isEmpty
+            ? candidates
+            : BookkeepingSearchMatcher.matchingOffsets(
+                keys: index.matchKeys, among: candidates, normalizedQuery: normalizedQuery,
+                parsedAmount: parsedAmount, locale: locale
+            ) ?? []
+        return BookkeepingSearchPresentation(
+            index: index,
+            matchedOffsets: matchedOffsets,
+            normalizedQuery: normalizedQuery,
+            timeFilter: timeFilter,
+            entryFilter: entryFilter,
+            parsedAmount: parsedAmount,
+            locale: locale
+        )
     }
 
     private var englishLocale: Locale { Locale(identifier: "en_US") }

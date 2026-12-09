@@ -583,6 +583,8 @@ struct SettingsView: View {
         guard let syncLifecycle else { return }
         isSigningOut = true
         defer { isSigningOut = false }
+        // 恢复、撤销或清除还在进行时先等它做完，免得清除后又被它写回数据
+        await DataOperationActivity.shared.waitUntilIdle()
         do {
             try await syncLifecycle.prepareForSignOut(choice)
         } catch {

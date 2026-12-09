@@ -178,7 +178,7 @@ struct BackupImportServiceTests {
     }
 
     @Test("导出后恢复到空设备：账户、流水与偏好完全一致")
-    func roundTripIntoEmptyStoreReproducesEverything() throws {
+    func roundTripIntoEmptyStoreReproducesEverything() async throws {
         let source = try makeSeededContainer()
         let original = try snapshot(of: source)
         let fileURL = makeExportDirectory().appending(path: "source.yadoabackup")
@@ -190,7 +190,7 @@ struct BackupImportServiceTests {
 
         let target = try AccountDataContainer.inMemory()
         let service = BackupImportService(container: target.modelContainer, defaults: LedgerTestDefaults.cny)
-        let plan = try service.prepare(from: fileURL)
+        let plan = try await service.prepare(from: fileURL)
 
         #expect(plan.replacesExistingData == false)
         #expect(plan.accountCount == 2)
@@ -327,7 +327,7 @@ struct BackupImportServiceTests {
     }
 
     @Test("非备份 JSON 与缺失文件分别报格式错误和读取错误")
-    func rejectsUnreadableAndMalformedFiles() throws {
+    func rejectsUnreadableAndMalformedFiles() async throws {
         let container = try AccountDataContainer.inMemory()
         let service = BackupImportService(container: container.modelContainer, defaults: LedgerTestDefaults.cny)
 
@@ -337,9 +337,129 @@ struct BackupImportServiceTests {
         #expect(throws: BackupImportError.invalidFormat) {
             try service.prepare(from: Data("not json".utf8))
         }
-        #expect(throws: BackupImportError.fileUnreadable) {
-            try service.prepare(from: makeExportDirectory().appending(path: "missing.yadoabackup"))
+        let missingURL = makeExportDirectory().appending(path: "missing.yadoabackup")
+        await #expect(throws: BackupImportError.fileUnreadable) {
+            try await service.prepare(from: missingURL)
         }
+    }
+
+    @Test("超过大小上限的文件不读取内容，直接拒绝；上限以内照常读取")
+    func rejectsOversizedFiles() async throws {
+        let container = try AccountDataContainer.inMemory()
+        let data = try encode(makeBackup(transactions: [makeExpense()]))
+        let directory = makeExportDirectory()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let fileURL = directory.appending(path: "backup.yadoabackup")
+        try data.write(to: fileURL)
+
+        let strict = BackupImportService(
+            container: container.modelContainer,
+            defaults: LedgerTestDefaults.cny,
+            maximumFileSize: data.count - 1
+        )
+        await #expect(throws: BackupImportError.fileTooLarge) {
+            try await strict.prepare(from: fileURL)
+        }
+
+        let exact = BackupImportService(
+            container: container.modelContainer,
+            defaults: LedgerTestDefaults.cny,
+            maximumFileSize: data.count
+        )
+        let plan = try await exact.prepare(from: fileURL)
+        #expect(plan.transactionCount == 1)
+        #expect(BackupImportService.defaultMaximumFileSize == 100 * 1024 * 1024)
+    }
+
+    @Test("恢复复用生成计划时的校验结果，结果与完整校验后恢复一致；同一计划可以再次恢复")
+    func restoreReusingPreparedRecordsMatchesFreshValidation() throws {
+        let source = try makeSeededContainer()
+        let original = try snapshot(of: source)
+        let data = try encode(original)
+
+        let prepared = try AccountDataContainer.inMemory()
+        let preparedService = BackupImportService(container: prepared.modelContainer, defaults: LedgerTestDefaults.cny)
+        let plan = try preparedService.prepare(from: data)
+        #expect(plan.preparationID != nil)
+        try preparedService.restore(plan)
+
+        let fresh = try AccountDataContainer.inMemory()
+        try BackupImportService(container: fresh.modelContainer, defaults: LedgerTestDefaults.cny)
+            .restore(BackupImportPlan(backup: original, replacesExistingData: false))
+
+        let viaPrepared = try snapshot(of: prepared)
+        let viaFresh = try snapshot(of: fresh)
+        #expect(viaPrepared.accounts == viaFresh.accounts)
+        #expect(viaPrepared.transactions == viaFresh.transactions)
+        #expect(viaPrepared.categories == viaFresh.categories)
+        #expect(viaPrepared.bookkeepingPreference == viaFresh.bookkeepingPreference)
+        #expect(viaPrepared.transactions == original.transactions)
+
+        // 校验结果只用一次：再恢复同一计划时重新校验，不会把已插入过的模型再插一次
+        try preparedService.restore(plan)
+        #expect(try snapshot(of: prepared).transactions == original.transactions)
+    }
+
+    @Test("取消确认后丢弃校验结果，之后恢复同一计划照常完整校验")
+    func discardedPreparedRecordsFallBackToValidation() throws {
+        let container = try AccountDataContainer.inMemory()
+        let service = BackupImportService(container: container.modelContainer, defaults: LedgerTestDefaults.cny)
+        let plan = try service.prepare(from: try encode(makeBackup(transactions: [makeExpense()])))
+
+        service.discardPreparedRecords()
+        try service.restore(plan)
+
+        let context = ModelContext(container.modelContainer)
+        #expect(try context.fetchCount(FetchDescriptor<AccountTransaction>()) == 1)
+    }
+
+    @Test("用相同的值覆盖不算修改，值不同才写入")
+    func overwriteSkipsUnchangedValues() throws {
+        let container = try AccountDataContainer.inMemory()
+        let service = BackupImportService(container: container.modelContainer, defaults: LedgerTestDefaults.cny)
+        let backup = makeBackup(transactions: [makeExpense()])
+        try service.restore(BackupImportPlan(backup: backup, replacesExistingData: false))
+
+        let context = container.modelContainer.makeManualSaveContext()
+        let account = try #require(try context.fetch(FetchDescriptor<Account>()).first)
+        let transaction = try #require(try context.fetch(FetchDescriptor<AccountTransaction>()).first)
+        let same = try BackupImportService.validatedRecords(from: backup)
+        let sameAccount = try #require(same.accounts.first)
+        let sameTransaction = try #require(same.transactions.first)
+
+        account.overwrite(with: sameAccount)
+        transaction.overwrite(with: sameTransaction)
+        #expect(context.hasChanges == false)
+
+        let renamed = try BackupImportService.validatedRecords(
+            from: makeBackup(accounts: [makeAccount(id: Self.accountID, name: "钱包")])
+        )
+        let renamedAccount = try #require(renamed.accounts.first)
+        account.overwrite(with: renamedAccount)
+        #expect(account.name == "钱包")
+        #expect(context.hasChanges)
+    }
+
+    @Test("金额解析与原来的正则规则逐一一致")
+    func decimalParsingMatchesRegexRule() throws {
+        let inputs = [
+            "0", "-0", "7", "12", "-12", "12.5", "-12.50", "00012.3400", "1234567890.12",
+            "", "-", "+1", "+1.5", "1.", "-1.", ".5", "-.5", ".", "1.2.3", "--1", "1-",
+            " 1", "1 ", "\t1", "1\n", "1e5", "1E5", "1e-2", "1,5", "1_000", "12abc", "0x10",
+            "NaN", "inf", "１２", "١٢", "1.5.", "-1-", "1..2",
+        ]
+        let posix = Locale(identifier: "en_US_POSIX")
+        for text in inputs {
+            let regexAccepts = text.wholeMatch(of: #/-?[0-9]+(\.[0-9]+)?/#) != nil
+            let expected = regexAccepts ? Decimal(string: text, locale: posix) : nil
+            #expect(BackupImportService.isPlainDecimalLiteral(text) == regexAccepts, "\(text)")
+            #expect(BackupImportService.decimal(from: text) == expected, "\(text)")
+        }
+        #expect(BackupImportService.decimal(from: "-12.50") == Decimal(string: "-12.5"))
+        #expect(BackupImportService.decimal(from: "+1") == nil)
+        #expect(BackupImportService.decimal(from: "1e5") == nil)
+        #expect(BackupImportService.decimal(from: " 1") == nil)
+        #expect(BackupImportService.decimal(from: "") == nil)
     }
 
     @Test("拒绝更新版本或非法版本号的备份")

@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 
@@ -5,16 +6,23 @@ import SwiftUI
 ///
 /// 页面从上到下是：系统搜索栏、常驻的筛选条、内容区。内容区在没有任何条件时展示最近搜索和
 /// 常用分类，有条件时展示与首页同一写法的按日流水；筛选条在输入关键词时也始终点得到。
+///
+/// 账本可能有几万笔流水，结果不在 `body` 里算：数据保存后或筛选范围变了才重建一次搜索索引，
+/// 输入关键词停顿一下才在后台线程比对，算好后整体替换结果；结果行等列表滚到时才格式化。
 struct BookkeepingSearchView: View {
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.calendar) private var environmentCalendar
     @Environment(\.locale) private var locale
-    @Query private var transactions: [AccountTransaction]
-    @Query private var accounts: [Account]
+    @Environment(\.modelContext) private var modelContext
+    /// 最近的一批收支，只用来在没有搜索条件时凑出常用分类。
+    @Query private var recentTransactions: [AccountTransaction]
     @Query private var categories: [BookkeepingCategory]
 
     /// 系统搜索栏当前实时输入的关键词。
     @State private var query = ""
+
+    /// 已生效的关键词：输入停顿 `queryDebounce` 后才跟上实时输入；清空、点选最近搜索或常用分类、按搜索键时立即生效。
+    @State private var committedQuery = ""
 
     /// 系统搜索界面是否处于激活状态。
     @State private var isSearchPresented = false
@@ -28,30 +36,39 @@ struct BookkeepingSearchView: View {
     /// 是否展示时间筛选 Sheet。
     @State private var isTimeFilterPresented = false
 
+    /// 本地数据每保存一次加一，触发重建索引和结果。
+    @State private var dataVersion = 0
+
+    /// 最近一次建好的搜索索引及其适用范围。
+    @State private var cachedIndex: SearchIndexCache?
+
+    /// 最近一次算好的结果；没有搜索条件时清空。条件刚变时先保留上一次的结果，算好后整体替换。
+    @State private var results: BookkeepingSearchPresentation?
+
+    /// `results` 对应的条件。
+    @State private var resultsKeyShown: ResultsKey?
+
+    /// 最近一批收支凑不满常用分类时，从全部收支里补算的结果。
+    @State private var extendedSuggestions: ExtendedSuggestions?
+
     /// 最近搜索词的存储文本，格式由 `BookkeepingSearchHistory` 约定。
     @AppStorage(BookkeepingSearchHistory.storageKey) private var storedHistory = ""
 
     /// 请求根级搜索导航栈打开指定流水详情。
     let onOpenTransaction: (UUID) -> Void
 
-    /// 初始化搜索页的跨账户流水和全量账户查询。
+    /// 初始化搜索页；流水只读最近一批给常用分类用，搜索结果在任务里按条件读取。
     init(onOpenTransaction: @escaping (UUID) -> Void) {
         self.onOpenTransaction = onOpenTransaction
-        _transactions = Query(BookkeepingSearchPresentation.descriptor())
-        _accounts = Query(BookkeepingSearchPresentation.accountDescriptor())
+        _recentTransactions = Query(BookkeepingSearchPresentation.suggestionDescriptor())
         _categories = Query()
     }
 
     var body: some View {
-        let presentation = BookkeepingSearchPresentation(
-            transactions: transactions,
-            accounts: accounts,
-            query: query,
+        let isInitial = BookkeepingSearchPresentation.isInitial(
+            query: committedQuery,
             timeFilter: timeFilter,
-            entryFilter: entryFilter,
-            calendar: environmentCalendar,
-            locale: locale,
-            catalog: BookkeepingCategoryCatalog(categories: categories)
+            entryFilter: entryFilter
         )
 
         // 筛选条放在搜索栏正下方的内容区：正在输入关键词时导航栏按钮会被收起，这里始终点得到。
@@ -63,7 +80,12 @@ struct BookkeepingSearchView: View {
                 locale: locale,
                 onEditRange: { isTimeFilterPresented = true }
             )
-            searchContent(presentation)
+            if !isInitial, let results {
+                searchContent(results)
+            } else {
+                // 没有条件，或刚有条件、第一次结果还没算好时，先保持原来的页面
+                landingContent
+            }
         }
         .navigationTitle(text("bookkeeping.search.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -74,6 +96,7 @@ struct BookkeepingSearchView: View {
             prompt: Text(text("bookkeeping.search.prompt"))
         )
         .onSubmit(of: .search) {
+            committedQuery = query
             remember(query)
         }
         .textInputAutocapitalization(.never)
@@ -97,6 +120,43 @@ struct BookkeepingSearchView: View {
             .presentationDragIndicator(.visible)
         }
         .paperPage()
+        // 输入停顿一下再搜，连续打字时不逐字重算
+        .task(id: query) {
+            guard let delay = BookkeepingSearchQueryDebounce.delay(for: query, committed: committedQuery) else {
+                committedQuery = query
+                return
+            }
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            committedQuery = query
+        }
+        .task(id: resultsKey(isInitial: isInitial)) {
+            await refreshResults(for: resultsKey(isInitial: isInitial))
+        }
+        .task(id: suggestionsKey(isInitial: isInitial)) {
+            await refreshExtendedSuggestions(for: suggestionsKey(isInitial: isInitial))
+        }
+        // 任何 context 保存后结果都可能变了（包括在详情里改、删这一笔）
+        .onReceive(
+            NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: DispatchQueue.main)
+        ) { _ in
+            dataVersion += 1
+        }
+    }
+
+    /// 没有任何条件时的最近搜索和常用分类。
+    private var landingContent: some View {
+        SearchLandingView(
+            suggestions: landingSuggestions,
+            recentQueries: BookkeepingSearchHistory.decode(storedHistory),
+            locale: locale,
+            onSearch: { selected in
+                // 点选的词直接生效，不等输入停顿
+                query = selected
+                committedQuery = selected
+            },
+            onClearRecents: { storedHistory = "" }
+        )
     }
 
     /// 根据投影状态渲染初始、无结果或日期分组结果。
@@ -106,13 +166,7 @@ struct BookkeepingSearchView: View {
     ) -> some View {
         switch presentation.state {
         case .initial:
-            SearchLandingView(
-                suggestions: presentation.suggestions,
-                recentQueries: BookkeepingSearchHistory.decode(storedHistory),
-                locale: locale,
-                onSearch: { query = $0 },
-                onClearRecents: { storedHistory = "" }
-            )
+            landingContent
         case .noResults:
             noResultsContent(presentation)
         case .results:
@@ -194,6 +248,236 @@ struct BookkeepingSearchView: View {
         remember(query)
         onOpenTransaction(transactionID)
         isSearchPresented = false
+    }
+
+    // MARK: - 结果计算
+
+    /// 当前条件对应的结果键；条件、数据版本、语言或日历任一变化都要重算。
+    private func resultsKey(isInitial: Bool) -> ResultsKey {
+        ResultsKey(
+            isInitial: isInitial,
+            normalizedQuery: committedQuery.trimmingCharacters(in: .whitespacesAndNewlines),
+            timeFilter: timeFilter,
+            entryFilter: entryFilter,
+            dataVersion: dataVersion,
+            locale: locale,
+            calendar: environmentCalendar
+        )
+    }
+
+    /// 按结果键重算结果：必要时重建索引，关键词在后台线程比对，算好后整体替换；被更新的条件取消时直接放弃。
+    ///
+    /// - Parameter key: 这次要算的条件。
+    private func refreshResults(for key: ResultsKey) async {
+        guard !key.isInitial else {
+            results = nil
+            resultsKeyShown = nil
+            return
+        }
+        // 从详情返回时条件和数据都没变，不必重算
+        guard key != resultsKeyShown || results == nil else { return }
+        guard let index = await loadSearchIndex(for: key), !Task.isCancelled else { return }
+        let candidates = BookkeepingSearchPresentation.candidateOffsets(
+            in: index,
+            timeFilter: key.timeFilter,
+            entryFilter: key.entryFilter
+        )
+        let parsedAmount = BookkeepingSearchPresentation.parsedAmount(from: key.normalizedQuery, locale: key.locale)
+        let matchedOffsets: [Int]
+        if key.normalizedQuery.isEmpty {
+            matchedOffsets = candidates
+        } else {
+            guard let found = await BookkeepingSearchMatcher.matchingOffsetsInBackground(
+                keys: index.matchKeys,
+                among: candidates,
+                normalizedQuery: key.normalizedQuery,
+                parsedAmount: parsedAmount,
+                locale: key.locale
+            ) else { return }
+            matchedOffsets = found
+        }
+        guard !Task.isCancelled else { return }
+        results = BookkeepingSearchPresentation(
+            index: index,
+            matchedOffsets: matchedOffsets,
+            normalizedQuery: key.normalizedQuery,
+            timeFilter: key.timeFilter,
+            entryFilter: key.entryFilter,
+            parsedAmount: parsedAmount,
+            calendar: key.calendar,
+            locale: key.locale
+        )
+        resultsKeyShown = key
+    }
+
+    /// 取能覆盖这次条件的索引；没有时只读这次范围内的收支重建。
+    ///
+    /// 用临时 context 读取：读出的几万个流水对象算完就随它释放，不留在界面的 context 里，读到的也一定是已保存的最新数据。
+    ///
+    /// - Parameter key: 这次要算的条件。
+    /// - Returns: 搜索索引；所在任务被取消时为 `nil`。
+    private func loadSearchIndex(for key: ResultsKey) async -> BookkeepingSearchIndex? {
+        if let cachedIndex, cachedIndex.covers(key) {
+            return cachedIndex.index
+        }
+        let context = ModelContext(modelContext.container)
+        context.autosaveEnabled = false
+        defer { withExtendedLifetime(context) {} }
+        do {
+            let transactions = try context.fetch(
+                BookkeepingSearchPresentation.descriptor(timeFilter: key.timeFilter, entryFilter: key.entryFilter)
+            )
+            let accounts = try context.fetch(BookkeepingSearchPresentation.accountDescriptor())
+            let categories = try context.fetch(FetchDescriptor<BookkeepingCategory>())
+            guard let index = await BookkeepingSearchIndex.building(
+                transactions: transactions,
+                accounts: accounts,
+                calendar: key.calendar,
+                locale: key.locale,
+                catalog: BookkeepingCategoryCatalog(categories: categories)
+            ) else { return nil }
+            cachedIndex = SearchIndexCache(
+                timeFilter: key.timeFilter,
+                entryFilter: key.entryFilter,
+                dataVersion: key.dataVersion,
+                locale: key.locale,
+                calendar: key.calendar,
+                index: index
+            )
+            return index
+        } catch {
+            // 读不出来时与原来查询失败一样按没有流水处理；不缓存，下次保存或换条件时再读
+            return BookkeepingSearchIndex(transactions: [], accounts: [])
+        }
+    }
+
+    /// 没有搜索条件时展示的常用分类；最近一批收支凑不满时换成从全部收支补算的结果。
+    private var landingSuggestions: [BookkeepingSearchSuggestion] {
+        let key = suggestionsKey(isInitial: true)
+        if key.needsAllTransactions, let extendedSuggestions, extendedSuggestions.key == key {
+            return extendedSuggestions.suggestions
+        }
+        return recentSuggestions
+    }
+
+    /// 从最近一批收支里凑出的常用分类。
+    private var recentSuggestions: [BookkeepingSearchSuggestion] {
+        BookkeepingSearchPresentation.categorySuggestions(
+            from: recentTransactions,
+            locale: locale,
+            catalog: BookkeepingCategoryCatalog(categories: categories)
+        )
+    }
+
+    /// 是否要从全部收支补算常用分类：正在展示初始页、最近一批已读满却仍凑不满几个不同分类时才需要。
+    ///
+    /// - Parameter isInitial: 当前是否没有任何搜索条件。
+    private func suggestionsKey(isInitial: Bool) -> SuggestionsKey {
+        SuggestionsKey(
+            needsAllTransactions: isInitial
+                && recentTransactions.count >= BookkeepingSearchPresentation.suggestionFetchLimit
+                && recentSuggestions.count < BookkeepingSearchPresentation.suggestionLimit,
+            dataVersion: dataVersion,
+            locale: locale
+        )
+    }
+
+    /// 需要时从全部收支补算常用分类；只在最近一批凑不满时读整本账。
+    ///
+    /// - Parameter key: 这次补算的条件。
+    private func refreshExtendedSuggestions(for key: SuggestionsKey) async {
+        guard key.needsAllTransactions, extendedSuggestions?.key != key else { return }
+        let context = ModelContext(modelContext.container)
+        context.autosaveEnabled = false
+        defer { withExtendedLifetime(context) {} }
+        // 只用于展示的常用分类：读不出来时继续用最近一批的结果
+        guard let transactions = try? context.fetch(
+            AccountTransaction.bookkeepingEntriesDescriptor(from: Int.min, through: Int.max)
+        ),
+        let categories = try? context.fetch(FetchDescriptor<BookkeepingCategory>())
+        else { return }
+        let suggestions = BookkeepingSearchPresentation.categorySuggestions(
+            from: transactions,
+            locale: key.locale,
+            catalog: BookkeepingCategoryCatalog(categories: categories)
+        )
+        guard !Task.isCancelled else { return }
+        extendedSuggestions = ExtendedSuggestions(key: key, suggestions: suggestions)
+    }
+
+    /// 决定是否重算结果的全部输入。
+    private struct ResultsKey: Equatable {
+        /// 是否没有任何搜索条件。
+        let isInitial: Bool
+
+        /// 已生效、去掉首尾空白的关键词。
+        let normalizedQuery: String
+
+        /// 已提交的时间条件。
+        let timeFilter: BookkeepingSearchTimeFilter
+
+        /// 已选中的收支方向条件。
+        let entryFilter: BookkeepingSearchEntryFilter
+
+        /// 本地数据版本。
+        let dataVersion: Int
+
+        /// 当前语言环境。
+        let locale: Locale
+
+        /// 当前日历。
+        let calendar: Calendar
+    }
+
+    /// 建好的搜索索引，以及它读取时用的范围；范围不小于这次条件时可以直接复用。
+    private struct SearchIndexCache {
+        /// 读取时的时间条件；不限时间的索引能覆盖任何时间条件。
+        let timeFilter: BookkeepingSearchTimeFilter
+
+        /// 读取时的收支方向条件；不限方向的索引能覆盖任何方向。
+        let entryFilter: BookkeepingSearchEntryFilter
+
+        /// 建索引时的本地数据版本。
+        let dataVersion: Int
+
+        /// 建索引时的语言环境，分类名称随它变化。
+        let locale: Locale
+
+        /// 建索引时的日历。
+        let calendar: Calendar
+
+        /// 建好的索引。
+        let index: BookkeepingSearchIndex
+
+        /// 这份索引能否用于指定条件；条件本身仍由 `candidateOffsets` 在索引上筛选。
+        func covers(_ key: ResultsKey) -> Bool {
+            dataVersion == key.dataVersion
+                && locale == key.locale
+                && calendar == key.calendar
+                && (timeFilter.isUnbounded || timeFilter == key.timeFilter)
+                && (entryFilter.isUnbounded || entryFilter == key.entryFilter)
+        }
+    }
+
+    /// 决定是否从全部收支补算常用分类的输入。
+    private struct SuggestionsKey: Equatable {
+        /// 是否需要补算。
+        let needsAllTransactions: Bool
+
+        /// 本地数据版本。
+        let dataVersion: Int
+
+        /// 当前语言环境。
+        let locale: Locale
+    }
+
+    /// 从全部收支补算出的常用分类。
+    private struct ExtendedSuggestions {
+        /// 补算时的输入。
+        let key: SuggestionsKey
+
+        /// 补算结果。
+        let suggestions: [BookkeepingSearchSuggestion]
     }
 
     /// 按应用当前语言解析 String Catalog 文案。
@@ -565,29 +849,18 @@ struct BookkeepingDayGroupSections: View {
     var body: some View {
         ForEach(dayGroups) { day in
             Section {
-                ForEach(day.rows) { row in
-                    Button {
-                        onOpen(row.id)
-                    } label: {
-                        BookkeepingSearchRowView(row: row, query: query, locale: locale)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                // 逐项交给行视图，列表滚到哪一行才格式化那一行，命中几万笔时也不一次格式化全部
+                ForEach(day.items) { item in
+                    BookkeepingDayGroupRow(
+                        item: item,
+                        query: query,
+                        identifierPrefix: identifierPrefix,
+                        onOpen: onOpen
+                    )
                     .ledgerRow(
-                        seed: row.id.handDrawnSeed,
-                        showsRule: row.id != day.rows.last?.id
+                        seed: item.id.handDrawnSeed,
+                        showsRule: item.id != day.items.last?.id
                     )
-                    .accessibilityLabel(Text(row.accessibilityLabel))
-                    .accessibilityHint(
-                        Text(
-                            AccountLocalization.formatted(
-                                "bookkeeping.detail.open",
-                                value: row.lines.title,
-                                locale: locale
-                            )
-                        )
-                    )
-                    .accessibilityIdentifier("\(identifierPrefix)-result-\(row.id.uuidString)")
                 }
             } header: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -604,6 +877,45 @@ struct BookkeepingDayGroupSections: View {
                 .accessibilityIdentifier("\(identifierPrefix)-day-\(day.transactionDay)")
             }
         }
+    }
+}
+
+/// 按日分组里的一行：在自己的 `body` 里才把结果项格式化成结果行，只有列表实际显示的行才付出格式化的开销。
+private struct BookkeepingDayGroupRow: View {
+    @Environment(\.locale) private var locale
+
+    /// 尚未格式化的结果项。
+    let item: BookkeepingSearchResultItem
+
+    /// 要用账本红标出的关键词。
+    let query: String
+
+    /// 辅助功能标识前缀。
+    let identifierPrefix: String
+
+    /// 点了这一笔，参数是流水 UUID。
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        let row = item.row
+        Button {
+            onOpen(row.id)
+        } label: {
+            BookkeepingSearchRowView(row: row, query: query, locale: locale)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(row.accessibilityLabel))
+        .accessibilityHint(
+            Text(
+                AccountLocalization.formatted(
+                    "bookkeeping.detail.open",
+                    value: row.lines.title,
+                    locale: locale
+                )
+            )
+        )
+        .accessibilityIdentifier("\(identifierPrefix)-result-\(row.id.uuidString)")
     }
 }
 

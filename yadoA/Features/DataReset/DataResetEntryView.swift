@@ -19,7 +19,7 @@ struct DataResetEntryView: View {
     @State private var isPresentingConfirmation = false
     /// 已绑定云端同步时，选择清除范围。
     @State private var isPresentingScopeChoice = false
-    /// 正在清除（清除云端需要网络），期间禁用入口。
+    /// 正在清除（存撤销快照、清除云端都要花时间），期间禁用入口并在图标位置转圈。
     @State private var isResetting = false
     /// 清除云端数据失败时的文案键；此时本机数据保持原样。
     @State private var syncErrorKey: String?
@@ -39,13 +39,21 @@ struct DataResetEntryView: View {
         Button {
             beginReset()
         } label: {
-            Label(text("profile.reset.title"), systemImage: "trash")
+            Label {
+                Text(text("profile.reset.title"))
+            } icon: {
+                if isResetting {
+                    ProgressView()
+                } else {
+                    Image(systemName: "trash")
+                }
+            }
         }
-        .disabled(isResetting)
+        .disabled(isResetting || DataOperationActivity.shared.isRunning)
         .accessibilityIdentifier("profile-reset-data")
         .alert(text("profile.reset.confirm.title"), isPresented: $isPresentingConfirmation) {
             Button(text("profile.reset.confirm.action"), role: .destructive) {
-                eraseAll()
+                Task { await eraseAll() }
             }
             .accessibilityIdentifier("profile-reset-confirm")
 
@@ -120,9 +128,20 @@ struct DataResetEntryView: View {
     }
 
     /// 未绑定云端同步时，用户确认后执行清除，并按结果展示完成或失败提示。
-    private func eraseAll() {
+    ///
+    /// 撤销快照的编码和写盘在后台进行，期间入口转圈；清除本身在主线程上一次完成。
+    private func eraseAll() async {
+        isResetting = true
+        defer { isResetting = false }
         do {
-            try eraseWithUndoSnapshot()
+            let container = container
+            let didRun = try await DataOperationActivity.shared.run {
+                try await DataUndoService(container: container).performResponsively(.reset) {
+                    try LocalDataResetService(container: container).eraseAll()
+                }
+            }
+            // 恢复或撤销正在进行（入口已禁用，正常走不到）：不清除
+            guard didRun else { return }
             finishReset()
         } catch {
             AppHaptics.play(.error)
@@ -138,7 +157,11 @@ struct DataResetEntryView: View {
         isResetting = true
         defer { isResetting = false }
         do {
-            try await syncLifecycle.resetData(scope, eraseLocalData: eraseWithUndoSnapshot)
+            let didRun = try await DataOperationActivity.shared.run {
+                // 同步流程要求清除动作是同步的，这里的撤销快照只能在主线程上一次做完
+                try await syncLifecycle.resetData(scope, eraseLocalData: eraseWithUndoSnapshot)
+            }
+            guard didRun else { return }
             finishReset()
         } catch let error as SyncLifecycleError {
             AppHaptics.play(.error)
@@ -153,7 +176,7 @@ struct DataResetEntryView: View {
         }
     }
 
-    /// 先存一份撤销快照再清除；快照存不下来就不清除，现有数据保持原样。
+    /// 先存一份撤销快照再清除；快照存不下来就不清除，现有数据保持原样。全程同步，供同步流程调用。
     private func eraseWithUndoSnapshot() throws {
         try DataUndoService(container: container).perform(.reset) {
             try LocalDataResetService(container: container).eraseAll()
@@ -164,7 +187,8 @@ struct DataResetEntryView: View {
     private func finishReset() {
         // 最近搜索词来自已被清除的记账内容，一并清掉；它不属于备份数据，撤销也不会带回来。
         UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
-        canUndoReset = DataUndoService(container: container).availableSnapshot()?.operation == .reset
+        // 只读快照摘要，不解码完整快照
+        canUndoReset = DataUndoService(container: container).availableSnapshotInfo()?.operation == .reset
         AppHaptics.play(.destructive)
         isPresentingSuccess = true
     }

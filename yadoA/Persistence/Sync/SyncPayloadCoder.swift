@@ -117,8 +117,17 @@ enum SyncPayloadCoder {
     /// - Parameter data: 同步内容。
     /// - Returns: 64 位小写十六进制字符串。
     static func hash(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        var hex: [UInt8] = []
+        hex.reserveCapacity(SHA256.byteCount * 2)
+        for byte in SHA256.hash(data: data) {
+            hex.append(hexDigits[Int(byte >> 4)])
+            hex.append(hexDigits[Int(byte & 0x0F)])
+        }
+        return String(decoding: hex, as: UTF8.self)
     }
+
+    /// 小写十六进制数字的 ASCII 码，按半字节查表生成哈希字符串；每条记录保存、应用时都要算，比逐字节格式化快得多。
+    private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
 
     /// 编码 DTO，去掉不参与同步的字段，再按键排序输出紧凑 JSON。
     private static func makeRecord<DTO: Encodable>(

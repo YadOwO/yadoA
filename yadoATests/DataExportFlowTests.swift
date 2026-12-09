@@ -13,7 +13,7 @@ struct DataExportFlowTests {
     }
 
     @Test("流程只在显式确认后执行，分享关闭后回到空闲")
-    func startsOnlyWhenExplicitlyRequestedAndFinishesCleanly() throws {
+    func startsOnlyWhenExplicitlyRequestedAndFinishesCleanly() async throws {
         let fileURL = URL(fileURLWithPath: "/tmp/yadoA-flow-test.yadoabackup")
         var callCount = 0
         var removedURL: URL?
@@ -28,7 +28,7 @@ struct DataExportFlowTests {
         #expect(flow.state == .idle)
         #expect(callCount == 0)
 
-        flow.startExport()
+        await flow.startExport()?.value
         #expect(flow.state == .sharing(fileURL))
         #expect(callCount == 1)
 
@@ -38,7 +38,7 @@ struct DataExportFlowTests {
     }
 
     @Test("真实服务失败后重试会重新导出并清理临时文件")
-    func failureCanRetryWithFreshExport() throws {
+    func failureCanRetryWithFreshExport() async throws {
         let container = try AccountDataContainer.inMemory()
         let exportDirectory = makeExportDirectory()
         var shouldFail = true
@@ -57,11 +57,11 @@ struct DataExportFlowTests {
         )
         let flow = DataExportFlow(service: service)
 
-        flow.startExport()
+        await flow.startExport()?.value
         #expect(flow.state == .failed(.writeFailed))
         #expect(attempts == 1)
 
-        flow.retry()
+        await flow.retry()?.value
         guard case let .sharing(fileURL) = flow.state else {
             Issue.record("重试后应进入 sharing 状态")
             return
@@ -74,7 +74,7 @@ struct DataExportFlowTests {
     }
 
     @Test("流程初始化时清扫分享期间遗留的文件")
-    func initializationSweepsStaleExports() throws {
+    func initializationSweepsStaleExports() async throws {
         let container = try AccountDataContainer.inMemory()
         let exportDirectory = makeExportDirectory()
         try FileManager.default.createDirectory(
@@ -94,7 +94,7 @@ struct DataExportFlowTests {
     }
 
     @Test("导出动作重入时只允许一个执行")
-    func reentrantStartIsIgnored() throws {
+    func reentrantStartIsIgnored() async throws {
         let fileURL = URL(fileURLWithPath: "/tmp/yadoA-flow-reentrant-test.yadoabackup")
         var callCount = 0
         var flow: DataExportFlow!
@@ -104,14 +104,14 @@ struct DataExportFlowTests {
             return fileURL
         })
 
-        flow.startExport()
+        await flow.startExport()?.value
 
         #expect(callCount == 1)
         #expect(flow.state == .sharing(fileURL))
     }
 
     @Test("分享真正完成：面板关闭前不记录，关闭后记录一次，临时文件照常删除")
-    func recordsBackupOnlyAfterSharingFinishes() throws {
+    func recordsBackupOnlyAfterSharingFinishes() async throws {
         let fileURL = URL(fileURLWithPath: "/tmp/yadoA-flow-record-test.yadoabackup")
         var recordCount = 0
         var removedURL: URL?
@@ -121,7 +121,7 @@ struct DataExportFlowTests {
             recordBackup: { recordCount += 1 }
         )
 
-        flow.startExport()
+        await flow.startExport()?.value
         flow.markShareCompleted()
         // 面板还开着：写入备份时间会让卡片提前消失，所以只做标记
         #expect(recordCount == 0)
@@ -134,7 +134,7 @@ struct DataExportFlowTests {
     }
 
     @Test("用户取消分享：不调用 markShareCompleted，关闭面板后不记录备份")
-    func cancelledSharingRecordsNothing() throws {
+    func cancelledSharingRecordsNothing() async throws {
         let fileURL = URL(fileURLWithPath: "/tmp/yadoA-flow-cancel-test.yadoabackup")
         var recordCount = 0
         var removedURL: URL?
@@ -144,7 +144,7 @@ struct DataExportFlowTests {
             recordBackup: { recordCount += 1 }
         )
 
-        flow.startExport()
+        await flow.startExport()?.value
         flow.finishSharing()
 
         #expect(recordCount == 0)
@@ -153,7 +153,7 @@ struct DataExportFlowTests {
     }
 
     @Test("完成回调晚于面板关闭到达：立即记录一次")
-    func completionArrivingAfterDismissalRecordsImmediately() throws {
+    func completionArrivingAfterDismissalRecordsImmediately() async throws {
         let fileURL = URL(fileURLWithPath: "/tmp/yadoA-flow-late-test.yadoabackup")
         var recordCount = 0
         let flow = DataExportFlow(
@@ -161,7 +161,7 @@ struct DataExportFlowTests {
             recordBackup: { recordCount += 1 }
         )
 
-        flow.startExport()
+        await flow.startExport()?.value
         flow.finishSharing()
         #expect(recordCount == 0)
 
@@ -174,14 +174,14 @@ struct DataExportFlowTests {
     }
 
     @Test("导出失败路径不记录备份")
-    func failedExportRecordsNothing() throws {
+    func failedExportRecordsNothing() async throws {
         var recordCount = 0
         let flow = DataExportFlow(
             exportAction: { throw BackupExportError.writeFailed },
             recordBackup: { recordCount += 1 }
         )
 
-        flow.startExport()
+        await flow.startExport()?.value
         #expect(flow.state == .failed(.writeFailed))
 
         flow.dismissFailure()
@@ -190,7 +190,7 @@ struct DataExportFlowTests {
     }
 
     @Test("再次导出不继承上一次的完成标记")
-    func newExportDoesNotInheritPreviousCompletion() throws {
+    func newExportDoesNotInheritPreviousCompletion() async throws {
         let fileURL = URL(fileURLWithPath: "/tmp/yadoA-flow-pending-test.yadoabackup")
         var recordCount = 0
         let flow = DataExportFlow(
@@ -198,13 +198,13 @@ struct DataExportFlowTests {
             recordBackup: { recordCount += 1 }
         )
 
-        flow.startExport()
+        await flow.startExport()?.value
         flow.markShareCompleted()
         flow.finishSharing()
         #expect(recordCount == 1)
 
         // 第二次导出分享后取消：完成标记已在上一轮复位，不会再记录
-        flow.startExport()
+        await flow.startExport()?.value
         flow.finishSharing()
         #expect(recordCount == 1)
     }

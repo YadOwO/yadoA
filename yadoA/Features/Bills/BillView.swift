@@ -5,7 +5,8 @@ import SwiftUI
 struct BillView: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
-    @Query private var transactions: [AccountTransaction]
+    /// 只读收支：余额调整和转账不进账单，没必要读出来再逐笔排除。年账单要列全部年份，所以不按时间缩小范围。
+    @Query(AccountTransaction.bookkeepingEntriesDescriptor()) private var transactions: [AccountTransaction]
 
     /// 模式切换保留用户上次选中的月账单年份。
     @State private var period: BillPeriod = .monthly

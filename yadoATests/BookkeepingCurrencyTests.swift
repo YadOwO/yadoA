@@ -77,6 +77,15 @@ struct BookkeepingCurrencyTests {
         #expect(BookkeepingCurrency.fractionDigits(for: "KWD") == 3)
     }
 
+    @Test("小数位按币种缓存：同一币种反复查询结果不变，不同币种互不串值")
+    func fractionDigitsCacheKeepsPerCodeResults() {
+        for _ in 0..<3 {
+            #expect(BookkeepingCurrency.fractionDigits(for: "JPY") == 0)
+            #expect(BookkeepingCurrency.fractionDigits(for: "USD") == 2)
+            #expect(BookkeepingCurrency.fractionDigits(for: "KWD") == 3)
+        }
+    }
+
     @Test("输入的小数位不超过存储精度两位")
     func inputFractionDigitsCapAtTwo() {
         #expect(BookkeepingCurrency.inputFractionDigits(for: "JPY") == 0)

@@ -112,6 +112,15 @@ enum BookkeepingSearchEntryFilter: Equatable, Sendable {
     /// 当前条件是否不限制收支方向。
     var isUnbounded: Bool { self == .all }
 
+    /// 查询时限定的收支方向；不限时为 `nil`。
+    var entryType: BookkeepingEntryType? {
+        switch self {
+        case .all: nil
+        case .expense: .expense
+        case .income: .income
+        }
+    }
+
     /// 判断一笔流水的收支方向是否符合当前条件。
     func matches(_ entryType: BookkeepingEntryType) -> Bool {
         switch self {
@@ -212,6 +221,26 @@ enum BookkeepingSearchHistory {
     }
 }
 
+/// 搜索栏输入的停顿规则：连续打字时不逐字重算，停下来一会儿才搜。
+enum BookkeepingSearchQueryDebounce {
+    /// 最后一次输入后等这么久才让关键词生效。
+    static let pause: Duration = .milliseconds(250)
+
+    /// 实时输入要等多久才生效。
+    ///
+    /// - Parameters:
+    ///   - query: 搜索栏里的实时输入。
+    ///   - committed: 当前已生效的关键词。
+    /// - Returns: 需要等待的时长；清空输入、或与已生效的关键词只差首尾空白时为 `nil`，表示立即生效。
+    static func delay(for query: String, committed: String) -> Duration? {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              trimmed != committed.trimmingCharacters(in: .whitespacesAndNewlines)
+        else { return nil }
+        return pause
+    }
+}
+
 /// 搜索结果关联账户的只读生命周期状态。
 enum BookkeepingTransactionAccountState: Equatable, Sendable {
     /// 账户存在且仍可用，详情允许显示未来编辑入口。
@@ -300,11 +329,391 @@ struct BookkeepingSearchDayPresentation: Identifiable, Equatable {
     /// 当前语言环境下的星期标题。
     let formattedWeekday: String
 
-    /// 同日内按保存时间和 UUID 排序的结果行。
-    let rows: [BookkeepingSearchRowPresentation]
+    /// 同日内按保存时间和 UUID 排序、尚未格式化的结果项。
+    ///
+    /// 搜索可能一次命中几万笔，结果项只带原始值，列表滚到哪一行才格式化那一行（见 `BookkeepingSearchResultItem.row`）。
+    let items: [BookkeepingSearchResultItem]
+
+    /// 同日内按保存时间和 UUID 排序的结果行；每次读取都会格式化当天全部结果，列表里请逐项读 `items`。
+    var rows: [BookkeepingSearchRowPresentation] { items.map(\.row) }
 
     /// 使用业务日作为稳定分组标识。
     var id: Int { transactionDay }
+}
+
+/// 一条命中的搜索结果：只保存格式化所需的原始值，读 `row` 时才生成本地化的结果行。
+struct BookkeepingSearchResultItem: Identifiable, Equatable {
+    /// 索引里的这笔收支。
+    let entry: BookkeepingSearchIndexEntry
+
+    /// 关联账户名称；账户不可用或「不关联账户」时为空。
+    let accountName: String?
+
+    /// 关联账户的当前生命周期状态。
+    let accountState: BookkeepingTransactionAccountState
+
+    /// 这一行是否因为金额与关键词相等而被搜到。
+    let matchesAmount: Bool
+
+    /// 当前语言环境下的业务日期，同一天的结果共用。
+    let formattedDate: String
+
+    /// 金额、原币和账户状态使用的语言环境。
+    let locale: Locale
+
+    /// 流水稳定标识。
+    var id: UUID { entry.id }
+
+    /// 本地化的结果行；与改动前逐行预先格式化的结果完全一致。
+    var row: BookkeepingSearchRowPresentation {
+        let displayAmount = entry.entryType == .income ? entry.amount : -entry.amount
+        let formattedAmount = displayAmount.formattedCurrency(locale: locale, currencyCode: entry.currencyCode)
+        let originalAmountText = entry.foreignAmount.map {
+            ExchangeRateFormatting.originalAmountText($0, locale: locale)
+        }
+        let lines = BookkeepingEntryLines(
+            note: entry.note,
+            categoryTitle: entry.categoryTitle,
+            originalAmountText: originalAmountText
+        )
+        let spokenParts = [
+            lines.title,
+            lines.subtitle,
+            formattedAmount,
+            formattedDate,
+            accountName,
+            accountState.localizedTitle(locale: locale)
+        ].compactMap { $0 }
+
+        return BookkeepingSearchRowPresentation(
+            id: entry.id,
+            categoryTitle: entry.categoryTitle,
+            symbolName: entry.symbolName,
+            formattedAmount: formattedAmount,
+            matchesAmount: matchesAmount,
+            transactionDay: entry.transactionDay,
+            formattedDate: formattedDate,
+            accountName: accountName,
+            accountState: accountState,
+            note: entry.note,
+            accessibilityLabel: spokenParts.joined(separator: ", "),
+            originalAmountText: originalAmountText
+        )
+    }
+}
+
+/// 搜索索引里一笔已校验的收支：数据变化时从流水里取一次，之后每次输入关键词只在这些值上筛选。
+struct BookkeepingSearchIndexEntry: Equatable {
+    /// 流水稳定标识。
+    let id: UUID
+
+    /// 流水绑定的账户 UUID。
+    let accountID: UUID
+
+    /// `YYYYMMDD` 业务日。
+    let transactionDay: Int
+
+    /// 业务日在索引日历下的日期。
+    let date: Date
+
+    /// 已校验的正数金额。
+    let amount: Decimal
+
+    /// 金额的币种。
+    let currencyCode: String
+
+    /// 收支方向。
+    let entryType: BookkeepingEntryType
+
+    /// 含收支方向前缀的分类标识，例如 `expense.dining`。
+    let categoryID: String
+
+    /// 当前语言环境下的分类名称。
+    let categoryTitle: String
+
+    /// 分类图标；解析不到时为通用图标。
+    let symbolName: String
+
+    /// 去掉首尾空白的备注；为空时为 `nil`。
+    let note: String?
+
+    /// 外币记录的原币信息；普通记录为 `nil`。
+    let foreignAmount: ForeignAmount?
+}
+
+/// 关键词匹配只需要的三个值，可以交给后台线程逐笔比对。
+nonisolated struct BookkeepingSearchMatchKey: Sendable {
+    /// 当前语言环境下的分类名称。
+    let categoryTitle: String
+
+    /// 去掉首尾空白的备注；为空时为 `nil`。
+    let note: String?
+
+    /// 已校验的正数金额，和关键词解析出的金额比较。
+    let amount: Decimal
+}
+
+/// 关键词匹配规则：分类名称或备注包含关键词（忽略大小写、变音符和全半角），或金额与关键词完全相等。
+///
+/// 没有改成预先折叠文字再做普通包含：`String.folding` 加 `contains` 与带语言环境的 `range(of:options:locale:)`
+/// 并不保证结果相同（例如德语 ß 与 ss、土耳其语的 i），既不能替代，也不能保证当预筛不漏结果。
+/// 这里保留原来的匹配方式，只把它挪到后台线程，并把每个分类名称的匹配结果在一次搜索里缓存起来。
+nonisolated enum BookkeepingSearchMatcher {
+    /// 结果行标出命中位置和搜索判断命中共用的选项。
+    static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+
+    /// 关键词在一段文字里首个命中的范围；关键词为空或没有命中时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - query: 用户输入的关键词，首尾空白会被去掉。
+    ///   - value: 结果行上显示的分类或备注。
+    ///   - locale: 匹配使用的语言环境。
+    static func matchRange(of query: String, in value: String, locale: Locale) -> Range<String.Index>? {
+        let cleaned = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+        return value.range(of: cleaned, options: options, locale: locale)
+    }
+
+    /// 从候选位置里挑出与关键词匹配的结果，保持候选的原有顺序。
+    ///
+    /// - Parameters:
+    ///   - keys: 索引里每笔收支的匹配值。
+    ///   - offsets: 要检查的位置，已按展示顺序排好。
+    ///   - normalizedQuery: 已去掉首尾空白、非空的关键词。
+    ///   - parsedAmount: 关键词按当前语言环境解析出的金额；不是金额时为 `nil`。
+    ///   - locale: 匹配使用的语言环境。
+    /// - Returns: 命中的位置；所在任务被取消时返回 `nil`。
+    static func matchingOffsets(
+        keys: [BookkeepingSearchMatchKey],
+        among offsets: [Int],
+        normalizedQuery: String,
+        parsedAmount: Decimal?,
+        locale: Locale
+    ) -> [Int]? {
+        // 分类只有几十个，每个分类名称在一次搜索里只比对一次。
+        var titleCache: [String: Bool] = [:]
+        var result: [Int] = []
+        for (position, offset) in offsets.enumerated() {
+            if position % 2_048 == 2_047, Task.isCancelled { return nil }
+            let key = keys[offset]
+            if let parsedAmount, parsedAmount == key.amount {
+                result.append(offset)
+                continue
+            }
+            let isTitleMatched: Bool
+            if let cached = titleCache[key.categoryTitle] {
+                isTitleMatched = cached
+            } else {
+                isTitleMatched = key.categoryTitle.range(of: normalizedQuery, options: options, locale: locale) != nil
+                titleCache[key.categoryTitle] = isTitleMatched
+            }
+            if isTitleMatched {
+                result.append(offset)
+            } else if let note = key.note,
+                      note.range(of: normalizedQuery, options: options, locale: locale) != nil {
+                result.append(offset)
+            }
+        }
+        return result
+    }
+
+    /// 在后台线程执行 `matchingOffsets`，输入关键词时不占用主线程。
+    ///
+    /// - Returns: 命中的位置；所在任务被取消时返回 `nil`。
+    @concurrent
+    static func matchingOffsetsInBackground(
+        keys: [BookkeepingSearchMatchKey],
+        among offsets: [Int],
+        normalizedQuery: String,
+        parsedAmount: Decimal?,
+        locale: Locale
+    ) async -> [Int]? {
+        matchingOffsets(
+            keys: keys,
+            among: offsets,
+            normalizedQuery: normalizedQuery,
+            parsedAmount: parsedAmount,
+            locale: locale
+        )
+    }
+}
+
+/// 一批收支的搜索索引：每笔只校验、取分类名称一次，按展示顺序（最新在前）排好。
+///
+/// 输入关键词、切换筛选时都在索引上筛选，不再逐笔校验流水；数据保存后由页面重建。
+struct BookkeepingSearchIndex {
+    /// 按展示顺序排好的有效收支。
+    let entries: [BookkeepingSearchIndexEntry]
+
+    /// 与 `entries` 一一对应的关键词匹配值。
+    let matchKeys: [BookkeepingSearchMatchKey]
+
+    /// 各账户的展示名称与状态；不在其中的账户按「已不存在」处理。
+    private let accountsByID: [UUID: AccountInfo]
+
+    /// 结果行展示的账户信息。
+    private struct AccountInfo {
+        /// 展示名称；「不关联账户」为空。
+        let name: String?
+
+        /// 当前生命周期状态。
+        let state: BookkeepingTransactionAccountState
+    }
+
+    /// 逐笔校验流水，生成索引；余额调整、未知类型、损坏载荷和无效业务日都不进索引。
+    ///
+    /// - Parameters:
+    ///   - transactions: 要建索引的流水，顺序不限。
+    ///   - accounts: 启用与停用的账户快照。
+    ///   - calendar: 提供业务日时区的日历。
+    ///   - locale: 分类名称、账户名称使用的语言环境。
+    ///   - catalog: 解析分类名称与图标使用的分类目录。
+    init(
+        transactions: [AccountTransaction],
+        accounts: [Account],
+        calendar sourceCalendar: Calendar = .current,
+        locale: Locale = .current,
+        catalog: BookkeepingCategoryCatalog = .presets
+    ) {
+        var builder = Builder(accounts: accounts, calendar: sourceCalendar, locale: locale, catalog: catalog)
+        for transaction in AccountTransactionOrdering.sorted(transactions, by: { $0 }) {
+            builder.add(transaction)
+        }
+        self = builder.index
+    }
+
+    /// 与同步初始化相同，但每处理一批流水让出一次主线程；所在任务被取消时返回 `nil`。
+    ///
+    /// 参数含义同 `init(transactions:accounts:calendar:locale:catalog:)`。
+    static func building(
+        transactions: [AccountTransaction],
+        accounts: [Account],
+        calendar: Calendar,
+        locale: Locale,
+        catalog: BookkeepingCategoryCatalog
+    ) async -> BookkeepingSearchIndex? {
+        var builder = Builder(accounts: accounts, calendar: calendar, locale: locale, catalog: catalog)
+        for (index, transaction) in AccountTransactionOrdering.sorted(transactions, by: { $0 }).enumerated() {
+            builder.add(transaction)
+            if index % 2_000 == 1_999 {
+                // 让出主线程，界面照常响应；数据或条件又变了就放弃这一次
+                await Task.yield()
+                if Task.isCancelled { return nil }
+            }
+        }
+        return Task.isCancelled ? nil : builder.index
+    }
+
+    /// 直接用已建好的数组创建索引。
+    private init(
+        entries: [BookkeepingSearchIndexEntry],
+        matchKeys: [BookkeepingSearchMatchKey],
+        accountsByID: [UUID: AccountInfo]
+    ) {
+        self.entries = entries
+        self.matchKeys = matchKeys
+        self.accountsByID = accountsByID
+    }
+
+    /// 结果行使用的账户名称与状态。
+    ///
+    /// - Parameter accountID: 流水绑定的账户 UUID。
+    func account(for accountID: UUID) -> (name: String?, state: BookkeepingTransactionAccountState) {
+        guard let info = accountsByID[accountID] else { return (nil, .unavailable) }
+        return (info.name, info.state)
+    }
+
+    /// 逐笔追加流水的索引构建器，同步和分批两种构建方式共用。
+    private struct Builder {
+        /// 分类名称使用的语言环境。
+        private let locale: Locale
+
+        /// 分类目录。
+        private let catalog: BookkeepingCategoryCatalog
+
+        /// 业务日解析缓存。
+        private var dayCache: TransactionDay.DateCache
+
+        /// 按分类标识缓存的分类名称与图标。
+        private var categories: [String: (title: String, symbolName: String)?] = [:]
+
+        /// 已追加的收支。
+        private var entries: [BookkeepingSearchIndexEntry] = []
+
+        /// 已追加的匹配值。
+        private var matchKeys: [BookkeepingSearchMatchKey] = []
+
+        /// 各账户的展示信息。
+        private let accountsByID: [UUID: AccountInfo]
+
+        /// 准备构建，账户名称在这里一次算好。
+        init(accounts: [Account], calendar sourceCalendar: Calendar, locale: Locale, catalog: BookkeepingCategoryCatalog) {
+            let calendar = TransactionDay.gregorianCalendar(basedOn: sourceCalendar, locale: locale)
+            self.locale = locale
+            self.catalog = catalog
+            self.dayCache = TransactionDay.DateCache(calendar: calendar, locale: locale)
+            // 同一家银行的几张卡名称带卡种，同名的再带尾号，与记账详情一致
+            let accountNames = Account.displayNames(for: accounts, locale: locale)
+            var accountsByID: [UUID: AccountInfo] = [:]
+            accountsByID.reserveCapacity(accounts.count)
+            for account in accounts where accountsByID[account.id] == nil {
+                accountsByID[account.id] = AccountInfo(
+                    // 「不关联账户」对用户只是「这笔不动余额」，列表里不写账户名
+                    name: account.isUnlinked ? nil : accountNames[account.id],
+                    state: BookkeepingTransactionAccountState(account: account)
+                )
+            }
+            self.accountsByID = accountsByID
+        }
+
+        /// 校验并追加一笔流水；不能搜索的流水直接跳过。
+        mutating func add(_ transaction: AccountTransaction) {
+            guard let payload = try? transaction.validatedPayload(),
+                  let entry = payload.bookkeepingAmount,
+                  let categoryID = payload.categoryID,
+                  let resolvedCategory = category(for: categoryID, payload: payload),
+                  let date = dayCache.date(for: transaction.transactionDay)
+            else { return }
+            let note = BookkeepingSearchPresentation.sanitizedOptionalText(transaction.note)
+            entries.append(BookkeepingSearchIndexEntry(
+                id: transaction.id,
+                accountID: transaction.accountID,
+                transactionDay: transaction.transactionDay,
+                date: date,
+                amount: entry.amount,
+                currencyCode: transaction.currencyCode,
+                entryType: entry.entryType,
+                categoryID: categoryID,
+                categoryTitle: resolvedCategory.title,
+                symbolName: resolvedCategory.symbolName,
+                note: note,
+                foreignAmount: transaction.foreignAmount
+            ))
+            matchKeys.append(BookkeepingSearchMatchKey(
+                categoryTitle: resolvedCategory.title,
+                note: note,
+                amount: entry.amount
+            ))
+        }
+
+        /// 分类名称与图标，每个分类只解析一次；名称解析不到时这一类不进索引。
+        private mutating func category(
+            for categoryID: String,
+            payload: AccountTransactionPayload
+        ) -> (title: String, symbolName: String)? {
+            if let cached = categories[categoryID] { return cached }
+            let resolved = payload.categoryTitle(locale: locale, catalog: catalog).map { title in
+                (title: title, symbolName: payload.categorySymbolName(in: catalog) ?? BookkeepingSearchPresentation.fallbackSymbolName)
+            }
+            categories[categoryID] = .some(resolved)
+            return resolved
+        }
+
+        /// 构建完成的索引。
+        var index: BookkeepingSearchIndex {
+            BookkeepingSearchIndex(entries: entries, matchKeys: matchKeys, accountsByID: accountsByID)
+        }
+    }
 }
 
 /// 搜索页由已提交条件派生出的三种页面状态。
@@ -348,9 +757,36 @@ struct BookkeepingSearchPresentation {
     /// 初始页最多展示的类别建议数量。
     static let suggestionLimit = 5
 
-    /// 复用首页的跨账户稳定排序描述符，避免查询层出现不同顺序。
+    /// 跨账户读取全部流水、按首页同一稳定顺序排列的描述符；分类明细等旧调用方仍在使用。
     static func descriptor() -> FetchDescriptor<AccountTransaction> {
-        HomeOverviewPresentation.descriptor()
+        FetchDescriptor(sortBy: AccountTransactionOrdering.sortDescriptors)
+    }
+
+    /// 搜索页建索引时读取的流水：只要收支，选了时间范围就只读这段业务日，选了收支方向就只读这一种。
+    ///
+    /// - Parameters:
+    ///   - timeFilter: 已提交的时间条件。
+    ///   - entryFilter: 已选中的收支方向条件。
+    /// - Returns: 按首页同一稳定顺序排列的描述符。
+    static func descriptor(
+        timeFilter: BookkeepingSearchTimeFilter,
+        entryFilter: BookkeepingSearchEntryFilter
+    ) -> FetchDescriptor<AccountTransaction> {
+        AccountTransaction.bookkeepingEntriesDescriptor(
+            from: timeFilter.dateRange?.startDay ?? Int.min,
+            through: timeFilter.dateRange?.endDay ?? Int.max,
+            entryType: entryFilter.entryType
+        )
+    }
+
+    /// 没有搜索条件时，为常用分类读取的最近收支条数；够凑出几个不同分类，又不必读整个账本。
+    static let suggestionFetchLimit = 300
+
+    /// 常用分类读取的最近收支：只要收支、最新在前、最多 `suggestionFetchLimit` 条。
+    static func suggestionDescriptor() -> FetchDescriptor<AccountTransaction> {
+        var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(from: Int.min, through: Int.max)
+        descriptor.fetchLimit = suggestionFetchLimit
+        return descriptor
     }
 
     /// 创建按稳定 UUID 定向读取单笔流水的描述符。
@@ -374,10 +810,30 @@ struct BookkeepingSearchPresentation {
         )
     }
 
+    /// 是否没有任何搜索条件；此时页面展示最近搜索和常用分类，不列出流水。
+    ///
+    /// - Parameters:
+    ///   - query: 关键词原文，首尾空白不算条件。
+    ///   - timeFilter: 已提交的时间条件。
+    ///   - entryFilter: 已选中的收支方向条件。
+    ///   - categoryID: 限定的分类；为 `nil` 时不限。
+    static func isInitial(
+        query: String,
+        timeFilter: BookkeepingSearchTimeFilter,
+        entryFilter: BookkeepingSearchEntryFilter,
+        categoryID: String? = nil
+    ) -> Bool {
+        query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && timeFilter.isUnbounded
+            && entryFilter.isUnbounded
+            && categoryID == nil
+    }
+
     /// 将流水与账户快照转换为可搜索的本地化结果。
     ///
     /// 该投影先校验业务日和支出载荷，再执行关键词与时间条件，最后才创建
-    /// 格式化结果行；余额调整、未知类型、损坏载荷和标题均不会进入搜索语义。
+    /// 结果项；余额调整、未知类型、损坏载荷和标题均不会进入搜索语义。
+    /// 一次性的调用（分类明细、测试）用它；搜索页改为先建 `BookkeepingSearchIndex`，再用 `init(index:...)`。
     ///
     /// - Parameters:
     ///   - transactions: SwiftData 提供的跨账户流水快照。
@@ -402,142 +858,191 @@ struct BookkeepingSearchPresentation {
         catalog: BookkeepingCategoryCatalog = .presets
     ) {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let calendar = TransactionDay.gregorianCalendar(
-            basedOn: sourceCalendar,
-            locale: locale
-        )
-        self.normalizedQuery = normalizedQuery
-        self.timeFilter = timeFilter
-        self.entryFilter = entryFilter
-
-        guard !normalizedQuery.isEmpty || !timeFilter.isUnbounded || !entryFilter.isUnbounded || categoryID != nil else {
-            self.state = .initial
-            self.dayGroups = []
-            self.summary = nil
-            self.suggestions = Self.categorySuggestions(
-                from: transactions,
-                locale: locale,
-                catalog: catalog
+        guard !Self.isInitial(
+            query: normalizedQuery,
+            timeFilter: timeFilter,
+            entryFilter: entryFilter,
+            categoryID: categoryID
+        ) else {
+            self.init(
+                normalizedQuery: normalizedQuery,
+                timeFilter: timeFilter,
+                entryFilter: entryFilter,
+                dayGroups: [],
+                summary: nil,
+                suggestions: Self.categorySuggestions(from: transactions, locale: locale, catalog: catalog),
+                isInitial: true
             )
             return
         }
-        self.suggestions = []
 
-        var accountsByID: [UUID: Account] = [:]
-        accountsByID.reserveCapacity(accounts.count)
-        for account in accounts where accountsByID[account.id] == nil {
-            accountsByID[account.id] = account
-        }
-        // 同一家银行的几张卡名称带卡种，同名的再带尾号，与记账详情一致
-        let accountNames = Account.displayNames(for: accounts, locale: locale)
-
-        let parsedAmount = normalizedQuery.isEmpty
-            ? nil
-            : AccountAmountParser.amount(from: normalizedQuery, locale: locale)
-        // 业务日与分类的种类远少于流水数量，日期解析和分类本地化各自只做一次。
-        var dayCache = TransactionDay.DateCache(calendar: calendar, locale: locale)
-        var categoryTitles: [String: String] = [:]
-        let filteredTransactions = transactions
-            .compactMap { transaction -> ValidatedTransaction? in
-                // 先用整数业务日排除范围外的流水，避免为其校验载荷。
-                let matchesDate = timeFilter.dateRange?.contains(transaction.transactionDay) ?? true
-                guard matchesDate,
-                      let payload = try? transaction.validatedPayload(),
-                      categoryID == nil || payload.categoryID == categoryID,
-                      let searchablePayload = Self.searchablePayload(
-                          from: payload,
-                          locale: locale,
-                          catalog: catalog,
-                          categoryTitles: &categoryTitles
-                      )
-                else {
-                    return nil
-                }
-                guard entryFilter.matches(searchablePayload.entryType) else {
-                    return nil
-                }
-                let amount = searchablePayload.amount
-                let categoryTitle = searchablePayload.categoryTitle
-
-                let note = Self.sanitizedOptionalText(transaction.note)
-                let matchesQuery = normalizedQuery.isEmpty
-                    || Self.matches(
-                        normalizedQuery,
-                        categoryTitle: categoryTitle,
-                        note: note,
-                        amount: amount,
-                        parsedAmount: parsedAmount,
-                        locale: locale
-                    )
-                guard matchesQuery,
-                      dayCache.date(for: transaction.transactionDay) != nil
-                else {
-                    return nil
-                }
-
-                let account = accountsByID[transaction.accountID]
-                return ValidatedTransaction(
-                    transaction: transaction,
-                    amount: amount,
-                    entryType: searchablePayload.entryType,
-                    categoryTitle: categoryTitle,
-                    // 图标只为通过全部条件的流水解析，不增加被过滤流水的计算。
-                    symbolName: payload.categorySymbolName(in: catalog) ?? Self.fallbackSymbolName,
-                    matchesAmount: parsedAmount == amount,
-                    // 「不关联账户」对用户只是「这笔不动余额」，列表里不写账户名
-                    accountName: account?.isUnlinked == true ? nil : account.flatMap { accountNames[$0.id] },
-                    accountState: BookkeepingTransactionAccountState(account: account),
-                    note: note
-                )
-            }
-        let validTransactions = AccountTransactionOrdering.sorted(filteredTransactions, by: \.transaction)
-
-        let groupedTransactions = Dictionary(
-            grouping: validTransactions,
-            by: \ValidatedTransaction.transaction.transactionDay
+        // 先用整数业务日排除范围外的流水，避免为其校验载荷。
+        let candidates = timeFilter.dateRange.map { range in
+            transactions.filter { range.contains($0.transactionDay) }
+        } ?? transactions
+        let index = BookkeepingSearchIndex(
+            transactions: candidates,
+            accounts: accounts,
+            calendar: sourceCalendar,
+            locale: locale,
+            catalog: catalog
         )
+        let parsedAmount = Self.parsedAmount(from: normalizedQuery, locale: locale)
+        let offsets = Self.candidateOffsets(
+            in: index,
+            timeFilter: timeFilter,
+            entryFilter: entryFilter,
+            categoryID: categoryID
+        )
+        let matchedOffsets = normalizedQuery.isEmpty
+            ? offsets
+            : BookkeepingSearchMatcher.matchingOffsets(
+                keys: index.matchKeys,
+                among: offsets,
+                normalizedQuery: normalizedQuery,
+                parsedAmount: parsedAmount,
+                locale: locale
+            ) ?? []
+        self.init(
+            index: index,
+            matchedOffsets: matchedOffsets,
+            normalizedQuery: normalizedQuery,
+            timeFilter: timeFilter,
+            entryFilter: entryFilter,
+            parsedAmount: parsedAmount,
+            calendar: sourceCalendar,
+            locale: locale
+        )
+    }
+
+    /// 用已建好的索引和已命中的位置生成结果；搜索页在后台算完关键词匹配后调用。
+    ///
+    /// 只按业务日分组、合计金额并格式化每天的日期，结果行等列表滚到时才格式化。
+    ///
+    /// - Parameters:
+    ///   - index: 搜索索引。
+    ///   - matchedOffsets: 通过全部条件的索引位置，按展示顺序升序排列。
+    ///   - normalizedQuery: 已去掉首尾空白的关键词。
+    ///   - timeFilter: 已提交的时间条件。
+    ///   - entryFilter: 已选中的收支方向条件。
+    ///   - parsedAmount: 关键词解析出的金额，用于标出因金额命中的行；不是金额时为 `nil`。
+    ///   - calendar: 提供业务日时区的日历，须与建索引时相同。
+    ///   - locale: 日期、金额和账户状态使用的语言环境。
+    init(
+        index: BookkeepingSearchIndex,
+        matchedOffsets: [Int],
+        normalizedQuery: String,
+        timeFilter: BookkeepingSearchTimeFilter,
+        entryFilter: BookkeepingSearchEntryFilter,
+        parsedAmount: Decimal?,
+        calendar sourceCalendar: Calendar = .current,
+        locale: Locale = .current
+    ) {
+        let calendar = TransactionDay.gregorianCalendar(basedOn: sourceCalendar, locale: locale)
         let weekdayFormatter = BookkeepingDateFormatting.formatter(
             template: "EEEE",
             locale: locale,
             calendar: calendar
         )
-        let dayGroups: [BookkeepingSearchDayPresentation] = groupedTransactions.keys.sorted(by: >).compactMap {
-            transactionDay in
-            guard let date = dayCache.date(for: transactionDay) else {
-                return nil
-            }
-            let formattedDate = BookkeepingDateFormatting.shortDate(
-                date,
-                locale: locale,
-                calendar: calendar
-            )
-            let rows = groupedTransactions[transactionDay, default: []].map {
-                Self.row(for: $0, formattedDate: formattedDate, locale: locale)
-            }
-            return BookkeepingSearchDayPresentation(
-                transactionDay: transactionDay,
-                formattedDate: formattedDate,
-                formattedWeekday: weekdayFormatter.string(from: date),
-                rows: rows
-            )
-        }
-        self.dayGroups = dayGroups
-        self.state = dayGroups.isEmpty ? .noResults : .results
-        self.summary = dayGroups.isEmpty
-            ? nil
-            : BookkeepingSearchSummary(
-                count: validTransactions.count,
-                incomeTotal: validTransactions.reduce(into: Decimal.zero) { total, item in
-                    if item.entryType == .income { total += item.amount }
-                },
-                expenseTotal: validTransactions.reduce(into: Decimal.zero) { total, item in
-                    if item.entryType == .expense { total += item.amount }
+        var dayGroups: [BookkeepingSearchDayPresentation] = []
+        var incomeTotal = Decimal.zero
+        var expenseTotal = Decimal.zero
+        // 索引已按业务日倒序排好，命中的位置保持这个顺序，同一天的结果总是连在一起。
+        var position = matchedOffsets.startIndex
+        while position < matchedOffsets.endIndex {
+            let first = index.entries[matchedOffsets[position]]
+            let formattedDate = BookkeepingDateFormatting.shortDate(first.date, locale: locale, calendar: calendar)
+            var items: [BookkeepingSearchResultItem] = []
+            while position < matchedOffsets.endIndex,
+                  index.entries[matchedOffsets[position]].transactionDay == first.transactionDay {
+                let entry = index.entries[matchedOffsets[position]]
+                switch entry.entryType {
+                case .income: incomeTotal += entry.amount
+                case .expense: expenseTotal += entry.amount
                 }
-            )
+                let account = index.account(for: entry.accountID)
+                items.append(BookkeepingSearchResultItem(
+                    entry: entry,
+                    accountName: account.name,
+                    accountState: account.state,
+                    matchesAmount: parsedAmount == entry.amount,
+                    formattedDate: formattedDate,
+                    locale: locale
+                ))
+                position += 1
+            }
+            dayGroups.append(BookkeepingSearchDayPresentation(
+                transactionDay: first.transactionDay,
+                formattedDate: formattedDate,
+                formattedWeekday: weekdayFormatter.string(from: first.date),
+                items: items
+            ))
+        }
+        self.init(
+            normalizedQuery: normalizedQuery,
+            timeFilter: timeFilter,
+            entryFilter: entryFilter,
+            dayGroups: dayGroups,
+            summary: dayGroups.isEmpty
+                ? nil
+                : BookkeepingSearchSummary(
+                    count: matchedOffsets.count,
+                    incomeTotal: incomeTotal,
+                    expenseTotal: expenseTotal
+                ),
+            suggestions: [],
+            isInitial: false
+        )
+    }
+
+    /// 直接保存各项结果；其他初始化方法最后都走这里。
+    private init(
+        normalizedQuery: String,
+        timeFilter: BookkeepingSearchTimeFilter,
+        entryFilter: BookkeepingSearchEntryFilter,
+        dayGroups: [BookkeepingSearchDayPresentation],
+        summary: BookkeepingSearchSummary?,
+        suggestions: [BookkeepingSearchSuggestion],
+        isInitial: Bool
+    ) {
+        self.normalizedQuery = normalizedQuery
+        self.timeFilter = timeFilter
+        self.entryFilter = entryFilter
+        self.state = isInitial ? .initial : (dayGroups.isEmpty ? .noResults : .results)
+        self.dayGroups = dayGroups
+        self.summary = summary
+        self.suggestions = suggestions
+    }
+
+    /// 索引里通过时间、收支方向和分类条件的位置，按展示顺序排列；关键词另由 `BookkeepingSearchMatcher` 判断。
+    ///
+    /// - Parameters:
+    ///   - index: 搜索索引。
+    ///   - timeFilter: 已提交的时间条件。
+    ///   - entryFilter: 已选中的收支方向条件。
+    ///   - categoryID: 限定的分类；为 `nil` 时不限。
+    static func candidateOffsets(
+        in index: BookkeepingSearchIndex,
+        timeFilter: BookkeepingSearchTimeFilter,
+        entryFilter: BookkeepingSearchEntryFilter,
+        categoryID: String? = nil
+    ) -> [Int] {
+        let range = timeFilter.dateRange
+        return index.entries.indices.filter { offset in
+            let entry = index.entries[offset]
+            return (range?.contains(entry.transactionDay) ?? true)
+                && entryFilter.matches(entry.entryType)
+                && (categoryID == nil || entry.categoryID == categoryID)
+        }
+    }
+
+    /// 关键词按当前语言环境解析出的金额；关键词为空或不是金额时为 `nil`。
+    static func parsedAmount(from normalizedQuery: String, locale: Locale) -> Decimal? {
+        normalizedQuery.isEmpty ? nil : AccountAmountParser.amount(from: normalizedQuery, locale: locale)
     }
 
     /// 分类图标缺失时使用的通用图标。
-    private static let fallbackSymbolName = "tag"
+    static let fallbackSymbolName = "tag"
 
     /// 关键词在一段文字里命中的位置，供结果行标出命中的字。
     ///
@@ -549,13 +1054,7 @@ struct BookkeepingSearchPresentation {
     ///   - locale: 匹配使用的语言环境。
     /// - Returns: 首个命中的范围；关键词为空或没有命中时为 `nil`。
     static func matchRange(of query: String, in value: String, locale: Locale) -> Range<String.Index>? {
-        let cleaned = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else { return nil }
-        return value.range(
-            of: cleaned,
-            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-            locale: locale
-        )
+        BookkeepingSearchMatcher.matchRange(of: query, in: value, locale: locale)
     }
 
     /// 按稳定流水 UUID 定向解析详情，不会缺失时降级到其他流水。
@@ -673,35 +1172,6 @@ struct BookkeepingSearchPresentation {
         )
     }
 
-    /// 已完成业务日、载荷和匹配条件校验的中间流水。
-    private struct ValidatedTransaction {
-        /// 原始流水，用于稳定标识和最终金额展示。
-        let transaction: AccountTransaction
-
-        /// 已校验的精确记账金额。
-        let amount: Decimal
-
-        /// 当前流水的收支方向。
-        let entryType: BookkeepingEntryType
-        /// 当前语言环境下的分类名称。
-        let categoryTitle: String
-
-        /// 分类使用的 SF Symbol 名称。
-        let symbolName: String
-
-        /// 金额是否与关键词解析出的金额相等。
-        let matchesAmount: Bool
-
-        /// 关联账户名称；孤立流水为空。
-        let accountName: String?
-
-        /// 账户当前生命周期状态。
-        let accountState: BookkeepingTransactionAccountState
-
-        /// 清理后的可选备注。
-        let note: String?
-    }
-
     /// 搜索列表与详情共用的收支载荷投影。
     private struct SearchablePayload {
         /// 已校验的正数金额。
@@ -715,7 +1185,14 @@ struct BookkeepingSearchPresentation {
     }
 
     /// 从最近的有效收支记录提取类别，保证每个建议都能通过现有关键词搜索找到结果。
-    private static func categorySuggestions(
+    ///
+    /// 按最新在前逐笔查看，凑满 `suggestionLimit` 个不同分类就停；搜索页只交给它最近的一批收支。
+    ///
+    /// - Parameters:
+    ///   - transactions: 要查看的流水，顺序不限。
+    ///   - locale: 分类名称使用的语言环境。
+    ///   - catalog: 解析分类名称与图标使用的分类目录。
+    static func categorySuggestions(
         from transactions: [AccountTransaction],
         locale: Locale,
         catalog: BookkeepingCategoryCatalog
@@ -780,75 +1257,8 @@ struct BookkeepingSearchPresentation {
         )
     }
 
-    /// 将已过滤的中间结果格式化为结果行。
-    private static func row(
-        for transaction: ValidatedTransaction,
-        formattedDate: String,
-        locale: Locale
-    ) -> BookkeepingSearchRowPresentation {
-        let displayAmount = transaction.entryType == .income
-            ? transaction.amount
-            : -transaction.amount
-        let formattedAmount = displayAmount.formattedCurrency(
-            locale: locale,
-            currencyCode: transaction.transaction.currencyCode
-        )
-        let lines = BookkeepingEntryLines(
-            note: transaction.note,
-            categoryTitle: transaction.categoryTitle,
-            originalAmountText: transaction.transaction.foreignAmount.map {
-                ExchangeRateFormatting.originalAmountText($0, locale: locale)
-            }
-        )
-        let spokenParts = [
-            lines.title,
-            lines.subtitle,
-            formattedAmount,
-            formattedDate,
-            transaction.accountName,
-            transaction.accountState.localizedTitle(locale: locale)
-        ].compactMap { $0 }
-
-        return BookkeepingSearchRowPresentation(
-            id: transaction.transaction.id,
-            categoryTitle: transaction.categoryTitle,
-            symbolName: transaction.symbolName,
-            formattedAmount: formattedAmount,
-            matchesAmount: transaction.matchesAmount,
-            transactionDay: transaction.transaction.transactionDay,
-            formattedDate: formattedDate,
-            accountName: transaction.accountName,
-            accountState: transaction.accountState,
-            note: transaction.note,
-            accessibilityLabel: spokenParts.joined(separator: ", "),
-            originalAmountText: transaction.transaction.foreignAmount.map {
-                ExchangeRateFormatting.originalAmountText($0, locale: locale)
-            }
-        )
-    }
-
-    /// 执行类别、备注包含匹配与精确金额匹配的 OR 组合。
-    private static func matches(
-        _ query: String,
-        categoryTitle: String,
-        note: String?,
-        amount: Decimal,
-        parsedAmount: Decimal?,
-        locale: Locale
-    ) -> Bool {
-        let textMatches = contains(query, in: categoryTitle, locale: locale)
-            || (note.map { contains(query, in: $0, locale: locale) } ?? false)
-        let amountMatches = parsedAmount.map { $0 == amount } ?? false
-        return textMatches || amountMatches
-    }
-
-    /// 使用注入语言环境进行不区分大小写和变音符的包含匹配。
-    private static func contains(_ query: String, in value: String, locale: Locale) -> Bool {
-        matchRange(of: query, in: value, locale: locale) != nil
-    }
-
     /// 将空白可选文本归一为 `nil`，避免脏数据影响匹配和展示。
-    private static func sanitizedOptionalText(_ value: String?) -> String? {
+    static func sanitizedOptionalText(_ value: String?) -> String? {
         guard let value else { return nil }
         let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned

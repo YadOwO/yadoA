@@ -204,13 +204,7 @@ struct ChartOverviewPresentation: Equatable {
             locale: locale,
             calendar: calendar
         )
-        // 区间右端是开的，最后一天是结束时刻的前一天
-        self.dayRange = calendar.date(byAdding: .day, value: -1, to: interval.end).flatMap { lastDate in
-            BookkeepingSearchDateRange(
-                startDay: TransactionDay.encode(interval.start, calendar: calendar),
-                endDay: TransactionDay.encode(lastDate, calendar: calendar)
-            )
-        }
+        self.dayRange = Self.dayRange(of: interval, calendar: calendar)
         self.totalAmount = periodTransactions.reduce(into: Decimal.zero) { total, transaction in
             total += transaction.amount
         }
@@ -376,6 +370,21 @@ struct ChartOverviewPresentation: Equatable {
             categoryID: categoryID,
             payload: payload
         )
+    }
+
+    /// 把周期的半开区间换成包含起止两天的业务日范围；日历推算失败时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - interval: 周期的半开区间。
+    ///   - calendar: 已统一为图表公历的日历。
+    private static func dayRange(of interval: DateInterval, calendar: Calendar) -> BookkeepingSearchDateRange? {
+        // 区间右端是开的，最后一天是结束时刻的前一天
+        calendar.date(byAdding: .day, value: -1, to: interval.end).flatMap { lastDate in
+            BookkeepingSearchDateRange(
+                startDay: TransactionDay.encode(interval.start, calendar: calendar),
+                endDay: TransactionDay.encode(lastDate, calendar: calendar)
+            )
+        }
     }
 
     /// 返回日期所在周、月或年的半开区间。
@@ -549,6 +558,160 @@ struct ChartOverviewPresentation: Equatable {
         calendar: Calendar
     ) -> DateFormatter {
         BookkeepingDateFormatting.formatter(template: template, locale: locale, calendar: calendar)
+    }
+}
+
+// MARK: - 按周期读取
+
+extension ChartOverviewPresentation {
+    /// 首次进入图表、还没有选定日期时，判断初始周期要看的三条“只取一笔”的查询。
+    ///
+    /// 与 `initialAnchorDate(transactions:...)` 同一规则：本月有所选类型的收支就看本月，
+    /// 否则看此前最近的一笔，再否则看此后最早的一笔；三条查询都只读一行，不必把整个账本读进内存。
+    struct InitialAnchorDescriptors {
+        /// 本月内所选类型的任意一笔。
+        let currentMonth: FetchDescriptor<AccountTransaction>
+
+        /// 本月之前所选类型最晚的一笔。
+        let latestBefore: FetchDescriptor<AccountTransaction>
+
+        /// 本月之后所选类型最早的一笔。
+        let earliestAfter: FetchDescriptor<AccountTransaction>
+
+        /// 已经选定日期、不需要推算初始周期时使用：三条查询都什么也不读。
+        static var matchingNothing: InitialAnchorDescriptors {
+            InitialAnchorDescriptors(
+                currentMonth: ChartOverviewPresentation.emptyDescriptor(),
+                latestBefore: ChartOverviewPresentation.emptyDescriptor(),
+                earliestAfter: ChartOverviewPresentation.emptyDescriptor()
+            )
+        }
+    }
+
+    /// 周期包含起止两天的业务日范围，与 `dayRange` 属性同一算法；页面据此只查询这一段时间的流水。
+    ///
+    /// - Parameters:
+    ///   - period: 周、月或年周期。
+    ///   - anchorDate: 定位周期的日期。
+    ///   - sourceCalendar: 提供时区和周起始规则的日历。
+    ///   - locale: 图表使用的语言环境。
+    /// - Returns: 周期的业务日范围；日历推算失败时为 `nil`。
+    static func dayRange(
+        for period: ChartPeriod,
+        containing anchorDate: Date,
+        calendar sourceCalendar: Calendar,
+        locale: Locale
+    ) -> BookkeepingSearchDateRange? {
+        let calendar = chartCalendar(basedOn: sourceCalendar, locale: locale)
+        return dayRange(
+            of: interval(for: period, containing: anchorDate, calendar: calendar),
+            calendar: calendar
+        )
+    }
+
+    /// 只读取一个周期内、所选收支类型的流水；趋势、总额和排行都只用当前周期，不需要更早或更晚的历史。
+    ///
+    /// - Parameters:
+    ///   - period: 周、月或年周期。
+    ///   - entryType: 要统计的收支类型。
+    ///   - anchorDate: 定位周期的日期。
+    ///   - calendar: 提供时区和周起始规则的日历。
+    ///   - locale: 图表使用的语言环境。
+    /// - Returns: 周期范围的查询；日历推算失败时退回读取全部收支，由投影自己按周期筛选。
+    static func descriptor(
+        period: ChartPeriod,
+        entryType: BookkeepingEntryType,
+        anchorDate: Date,
+        calendar: Calendar,
+        locale: Locale
+    ) -> FetchDescriptor<AccountTransaction> {
+        guard let range = dayRange(for: period, containing: anchorDate, calendar: calendar, locale: locale) else {
+            return descriptor()
+        }
+        return AccountTransaction.bookkeepingEntriesDescriptor(
+            from: range.startDay,
+            through: range.endDay,
+            entryType: entryType
+        )
+    }
+
+    /// 推算初始周期用的三条只取一笔的查询。
+    ///
+    /// - Parameters:
+    ///   - entryType: 要统计的收支类型。
+    ///   - now: 当前日期，决定“本月”。
+    ///   - calendar: 提供时区的日历。
+    ///   - locale: 图表使用的语言环境。
+    /// - Returns: 三条查询；本月范围推算失败时为 `nil`。
+    static func initialAnchorDescriptors(
+        entryType: BookkeepingEntryType,
+        now: Date,
+        calendar: Calendar,
+        locale: Locale
+    ) -> InitialAnchorDescriptors? {
+        guard let month = dayRange(for: .month, containing: now, calendar: calendar, locale: locale) else {
+            return nil
+        }
+        var currentMonth = AccountTransaction.bookkeepingEntriesDescriptor(
+            from: month.startDay,
+            through: month.endDay,
+            entryType: entryType,
+            sortBy: []
+        )
+        currentMonth.fetchLimit = 1
+        return InitialAnchorDescriptors(
+            currentMonth: currentMonth,
+            latestBefore: AccountTransaction.latestBookkeepingEntryDescriptor(
+                before: month.startDay,
+                entryType: entryType
+            ),
+            earliestAfter: AccountTransaction.earliestBookkeepingEntryDescriptor(
+                after: month.endDay,
+                entryType: entryType
+            )
+        )
+    }
+
+    /// 根据三条只取一笔的查询结果选出首次进入图表时的日期锚点，规则与 `initialAnchorDate(transactions:...)` 相同。
+    ///
+    /// - Parameters:
+    ///   - currentMonthHasEntries: 本月是否有所选类型的收支。
+    ///   - latestDayBefore: 本月之前最晚一笔的 `YYYYMMDD`；没有时为 `nil`。
+    ///   - earliestDayAfter: 本月之后最早一笔的 `YYYYMMDD`；没有时为 `nil`。
+    ///   - now: 当前日期。
+    ///   - sourceCalendar: 提供时区的日历。
+    ///   - locale: 图表使用的语言环境。
+    /// - Returns: 本月有数据时为 `now`，否则为最近历史或最早未来那一天，都没有时为 `now`。
+    static func initialAnchorDate(
+        currentMonthHasEntries: Bool,
+        latestDayBefore: Int?,
+        earliestDayAfter: Int?,
+        now: Date,
+        calendar sourceCalendar: Calendar,
+        locale: Locale
+    ) -> Date {
+        guard !currentMonthHasEntries else { return now }
+        let calendar = chartCalendar(basedOn: sourceCalendar, locale: locale)
+        for day in [latestDayBefore, earliestDayAfter].compactMap({ $0 }) {
+            if let date = TransactionDay.date(from: day, calendar: calendar, locale: locale) {
+                return date
+            }
+        }
+        return now
+    }
+
+    /// 什么也不读的查询：按唯一标识找一个不会出现的全零 UUID，走 `id` 的唯一索引，不扫描整表。
+    ///
+    /// 不用捕获的布尔常量（如 `false && ...`）：SwiftData 能否把纯常量条件翻译成 SQL 没有把握，翻译失败会直接崩溃。
+    private static func emptyDescriptor() -> FetchDescriptor<AccountTransaction> {
+        let impossibleID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+        var descriptor = FetchDescriptor(
+            predicate: #Predicate<AccountTransaction> { transaction in
+                transaction.id == impossibleID
+            }
+        )
+        descriptor.fetchLimit = 1
+        return descriptor
     }
 }
 

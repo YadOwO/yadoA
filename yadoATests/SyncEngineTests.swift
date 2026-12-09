@@ -752,7 +752,7 @@ struct SyncEngineTests {
         }
     }
 
-    @Test("全量拉取翻完所有页后才应用")
+    @Test("全量拉取翻完所有页：每页都写入本地，整轮结束才记下进度")
     func fullPullReadsEveryPage() async throws {
         try await withEnvironment { environment in
             let deviceA = try environment.makeDevice()
