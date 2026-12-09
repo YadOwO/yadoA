@@ -14,9 +14,17 @@ extension VoiceToolExecutor {
 
     func create(_ input: VoiceCreateTransactionInput) -> (VoiceToolOutput, VoiceEntryChange?) {
         guard let accountID = UUID(uuidString: input.accountId),
-              let amount = Self.amount(from: input.amount, fractionDigits: amountFractionDigits),
               let transactionDay = Self.transactionDay(from: input.date)
         else { return (.failure(.invalidInput), nil) }
+        // 说了外币时金额是原币，按本机汇率折成账本币种
+        let amount: Decimal
+        let foreign: ForeignAmount?
+        switch resolvedAmount(input.amount, currency: input.currency) {
+        case let .success(resolved):
+            amount = resolved.amount
+            foreign = resolved.foreign
+        case let .failure(code): return (.failure(code), nil)
+        }
 
         let snapshot = BookkeepingEntrySnapshot(
             id: UUID(),
@@ -26,7 +34,8 @@ extension VoiceToolExecutor {
             amount: amount,
             transactionDay: transactionDay,
             note: input.note.map { String($0.prefix(VoiceSessionLimits.maxWrittenNoteLength)) },
-            savedAt: now()
+            savedAt: now(),
+            foreign: foreign
         )
         do {
             try repository.apply([.insert(snapshot)])
@@ -58,11 +67,18 @@ extension VoiceToolExecutor {
         if let categoryKey = patch.categoryId {
             updated.categoryKey = categoryKey
         }
-        if let amountText = patch.amount {
-            guard let amount = Self.amount(from: amountText, fractionDigits: amountFractionDigits) else {
-                return (.failure(.invalidInput), nil)
-            }
-            updated.amount = amount
+        // 金额和币种一起算：只改金额时按记录现在的币种理解，外币记录沿用当初锁定的汇率
+        switch resolvedAmountChange(
+            previousAmount: previous.amount,
+            previousForeign: previous.foreign,
+            amountText: patch.amount,
+            currency: patch.currency
+        ) {
+        case let .success(resolved):
+            updated.amount = resolved.amount
+            updated.foreign = resolved.foreign
+        case let .failure(code):
+            return (.failure(code), nil)
         }
         if let accountText = patch.accountId {
             guard let accountID = UUID(uuidString: accountText) else { return (.failure(.invalidInput), nil) }
@@ -112,7 +128,7 @@ extension VoiceToolExecutor {
             row: deletedRow?.row,
             accountName: target.accountName,
             label: label(for: target.snapshot, catalog: target.catalog),
-            formattedAmount: formattedAmount(target.snapshot.amount),
+            formattedAmount: formattedAmount(target.snapshot.amount, foreign: target.snapshot.foreign),
             inferredFields: [],
             inverse: .insert(target.snapshot),
             highlight: deletedRow.map(VoiceEntryHighlight.deleted)
@@ -187,7 +203,7 @@ extension VoiceToolExecutor {
             row: row,
             accountName: (try? context.account(id: snapshot.accountID)).map { displayName(of: $0) },
             label: label(for: snapshot, catalog: catalog),
-            formattedAmount: formattedAmount(snapshot.amount),
+            formattedAmount: formattedAmount(snapshot.amount, foreign: snapshot.foreign),
             inferredFields: inferredFields,
             inverse: inverse,
             highlight: highlight

@@ -92,6 +92,7 @@ final class LocalUserSubscriptionRepository {
         }
         subscription.name = name
         subscription.amount = input.amount
+        subscription.setForeignAmount(input.foreign)
         subscription.frequencyRawValue = input.frequency.rawValue
         subscription.anchorDay = anchorDay
         subscription.categoryRawValue = input.category.rawValue
@@ -116,6 +117,7 @@ final class LocalUserSubscriptionRepository {
                 entryType: .expense,
                 categoryKey: bookkeeping.categoryKey,
                 amount: input.amount,
+                foreign: input.foreign,
                 note: name,
                 frequency: input.frequency,
                 nextDueDay: firstDueDay,
@@ -148,6 +150,8 @@ final class LocalUserSubscriptionRepository {
             rule.accountID = bookkeeping.accountID
             rule.categoryKey = bookkeeping.categoryKey
             rule.amount = input.amount
+            // 外币订阅的规则也按原币记，每期生成时按当时的汇率折算
+            rule.setForeignAmount(input.foreign)
             rule.note = name
             rule.frequencyRawValue = input.frequency.rawValue
             rule.anchorDay = anchorDay
@@ -207,6 +211,7 @@ final class LocalUserSubscriptionRepository {
               name.count <= nameLengthLimit,
               input.amount > 0,
               AccountAmountParser.hasCNYPrecision(input.amount),
+              input.foreign.map({ AccountAmountParser.hasCNYPrecision($0.amount) }) ?? true,
               TransactionDay.isValid(input.chargeDay),
               input.accessEndDay.map(TransactionDay.isValid) ?? true,
               input.reminderDaysBefore.map(UserSubscriptionReminderOption.validRange.contains) ?? true
@@ -317,6 +322,9 @@ struct UserSubscriptionSnapshot: Equatable, Sendable {
     /// 最近一次修改时间。
     let updatedAt: Date
 
+    /// 外币订阅的原币价格、币种和汇率；普通订阅为 `nil`。
+    let foreign: ForeignAmount?
+
     /// 拷贝订阅当前的全部字段。
     init(subscription: UserSubscription) {
         id = subscription.id
@@ -333,16 +341,19 @@ struct UserSubscriptionSnapshot: Equatable, Sendable {
         recurringRuleID = subscription.recurringRuleID
         createdAt = subscription.createdAt
         updatedAt = subscription.updatedAt
+        foreign = subscription.foreignAmount
     }
 
     /// 按快照生成尚未插入 context 的订阅。
     func makeSubscription() -> UserSubscription {
-        UserSubscription(
+        let subscription = UserSubscription(
             id: id, name: name, amount: amount, frequencyRawValue: frequencyRawValue, anchorDay: anchorDay,
             categoryRawValue: categoryRawValue, channelRawValue: channelRawValue, statusRawValue: statusRawValue,
             accessEndDay: accessEndDay, reminderDaysBefore: reminderDaysBefore, note: note,
             recurringRuleID: recurringRuleID, createdAt: createdAt, updatedAt: updatedAt
         )
+        subscription.setForeignAmount(foreign)
+        return subscription
     }
 }
 

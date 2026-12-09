@@ -37,9 +37,11 @@ struct RecurringRuleEditSeed: Identifiable {
                 entryType: entryType,
                 expenseCategoryKey: entryType == .expense ? rule.categoryKey : catalog.defaultKey(for: .expense),
                 incomeCategoryKey: entryType == .income ? rule.categoryKey : catalog.defaultKey(for: .income),
-                amountText: AmountExpression.amountText(rule.amount),
+                // 外币规则编辑的是原币金额，汇率沿用规则上次的，保存时按它折算
+                amountText: AmountExpression.amountText(rule.foreignAmount?.amount ?? rule.amount),
                 transactionDay: rule.nextDueDay,
-                note: rule.note ?? ""
+                note: rule.note ?? "",
+                foreignCurrency: rule.foreignAmount.map { ForeignCurrencySelection($0) }
             ),
             frequency: rule.frequency ?? .monthly,
             endDay: rule.endDay
@@ -98,10 +100,12 @@ struct RecurringRuleEditView: View {
                 draft: draft,
                 requiresCategoryConfirmation: seed.draft == nil,
                 saveAction: { draft in
+                    let mainCurrencyCode = try BookkeepingCurrency.current(in: container.makeManualSaveContext())
                     guard let input = RecurringRuleInput(
                         draft: draft,
                         frequency: options.frequency,
-                        endDay: options.endDate.map { TransactionDay.encode($0, calendar: calendar) }
+                        endDay: options.endDate.map { TransactionDay.encode($0, calendar: calendar) },
+                        mainCurrencyCode: mainCurrencyCode
                     ) else { throw RecurringRuleRepositoryError.invalidInput }
                     let repository = LocalRecurringRuleRepository(container: container)
                     try repository.save(input)

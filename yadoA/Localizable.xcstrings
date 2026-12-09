@@ -26145,19 +26145,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only the symbol changes; amounts are not converted. All accounts and transactions will use %@, and other devices will follow if sync is on."
+            "value" : "Only the symbol changes; amounts are not converted. All accounts and transactions will use %@, and other devices will follow if sync is on. Entries recorded in a foreign currency keep their original amount and are reconverted at the latest rate."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只换符号，金额不换算。所有账户和流水都会改为 %@，开了云同步时其他设备也会跟着改。"
+            "value" : "只换符号，金额不换算。所有账户和流水都会改为 %@，开了云同步时其他设备也会跟着改。用外币记的账保留原币，按最新汇率重新折算。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只換符號，金額不換算。所有帳戶和收支紀錄都會改為 %@，開啟雲端同步時其他裝置也會跟著改。"
+            "value" : "只換符號，金額不換算。所有帳戶和收支紀錄都會改為 %@，開啟雲端同步時其他裝置也會跟著改。用外幣記的帳保留原幣，按最新匯率重新換算。"
           }
         }
       }
@@ -39182,6 +39182,570 @@
         }
       }
     },
+    "subscription.mode.accessibility" : {
+      "comment" : "订阅页顶部概览与日历切换的无障碍名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription View"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅视图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱檢視"
+          }
+        }
+      }
+    },
+    "subscription.mode.overview" : {
+      "comment" : "订阅页顶部切换：概览",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概览"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總覽"
+          }
+        }
+      }
+    },
+    "subscription.mode.calendar" : {
+      "comment" : "订阅页顶部切换：日历",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日历"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月曆"
+          }
+        }
+      }
+    },
+    "subscription.state.paid" : {
+      "comment" : "订阅月度三态与印章：已扣",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已扣"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已扣"
+          }
+        }
+      }
+    },
+    "subscription.state.due_today" : {
+      "comment" : "订阅月度三态与倒计时：今天扣",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣"
+          }
+        }
+      }
+    },
+    "subscription.state.pending" : {
+      "comment" : "订阅月度三态：待扣",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待扣"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待扣"
+          }
+        }
+      }
+    },
+    "subscription.upcoming.in_days" : {
+      "comment" : "即将扣费倒计时，%lld 为距离今天的天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In %lld days"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天後"
+          }
+        }
+      }
+    },
+    "subscription.upcoming.trial_ends" : {
+      "comment" : "试用结束转正首期扣费的说明短语",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trial ends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用结束扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試用結束扣款"
+          }
+        }
+      }
+    },
+    "subscription.upcoming.previous" : {
+      "comment" : "近期扣费卡叠：切换到更近的一笔",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Charge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一笔扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一筆扣款"
+          }
+        }
+      }
+    },
+    "subscription.upcoming.next" : {
+      "comment" : "近期扣费卡叠：切换到下一笔",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next Charge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一笔扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一筆扣款"
+          }
+        }
+      }
+    },
+    "subscription.upcoming.ruler" : {
+      "comment" : "近期扣费时间刻度尺无障碍名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming Charges Timeline"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近期扣费时间轴"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近期扣款時間軸"
+          }
+        }
+      }
+    },
+    "subscription.month.overview_title" : {
+      "comment" : "概览页本月实扣三态卡片标题，%@ 为短月份名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Actual Charges"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 本月实扣"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 本月實扣"
+          }
+        }
+      }
+    },
+    "subscription.month.calendar_title" : {
+      "comment" : "月历页所选月份三态汇总卡片标题，%@ 为短月份名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Monthly Total"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 当月合计"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 當月合計"
+          }
+        }
+      }
+    },
+    "subscription.month.count" : {
+      "comment" : "当月扣费笔数，%lld 为笔数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld charge"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld charges"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 筆"
+          }
+        }
+      }
+    },
+    "subscription.section.all" : {
+      "comment" : "概览页全部订阅票据列表分节标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部訂閱"
+          }
+        }
+      }
+    },
+    "subscription.section.count" : {
+      "comment" : "全部订阅分节右侧项数，%lld 为订阅项数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 項"
+          }
+        }
+      }
+    },
+    "subscription.section.annual" : {
+      "comment" : "概览页底部常年总账与分类构成分节标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annualized & Categories"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常年总账 · 分类构成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "常年總帳 · 分類構成"
+          }
+        }
+      }
+    },
+    "subscription.calendar.return_today" : {
+      "comment" : "订阅月历偏离当月时回到本月的快捷按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到本月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到本月"
+          }
+        }
+      }
+    },
+    "subscription.calendar.today" : {
+      "comment" : "订阅月历中标记今天的短词",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "subscription.calendar.day_empty" : {
+      "comment" : "订阅月历选中没有扣费的某一天时的占位文案",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No charges scheduled on this day."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当天没有扣费安排"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當天沒有扣款安排"
+          }
+        }
+      }
+    },
+    "subscription.calendar.month_empty" : {
+      "comment" : "订阅月历整个月都没有扣费时的占位文案",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No charges scheduled in this month."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个月没有扣费安排"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個月沒有扣款安排"
+          }
+        }
+      }
+    },
+    "subscription.calendar.month_section" : {
+      "comment" : "订阅月历底部整月扣费流水分节标题，%@ 为短月份名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · All Charges"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 当月明细"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 當月明細"
+          }
+        }
+      }
+    },
     "voice.subscription.action.create" : {
       "comment" : "语音结果里新建订阅那一行的动作",
       "extractionState" : "manual",
@@ -39490,6 +40054,294 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我有哪些訂閱"
+          }
+        }
+      }
+    },
+    "currency.entry.picker.title" : {
+      "comment" : "记账页、订阅编辑页点金额下面的币种按钮后，币种选择页的导航标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇幣別"
+          }
+        }
+      }
+    },
+    "currency.entry.picker.main" : {
+      "comment" : "记账时的币种选择页里第一组的标题：主货币（账本币种）。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主货币"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主要貨幣"
+          }
+        }
+      }
+    },
+    "currency.entry.picker.recent" : {
+      "comment" : "记账时的币种选择页里「最近用过的外币」一组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently Used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近用过"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近用過"
+          }
+        }
+      }
+    },
+    "currency.entry.button" : {
+      "comment" : "金额下面币种按钮的读屏标签，读屏会接着念出当前币种名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幣別"
+          }
+        }
+      }
+    },
+    "currency.entry.rate_missing" : {
+      "comment" : "选了外币但手机上还没有这个币种的汇率时，金额下面的红色提示。%1$@ 是外币名称，%2$@ 是主货币名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No %1$@ rate yet. Tap to enter the amount in %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有%1$@的汇率，点这里填折合多少%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有%1$@的匯率，點這裡填換算成多少%2$@"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.title" : {
+      "comment" : "点外币折算说明后弹窗的标题：填这笔实际记进账本的主货币金额。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount Recorded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记入金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記入金額"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.placeholder" : {
+      "comment" : "填记入金额弹窗里输入框的占位文字。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金額"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.message" : {
+      "comment" : "填记入金额弹窗的说明。%@ 是现在用的汇率，例如「1 EUR = 1.0815 USD」。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converted at %@. If your card was charged a different amount, enter that instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在按 %@ 折算。卡上实际扣的不一样时，填实际扣的金额。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前按 %@ 換算。卡片實際扣款不同時，請填實際扣款金額。"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.message_no_rate" : {
+      "comment" : "手机上没有汇率时，填记入金额弹窗的说明。%@ 是主货币名称。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This currency's rate isn't on your phone yet. Enter how much this is in %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机上还没有这个币种的汇率，填这笔折合多少%@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機上還沒有這個幣別的匯率，請填這筆換算成多少%@。"
+          }
+        }
+      }
+    },
+    "currency.entry.converted.hint" : {
+      "comment" : "外币折算说明那一行的读屏提示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the amount in your main currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填写折合的主货币金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填寫換算後的主要貨幣金額"
+          }
+        }
+      }
+    },
+    "bookkeeping.search.detail.original_amount" : {
+      "comment" : "流水详情里外币记录的「原币金额」一行，例如 €20.00。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original Amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原币金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原幣金額"
+          }
+        }
+      }
+    },
+    "bookkeeping.search.detail.exchange_rate" : {
+      "comment" : "流水详情里外币记录记账时锁定的汇率，例如 1 EUR = 1.0815 USD。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exchange Rate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "汇率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯率"
           }
         }
       }

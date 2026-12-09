@@ -216,6 +216,7 @@ final class LocalExpenseRepository {
         transaction.amount = replacement.amount
         transaction.transactionDay = replacement.transactionDay
         transaction.note = replacement.note
+        transaction.setForeignAmount(replacement.foreignAmount)
     }
 
     /// 原子删除一笔收支，并撤销其对当前账户余额的影响；不允许删除调整快照。

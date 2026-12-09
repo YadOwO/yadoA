@@ -16,6 +16,7 @@ topic: recurring-bookkeeping-rules
   这样两台设备离线各自生成，同步后也只算一笔。
 - 流水带 `recurringRuleID`，生成后就是普通流水，可以单独修改、删除；删掉的这一期不会再生成。
 - 自动记入的流水不算「最近使用的分类」，也不算「今天记过账」。
+- **外币规则**（例如每月 $20）：规则存原币金额（`originalAmount`、`originalCurrencyCode`）和上次用的汇率（`exchangeRate`），`amount` 是按这个汇率估的主货币金额（给旧版本用）。每期生成时按本机最新汇率折算，本机没有时用规则上次的汇率；一次补好几期时都用补的那天的汇率。生成后把汇率和估算金额写回规则。两台设备生成同一期时以后同步到的为准。详见 `multi-currency-rules.md`。
 
 ## 排期
 

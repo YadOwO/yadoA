@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// 记账币种选择页，「我的 › 设置 › 记账币种」和首次引导的建账户一步共用。
+/// 币种选择页，「我的 › 设置 › 记账币种」、首次引导的建账户一步，以及记账时选外币共用。
 ///
+/// 记账选外币时由调用方在最前面加几组（主货币、最近用过的外币），这几组里出现过的币种不再在后面重复。
 /// 常用币种排在前面，其余 ISO 常用币种按名称排在「全部币种」里；搜索时只显示按代码、名称或符号匹配上的项，
 /// 一项都没搜到时显示手绘放大镜的空状态。
 /// 外观和默认账户选择页一致：纸面上衬线小标题加手绘方框卡片（`LedgerFormPage`、`LedgerCard`），不用系统分组列表。
@@ -13,8 +14,39 @@ struct LedgerCurrencyPicker: View {
     /// 当前选中的币种代码，该行打勾。
     let selection: String
 
+    /// 导航标题的文案键。
+    let titleKey: String
+
+    /// 排在常用币种前面的几组，例如记账时的「主货币」「最近用过」；没有币种的组不显示。
+    let leadingGroups: [CurrencyPickerGroup]
+
+    /// 列表和每一行自动化标识的前缀。
+    let identifierPrefix: String
+
     /// 用户点选了某个币种；选中当前币种也会回传。
     let onSelect: (String) -> Void
+
+    /// 创建币种选择页。
+    ///
+    /// - Parameters:
+    ///   - selection: 当前选中的币种代码。
+    ///   - titleKey: 导航标题的文案键，默认「记账币种」。
+    ///   - leadingGroups: 排在常用币种前面的几组。
+    ///   - identifierPrefix: 自动化标识前缀，默认 `ledger-currency`。
+    ///   - onSelect: 点选某个币种后的回调。
+    init(
+        selection: String,
+        titleKey: String = "settings.currency.title",
+        leadingGroups: [CurrencyPickerGroup] = [],
+        identifierPrefix: String = "ledger-currency",
+        onSelect: @escaping (String) -> Void
+    ) {
+        self.selection = selection
+        self.titleKey = titleKey
+        self.leadingGroups = leadingGroups
+        self.identifierPrefix = identifierPrefix
+        self.onSelect = onSelect
+    }
 
     /// 搜索栏里的文字。
     @State private var query = ""
@@ -61,14 +93,14 @@ struct LedgerCurrencyPicker: View {
             }
             // 先声明为容器，列表的标识才不会盖掉每一行的标识
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("ledger-currency-list")
+            .accessibilityIdentifier("\(identifierPrefix)-list")
             // 滚动视图一直在，搜索栏不会因为结果清空而收起
             .overlay {
                 if displayedGroups.isEmpty {
                     noResultsContent(trimmedQuery)
                 }
             }
-            .navigationTitle(text("settings.currency.title"))
+            .navigationTitle(text(titleKey))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, prompt: text("settings.currency.search"))
             .toolbar {
@@ -79,7 +111,7 @@ struct LedgerCurrencyPicker: View {
                         // 标题加图标：iPhone Duo 外屏把工具栏竖排在侧边时只有带图标的按钮能竖排
                         Label(text("common.close"), systemImage: "xmark")
                     }
-                    .accessibilityIdentifier("ledger-currency-close")
+                    .accessibilityIdentifier("\(identifierPrefix)-close")
                 }
             }
         }
@@ -97,15 +129,25 @@ struct LedgerCurrencyPicker: View {
                 symbol: symbols[$0] ?? $0
             )
         }
+        // 调用方加的几组排最前，组里出现过的币种不在后面重复
+        let leading = leadingGroups.map { group in
+            EntryGroup(
+                titleKey: group.titleKey,
+                entries: group.codes.compactMap { code in entries.first { $0.code == code } }
+            )
+        }
+        .filter { !$0.entries.isEmpty }
+        let pinnedCodes = Set(leading.flatMap { $0.entries.map(\.code) })
         // 常用币种保持 `commonCodes` 的顺序，其余按名称排序
-        let common = commonCodes.compactMap { code in entries.first { $0.code == code } }
-        let others = entries.filter { !commonCodes.contains($0.code) }
+        let common = commonCodes.filter { !pinnedCodes.contains($0) }
+            .compactMap { code in entries.first { $0.code == code } }
+        let others = entries.filter { !commonCodes.contains($0.code) && !pinnedCodes.contains($0.code) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        let allGroups = [
+        let allGroups = leading + [
             EntryGroup(titleKey: "settings.currency.section.common", entries: common),
             EntryGroup(titleKey: "settings.currency.section.all", entries: others)
         ]
-        guard !query.isEmpty else { return allGroups }
+        guard !query.isEmpty else { return allGroups.filter { !$0.entries.isEmpty } }
         return allGroups
             .map { EntryGroup(titleKey: $0.titleKey, entries: $0.entries.filter { $0.matches(query) }) }
             .filter { !$0.entries.isEmpty }
@@ -155,7 +197,7 @@ struct LedgerCurrencyPicker: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("ledger-currency-row-\(entry.code)")
+        .accessibilityIdentifier("\(identifierPrefix)-row-\(entry.code)")
     }
 
     /// 搜索没有命中任何币种：沿用系统空状态的排版，图标换成手绘放大镜，和记账搜索页一致。
@@ -172,11 +214,20 @@ struct LedgerCurrencyPicker: View {
             Text(String(format: text("settings.currency.search.empty.message"), locale: locale, query))
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("ledger-currency-empty")
+        .accessibilityIdentifier("\(identifierPrefix)-empty")
     }
 
     /// 按应用当前语言解析 String Catalog 文案。
     private func text(_ key: String) -> String {
         AccountLocalization.string(key, locale: locale)
     }
+}
+
+/// 币种选择页最前面由调用方指定的一组币种。
+struct CurrencyPickerGroup: Equatable {
+    /// 分组标题的本地化键。
+    let titleKey: String
+
+    /// 组内的币种代码，按给定顺序显示；不在可选币种里的代码忽略。
+    let codes: [String]
 }

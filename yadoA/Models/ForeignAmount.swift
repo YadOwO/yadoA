@@ -1,0 +1,134 @@
+import Foundation
+
+/// 一笔外币记录的原币信息：原币金额、原币币种，以及记账那一刻锁定的汇率。
+///
+/// 外币记账的做法是「一笔记两个数」：记录自己的 `amount` 永远是主货币（账本币种）金额，余额、统计、
+/// 搜索都只用它；这里的原币信息只用来显示，以及改原币金额时按锁定的汇率重算主货币金额。
+/// 汇率的意思是「1 原币 = 多少主货币」。规则见 `docs/rules/multi-currency-rules.md`。
+nonisolated struct ForeignAmount: Hashable, Sendable {
+    /// 大于零的原币金额，最多两位小数（无小数的币种是整数）。
+    let amount: Decimal
+
+    /// 原币的 ISO 4217 代码，和主货币不同。
+    let currencyCode: String
+
+    /// 1 原币折合多少主货币，大于零，最多 `rateSignificantDigits` 位有效数字。
+    let rate: Decimal
+
+    /// 汇率保留的有效数字位数。手改主货币金额时汇率由「主货币金额 ÷ 原币金额」反算，
+    /// 位数留够才能保证再乘回去时四舍五入得到同一个主货币金额。
+    static let rateSignificantDigits = 12
+
+    /// 校验三个持久化字段，任何一个缺失或不合法时返回 `nil`（当作普通的主货币记录）。
+    ///
+    /// - Parameters:
+    ///   - amount: 原币金额，必须大于零。
+    ///   - currencyCode: 原币代码，必须是三位大写字母。
+    ///   - rate: 汇率，必须大于零。
+    init?(amount: Decimal?, currencyCode: String?, rate: Decimal?) {
+        guard let amount, amount > 0,
+              let currencyCode, BookkeepingCurrency.isWellFormed(currencyCode),
+              let rate, rate > 0
+        else { return nil }
+        self.amount = amount
+        self.currencyCode = currencyCode
+        self.rate = Self.roundedRate(rate)
+    }
+
+    /// 按锁定的汇率折成主货币金额，四舍五入到主货币的输入小数位（日元、韩元取整）。
+    ///
+    /// - Parameter mainCurrencyCode: 主货币代码，决定保留几位小数。
+    /// - Returns: 主货币金额；原币金额和汇率都大于零，但结果太小时可能舍入成零，调用方要检查。
+    func convertedAmount(into mainCurrencyCode: String) -> Decimal {
+        Self.converting(amount, rate: rate, into: mainCurrencyCode)
+    }
+
+    /// 用户手改主货币金额后的原币信息：原币金额不变，汇率按「主货币金额 ÷ 原币金额」反算。
+    ///
+    /// - Parameter convertedAmount: 用户填的主货币金额，必须大于零。
+    /// - Returns: 换了汇率的原币信息；金额不合法时返回 `nil`。
+    func replacingConvertedAmount(_ convertedAmount: Decimal) -> ForeignAmount? {
+        guard let rate = Self.rate(from: amount, to: convertedAmount) else { return nil }
+        return ForeignAmount(amount: amount, currencyCode: currencyCode, rate: rate)
+    }
+
+    /// 按汇率把一笔原币金额折成主货币金额，四舍五入到主货币的输入小数位。
+    ///
+    /// - Parameters:
+    ///   - amount: 原币金额。
+    ///   - rate: 1 原币折合多少主货币。
+    ///   - mainCurrencyCode: 主货币代码。
+    /// - Returns: 主货币金额。
+    static func converting(_ amount: Decimal, rate: Decimal, into mainCurrencyCode: String) -> Decimal {
+        rounded(amount * rate, fractionDigits: BookkeepingCurrency.inputFractionDigits(for: mainCurrencyCode))
+    }
+
+    /// 由原币金额和主货币金额反算汇率。
+    ///
+    /// - Parameters:
+    ///   - originalAmount: 原币金额，必须大于零。
+    ///   - convertedAmount: 主货币金额，必须大于零。
+    /// - Returns: 保留 `rateSignificantDigits` 位有效数字的汇率；任一金额不大于零时为 `nil`。
+    static func rate(from originalAmount: Decimal, to convertedAmount: Decimal) -> Decimal? {
+        guard originalAmount > 0, convertedAmount > 0 else { return nil }
+        return roundedRate(convertedAmount / originalAmount)
+    }
+
+    /// 把汇率保留到 `rateSignificantDigits` 位有效数字，避免除法产生的超长小数进库和同步内容。
+    ///
+    /// - Parameter rate: 原始汇率，必须大于零；不大于零时原样返回。
+    /// - Returns: 四舍五入后的汇率。
+    static func roundedRate(_ rate: Decimal) -> Decimal {
+        guard rate > 0 else { return rate }
+        let magnitude = Int((log10(NSDecimalNumber(decimal: rate).doubleValue)).rounded(.down))
+        // 有效数字从数量级那一位往右数，例如 0.00006150 的数量级是 -5，保留到小数点后 16 位
+        let scale = max(0, rateSignificantDigits - 1 - magnitude)
+        return rounded(rate, fractionDigits: scale)
+    }
+
+    /// 四舍五入（五入远离零）到指定小数位。
+    ///
+    /// - Parameters:
+    ///   - value: 原始值。
+    ///   - fractionDigits: 保留的小数位数。
+    /// - Returns: 舍入后的值。
+    static func rounded(_ value: Decimal, fractionDigits: Int) -> Decimal {
+        var source = value
+        var result = Decimal()
+        NSDecimalRound(&result, &source, fractionDigits, .plain)
+        return result
+    }
+}
+
+/// 记账表单里选的外币：币种，以及本机算出来的或用户填的汇率。
+///
+/// 汇率为空表示本机还没有这个币种的汇率（例如第一次打开就没网），用户要自己填主货币金额才能保存。
+nonisolated struct ForeignCurrencySelection: Hashable, Sendable {
+    /// 原币的 ISO 4217 代码，和主货币不同。
+    var currencyCode: String
+
+    /// 1 原币折合多少主货币；为空时还不能保存。
+    var rate: Decimal?
+
+    /// 已有的原币信息对应的选择，编辑旧记录时用。
+    ///
+    /// - Parameter foreign: 记录上的原币信息。
+    init(_ foreign: ForeignAmount) {
+        currencyCode = foreign.currencyCode
+        rate = foreign.rate
+    }
+
+    /// 成员逐一初始化。
+    init(currencyCode: String, rate: Decimal?) {
+        self.currencyCode = currencyCode
+        self.rate = rate
+    }
+
+    /// 配上原币金额后的原币信息；没有汇率或金额不合法时为 `nil`。
+    ///
+    /// - Parameter amount: 表单里填的原币金额。
+    /// - Returns: 可以保存的原币信息。
+    func foreignAmount(amount: Decimal?) -> ForeignAmount? {
+        ForeignAmount(amount: amount, currencyCode: currencyCode, rate: rate)
+    }
+}

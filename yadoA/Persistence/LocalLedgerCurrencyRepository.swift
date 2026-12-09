@@ -11,6 +11,10 @@ enum LedgerCurrencyRepositoryError: Error, Equatable {
 ///
 /// 一个账本一种币，换币种只换符号、不换算金额：所有账户和流水的 `currencyCode` 在一次保存里改成新币种，
 /// 同时把选择记在本机（账本为空时靠它决定币种）。保存经 `saveOrRollback` 进入同步台账，开了云同步时会传到其他设备。
+///
+/// 外币记录例外，因为它们的原币才是用户真正填的数：原币正好是新币种的变回普通记录（主货币金额换成原币金额）；
+/// 其余的原币不动，主货币金额按新币种的最新汇率重算（本机没有汇率时只换符号），账户余额跟着差额调整。
+/// 周期记账规则和订阅同样处理。
 @MainActor
 final class LocalLedgerCurrencyRepository {
     /// 应用或测试持有的完整本地财务容器；每次保存命令创建新鲜 context。
@@ -22,20 +26,26 @@ final class LocalLedgerCurrencyRepository {
     /// 测试可注入的保存前故障点；生产环境默认为空操作。
     private let beforeSave: () throws -> Void
 
+    /// 查汇率：1 原币折合多少新币种；为空时用本机的 `ExchangeRateStore.shared`。测试注入固定汇率。
+    private let exchangeRate: ((_ from: String, _ to: String) -> Decimal?)?
+
     /// 使用应用级容器创建账本币种仓库。
     ///
     /// - Parameters:
     ///   - container: 应用或测试持有的完整本地财务容器。
     ///   - defaults: 保存成功后写入账本币种的本机存储。
     ///   - beforeSave: 全部修改完成后、显式保存前执行的故障点。
+    ///   - exchangeRate: 重算外币记录时查汇率；默认用本机汇率。
     init(
         container: ModelContainer,
         defaults: UserDefaults = .standard,
-        beforeSave: @escaping () throws -> Void = {}
+        beforeSave: @escaping () throws -> Void = {},
+        exchangeRate: ((_ from: String, _ to: String) -> Decimal?)? = nil
     ) {
         self.container = container
         self.defaults = defaults
         self.beforeSave = beforeSave
+        self.exchangeRate = exchangeRate
     }
 
     /// 把全部账户和流水的币种改成 `code`，金额不换算。
@@ -54,13 +64,32 @@ final class LocalLedgerCurrencyRepository {
         }
         let context = container.makeManualSaveContext()
         do {
-            for account in try context.fetch(FetchDescriptor<Account>()) where account.currencyCode != code {
+            let accounts = try context.fetch(FetchDescriptor<Account>())
+            for account in accounts where account.currencyCode != code {
                 account.currencyCode = code
                 account.updatedAt = now
             }
+            let accountsByID = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for transaction in try context.fetch(FetchDescriptor<AccountTransaction>())
             where transaction.currencyCode != code {
+                // 先在旧币种下读出原币信息，再换符号
+                let foreign = transaction.foreignAmount
                 transaction.currencyCode = code
+                if let foreign {
+                    try reconvert(transaction, foreign: foreign, to: code, accountsByID: accountsByID)
+                }
+            }
+            for rule in try context.fetch(FetchDescriptor<RecurringRule>()) {
+                guard let foreign = rule.foreignAmount else { continue }
+                let (amount, updated) = reconverted(foreign, to: code)
+                rule.amount = amount ?? rule.amount
+                rule.setForeignAmount(updated)
+            }
+            for subscription in try context.fetch(FetchDescriptor<UserSubscription>()) {
+                guard let foreign = subscription.foreignAmount else { continue }
+                let (amount, updated) = reconverted(foreign, to: code)
+                subscription.amount = amount ?? subscription.amount
+                subscription.setForeignAmount(updated)
             }
         } catch {
             context.rollback()
@@ -68,5 +97,57 @@ final class LocalLedgerCurrencyRepository {
         }
         try context.saveOrRollback(beforeSave: beforeSave)
         defaults.set(code, forKey: BookkeepingCurrency.storageKey)
+    }
+
+    /// 一条外币记录换到新币种后的主货币金额和原币信息。
+    ///
+    /// - Parameters:
+    ///   - foreign: 换之前的原币信息。
+    ///   - code: 新币种。
+    /// - Returns: 新的主货币金额（`nil` 表示保持原数字，只换符号）和原币信息（原币就是新币种时为 `nil`，变回普通记录）。
+    private func reconverted(_ foreign: ForeignAmount, to code: String) -> (Decimal?, ForeignAmount?) {
+        guard foreign.currencyCode != code else { return (foreign.amount, nil) }
+        guard let rate = exchangeRate?(foreign.currencyCode, code)
+            ?? ExchangeRateStore.shared.rate(from: foreign.currencyCode, to: code),
+            let updated = ForeignAmount(amount: foreign.amount, currencyCode: foreign.currencyCode, rate: rate)
+        else { return (nil, foreign) }
+        let converted = updated.convertedAmount(into: code)
+        guard converted > 0 else { return (nil, foreign) }
+        return (converted, updated)
+    }
+
+    /// 重算一笔外币流水，并把主货币金额的差额记到它的账户余额上。
+    ///
+    /// 本机没有汇率时只换符号：主货币金额不动，汇率按「主货币金额 ÷ 原币金额」反算，原币和金额仍然对得上。
+    private func reconvert(
+        _ transaction: AccountTransaction,
+        foreign: ForeignAmount,
+        to code: String,
+        accountsByID: [UUID: Account]
+    ) throws {
+        guard let (entryType, oldAmount) = try? transaction.validatedPayload().bookkeepingAmount else { return }
+        let (newAmount, updated) = reconverted(foreign, to: code)
+        guard let newAmount else {
+            transaction.setForeignAmount(
+                ForeignAmount.rate(from: foreign.amount, to: oldAmount).flatMap {
+                    ForeignAmount(amount: foreign.amount, currencyCode: foreign.currencyCode, rate: $0)
+                }
+            )
+            return
+        }
+        transaction.amount = newAmount
+        transaction.setForeignAmount(updated)
+        // 「不关联账户」不算余额；停用的账户余额也照样跟着调整，和删掉一笔它的流水一致
+        guard newAmount != oldAmount,
+              let account = accountsByID[transaction.accountID],
+              !account.isUnlinked,
+              let effect = account.accountType?.expenseBalanceEffect
+        else { return }
+        let restored = try LocalExpenseRepository.updatedBalance(
+            account.balance, by: -oldAmount, effect: effect, entryType: entryType
+        )
+        account.balance = try LocalExpenseRepository.updatedBalance(
+            restored, by: newAmount, effect: effect, entryType: entryType
+        )
     }
 }

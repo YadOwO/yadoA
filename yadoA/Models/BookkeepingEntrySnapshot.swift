@@ -17,8 +17,11 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
     /// 当前方向下的分类 key（预置 rawValue 或 `custom.<uuid>`）。
     var categoryKey: String
 
-    /// 大于零、最多两位小数的账本币种金额。
+    /// 大于零、最多两位小数的账本币种金额；外币记账时是折算后的主货币金额。
     var amount: Decimal
+
+    /// 外币记账的原币信息；普通记录为 `nil`。只用来显示，余额按 `amount` 计。
+    var foreign: ForeignAmount?
 
     /// `YYYYMMDD` 公历记账日。
     var transactionDay: Int
@@ -42,9 +45,11 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
         transactionDay: Int,
         note: String? = nil,
         savedAt: Date,
-        recurringRuleID: UUID? = nil
+        recurringRuleID: UUID? = nil,
+        foreign: ForeignAmount? = nil
     ) {
         self.id = id
+        self.foreign = foreign
         self.accountID = accountID
         self.entryType = entryType
         self.categoryKey = categoryKey
@@ -75,7 +80,8 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
             transactionDay: transaction.transactionDay,
             note: transaction.note,
             savedAt: transaction.savedAt,
-            recurringRuleID: transaction.recurringRuleID
+            recurringRuleID: transaction.recurringRuleID,
+            foreign: transaction.foreignAmount
         )
     }
 
@@ -100,6 +106,7 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
             )
         }
         transaction.recurringRuleID = recurringRuleID
+        transaction.setForeignAmount(foreign)
         return transaction
     }
 }

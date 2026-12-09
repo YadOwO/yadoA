@@ -98,6 +98,7 @@ struct UserSubscriptionTests {
         let summary = UserSubscriptionListPresentation.summary(
             subscriptions: all,
             today: today,
+            ledgerCurrencyCode: "CNY",
             locale: Locale(identifier: "zh-Hans")
         )
         // 140 + 25 + 120 / 12 = 175
@@ -114,13 +115,191 @@ struct UserSubscriptionTests {
         let subscriptions = categories.enumerated().map { index, category in
             Self.subscription(name: category.rawValue, amount: Decimal(40 - index * 10), category: category, anchorDay: 20261210)
         }
-        let summary = UserSubscriptionListPresentation.summary(subscriptions: subscriptions, today: today, locale: Locale(identifier: "zh-Hans"))
+        let summary = UserSubscriptionListPresentation.summary(
+            subscriptions: subscriptions,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            locale: Locale(identifier: "zh-Hans")
+        )
         #expect(summary?.categoryCount == 4)
         #expect(summary?.breakdown.segments.count == 4)
         #expect(summary?.breakdown.segments.last?.id == CategoryBreakdownPresentation.remainingID)
 
         let trialOnly = [Self.subscription(status: .trial, anchorDay: 20261210)]
-        #expect(UserSubscriptionListPresentation.summary(subscriptions: trialOnly, today: today, locale: .current) == nil)
+        #expect(
+            UserSubscriptionListPresentation.summary(
+                subscriptions: trialOnly,
+                today: today,
+                ledgerCurrencyCode: "CNY",
+                locale: .current
+            ) == nil
+        )
+    }
+
+    @Test("月内实际扣费排期：周付一个月多笔、已过扣费日新录入回推当月已扣、试用不回推、已取消不扣")
+    func monthlyChargeOccurrences() {
+        let today = 20261208
+
+        // 周二起扣的周付，2026 年 12 月有 5 个周二（1、8、15、22、29）
+        let weekly = Self.subscription(frequency: .weekly, anchorDay: 20261201)
+        #expect(weekly.chargeDays(inYear: 2026, month: 12, today: today) == [20261201, 20261208, 20261215, 20261222, 20261229])
+
+        // 12 月 8 日才录入「每月 1 日扣费、下次扣费 2027-01-01」的在订服务，12 月 1 日应回推为已扣
+        let addedAfterCharge = Self.subscription(frequency: .monthly, status: .active, anchorDay: 20270101)
+        #expect(addedAfterCharge.chargeDays(inYear: 2026, month: 12, today: today) == [20261201])
+
+        // 默认填了「下个月今天（2027-01-08）」时，往回推一期正好等于今天，不应违背用户填的下次扣费日去标成今天扣
+        let nextMonthSameDay = Self.subscription(frequency: .monthly, status: .active, anchorDay: 20270108)
+        #expect(nextMonthSameDay.chargeDays(inYear: 2026, month: 12, today: today).isEmpty)
+
+        // 月末 31 日锚点往回推经过 2 月仍保持月末规则
+        let monthEnd = Self.subscription(frequency: .monthly, status: .active, anchorDay: 20270331)
+        #expect(monthEnd.chargeDays(inYear: 2027, month: 2, today: 20270310) == [20270228])
+        #expect(monthEnd.chargeDays(inYear: 2027, month: 1, today: 20270310) == [20270131])
+
+        // 试用中从试用结束日才开始算第一笔，之前的月份不回推
+        let trial = Self.subscription(frequency: .monthly, status: .trial, anchorDay: 20261215)
+        #expect(trial.chargeDays(inYear: 2026, month: 11, today: today).isEmpty)
+        #expect(trial.chargeDays(inYear: 2026, month: 12, today: today) == [20261215])
+
+        let cancelled = Self.subscription(status: .cancelled, anchorDay: 20261101, accessEndDay: 20261231)
+        #expect(cancelled.chargeDays(inYear: 2026, month: 12, today: today).isEmpty)
+    }
+
+    @Test("概览三态汇总、穿孔票据角标与近期扇形卡叠支持外币实时汇率折算")
+    func overviewThreeStatesBadgesAndUpcomingFan() throws {
+        let today = 20261204
+        let calendar = Calendar(identifier: .gregorian)
+        let locale = Locale(identifier: "zh-Hans")
+        let dec = try #require(HomeMonth(year: 2026, month: 12))
+
+        // 12 月 1 日已扣（下次扣费填了 1 月 1 日）
+        let broadband = Self.subscription(name: "宽带", amount: 102, anchorDay: 20270101)
+        // 12 月 4 日今天扣，外币 $10，按最新汇率 7.25 折 ¥72.50
+        let xSub = Self.subscription(name: "X 订阅", amount: 70, anchorDay: 20261204)
+        xSub.setForeignAmount(ForeignAmount(amount: 10, currencyCode: "USD", rate: Decimal(string: "7.0")!))
+        // 12 月 10 日待扣
+        let claude = Self.subscription(name: "Claude", amount: 140, category: .ai, anchorDay: 20261210)
+        // 12 月 15 日试用结束转正待扣
+        let trial = Self.subscription(name: "试用工具", amount: 60, category: .software, status: .trial, anchorDay: 20261215)
+        // 明年 3 月年付（本月无扣费）
+        let annual = Self.subscription(name: "iCloud+", amount: 120, frequency: .yearly, category: .cloud, anchorDay: 20270320)
+        // 已取消（不计入月度实扣与近期卡叠）
+        let cancelled = Self.subscription(name: "旧会员", amount: 30, status: .cancelled, anchorDay: 20261101, accessEndDay: 20261220)
+
+        let all = [broadband, xSub, claude, trial, annual, cancelled]
+        let latestRate: (String) -> Decimal? = { code in
+            code == "USD" ? Decimal(string: "7.25") : nil
+        }
+
+        let monthSummary = UserSubscriptionListPresentation.monthSummary(
+            subscriptions: all,
+            month: dec,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            latestRate: latestRate,
+            locale: locale,
+            calendar: calendar
+        )
+        #expect(monthSummary.paidCount == 1)
+        #expect(monthSummary.paidAmount == 102)
+        #expect(monthSummary.dueTodayCount == 1)
+        #expect(monthSummary.dueTodayAmount == Decimal(string: "72.5"))
+        #expect(monthSummary.pendingCount == 2)
+        #expect(monthSummary.pendingAmount == 200)
+        #expect(monthSummary.totalCount == 4)
+        #expect(monthSummary.totalAmount == Decimal(string: "374.5"))
+
+        let rows = UserSubscriptionListPresentation.rows(
+            subscriptions: all,
+            existingRuleIDs: [],
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            latestRate: latestRate,
+            locale: locale,
+            calendar: calendar
+        )
+        let byName = Dictionary(uniqueKeysWithValues: rows.map { ($0.title, $0) })
+        #expect(byName["X 订阅"]?.badge == .dueToday)
+        #expect(byName["X 订阅"]?.originalForeignAmountText != nil)
+        #expect(byName["Claude"]?.badge == .upcoming(daysUntil: 6))
+        #expect(byName["试用工具"]?.badge == .trial)
+        #expect(byName["宽带"]?.badge == .paidThisMonth(stampDateText: "12.01"))
+        #expect(byName["iCloud+"]?.badge == .none)
+        #expect(byName["旧会员"]?.badge == .none)
+
+        let upcoming = UserSubscriptionListPresentation.upcomingItems(
+            subscriptions: all,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            latestRate: latestRate,
+            locale: locale,
+            calendar: calendar
+        )
+        #expect(upcoming.map(\.title) == ["X 订阅", "Claude", "试用工具", "宽带", "iCloud+"])
+        #expect(upcoming.first?.daysUntil == 0)
+        #expect(upcoming[1].daysUntil == 6)
+        #expect(upcoming[2].isTrialFirstCharge)
+
+        let ticks = UserSubscriptionListPresentation.rulerTicks(
+            items: upcoming,
+            selectedIndex: 1,
+            locale: locale,
+            calendar: calendar
+        )
+        #expect(ticks.count == 9)
+        #expect(ticks[4].isCenter)
+        #expect(ticks[4].day == 20261210)
+        #expect(ticks[4].targetItemIndex == 1)
+    }
+
+    @Test("订阅月历：按日聚合多笔扣费与小计，默认选中日随当月和其他月份自动切换")
+    func calendarMonthPresentation() throws {
+        let today = 20261204
+        let calendar = Calendar(identifier: .gregorian)
+        let locale = Locale(identifier: "zh-Hans")
+        let dec = try #require(HomeMonth(year: 2026, month: 12))
+        let jan = try #require(HomeMonth(year: 2027, month: 1))
+
+        let paid = Self.subscription(name: "宽带", amount: 100, anchorDay: 20261201)
+        let sameDayA = Self.subscription(name: "Claude", amount: 140, anchorDay: 20261210)
+        let sameDayB = Self.subscription(name: "GitHub", amount: 28, anchorDay: 20261210)
+
+        let decCal = UserSubscriptionCalendarPresentation.monthPresentation(
+            subscriptions: [paid, sameDayB, sameDayA],
+            existingRuleIDs: [],
+            month: dec,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            locale: locale,
+            calendar: calendar
+        )
+        #expect(decCal.days.count == 31)
+        #expect(decCal.defaultSelectedTransactionDay(today: today) == today)
+        #expect(decCal.occurrences.map(\.title) == ["宽带", "Claude", "GitHub"])
+        #expect(decCal.occurrences.map(\.state) == [.paid, .pending, .pending])
+
+        let day1 = try #require(decCal.days.first { $0.day == 1 })
+        #expect(day1.isAllPaid)
+        #expect(day1.subtotalAmount == 100)
+
+        let day10 = try #require(decCal.days.first { $0.day == 10 })
+        #expect(day10.occurrences.count == 2)
+        #expect(day10.occurrences.map(\.monogram) == ["C", "G"])
+        #expect(day10.subtotalAmount == 168)
+        #expect(!day10.isAllPaid)
+
+        // 切到下个月时默认跳到该月第一笔扣费所在日（1 月 1 日）
+        let janCal = UserSubscriptionCalendarPresentation.monthPresentation(
+            subscriptions: [sameDayA],
+            existingRuleIDs: [],
+            month: jan,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            locale: locale,
+            calendar: calendar
+        )
+        #expect(janCal.defaultSelectedTransactionDay(today: today) == 20270110)
     }
 
     // MARK: - 保存

@@ -56,8 +56,11 @@ struct UserSubscriptionEditView: View {
     /// 名称。
     @State private var name: String
 
-    /// 金额输入框的文字，使用当前语言的小数点。
+    /// 金额输入框的文字，使用当前语言的小数点；选了外币时是原币价格。
     @State private var amountText: String
+
+    /// 选的外币和汇率；为空表示价格按主货币记。
+    @State private var foreignCurrency: ForeignCurrencySelection?
 
     /// 扣费周期。
     @State private var frequency: RecurringFrequency
@@ -147,7 +150,10 @@ struct UserSubscriptionEditView: View {
             let accessEndDay = subscription.accessEndDay
                 ?? UserSubscriptionSchedule.defaultAccessEndDay(beforeChargeDay: chargeDay, calendar: calendar)
             _name = State(initialValue: subscription.name)
-            _amountText = State(initialValue: Self.amountText(subscription.amount, locale: amountLocale))
+            // 外币订阅编辑的是原币价格，汇率沿用保存时的那个
+            let foreign = subscription.foreignAmount
+            _amountText = State(initialValue: Self.amountText(foreign?.amount ?? subscription.amount, locale: amountLocale))
+            _foreignCurrency = State(initialValue: foreign.map { ForeignCurrencySelection($0) })
             _frequency = State(initialValue: subscription.frequency ?? .monthly)
             _chargeDate = State(initialValue: chargeDate)
             _category = State(initialValue: subscription.category)
@@ -168,6 +174,7 @@ struct UserSubscriptionEditView: View {
             let chargeDate = calendar.date(byAdding: .month, value: 1, to: today) ?? today
             _name = State(initialValue: "")
             _amountText = State(initialValue: "")
+            _foreignCurrency = State(initialValue: nil)
             _frequency = State(initialValue: .monthly)
             _chargeDate = State(initialValue: chargeDate)
             _category = State(initialValue: .other)
@@ -217,9 +224,20 @@ struct UserSubscriptionEditView: View {
         return bookkeepingAccounts.contains { $0.id == id }
     }
 
-    /// 金额输入允许的小数位，按账本币种（日元、韩元没有小数）。
+    /// 金额输入允许的小数位，按正在填的币种（日元、韩元没有小数）。
     private var amountFractionDigits: Int {
-        BookkeepingCurrency.inputFractionDigits(for: ledgerCurrencyCode)
+        BookkeepingCurrency.inputFractionDigits(for: foreignCurrency?.currencyCode ?? ledgerCurrencyCode)
+    }
+
+    /// 选了外币时配上原币价格的原币信息；没有汇率时为 `nil`。
+    private var foreignAmount: ForeignAmount? {
+        foreignCurrency?.foreignAmount(amount: amount)
+    }
+
+    /// 存进订阅的主货币金额：按主货币记时就是填的金额，外币按汇率折算。
+    private var ledgerAmount: Decimal? {
+        guard foreignCurrency != nil else { return amount }
+        return foreignAmount.map { $0.convertedAmount(into: ledgerCurrencyCode) }.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// 输入框里的金额；不合法时为 `nil`。
@@ -247,7 +265,7 @@ struct UserSubscriptionEditView: View {
         guard !isFromNewerVersion else { return false }
         guard !trimmedName.isEmpty,
               trimmedName.count <= LocalUserSubscriptionRepository.nameLengthLimit,
-              amount != nil
+              ledgerAmount != nil
         else { return false }
         guard isBookkeepingOn, !isBookkeepingLocked else { return true }
         return isSelectableBookkeepingAccount(bookkeepingAccountID)
@@ -372,6 +390,7 @@ struct UserSubscriptionEditView: View {
                     .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
                     .frame(height: 3)
                     .accessibilityHidden(true)
+                currencyControls
                 frequencyChoice
             }
             .padding(.bottom, 8)
@@ -468,6 +487,36 @@ struct UserSubscriptionEditView: View {
                normalized != AccountAmountParser.canonicalized(newValue, decimalSeparator: separator) {
                 amountText = normalized
             }
+        }
+    }
+
+    /// 金额下面的币种按钮和折算说明，和记账页同一套。
+    private var currencyControls: some View {
+        EntryCurrencyControls(
+            mainCurrencyCode: ledgerCurrencyCode,
+            selection: foreignCurrency,
+            amount: amount,
+            identifierPrefix: "subscription-edit",
+            onWillPresent: { focusedField = nil },
+            onNeedsAmount: { focusedField = .amount },
+            onSelectCurrency: { selection in
+                foreignCurrency = selection
+                // 换成没有小数的币种时去掉已填价格的小数
+                let digits = BookkeepingCurrency.inputFractionDigits(for: selection?.currencyCode ?? ledgerCurrencyCode)
+                if digits == 0, let amount {
+                    amountText = Self.amountText(ForeignAmount.rounded(amount, fractionDigits: 0), locale: locale)
+                }
+            },
+            onUpdateRate: { rate in
+                foreignCurrency?.rate = rate
+            }
+        )
+        // 选了外币但当时本机没汇率时，取到汇率后自动补上
+        .task(id: ExchangeRateStore.shared.table?.fetchedAt) {
+            guard let selection = foreignCurrency, selection.rate == nil,
+                  let rate = ExchangeRateStore.shared.rate(from: selection.currencyCode, to: ledgerCurrencyCode)
+            else { return }
+            foreignCurrency?.rate = rate
         }
     }
 
@@ -839,7 +888,7 @@ struct UserSubscriptionEditView: View {
 
     /// 写入订阅；自动记账的这一期是今天的立即记入，然后重排扣费提醒并关闭页面。
     private func commit(deletesRuleWhenUnlinking: Bool) {
-        guard let amount else { return }
+        guard let amount = ledgerAmount else { return }
         let todayDay = TransactionDay.encode(.now, calendar: calendar)
         var bookkeeping: UserSubscriptionBookkeeping?
         if isBookkeepingOn, !isBookkeepingLocked,
@@ -851,6 +900,7 @@ struct UserSubscriptionEditView: View {
             id: seed.id,
             name: name,
             amount: amount,
+            foreign: foreignAmount,
             frequency: frequency,
             chargeDay: TransactionDay.encode(chargeDate, calendar: calendar),
             category: category,
@@ -874,6 +924,9 @@ struct UserSubscriptionEditView: View {
                 for entry in entries {
                     HomeRecentEntryHighlight.shared.mark(id: entry.id, transactionDay: entry.transactionDay)
                 }
+            }
+            if let code = foreignAmount?.currencyCode {
+                ExchangeRateStore.shared.noteUsed(code)
             }
             AppHaptics.play(.success)
             rescheduleReminders(container: container)

@@ -222,6 +222,82 @@ enum UserSubscriptionSchedule {
         else { return chargeDay }
         return TransactionDay.encode(previous, calendar: calendar)
     }
+
+    /// 计算某个自然月内所有的实际扣费日（按日期升序）。
+    ///
+    /// - 试用中（`status == .trial`）：`anchorDay` 是试用结束即首次扣费日，在此之前没有扣费；只算不早于 `anchorDay` 的各期。
+    /// - 订阅中（`status == .active`）：表单填的是「下次扣费日」，当用户在本月某次扣费已过之后才录入（例如 12 月 8 日录入每月 1 日扣费、下次扣费填 1 月 1 日），
+    ///   除从 `anchorDay` 往后推算外，还会按同一周期往回推算严格早于 `today` 的已发生扣费日，让当月已扣与月历回看保持准确；`today ..< anchorDay` 之间不会补出扣费。
+    /// - 已取消（`status == .cancelled`）：不再扣费，返回空数组。
+    ///
+    /// - Parameters:
+    ///   - year: 公历年份。
+    ///   - month: 公历月份（1...12）。
+    ///   - anchorDay: 排期起始扣费日 `YYYYMMDD`。
+    ///   - frequency: 扣费周期。
+    ///   - status: 订阅状态。
+    ///   - today: 今天的 `YYYYMMDD`。
+    /// - Returns: 落在该自然月内的全部扣费日 `YYYYMMDD`，升序且不重复。
+    static func chargeDaysInMonth(
+        year: Int,
+        month: Int,
+        anchorDay: Int,
+        frequency: RecurringFrequency,
+        status: UserSubscriptionStatus,
+        today: Int
+    ) -> [Int] {
+        guard year >= 1, (1...12).contains(month), status != .cancelled else { return [] }
+        let monthStart = year * 10_000 + month * 100 + 1
+        let monthEnd = year * 10_000 + month * 100 + 31
+
+        var forwardDays: [Int] = []
+        var current = RecurringSchedule.firstDay(
+            onOrAfter: monthStart,
+            from: anchorDay,
+            frequency: frequency,
+            anchorDay: anchorDay
+        )
+        while current <= monthEnd {
+            if current >= monthStart {
+                forwardDays.append(current)
+            }
+            guard let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
+                  next > current
+            else { break }
+            current = next
+        }
+
+        guard status == .active, monthStart < min(anchorDay, today) else {
+            return forwardDays
+        }
+
+        var backwardDays: [Int] = []
+        var cursor = anchorDay
+        while let previous = RecurringSchedule.day(before: cursor, frequency: frequency, anchorDay: anchorDay),
+              previous < cursor,
+              previous >= monthStart {
+            if previous <= monthEnd, previous < today {
+                backwardDays.append(previous)
+            }
+            cursor = previous
+        }
+        return backwardDays.reversed() + forwardDays
+    }
+
+    /// 两个 `YYYYMMDD` 业务日之间相差的天数（`endDay - startDay`）。
+    ///
+    /// - Parameters:
+    ///   - startDay: 起始业务日。
+    ///   - endDay: 目标业务日。
+    ///   - calendar: 提供公历规则的日历。
+    /// - Returns: 相差天数；任一日期无效时返回 0。
+    static func daysBetween(from startDay: Int, to endDay: Int, calendar: Calendar) -> Int {
+        let gregorian = TransactionDay.gregorianCalendar(basedOn: calendar)
+        guard let start = TransactionDay.date(from: startDay, calendar: gregorian),
+              let end = TransactionDay.date(from: endDay, calendar: gregorian)
+        else { return 0 }
+        return gregorian.dateComponents([.day], from: start, to: end).day ?? 0
+    }
 }
 
 /// 扣费提醒可选的提前天数。
@@ -245,8 +321,20 @@ final class UserSubscription {
     /// 订阅名称，例如「ChatGPT Plus」。
     var name: String
 
-    /// 每期的正数金额，按账本币种记，最多两位小数。
+    /// 每期的正数金额，按主货币（账本币种）记，最多两位小数。
+    ///
+    /// 外币订阅里它是按保存时的汇率估出来的主货币金额，只给还没升级的旧版 App 看；
+    /// 新版显示原币价格，合计按当天汇率重新折算。
     var amount: Decimal
+
+    /// 外币订阅每期的原币价格；普通订阅为 `nil`。
+    var originalAmount: Decimal?
+
+    /// 外币订阅的原币 ISO 4217 代码；普通订阅为 `nil`。
+    var originalCurrencyCode: String?
+
+    /// 外币订阅保存时用的汇率（1 原币折合多少主货币）；本机没有汇率时按它折算。普通订阅为 `nil`。
+    var exchangeRate: Decimal?
 
     /// `RecurringFrequency.rawValue` 的持久化值；未知值只展示不计算。
     var frequencyRawValue: String
@@ -284,6 +372,37 @@ final class UserSubscription {
     /// 已知持久化值对应的扣费周期；未知值返回 `nil`。
     var frequency: RecurringFrequency? {
         RecurringFrequency(rawValue: frequencyRawValue)
+    }
+
+    /// 外币订阅的原币信息；三个字段不全或不合法时为 `nil`，按普通订阅处理。
+    var foreignAmount: ForeignAmount? {
+        ForeignAmount(amount: originalAmount, currencyCode: originalCurrencyCode, rate: exchangeRate)
+    }
+
+    /// 写入或清空原币信息。
+    ///
+    /// - Parameter foreign: 原币信息，`nil` 表示普通的主货币订阅。
+    func setForeignAmount(_ foreign: ForeignAmount?) {
+        originalAmount = foreign?.amount
+        originalCurrencyCode = foreign?.currencyCode
+        exchangeRate = foreign?.rate
+    }
+
+    /// 按今天的汇率折成主货币的每期金额，订阅合计、饼图和语音查询共用。
+    ///
+    /// 普通订阅就是 `amount`；外币订阅按给的最新汇率折算，查不到时用保存时的汇率；
+    /// 原币正好是主货币时（改过账本币种）直接用原币价格。
+    ///
+    /// - Parameters:
+    ///   - mainCurrencyCode: 主货币代码。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币。
+    /// - Returns: 主货币金额。
+    func ledgerAmount(mainCurrencyCode: String, latestRate: (String) -> Decimal?) -> Decimal {
+        guard let foreign = foreignAmount else { return amount }
+        guard foreign.currencyCode != mainCurrencyCode else { return foreign.amount }
+        let rate = latestRate(foreign.currencyCode) ?? foreign.rate
+        let converted = ForeignAmount.converting(foreign.amount, rate: rate, into: mainCurrencyCode)
+        return converted > 0 ? converted : amount
     }
 
     /// 已知持久化值对应的状态；未知值返回 `nil`。
@@ -360,6 +479,9 @@ final class UserSubscription {
         recurringRuleID = other.recurringRuleID
         createdAt = other.createdAt
         updatedAt = other.updatedAt
+        originalAmount = other.originalAmount
+        originalCurrencyCode = other.originalCurrencyCode
+        exchangeRate = other.exchangeRate
     }
 
     /// 订阅在某一天的实际状态。
@@ -384,6 +506,25 @@ final class UserSubscription {
             return .cancelled(accessEndDay: accessEndDay)
         }
     }
+
+    /// 订阅在某个自然月内的全部实际扣费日；状态或周期未知、已取消时为空。
+    ///
+    /// - Parameters:
+    ///   - year: 公历年份。
+    ///   - month: 公历月份（1...12）。
+    ///   - today: 今天的 `YYYYMMDD`。
+    /// - Returns: 按日期升序排列的 `YYYYMMDD` 数组。
+    func chargeDays(inYear year: Int, month: Int, today: Int) -> [Int] {
+        guard let status, let frequency else { return [] }
+        return UserSubscriptionSchedule.chargeDaysInMonth(
+            year: year,
+            month: month,
+            anchorDay: anchorDay,
+            frequency: frequency,
+            status: status,
+            today: today
+        )
+    }
 }
 
 /// 自动记账的设置：记到哪个账户、哪个支出分类。
@@ -403,8 +544,11 @@ struct UserSubscriptionInput: Equatable, Sendable {
     /// 名称，首尾空白会被去掉。
     let name: String
 
-    /// 每期金额。
+    /// 每期金额，按主货币（账本币种）记；外币订阅是按汇率估出来的主货币金额。
     let amount: Decimal
+
+    /// 外币订阅的原币价格、币种和汇率；普通订阅为 `nil`。
+    var foreign: ForeignAmount? = nil
 
     /// 扣费周期。
     let frequency: RecurringFrequency

@@ -196,6 +196,42 @@ final class AccountTransaction {
     /// 生成这笔流水的周期记账规则；手动记的流水为 `nil`。规则删除后仍保留原值，只作来源标记。
     var recurringRuleID: UUID?
 
+    /// 外币记账时的原币金额；普通记录为 `nil`。`amount` 仍是折算后的主货币金额。
+    var originalAmount: Decimal?
+
+    /// 外币记账时的原币 ISO 4217 代码；普通记录为 `nil`。
+    var originalCurrencyCode: String?
+
+    /// 外币记账时锁定的汇率（1 原币折合多少主货币）；普通记录为 `nil`。
+    var exchangeRate: Decimal?
+
+    /// 外币记账的原币信息；三个字段不全或不合法、或原币就是流水自己的币种时为 `nil`，按普通记录处理。
+    var foreignAmount: ForeignAmount? {
+        guard let foreign = ForeignAmount(
+            amount: originalAmount,
+            currencyCode: originalCurrencyCode,
+            rate: exchangeRate
+        ), foreign.currencyCode != currencyCode
+        else { return nil }
+        return foreign
+    }
+
+    /// 写入或清空原币信息；只有收支可以带原币，其他类型和原币等于流水币种时一律清空。
+    ///
+    /// - Parameter foreign: 原币信息，`nil` 表示普通的主货币记录。
+    func setForeignAmount(_ foreign: ForeignAmount?) {
+        let isBookkeeping = transactionType == .expense || transactionType == .income
+        guard let foreign, isBookkeeping, foreign.currencyCode != currencyCode else {
+            originalAmount = nil
+            originalCurrencyCode = nil
+            exchangeRate = nil
+            return
+        }
+        originalAmount = foreign.amount
+        originalCurrencyCode = foreign.currencyCode
+        exchangeRate = foreign.rate
+    }
+
     /// 已知持久化值对应的账户流水类型；未知或损坏值返回 `nil`。
     var transactionType: AccountTransactionType? {
         AccountTransactionType(rawValue: typeRawValue)

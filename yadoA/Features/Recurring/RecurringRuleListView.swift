@@ -139,12 +139,18 @@ enum RecurringRuleListPresentation {
         guard let entryType = rule.entryType else { return nil }
         let item = catalog.resolvedItem(direction: entryType, key: rule.categoryKey)
         let ruleStatus = status(of: rule, accounts: accounts, ledgerCurrencyCode: ledgerCurrencyCode, catalog: catalog)
-        let signedAmount = entryType == .expense ? -rule.amount : rule.amount
+        // 外币规则显示每期的原币金额（例如 -$20.00），记进账本时再按当时的汇率折算
+        let foreign = rule.foreignAmount.flatMap { $0.currencyCode == ledgerCurrencyCode ? nil : $0 }
+        let amount = foreign?.amount ?? rule.amount
+        let signedAmount = entryType == .expense ? -amount : amount
         return RecurringRuleRowPresentation(
             id: rule.id,
             title: rule.note ?? item.title(locale: locale),
             symbolName: item.symbolName,
-            formattedAmount: signedAmount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
+            formattedAmount: signedAmount.formattedCurrency(
+                locale: locale,
+                currencyCode: foreign?.currencyCode ?? ledgerCurrencyCode
+            ),
             subtitle: subtitle(
                 for: rule,
                 status: ruleStatus,
