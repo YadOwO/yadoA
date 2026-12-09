@@ -823,6 +823,7 @@ extension BackupAccount {
         case createdAt
         case updatedAt
         case deactivatedAt
+        case excludedFromNetWorth
     }
 }
 
