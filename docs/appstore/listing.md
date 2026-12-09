@@ -69,7 +69,7 @@
 - 手机桌面显示的名字（`CFBundleDisplayName`）仍是「芽豆资产」和「Yado Asset」，只有 App Store 名称加了搜索词。
 - 2026-12-09 定下的 App Store 名称：zh-Hans / zh-Hant「芽豆资产 - AI语音记账本·自动记账软件」/「芽豆資產 - AI語音記帳本·自動記帳軟體」（21 字）；en-US / en-GB「Yado Asset: AI Expense Tracker」（30 字，正好满）。
 - 副标题：zh-Hans / zh-Hant 各 16 字，en-US / en-GB 29 字。
-- 理由：手机桌面显示的名字就是这个（`yadoA/InfoPlist.xcstrings` 的 `CFBundleDisplayName`：en 是 Yado Asset，zh-Hans 是芽豆资产，zh-Hant 是芽豆資產）；yado_run 的隐私政策和用户协议在 `dbd797d` 已经统一成 Yado Asset；截图页 `screenshots.html` 的 brand 也是 Yado Asset。
+- 理由（品牌部分）：名称里的品牌词和手机桌面显示的名字一致（`yadoA/InfoPlist.xcstrings` 的 `CFBundleDisplayName`：en 是 Yado Asset，zh-Hans 是芽豆资产，zh-Hant 是芽豆資產）；yado_run 的隐私政策和用户协议在 `dbd797d` 已经统一成 Yado Asset；截图页 `screenshots.html` 的 brand 也是 Yado Asset。
 
 **仍写着 yado Assets（带 s）的地方，这次不改，维护者决定改不改：**
 
@@ -112,7 +112,7 @@ Yado Asset - Voice Bookkeeping
 - 口号（出自 yado_run `src/data/products.ts` 里 yadoa 的 `logline`）：
   - 中文：会听话的账本。说一句话，账就记好了。
   - 英文：A ledger that listens. Say it once, and it's written down.
-- 截图大标题（`screenshots.html` 里 `COPY` 的 `h`）可以借用：「说一句，记好几笔」（Say it once. Log it all）、「想到什么，就说什么」（Just say what you need）、「净资产，一直心里有数」（Your net worth, always in view）、「拍张小票，也能记账」（Snap a receipt. It's recorded）、「小事，也替你想好了」（The little things, taken care of）。
+- 截图大标题（`screenshots.html` 里 `COPY` 的 `h`）可以借用：「说一句，记好几笔」（Say it once. Log it all）、「想到什么，就说什么」（Just say what you need）、「净资产，一直心里有数」（Your net worth, always in view）、「拍张小票，也能记账」（Snap a receipt. It's recorded）、「不登录，先试 5 次 AI 记账」（Try AI entries 5 times first）。
 - 功能名用 App 里的叫法（`Localizable.xcstrings`）：
 
 | 功能 | 中文 | English |
@@ -687,7 +687,7 @@ money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring
 
 ### 3. 已知不一致
 
-2026-12-01 已处理：`screenshots.html` 第 7 张图的「轻点背面 / 截图记账」（线上包里藏着）换成「订阅管理 / 扣费前提醒你」；第 6 张图标题从「只存在这台手机上」改成「默认只在手机上」（英文 Private by default），和描述的口径一致。
+2026-12-01 已处理：`screenshots.html` 第 7 张图的「轻点背面 / 截图记账」（线上包里藏着）换成「订阅管理 / 扣费前提醒你」；第 6 张图标题从「只存在这台手机上」改成「默认只在手机上」（英文 Private by default），和描述的口径一致。2026-12-09：第 7 张图整帧换成「不登录，先试 5 次 AI 记账」（英文 Try AI entries 5 times first），不再展示订阅管理。
 
 ## 八、字数统计
 
