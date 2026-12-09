@@ -108,7 +108,8 @@ struct BackupImportServiceTests {
         id: UUID,
         name: String = "现金",
         balance: String = "10",
-        currencyCode: String = "CNY"
+        currencyCode: String = "CNY",
+        excludedFromNetWorth: Bool = false
     ) -> BackupAccount {
         BackupAccount(
             id: id,
@@ -121,7 +122,8 @@ struct BackupImportServiceTests {
             currencyCode: currencyCode,
             createdAt: Date(timeIntervalSince1970: 10),
             updatedAt: Date(timeIntervalSince1970: 20),
-            deactivatedAt: nil
+            deactivatedAt: nil,
+            excludedFromNetWorth: excludedFromNetWorth
         )
     }
 
@@ -200,6 +202,41 @@ struct BackupImportServiceTests {
         #expect(restored.accounts == original.accounts)
         #expect(restored.transactions == original.transactions)
         #expect(restored.bookkeepingPreference == original.bookkeepingPreference)
+    }
+
+    /// 防止恢复备份时「计入净资产」丢失，或旧备份（没有这个键）的账户恢复成不计入。
+    @Test("恢复后不计入净资产的账户仍不计入，旧格式缺键的账户恢复为计入，再导出原样保留")
+    func restoreKeepsExcludedFromNetWorth() throws {
+        let countedID = UUID()
+        let excludedID = UUID()
+        let backup = makeBackup(accounts: [
+            makeAccount(id: countedID, name: "现金"),
+            makeAccount(id: excludedID, name: "公积金", balance: "30000", excludedFromNetWorth: true),
+        ])
+        // 计入的账户编码时不写这个键，和旧版本导出的备份一样
+        let data = try encode(backup)
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let encodedAccounts = try #require(object["accounts"] as? [[String: Any]])
+        #expect(!encodedAccounts[0].keys.contains("excludedFromNetWorth"))
+
+        let target = try AccountDataContainer.inMemory()
+        let service = BackupImportService(container: target.modelContainer, defaults: LedgerTestDefaults.cny)
+        try service.restore(try service.prepare(from: data))
+
+        let context = ModelContext(target.modelContainer)
+        let accounts = try context.fetch(FetchDescriptor<Account>())
+        let counted = try #require(accounts.first { $0.id == countedID })
+        let excluded = try #require(accounts.first { $0.id == excludedID })
+        #expect(counted.excludedFromNetWorth == false)
+        #expect(counted.countsTowardNetWorth)
+        #expect(excluded.excludedFromNetWorth)
+        #expect(!excluded.countsTowardNetWorth)
+        // 不计入只影响净资产，账户本身照常启用
+        #expect(excluded.isActive)
+
+        let exported = try snapshot(of: target)
+        #expect(exported.accounts.first { $0.id == excludedID }?.excludedFromNetWorth == true)
+        #expect(exported.accounts.first { $0.id == countedID }?.excludedFromNetWorth == false)
     }
 
     @Test("恢复整体替换现有数据：同 UUID 覆盖，备份之外的记录删除")

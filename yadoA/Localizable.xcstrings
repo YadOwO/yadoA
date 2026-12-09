@@ -656,19 +656,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts are included. Each account counts from the day it was added, or from just before its earliest record if that is earlier. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance."
+            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts counted in net worth are included. Each account counts from the day it was added, or from just before its earliest record if that is earlier. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中的账户。每个账户从建立那天起计入，补记了更早的流水时从那笔流水之前算起。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。"
+            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中、计入净资产的账户。每个账户从建立那天起计入，补记了更早的流水时从那笔流水之前算起。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中的帳戶。每個帳戶從建立那天起計入，補記了更早的紀錄時從那筆紀錄之前算起。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。"
+            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中、計入淨資產的帳戶。每個帳戶從建立那天起計入，補記了更早的紀錄時從那筆紀錄之前算起。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。"
           }
         }
       }
@@ -5738,6 +5738,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "帳戶類型和餘額需在各自入口中管理。"
+          }
+        }
+      }
+    },
+    "account.edit.counts_in_net_worth" : {
+      "comment" : "编辑账户资料页底部的开关：这个账户是否计入净资产",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count in Net Worth"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计入净资产"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計入淨資產"
+          }
+        }
+      }
+    },
+    "account.edit.counts_in_net_worth.footnote" : {
+      "comment" : "编辑账户资料页「计入净资产」开关下面的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When off, the account stays in your list and works for bookkeeping as usual, but is left out of net worth, Net Worth Analysis and trends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关掉后，这个账户仍在账户列表里，也照常记账，只是不算进净资产、资产分析和走势。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉後，這個帳戶仍在帳戶列表裡，也照常記帳，只是不算進淨資產、資產分析和走勢。"
           }
         }
       }
@@ -36830,8 +36878,8 @@
         }
       }
     },
-    "itemValuation.notCounted" : {
-      "comment" : "物品估值不计入净资产时，金额上方的标签",
+    "account.amount.not_in_net_worth" : {
+      "comment" : "账户或物品估值不计入净资产时，金额上方的标签",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

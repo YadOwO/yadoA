@@ -85,6 +85,44 @@ struct AccountBalanceHistoryTests {
         #expect(net.points.last?.amount == AccountSummaryPresentation.summary(for: accounts, currencyCode: "CNY").netAssets)
     }
 
+    /// 防止关掉「计入净资产」的账户还画进账户页迷你走势和资产分析的净资产走势。
+    @Test("净资产走势只看计入净资产的账户，终点等于排除了这些账户的汇总卡片")
+    func netWorthSeriesSkipsAccountsExcludedFromNetWorth() throws {
+        let cash = makeAccount(type: .cash, balance: 1000, createdDay: 20260810)
+        let housingFund = makeAccount(type: .customAsset, balance: 30_000, createdDay: 20260810)
+        housingFund.excludedFromNetWorth = true
+        let advance = makeAccount(type: .liability, balance: 500, createdDay: 20260812)
+        advance.excludedFromNetWorth = true
+        let accounts = [cash, housingFund, advance]
+        let built = AccountBalanceHistory(
+            accounts: accounts,
+            transactions: [
+                try expense(cash.id, amount: 100, day: 20260815),
+                try income(housingFund.id, amount: 2_000, day: 20260816),
+            ],
+            today: try day(20260819),
+            calendar: utcCalendar
+        )
+
+        let ids = AccountBalanceHistory.netWorthAccountIDs(in: accounts)
+        #expect(ids == [cash.id])
+
+        // 界面走缓存材料再按账户筛选，这里用同样的方式建
+        let history = AccountBalanceHistory(
+            ledgers: built.ledgers,
+            accountIDs: ids,
+            today: try day(20260819),
+            calendar: utcCalendar
+        )
+        let net = history.netWorthSeries(.netAssets, range: .threeMonths)
+        let liabilities = history.netWorthSeries(.liabilities, range: .threeMonths)
+
+        #expect(net.points.first?.amount == 1100)
+        #expect(net.points.last?.amount == 1000)
+        #expect(liabilities.points.allSatisfy { $0.amount == 0 })
+        #expect(net.points.last?.amount == AccountSummaryPresentation.summary(for: accounts, currencyCode: "CNY").netAssets)
+    }
+
     @Test("日期晚于今天的流水让走势画到那一天，终点仍等于当前余额")
     func extendsToFutureDatedTransactions() throws {
         let cash = makeAccount(type: .cash, balance: 70, createdDay: 20260810)

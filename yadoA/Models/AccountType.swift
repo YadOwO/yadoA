@@ -474,7 +474,12 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
     /// 用户编辑后的银行卡号后四位。
     var lastFourDigits: String
 
+    /// 编辑页「计入净资产」开关：打开为计入，保存时取反写进 `Account.excludedFromNetWorth`。
+    var countsTowardNetWorth: Bool
+
     /// 从已持久化账户创建资料草稿，不包含余额，避免绕过余额流水。
+    ///
+    /// 「计入净资产」取账户当前的值，只改名称、备注的流程（例如语音）保存后不会动它。
     init(account: Account) {
         id = account.id
         accountType = account.accountType
@@ -482,6 +487,7 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
         name = account.name
         note = account.note ?? ""
         lastFourDigits = account.lastFourDigits ?? ""
+        countsTowardNetWorth = !account.excludedFromNetWorth
     }
 
     /// 名称非空时允许提交；其他字段由持久化边界负责清理。

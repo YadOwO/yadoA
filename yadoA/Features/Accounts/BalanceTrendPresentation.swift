@@ -354,6 +354,15 @@ struct AccountBalanceHistory {
         )
     }
 
+    /// 净资产走势要看的账户：与汇总卡片同一口径，只取 `Account.countsTowardNetWorth` 的账户，
+    /// 停用的、「不关联账户」和用户关掉「计入净资产」的都不看。账户页迷你走势和资产分析页的走势都用它。
+    ///
+    /// - Parameter accounts: 候选账户。
+    /// - Returns: 计入净资产的账户 UUID。
+    static func netWorthAccountIDs(in accounts: [Account]) -> Set<UUID> {
+        Set(accounts.lazy.filter(\.countsTowardNetWorth).map(\.id))
+    }
+
     /// 是否有可以看的走势：参与推算的账户里至少记过一笔流水。
     ///
     /// - Parameter accountIDs: 要看的账户；为 `nil` 时看全部账户。

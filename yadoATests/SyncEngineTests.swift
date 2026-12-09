@@ -337,6 +337,89 @@ struct SyncEngineTests {
         }
     }
 
+    /// 防止「计入净资产」不随同步到另一台设备，或同步内容里缺这个键时被当成不计入。
+    @Test("「计入净资产」随同步往返：关掉后推送 true，另一台设备跟着不计入；计入的账户同步内容不带这个键")
+    func excludedFromNetWorthSyncsAcrossDevices() async throws {
+        try await withEnvironment { environment in
+            let deviceA = try environment.makeDevice()
+            let deviceB = try environment.makeDevice()
+            let accountID = UUID()
+            try saveAccount(id: accountID, in: deviceA.container)
+            await deviceA.engine.synchronize()
+
+            // 计入的账户：同步内容和加字段之前一样，不带这个键
+            let countedRecord = await environment.server.record(.account, accountID)
+            let counted = try #require(countedRecord)
+            #expect(field("excludedFromNetWorth", of: counted) == nil)
+
+            await deviceB.engine.synchronize()
+            #expect(try ModelContext(deviceB.container).account(id: accountID)?.excludedFromNetWorth == false)
+
+            // A 在编辑资料里关掉「计入净资产」
+            let repositoryA = LocalAccountRepository(container: deviceA.container, defaults: LedgerTestDefaults.cny)
+            var edit = AccountEditDraft(account: try #require(try repositoryA.account(id: accountID)))
+            edit.countsTowardNetWorth = false
+            try repositoryA.update(edit, now: Date(timeIntervalSince1970: 1_900_000_000))
+            #expect(try ledgerEntry(.account, accountID, in: deviceA.container)?.hasPendingChanges == true)
+            await deviceA.engine.synchronize()
+
+            let excludedRecord = await environment.server.record(.account, accountID)
+            let excluded = try #require(excludedRecord)
+            #expect(field("excludedFromNetWorth", of: excluded) == .bool(true))
+
+            await deviceB.engine.synchronize()
+            let accountB = try #require(try ModelContext(deviceB.container).account(id: accountID))
+            #expect(accountB.excludedFromNetWorth)
+            #expect(!accountB.countsTowardNetWorth)
+            #expect(try ledgerEntry(.account, accountID, in: deviceB.container)?.hasPendingChanges == false)
+        }
+    }
+
+    /// 记下旧版本客户端的影响：它不认识这个键，改了账户资料后推上来的内容不带它，新版本按计入读。
+    @Test("拉取到不带「计入净资产」键的账户新版本（旧版本客户端改过资料）：按计入覆盖本机")
+    func accountPayloadWithoutExcludedKeyDecodesAsCounted() async throws {
+        try await withEnvironment { environment in
+            let device = try environment.makeDevice()
+            let accountID = UUID()
+            try saveAccount(id: accountID, in: device.container)
+            let repository = LocalAccountRepository(container: device.container, defaults: LedgerTestDefaults.cny)
+            var edit = AccountEditDraft(account: try #require(try repository.account(id: accountID)))
+            edit.countsTowardNetWorth = false
+            try repository.update(edit)
+            await device.engine.synchronize()
+            #expect(try ModelContext(device.container).account(id: accountID)?.excludedFromNetWorth == true)
+
+            let legacy = try payload(
+                BackupAccount(
+                    id: accountID,
+                    type: AccountType.cash.rawValue,
+                    templateID: nil,
+                    name: "钱包",
+                    note: nil,
+                    lastFourDigits: nil,
+                    balance: "0",
+                    openingBalance: "100",
+                    currencyCode: "CNY",
+                    createdAt: .now,
+                    updatedAt: Date(timeIntervalSince1970: 1_900_000_000),
+                    deactivatedAt: nil
+                )
+            )
+            guard case let .object(fields) = legacy else {
+                Issue.record("账户同步内容应是 JSON 对象")
+                return
+            }
+            #expect(fields["excludedFromNetWorth"] == nil)
+            await environment.server.store(entityType: .account, recordID: accountID, payload: legacy)
+
+            await device.engine.synchronize()
+
+            let account = try #require(try ModelContext(device.container).account(id: accountID))
+            #expect(account.name == "钱包")
+            #expect(account.excludedFromNetWorth == false)
+        }
+    }
+
     @Test("拉取到其他币种的流水：本机统一成账本币种，金额不变，也不会被当成本地修改推送")
     func pullNormalizesTransactionCurrencyToLedger() async throws {
         try await withEnvironment { environment in
