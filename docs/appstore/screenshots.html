@@ -70,6 +70,7 @@ html[lang="en"] .hl { letter-spacing: -.012em; font-weight: 600; line-height: 1.
 }
 .pill .ic { width: 44px; height: 44px; color: var(--red); stroke-width: 2.2; }
 .pill.c { left: 50%; transform: translateX(-50%); }
+.mtag { display: inline-block; margin-left: 14px; padding: 2px 20px 4px; border-radius: 30px; font-size: .62em; font-weight: 700; line-height: 1.3; color: var(--red); box-shadow: inset 0 0 0 2.5px var(--red); vertical-align: .08em; white-space: nowrap; }
 .foot { position: absolute; margin: 0; font-size: 28px; line-height: 1.5; color: var(--pencil); }
 
 .bean {
@@ -201,19 +202,19 @@ const COPY = {
       pill: "按住麦克风，说一句话",
       h: ["说一句，", "记好几笔"],
       who: "你说",
-      quote: ["午饭 32 微信付，", "打车 28，", "早上那杯咖啡删掉"],
+      quote: ["午饭 32 付现金，", "打车 28，", "早上那杯咖啡删掉"],
       mic: "按住说话",
-      foot: "语音记账需登录并联网，会消耗 AI 点数；新账号赠送点数，每日签到也能领。"
+      foot: "不登录可试 5 次 AI 记账，之后需登录并联网；AI 记账会消耗 AI 点数，新账号赠送点数，每日签到也能领。"
     },
     f2: {
       title: "开口到记好，就这一句",
       steps: ["按住<br>说话", "说出<br>几笔", "分好类<br>选好账户", "记进<br>账本"],
       h: ["想到什么，", "就说什么"],
-      says: [["记一笔", "「午饭 28，微信付的」"], ["改一笔", "「刚才打车那笔改成 40」"], ["删一笔", "「早上那杯咖啡删掉」"], ["查一查", "「这个月吃饭花了多少」"]]
+      says: [["记一笔", "「午饭 28，付的现金」"], ["改一笔", "「刚才打车那笔改成 40」"], ["删一笔", "「早上那杯咖啡删掉」"], ["查一查", "「这个月吃饭花了多少」"]]
     },
-    f3: { pill: "钱去哪了", pre: "11 月一共花了", cur: "¥", big: "4,286", dec: ".50", sub: "花在哪、怎么变，一眼看清" },
-    f4: { pill: "还剩多少", h: ["净资产，", "一直心里有数"], sub: "银行卡、微信、支付宝、信用卡<br>放在一处看" },
-    f5: { pill: "芽豆助手", h: ["拍张小票，", "也能记账"], sub: "记账、改账、查账<br>说一句、打一句都行", foot: "AI 对话需登录并联网，会消耗 AI 点数。" },
+    f3: { pill: "钱去哪了", pre: "11 月一共花了", cur: "¥", big: "4,286", dec: ".50", sub: "花在哪、怎么变，一眼看清", tag: ["分类统计", "会员"] },
+    f4: { pill: "还剩多少", h: ["净资产，", "一直心里有数"], sub: "储蓄卡、信用卡、现金<br>放在一处看", tag: ["资产分析", "会员"] },
+    f5: { pill: "芽豆助手", h: ["拍张小票，", "也能记账"], sub: "记账、改账、查账<br>说一句、打一句都行", foot: "不登录可试 5 次，之后需登录；AI 对话会消耗 AI 点数。" },
     f6: {
       h: ["你的账本，", "默认只在手机上"],
       vows: [
@@ -223,13 +224,9 @@ const COPY = {
       ]
     },
     f7: {
-      h: ["小事，", "也替你想好了"],
-      tiles: [
-        ["订阅管理", "扣费前提醒你"], ["周期记账", "到日子自动记"],
-        ["每日提醒", "不再忘了记"], ["每日签到", "领 AI 点数"],
-        ["备份导出", "换手机也带得走"], ["深色模式", "夜里也不刺眼"]
-      ],
-      tagline: "记账，从说一句话开始"
+      pill: "先试再登录",
+      h: ["不登录，先试", "5 次 AI 记账"],
+      sub: "语音、打字、拍小票都能试<br>用完再登录，用 AI 点数继续"
     }
   },
   en: {
@@ -240,7 +237,7 @@ const COPY = {
       who: "You say",
       quote: ["Lunch 16 in cash, ", "taxi 14, ", "and delete this morning's coffee"],
       mic: "Hold to Speak",
-      foot: "Voice entry requires sign-in and a network connection, and uses AI points. New accounts get free points, and you can earn more by checking in daily."
+      foot: "Try AI entries 5 times without signing in; after that, sign in. AI uses AI points. New accounts get points, and daily check-in earns more."
     },
     f2: {
       title: "From talking to tracked",
@@ -248,9 +245,9 @@ const COPY = {
       h: ["Just say", "what you need"],
       says: [["Add", "“Lunch 14, paid by card”"], ["Edit", "“Change that taxi to 20”"], ["Delete", "“Delete this morning's coffee”"], ["Ask", "“How much did I spend on food this month?”"]]
     },
-    f3: { pill: "Where it went", pre: "Spent in November", cur: "$", big: "2,143", dec: ".25", sub: "See where it goes and how it changes" },
-    f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Bank accounts, cards and<br>wallets in one place" },
-    f5: { pill: "Yado Assistant", h: ["Snap a receipt.", "It's recorded"], sub: "Record, edit and look up entries<br>by voice or by typing", foot: "AI chat requires sign-in and a network connection, and uses AI points." },
+    f3: { pill: "Where it went", pre: "Spent in November", cur: "$", big: "2,143", dec: ".25", sub: "See where it goes and how it changes", tag: ["Category breakdown", "Plus"] },
+    f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Debit cards, credit cards and<br>cash in one place", tag: ["Asset analysis", "Plus"] },
+    f5: { pill: "Yado Assistant", h: ["Snap a receipt.", "It's recorded"], sub: "Record, edit and look up entries<br>by voice or by typing", foot: "Try it 5 times without signing in, then sign in. AI chat uses AI points." },
     f6: {
       h: ["Private", "by default"],
       vows: [
@@ -260,13 +257,9 @@ const COPY = {
       ]
     },
     f7: {
-      h: ["The little things,", "taken care of"],
-      tiles: [
-        ["Subscriptions", "Reminded before charges"], ["Recurring", "Logged when due"],
-        ["Reminders", "Never forget a day"], ["Check-in", "Earn AI points"],
-        ["Backup", "Take it to a new phone"], ["Dark Mode", "Easy on the eyes"]
-      ],
-      tagline: "Bookkeeping that starts with one sentence"
+      pill: "Try before sign-in",
+      h: ["Try AI entries", "5 times first"],
+      sub: "Voice, typing and receipts all work<br>Then sign in; AI uses AI points"
     }
   },
   "zh-Hant": {
@@ -277,7 +270,7 @@ const COPY = {
       who: "你說",
       quote: ["午餐 128 付現，", "計程車 112，", "早上咖啡刪掉"],
       mic: "按住說話",
-      foot: "語音記帳需登入並連網，會消耗 AI 點數；新帳號贈送點數，每日簽到也能領。"
+      foot: "不登入可試 5 次 AI 記帳，之後需登入並連網；AI 記帳會消耗 AI 點數，新帳號贈送點數，每日簽到也能領。"
     },
     f2: {
       title: "開口到記好，就這一句",
@@ -285,9 +278,9 @@ const COPY = {
       h: ["想到什麼，", "就說什麼"],
       says: [["記一筆", "「午餐 112，刷卡付的」"], ["改一筆", "「剛才計程車那筆改成 160」"], ["刪一筆", "「早上那杯咖啡刪掉」"], ["查一查", "「這個月吃飯花了多少」"]]
     },
-    f3: { pill: "錢去哪了", pre: "11 月一共花了", cur: "$", big: "17,147", dec: ".00", sub: "花在哪、怎麼變，一眼看清" },
-    f4: { pill: "還剩多少", h: ["淨資產，", "一直心裡有數"], sub: "銀行帳戶、電子支付、信用卡<br>放在一起看" },
-    f5: { pill: "芽豆助手", h: ["拍張收據，", "也能記帳"], sub: "記帳、改帳、查帳<br>說一句、打一句都行", foot: "AI 對話需登入並連網，會消耗 AI 點數。" },
+    f3: { pill: "錢去哪了", pre: "11 月一共花了", cur: "$", big: "17,147", dec: ".00", sub: "花在哪、怎麼變，一眼看清", tag: ["分類統計", "會員"] },
+    f4: { pill: "還剩多少", h: ["淨資產，", "一直心裡有數"], sub: "儲蓄帳戶、信用卡、現金<br>放在一起看", tag: ["資產分析", "會員"] },
+    f5: { pill: "芽豆助手", h: ["拍張收據，", "也能記帳"], sub: "記帳、改帳、查帳<br>說一句、打一句都行", foot: "不登入可試 5 次，之後需登入；AI 對話會消耗 AI 點數。" },
     f6: {
       h: ["你的帳本，", "預設只在手機上"],
       vows: [
@@ -297,13 +290,9 @@ const COPY = {
       ]
     },
     f7: {
-      h: ["小事，", "也替你想好了"],
-      tiles: [
-        ["訂閱管理", "扣款前提醒你"], ["週期記帳", "到日子自動記"],
-        ["每日提醒", "不再忘了記"], ["每日簽到", "領 AI 點數"],
-        ["備份匯出", "換手機也帶得走"], ["深色模式", "夜裡也不刺眼"]
-      ],
-      tagline: "記帳，從說一句話開始"
+      pill: "先試再登入",
+      h: ["不登入，先試", "5 次 AI 記帳"],
+      sub: "語音、打字、拍收據都能試<br>用完再登入，用 AI 點數繼續"
     }
   }
 };
@@ -529,35 +518,17 @@ function build(lang) {
     h += place(phone("voice"), { x: W - phoneW(z) / 2 + 30, y: 1010, z, rot: 5 });
   }
 
-  // ---------- 2. 一句话，加改删 ----------
-  h += `<section class="frame" style="left:${W}px">
-    <div class="steps rough" data-rough="51" style="top:270px;left:80px;width:1160px">
-      <h3>${c.f2.title}</h3>${ruleSVG("hr2", 1000, 52, 2.4, 10)}
-      <div class="grid">${["mic", "bubbles", "pie", "book"].map((n, i) => `<div><i class="bean n">${i + 1}</i>${blob(ic(n), "si" + (i === 3 ? " hot" : ""), 60 + i)}<div class="lb">${c.f2.steps[i]}</div></div>`).join("")}</div>
-    </div>
-    <h2 class="hl" style="top:1190px;left:650px;font-size:${isEn ? 84 : 100}px">${c.f2.h.map(s => `<span>${s}</span>`).join("")}</h2>
-    <div class="says" style="top:1500px;left:650px;width:590px">${c.f2.says.map((q, i) => `<div class="q rough" data-rough="${70 + i}"><span class="tag ${i === 3 ? "o" : ""}">${q[0]}</span><p>${q[1]}</p></div>`).join("")}</div>
-  </section>`;
+  // 带「会员」小标签的一行说明
+  const tagLine = t => `<br><span style="color:var(--ink);font-weight:600">${t[0]}</span><span class="mtag">${t[1]}</span>`;
 
-  // ---------- 3. 钱去哪了 ----------
+  // ---------- 2. 还剩多少（账户和净资产） ----------
+  // 第 1 张的手机探进第 2 张左下角，所以这张的手机缩小、靠右放
   {
-    const z = 1.96, x = W * 2 + (W - phoneW(z)) / 2, y = 1110;
-    h += `<section class="frame" style="left:${W * 2}px">
-      <div class="pill c rough" data-rough="81" style="top:270px;--rw:3.5px">${ic("pie")}${c.f3.pill}</div>
-      <p class="sub center" style="top:430px;color:var(--ink);font-size:60px;font-weight:600">${c.f3.pre}</p>
-      <p class="big center" style="top:540px;font-size:320px"><span class="cur">${c.f3.cur}</span>${c.f3.big}<small>${c.f3.dec}</small></p>
-      <p class="sub center" style="top:900px">${c.f3.sub}</p>
-    </section>`;
-    h += place(phone("charts"), { x, y, z, rot: 0 });
-  }
-
-  // ---------- 4. 还剩多少 ----------
-  {
-    const z = 1.96, x = W * 3 + 300, y = 1080;
-    h += `<section class="frame" style="left:${W * 3}px">
+    const z = 1.45, x = W + 625, y = 1380;
+    h += `<section class="frame" style="left:${W}px">
       <div class="pill rough" data-rough="91" style="top:270px;left:100px;--rw:3.5px">${ic("card")}${c.f4.pill}</div>
       <h2 class="hl" style="top:420px;left:94px;font-size:${isEn ? 132 : 150}px">${c.f4.h.map(s => `<span>${s}</span>`).join("")}</h2>
-      <p class="sub" style="top:${isEn ? 740 : 790}px;left:100px">${c.f4.sub}</p>
+      <p class="sub" style="top:${isEn ? 740 : 790}px;left:100px">${c.f4.sub}${tagLine(c.f4.tag)}</p>
     </section>`;
     h += place(phone("accounts"), { x, y, z, rot: 0 });
     // 手机里的净资产卡片放大 1.18 倍，浮在原来的位置上
@@ -569,10 +540,22 @@ function build(lang) {
     }
   }
 
-  // ---------- 5. 拍张小票 ----------
+  // ---------- 3. 钱去哪了 ----------
   {
-    const z = 1.96, x = W * 4 + 36, y = 1080;
-    h += `<section class="frame" style="left:${W * 4}px">
+    const z = 1.96, x = W * 2 + (W - phoneW(z)) / 2, y = 1110;
+    h += `<section class="frame" style="left:${W * 2}px">
+      <div class="pill c rough" data-rough="81" style="top:270px;--rw:3.5px">${ic("pie")}${c.f3.pill}</div>
+      <p class="sub center" style="top:430px;color:var(--ink);font-size:60px;font-weight:600">${c.f3.pre}</p>
+      <p class="big center" style="top:540px;font-size:320px"><span class="cur">${c.f3.cur}</span>${c.f3.big}<small>${c.f3.dec}</small></p>
+      <p class="sub center" style="top:900px">${c.f3.sub}${tagLine(c.f3.tag)}</p>
+    </section>`;
+    h += place(phone("charts"), { x, y, z, rot: 0 });
+  }
+
+  // ---------- 4. 拍张小票 ----------
+  {
+    const z = 1.96, x = W * 3 + 36, y = 1080;
+    h += `<section class="frame" style="left:${W * 3}px">
       <div class="pill rough" data-rough="101" style="top:270px;right:100px;--rw:3.5px">${ic("bubbles")}${c.f5.pill}</div>
       <h2 class="hl" style="top:420px;right:96px;text-align:right;font-size:${isEn ? 132 : 150}px">${c.f5.h.map(s => `<span>${s}</span>`).join("")}</h2>
       <p class="sub" style="top:${isEn ? 740 : 790}px;right:100px;text-align:right">${c.f5.sub}</p>
@@ -580,8 +563,18 @@ function build(lang) {
     </section>`;
     h += place(phone("chat"), { x, y, z, rot: 0 });
     // 发出去的那张小票照片，从手机里拿出来放大
-    h += `<div class="snap" style="left:${W * 4 + 880}px;top:1230px;transform:rotate(6deg)"><img src="raw/${lang}/receipt.jpg"></div>`;
+    h += `<div class="snap" style="left:${W * 3 + 880}px;top:1230px;transform:rotate(6deg)"><img src="raw/${lang}/receipt.jpg"></div>`;
   }
+
+  // ---------- 5. 开口到记好，就这一句 ----------
+  h += `<section class="frame" style="left:${W * 4}px">
+    <div class="steps rough" data-rough="51" style="top:270px;left:80px;width:1160px">
+      <h3>${c.f2.title}</h3>${ruleSVG("hr2", 1000, 52, 2.4, 10)}
+      <div class="grid">${["mic", "bubbles", "pie", "book"].map((n, i) => `<div><i class="bean n">${i + 1}</i>${blob(ic(n), "si" + (i === 3 ? " hot" : ""), 60 + i)}<div class="lb">${c.f2.steps[i]}</div></div>`).join("")}</div>
+    </div>
+    <h2 class="hl" style="top:1060px;left:94px;font-size:${isEn ? 120 : 140}px">${c.f2.h.map(s => `<span>${s}</span>`).join("")}</h2>
+    <div class="says" style="top:1560px;left:90px;width:1140px;gap:56px">${c.f2.says.map((q, i) => `<div class="q rough" data-rough="${70 + i}"><span class="tag ${i === 3 ? "o" : ""}">${q[0]}</span><p>${q[1]}</p></div>`).join("")}</div>
+  </section>`;
 
   // ---------- 6. 默认只在手机上（深色） ----------
   h += `<section class="frame dk" style="left:${W * 5}px">
@@ -594,14 +587,16 @@ function build(lang) {
     h += place(phone("home-dark"), { x: W * 5 + (W - phoneW(z)) / 2, y: 690, z, rot: 0, layer: 1 });
   }
 
-  // ---------- 7. 小事也替你想好了 ----------
-  h += `<section class="frame" style="left:${W * 6}px">
-    <h2 class="hl" style="top:270px;left:94px;font-size:${isEn ? 128 : 140}px">${c.f7.h.map(s => `<span>${s}</span>`).join("")}</h2>
-    <div class="tiles" style="top:690px;left:90px;width:1140px">${c.f7.tiles.map((t, i) => `<div class="tile rough" data-rough="${300 + i}">${blob(ic(["card", "repeat", "bell", "gift", "export", "moon"][i]), "ti" + (i === 0 ? " hot" : ""), 310 + i)}<h4>${t[0]}</h4><p>${t[1]}</p></div>`).join("")}</div>
-    ${sproutSVG({ size: 440, left: W / 2 - 117 * 440 / 240, top: 2002 })}
-    <div class="wm center" style="top:2490px;text-align:center">${c.brand}</div>
-    <p class="sub center" style="top:2640px;font-size:44px">${c.f7.tagline}</p>
-  </section>`;
+  // ---------- 7. 不登录，先试 5 次 ----------
+  {
+    const z = 1.96, x = W * 6 + (W - phoneW(z)) / 2, y = 1110;
+    h += `<section class="frame" style="left:${W * 6}px">
+      <div class="pill c rough" data-rough="301" style="top:270px;--rw:3.5px">${ic("mic")}${c.f7.pill}</div>
+      <h2 class="hl center" style="top:430px;font-size:${isEn ? 118 : 138}px;text-align:center">${c.f7.h.map(s => `<span>${s}</span>`).join("")}</h2>
+      <p class="sub center" style="top:${isEn ? 790 : 830}px">${c.f7.sub}</p>
+    </section>`;
+    h += place(phone("home"), { x, y, z, rot: 0 });
+  }
 
   document.getElementById("stage").innerHTML = h;
 }

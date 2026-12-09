@@ -1,6 +1,6 @@
 # 芽豆资产 App Store 上架资料
 
-整理日期：2026-11-26；2026-12-01 补上订阅管理和记账币种；2026-12-08 补上会员（见下面的「2026-12-08 会员更新」）。
+整理日期：2026-11-26；2026-12-01 补上订阅管理和记账币种；2026-12-08 补上会员（见下面的「2026-12-08 会员更新」）；2026-12-09 做了一轮搜索优化（见「2026-12-09 ASO 更新」）。
 
 依据：yadoA `dev` 上的代码、yado_run `dev` 上的法律文档（`src/content/legal/yadoa/` 下的用户协议、隐私政策、第三方信息共享清单）、yado_ai `dev` 上的点数和内购配置。
 
@@ -17,6 +17,17 @@
 - 英文版为了留在 4000 字以内，删掉了「Dark mode」那一条和导语里的一句；中文版没删。
 - 第八节脚本改了两处：禁用词只扫正文，不扫网址（网址里的 `.top` 会被「top」命中）；新加「链接检查」，要求每个描述都带用户协议和隐私政策链接。
 
+## 2026-12-09 ASO 更新
+
+目的是提高 App Store 搜索排名。苹果只索引名称、副标题、关键词三个字段，三个字段里的词是合在一起搜的，所以同一个词只写一次；描述和宣传文本不参与搜索，但影响用户点不点下载。审核指南 2.3.7 仍然有效：不堆砌关键词、不写竞品或商标名、不写和 App 无关的词。
+
+- 名称和副标题由维护者定：zh-Hans 名称「芽豆资产 - AI语音记账本·自动记账软件」、副标题「说一句话就记好，账户资产一目了然」；en-US 名称「Yado Asset: AI Expense Tracker」、副标题「Voice bookkeeping & net worth」；zh-Hant 是前者的台湾用语；en-GB 和 en-US 相同。
+- 四个语言的关键词重写：去掉已经在名称、副标题里的词（语音记账、自动记账、记账软件、AI、expense、tracker、voice、bookkeeping、net worth 等），腾出的空间补了生活、开销、记录、明细、diary、log 这类真实搜索词；仍然没有预算、理财和任何商标。
+- 事实更新：不登录时每台设备可试用 5 次 AI 记账（语音、打字、拍小票），用完后登录才能继续，AI 记账仍然消耗 AI 点数。宣传文本、描述的「AI 点数」一段、第一节第 4 条和承诺表都改了；文案写「试用」，不写「免费」。**线上隐私政策和用户协议有没有写这一条，提审前要核对。**
+- 描述只改开头两三行，换成按住说一句「午饭 32，打车 28」的具体钩子，「更多」折叠之前就能看到；英文版为留在 4000 字内删掉了开头的一小段介绍。会员和 EULA、隐私政策链接没动。
+- 第八节脚本：关键词检查不再只查「芽豆、资产」，把名称和副标题里的整词（中文按子串、英文按单词，单复数算同一个词）都查一遍。
+- 截图同步调整（`screenshots.html` 和截图演示数据）：去掉微信、支付宝等第三方商标（审核指南 5.2.1），前三张改成语音、账户和净资产、图表，会员功能加「会员 / Plus」小标签，最后一张换成「不登录先试 5 次」。
+
 ## 〇、怎么用
 
 - 每个字段（名称、副标题、宣传文本、描述、关键词）都单独放在一个代码块里，整块复制粘贴，不要连标题和「字数」那一行一起选。
@@ -28,13 +39,13 @@
 
 ### 总表
 
-| 字段 | 苹果上限 | zh-Hans 字数 | en-US 字数 |
-| --- | --- | --- | --- |
-| 名称 | 30 | 4 | 10 |
-| 副标题 | 30 | 10 | 25 |
-| 宣传文本 | 170 | 74 | 164 |
-| 描述 | 4000 | 1533 | 3998 |
-| 关键词 | 100 | 72 | 99 |
+| 字段 | 苹果上限 | zh-Hans 字数 | en-US 字数 | zh-Hant 字数 | en-GB 字数 |
+| --- | --- | --- | --- | --- | --- |
+| 名称 | 30 | 21 | 30 | 21 | 30 |
+| 副标题 | 30 | 16 | 29 | 16 | 29 |
+| 宣传文本 | 170 | 88 | 160 | 88 | 160 |
+| 描述 | 4000 | 1571 | 3972 | 1589 | 3972 |
+| 关键词 | 100 | 98 | 100 | 95 | 100 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
 
@@ -55,8 +66,9 @@
 
 ### 1. 名称
 
-- 中文：「芽豆资产」。
-- 英文：「Yado Asset」。
+- 手机桌面显示的名字（`CFBundleDisplayName`）仍是「芽豆资产」和「Yado Asset」，只有 App Store 名称加了搜索词。
+- 2026-12-09 定下的 App Store 名称：zh-Hans / zh-Hant「芽豆资产 - AI语音记账本·自动记账软件」/「芽豆資產 - AI語音記帳本·自動記帳軟體」（21 字）；en-US / en-GB「Yado Asset: AI Expense Tracker」（30 字，正好满）。
+- 副标题：zh-Hans / zh-Hant 各 16 字，en-US / en-GB 29 字。
 - 理由：手机桌面显示的名字就是这个（`yadoA/InfoPlist.xcstrings` 的 `CFBundleDisplayName`：en 是 Yado Asset，zh-Hans 是芽豆资产，zh-Hant 是芽豆資產）；yado_run 的隐私政策和用户协议在 `dbd797d` 已经统一成 Yado Asset；截图页 `screenshots.html` 的 brand 也是 Yado Asset。
 
 **仍写着 yado Assets（带 s）的地方，这次不改，维护者决定改不改：**
@@ -69,7 +81,7 @@
 | yadoA `yadoA/Localizable.xcstrings` 的英文：`dataLink.intro`、`dataLink.consent.intro`、`dataLink.revoke.confirm.message` | 数据联动页的说明 | 线上暂时看不到（数据联动在线上藏着） |
 | yadoA `yadoATests/SeriesCatalogTests.swift` 第 17、149 行 | 测试用的假数据，不是对外文案 | 只有开发者；可以不改 |
 
-**如果 App Store 上「Yado Asset」已被占用**，给两个备选，都是在名称后面接一个短描述（备选名带了 voice，用的话关键词里的 voice、语音记账要拿掉，免得重复）：
+**如果上面定下的名称被占用**，给两个备选（2026-12-09 前写的，是比较短的写法；备选名带了 voice、语音记账，用的话副标题和关键词里的这些词要拿掉，免得重复，用之前重跑第八节的脚本）：
 
 <!-- field: zh-Hans name-alt1 -->
 ```
@@ -142,7 +154,7 @@ Yado Asset - Voice Bookkeeping
 
 ### 4. 文案里必须写的话
 
-AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点数；新账号赠送点数，每日签到也能免费领，也可以在 App 内购买；在 App 内购买的点数永不过期。
+AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没登录时每台设备可试用 5 次，之后要登录才能继续（文案写「试用」，不写「免费」）；新账号赠送点数，每日签到也能免费领，也可以在 App 内购买；在 App 内购买的点数永不过期。
 
 出处：yado_run `dev` 的用户协议第五节「AI 点数」第 1、2 条（英文版 5.1、5.2），隐私政策第一节「AI 点数与每日签到」。描述的「AI 点数」一段把这些都写全了。
 
@@ -154,33 +166,33 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 
 <!-- field: zh-Hans name -->
 ```
-芽豆资产
+芽豆资产 - AI语音记账本·自动记账软件
 ```
-字数：4 / 30
+字数：21 / 30
 
 ### 副标题
 
 <!-- field: zh-Hans subtitle -->
 ```
-说一句话，账就记好了
+说一句话就记好，账户资产一目了然
 ```
-字数：10 / 30
+字数：16 / 30
 
 ### 宣传文本
 
 <!-- field: zh-Hans promo -->
 ```
-会听话的账本。说一句话，账就记好了：语音、打字、拍小票都能记。AI 记账需登录并联网，会消耗 AI 点数；基础记账不登录也能用，部分功能需开通会员。
+会听话的账本。说一句话，账就记好了：语音、打字、拍小票都能记。不登录可试 5 次 AI 记账，之后登录继续，AI 会消耗 AI 点数；基础记账不登录也能用，部分功能需开通会员。
 ```
-字数：74 / 170
+字数：88 / 170
 
 ### 描述
 
 <!-- field: zh-Hans description -->
 ```
-会听话的账本。说一句话，账就记好了。
+按住说一句「午饭 32，打车 28」，自动记成两笔、分好类。账户、净资产、图表都在一处。
 
-芽豆资产是一本放在手机里的账本：想到什么，就说什么。账户、净资产和图表放在一处，钱去了哪、还剩多少，心里有数。
+芽豆资产是会听话的账本：想到什么，就说什么，钱去了哪、还剩多少，心里有数。
 
 【语音记账与芽豆助手】
 · 按住屏幕底部的麦克风，说「午饭 32，打车 28」，一句话记成两笔，自动分好类、选好账户。
@@ -214,7 +226,7 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 · 深色模式：夜里也不刺眼。
 
 【AI 点数】
-· AI 记账（语音、打字、拍小票）需要登录并联网，使用时会消耗 AI 点数。
+· 没登录时，每台设备可试用 5 次 AI 记账（语音、打字、拍小票）；用完后登录才能继续。AI 记账需要联网，使用时会消耗 AI 点数。
 · 新账号会赠送点数，每日签到也能免费领取，也可以在 App 内购买。
 · 在 App 内购买的点数永不过期；签到等免费获得的点数有有效期，以 App 内显示为准。
 · 点数用于 App 内的 AI 功能，不能提现，也不能转让。具体数量和价格以 App 内显示为准。
@@ -231,17 +243,17 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 用户协议（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隐私政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1533 / 4000
+字数：1571 / 4000
 
 ### 关键词
 
 <!-- field: zh-Hans keywords -->
 ```
-记账,账本,语音记账,收支,账单,流水,银行卡,信用卡,周期记账,订阅管理,每日提醒,小票,面容ID,备份,个人财务,AI记账,图表,分类,支出
+记账app,家庭记账,个人记账,账本,收支,账单,花销,开销,消费,流水,生活,日常,记录,明细,信用卡,银行卡,订阅管理,周期记账,存钱,小票,拍照记账,图表,分类,提醒,备份,外币,财务,省钱
 ```
-字数：72 / 100
+字数：98 / 100
 
-选词的原则：英文逗号分隔，逗号后不加空格；不重复名称里的「芽豆」「资产」（所以也没有「净资产」）；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
+选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、资产、语音记账、自动记账、记账软件，所以也没有「净资产」）；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
 
 ## 三、英文（en-US）
 
@@ -251,33 +263,31 @@ AI 记账（语音、打字、拍小票）要登录、联网，会消耗 AI 点�
 
 <!-- field: en-US name -->
 ```
-Yado Asset
+Yado Asset: AI Expense Tracker
 ```
-字数：10 / 30
+字数：30 / 30
 
 ### 副标题
 
 <!-- field: en-US subtitle -->
 ```
-Say it once. It's logged.
+Voice bookkeeping & net worth
 ```
-字数：25 / 30
+字数：29 / 30
 
 ### 宣传文本
 
 <!-- field: en-US promo -->
 ```
-A ledger that listens. Say it once, and it's written down. AI bookkeeping needs sign-in and AI points; basic entries need no account. Some features need membership.
+A ledger that listens. Try AI entries 5 times without signing in, then sign in; AI uses AI points. Basic entries need no account. Some features need membership.
 ```
-字数：164 / 170
+字数：160 / 170
 
 ### 描述
 
 <!-- field: en-US description -->
 ```
-A ledger that listens. Say it once, and it's written down.
-
-Yado Asset is a ledger that lives on your phone. Accounts, net worth and charts sit in one place, so you can see where your money went and what's left.
+Hold the mic and say "Lunch 32, taxi 28." It's logged as two entries, already sorted. Accounts, net worth and charts live in one place.
 
 VOICE ENTRY AND YADO ASSISTANT
 • Hold the mic at the bottom of the screen and say "Lunch 32, taxi 28." One sentence becomes two entries, sorted into categories and matched to your accounts.
@@ -309,7 +319,7 @@ PRIVATE BY DEFAULT, YOURS TO CONTROL
 • Use Export all data to back up, and Restore from backup to bring everything to a new phone.
 
 AI POINTS
-• AI bookkeeping (voice, typing and receipt photos) requires signing in and a network connection, and uses AI points.
+• Not signed in? Try AI bookkeeping (voice, typing, receipt photos) 5 times on this device, then sign in to continue. It needs a network connection and uses AI points.
 • New accounts get points, Daily Check-in gives free points, and you can also buy points in the app.
 • Points you buy in the app never expire. Free points expire as shown in the app.
 • Points work for AI features inside the app and can't be cashed out or transferred. Amounts and prices are shown in the app.
@@ -325,17 +335,17 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3998 / 4000
+字数：3972 / 4000
 
 ### 关键词
 
 <!-- field: en-US keywords -->
 ```
-bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt,reminder,backup,AI
+money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring,cash,log,diary,card
 ```
-字数：99 / 100
+字数：100 / 100
 
-选词的原则同中文：英文逗号分隔，逗号后不加空格；不重复名称里的 Yado、Asset；不写别家的商标；没有 budget，因为 App 没有预算功能。「net worth」中间的空格是词内的空格，不是逗号后的空格。
+选词的原则同中文：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的 Yado、Asset、AI、Expense、Tracker、Voice、Bookkeeping、Net、Worth（单复数算同一个词，所以也不写 expenses）；不写别家的商标；没有 budget，因为 App 没有预算功能。「net worth」中间的空格是词内的空格，不是逗号后的空格。
 
 ## 三之二、繁體中文（zh-Hant）和英式英文（en-GB）
 
@@ -345,33 +355,33 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 
 <!-- field: zh-Hant name -->
 ```
-芽豆資產
+芽豆資產 - AI語音記帳本·自動記帳軟體
 ```
-字数：4 / 30
+字数：21 / 30
 
 ### 繁體副標題
 
 <!-- field: zh-Hant subtitle -->
 ```
-說一句話，帳就記好了
+說一句話就記好，帳戶資產一目了然
 ```
-字数：10 / 30
+字数：16 / 30
 
 ### 繁體宣傳文本
 
 <!-- field: zh-Hant promo -->
 ```
-會聽話的帳本。說一句話，帳就記好了：語音、打字、拍收據都能記。AI 記帳需登入並連網，會消耗 AI 點數；基本記帳不登入也能用，部分功能需開通會員。
+會聽話的帳本。說一句話，帳就記好了：語音、打字、拍收據都能記。不登入可試 5 次 AI 記帳，之後登入繼續，AI 會消耗 AI 點數；基本記帳不登入也能用，部分功能需開通會員。
 ```
-字数：74 / 170
+字数：88 / 170
 
 ### 繁體描述
 
 <!-- field: zh-Hant description -->
 ```
-會聽話的帳本。說一句話，帳就記好了。
+按住說一句「午餐 120，計程車 180」，自動記成兩筆、分好類。帳戶、淨資產、圖表都在一處。
 
-芽豆資產是一本放在手機裡的帳本：想到什麼，就說什麼。帳戶、淨資產和圖表放在一起，錢花到哪、還剩多少，心裡有數。
+芽豆資產是會聽話的帳本：想到什麼，就說什麼，錢花到哪、還剩多少，心裡有數。
 
 【語音記帳與芽豆助手】
 · 按住螢幕底部的麥克風，說「午餐 120，計程車 180」，一句話記成兩筆，自動分好類、選好帳戶。
@@ -405,7 +415,7 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 · 深色模式：晚上也不刺眼。
 
 【AI 點數】
-· AI 記帳（語音、打字、拍收據）需要登入並連網，使用時會消耗 AI 點數。
+· 沒登入時，每台裝置可試用 5 次 AI 記帳（語音、打字、拍收據）；用完後登入才能繼續。AI 記帳需要連網，使用時會消耗 AI 點數。
 · 新帳號會贈送點數，每日簽到也能免費領取，也可以在 App 內購買。
 · 在 App 內購買的點數永不過期；簽到等免費獲得的點數有有效期限，以 App 內顯示為準。
 · 點數用於 App 內的 AI 功能，不能提領，也不能轉讓。具體數量和價格以 App 內顯示為準。
@@ -422,47 +432,45 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 使用者條款（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隱私權政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1548 / 4000
+字数：1589 / 4000
 
 ### 繁體關鍵詞
 
 <!-- field: zh-Hant keywords -->
 ```
-記帳,帳本,語音記帳,收支,帳單,金融卡,信用卡,週期記帳,訂閱,每日提醒,收據,密碼鎖,備份,個人理財,AI記帳,圖表,分類,支出
+記帳app,家庭記帳,個人記帳,帳本,收支,帳單,花費,開銷,消費,明細,生活,日常,記錄,信用卡,金融卡,訂閱管理,週期記帳,存錢,收據,拍照記帳,圖表,分類,提醒,備份,外幣,財務,省錢
 ```
-字数：66 / 100
+字数：95 / 100
 
 ### 英式英文名称
 
 <!-- field: en-GB name -->
 ```
-Yado Asset
+Yado Asset: AI Expense Tracker
 ```
-字数：10 / 30
+字数：30 / 30
 
 ### 英式英文副标题
 
 <!-- field: en-GB subtitle -->
 ```
-Say it once. It's logged.
+Voice bookkeeping & net worth
 ```
-字数：25 / 30
+字数：29 / 30
 
 ### 英式英文宣传文本
 
 <!-- field: en-GB promo -->
 ```
-A ledger that listens. Say it once, and it's written down. AI bookkeeping needs sign-in and AI points; basic entries need no account. Some features need membership.
+A ledger that listens. Try AI entries 5 times without signing in, then sign in; AI uses AI points. Basic entries need no account. Some features need membership.
 ```
-字数：164 / 170
+字数：160 / 170
 
 ### 英式英文描述
 
 <!-- field: en-GB description -->
 ```
-A ledger that listens. Say it once, and it's written down.
-
-Yado Asset is a ledger that lives on your phone. Accounts, net worth and charts sit in one place, so you can see where your money went and what's left.
+Hold the mic and say "Lunch 32, taxi 28." It's logged as two entries, already sorted. Accounts, net worth and charts live in one place.
 
 VOICE ENTRY AND YADO ASSISTANT
 • Hold the mic at the bottom of the screen and say "Lunch 32, taxi 28." One sentence becomes two entries, sorted into categories and matched to your accounts.
@@ -494,7 +502,7 @@ PRIVATE BY DEFAULT, YOURS TO CONTROL
 • Use Export all data to back up, and Restore from backup to bring everything to a new phone.
 
 AI POINTS
-• AI bookkeeping (voice, typing and receipt photos) requires signing in and a network connection, and uses AI points.
+• Not signed in? Try AI bookkeeping (voice, typing, receipt photos) 5 times on this device, then sign in to continue. It needs a network connection and uses AI points.
 • New accounts get points, Daily Check-in gives free points, and you can also buy points in the app.
 • Points you buy in the app never expire. Free points expire as shown in the app.
 • Points work for AI features inside the app and can't be cashed out or transferred. Amounts and prices are shown in the app.
@@ -510,15 +518,15 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3998 / 4000
+字数：3972 / 4000
 
 ### 英式英文关键词
 
 <!-- field: en-GB keywords -->
 ```
-bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt,reminder,backup,AI
+money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring,cash,log,diary,card
 ```
-字数：99 / 100
+字数：100 / 100
 
 ## 四、App 信息
 
@@ -611,7 +619,7 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 
 | 功能 | 描述里的说法 | App 里的入口 | 要登录吗 | DebugProd 包点过了吗 |
 | --- | --- | --- | --- | --- |
-| 语音记账 | 按住屏幕底部的麦克风说话，一句话记成几笔 | 记账、图表、账户、我的四个 Tab 的一级页面底部的麦克风（Tab Bar 附属栏），按住说话；进入二级页面时收起 | 要，也要联网；未登录时会问是否去登录，首次使用前有 AI 处理同意 | - [ ] |
+| 语音记账 | 按住屏幕底部的麦克风说话，一句话记成几笔 | 记账、图表、账户、我的四个 Tab 的一级页面底部的麦克风（Tab Bar 附属栏），按住说话；进入二级页面时收起 | 联网；未登录时每台设备可试用 5 次，用完后会问是否去登录，首次使用前有 AI 处理同意 | - [ ] |
 | 说着改、删、查 | 「改成 40」「删掉」「这个月花了多少」 | 同上，语音或芽豆助手里打字都行 | 要 | - [ ] |
 | 芽豆助手 | 点麦克风右边的键盘图标，在芽豆助手里打字 | 麦克风右边的键盘图标（无障碍标签叫「打字记账」），打开芽豆助手对话页 | 要；首次使用前有 AI 处理同意 | - [ ] |
 | 拍小票记账 | 拍张小票或从相册选一张图 | 芽豆助手输入框的「添加图片」，选「拍照」「从相册选择」或「粘贴图片」 | 要；拍照要真机 | - [ ] |
@@ -654,7 +662,7 @@ bookkeeping,voice,expense,tracker,income,ledger,money,accounts,net worth,receipt
 | 基础记账不登录也能用，账本默认只存在手机上 | 「一句话概括」第 1 条；第一节开头「本 App 的功能分为基本功能和可选功能」（英文：The short version；1. What we collect and why 开头） | 一、服务内容「基本功能」（英文 1. The service） |
 | 云端同步默认关闭，由你打开，随时能关；登录本身不会上传账本 | 「一句话概括」第 2 条；第一节「2. 云同步（默认关闭）」；第二节「敏感个人信息」 | 六、数据与备份（第 3 条）；英文 6. Your data and backups |
 | 录音不会发送到芽豆的服务器 | 「一句话概括」第 3 条；第一节「8. 设备权限」里的「关于语音识别」 | 八、第三方服务（语音识别由 Apple 提供） |
-| AI 记账（语音、打字、拍小票）要登录 | 第一节「1. 登录账号」（登录后才能使用云同步、AI 记账、AI 点数和意见反馈）；「3. AI 记账（需要登录）」 | 一、服务内容「可选功能」 |
+| 没登录时试用 5 次 AI 记账，之后要登录 | 第一节「1. 登录账号」和「3. AI 记账（需要登录）」；2026-12-09 起 App 有未登录试用 5 次，**提审前核对线上的隐私政策和用户协议有没有写这一条** | 一、服务内容「可选功能」（同样要核对） |
 | AI 记账会消耗 AI 点数 | 第一节「4. AI 点数与每日签到」 | 五、第 1 条 |
 | 新账号赠送点数，每日签到可免费领 | 第一节「4. AI 点数与每日签到」 | 五、第 1 条 |
 | 可以在 App 内购买点数 | 第一节「4. AI 点数与每日签到」第二段；第三节「App 内购买」 | 五、第 1、4 条 |
@@ -694,8 +702,14 @@ from pathlib import Path
 # 苹果规定的字符数上限
 LIMITS = {"name": 30, "subtitle": 30, "promo": 170, "description": 4000, "keywords": 100}
 LABELS = {"name": "名称", "subtitle": "副标题", "promo": "宣传文本", "description": "描述", "keywords": "关键词"}
-# 关键词里不能重复名称里的词（按小写比较）
-NAME_WORDS = {"zh-Hans": ["芽豆", "资产"], "en-US": ["yado", "asset"], "zh-Hant": ["芽豆", "資產"], "en-GB": ["yado", "asset"]}
+# 关键词里不能重复名称和副标题里的词（名称、副标题、关键词三个字段的词是合在一起搜的）
+# 中文按子串比较，英文按单词比较（单复数算同一个词）；「记账」「账本」这类单字级的重叠不查，只查整词
+NAME_WORDS = {
+    "zh-Hans": ["芽豆", "资产", "语音记账", "自动记账", "记账软件", "一目了然", "ai"],
+    "zh-Hant": ["芽豆", "資產", "語音記帳", "自動記帳", "記帳軟體", "一目了然", "ai"],
+    "en-US": ["yado", "asset", "ai", "expense", "tracker", "voice", "bookkeeping", "net", "worth"],
+    "en-GB": ["yado", "asset", "ai", "expense", "tracker", "voice", "bookkeeping", "net", "worth"],
+}
 # 文案里不能出现的写法（第一节第 3 条），按正则匹配、不分大小写
 BANNED = [
     r"广告", r"\bads?\b", r"advertis", r"端到端", r"end-to-end", r"ipad", r"横屏", r"landscape",
@@ -735,7 +749,11 @@ for lang, name, body in fields:
         bad = []
         if ", " in body or "，" in body or "\n" in body:
             bad.append("逗号后有空格、用了中文逗号或换行了")
-        bad += [f"重复了名称里的「{w}」" for w in NAME_WORDS[lang] if w in body.lower()]
+        if lang.startswith("en"):
+            tokens = {t.rstrip("s") for t in re.split(r"[,\s]+", body.lower())}
+            bad += [f"重复了名称或副标题里的「{w}」" for w in NAME_WORDS[lang] if w.rstrip("s") in tokens]
+        else:
+            bad += [f"重复了名称或副标题里的「{w}」" for w in NAME_WORDS[lang] if w in body.lower()]
         problems += len(bad)
         print(f"关键词检查 {lang}：{'；'.join(bad) if bad else '通过'}")
 
@@ -768,7 +786,7 @@ sys.exit(1 if problems else 0)
 EOF
 ```
 
-实际输出（2026-12-08 运行，退出码 0）：
+实际输出（2026-12-09 运行，退出码 0）：
 
 ```text
 字段 | 语言 | 字数 | 上限 | 是否超限
@@ -776,26 +794,26 @@ EOF
 名称（备选） | zh-Hans | 13 | 30 | 未超限
 名称（备选） | en-US | 24 | 30 | 未超限
 名称（备选） | en-US | 30 | 30 | 未超限
-名称 | zh-Hans | 4 | 30 | 未超限
-副标题 | zh-Hans | 10 | 30 | 未超限
-宣传文本 | zh-Hans | 74 | 170 | 未超限
-描述 | zh-Hans | 1533 | 4000 | 未超限
-关键词 | zh-Hans | 72 | 100 | 未超限
-名称 | en-US | 10 | 30 | 未超限
-副标题 | en-US | 25 | 30 | 未超限
-宣传文本 | en-US | 164 | 170 | 未超限
-描述 | en-US | 3998 | 4000 | 未超限
-关键词 | en-US | 99 | 100 | 未超限
-名称 | zh-Hant | 4 | 30 | 未超限
-副标题 | zh-Hant | 10 | 30 | 未超限
-宣传文本 | zh-Hant | 74 | 170 | 未超限
-描述 | zh-Hant | 1548 | 4000 | 未超限
-关键词 | zh-Hant | 66 | 100 | 未超限
-名称 | en-GB | 10 | 30 | 未超限
-副标题 | en-GB | 25 | 30 | 未超限
-宣传文本 | en-GB | 164 | 170 | 未超限
-描述 | en-GB | 3998 | 4000 | 未超限
-关键词 | en-GB | 99 | 100 | 未超限
+名称 | zh-Hans | 21 | 30 | 未超限
+副标题 | zh-Hans | 16 | 30 | 未超限
+宣传文本 | zh-Hans | 88 | 170 | 未超限
+描述 | zh-Hans | 1571 | 4000 | 未超限
+关键词 | zh-Hans | 98 | 100 | 未超限
+名称 | en-US | 30 | 30 | 未超限
+副标题 | en-US | 29 | 30 | 未超限
+宣传文本 | en-US | 160 | 170 | 未超限
+描述 | en-US | 3972 | 4000 | 未超限
+关键词 | en-US | 100 | 100 | 未超限
+名称 | zh-Hant | 21 | 30 | 未超限
+副标题 | zh-Hant | 16 | 30 | 未超限
+宣传文本 | zh-Hant | 88 | 170 | 未超限
+描述 | zh-Hant | 1589 | 4000 | 未超限
+关键词 | zh-Hant | 95 | 100 | 未超限
+名称 | en-GB | 30 | 30 | 未超限
+副标题 | en-GB | 29 | 30 | 未超限
+宣传文本 | en-GB | 160 | 170 | 未超限
+描述 | en-GB | 3972 | 4000 | 未超限
+关键词 | en-GB | 100 | 100 | 未超限
 关键词检查 zh-Hans：通过
 关键词检查 en-US：通过
 关键词检查 zh-Hant：通过

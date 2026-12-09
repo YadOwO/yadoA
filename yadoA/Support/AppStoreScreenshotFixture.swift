@@ -232,14 +232,13 @@ enum AppStoreScreenshotFixture {
         let lastFour: String?
     }
 
-    /// 演示账户在当前语言下的类型、模板和名称：简体中文用国内常见的银行和钱包；英文、繁体不带任何品牌，宣传图上不出现别家的标志。
-    /// 录宣传视频时（`PromoRecording`）简体中文也换成不带品牌的通用账户：宣传里不出现任何银行、钱包的标志。
+    /// 演示账户在当前语言下的类型、模板和名称：四种语言都用不带品牌的通用账户，截图和宣传里不出现任何银行、钱包的标志（审核指南 5.2.1）。
     ///
     /// 通用账户的银行卡和信用卡不挂模板：这两类账户在列表里显示模板名，挂「其他」会显示成 Other Bank，不挂才显示 Checking 这类名字。
     private static func demoAccount(_ key: Key) -> DemoAccount {
         let isBritish = currencyCode == "GBP"
         switch variant {
-        case .mainland where PromoRecording.isEnabled:
+        case .mainland:
             return switch key {
             case .cmb: DemoAccount(type: .debitCard, templateID: nil, name: "工资卡", lastFour: "8821")
             case .ccb: DemoAccount(type: .debitCard, templateID: nil, name: "储蓄卡", lastFour: "0417")
@@ -248,16 +247,6 @@ enum AppStoreScreenshotFixture {
             case .fund: DemoAccount(type: .investment, templateID: "investment.stock", name: "证券", lastFour: nil)
             case .huabei: DemoAccount(type: .creditCard, templateID: nil, name: "信用卡", lastFour: "3305")
             case .baitiao: DemoAccount(type: .creditCard, templateID: nil, name: "联名卡", lastFour: nil)
-            }
-        case .mainland:
-            return switch key {
-            case .cmb: DemoAccount(type: .debitCard, templateID: "debitCard.cmb", name: "招商银行", lastFour: "8821")
-            case .ccb: DemoAccount(type: .debitCard, templateID: "debitCard.ccb", name: "建设银行", lastFour: "0417")
-            case .wechat: DemoAccount(type: .virtualAccount, templateID: "virtualAccount.wechat", name: "微信", lastFour: nil)
-            case .alipay: DemoAccount(type: .virtualAccount, templateID: "virtualAccount.alipay", name: "支付宝", lastFour: nil)
-            case .fund: DemoAccount(type: .investment, templateID: "investment.fund", name: "基金", lastFour: nil)
-            case .huabei: DemoAccount(type: .creditCard, templateID: "creditCard.huabei", name: "花呗", lastFour: nil)
-            case .baitiao: DemoAccount(type: .creditCard, templateID: "creditCard.baitiao", name: "京东白条", lastFour: nil)
             }
         case .taiwan:
             return switch key {
@@ -314,7 +303,7 @@ enum AppStoreScreenshotFixture {
         let context = ModelContext(container)
         context.autosaveEnabled = false
 
-        // 说完那句话之后的余额（人民币金额，其他币种按 `money(_:)` 换算）；说之前微信多 14（付了午饭 32、退回咖啡 18），支付宝多 28（打车）
+        // 说完那句话之后的余额（人民币金额，其他币种按 `money(_:)` 换算）；说之前现金多 14（付了午饭 32、退回咖啡 18），电子钱包多 28（打车）
         let balances: [(Key, Decimal)] = [
             (.cmb, Decimal(string: "48230.35")!),
             (.ccb, 21_600),
@@ -606,8 +595,7 @@ enum AppStoreScreenshotFixture {
     /// 语音场景说的那句话：记午饭和打车，删掉早上的咖啡；和 `makeAPI()` 的脚本回复对应。
     static var voiceSentence: String {
         switch variant {
-        // 录宣传视频时账户不带品牌，这句话也不提微信
-        case .mainland: PromoRecording.isEnabled ? "午饭 32 付现金，打车 28，早上那杯咖啡删掉" : "午饭 32 微信付，打车 28，早上那杯咖啡删掉"
+        case .mainland: "午饭 32 付现金，打车 28，早上那杯咖啡删掉"
         case .taiwan: "午餐 128 付現，計程車 112，早上咖啡刪掉"
         case .english: "Lunch 16 in cash, taxi 14, and delete this morning's coffee"
         }
@@ -671,7 +659,7 @@ enum AppStoreScreenshotFixture {
         case .english: [("Milk", "7.90"), ("Eggs", "6.45"), ("Broccoli", "4.30"), ("Apples", "10.60"), ("Tissues", "11.45")]
         }
         let receiptText: (shop: String, total: String, paid: String, thanks: String) = switch variant {
-        case .mainland: ("鲜丰超市", "合计", PromoRecording.isEnabled ? "现金" : "微信支付", "谢谢惠顾")
+        case .mainland: ("鲜丰超市", "合计", "现金", "谢谢惠顾")
         case .taiwan: ("鮮豐超市", "合計", "現金", "謝謝光臨")
         case .english: ("FRESH MART", "TOTAL", "CASH", "THANK YOU")
         }
