@@ -267,10 +267,6 @@ struct MembershipSheet: View {
                 .offset(y: intro.revealedCells > starts[groupIndex] ? 0 : 10)
                 .animation(.spring(response: 0.42, dampingFraction: 0.86), value: intro.revealedCells)
             }
-            Text(text("membership.perk.future"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 20)
         }
     }
 
@@ -359,6 +355,8 @@ struct MembershipSheet: View {
                     planTile(offer, isSelected: offer.id == selected?.id)
                 }
             }
+            // 一档的续费说明换行时，两档等高
+            .fixedSize(horizontal: false, vertical: true)
             if let selected {
                 Button {
                     Task { await store.purchase(selected) }
@@ -421,12 +419,12 @@ struct MembershipSheet: View {
                 }
                 .padding(.top, 4)
                 Text(renewalLine(offer, isYearly: isYearly, hasIntro: intro != nil))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .ledgerChoiceBorder(seed: isYearly ? 61 : 62, isSelected: isSelected)
@@ -482,8 +480,8 @@ struct MembershipSheet: View {
                 }
             }
         }
-        .font(.system(size: 11.5))
-        .foregroundStyle(.tertiary)
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
     }
 
