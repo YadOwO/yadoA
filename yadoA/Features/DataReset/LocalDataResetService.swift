@@ -94,20 +94,15 @@ final class LocalDataResetService {
 
     /// 在 context 里把某类模型的全部记录标记为删除，随本次保存一起提交或回滚。
     ///
-    /// 只取记录标识、按标识拿到未加载字段的模型再删，几万条流水时不用把每条的字段都读进内存。
+    /// 先取出模型再逐条删除，保存失败后回滚仍是安全的。
     /// 不用 `delete(model:where:)` 批量删除：它和这次保存能否一起回滚、删除后界面会不会刷新都没有明确保证，
     /// 清除被打断时不能留下半套数据；逐条删除仍是一次保存里整体提交。
     ///
     /// - Parameters:
     ///   - type: 要清空的模型类型。
     ///   - context: 本次清除独占的 context。
-    /// - Throws: 读取标识失败时抛出。
+    /// - Throws: 读取记录失败时抛出。
     private func deleteAll<Model: PersistentModel>(_ type: Model.Type, in context: ModelContext) throws {
-        let identifiers = try context.fetchIdentifiers(FetchDescriptor<Model>())
-        BackupBatching.forEachChunk(of: identifiers) { chunk in
-            for identifier in chunk {
-                context.delete(context.model(for: identifier))
-            }
-        }
+        try context.fetch(FetchDescriptor<Model>()).forEach(context.delete)
     }
 }

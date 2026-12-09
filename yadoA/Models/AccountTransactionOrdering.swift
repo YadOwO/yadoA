@@ -40,7 +40,19 @@ enum AccountTransactionOrdering {
         guard items.count > 1 else { return items }
         for index in 1..<items.count
         where newestFirst(transaction(items[index]), transaction(items[index - 1])) {
-            return items.sorted { newestFirst(transaction($0), transaction($1)) }
+            // 每条只读一次排序键，避免比较时反复读 SwiftData 属性、反复生成 UUID 字符串；顺序与 `newestFirst` 一致。
+            let keys = items.map { item -> (day: Int, savedAt: Date, id: String) in
+                let record = transaction(item)
+                return (record.transactionDay, record.savedAt, record.id.uuidString)
+            }
+            let order = keys.indices.sorted { lhsIndex, rhsIndex in
+                let lhs = keys[lhsIndex]
+                let rhs = keys[rhsIndex]
+                if lhs.day != rhs.day { return lhs.day > rhs.day }
+                if lhs.savedAt != rhs.savedAt { return lhs.savedAt > rhs.savedAt }
+                return lhs.id < rhs.id
+            }
+            return order.map { items[$0] }
         }
         return items
     }

@@ -177,6 +177,26 @@ struct BackupImportServiceTests {
         try BackupFileEncoding.makeEncoder().encode(backup)
     }
 
+    /// 把分类的 `updatedAt` 统一抹成固定值，便于比较两次恢复的分类内容。
+    ///
+    /// 备份里缺少的预置分类在校验时按当时的时间补齐，两次校验相隔几毫秒，`updatedAt` 必然不同；
+    /// 比较时只关心其余字段是否一致。
+    private func ignoringUpdatedAt(_ categories: [BackupCategory]) -> [BackupCategory] {
+        categories.map { category in
+            BackupCategory(
+                id: category.id,
+                direction: category.direction,
+                key: category.key,
+                customName: category.customName,
+                symbolName: category.symbolName,
+                sortIndex: category.sortIndex,
+                updatedAt: Date(timeIntervalSince1970: 0),
+                deletedAt: category.deletedAt,
+                replacementKey: category.replacementKey
+            )
+        }
+    }
+
     @Test("导出后恢复到空设备：账户、流水与偏好完全一致")
     func roundTripIntoEmptyStoreReproducesEverything() async throws {
         let source = try makeSeededContainer()
@@ -391,7 +411,9 @@ struct BackupImportServiceTests {
         let viaFresh = try snapshot(of: fresh)
         #expect(viaPrepared.accounts == viaFresh.accounts)
         #expect(viaPrepared.transactions == viaFresh.transactions)
-        #expect(viaPrepared.categories == viaFresh.categories)
+        let preparedCategories: [BackupCategory] = ignoringUpdatedAt(viaPrepared.categories)
+        let freshCategories: [BackupCategory] = ignoringUpdatedAt(viaFresh.categories)
+        #expect(preparedCategories == freshCategories)
         #expect(viaPrepared.bookkeepingPreference == viaFresh.bookkeepingPreference)
         #expect(viaPrepared.transactions == original.transactions)
 
