@@ -396,6 +396,8 @@ final class MembershipStore {
             switch try await storeKit.purchase(productID: offer.id, appAccountToken: token) {
             case let .success(transaction):
                 if token == nil {
+                    // 本机功能靠 StoreKit 的有效订阅解锁，开通即交付，马上结束交易；登录后从有效订阅里上传认领，不依赖未结束的交易
+                    await transaction.finish()
                     await handleGuestPurchase()
                 } else {
                     let result = await deliver(transaction)
@@ -702,7 +704,7 @@ final class MembershipStore {
         recomputeState()
     }
 
-    /// 未登录开通后：重新读 StoreKit 的有效订阅解锁会员功能，欢迎页写明登录后才发点数。交易留着，登录后上传。
+    /// 未登录开通后：重新读 StoreKit 的有效订阅解锁会员功能，欢迎页写明登录后才发点数。登录后由 `uploadUnknownEntitlements` 上传认领。
     private func handleGuestPurchase() async {
         entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
         recomputeState()
