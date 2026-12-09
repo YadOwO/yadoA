@@ -246,63 +246,59 @@ struct MembershipSheet: View {
 
     // MARK: - 权益
 
-    /// 按组列出已经上线的会员权益，两列小方格，每格右上角一个红勾。
+    /// 按组列出已经上线的会员权益：和「我的」页设置列表一个样子，组名在框外，一组一个手绘框，框里一行一项，每行右边一个红勾。
     private func perks(store: MembershipStore) -> some View {
         let groups = MembershipPerk.groups(monthlyPoints: store.monthlyPoints)
-        // 每组第一格在全部权益里的序号，进场时按这个顺序依次出现
+        // 每组第一行在全部权益里的序号，进场时按这个顺序依次出现
         let starts = groups.indices.map { index in groups.prefix(index).reduce(0) { $0 + $1.perks.count } }
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 20) {
             ForEach(Array(groups.enumerated()), id: \.element.id) { groupIndex, group in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 6) {
-                        HandDrawnTick()
-                            .frame(width: 16, height: 10)
-                        Text(text(group.titleKey))
-                            .font(.system(.subheadline, design: .serif, weight: .semibold))
-                    }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        ForEach(Array(group.perks.enumerated()), id: \.element.id) { perkIndex, perk in
-                            perkCell(perk, position: starts[groupIndex] + perkIndex)
+                ProfileSettingsSection(group.titleKey) {
+                    ForEach(Array(group.perks.enumerated()), id: \.element.id) { perkIndex, perk in
+                        if perkIndex > 0 {
+                            ProfileSettingsRowDivider()
                         }
+                        perkRow(perk, position: starts[groupIndex] + perkIndex)
                     }
                 }
+                // 整组（标题和框）跟着组里第一行一起浮起，免得先露出空框
+                .opacity(intro.revealedCells > starts[groupIndex] ? 1 : 0)
+                .offset(y: intro.revealedCells > starts[groupIndex] ? 0 : 10)
+                .animation(.spring(response: 0.42, dampingFraction: 0.86), value: intro.revealedCells)
             }
             Text(text("membership.perk.future"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .padding(.top, 2)
+                .padding(.horizontal, 20)
         }
     }
 
-    /// 一个权益格：图标、名称、说明，右上角的小红勾依次写出来。
-    private func perkCell(_ perk: MembershipPerk, position: Int) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+    /// 一行权益：图标、名称、说明，右边的小红勾依次写出来。
+    private func perkRow(_ perk: MembershipPerk, position: Int) -> some View {
+        HStack(spacing: 14) {
+            // 图标大小和宽度与「我的」页设置行一致，行间细线才能对齐到名称
             Image(systemName: perk.symbol)
-                .font(.system(size: 18, weight: .regular))
-                .frame(width: 24, height: 24, alignment: .leading)
-            Text(perk.title(locale: locale))
-                .font(.system(size: 15, weight: .semibold))
-                .padding(.top, 2)
-            Text(text(perk.detailKey))
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 11)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.paperSurface)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-        .overlay(alignment: .topTrailing) {
+                .font(.system(size: 21, weight: .regular))
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(perk.title(locale: locale))
+                    .font(.body.weight(.medium))
+                Text(text(perk.detailKey))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HandDrawnTick(progress: intro.tickedCells > position ? 1 : 0)
                 .frame(width: 22, height: 14)
-                .padding(.top, 11)
-                .padding(.trailing, 10)
                 .animation(.easeOut(duration: 0.36), value: intro.tickedCells)
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .opacity(intro.revealedCells > position ? 1 : 0)
-        .offset(y: intro.revealedCells > position ? 0 : 10)
-        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: intro.revealedCells)
+        .animation(.easeOut(duration: 0.3), value: intro.revealedCells)
         .accessibilityElement(children: .combine)
     }
 
@@ -426,11 +422,9 @@ struct MembershipSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.paperSurface)))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(isSelected ? Color.primary : Color.primary.opacity(0.14), lineWidth: isSelected ? 2 : 1.2)
-            )
+            .ledgerChoiceBorder(seed: isYearly ? 61 : 62, isSelected: isSelected)
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.2), value: isSelected)
             .overlay(alignment: .topTrailing) {
                 HandDrawnTick(progress: isSelected ? 1 : 0)
                     .frame(width: 26, height: 17)
