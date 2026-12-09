@@ -307,6 +307,50 @@ struct HandDrawnBlob: Shape {
     }
 }
 
+/// 一笔圈出的圆：半径一路微微起伏，收笔略越过起笔，不封口成正圆。
+///
+/// 描边使用，配合 `trim` 可以从起笔画到收笔；会员头像外的墨圈用它。
+struct HandDrawnRing: Shape {
+    /// 笔迹种子。
+    var seed: UInt64 = 0
+
+    /// 每一圈的控制点数量。
+    private let pointsPerTurn = 12
+
+    /// 一共画多少圈：略多于一圈，收笔压过起笔一小段。
+    private let turns: CGFloat = 1.07
+
+    /// 起笔的角度（弧度）：左上方，和手画圆的习惯一致。
+    private let startAngle = -CGFloat.pi * 0.62
+
+    func path(in rect: CGRect) -> Path {
+        var jitter = HandDrawnJitter(seed: seed)
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        // 留出线宽和起伏，不画出给定区域
+        let radius = min(rect.width, rect.height) / 2 - 1.5
+        let count = Int((CGFloat(pointsPerTurn) * turns).rounded(.up))
+
+        var points: [CGPoint] = []
+        for index in 0...count {
+            let angle = startAngle + CGFloat(index) / CGFloat(pointsPerTurn) * 2 * .pi
+            let reach = radius + jitter.next() * 0.9
+            points.append(CGPoint(x: center.x + cos(angle) * reach, y: center.y + sin(angle) * reach))
+        }
+
+        // 和横线一样，以相邻点的中点为端点、原始点为控制点，得到没有折角的曲线。
+        var path = Path()
+        path.move(to: points[0])
+        for index in 1..<(points.count - 1) {
+            let middle = CGPoint(
+                x: (points[index].x + points[index + 1].x) / 2,
+                y: (points[index].y + points[index + 1].y) / 2
+            )
+            path.addQuadCurve(to: middle, control: points[index])
+        }
+        return path
+    }
+}
+
 #Preview {
     VStack(spacing: 28) {
         HandDrawnBox(cornerRadius: 22, seed: 7)

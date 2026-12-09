@@ -41,10 +41,13 @@ struct HomeMonthSelectorButton: View {
 }
 
 /// 首页固定头部：单行展示月度支出、收入和金额显隐控制，尽量把空间留给明细。
+///
+/// 会员的汇总框右上角盖一枚会员印，像收据上盖的章，只是身份记号，不响应点击。
 struct HomeOverviewHeader: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     /// 用户选择的启动页面；记账页是启动页时汇总框才带装饰。
     @AppStorage(AppStartPage.storageKey) private var startPage: AppStartPage = .home
@@ -94,6 +97,15 @@ struct HomeOverviewHeader: View {
                 )
         }
         .startPageDecoration(isEnabled: startPage == .home, cornerRadius: 22, seed: 7)
+        // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角
+        .overlay(alignment: .topTrailing) {
+            if membership?.showsMemberMark == true {
+                let outsets = StartPageDecorationLayout.outsets(isEnabled: startPage == .home)
+                MembershipSeal(size: 30, seed: "home.summary.seal".handDrawnSeed, angle: -9, placement: .homeSummary)
+                    // 一半压在框线上、一半落在纸面外
+                    .offset(x: -(18 + outsets.trailing), y: -13 + outsets.top)
+            }
+        }
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 16)

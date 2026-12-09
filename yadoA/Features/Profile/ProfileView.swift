@@ -454,6 +454,7 @@ struct ProfileView: View {
     /// 页头留给用户自己的头像与名称，不放产品品牌；未登录时显示占位名称和登录入口。
     ///
     /// 已登录时头像右下角带铅笔角标，点头像或名称打开修改资料弹层。
+    /// 会员的头像外多一圈墨线、左下角盖会员印，名字下面多一行「芽豆资产会员」。
     private var profileHeader: some View {
         VStack(spacing: 14) {
             // 未登录时不包成按钮，避免禁用态把头像和名称压暗
@@ -672,17 +673,35 @@ struct ProfileView: View {
         VStack(spacing: 14) {
             // 离线模式下不加载远程头像
             ProfileAvatarView(url: isNetworkAllowed ? authStore.profile?.avatarURL : nil, size: Self.avatarSize)
+                .membershipAvatarMark(isShown: showsMemberMark, avatarSize: Self.avatarSize)
                 .overlay(alignment: .bottomTrailing) {
                     if isSignedInOnline {
                         editBadge
                     }
                 }
 
-            Text(headerTitle)
-                .font(.system(.title2, design: .serif, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("profile-user-name")
+            VStack(spacing: 7) {
+                Text(headerTitle)
+                    .font(.system(.title2, design: .serif, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("profile-user-name")
+
+                // 会员在名字下面多一行身份，字距拉开，像证书上的头衔
+                if showsMemberMark {
+                    Text(text("membership.name"))
+                        .font(.system(size: 14, design: .serif))
+                        .tracking(3)
+                        .textCase(.uppercase)
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("profile-member-title")
+                }
+            }
         }
+    }
+
+    /// 页头是否带会员身份（头像墨圈、会员印、名字下的「芽豆资产会员」）：登录且联网的会员才有，和下面的会员栏同时出现。
+    private var showsMemberMark: Bool {
+        isSignedInOnline && membership?.showsMemberMark == true
     }
 
     /// 页头头像的边长。
