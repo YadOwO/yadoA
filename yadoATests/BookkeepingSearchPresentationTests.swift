@@ -733,14 +733,26 @@ struct BookkeepingSearchPresentationTests {
             ).map(\.id))
         }
 
-        #expect(try fetchedIDs(.all, .all) == [july31.id, august1.id, august31.id, september1.id, salary.id])
-        #expect(try fetchedIDs(.custom(august), .all) == [august1.id, august31.id, salary.id])
-        #expect(try fetchedIDs(.custom(august), .expense) == [august1.id, august31.id])
-        #expect(try fetchedIDs(.all, .income) == [salary.id])
+        // 右侧的集合、数组字面量先存成带类型的常量，避免 #expect 宏展开后类型检查超时。
+        let expectedAllIDs: Set<UUID> = [july31.id, august1.id, august31.id, september1.id, salary.id]
+        let expectedAugustIDs: Set<UUID> = [august1.id, august31.id, salary.id]
+        let expectedAugustExpenseIDs: Set<UUID> = [august1.id, august31.id]
+        let expectedIncomeIDs: Set<UUID> = [salary.id]
+
+        let allIDs = try fetchedIDs(.all, .all)
+        let augustIDs = try fetchedIDs(.custom(august), .all)
+        let augustExpenseIDs = try fetchedIDs(.custom(august), .expense)
+        let incomeIDs = try fetchedIDs(.all, .income)
+        #expect(allIDs == expectedAllIDs)
+        #expect(augustIDs == expectedAugustIDs)
+        #expect(augustExpenseIDs == expectedAugustExpenseIDs)
+        #expect(incomeIDs == expectedIncomeIDs)
 
         let recent = try context.fetch(BookkeepingSearchPresentation.suggestionDescriptor())
         #expect(BookkeepingSearchPresentation.suggestionDescriptor().fetchLimit == BookkeepingSearchPresentation.suggestionFetchLimit)
-        #expect(recent.map(\.id) == [september1.id, august31.id, salary.id, august1.id, july31.id])
+        let recentIDs: [UUID] = recent.map(\.id)
+        let expectedRecentIDs: [UUID] = [september1.id, august31.id, salary.id, august1.id, july31.id]
+        #expect(recentIDs == expectedRecentIDs)
     }
 
     @Test("输入停顿后才生效，清空或只差首尾空白时立即生效；没有任何条件时是初始页")

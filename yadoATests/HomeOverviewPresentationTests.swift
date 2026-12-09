@@ -104,7 +104,9 @@ struct HomeOverviewPresentationTests {
             HomeOverviewPresentation.descriptor()
         )
 
-        #expect(fetched.map(\.id) == [dayID, sameTimeEarlierID, sameTimeLaterID, olderDayID])
+        let fetchedIDs: [UUID] = fetched.map(\.id)
+        let expectedIDs: [UUID] = [dayID, sameTimeEarlierID, sameTimeLaterID, olderDayID]
+        #expect(fetchedIDs == expectedIDs)
     }
 
     @Test("跨账户只投影有效餐饮流水并按天精确聚合")
