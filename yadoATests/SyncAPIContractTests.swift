@@ -167,7 +167,7 @@ struct SyncAPIContractTests {
         let endpoint = try #require(URL(string: "https://example.invalid"))
         let api = SyncAPI(endpoint: endpoint) { "token" }
 
-        let pull = api.makeURLRequest(.pull(since: 0, deviceID: deviceID, epoch: 1, limit: nil), body: nil, token: "abc")
+        let pull = api.makeURLRequest(.pull(since: 0, deviceID: deviceID, epoch: 1, limit: nil, fullPull: false), body: nil, token: "abc")
         #expect(pull.httpMethod == "GET")
         let pullComponents = try #require(pull.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
         #expect(pullComponents.path == "/v1/sync/pull")
@@ -175,12 +175,17 @@ struct SyncAPIContractTests {
         #expect(pullComponents.queryItems?.first { $0.name == "deviceId" }?.value == "7d2b6c1e-4f3a-4b8e-9a0d-5e6f7a8b9c0d")
         #expect(pullComponents.queryItems?.first { $0.name == "epoch" }?.value == "1")
         #expect(pullComponents.queryItems?.contains { $0.name == "limit" } == false)
+        #expect(pullComponents.queryItems?.contains { $0.name == "fullPull" } == false)
         #expect(pull.value(forHTTPHeaderField: "Authorization") == "Bearer abc")
         #expect(pull.value(forHTTPHeaderField: AppVersion.headerName) == AppVersion.current)
         #expect(pull.httpBody == nil)
 
-        let limited = api.makeURLRequest(.pull(since: 5, deviceID: deviceID, epoch: 1, limit: 100), body: nil, token: "abc")
+        let limited = api.makeURLRequest(.pull(since: 5, deviceID: deviceID, epoch: 1, limit: 100, fullPull: false), body: nil, token: "abc")
         #expect(limited.url?.query()?.contains("limit=100") == true)
+
+        // 全量拉取的后续页带上 fullPull，服务端据此不按墓碑清理边界要求重置
+        let fullPullPage = api.makeURLRequest(.pull(since: 5, deviceID: deviceID, epoch: 1, limit: nil, fullPull: true), body: nil, token: "abc")
+        #expect(fullPullPage.url?.query()?.contains("fullPull=true") == true)
 
         let delete = api.makeURLRequest(.deleteAllData(epoch: 3), body: nil, token: "abc")
         #expect(delete.httpMethod == "DELETE")

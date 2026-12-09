@@ -68,9 +68,11 @@ nonisolated protocol SyncServing: Sendable {
     ///   - deviceID: 本机设备标识。
     ///   - epoch: 本机记录的数据代次。
     ///   - limit: 每页条数；为空时用服务端默认值。
+    ///   - fullPull: 是否在翻一轮全量拉取的后续页。为 true 时服务端不按墓碑清理边界要求重置：
+    ///     否则墓碑清理后数据多于一页时，第二页起的进度早于清理边界，会被当成过旧的增量进度，全量永远完成不了。
     /// - Returns: 一页变更。
     /// - Throws: `SyncAPIError`；代次不一致时为 `.epochMismatch`。
-    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?) async throws -> SyncPullPage
+    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?, fullPull: Bool) async throws -> SyncPullPage
 
     /// 删除当前用户的全部云端数据（`DELETE /v1/sync/data`），代次加 1。
     ///
@@ -88,7 +90,8 @@ nonisolated final class SyncAPI: SyncServing {
     nonisolated enum Route: Equatable, Sendable {
         case state
         case push
-        case pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?)
+        /// 拉取一页；`fullPull` 为 true 表示在翻一轮全量拉取的后续页，见 `SyncServing.pull`。
+        case pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?, fullPull: Bool)
         case deleteAllData(epoch: Int)
 
         /// HTTP 方法。
@@ -115,7 +118,7 @@ nonisolated final class SyncAPI: SyncServing {
             switch self {
             case .state, .push:
                 return []
-            case let .pull(since, deviceID, epoch, limit):
+            case let .pull(since, deviceID, epoch, limit, fullPull):
                 var items = [
                     URLQueryItem(name: "since", value: String(since)),
                     URLQueryItem(name: "deviceId", value: deviceID.uuidString.lowercased()),
@@ -123,6 +126,9 @@ nonisolated final class SyncAPI: SyncServing {
                 ]
                 if let limit {
                     items.append(URLQueryItem(name: "limit", value: String(limit)))
+                }
+                if fullPull {
+                    items.append(URLQueryItem(name: "fullPull", value: "true"))
                 }
                 return items
             case let .deleteAllData(epoch):
@@ -175,8 +181,8 @@ nonisolated final class SyncAPI: SyncServing {
         try await send(.push, pushRequest: request)
     }
 
-    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?) async throws -> SyncPullPage {
-        try await send(.pull(since: since, deviceID: deviceID, epoch: epoch, limit: limit))
+    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?, fullPull: Bool) async throws -> SyncPullPage {
+        try await send(.pull(since: since, deviceID: deviceID, epoch: epoch, limit: limit, fullPull: fullPull))
     }
 
     func deleteAllData(epoch: Int) async throws -> SyncServerState {

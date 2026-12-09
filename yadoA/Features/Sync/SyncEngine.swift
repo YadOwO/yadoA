@@ -258,7 +258,7 @@ final class SyncEngine {
             return
         }
         while true {
-            let page = try await api.pull(since: state.since, deviceID: state.deviceID, epoch: state.epoch, limit: nil)
+            let page = try await api.pull(since: state.since, deviceID: state.deviceID, epoch: state.epoch, limit: nil, fullPull: false)
             if page.resetRequired {
                 try await fullPull(&state)
                 return
@@ -287,7 +287,7 @@ final class SyncEngine {
         var progress = SyncFullPullProgress()
         var cursor: Int64 = 0
         while true {
-            let page = try await api.pull(since: cursor, deviceID: state.deviceID, epoch: state.epoch, limit: nil)
+            let page = try await api.pull(since: cursor, deviceID: state.deviceID, epoch: state.epoch, limit: nil, fullPull: true)
             // since = 0 时服务端不会要求重置；出现即契约不符
             guard !page.resetRequired else { throw SyncAPIError.invalidContract }
             // 还有下一页却没有前移进度：再请求只会拿到同一页，按契约不符停下，不无限循环

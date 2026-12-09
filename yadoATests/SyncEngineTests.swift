@@ -84,10 +84,11 @@ actor MockSyncServer: SyncServing {
         return SyncPushResponse(results: results, resetRequired: false)
     }
 
-    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?) async throws -> SyncPullPage {
+    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?, fullPull: Bool) async throws -> SyncPullPage {
         guard epoch == self.epoch else { throw SyncAPIError.epochMismatch(currentEpoch: self.epoch) }
         pullSinces.append(since)
-        if since > 0, since < purgedThrough || since > lastVersion {
+        // 和真实服务端一致：全量拉取的后续页不受墓碑清理边界限制，只拒绝超出当前序号的进度
+        if since > 0, (!fullPull && since < purgedThrough) || since > lastVersion {
             return SyncPullPage(changes: [], nextSince: since, hasMore: false, resetRequired: true)
         }
         let newer = records.values

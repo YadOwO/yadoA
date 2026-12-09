@@ -16,7 +16,7 @@ actor StuckPagingSyncServer: SyncServing {
         SyncPushResponse(results: [], resetRequired: false)
     }
 
-    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?) async throws -> SyncPullPage {
+    func pull(since: Int64, deviceID: UUID, epoch: Int, limit: Int?, fullPull: Bool) async throws -> SyncPullPage {
         pullCount += 1
         // 兜底：引擎没有停下时不让测试卡死
         guard pullCount < 50 else { return SyncPullPage(changes: [], nextSince: since, hasMore: false, resetRequired: false) }
