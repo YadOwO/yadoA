@@ -233,7 +233,11 @@ struct AIChatView: View {
         }
         // 聊天页是全屏盖住的，根导航的会员页弹层盖不上来，由这里弹
         .membershipSheet(isPresented: $isMembershipPresented)
-        .voiceInputAlerts(input) { signIn() }
+        .voiceInputAlerts(
+            input,
+            guestTrialLimit: voice.guestTrial.limit,
+            onManualEntry: { manualEntryNote = VoiceManualEntryNote(text: "") }
+        ) { signIn() }
         // 聊天页是全屏盖住的，根导航的说明弹层盖不上来，由这里弹
         .aiProcessingConsentSheet(voice, isEnabled: true)
         .alert(text("voice.undo.failed"), isPresented: undoFailureBinding) {

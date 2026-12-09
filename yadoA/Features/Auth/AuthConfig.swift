@@ -177,9 +177,12 @@ nonisolated enum AuthConfig {
     /// AI 交互服务在当前环境的地址，供发请求用。
     static var aiServiceURL: URL { url(aiServiceEndpoint, name: "aiServiceEndpoint") }
 
-    /// 当前环境下某个服务器地区的 AI 交互服务地址，供未登录时发不带凭证的请求用（此时地区按 App Store 地区现算，见 `ServerRegion.resolvedFromStorefront(read:)`）。
+    /// 当前环境下某个服务器地区的 AI 交互服务地址，供未登录时发请求用（会员页不带凭证、AI 试用带游客头）。
     ///
-    /// - Parameter region: 服务器地区；dev 环境只有一套服务，忽略它。
+    /// 未登录时没有登录时定下的地区，地区按 App Store 地区现算，见 `ServerRegion.resolvedFromStorefront(read:)`。
+    /// dev 环境只有一套服务，忽略地区。
+    ///
+    /// - Parameter region: 服务器地区。
     /// - Returns: 地址（不含路径）。
     static func aiServiceURL(for region: ServerRegion) -> URL {
         url(values(for: AppEnvironment.current, region: region).aiServiceEndpoint, name: "aiServiceEndpoint")

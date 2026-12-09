@@ -555,6 +555,13 @@ struct VoiceTurnActions: View {
                                 .disabled(session.isProcessing)
                                 .accessibilityIdentifier("voice-create-account")
                         } else if requiresSignIn {
+                            // 免费试用用完：不登录也可以带着这句话去手动记账
+                            if turn.failure == .guestTrialExhausted {
+                                Button(text("voice.turn.manualEntry")) { onManualEntry(turn.userText) }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .accessibilityIdentifier("voice-manual-entry")
+                            }
                             Button(text("voice.signIn.action"), action: onSignIn)
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)

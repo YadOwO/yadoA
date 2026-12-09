@@ -87,7 +87,11 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- 标识符：Logto 账号 ID；云同步的设备 ID（App 随机生成的 UUID） -->
+		<!-- 标识符：Logto 账号 ID；设备 ID 有两种，都是 App 随机生成的 UUID：云同步的设备 ID，以及未登录试用 AI 记账的设备 ID。
+		     未登录试用的设备 ID 存在钥匙串里（只在本机），未登录请求 yado_ai 时随请求发送，连同 Apple DeviceCheck 令牌
+		     （由 Apple 校验是不是真实设备），服务端只用它数这台设备还剩几次免费试用，不关联账号、不用于追踪。
+		     同一种数据类型在清单里只能出现一次：云同步的设备 ID 关联账号，所以设备 ID 这一项整体按“关联”申报，
+		     未登录试用的设备 ID 也算在里面。 -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeUserID</string>

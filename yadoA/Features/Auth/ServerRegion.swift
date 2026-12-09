@@ -95,6 +95,14 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         "\(rawValue):\(userID)"
     }
 
+    /// 未登录试用 AI 时按地区区分的键：“地区:guest”，例如 `mainland:guest`。
+    ///
+    /// 未登录时“AI 记账说明”的同意记在这个键下；两套服务器的说明写的接收方不同，所以也分地区。
+    /// Logto 的用户 ID 是随机生成的长串，不会和 `guest` 撞上。
+    var guestAccountKey: String {
+        "\(rawValue):guest"
+    }
+
     /// 按手机地区判断该连哪套服务器，只在读 App Store 地区超时时用。
     ///
     /// - Parameter code: 手机地区的两位代码，登录时传 `AppRegion.code`；取不到时为 nil。

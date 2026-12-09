@@ -19580,19 +19580,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to use voice entry."
+            "value" : "Sign in to keep using AI bookkeeping."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先登录后再使用语音记账。"
+            "value" : "登录后继续使用 AI 记账。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先登入後再使用語音記帳。"
+            "value" : "登入後繼續使用 AI 記帳。"
           }
         }
       }
@@ -19834,19 +19834,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign In to Use Voice Entry?"
+            "value" : "Sign In to Keep Using AI Bookkeeping?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录后才能使用语音记账"
+            "value" : "登录后继续使用 AI 记账"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入後才能使用語音記帳"
+            "value" : "登入後繼續使用 AI 記帳"
           }
         }
       }
@@ -19857,19 +19857,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voice entry uses an AI service to understand what you say, so you need to sign in. Manual entry works without signing in."
+            "value" : "AI bookkeeping is billed in AI points, which are kept in your Yado account. New accounts get free points. Manual entry works without signing in."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "语音记账需要调用 AI 服务理解你说的话，登录后即可使用。手动记账不受影响。"
+            "value" : "AI 记账按 AI 点数计费，点数存在芽豆账号里。新账号会赠送点数。手动记账不需要登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "語音記帳需要呼叫 AI 服務理解你說的話，登入後即可使用。手動記帳不受影響。"
+            "value" : "AI 記帳按 AI 點數計費，點數存在芽豆帳號裡。新帳號會贈送點數。手動記帳不需要登入。"
           }
         }
       }
@@ -25779,25 +25779,37 @@
       }
     },
     "onboarding.voice.footnote" : {
-      "comment" : "首次引导语音演示下方的说明；语音需要联网识别",
+      "comment" : "首次引导语音演示下方的说明；%lld 是未登录的免费试用次数；语音需要联网识别",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is an example and won't touch your ledger. Voice bookkeeping needs sign-in, and speech is recognized online."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This is an example and won't touch your ledger. Without signing in, you can try it %lld time for free; speech is recognized online."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "This is an example and won't touch your ledger. Without signing in, you can try it %lld times for free; speech is recognized online."
+                }
+              }
+            }
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这是示例，不会写进你的账本。真正使用时需要登录，说的话要联网识别。"
+            "value" : "这是示例，不会写进你的账本。不登录可以免费试用 %lld 次，说的话要联网识别。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這是範例，不會寫進你的帳本。真正使用時需要登入，說的話要連網辨識。"
+            "value" : "這是範例，不會寫進你的帳本。不登入可以免費試用 %lld 次，說的話要連網辨識。"
           }
         }
       }
@@ -27294,19 +27306,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to use"
+            "value" : "Sign in to view"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录后可用"
+            "value" : "登录后查看"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入後可用"
+            "value" : "登入後查看"
           }
         }
       }
@@ -43246,6 +43258,234 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開通會員"
+          }
+        }
+      }
+    },
+    "voice.guestTrial.remaining" : {
+      "comment" : "未登录时语音区域和聊天输入栏上显示的剩余免费试用次数；%lld 是剩余次数，至少 1",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld free try left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld free tries left"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费试用还剩 %lld 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費試用還剩 %lld 次"
+          }
+        }
+      }
+    },
+    "voice.guestTrial.usedUp" : {
+      "comment" : "未登录时免费试用次数用完后，语音区域和聊天输入栏上显示的一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free tries used up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费试用已用完"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費試用已用完"
+          }
+        }
+      }
+    },
+    "voice.guestTrial.exhausted.title" : {
+      "comment" : "未登录的免费试用用完时弹窗的标题；%lld 是试用次数上限",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your %lld free try is used up"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Your %lld free tries are used up"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次免费试用已用完"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 次免費試用已用完"
+          }
+        }
+      }
+    },
+    "voice.guestTrial.exhausted.message" : {
+      "comment" : "未登录的免费试用用完时弹窗的正文：说明为什么要登录",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI bookkeeping is billed in AI points, which are kept in your Yado account, so you need to sign in to keep using it. New accounts get free points. Manual entry still works without an account."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 记账按 AI 点数计费，点数存在芽豆账号里，所以需要登录才能继续使用。新账号会赠送点数。手动记账不受影响。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 記帳按 AI 點數計費，點數存在芽豆帳號裡，所以需要登入才能繼續使用。新帳號會贈送點數。手動記帳不受影響。"
+          }
+        }
+      }
+    },
+    "voice.guestTrial.exhausted.signIn" : {
+      "comment" : "未登录的免费试用用完时弹窗里去登录的按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去登入"
+          }
+        }
+      }
+    },
+    "voice.guestTrial.exhausted.manualEntry" : {
+      "comment" : "未登录的免费试用用完时弹窗里去手动记账的按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter Manually"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手动记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動記帳"
+          }
+        }
+      }
+    },
+    "voice.failure.guestTrialExhausted" : {
+      "comment" : "会话卡片和聊天页上，未登录的免费试用用完、这句话没能处理时的提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your free tries are used up. Sign in to your Yado account to keep using AI bookkeeping."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费试用已用完，登录芽豆账号后继续使用 AI 记账。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費試用已用完，登入芽豆帳號後繼續使用 AI 記帳。"
+          }
+        }
+      }
+    },
+    "ai.consent.guestTrial" : {
+      "comment" : "“AI 记账说明”弹层里只给未登录用户看的一句；%lld 是免费试用次数上限",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Without signing in, you can try AI bookkeeping %lld time for free. After that, sign in to your Yado account to keep using it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Without signing in, you can try AI bookkeeping %lld times for free. After that, sign in to your Yado account to keep using it."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未登录可以免费试用 %lld 次 AI 记账，之后登录芽豆账号继续使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未登入可以免費試用 %lld 次 AI 記帳，之後登入芽豆帳號繼續使用。"
           }
         }
       }

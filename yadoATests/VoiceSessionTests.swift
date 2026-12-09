@@ -150,6 +150,20 @@ struct VoiceSessionTests {
         #expect(fixture.session.events.isEmpty)
     }
 
+    @Test("未登录的免费试用已用完时本轮失败，提示登录，这句话不留在上下文里")
+    func guestTrialExhaustedFailsTurn() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.failure(.guestTrialExhausted)]
+
+        await fixture.session.send("午饭 28")
+
+        let turn = try #require(fixture.session.latestTurn)
+        #expect(turn.outcome == .failed(.guestTrialExhausted))
+        #expect(turn.failure?.requiresSignIn == true)
+        #expect(!turn.isInContext)
+        #expect(fixture.session.events.isEmpty)
+    }
+
     @Test("计费轮次 ID：同一句的续步沿用，回答追问时换新的")
     func reusesBillingTurnIDWithinSentence() async throws {
         let fixture = try Fixture()

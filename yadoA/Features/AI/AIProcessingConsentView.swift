@@ -3,13 +3,16 @@ import SwiftUI
 /// “AI 记账说明”的正文：发出哪些内容、发给谁、语音怎么处理、用途和保存时间，共四段。
 ///
 /// 首次使用 AI 时的弹层（`AIProcessingConsentSheet`）和“我的 › AI 点数 › AI 记账说明”页（`AIProcessingConsentView`）共用。
-/// “发给谁”一段按登录时定下的服务器地区写处理地点，并链到第三方信息共享清单，点链接在 App 内打开。
+/// “发给谁”一段按服务器地区写处理地点（已登录是登录时定下的，未登录试用时是试用所在的），并链到第三方信息共享清单，点链接在 App 内打开。
 struct AIProcessingConsentDetails: View {
     @Environment(\.locale) private var locale
-    /// 登录时定下的服务器地区（`ServerRegion` 的原始值）；AI 要登录才能用，这里一定已经存过。
+    /// 登录时定下的服务器地区（`ServerRegion` 的原始值）；未登录时没存，回到默认。
     @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
     /// 正在 App 内打开的法律文档（点了“发给谁”里的共享清单链接）。
     @State private var presentedLegalDocument: LegalDocument?
+
+    /// 指定按哪套服务器写“发给谁”；未登录试用时传试用所在的地区（`GuestAITrialStore.region`），为 nil 时用登录时定下的。
+    var serverRegion: ServerRegion?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -29,7 +32,7 @@ struct AIProcessingConsentDetails: View {
 
     /// “发给谁”：正文带第三方信息共享清单的链接，点链接在 App 内打开，不交给系统。
     private var recipientSection: some View {
-        let key = ServerRegion.stored(rawValue: storedServerRegion).aiConsentRecipientLocalizationKey
+        let key = (serverRegion ?? ServerRegion.stored(rawValue: storedServerRegion)).aiConsentRecipientLocalizationKey
         return section(
             symbol: "server.rack",
             title: "ai.consent.recipient.title",
@@ -88,9 +91,16 @@ struct AIProcessingConsentSheet: View {
     @Environment(\.locale) private var locale
     /// 当前账号的 AI 点数；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
+    /// 全局登录状态；未登录时多写一句免费试用的次数。预览中没有注入时为 nil，按已登录处理。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
 
     /// 与麦克风、会话卡片共享的语音状态。
     let voice: VoiceBookkeepingState
+
+    /// 是否是未登录试用时弹出的说明。
+    private var isGuest: Bool {
+        authStore?.isAuthenticated == false
+    }
 
     var body: some View {
         ScrollView {
@@ -106,7 +116,15 @@ struct AIProcessingConsentSheet: View {
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                AIProcessingConsentDetails()
+                if isGuest {
+                    // 未登录：先说清只能免费试几次，之后要登录芽豆账号
+                    Text(String(format: text("ai.consent.guestTrial"), locale: locale, voice.guestTrial.limit))
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("ai-consent-guest-trial")
+                }
+                AIProcessingConsentDetails(serverRegion: isGuest ? voice.guestTrial.region : nil)
                 Text(text("ai.consent.footnote"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)

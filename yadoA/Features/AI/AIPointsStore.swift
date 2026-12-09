@@ -222,20 +222,25 @@ final class AIPointsStore {
     /// 已作废的同意记录键；启动时删掉，不再读取。
     static let retiredAIProcessingConsentStorageKeys = ["ai.processingConsentUserIDs"]
 
-    /// 当前账号是否同意了“AI 记账说明”；未登录时为 false。
+    /// 读取未登录试用 AI 时所连服务器地区的动作；由根导航接上 `GuestAITrialStore.region`。
+    /// 没接上时返回 nil，未登录一律按没同意处理。
+    @ObservationIgnored var guestServerRegion: () -> ServerRegion? = { nil }
+
+    /// 当前账号是否同意了“AI 记账说明”；未登录时看本机未登录试用的同意（`ServerRegion.guestAccountKey`）。
     ///
     /// 按“服务器地区:用户 ID”记：两套服务器的说明写的接收方和处理地点不同（广州只发境内服务商，美国发 OpenRouter），
     /// 而 2026-12-03 复制到两边的老账号用户 ID 相同；只按用户 ID 记，在一边同意的说明会被当成另一边也同意了。
+    /// 未登录时记在“地区:guest”下，登录后换成账号自己的键，要重新同意。
     var isAIProcessingConsented: Bool {
-        guard let entry = currentOwnerKey() else { return false }
+        guard let entry = aiProcessingConsentEntry() else { return false }
         return aiProcessingConsentEntries.contains(entry)
     }
 
-    /// 同意或撤回当前账号的“AI 记账说明”，从下一次使用 AI 开始生效；未登录时不做任何事。
+    /// 同意或撤回当前账号（未登录时为本机的未登录试用）的“AI 记账说明”，从下一次使用 AI 开始生效。
     ///
     /// - Parameter isConsented: 用户是否同意。
     func setAIProcessingConsented(_ isConsented: Bool) {
-        guard let entry = currentOwnerKey() else { return }
+        guard let entry = aiProcessingConsentEntry() else { return }
         if isConsented {
             aiProcessingConsentEntries.insert(entry)
         } else {
@@ -634,6 +639,11 @@ final class AIPointsStore {
     /// 当前登录账号的账号键：服务器地区加用户 ID（`ServerRegion.accountKey(for:)`）；未登录时为 nil。
     private func currentOwnerKey() -> String? {
         currentUserID().map { currentServerRegion().accountKey(for: $0) }
+    }
+
+    /// “AI 记账说明”的同意记在哪个键下：已登录是账号键，未登录是未登录试用所在地区的 `guestAccountKey`；地区未知时为 nil。
+    private func aiProcessingConsentEntry() -> String? {
+        currentOwnerKey() ?? guestServerRegion()?.guestAccountKey
     }
 
     /// 余额是否仍属于这个账号，且它仍是当前登录账号（同一套服务器上的）。
