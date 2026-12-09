@@ -43,6 +43,25 @@ struct MembershipIdentityTests {
         #expect(columns[2].value == BookkeepingDateFormatting.shortDate(expiresAt, locale: locale, calendar: calendar))
     }
 
+    @Test("会员栏：未登录开通的会员，点数一格写「登录后到账」；绑定在别的账号时照旧")
+    func bandTellsGuestPointsArriveAfterSignIn() throws {
+        let (locale, calendar) = try environment()
+        let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 12, day: 8)))
+
+        let guest = MembershipStore.Membership(
+            expiresAt: expiresAt, willAutoRenew: true, period: .year, isSandbox: false, pointsRecipient: .afterSignIn
+        )
+        let guestColumns = MembershipProfileBand.columns(membership: guest, monthlyPoints: 300, locale: locale, calendar: calendar)
+        #expect(guestColumns.map(\.titleKey) == ["membership.band.points.afterSignIn", "membership.band.plan", "membership.band.renews"])
+        #expect(guestColumns[0].value == "300")
+
+        let other = MembershipStore.Membership(
+            expiresAt: expiresAt, willAutoRenew: true, period: .year, isSandbox: false, pointsRecipient: .otherAccount
+        )
+        let otherColumns = MembershipProfileBand.columns(membership: other, monthlyPoints: 300, locale: locale, calendar: calendar)
+        #expect(otherColumns.first?.titleKey == "membership.band.points")
+    }
+
     @Test("会员栏：关了自动续费写到期日；取不到是否续费时按会续费写")
     func bandSwitchesRenewalTitle() throws {
         let (locale, calendar) = try environment()

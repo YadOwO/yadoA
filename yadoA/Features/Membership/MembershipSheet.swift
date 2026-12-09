@@ -580,7 +580,8 @@ struct MembershipSheet: View {
 
     // MARK: - 进场动画
 
-    /// 进场：卡片翻起 → 按笔顺写 A（左撇、右捺、红勾）→ 高光扫过、点数浮起 → 权益格依次出现、小勾依次写出。
+    /// 进场：卡片翻起 → 按笔顺写 A（左撇、右捺、红勾）→ 高光扫过、点数浮起 → 小勾依次写出。
+    /// 权益格不等 A 写完：卡片翻起后就和写 A 同时依次浮起，打开不到半秒就能读到权益；小勾仍等 A 写完再写。
     /// 打开「减弱动态效果」时直接显示最终状态。
     private func playIntro() async {
         guard !intro.hasPlayed else { return }
@@ -594,6 +595,30 @@ struct MembershipSheet: View {
         await pause(120)
         withAnimation(.spring(response: 0.7, dampingFraction: 0.82)) { intro.isCardIn = true }
         haptics.light()
+        // 子任务和页面的任务一起取消，关掉页面时不会接着改状态
+        async let perksRevealed: Void = revealPerks(cellCount: cellCount)
+        await writeMark()
+        await perksRevealed
+        for cell in 0..<cellCount {
+            intro.tickedCells = cell + 1
+            haptics.light()
+            await pause(100)
+        }
+    }
+
+    /// 权益格依次浮起：卡片翻起一会儿后开始，一格隔 60 毫秒。
+    ///
+    /// - Parameter cellCount: 权益格总数。
+    private func revealPerks(cellCount: Int) async {
+        await pause(250)
+        for cell in 0..<cellCount {
+            intro.revealedCells = cell + 1
+            await pause(60)
+        }
+    }
+
+    /// 卡片翻起后按笔顺写 A（左撇、右捺、红勾），高光扫过、每月点数浮起，最后重重一震。
+    private func writeMark() async {
         await pause(530)
         withAnimation(.timingCurve(0.55, 0, 0.25, 1, duration: 0.48)) { intro.leftStroke = 1 }
         await pause(440)
@@ -607,15 +632,6 @@ struct MembershipSheet: View {
         await pause(60)
         haptics.heavy()
         await pause(40)
-        for cell in 0..<cellCount {
-            intro.revealedCells = cell + 1
-            await pause(60)
-        }
-        for cell in 0..<cellCount {
-            intro.tickedCells = cell + 1
-            haptics.light()
-            await pause(100)
-        }
     }
 
     /// 等一段时间；页面关掉时任务取消，后面的步骤不再执行。

@@ -23579,6 +23579,30 @@
         }
       }
     },
+    "auth.sign_out.done" : {
+      "comment" : "在设置里退出登录后，回到「我的」页顶部弹出的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退出登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登出"
+          }
+        }
+      }
+    },
     "auth.sign_out.failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -40666,6 +40690,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會員點數"
+          }
+        }
+      }
+    },
+    "membership.band.points.afterSignIn" : {
+      "comment" : "「我的」页会员栏：未登录开通的会员，每月点数一格的标题，说明点数登录后才发到账号，下面写点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After sign-in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後到帳"
           }
         }
       }

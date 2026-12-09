@@ -119,6 +119,7 @@ struct MembershipProfileCard: View {
 /// 会员的「我的」页入口：上下两道手画双线夹着一栏，像证书和存折的页眉。
 ///
 /// 分成几格：每月会员点数、方案（年付、月付）、下次续费日（不再续费时写到期日）；方案和日期取不到时那一格不显示。
+/// 未登录开通的会员，点数那一格的标题写「登录后到账」。
 struct MembershipProfileBand: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
@@ -233,7 +234,8 @@ struct MembershipProfileBand: View {
     ) -> [Column] {
         var columns = [
             Column(
-                titleKey: "membership.band.points",
+                // 未登录开通的会员：点数登录后才发，标题直接写「登录后到账」
+                titleKey: membership?.pointsRecipient == .afterSignIn ? "membership.band.points.afterSignIn" : "membership.band.points",
                 value: "\(monthlyPoints)",
                 unit: AccountLocalization.string("membership.points.unit", locale: locale)
             )
