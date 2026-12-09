@@ -69,6 +69,7 @@ enum AppHaptics {
     /// - Parameter haptic: 要播放的语义事件。
     static func play(_ haptic: AppHaptic) {
         guard isEnabled() else { return }
+        PromoRecording.haptic(haptic)
         switch haptic {
         case .selection:
             UISelectionFeedbackGenerator().selectionChanged()
@@ -109,7 +110,9 @@ private struct AppHapticModifier<Trigger: Equatable>: ViewModifier {
     func body(content: Content) -> some View {
         content.sensoryFeedback(trigger: trigger) { oldValue, newValue in
             guard isEnabled else { return nil }
-            return feedback(oldValue, newValue)?.sensoryFeedback
+            let haptic = feedback(oldValue, newValue)
+            if let haptic { PromoRecording.haptic(haptic) }
+            return haptic?.sensoryFeedback
         }
     }
 }

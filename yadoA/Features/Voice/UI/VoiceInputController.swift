@@ -192,6 +192,7 @@ final class VoiceInputController {
                 // 先震动再启动识别，震动不受之后激活录音会话的影响
                 if isHapticEnabled {
                     startFeedback.impactOccurred()
+                    PromoRecording.haptic(.begin)
                 }
                 do {
                     try await recognizer.start(locale: locale, contextualStrings: strings)

@@ -47,6 +47,8 @@ struct yadoAApp: App {
         _dataLinks = State(initialValue: DataLinkStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
         // Release 同样启用；诊断只存本机，只有用户在意见反馈里勾选后才上传
         MetricKitCollector.shared.start()
+        // 录宣传视频时记录触感和触摸，Release 里是空操作
+        PromoRecording.start()
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--ui-testing-in-memory") {
             do {

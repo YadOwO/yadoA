@@ -5,12 +5,16 @@ import UIKit
 /// App Store 宣传图用的演示场景：在隔离内存账本里写入一套演示数据，语音和 AI 对话改由本地脚本回复，不联网、不碰真实账本。
 ///
 /// 启动参数为 `--ui-testing-in-memory --appstore-scene <场景>`，场景见 `Scene`；语言和地区跟随 `-AppleLanguages`、
-/// `-AppleLocale`，分成三套演示数据（`Variant`）。出图流程见 `docs/appstore/capture.sh`。只在 Debug 构建里存在。
+/// `-AppleLocale`，分成三套演示数据（`Variant`）。出图流程见 `docs/appstore/capture.sh`，宣传视频的录制见 `docs/promo/record.sh`
+/// （再加 `--promo-record`，见 `PromoRecording`）。只在 Debug 构建里存在。
 ///
 /// 演示数据的金额是配好的：简体中文账本是人民币，本月支出合计 4,286.50（餐饮 1,526.00、购物 982.30、交通 612.00、
 /// 居住 560.00、娱乐 318.20，其余 288.00），净资产 92,420.35。英文账本是美元（地区是英国时为英镑），
 /// 每个金额都是人民币的一半，本月支出 2,143.25、餐饮 763.00。繁体中文账本是新台币，每个金额是人民币的 4 倍、取整到元。
 /// 英文和繁体都换成不带品牌的通用账户。宣传图上引用的数字与这里保持一致。
+///
+/// 宣传视频里各地区的静帧另按手机地区换币种（`conversion`）：英文账本在加、澳、新西兰、新加坡、日、韩换成当地货币，
+/// 繁体账本在香港换成港币；金额取当地常见的价格量级，不是真实汇率，也不进 App Store 截图。
 enum AppStoreScreenshotFixture {
     /// 要截的画面。
     enum Scene: String {
@@ -26,6 +30,8 @@ enum AppStoreScreenshotFixture {
         case chat
         /// AI 点数页：已登录、有余额，充值区列出新人包和三档点数包。给 App Store Connect 的内购审核截图用，不进宣传图。
         case points
+        /// 「我的」页：已登录、今天还没签到，点签到气泡会抽到一次高档点数。只给宣传视频用。
+        case checkin
     }
 
     /// 当前启动参数指定的场景；没有指定或不是隔离内存启动时为 nil。
@@ -42,7 +48,9 @@ enum AppStoreScreenshotFixture {
     static var isEnabled: Bool { scene != nil }
 
     /// 首页的新增、删除提示和语音卡片是否停住不收起，方便截图。
-    static var holdsHighlights: Bool { scene == .voice }
+    ///
+    /// 录宣传视频时照常收起，动画要完整播完。
+    static var holdsHighlights: Bool { scene == .voice && !PromoRecording.isEnabled }
 
     /// 启动时落在哪个 Tab；没有启用截图场景时为 nil，按用户设置的启动页面。
     static var initialTab: AppTab? {
@@ -50,7 +58,7 @@ enum AppStoreScreenshotFixture {
         case .home, .voice, .chat: .home
         case .charts: .charts
         case .accounts: .accounts
-        case .points: .profile
+        case .points, .checkin: .profile
         case nil: nil
         }
     }
@@ -61,7 +69,20 @@ enum AppStoreScreenshotFixture {
     }
 
     /// 是否假装已经登录：点数页只有登录后才显示余额和充值区。只改界面上的登录状态，不持有任何凭证，所有真实请求照样会失败。
-    static var signsInDemoAccount: Bool { scene == .points }
+    ///
+    /// 签到要登录；录宣传视频时按住说话也要登录，语音场景同样假装登录。
+    static var signsInDemoAccount: Bool {
+        switch scene {
+        case .points, .checkin: true
+        case .voice: PromoRecording.isEnabled
+        case .home, .charts, .accounts, .chat, nil: false
+        }
+    }
+
+    /// 假装登录时页头显示的昵称。
+    static var demoProfile: AccountProfile {
+        AccountProfile(name: text("小豆", "Bean"))
+    }
 
     /// 演示用的账号 ID，点数和充值状态据此认为有人登录。
     private static let demoUserID = "appstore-demo"
@@ -101,14 +122,22 @@ enum AppStoreScreenshotFixture {
     /// 演示数据是不是简体中文；只有简体中文用国内的银行、钱包和人民币。
     private static var isChinese: Bool { variant == .mainland }
 
+    /// 手机地区代码，例如 `US`、`HK`；决定繁体和英文账本用哪种货币。
+    private static var regionCode: String { Locale.current.region?.identifier ?? "" }
+
     /// 演示账本的币种。账本币种跟着最早的账户走，所以写进账户的币种就是截图上显示的币种。
     private static var currencyCode: String {
         switch variant {
         case .mainland: BookkeepingCurrency.fallbackCode
-        case .taiwan: "TWD"
-        case .english: Locale.current.region?.identifier == "GB" ? "GBP" : "USD"
+        case .taiwan: regionCode == "HK" ? "HKD" : "TWD"
+        case .english: englishCurrencies[regionCode] ?? "USD"
         }
     }
+
+    /// 英文账本按地区换的货币；没列出的地区用美元。
+    private static let englishCurrencies = [
+        "GB": "GBP", "CA": "CAD", "AU": "AUD", "NZ": "NZD", "SG": "SGD", "JP": "JPY", "KR": "KRW"
+    ]
 
     /// 按演示数据选文字：简体中文、繁体中文（台湾用语）或英文。
     ///
@@ -119,10 +148,15 @@ enum AppStoreScreenshotFixture {
     private static func text(_ zh: String, _ en: String) -> String {
         switch variant {
         case .mainland: zh
-        case .taiwan: taiwanText[zh] ?? zh
+        case .taiwan: (regionCode == "HK" ? hongKongText[zh] : nil) ?? taiwanText[zh] ?? zh
         case .english: en
         }
     }
+
+    /// 香港和台湾说法不同的几处，香港的静帧优先用这里的。
+    private static let hongKongText: [String: String] = [
+        "地铁": "港鐵", "打车": "的士", "外卖": "外賣", "奶茶": "奶茶", "加油": "入油"
+    ]
 
     /// 简体演示文字对应的繁体台湾说法。
     private static let taiwanText: [String: String] = [
@@ -135,22 +169,33 @@ enum AppStoreScreenshotFixture {
         "这个月吃饭花了多少": "這個月吃飯花了多少"
     ]
 
-    /// 把配好的人民币金额换成当前演示数据的金额：简体原样；英文取一半（午饭 32 → 16 美元这样的量级），保留两位小数；
-    /// 繁体乘 4（午餐 32 → 新台币 128），取整到元。
+    /// 把配好的人民币金额换成当前演示数据的金额：简体原样，其他按 `conversion` 换算。
     ///
     /// - Parameter amount: 人民币账本里的金额。
     /// - Returns: 当前演示数据要写入的金额。
     private static func money(_ amount: Decimal) -> Decimal {
-        var value: Decimal
-        let scale: Int
-        switch variant {
-        case .mainland: return amount
-        case .english: value = amount / 2; scale = 2
-        case .taiwan: value = amount * 4; scale = 0
-        }
+        guard variant != .mainland else { return amount }
+        let (rate, scale) = conversion
+        var value = amount * rate
         var rounded = Decimal()
         NSDecimalRound(&rounded, &value, scale, .plain)
         return rounded
+    }
+
+    /// 人民币金额换成当前货币时乘的倍数和保留的小数位（负数表示取整到十位、百位）。
+    ///
+    /// 取当地常见的价格量级，不是真实汇率：美元、英镑取一半（午饭 32 → 16），新台币乘 4 取整到元（午餐 32 → 128），
+    /// 港币乘 2，加元、新加坡元乘 0.6，澳元、新西兰元乘 0.7，日元乘 40 取整到十位，韩元乘 400 取整到百位。
+    private static var conversion: (rate: Decimal, scale: Int) {
+        switch currencyCode {
+        case "TWD": (4, 0)
+        case "HKD": (2, 2)
+        case "JPY": (40, -1)
+        case "KRW": (400, -2)
+        case "CAD", "SGD": (Decimal(string: "0.6")!, 2)
+        case "AUD", "NZD": (Decimal(string: "0.7")!, 2)
+        default: (Decimal(string: "0.5")!, 2)
+        }
     }
 
     /// 金额按当前地区的货币格式写出，脚本回复里用，和 App 界面上显示的金额一个样子。
@@ -158,8 +203,8 @@ enum AppStoreScreenshotFixture {
         amount.formatted(.currency(code: currencyCode).locale(Locale.current))
     }
 
-    /// 小票上的金额显示几位小数：新台币 0 位，其他 2 位。
-    private static var fractionLength: Int { variant == .taiwan ? 0 : 2 }
+    /// 小票上的金额显示几位小数：新台币、日元、韩元 0 位，其他 2 位。
+    private static var fractionLength: Int { ["TWD", "JPY", "KRW"].contains(currencyCode) ? 0 : 2 }
 
     /// `money(_:)` 的字符串版本，脚本回复里的金额用它。
     private static func money(_ amount: String) -> String {
@@ -183,11 +228,22 @@ enum AppStoreScreenshotFixture {
     }
 
     /// 演示账户在当前语言下的类型、模板和名称：简体中文用国内常见的银行和钱包；英文、繁体不带任何品牌，宣传图上不出现别家的标志。
+    /// 录宣传视频时（`PromoRecording`）简体中文也换成不带品牌的通用账户：宣传里不出现任何银行、钱包的标志。
     ///
     /// 通用账户的银行卡和信用卡不挂模板：这两类账户在列表里显示模板名，挂「其他」会显示成 Other Bank，不挂才显示 Checking 这类名字。
     private static func demoAccount(_ key: Key) -> DemoAccount {
         let isBritish = currencyCode == "GBP"
         switch variant {
+        case .mainland where PromoRecording.isEnabled:
+            return switch key {
+            case .cmb: DemoAccount(type: .debitCard, templateID: nil, name: "工资卡", lastFour: "8821")
+            case .ccb: DemoAccount(type: .debitCard, templateID: nil, name: "储蓄卡", lastFour: "0417")
+            case .wechat: DemoAccount(type: .cash, templateID: nil, name: "现金", lastFour: nil)
+            case .alipay: DemoAccount(type: .virtualAccount, templateID: nil, name: "电子钱包", lastFour: nil)
+            case .fund: DemoAccount(type: .investment, templateID: "investment.stock", name: "证券", lastFour: nil)
+            case .huabei: DemoAccount(type: .creditCard, templateID: nil, name: "信用卡", lastFour: "3305")
+            case .baitiao: DemoAccount(type: .creditCard, templateID: nil, name: "联名卡", lastFour: nil)
+            }
         case .mainland:
             return switch key {
             case .cmb: DemoAccount(type: .debitCard, templateID: "debitCard.cmb", name: "招商银行", lastFour: "8821")
@@ -524,7 +580,7 @@ enum AppStoreScreenshotFixture {
                 ))], canFinishLocally: false),
                 .reply(text: diningReply)
             ]
-        case .home, .charts, .accounts, .points, nil:
+        case .home, .charts, .accounts, .points, .checkin, nil:
             break
         }
         return ScriptedVoiceAPI(responses: responses)
@@ -542,6 +598,16 @@ enum AppStoreScreenshotFixture {
         }
     }
 
+    /// 语音场景说的那句话：记午饭和打车，删掉早上的咖啡；和 `makeAPI()` 的脚本回复对应。
+    static var voiceSentence: String {
+        switch variant {
+        // 录宣传视频时账户不带品牌，这句话也不提微信
+        case .mainland: PromoRecording.isEnabled ? "午饭 32 付现金，打车 28，早上那杯咖啡删掉" : "午饭 32 微信付，打车 28，早上那杯咖啡删掉"
+        case .taiwan: "午餐 128 付現，計程車 112，早上咖啡刪掉"
+        case .english: "Lunch 16 in cash, taxi 14, and delete this morning's coffee"
+        }
+    }
+
     /// 会话创建好以后，按场景替用户说话或发图。
     ///
     /// - Parameter voice: 根导航持有的语音状态，会话已经创建。
@@ -549,14 +615,11 @@ enum AppStoreScreenshotFixture {
         guard let scene, let session = voice.session else { return }
         switch scene {
         case .voice:
+            // 录宣传视频时由 UI 自动化按住麦克风说这句话（`PromoSpeechRecognizer`），这里不替用户说
+            guard !PromoRecording.isEnabled else { return }
             // 等记账页出现，新增和删除的提示才会标到流水上
             try? await Task.sleep(for: .seconds(1.5))
-            let sentence = switch variant {
-            case .mainland: "午饭 32 微信付，打车 28，早上那杯咖啡删掉"
-            case .taiwan: "午餐 128 付現，計程車 112，早上咖啡刪掉"
-            case .english: "Lunch 16 in cash, taxi 14, and delete this morning's coffee"
-            }
-            await session.send(sentence)
+            await session.send(voiceSentence)
         case .chat:
             voice.isChatPresented = true
             try? await Task.sleep(for: .seconds(1))
@@ -569,7 +632,7 @@ enum AppStoreScreenshotFixture {
                 text("这个月吃饭花了多少", "How much did I spend on food this month?"),
                 scope: .chat
             )
-        case .home, .charts, .accounts, .points:
+        case .home, .charts, .accounts, .points, .checkin:
             break
         }
     }
@@ -603,7 +666,7 @@ enum AppStoreScreenshotFixture {
         case .english: [("Milk", "7.90"), ("Eggs", "6.45"), ("Broccoli", "4.30"), ("Apples", "10.60"), ("Tissues", "11.45")]
         }
         let receiptText: (shop: String, total: String, paid: String, thanks: String) = switch variant {
-        case .mainland: ("鲜丰超市", "合计", "微信支付", "谢谢惠顾")
+        case .mainland: ("鲜丰超市", "合计", PromoRecording.isEnabled ? "现金" : "微信支付", "谢谢惠顾")
         case .taiwan: ("鮮豐超市", "合計", "現金", "謝謝光臨")
         case .english: ("FRESH MART", "TOTAL", "CASH", "THANK YOU")
         }
@@ -689,9 +752,19 @@ extension AppStoreScreenshotFixture {
 
     /// 点数场景用的点数状态：余额来自本地假接口，不联网。
     ///
+    /// 签到场景今天还没签，录宣传视频时演示账号已经同意过「AI 记账说明」、看过签到引导，按住说话和签到都不会先弹说明。
+    ///
     /// - Returns: 认为演示账号已登录的点数状态。
     static func makePointsStore() -> AIPointsStore {
-        AIPointsStore(api: DemoBillingAPI(balance: demoBalance), currentUserID: { demoUserID })
+        let store = AIPointsStore(
+            api: DemoBillingAPI(balance: demoBalance, offersCheckIn: scene == .checkin),
+            currentUserID: { demoUserID }
+        )
+        if PromoRecording.isEnabled {
+            store.setAIProcessingConsented(true)
+            store.markCheckInGuideShown()
+        }
+        return store
     }
 
     /// 点数场景用的充值状态：商品列表和 StoreKit 都是本地假数据，点了购买也不会真的付款。
@@ -719,18 +792,61 @@ extension AppStoreScreenshotFixture {
 }
 
 /// 点数场景的点数接口：只回余额和空流水，其余一律按网络不可用处理。
+///
+/// 签到场景另外回签到状态（已连签 5 天、今天还没签），签到固定抽到 18 点（高于 16 点算高档，有闪光和余震）。
 private final class DemoBillingAPI: AIBillingFetching {
-    private let balance: Int
+    private var balance: Int
 
-    init(balance: Int) {
+    /// 是否提供签到；只有签到场景为 true。
+    private let offersCheckIn: Bool
+
+    /// 今天的签到记录；签过以后才有。
+    private var todayCheckIn: AICheckInRecord?
+
+    init(balance: Int, offersCheckIn: Bool) {
         self.balance = balance
+        self.offersCheckIn = offersCheckIn
     }
 
     func fetchWallet() async throws -> AIWallet { AIWallet(balance: balance) }
     func fetchEntries(cursor: String?) async throws -> AICreditEntryPage { AICreditEntryPage(entries: [], nextCursor: nil) }
     func fetchModelTiers() async throws -> AIModelTierList { throw AIBillingAPIError.network }
-    func fetchCheckInStatus() async throws -> AICheckInStatus { throw AIBillingAPIError.network }
-    func checkIn(useCard: Bool) async throws -> AICheckInResult { throw AIBillingAPIError.network }
+
+    func fetchCheckInStatus() async throws -> AICheckInStatus {
+        guard offersCheckIn else { throw AIBillingAPIError.network }
+        return AICheckInStatus(
+            date: Self.today,
+            checkedIn: todayCheckIn != nil,
+            checkIn: todayCheckIn,
+            minPoints: 4,
+            maxPoints: 20,
+            validHours: 24,
+            streak: todayCheckIn == nil ? 5 : 6
+        )
+    }
+
+    func checkIn(useCard: Bool) async throws -> AICheckInResult {
+        guard offersCheckIn else { throw AIBillingAPIError.network }
+        let now = Date()
+        let expiresAt = now.addingTimeInterval(24 * 3600)
+        let points = 18
+        balance += points
+        todayCheckIn = AICheckInRecord(points: points, streak: 6, createdAt: now, expiresAt: expiresAt)
+        return AICheckInResult(
+            date: Self.today, points: points, isBonus: true, isDuplicate: false, balance: balance,
+            streak: 6, createdAt: now, expiresAt: expiresAt
+        )
+    }
+
+    /// 今天的日期，`YYYY-MM-DD`。
+    private static var today: String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
+    }
+
     func fetchCheckInHistory(month: String) async throws -> AICheckInMonth { throw AIBillingAPIError.network }
     func openCheckInGift(id: String, seq: Int) async throws -> AICheckInGiftOpenResult { throw AIBillingAPIError.network }
     func resetCheckInForTesting(_ options: AICheckInResetOptions) async throws -> AICheckInStatus { throw AIBillingAPIError.network }

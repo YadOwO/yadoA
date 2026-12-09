@@ -101,6 +101,7 @@ final class AuthStore {
         // 截内购审核图时点数页要显示已登录的样子；只改界面状态，没有凭证，真实请求照样会失败
         if AppStoreScreenshotFixture.signsInDemoAccount {
             isAuthenticated = true
+            profile = AppStoreScreenshotFixture.demoProfile
         }
         #endif
     }

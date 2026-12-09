@@ -11,8 +11,15 @@ final class VoiceBookkeepingState {
     /// 当前语音会话；根导航第一次出现时创建。
     var session: VoiceSession?
 
-    /// 按住说话的交互逻辑。
-    let input = VoiceInputController()
+    /// 按住说话的交互逻辑；录宣传视频时（`PromoRecording`）改用脚本识别，不开麦克风。
+    let input: VoiceInputController = {
+        #if DEBUG
+        if PromoRecording.isEnabled {
+            return VoiceInputController(recognizer: PromoSpeechRecognizer(), permission: { .granted })
+        }
+        #endif
+        return VoiceInputController()
+    }()
 
     /// 识别时优先识别的账户名、分类名；进入一级页面时读一次，按下时不再查库，避免卡住按下后的第一帧。
     var contextualStrings: [String] = []
