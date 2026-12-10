@@ -42,25 +42,38 @@ final class BookkeepingTransactionMutationUITests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 3))
         target.tap()
         replaceText(noteField(in: app), with: "Refund confirmed")
+        // 备注输入框还开着键盘，键盘会盖住底部保存栏，也会让日期弹层的位置和收起行为不稳定；
+        // 选日期前先点键盘工具栏的完成收起它（不能用滑动收起，可能把编辑页一起关掉）。
+        let keyboardDone = app.buttons["Done"].firstMatch
+        if keyboardDone.waitForExistence(timeout: 2) {
+            keyboardDone.tap()
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "选日期前键盘应已收起")
         app.datePickers["expense-edit-date"].tap()
         let day = app.staticTexts["15"].firstMatch
         XCTAssertTrue(day.waitForExistence(timeout: 3))
         day.tap()
         // 紧凑日期弹层点选后不会自动收起，盖在表单上时点保存会被静默丢弃；
-        // 先点弹层外关掉它，确认保存按钮可点击后再点。
+        // 先关掉弹层（点弹层外区域，找不到时再点一次日期控件），确认保存按钮可点击后再点。
         let dismissRegion = app.buttons["PopoverDismissRegion"]
         if dismissRegion.waitForExistence(timeout: 2) {
             dismissRegion.tap()
         } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            app.datePickers["expense-edit-date"].tap()
         }
         XCTAssertTrue(day.waitForNonExistence(timeout: 3), "日期弹层应已收起")
+        // 弹层收起后焦点可能回到备注输入框并再次弹出键盘，同样先收起。
+        if app.keyboards.firstMatch.exists, keyboardDone.waitForExistence(timeout: 2) {
+            keyboardDone.tap()
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "日期弹层收起后键盘应已收起")
+        capture(app, name: "After date selection")
         let save = app.buttons["expense-edit-save"]
         let saveHittable = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "isHittable == true"),
             object: save
         )
-        XCTAssertEqual(XCTWaiter().wait(for: [saveHittable], timeout: 3), .completed, "日期弹层收起后保存按钮应可点击")
+        XCTAssertEqual(XCTWaiter().wait(for: [saveHittable], timeout: 5), .completed, "日期弹层收起后保存按钮应可点击")
         save.tap()
         XCTAssertTrue(app.navigationBars["Edit Transaction"].waitForNonExistence(timeout: 3), "保存后编辑页应关闭")
 
