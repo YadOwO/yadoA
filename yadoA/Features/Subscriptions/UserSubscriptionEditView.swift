@@ -12,9 +12,20 @@ struct UserSubscriptionEditSeed: Identifiable {
     /// 订阅当前管理的周期记账规则；没打开自动记账或规则已被删掉时为 `nil`。
     let linkedRule: RecurringRule?
 
+    /// 新建时预先填好的内容；空白新建和编辑已有订阅时为 `nil`。
+    let draft: UserSubscriptionDraft?
+
     /// 新建一条订阅。
     static func new() -> UserSubscriptionEditSeed {
-        UserSubscriptionEditSeed(id: UUID(), subscription: nil, linkedRule: nil)
+        UserSubscriptionEditSeed(id: UUID(), subscription: nil, linkedRule: nil, draft: nil)
+    }
+
+    /// 新建一条预先填好的订阅，例如从账本里找到的疑似订阅点了「加入」。
+    ///
+    /// - Parameter draft: 预填的内容。
+    /// - Returns: 新建内容。
+    static func prefilled(_ draft: UserSubscriptionDraft) -> UserSubscriptionEditSeed {
+        UserSubscriptionEditSeed(id: UUID(), subscription: nil, linkedRule: nil, draft: draft)
     }
 
     /// 编辑一条已有订阅。
@@ -27,8 +38,40 @@ struct UserSubscriptionEditSeed: Identifiable {
     @MainActor
     static func edit(_ subscription: UserSubscription, context: ModelContext) throws -> UserSubscriptionEditSeed {
         let rule = try subscription.recurringRuleID.map { try context.recurringRule(id: $0) } ?? nil
-        return UserSubscriptionEditSeed(id: subscription.id, subscription: subscription, linkedRule: rule)
+        return UserSubscriptionEditSeed(id: subscription.id, subscription: subscription, linkedRule: rule, draft: nil)
     }
+}
+
+/// 新建订阅时预先填好的内容：从账本里找到的疑似订阅点「加入」时带进编辑页。
+///
+/// 只预填票据上的几项和扣费渠道；自动记账仍然关着，账户和分类只在用户打开时预选。
+struct UserSubscriptionDraft: Equatable {
+    /// 名称。
+    let name: String
+
+    /// 每期的主货币金额。
+    let amount: Decimal
+
+    /// 按外币记的原币金额和汇率；按主货币记的为 `nil`。
+    let foreign: ForeignAmount?
+
+    /// 扣费周期。
+    let frequency: RecurringFrequency
+
+    /// 下一次扣费的 `YYYYMMDD`。
+    let chargeDay: Int
+
+    /// 扣费渠道。
+    let channel: UserSubscriptionChannel
+
+    /// 打开自动记账时预选的账户；为 `nil` 时按默认记账账户。
+    let bookkeepingAccountID: UUID?
+
+    /// 打开自动记账时预选的支出分类；为 `nil` 时按订阅分类建议。
+    let bookkeepingCategoryKey: String?
+
+    /// 是不是用户一直在手动记的支出：编辑页提醒自动记账先别开，免得记两遍。
+    let isFromLedger: Bool
 }
 
 /// 新建或编辑一条订阅。
@@ -170,6 +213,20 @@ struct UserSubscriptionEditView: View {
                     || seed.linkedRule != nil
                     || !(subscription.note ?? "").isEmpty
             )
+        } else if let draft = seed.draft {
+            let chargeDate = TransactionDay.date(from: draft.chargeDay, calendar: calendar) ?? today
+            _name = State(initialValue: draft.name)
+            _amountText = State(initialValue: Self.amountText(draft.foreign?.amount ?? draft.amount, locale: amountLocale))
+            _foreignCurrency = State(initialValue: draft.foreign.map { ForeignCurrencySelection($0) })
+            _frequency = State(initialValue: draft.frequency)
+            _chargeDate = State(initialValue: chargeDate)
+            _category = State(initialValue: .other)
+            _channel = State(initialValue: draft.channel)
+            _status = State(initialValue: .active)
+            _accessEndDate = State(initialValue: calendar.date(byAdding: .day, value: -1, to: chargeDate) ?? chargeDate)
+            _reminderDaysBefore = State(initialValue: nil)
+            _note = State(initialValue: "")
+            _showsMoreOptions = State(initialValue: false)
         } else {
             let chargeDate = calendar.date(byAdding: .month, value: 1, to: today) ?? today
             _name = State(initialValue: "")
@@ -186,8 +243,9 @@ struct UserSubscriptionEditView: View {
             _showsMoreOptions = State(initialValue: false)
         }
         _isBookkeepingOn = State(initialValue: seed.linkedRule != nil)
-        _bookkeepingAccountID = State(initialValue: seed.linkedRule?.accountID)
-        _bookkeepingCategoryKey = State(initialValue: seed.linkedRule?.categoryKey)
+        // 预填的账户、分类只在用户打开自动记账时用上；不可用时开关会换成默认值
+        _bookkeepingAccountID = State(initialValue: seed.linkedRule?.accountID ?? seed.draft?.bookkeepingAccountID)
+        _bookkeepingCategoryKey = State(initialValue: seed.linkedRule?.categoryKey ?? seed.draft?.bookkeepingCategoryKey)
     }
 
     /// 是否在新建。
@@ -287,6 +345,11 @@ struct UserSubscriptionEditView: View {
                 if status == .trial {
                     footnote(text("subscription.edit.trial.footer"))
                 }
+                if seed.draft?.isFromLedger == true, !isBookkeepingOn {
+                    // 这笔一直在手动记：提醒自动记账先别开，免得记两遍；打开后由自动记账的说明接手
+                    footnote(text("subscription.edit.ledger.footer"))
+                        .transition(.opacity)
+                }
                 moreOptions
                 if !isNew {
                     deleteButton
@@ -296,6 +359,8 @@ struct UserSubscriptionEditView: View {
             .padding(.vertical, 16)
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
+            // 开关自动记账时，账户、分类和下面的说明一起淡入淡出
+            .animation(.snappy(duration: 0.25), value: isBookkeepingOn)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -314,8 +379,8 @@ struct UserSubscriptionEditView: View {
             }
         }
         .task {
-            // 新建时直接把光标放进名称，填完名称和金额就能保存
-            guard isNew, !hasAutoFocused else { return }
+            // 新建时直接把光标放进名称，填完名称和金额就能保存；预填好的不弹键盘，核对一下就能保存
+            guard isNew, seed.draft == nil, !hasAutoFocused else { return }
             hasAutoFocused = true
             focusedField = .name
         }

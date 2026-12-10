@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// 订阅页基础版（非会员）：顶部是每月合计和按分类的饼图，下面按下次扣费排列全部订阅；记满 3 个时最上面贴免费版上限提示。
+/// 账本里找到疑似订阅时，最上面再写一行，和完整版一样。
 ///
 /// 这是「概览 | 日历」完整版之前的订阅页。顶栏、新增、编辑页、删除确认都在 `UserSubscriptionListView`，
 /// 和完整版共用，这里只管列表内容。超过上限的订阅（会员到期、同步或导入来的）照常显示，也能改、能删。
@@ -16,6 +17,12 @@ struct UserSubscriptionBasicListView: View {
     /// 免费版是否已经记满；记满时最上面贴上限提示。
     let isAtFreeLimit: Bool
 
+    /// 账本里找到了几个疑似订阅；有的时候在最上面写一行。
+    let ledgerFindingCount: Int
+
+    /// 点那一行：打开候选清单。
+    let onOpenLedgerFindings: () -> Void
+
     /// 点一条订阅：打开编辑页。
     let onOpen: (UUID) -> Void
 
@@ -24,6 +31,14 @@ struct UserSubscriptionBasicListView: View {
 
     var body: some View {
         List {
+            if ledgerFindingCount > 0 {
+                Section {
+                    UserSubscriptionLedgerFindingRow(count: ledgerFindingCount, action: onOpenLedgerFindings)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
+                }
+            }
             if isAtFreeLimit {
                 Section {
                     MembershipLimitCard(kind: .subscriptions)

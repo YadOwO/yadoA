@@ -269,6 +269,62 @@ struct BookkeepingQuickEntryTests {
         #expect(voice.isChatPresented)
     }
 
+    // MARK: - 订阅页截图导入
+
+    @Test("截图导入：已同意时直接打开聊天页发出去")
+    func screenshotImportOpensChat() {
+        let voice = VoiceBookkeepingState()
+        voice.isAIProcessingConsented = { true }
+
+        voice.sendToChat(VoiceChatDraft(text: "把截图里的订阅都加进来", images: []))
+
+        #expect(voice.isChatPresented)
+        #expect(voice.pendingChatDraft == nil)
+        #expect(voice.chatReturnRequest == 0)
+    }
+
+    @Test("截图导入：没同意时先弹说明，同意并等弹层关掉后才打开聊天页")
+    func screenshotImportWaitsForConsent() {
+        let voice = VoiceBookkeepingState()
+
+        voice.sendToChat(VoiceChatDraft(text: "把截图里的订阅都加进来", images: []))
+        #expect(voice.isAIConsentPresented)
+        #expect(!voice.isChatPresented)
+
+        voice.acceptAIConsent()
+        voice.finishAIConsent()
+        #expect(voice.isChatPresented)
+    }
+
+    @Test("截图导入：订阅列表是卡片上的弹层时先关弹层，关好后再打开聊天页")
+    func screenshotImportFromCardSheet() {
+        let voice = VoiceBookkeepingState()
+        voice.isAIProcessingConsented = { true }
+        voice.isSubscriptionsPresented = true
+
+        voice.sendToChat(VoiceChatDraft(text: "把截图里的订阅都加进来", images: []))
+        #expect(!voice.isSubscriptionsPresented)
+        #expect(!voice.isChatPresented)
+        #expect(voice.pendingChatDraft != nil)
+
+        voice.sendPendingChatDraft()
+        #expect(voice.isChatPresented)
+        #expect(voice.pendingChatDraft == nil)
+    }
+
+    @Test("截图导入：订阅列表是在聊天页里点开的，请聊天页退回对话")
+    func screenshotImportInsideChat() {
+        let voice = VoiceBookkeepingState()
+        voice.isAIProcessingConsented = { true }
+        voice.isChatPresented = true
+
+        voice.sendToChat(VoiceChatDraft(text: "把截图里的订阅都加进来", images: []))
+
+        #expect(voice.chatReturnRequest == 1)
+        #expect(voice.isChatPresented)
+        #expect(voice.pendingChatDraft == nil)
+    }
+
     // MARK: - AI 记账说明
 
     @Test("已登录没同意时点聊天入口只弹说明；同意并等弹层关掉后才打开聊天页")

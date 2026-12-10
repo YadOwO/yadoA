@@ -65,6 +65,12 @@ final class VoiceBookkeepingState {
     /// 是否打开聊天页；由根导航全屏展示，关闭后回到原来的一级页面。
     var isChatPresented = false
 
+    /// 等卡片上打开的订阅列表关掉后再发进聊天页的一句话：在那里点了「截图导入」时，要先关掉弹层才能盖上聊天页。
+    private(set) var pendingChatDraft: VoiceChatDraft?
+
+    /// 请聊天页退回对话：在聊天页里点开的订阅列表发出「截图导入」后，回到对话看结果。每次请求加一。
+    private(set) var chatReturnRequest = 0
+
     /// 记账顺利完成、卡片立即收起后，在语音区域卡片原来的位置浮出的轻提示，例如「已记账：午饭 ¥28.00」。
     ///
     /// 由根导航设置并计时收起（见 `VoiceBookkeepingHost`），一级页面的语音区域负责显示；点一下提前收起。
@@ -177,6 +183,11 @@ final class VoiceBookkeepingState {
             switch continuation {
             case .openChat:
                 isChatPresented = true
+            case .openChatAndSend(let draft):
+                isChatPresented = true
+                send(draft.text, images: draft.images)
+            case .send(let draft):
+                send(draft.text, images: draft.images)
             case .hint(let text):
                 input.transientHint = text
             }
@@ -237,6 +248,42 @@ final class VoiceBookkeepingState {
         isChatPresented = true
     }
 
+    /// 把别的页面准备好的一句话发进聊天页，例如订阅页「截图导入」选好的截图。
+    ///
+    /// 和打开聊天页一样先看免费试用和“AI 记账说明”。聊天页已经开着（订阅列表是在聊天页里点开的）时退回对话再发；
+    /// 订阅列表是从卡片上以弹层打开的，先关掉弹层，关好后由 `sendPendingChatDraft()` 接着打开聊天页。
+    /// - Parameter draft: 要发的文字和已存到本机的图片。
+    func sendToChat(_ draft: VoiceChatDraft) {
+        guard !input.isPressing, !input.isFinishing else { return }
+        if isChatPresented {
+            chatReturnRequest += 1
+            guard !presentGuestTrialUsedUpIfNeeded() else { return }
+            guard !presentAIConsentIfNeeded(then: .send(draft)) else { return }
+            send(draft.text, images: draft.images)
+        } else if isSubscriptionsPresented {
+            pendingChatDraft = draft
+            isSubscriptionsPresented = false
+        } else {
+            openChat(sending: draft)
+        }
+    }
+
+    /// 卡片上打开的订阅列表关掉后调用（弹层的 `onDismiss`）：有等着发的话，打开聊天页发出去。
+    func sendPendingChatDraft() {
+        guard let draft = pendingChatDraft else { return }
+        pendingChatDraft = nil
+        openChat(sending: draft)
+    }
+
+    /// 打开聊天页并发出一句话；没同意“AI 记账说明”时先弹说明，同意后再打开、再发。
+    private func openChat(sending draft: VoiceChatDraft) {
+        guard !presentGuestTrialUsedUpIfNeeded() else { return }
+        guard !presentAIConsentIfNeeded(then: .openChatAndSend(draft)) else { return }
+        input.transientHint = nil
+        isChatPresented = true
+        send(draft.text, images: draft.images)
+    }
+
     /// 发送一句话或点选的候选项；入口在调用时就定下，之后关掉聊天页也不变。
     ///
     /// - Parameters:
@@ -295,6 +342,12 @@ enum VoiceAIConsentContinuation: Equatable {
     /// 接着打开聊天页。
     case openChat
 
+    /// 接着打开聊天页，并发出这句话（订阅页「截图导入」）。
+    case openChatAndSend(VoiceChatDraft)
+
+    /// 聊天页已经开着，接着发出这句话。
+    case send(VoiceChatDraft)
+
     /// 接着显示一次性提示，例如“已同意，按住麦克风说话”。
     case hint(String)
 }
@@ -314,4 +367,13 @@ enum VoiceMicPlacement {
         }
         return false
     }
+}
+
+/// 别的页面准备好、要发进聊天页的一句话：文字和已存到本机的图片，例如订阅页「截图导入」。
+struct VoiceChatDraft: Equatable {
+    /// 随图片发出的文字。
+    let text: String
+
+    /// 已压缩并存到本机的图片。
+    let images: [VoiceImageUpload]
 }

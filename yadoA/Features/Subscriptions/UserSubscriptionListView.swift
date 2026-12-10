@@ -6,11 +6,14 @@ import SwiftUI
 /// 会员看完整版：顶部切换「概览 | 日历」两种视角，概览看近期扣费扇形卡叠、本月三态汇总、全部订阅穿孔票据和常年分类构成，日历按自然月查看每日扣费排期与整月流水。
 /// 非会员看基础版（`UserSubscriptionBasicListView`）：每月合计、分类饼图和全部订阅的列表，最多记 3 个；右上角「日历」点开先看完整版的会员功能演示。
 /// 两版共用顶栏、新增、编辑页、删除确认和免费版上限，只有列表内容不同。
+///
+/// 两个帮着添加的入口两版都有：「+」里的「截图导入」把截图交给 AI 对话；账本里找到疑似订阅时，最上面写一行，点开是候选清单。
 struct UserSubscriptionListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
     @Environment(\.calendar) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var subscriptions: [UserSubscription]
     @Query private var rules: [RecurringRule]
 
@@ -47,10 +50,35 @@ struct UserSubscriptionListView: View {
     /// 最近一次操作是否失败。
     @State private var isOperationFailed = false
 
+    /// 与首页、聊天页共享的语音状态，「截图导入」靠它把截图发进 AI 对话；预览里没有注入时不显示这个入口。
+    @Environment(VoiceBookkeepingState.self) private var voice: VoiceBookkeepingState?
+
+    /// 隐私政策同意状态：离线模式不联网，不显示「截图导入」。
+    @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
+
+    /// 账本里找到的疑似订阅；打开页面、订阅或周期记账变了时在本机重新算。
+    @State private var ledgerCandidates: [UserSubscriptionLedgerCandidate] = []
+
+    /// 是否打开疑似订阅的候选清单。
+    @State private var isLedgerCandidatesPresented = false
+
+    /// 是否打开相册选截图。
+    @State private var isScreenshotPickerPresented = false
+
+    /// 「截图导入」旁边要不要写「新」字；页面出现时读一次。
+    @State private var isScreenshotImportNew = false
+
     /// 删除确认框所需的最小信息，概览票据、月历票据与基础版列表共用。
     private struct DeletionCandidate: Equatable {
         let id: UUID
         let hasAutoBookkeeping: Bool
+    }
+
+    /// 什么变了要重新在账本里找：订阅（名称）、周期记账、账本币种。
+    private struct LedgerScanKey: Equatable {
+        let subscriptionNames: [String]
+        let ruleNotes: [String?]
+        let currencyCode: String
     }
 
     var body: some View {
@@ -89,6 +117,8 @@ struct UserSubscriptionListView: View {
                         locale: locale
                     ),
                     isAtFreeLimit: isAtFreeLimit,
+                    ledgerFindingCount: ledgerCandidates.count,
+                    onOpenLedgerFindings: openLedgerCandidates,
                     onOpen: { openEditor(for: $0) },
                     onDelete: { row in
                         requestDelete(DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping))
@@ -135,16 +165,65 @@ struct UserSubscriptionListView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    if isAtFreeLimit {
-                        isPresentingFeaturePreview = true
-                    } else {
-                        editSeed = .new()
+                if canImportScreenshots, !isAtFreeLimit {
+                    // 「+」点开是手动添加和截图导入两项；记满了直接打开会员功能演示，和原来一样
+                    Menu {
+                        Button {
+                            editSeed = .new()
+                        } label: {
+                            Label(text("subscription.add.manual"), systemImage: "square.and.pencil")
+                        }
+                        .accessibilityIdentifier("subscription-add-manual")
+                        Button {
+                            openScreenshotPicker()
+                        } label: {
+                            Label {
+                                Text(text("subscription.import.screenshot"))
+                                Text(text(isScreenshotImportNew ? "subscription.import.screenshot.detail_new" : "subscription.import.screenshot.detail"))
+                            } icon: {
+                                Image(systemName: "photo.on.rectangle.angled")
+                            }
+                        }
+                        .disabled(voice?.isProcessing == true)
+                        .accessibilityIdentifier("subscription-import-screenshot")
+                    } label: {
+                        Label(text("subscription.add"), systemImage: "plus")
                     }
-                } label: {
-                    Label(text("subscription.add"), systemImage: "plus")
+                    .accessibilityIdentifier("subscription-add")
+                } else {
+                    Button {
+                        if isAtFreeLimit {
+                            isPresentingFeaturePreview = true
+                        } else {
+                            editSeed = .new()
+                        }
+                    } label: {
+                        Label(text("subscription.add"), systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("subscription-add")
                 }
-                .accessibilityIdentifier("subscription-add")
+            }
+        }
+        .task(id: LedgerScanKey(
+            subscriptionNames: subscriptions.map(\.name),
+            ruleNotes: rules.filter { !$0.isFinished }.map(\.note),
+            currencyCode: ledgerCurrencyCode
+        )) {
+            refreshLedgerCandidates()
+        }
+        .onAppear {
+            if canImportScreenshots {
+                isScreenshotImportNew = FeatureNewMarkStore().isNew(.subscriptionScreenshotImport)
+            }
+        }
+        .subscriptionScreenshotImport(isPresented: $isScreenshotPickerPresented)
+        .sheet(isPresented: $isLedgerCandidatesPresented) {
+            NavigationStack {
+                UserSubscriptionLedgerCandidatesView(
+                    candidates: ledgerCandidates,
+                    isAtFreeLimit: isAtFreeLimit,
+                    onResolve: resolveLedgerCandidate
+                )
             }
         }
         .membershipFeaturePreview(.subscriptions, isPresented: $isPresentingFeaturePreview)
@@ -252,6 +331,15 @@ struct UserSubscriptionListView: View {
 
         // 完整版只给会员，不会到免费版上限，上限提示只在基础版列表里
         return List {
+            if !ledgerCandidates.isEmpty {
+                Section {
+                    UserSubscriptionLedgerFindingRow(count: ledgerCandidates.count, action: openLedgerCandidates)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 6, trailing: 2))
+                }
+            }
+
             if !upcoming.isEmpty {
                 Section {
                     UserSubscriptionUpcomingFanView(
@@ -624,14 +712,86 @@ struct UserSubscriptionListView: View {
         } description: {
             Text(text("subscription.empty.message"))
         } actions: {
-            Button {
-                editSeed = .new()
-            } label: {
-                Text(text("subscription.add"))
-                    .onAccentForeground()
+            VStack(spacing: 14) {
+                Button {
+                    editSeed = .new()
+                } label: {
+                    Text(text("subscription.add"))
+                        .onAccentForeground()
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("subscription-empty-add")
+
+                if canImportScreenshots {
+                    Button {
+                        openScreenshotPicker()
+                    } label: {
+                        Label(text("subscription.import.screenshot"), systemImage: "photo.on.rectangle.angled")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.primary)
+                            .overlay(alignment: .topTrailing) {
+                                if isScreenshotImportNew {
+                                    FeatureNewMark()
+                                        .offset(x: 14, y: -8)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(voice?.isProcessing == true)
+                    .accessibilityIdentifier("subscription-empty-import-screenshot")
+                }
+
+                if !ledgerCandidates.isEmpty {
+                    UserSubscriptionLedgerFindingRow(count: ledgerCandidates.count, action: openLedgerCandidates)
+                        .frame(maxWidth: 360)
+                        .padding(.top, 22)
+                        .transition(.opacity.combined(with: .offset(y: 8)))
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .accessibilityIdentifier("subscription-empty-add")
+        }
+    }
+
+    // MARK: - 帮着添加
+
+    /// 能不能「截图导入」：要有共享的语音状态，且不在离线模式。
+    private var canImportScreenshots: Bool {
+        voice != nil && (privacyAgreement?.allowsNetwork ?? true)
+    }
+
+    /// 在本机账本里重新找疑似订阅；结果变了才更新，出现和消失都带一点动画。
+    private func refreshLedgerCandidates() {
+        let found = UserSubscriptionLedgerScan.candidates(
+            context: modelContext,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            subscriptions: subscriptions,
+            rules: rules,
+            dismissedKeys: UserSubscriptionLedgerDismissals().keys,
+            today: TransactionDay.encode(.now, calendar: calendar)
+        )
+        guard found != ledgerCandidates else { return }
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.15)) {
+            ledgerCandidates = found
+        }
+    }
+
+    /// 打开相册选截图；点过一次「截图导入」就不再写「新」字。
+    private func openScreenshotPicker() {
+        FeatureNewMarkStore().noteUsed(.subscriptionScreenshotImport)
+        isScreenshotImportNew = false
+        isScreenshotPickerPresented = true
+    }
+
+    /// 打开候选清单。
+    private func openLedgerCandidates() {
+        AppHaptics.play(.tap)
+        isLedgerCandidatesPresented = true
+    }
+
+    /// 候选处理掉了（点了「不是」或已经加成订阅）：记下来以后不再提，从清单里划掉。
+    private func resolveLedgerCandidate(_ candidate: UserSubscriptionLedgerCandidate) {
+        UserSubscriptionLedgerDismissals().dismiss(candidate.key)
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.12)) {
+            ledgerCandidates.removeAll { $0.key == candidate.key }
         }
     }
 

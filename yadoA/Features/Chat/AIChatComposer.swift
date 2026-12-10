@@ -418,12 +418,7 @@ struct AIChatComposer: View {
     /// 读取相册里选中的图片。
     private func addPhotos(_ items: [PhotosPickerItem]) async {
         isPreparingImages = true
-        var loaded: [Data] = []
-        for item in items {
-            if let data = try? await item.loadTransferable(type: Data.self) {
-                loaded.append(data)
-            }
-        }
+        let loaded = await AIChatImageProcessor.loadData(from: items)
         if loaded.count < items.count {
             voice.input.transientHint = localized("voice.chat.image.failed")
         }
@@ -445,10 +440,7 @@ struct AIChatComposer: View {
     private func addImages(_ sources: [Data]) async {
         isPreparingImages = true
         defer { isPreparingImages = false }
-        let limit = remainingImageCount
-        let compressed = await Task.detached(priority: .userInitiated) {
-            sources.prefix(limit).map(AIChatImageProcessor.compressedJPEG(from:))
-        }.value
+        let compressed = await AIChatImageProcessor.compressedJPEGs(from: Array(sources.prefix(remainingImageCount)))
         let images = compressed.compactMap { data -> AIChatPendingImage? in
             guard let data, let preview = UIImage(data: data) else { return nil }
             return AIChatPendingImage(data: data, preview: preview)
