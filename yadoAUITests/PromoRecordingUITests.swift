@@ -28,36 +28,22 @@ final class PromoRecordingUITests: XCTestCase {
         pause(7)
     }
 
-    /// 把今天的午饭从 32 改成 38（英文 16 改成 19）：详情 → 编辑 → 改金额 → 保存 → 回到首页看旧值被划掉。
+    /// 把今天的午饭从 32 改成 38（英文 16 改成 19）：点行上的金额弹出小票 → 直接输入新金额 → 完成 → 看旧值被划掉。
     @MainActor
     func testEdit() throws {
         let app = launch(scene: "home")
         let row = transactionRow(in: app, note: text("午饭", "Lunch"))
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         settle()
-        row.tap()
-        let edit = app.buttons["bookkeeping-detail-edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
-        pause(1)
-        edit.tap()
-        let amount = app.textFields["expense-edit-amount"]
+        // 点行上的金额：小票打开就停在金额上并整段选中，直接输入即替换
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        let amount = app.textFields["quick-edit-amount"]
         XCTAssertTrue(amount.waitForExistence(timeout: 5))
-        pause(0.8)
-        // 点在右端，光标落在末尾，删掉原来的金额再输入
-        amount.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        pause(0.4)
-        amount.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6))
-        pause(0.3)
+        pause(1)
         amount.typeText(text("38", "19"))
         pause(0.8)
-        // 先收起键盘：键盘开着时保存按钮的位置算不准，会点到键盘上
-        app.buttons[text("完成", "Done")].firstMatch.tap()
-        pause(0.6)
-        app.buttons["expense-edit-save"].tap()
-        pause(1.2)
-        // 保存后回到详情，再返回首页播放修改提示
-        let back = app.navigationBars.buttons.element(boundBy: 0)
-        if back.waitForExistence(timeout: 3) { back.tap() }
+        app.buttons["quick-edit-save"].tap()
+        // 小票收起后首页就地播放修改提示
         pause(5)
     }
 
