@@ -39550,6 +39550,52 @@
         }
       }
     },
+    "subscription.import.partial_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some screenshots couldn't be read. The rest will be imported."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有截图没读出来，先导入读出来的几张。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有截圖沒讀出來，先匯入讀出來的幾張。"
+          }
+        }
+      }
+    },
+    "subscription.import.partial_failed.continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续导入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續匯入"
+          }
+        }
+      }
+    },
     "subscription.import.prompt" : {
       "extractionState" : "manual",
       "localizations" : {

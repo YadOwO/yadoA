@@ -27,6 +27,9 @@ private struct UserSubscriptionScreenshotImport: ViewModifier {
     /// 截图读取或保存失败。
     @State private var isFailed = false
 
+    /// 有截图没读出来时，用读出来的几张备好、等用户点「继续导入」再发出的那句话。
+    @State private var partialDraft: VoiceChatDraft?
+
     func body(content: Content) -> some View {
         content
             .photosPicker(
@@ -43,9 +46,22 @@ private struct UserSubscriptionScreenshotImport: ViewModifier {
             .alert(text("voice.chat.image.failed"), isPresented: $isFailed) {
                 Button(text("common.close"), role: .cancel) {}
             }
+            .alert(
+                text("subscription.import.partial_failed"),
+                isPresented: Binding(get: { partialDraft != nil }, set: { if !$0 { partialDraft = nil } }),
+                presenting: partialDraft
+            ) { draft in
+                Button(text("subscription.import.partial_failed.continue")) {
+                    AppHaptics.play(.commit)
+                    voice?.sendToChat(draft)
+                    partialDraft = nil
+                }
+            }
     }
 
-    /// 读出并压缩截图，存到本机后发进 AI 对话；读不出来的跳过，一张都没读出来时提示失败。
+    /// 读出并压缩截图，存到本机后发进 AI 对话。
+    ///
+    /// 一张都没读出来时提示失败；只读出来一部分时先提示，用户点「继续导入」后才发送读出来的几张。
     private func send(_ items: [PhotosPickerItem]) async {
         guard let voice else { return }
         let loaded = await AIChatImageProcessor.loadData(from: items)
@@ -64,8 +80,14 @@ private struct UserSubscriptionScreenshotImport: ViewModifier {
             isFailed = true
             return
         }
+        let draft = VoiceChatDraft(text: text("subscription.import.prompt"), images: uploads)
+        if images.count < items.count {
+            AppHaptics.play(.error)
+            partialDraft = draft
+            return
+        }
         AppHaptics.play(.commit)
-        voice.sendToChat(VoiceChatDraft(text: text("subscription.import.prompt"), images: uploads))
+        voice.sendToChat(draft)
     }
 
     private func text(_ key: String) -> String {

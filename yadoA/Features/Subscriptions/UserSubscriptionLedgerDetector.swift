@@ -122,12 +122,18 @@ enum UserSubscriptionLedgerDetector {
         let existingKeys = existingNames.map(normalizedKey).filter { !$0.isEmpty }
 
         var groups: [String: [UserSubscriptionLedgerExpense]] = [:]
+        // 记账日和备注在账本里大量重复，换算和归一化的结果按值缓存，每个只算一次
+        var ordinalCache: [Int: Int] = [:]
+        var keyCache: [String: String] = [:]
         for expense in expenses {
-            guard expense.amount > 0, expense.day <= today,
-                  let dayOrdinal = ordinal(of: expense.day), dayOrdinal >= earliestOrdinal,
+            guard expense.amount > 0, expense.day <= today else { continue }
+            let cachedOrdinal = ordinalCache[expense.day] ?? ordinal(of: expense.day)
+            ordinalCache[expense.day] = cachedOrdinal
+            guard let dayOrdinal = cachedOrdinal, dayOrdinal >= earliestOrdinal,
                   !excludedCategoryKeys.contains(expense.categoryKey ?? "")
             else { continue }
-            let key = normalizedKey(expense.note)
+            let key = keyCache[expense.note] ?? normalizedKey(expense.note)
+            keyCache[expense.note] = key
             guard key.count >= 2, !dismissedKeys.contains(key) else { continue }
             groups[key, default: []].append(expense)
         }

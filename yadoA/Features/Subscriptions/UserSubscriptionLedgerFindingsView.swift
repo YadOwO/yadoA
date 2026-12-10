@@ -367,11 +367,7 @@ enum UserSubscriptionLedgerCandidatePresentation {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = locale
         guard let date = TransactionDay.date(from: day, calendar: calendar) else { return "" }
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
+        return BookkeepingDateFormatting.formatter(template: template, locale: locale, calendar: calendar)
+            .string(from: date)
     }
 }
