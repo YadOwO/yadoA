@@ -16,8 +16,8 @@
 1. **启动**：桌面点开，过引导页，进入 Ledger。
 2. **不登录手动记账**：右上角 **+** → 填金额 → **Save**。
 3. **不登录用 AI**：按住底部麦克风说 "Lunch 32, taxi 28" → 第一次弹 **About AI Bookkeeping** → **Agree and Continue** → 允许麦克风和语音识别 → 生成两笔、保存。镜头停一下麦克风旁的 **"4 free tries left"**。
-4. **不登录开会员**：Charts → 点分类进 Category breakdown → 先看到示例数据演示 → **Join** → 会员页（价格、续费说明、Terms / Privacy 链接、**Restore Purchases** 都入镜）→ 选月付 → 沙盒确认 → 回到分类统计，已解锁。
-5. **试用用完**：再说 4 句（或打字 4 次）把试用用完，第 6 次弹出 **"Your 5 free tries are used up"**，有 **Sign In** 和 **Enter Manually** 两个按钮。点 **Sign In**。
+4. **不登录开会员**：Charts → 点分类进 Category breakdown → 先看到示例数据演示 → **Become a Member** → 会员页（价格、续费说明、Terms / Privacy 链接、**Restore Purchases** 都入镜）→ 选月付 → 沙盒确认 → 回到分类统计，已解锁。
+5. **试用用完**：再说 4 句（或打字 4 次）把试用用完，第 5 次（最后一次）的结果出来后立即弹出 **"Your 5 free tries are used up"**，有 **Sign In** 和 **Enter Manually** 两个按钮。点 **Sign In**。
 6. **注册**：**Continue with Email** → 新邮箱 → 验证码 → 设密码 → 回到 App 已登录。Profile 上能看到会员已绑定到这个账号、AI 点数里有赠送点数和会员每月点数。
 7. **买点数**：Profile → **AI Points** → **Buy Points** → 选一档 → 沙盒确认 → 余额增加。
 8. **登录后用 AI**：键盘图标打开 Yado Assistant，问 "How much did I spend on food this month?" → 看到回答 → 回 AI Points，余额减少。
