@@ -30,8 +30,21 @@ private struct UserSubscriptionScreenshotImport: ViewModifier {
     /// 有截图没读出来时，用读出来的几张备好、等用户点「继续导入」再发出的那句话。
     @State private var partialDraft: VoiceChatDraft?
 
+    /// 正在读取、压缩、保存选中的截图；期间显示转圈，不接受新的一批。
+    @State private var isPreparing = false
+
     func body(content: Content) -> some View {
         content
+            .overlay {
+                if isPreparing {
+                    ProgressView()
+                        .controlSize(.large)
+                        .padding(20)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .accessibilityIdentifier("subscription-import-preparing")
+                }
+            }
+            .allowsHitTesting(!isPreparing)
             .photosPicker(
                 isPresented: $isPresented,
                 selection: $selection,
@@ -41,6 +54,9 @@ private struct UserSubscriptionScreenshotImport: ViewModifier {
             .onChange(of: selection) { _, items in
                 guard !items.isEmpty else { return }
                 selection = []
+                guard !isPreparing else { return }
+                // 在起 Task 之前就置位，Task 还没跑时选的下一批也会被忽略
+                isPreparing = true
                 Task { await send(items) }
             }
             .alert(text("voice.chat.image.failed"), isPresented: $isFailed) {
@@ -63,6 +79,7 @@ private struct UserSubscriptionScreenshotImport: ViewModifier {
     ///
     /// 一张都没读出来时提示失败；只读出来一部分时先提示，用户点「继续导入」后才发送读出来的几张。
     private func send(_ items: [PhotosPickerItem]) async {
+        defer { isPreparing = false }
         guard let voice else { return }
         let loaded = await AIChatImageProcessor.loadData(from: items)
         let images = await AIChatImageProcessor.compressedJPEGs(from: loaded).compactMap { $0 }
