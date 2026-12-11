@@ -728,7 +728,8 @@ final class VoiceSession {
             accounts: context.accounts,
             categories: context.categories,
             events: events,
-            currency: context.currencyCode
+            currency: context.currencyCode,
+            accountTemplates: context.accountTemplates
         )
     }
 

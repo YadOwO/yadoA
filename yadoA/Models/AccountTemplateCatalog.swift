@@ -58,6 +58,50 @@ extension AccountTemplate {
         return (codes + [otherCode]).compactMap { template(id: "\(accountType.rawValue).\($0)") }
     }
 
+    // MARK: - 其他国家和地区
+
+    /// 单独定了机构列表的地区，按「其他国家和地区」页的显示顺序：大陆在前，其余按计划上线的顺序。
+    static let customizedRegionCodes = ["CN", "HK", "TW", "US", "CA", "GB", "AU", "NZ", "SG", "JP", "KR"]
+
+    /// 账户能挑别处机构的类型：银行、信用卡、钱包随地区变；投资账户各地一样，不用挑。
+    static let regionalAccountTypes: [AccountType] = [.virtualAccount, .debitCard, .creditCard]
+
+    /// 「其他国家和地区」页能选的地区：单独定了列表的地区，去掉手机所在的地区。
+    ///
+    /// 给在两个地方都有账户的人用，例如在美国生活、手里还有国内的招行卡和微信。
+    /// - Parameters:
+    ///   - region: 手机所在地区（`AppRegion.code`）；不在列表里时所有定了列表的地区都能选。
+    ///   - accountType: 只要能列出这种账户的地区；为 `nil` 时不限。
+    /// - Returns: 按显示顺序排列的两位大写地区代码。
+    static func otherRegionCodes(excluding region: String?, accountType: AccountType? = nil) -> [String] {
+        customizedRegionCodes.filter { code in
+            code != region && (accountType.map { !regionalTemplates(for: $0, region: code).isEmpty } ?? true)
+        }
+    }
+
+    /// 地区在「其他国家和地区」页上的名称，例如「中国大陆」「美国」。
+    ///
+    /// 用自己写的文案而不是系统的地区名：系统简体中文把香港写成「中国香港特别行政区」，太长，也和繁体的叫法对不上。
+    /// - Parameters:
+    ///   - code: 两位大写地区代码，取自 `customizedRegionCodes`。
+    ///   - locale: 界面语言环境。
+    /// - Returns: 本地化名称；没写文案的地区退回系统名称，再不行就是代码本身。
+    static func regionName(_ code: String, locale: Locale) -> String {
+        let key = "account.region.\(code)"
+        let name = AccountLocalization.string(key, locale: locale)
+        return name != key ? name : (locale.localizedString(forRegionCode: code) ?? code)
+    }
+
+    /// 别的地区某个类型的机构，不含末尾的「其他」：本地区的列表里已经有「其他」，从别处挑时只列真实的机构。
+    ///
+    /// - Parameters:
+    ///   - accountType: 账户类型。
+    ///   - region: 两位大写地区代码。
+    /// - Returns: 按显示顺序排列的模板。
+    static func regionalTemplates(for accountType: AccountType, region: String) -> [AccountTemplate] {
+        templates(for: accountType, region: region).filter { $0.id != "\(accountType.rawValue).\(otherCode)" }
+    }
+
     // MARK: - 全部模板
 
     /// 所有地区用到的模板，大陆的排在最前面。

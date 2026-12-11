@@ -17,6 +17,9 @@ struct VoiceSessionContext: Equatable {
     /// 当前账本币种（ISO 4217），随每一步请求发给服务端，模型按它记账、不换算。
     let currencyCode: String
 
+    /// 手机所在地区新建账户时能选的机构，语音新建账户时模型从里面挑。
+    var accountTemplates: [VoiceAccountTemplateOption] = []
+
     /// 读取当前上下文。
     ///
     /// - Parameters:
@@ -70,8 +73,25 @@ struct VoiceSessionContext: Equatable {
             accounts: Array(accountOptions),
             categories: Array(categoryOptions),
             defaultAccountID: defaultAccountID?.uuidString,
-            currencyCode: currencyCode
+            currencyCode: currencyCode,
+            accountTemplates: accountTemplateOptions(region: AppRegion.code, locale: locale)
         )
+    }
+
+    /// 某个地区新建账户时能选的机构：钱包、储蓄卡、信用卡、投资各自的列表，与添加账户页一致，每类末尾是「其他」。
+    ///
+    /// 只发手机所在地区的；从别的地区挑机构只能在 App 里点，语音说到列表外的机构时按「其他」建、机构名写进备注。
+    /// - Parameters:
+    ///   - region: 两位大写地区代码，通常取 `AppRegion.code`（开发包可模拟）。
+    ///   - locale: 机构名称使用的语言环境。
+    /// - Returns: 按类型、显示顺序排列的机构；名称为空的不发。
+    static func accountTemplateOptions(region: String?, locale: Locale) -> [VoiceAccountTemplateOption] {
+        [AccountType.virtualAccount, .debitCard, .creditCard, .investment].flatMap { type in
+            AccountTemplate.templates(for: type, region: region).compactMap { template in
+                let name = String(template.name(locale: locale).prefix(VoiceSessionLimits.maxOptionNameLength))
+                return name.isEmpty ? nil : VoiceAccountTemplateOption(id: template.id, name: name)
+            }
+        }
     }
 
     /// 提供给语音识别的专有名词：启用账户与分类的名称，提高「招行卡」「微信」等的识别率。
