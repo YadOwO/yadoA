@@ -5,7 +5,7 @@ extension VoiceToolExecutor {
     // MARK: - 写入
 
     var repository: LocalExpenseRepository {
-        LocalExpenseRepository(container: container, beforeSave: beforeSave)
+        LocalExpenseRepository(container: container, beforeSave: beforeSave, exchangeRate: exchangeRate)
     }
 
     var accountRepository: LocalAccountRepository {
@@ -44,7 +44,7 @@ extension VoiceToolExecutor {
         }
         let change = makeChange(
             kind: .created,
-            snapshot: snapshot,
+            snapshot: withStoredForeign(snapshot),
             inferredFields: input.inferredFields,
             inverse: .delete(snapshot.id),
             highlight: .added(id: snapshot.id, transactionDay: snapshot.transactionDay)
@@ -101,7 +101,7 @@ extension VoiceToolExecutor {
         }
         let change = makeChange(
             kind: .updated,
-            snapshot: updated,
+            snapshot: withStoredForeign(updated),
             inferredFields: [],
             inverse: .replace(previous),
             highlight: .updated(id: updated.id, transactionDay: updated.transactionDay, previous: target.row)
@@ -221,5 +221,18 @@ extension VoiceToolExecutor {
     /// 按账本币种本地化金额；负数（例如透支后的余额）带负号。
     func formattedAmount(_ amount: Decimal) -> String {
         amount.formattedCurrency(locale: locale, currencyCode: currencyCode)
+    }
+
+    /// 写入后库里实际的原币信息换进快照，结果卡片照它写金额。
+    ///
+    /// 记到外币账户上、又没说那种币时，仓库会把金额折成账户的币种存成原币（见 `ForeignAmount.fitted`），
+    /// 卡片应该写「€2.56 → ¥20.00」而不是只写 ¥20.00。读不到时原样返回。
+    /// - Parameter snapshot: 写入时用的快照。
+    /// - Returns: 原币信息换成库里的值的快照。
+    private func withStoredForeign(_ snapshot: BookkeepingEntrySnapshot) -> BookkeepingEntrySnapshot {
+        guard let stored = try? container.makeManualSaveContext().transaction(id: snapshot.id) else { return snapshot }
+        var shown = snapshot
+        shown.foreign = stored.foreignAmount
+        return shown
     }
 }

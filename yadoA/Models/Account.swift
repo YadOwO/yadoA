@@ -40,8 +40,18 @@ final class Account {
     /// 建账时填写的期初余额，创建后不再改变；与流水一起推导出 `balance`。
     var openingBalance: Decimal
 
-    /// 决定金额格式的 ISO 4217 货币代码；一个账本一种币，所有账户都和账本币种一致。
+    /// 账本币种（主货币）的 ISO 4217 代码：所有账户都和账本币种一致，外币账户也一样。
+    ///
+    /// 账本币种就是从「最早建的账户」的这个字段推出来的，同步、改币种时也会把所有账户的它统一成账本币种，
+    /// 所以外币账户自己的币种不写在这里，而是另存在 `foreignCurrencyCode`；显示余额用 `balanceCurrencyCode`。
     var currencyCode: String
+
+    /// 外币账户自己的币种（ISO 4217），例如一张欧元卡是 `EUR`；普通账户为 `nil`。
+    ///
+    /// 外币账户的期初余额、余额、余额调整和转账金额都按这个币种记；收支流水的 `amount` 仍是主货币金额，
+    /// 原币字段记的就是这个币种的金额，余额按原币增减。和账本币种相同或格式不对时按普通账户处理，见 `isForeignCurrency`。
+    /// 建账时选（会员功能），之后只有账户还没有任何流水时才能改。规则见 `docs/rules/multi-currency-rules.md`。
+    var foreignCurrencyCode: String?
 
     /// 账户首次成功保存的时间。
     var createdAt: Date
@@ -64,6 +74,17 @@ final class Account {
         AccountType(rawValue: typeRawValue)
     }
 
+    /// 是不是外币账户：`foreignCurrencyCode` 格式正确，且和账本币种不同。「不关联账户」永远不是。
+    var isForeignCurrency: Bool {
+        guard !isUnlinked, let foreignCurrencyCode else { return false }
+        return foreignCurrencyCode != currencyCode && BookkeepingCurrency.isWellFormed(foreignCurrencyCode)
+    }
+
+    /// 余额用的币种：外币账户是它自己的币种，其余是账本币种。账户余额、期初余额、余额调整、转账金额都按它格式化。
+    var balanceCurrencyCode: String {
+        isForeignCurrency ? foreignCurrencyCode ?? currencyCode : currencyCode
+    }
+
     /// 账户当前是否可用于日常账户列表和记账入口。
     var isActive: Bool { deactivatedAt == nil }
 
@@ -84,8 +105,9 @@ final class Account {
         isActive && accountType?.supportsBookkeeping == true
     }
 
-    /// 账户当前能否接收收支、周期记账等写入：在 `supportsBookkeeping` 的基础上，还要求币种和账本币种一致。
+    /// 账户当前能否接收收支、周期记账等写入：在 `supportsBookkeeping` 的基础上，还要求账户的 `currencyCode` 和账本币种一致。
     ///
+    /// 外币账户的 `currencyCode` 也是账本币种（自己的币种在 `foreignCurrencyCode`），所以照样能记账，记的时候按原币记。
     /// 「不关联账户」不是已知账户类型，但可以记收支（只是不动余额），这里单独放行。
     /// 记账表单、首页、搜索、周期记账和语音判断「这个账户能不能记进去 / 改进去」时统一使用该方法，
     /// 与 `LocalExpenseRepository` 写入前的账户校验保持一致。
@@ -117,7 +139,8 @@ final class Account {
         createdAt: Date,
         updatedAt: Date,
         deactivatedAt: Date? = nil,
-        excludedFromNetWorth: Bool = false
+        excludedFromNetWorth: Bool = false,
+        foreignCurrencyCode: String? = nil
     ) {
         self.id = id
         self.typeRawValue = typeRawValue
@@ -132,13 +155,15 @@ final class Account {
         self.updatedAt = updatedAt
         self.deactivatedAt = deactivatedAt
         self.excludedFromNetWorth = excludedFromNetWorth
+        self.foreignCurrencyCode = foreignCurrencyCode
     }
 
     /// 校验并清理表单草稿，生成尚未插入 context 的账户。
     ///
     /// - Parameters:
-    ///   - draft: 创建流程持有的原始草稿；其 UUID 会原样复用。
-    ///   - currencyCode: 账户使用的币种，即当前账本币种；期初余额的小数位也按它限制。
+    ///   - draft: 创建流程持有的原始草稿；其 UUID 会原样复用。草稿选了外币（`foreignCurrencyCode`）时建成外币账户，
+    ///     期初余额的小数位按外币限制。
+    ///   - currencyCode: 当前账本币种；草稿没选外币时期初余额的小数位按它限制。
     ///   - locale: 解析金额时使用的语言环境。
     ///   - now: 注入的创建和更新时间，便于确定性测试。
     /// - Returns: 已完成领域校验和字段清理的账户。
@@ -151,10 +176,12 @@ final class Account {
     ) throws -> Account {
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AccountValidationError.emptyName }
+        // 选的外币和账本币种相同时就是普通账户
+        let foreignCurrencyCode = normalizedForeignCurrencyCode(draft.foreignCurrencyCode, ledgerCurrencyCode: currencyCode)
         guard let balance = AccountDraft.openingBalance(
             from: draft.amountText,
             locale: locale,
-            fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+            fractionDigits: BookkeepingCurrency.inputFractionDigits(for: foreignCurrencyCode ?? currencyCode)
         ) else {
             throw AccountValidationError.invalidAmount
         }
@@ -178,7 +205,8 @@ final class Account {
             currencyCode: currencyCode,
             createdAt: now,
             updatedAt: now,
-            deactivatedAt: nil
+            deactivatedAt: nil,
+            foreignCurrencyCode: foreignCurrencyCode
         )
     }
 
@@ -297,8 +325,9 @@ extension Account {
         return names
     }
 
-    /// 将资料编辑草稿应用到现有账户（名称、备注、卡号后四位和「计入净资产」），保留余额、类型、模板和创建时间。
+    /// 将资料编辑草稿应用到现有账户（名称、备注、卡号后四位、「计入净资产」和外币币种），保留余额、类型、模板和创建时间。
     ///
+    /// 改币种只换符号、不换算余额；账户已经有流水时不能改，由调用方（`LocalAccountRepository`）先检查。
     /// - Parameters:
     ///   - draft: 已有账户资料编辑草稿。
     ///   - now: 注入的资料更新时间，便于确定性测试。
@@ -314,6 +343,20 @@ extension Account {
         note = Self.sanitizedOptionalText(draft.note)
         lastFourDigits = Self.sanitizedLastFourDigits(draft.lastFourDigits)
         excludedFromNetWorth = !draft.countsTowardNetWorth
+        if !isUnlinked {
+            foreignCurrencyCode = Self.normalizedForeignCurrencyCode(draft.foreignCurrencyCode, ledgerCurrencyCode: currencyCode)
+        }
         updatedAt = now
+    }
+
+    /// 把选的外币归一：等于账本币种或格式不对时为 `nil`（普通账户）。
+    ///
+    /// - Parameters:
+    ///   - code: 选的外币代码。
+    ///   - ledgerCurrencyCode: 账本币种。
+    /// - Returns: 要存进 `foreignCurrencyCode` 的值。
+    static func normalizedForeignCurrencyCode(_ code: String?, ledgerCurrencyCode: String) -> String? {
+        guard let code, code != ledgerCurrencyCode, BookkeepingCurrency.isWellFormed(code) else { return nil }
+        return code
     }
 }

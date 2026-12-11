@@ -16,7 +16,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 周期记账不限条数（免费版 3 条）。
     case recurringRules
 
-    /// 记账时用外币。
+    /// 多币种：记账时用外币，以及建外币账户。
     case foreignCurrency
 
     var id: String { rawValue }
@@ -30,8 +30,8 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 演示下面打勾的几条要点的本地化键。
     var pointKeys: [String] {
         let count = switch self {
-        case .categoryBreakdown, .assetAnalysis, .subscriptions: 3
-        case .recurringRules, .foreignCurrency: 2
+        case .categoryBreakdown, .assetAnalysis, .subscriptions, .foreignCurrency: 3
+        case .recurringRules: 2
         }
         return (1 ... count).map { "membership.preview.\(rawValue).point\($0)" }
     }

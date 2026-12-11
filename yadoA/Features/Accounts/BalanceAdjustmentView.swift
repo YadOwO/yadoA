@@ -18,6 +18,9 @@ struct BalanceAdjustmentView: View {
     /// 避免用户把欠款填成负数、被当成多还的钱算进资产。
     private let isDebt: Bool
 
+    /// 账户余额的币种（外币账户是它自己的币种）；为空时用账本币种。
+    private let accountCurrencyCode: String?
+
     /// 创建一份直接设置目标总余额的调整表单。
     ///
     /// - Parameters:
@@ -25,6 +28,7 @@ struct BalanceAdjustmentView: View {
     ///   - currentBalance: 打开 Sheet 时的账户总余额。
     ///   - accountType: 账户类型，决定按余额还是按欠款来说；未知类型按余额。
     ///   - initialTargetBalance: 预填的目标余额；为 `nil` 时预填当前余额。欠款填成负数、一键改成正数时传入。
+    ///   - balanceCurrencyCode: 账户余额的币种（`Account.balanceCurrencyCode`）；外币账户按它显示和限制小数位，为空时用账本币种。
     ///   - save: 原子保存目标余额和调整流水的动作。
     ///   - onSaved: 保存成功后的关闭与刷新动作。
     init(
@@ -32,10 +36,12 @@ struct BalanceAdjustmentView: View {
         currentBalance: Decimal,
         accountType: AccountType? = nil,
         initialTargetBalance: Decimal? = nil,
+        balanceCurrencyCode: String? = nil,
         save: @escaping BalanceAdjustmentSaveAction,
         onSaved: @escaping @MainActor () -> Void
     ) {
         self.onSaved = onSaved
+        accountCurrencyCode = balanceCurrencyCode
         isDebt = accountType?.expenseBalanceEffect == .increaseDebt
         _flow = StateObject(
             wrappedValue: BalanceAdjustmentFlow(
@@ -180,7 +186,7 @@ struct BalanceAdjustmentView: View {
                 flow.updateAmountText(
                     magnitudeText,
                     decimalSeparator: locale.decimalSeparator ?? ".",
-                    fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+                    fractionDigits: BookkeepingCurrency.inputFractionDigits(for: amountCurrencyCode)
                 )
             }
         )
@@ -382,9 +388,14 @@ struct BalanceAdjustmentView: View {
         .accessibilityIdentifier("balance-adjustment-save")
     }
 
-    /// 使用当前语言环境和账本币种展示精确总余额。
+    /// 金额用的币种：外币账户是它自己的币种，其余是账本币种。
+    private var amountCurrencyCode: String {
+        accountCurrencyCode ?? currencyCode
+    }
+
+    /// 使用当前语言环境和账户余额的币种展示精确总余额。
     private func formattedCurrency(_ amount: Decimal) -> String {
-        amount.formattedCurrency(locale: locale, currencyCode: currencyCode)
+        amount.formattedCurrency(locale: locale, currencyCode: amountCurrencyCode)
     }
 
     /// 保存成功后提供系统触觉和 VoiceOver 公告。

@@ -1267,6 +1267,126 @@
         }
       }
     },
+    "account.currency.locked_hint" : {
+      "comment" : "Accessibility hint on the account currency row once the account has entries.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account has entries, so its currency can't change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户已经有流水，币种不能再改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳戶已經有收支紀錄，幣別不能再改"
+          }
+        }
+      }
+    },
+    "account.currency.main_format" : {
+      "comment" : "Account form currency value when the account uses the main currency. %@ is like \"CNY · Chinese Yuan\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (main)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（主货币）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（主要貨幣）"
+          }
+        }
+      }
+    },
+    "account.currency.picker.title" : {
+      "comment" : "Title of the currency list opened from the account form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳戶幣別"
+          }
+        }
+      }
+    },
+    "account.currency.rate_missing" : {
+      "comment" : "Under the opening balance of a new foreign-currency account when there is no exchange rate yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No exchange rate yet, so it isn't counted in net assets for now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有这种币的汇率，暂时不算进净资产"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有這種幣的匯率，暫時不算進淨資產"
+          }
+        }
+      }
+    },
+    "account.currency.title" : {
+      "comment" : "Account form row: the account's currency.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "币种"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幣別"
+          }
+        }
+      }
+    },
     "account.deactivated.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2910,6 +3030,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "帳戶類型和餘額需在各自入口中管理。"
+          }
+        }
+      }
+    },
+    "account.edit.immutable_message_currency" : {
+      "comment" : "Footnote under the account edit form when the account already has entries.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account type and balance are managed separately. The currency can't change once the account has entries."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户类型和余额需在各自入口中管理；账户有流水后币种不能再改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳戶類型和餘額需在各自入口中管理；帳戶有收支紀錄後幣別不能再改。"
           }
         }
       }
@@ -6289,6 +6433,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "負債"
+          }
+        }
+      }
+    },
+    "account.summary.missing_rate_format" : {
+      "comment" : "Footnote on the net-worth card. %lld is how many foreign-currency accounts were left out because there is no exchange rate on the phone yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not including %lld foreign-currency account(s) without an exchange rate yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 个外币账户还没有汇率，没算进来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 個外幣帳戶還沒有匯率，沒算進來"
           }
         }
       }
@@ -9703,6 +9871,54 @@
         }
       }
     },
+    "account.transfer.amount_in" : {
+      "comment" : "Transfer form: the amount the destination account receives when the two accounts use different currencies.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Received"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到账金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入帳金額"
+          }
+        }
+      }
+    },
+    "account.transfer.amount_out" : {
+      "comment" : "Transfer form: title of the amount taken out of the source account when the two accounts use different currencies.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount Sent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转出金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉出金額"
+          }
+        }
+      }
+    },
     "account.transfer.delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9814,6 +10030,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "備註（選填）"
+          }
+        }
+      }
+    },
+    "account.transfer.rate_missing" : {
+      "comment" : "Transfer form: shown under the received amount when there is no exchange rate on the phone yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No exchange rate yet. Enter the amount received."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有这两种币的汇率，请填实际到账多少"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有這兩種幣的匯率，請填實際入帳多少"
           }
         }
       }
@@ -10034,19 +10274,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts counted in net worth are included. Each account counts from the day it was added, or from just before its earliest record if that is earlier. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance."
+            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts counted in net worth are included. Each account counts from the day it was added, or from just before its earliest record if that is earlier. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance. Foreign-currency accounts are converted to your main currency at today's rate."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中、计入净资产的账户。每个账户从建立那天起计入，补记了更早的流水时从那笔流水之前算起。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。"
+            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中、计入净资产的账户。每个账户从建立那天起计入，补记了更早的流水时从那笔流水之前算起。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。外币账户按今天的汇率折成主货币。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中、計入淨資產的帳戶。每個帳戶從建立那天起計入，補記了更早的紀錄時從那筆紀錄之前算起。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。"
+            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中、計入淨資產的帳戶。每個帳戶從建立那天起計入，補記了更早的紀錄時從那筆紀錄之前算起。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。外幣帳戶按今天的匯率換算成主要貨幣。"
           }
         }
       }
@@ -20713,6 +20953,30 @@
         }
       }
     },
+    "currency.entry.locked_hint" : {
+      "comment" : "Accessibility hint on the currency button when the entry goes to a foreign-currency account and the currency follows the account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entries in a foreign-currency account use the account's currency"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外币账户只能按账户的币种记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外幣帳戶只能按帳戶的幣別記"
+          }
+        }
+      }
+    },
     "currency.entry.picker.main" : {
       "comment" : "记账时的币种选择页里第一组的标题：主货币（账本币种）。",
       "extractionState" : "manual",
@@ -27266,19 +27530,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Record in other currencies, converted for you"
+            "value" : "Foreign-currency entries and accounts, converted for you"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "出国、海淘记外币，按汇率折算"
+            "value" : "外币记账、外币账户，按汇率折算"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "出國、海淘記外幣，按匯率折算"
+            "value" : "外幣記帳、外幣帳戶，按匯率換算"
           }
         }
       }
@@ -27290,19 +27554,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foreign currency"
+            "value" : "Multiple currencies"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外币记账"
+            "value" : "多币种"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外幣記帳"
+            "value" : "多幣別"
           }
         }
       }
@@ -28147,6 +28411,30 @@
         }
       }
     },
+    "membership.preview.foreignCurrency.point3" : {
+      "comment" : "Membership preview for foreign currency: third point, about foreign-currency accounts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open foreign-currency accounts: balances stay in their currency, net assets are converted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能建外币账户，余额按原币记，净资产按汇率折算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能建立外幣帳戶，餘額按原幣記，淨資產按匯率換算"
+          }
+        }
+      }
+    },
     "membership.preview.foreignCurrency.title" : {
       "comment" : "会员功能演示：外币记账的标题。",
       "extractionState" : "manual",
@@ -28154,19 +28442,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foreign currency"
+            "value" : "Multiple currencies"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外币记账"
+            "value" : "多币种"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外幣記帳"
+            "value" : "多幣別"
           }
         }
       }
@@ -39992,6 +40280,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原 %@"
+          }
+        }
+      }
+    },
+    "voice.account.received" : {
+      "comment" : "Voice card: amount the destination account received in a transfer between different currencies. %@ is an amount.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Received %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到账 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入帳 %@"
           }
         }
       }

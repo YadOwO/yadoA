@@ -421,21 +421,138 @@ struct FinanceSchemaMigrationTests {
         #expect(!reread.countsTowardNetWorth)
     }
 
+    /// 防止给账户加外币币种、给流水加转入金额后，已经是 V4 的库打不开，或老账户、老转账迁移后变了样。
+    ///
+    /// 先用 `FinanceSchemaV4.schema` 建文件库，写入一个账户（关掉了计入净资产）和一笔转账后关掉；
+    /// 再用 `AccountDataContainer.fileBacked(storeURL:)` 重开：记录数和关键字段不变，账户是普通账户，
+    /// 转账没有转入金额、转入金额就是转出金额；两个新字段可以写入并读回。
+    @Test("V4 库迁到 V5 后账户都是普通账户，老转账转入金额等于转出金额")
+    func migratesV4StoreToV5WithPlainAccountsAndTransfers() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let storeURL = directory.appending(path: "accounts.store")
+
+        let cashID = UUID()
+        let bankID = UUID()
+        let transferID = UUID()
+        let timestamp = Date(timeIntervalSince1970: 1_797_000_000)
+        let amount = try #require(Decimal(string: "120.50"))
+
+        do {
+            let configuration = ModelConfiguration(
+                "FinanceSchemaV9",
+                schema: FinanceSchemaV4.schema,
+                url: storeURL,
+                cloudKitDatabase: .none
+            )
+            let legacy = try ModelContainer(
+                for: FinanceSchemaV4.schema,
+                configurations: [configuration]
+            )
+            let context = ModelContext(legacy)
+            context.insert(
+                FinanceSchemaV4.Account(
+                    id: cashID,
+                    typeRawValue: AccountType.cash.rawValue,
+                    templateID: nil,
+                    name: "现金",
+                    note: nil,
+                    lastFourDigits: nil,
+                    balance: 500,
+                    openingBalance: 620.5,
+                    currencyCode: "CNY",
+                    createdAt: timestamp,
+                    updatedAt: timestamp,
+                    excludedFromNetWorth: true
+                )
+            )
+            context.insert(
+                FinanceSchemaV4.Account(
+                    id: bankID,
+                    typeRawValue: AccountType.customAsset.rawValue,
+                    templateID: nil,
+                    name: "存款",
+                    note: nil,
+                    lastFourDigits: nil,
+                    balance: amount,
+                    openingBalance: 0,
+                    currencyCode: "CNY",
+                    createdAt: timestamp,
+                    updatedAt: timestamp
+                )
+            )
+            context.insert(
+                FinanceSchemaV3.AccountTransaction(
+                    id: transferID,
+                    accountID: cashID,
+                    typeRawValue: AccountTransactionType.transfer.rawValue,
+                    categoryRawValue: nil,
+                    amount: amount,
+                    balanceBefore: nil,
+                    balanceAfter: nil,
+                    balanceDelta: nil,
+                    counterpartAccountID: bankID,
+                    currencyCode: "CNY",
+                    transactionDay: 20261210,
+                    note: "存钱",
+                    savedAt: timestamp
+                )
+            )
+            try context.save()
+        }
+
+        let reopened = try AccountDataContainer.fileBacked(storeURL: storeURL)
+        let context = ModelContext(reopened.modelContainer)
+
+        #expect(try context.fetchCount(FetchDescriptor<Account>()) == 2)
+        #expect(try context.fetchCount(FetchDescriptor<AccountTransaction>()) == 1)
+
+        let accounts = try context.fetch(FetchDescriptor<Account>())
+        let cash = try #require(accounts.first { $0.id == cashID })
+        #expect(cash.balance == 500)
+        #expect(cash.openingBalance == Decimal(string: "620.5"))
+        #expect(cash.excludedFromNetWorth)
+        #expect(cash.foreignCurrencyCode == nil)
+        #expect(!cash.isForeignCurrency)
+        #expect(cash.balanceCurrencyCode == "CNY")
+
+        let transfer = try #require(try context.fetch(FetchDescriptor<AccountTransaction>()).first)
+        #expect(transfer.counterpartAccountID == bankID)
+        #expect(transfer.counterpartAmount == nil)
+        #expect(transfer.transferInAmount(amount) == amount)
+        #expect(transfer.note == "存钱")
+
+        // 迁移后新字段可以正常写入并读回
+        let bank = try #require(accounts.first { $0.id == bankID })
+        bank.foreignCurrencyCode = "USD"
+        transfer.counterpartAmount = 17
+        try context.save()
+        let verify = ModelContext(reopened.modelContainer)
+        let rereadBank = try #require(try verify.fetch(FetchDescriptor<Account>()).first { $0.id == bankID })
+        #expect(rereadBank.isForeignCurrency)
+        #expect(rereadBank.balanceCurrencyCode == "USD")
+        let rereadTransfer = try #require(try verify.fetch(FetchDescriptor<AccountTransaction>()).first)
+        #expect(rereadTransfer.transferInAmount(amount) == 17)
+    }
+
     /// 防止新增版本时忘记同步更新当前 schema，或迁移计划与容器各自指向不同版本。
     ///
-    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）、V2（10.0.0）、V3（11.0.0）、V4（12.0.0）四个版本、三步迁移，
-    /// V4 包含全部 8 个顶层模型；带迁移计划的内存容器也必须能正常创建。
-    @Test("当前 schema 指向迁移计划里的最新版本 12.0.0")
+    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V5（13.0.0）五个版本、四步迁移，
+    /// V5 包含全部 8 个顶层模型；带迁移计划的内存容器也必须能正常创建。
+    @Test("当前 schema 指向迁移计划里的最新版本 13.0.0")
     func currentSchemaIsLatestVersionedSchema() throws {
         #expect(FinanceSchemaV1.versionIdentifier == Schema.Version(9, 0, 0))
         #expect(FinanceSchemaV2.versionIdentifier == Schema.Version(10, 0, 0))
         #expect(FinanceSchemaV3.versionIdentifier == Schema.Version(11, 0, 0))
         #expect(FinanceSchemaV4.versionIdentifier == Schema.Version(12, 0, 0))
+        #expect(FinanceSchemaV5.versionIdentifier == Schema.Version(13, 0, 0))
 
         let latest = try #require(FinanceMigrationPlan.schemas.last)
-        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV4.self))
-        #expect(FinanceMigrationPlan.schemas.count == 4)
-        #expect(FinanceMigrationPlan.stages.count == 3)
+        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV5.self))
+        #expect(FinanceMigrationPlan.schemas.count == 5)
+        #expect(FinanceMigrationPlan.stages.count == 4)
         #expect(
             Set(AccountDataContainer.schema.entities.map(\.name)) == [
                 "Account",

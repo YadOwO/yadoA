@@ -1831,6 +1831,17 @@ nonisolated struct VoiceAccountOption: Encodable, Equatable, Sendable {
     ///
     /// 服务端据此把它排除在资产、负债、净资产合计之外；目前的服务端还不认识这个字段，会直接忽略，合计里仍算着它。
     var excludedFromNetWorth: Bool? = nil
+
+    /// 外币账户自己的币种（ISO 4217，例如 `EUR`）；普通账户不发送。外币账户的 `balance` 按这个币种记。
+    ///
+    /// 服务端据此告诉模型这是外币账户：报余额写这个币种，往里记收支时 `currency` 填它，转账金额按转出账户的币种。
+    /// 老版本服务端不认识这个字段，会直接忽略。
+    var currency: String? = nil
+
+    /// 外币账户余额按本机今天的汇率折成账本币种的金额（十进制字符串）；普通账户、本机没有汇率时不发送。
+    ///
+    /// 服务端合计资产、负债、净资产时用它代替 `balance`；没有它的外币账户不算进合计。
+    var convertedBalance: String? = nil
 }
 
 /// 上下文中的一个分类；支出与收入下的 key 可能相同，需与 `type` 一起确定。

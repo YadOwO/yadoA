@@ -115,7 +115,11 @@ struct AccountEditView: View {
 /// 编辑账户资料的实际表单，类型和余额均由其他业务流程管理。
 private struct AccountEditFormView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @StateObject private var flow: AccountEditFlow
+
+    /// 账户是否已经有流水：有流水的账户不能再改币种。打开页面时查一次，查到之前先当作有，币种这一行点不开。
+    @State private var hasTransactions = true
 
     /// 编辑表单与保存动作共用的语言环境。
     let locale: Locale
@@ -187,9 +191,16 @@ private struct AccountEditFormView: View {
                     )
                     .accessibilityIdentifier("account-edit-note")
                 }
+
+                // 还没有流水时可以改币种（只换符号、不换算）；有流水后只显示
+                AccountCurrencyRow(
+                    foreignCurrencyCode: $flow.draft.foreignCurrencyCode,
+                    isLocked: hasTransactions,
+                    identifierPrefix: "account-edit"
+                )
             }
 
-            Text(text("account.edit.immutable_message"))
+            Text(text(hasTransactions ? "account.edit.immutable_message_currency" : "account.edit.immutable_message"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
@@ -247,6 +258,10 @@ private struct AccountEditFormView: View {
             }
         }
         .interactiveDismissDisabled(flow.isSaving)
+        .task {
+            hasTransactions = (try? LocalAccountRepository(container: modelContext.container)
+                .hasTransactions(accountID: flow.draft.id)) ?? true
+        }
     }
 
     /// 按当前应用语言解析 String Catalog 文案。

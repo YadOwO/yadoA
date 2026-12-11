@@ -106,6 +106,13 @@ struct VoiceSessionContext: Equatable {
         let optionName = String((name ?? account.name).prefix(VoiceSessionLimits.maxOptionNameLength))
         let type = String(account.typeRawValue.prefix(VoiceSessionLimits.maxAccountTypeLength))
         guard !optionName.isEmpty, !type.isEmpty else { return nil }
+        // 外币账户：余额按它自己的币种发，另附按今天汇率折成账本币种的金额，服务端合计时用
+        let foreignCode = account.isForeignCurrency ? account.balanceCurrencyCode : nil
+        let converted = foreignCode.flatMap { code in
+            AccountBalanceConversion.mainAmount(
+                account.balance, currencyCode: code, mainCurrencyCode: ledgerCurrencyCode
+            ) { ExchangeRateStore.shared.rate(from: $0, to: ledgerCurrencyCode) }
+        }
         return VoiceAccountOption(
             id: account.id.uuidString,
             name: optionName,
@@ -114,7 +121,9 @@ struct VoiceSessionContext: Equatable {
             type: type,
             balance: balanceString(account.balance),
             lastUsedDate: lastUsedDate,
-            excludedFromNetWorth: account.excludedFromNetWorth ? true : nil
+            excludedFromNetWorth: account.excludedFromNetWorth ? true : nil,
+            currency: foreignCode,
+            convertedBalance: converted.map(balanceString)
         )
     }
 

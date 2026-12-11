@@ -233,6 +233,12 @@ struct AccountBalanceHistory {
 
         /// 各业务日的余额变化合计，按业务日从晚到早排列。
         let changes: [(day: Int, amount: Decimal)]
+
+        /// 外币账户的币种：余额和变化都按它记，合计净资产时按今天的汇率折成主货币；普通账户为 `nil`。
+        var foreignCurrencyCode: String? = nil
+
+        /// 主货币代码，外币账户折算时用；普通账户用不到。
+        var mainCurrencyCode: String = BookkeepingCurrency.fallbackCode
     }
 
     /// 逐笔汇总流水，得到各账户每天的余额变化；缓存分批读取流水时一笔一笔加进来。
@@ -241,6 +247,9 @@ struct AccountBalanceHistory {
     struct LedgerBuilder {
         /// 已知类型的账户，决定流水让余额变多还是变少。
         private let accountTypes: [UUID: AccountType]
+
+        /// 外币账户的余额币种：它们上面的收支按原币汇总，和余额同一种币。
+        private let accountCurrencies: [UUID: String]
 
         /// 账户 UUID → 业务日 → 当天余额变化合计。
         private var changesByAccount: [UUID: [Int: Decimal]] = [:]
@@ -252,6 +261,7 @@ struct AccountBalanceHistory {
                 if let type = account.accountType { accountTypes[account.id] = type }
             }
             self.accountTypes = accountTypes
+            accountCurrencies = AccountBalanceRebuilder.foreignCurrencies(of: accounts)
         }
 
         /// 加入一笔流水；业务日无效、字段损坏或与这些账户无关的不计。
@@ -263,7 +273,8 @@ struct AccountBalanceHistory {
             guard TransactionDay.isValid(day),
                   let changes = try? AccountBalanceRebuilder.balanceChanges(
                       of: transaction,
-                      accountTypes: accountTypes
+                      accountTypes: accountTypes,
+                      accountCurrencies: accountCurrencies
                   )
             else { return }
             for change in changes {
@@ -292,7 +303,9 @@ struct AccountBalanceHistory {
                     isDebt: account.accountType?.expenseBalanceEffect == .increaseDebt,
                     changes: changes
                         .map { (day: $0.key, amount: $0.value) }
-                        .sorted { $0.day > $1.day }
+                        .sorted { $0.day > $1.day },
+                    foreignCurrencyCode: account.isForeignCurrency ? account.balanceCurrencyCode : nil,
+                    mainCurrencyCode: account.currencyCode
                 )
             }
             return ledgers
@@ -395,22 +408,38 @@ struct AccountBalanceHistory {
     /// 全部账户合计的净资产、资产或负债走势，与汇总卡片同一口径。
     ///
     /// 三种金额共用同一段横轴（从最早计入的账户开始），切换时线的起止不变。
+    /// 外币账户每一天的金额都按今天的汇率折成主货币再加（不是当天的汇率），所以线的走向只反映记账，不反映汇率涨跌；
+    /// 本机没有汇率的外币账户不算进去，与汇总卡片一致。
     ///
     /// - Parameters:
     ///   - metric: 净资产、资产或负债。
     ///   - range: 时间范围。
+    ///   - rate: 查汇率（`from` 折合多少 `to`）；为空时用本机的 `ExchangeRateStore.shared`。
     /// - Returns: 没有账户时返回没有点的走势。
-    func netWorthSeries(_ metric: NetWorthTrendMetric, range: BalanceTrendRange) -> BalanceTrendSeries {
+    func netWorthSeries(
+        _ metric: NetWorthTrendMetric,
+        range: BalanceTrendRange,
+        rate: ((_ from: String, _ to: String) -> Decimal?)? = nil
+    ) -> BalanceTrendSeries {
         guard let earliestDay = ledgers.values.map(\.startDay).min() else {
             return BalanceTrendSeries(points: [], direction: metric.direction)
         }
+        let lookup = rate ?? { ExchangeRateStore.shared.rate(from: $0, to: $1) }
         let samples = sampleDays(range: range, earliestDay: earliestDay)
         let days = samples.map { $0.day }
         var assets = [Decimal](repeating: .zero, count: days.count)
         var liabilities = [Decimal](repeating: .zero, count: days.count)
         for ledger in ledgers.values {
-            for (index, amount) in Self.amounts(of: ledger, at: days).enumerated() {
-                guard let amount else { continue }
+            // 外币账户：今天的汇率；没有汇率时整个账户不算
+            var ledgerRate: Decimal?
+            if let foreignCode = ledger.foreignCurrencyCode {
+                guard let found = lookup(foreignCode, ledger.mainCurrencyCode), found > 0 else { continue }
+                ledgerRate = found
+            }
+            for (index, original) in Self.amounts(of: ledger, at: days).enumerated() {
+                guard let original else { continue }
+                let amount = ledgerRate.map { ForeignAmount.converting(original, rate: $0, into: ledger.mainCurrencyCode) }
+                    ?? original
                 if ledger.isDebt {
                     liabilities[index] += amount
                 } else {
