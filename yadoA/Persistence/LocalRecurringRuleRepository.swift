@@ -358,7 +358,8 @@ final class LocalRecurringRuleRepository {
               let frequency = rule.frequency
         else { return [] }
 
-        let expenses = LocalExpenseRepository(container: container)
+        // 记到外币账户、规则的币种又和账户不同时，仓库按同一套汇率把每期折成账户的币种
+        let expenses = LocalExpenseRepository(container: container, exchangeRate: exchangeRate)
         // 外币规则这一次按本机最新的汇率折算（没有就用规则上次的汇率），并把汇率和估算的主货币金额写回规则
         let (amount, foreign) = try currentAmounts(of: rule, in: context)
         var generated: [RecurringGeneratedEntry] = []

@@ -555,7 +555,7 @@ struct VoiceSessionTests {
 
         // 会话进行中变成免费版：执行器每次新建时现读会员状态
         fixture.membership.isMember = false
-        let reply = "免费版最多 3 条周期记账，开通芽豆资产会员后不限。"
+        let reply = "免费版最多 3 条周期记账，开通芽豆账本会员后不限。"
         fixture.api.responses = [
             .success(.toolCalls([fixture.recurringCall("r4")], canFinishLocally: true)),
             .success(.reply(text: reply)),

@@ -190,6 +190,45 @@ struct DiningExpenseEditFlowTests {
         #expect(!flow.canSubmit)
         await flow.submit {}
     }
+
+    @Test("按保存后的意思判断有没有修改：金额写法、备注空白、另一方向的分类不算修改")
+    func sameContentIgnoresFormattingOnlyDifferences() {
+        let original = DiningExpenseEditDraft(
+            id: UUID(),
+            accountID: UUID(),
+            expenseCategoryKey: "dining",
+            incomeCategoryKey: "salary",
+            amountText: "32",
+            transactionDay: 20260901,
+            note: "午饭"
+        )
+
+        var reformatted = original
+        reformatted.amountText = "32.00"
+        reformatted.note = " 午饭\n"
+        reformatted.incomeCategoryKey = "refund"
+        #expect(reformatted.hasSameContent(as: original))
+
+        var changedAmount = original
+        changedAmount.amountText = "38"
+        #expect(!changedAmount.hasSameContent(as: original))
+
+        var changedNote = original
+        changedNote.note = "晚饭"
+        #expect(!changedNote.hasSameContent(as: original))
+
+        var changedCategory = original
+        changedCategory.expenseCategoryKey = "transport"
+        #expect(!changedCategory.hasSameContent(as: original))
+
+        var changedType = original
+        changedType.entryType = .income
+        #expect(!changedType.hasSameContent(as: original))
+
+        var changedDay = original
+        changedDay.transactionDay = 20260902
+        #expect(!changedDay.hasSameContent(as: original))
+    }
 }
 
 @MainActor

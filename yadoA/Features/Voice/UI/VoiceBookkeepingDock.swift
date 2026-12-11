@@ -462,7 +462,10 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     RecurringRuleListView()
                 }
             }
-            .sheet(isPresented: $voice.isSubscriptionsPresented) {
+            .sheet(isPresented: $voice.isSubscriptionsPresented, onDismiss: {
+                // 在订阅列表里点了「截图导入」：弹层关好后再盖上聊天页，把截图发出去
+                voice.sendPendingChatDraft()
+            }) {
                 // 列表右侧已有新建按钮，关闭放在左侧
                 closableSheet(close: { voice.isSubscriptionsPresented = false }) {
                     UserSubscriptionListView()

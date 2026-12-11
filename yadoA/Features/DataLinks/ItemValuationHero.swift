@@ -546,7 +546,7 @@ private struct Placement {
 
 // MARK: - 配色
 
-/// 刻度的配色：取自芽豆有物图标，深色模式用图标深色版的颜色；其余文字和刻度线用芽豆资产的墨色。
+/// 刻度的配色：取自芽豆有物图标，深色模式用图标深色版的颜色；其余文字和刻度线用芽豆账本的墨色。
 private struct ValuationGaugePalette {
     /// 图标底板的渐变。
     let tile: [Color]

@@ -30,6 +30,9 @@ struct AccountRowPresentation: Identifiable, Equatable {
 
     /// 品牌图片或类型降级图标。
     let icon: AccountIconPresentation
+
+    /// 外币账户余额折成主货币的小字「≈ ¥3,580.00」；普通账户或本机没有汇率时为 `nil`。账户页的行写在余额下面。
+    var approximateAmount: String? = nil
 }
 
 /// 账户列表顶部资产汇总卡片的展示数据。
@@ -55,6 +58,9 @@ struct AccountSummaryPresentation: Equatable {
     /// 包含三项汇总和金额的完整播报文本。
     let accessibilityLabel: String
 
+    /// 本机还没有汇率、没能折成主货币而没算进汇总的外币账户个数；汇总卡片据此加一行说明。
+    var unconvertedAccountCount = 0
+
     /// 净资产为负时用负向色提示，否则保持墨色。
     var netAssetsTone: AmountTone { netAssets < 0 ? .negative : .neutral }
 
@@ -70,23 +76,36 @@ struct AccountSummaryPresentation: Equatable {
     ///   - additionalAssets: 额外计入资产的金额，只用于计入净资产的芽豆有物物品估值；负债不受影响。
     ///   - locale: 金额与播报文本使用的语言环境。
     ///   - currencyCode: 金额展示使用的账本币种。
+    ///   - rate: 查汇率（1 外币折合多少账本币种），外币账户按它折算后再加；为空时用本机的 `ExchangeRateStore.shared`。
+    ///     没有汇率的外币账户不算进去，个数记在 `unconvertedAccountCount`。
     static func summary(
         for accounts: [Account],
         additionalAssets: Decimal = .zero,
         locale: Locale = .current,
-        currencyCode: String
+        currencyCode: String,
+        rate: ((_ from: String) -> Decimal?)? = nil
     ) -> AccountSummaryPresentation {
         var assets = additionalAssets
         var liabilities = Decimal.zero
+        var unconverted = 0
+        let lookup = rate ?? { ExchangeRateStore.shared.rate(from: $0, to: currencyCode) }
 
         for account in accounts where account.countsTowardNetWorth {
+            guard let balance = AccountBalanceConversion.mainBalance(
+                of: account, mainCurrencyCode: currencyCode, rate: lookup
+            ) else {
+                unconverted += 1
+                continue
+            }
             if account.accountType?.expenseBalanceEffect == .increaseDebt {
-                liabilities += account.balance
+                liabilities += balance
             } else {
-                assets += account.balance
+                assets += balance
             }
         }
-        return summary(assets: assets, liabilities: liabilities, locale: locale, currencyCode: currencyCode)
+        var result = summary(assets: assets, liabilities: liabilities, locale: locale, currencyCode: currencyCode)
+        result.unconvertedAccountCount = unconverted
+        return result
     }
 
     /// 由已经汇总好的资产和负债生成展示数据；首次引导的示例账户也用它，和账户页保持同一种写法。
@@ -156,18 +175,26 @@ enum AccountListPresentation {
         if account.isUnlinked {
             return unlinkedRow(locale: locale)
         }
-        return row(
+        var presentation = row(
             id: account.id,
             accountType: account.accountType,
             templateID: account.templateID,
             name: account.name,
             lastFourDigits: account.lastFourDigits,
             balance: account.balance,
-            currencyCode: account.currencyCode,
+            // 外币账户按它自己的币种显示余额
+            currencyCode: account.balanceCurrencyCode,
             countsTowardNetWorth: !account.excludedFromNetWorth,
             locale: locale,
             isDefault: isDefault
         )
+        // 账户的 `currencyCode` 就是账本币种
+        presentation.approximateAmount = AccountBalanceConversion.approximateText(
+            for: account,
+            mainCurrencyCode: account.currencyCode,
+            locale: locale
+        ) { ExchangeRateStore.shared.rate(from: $0, to: account.currencyCode) }
+        return presentation
     }
 
     /// 由账户字段生成行展示数据；首次引导的示例账户不落库，也用它得到与账户页一致的一行。

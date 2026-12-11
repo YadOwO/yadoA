@@ -6,7 +6,7 @@ import UIKit
 ///
 /// 分组顺序为通用、隐私与安全、记账、数据、关于、账号；「清除所有数据」在「数据」分组最后一行，红色显示，点了还要二次确认。
 /// 账号分组第一行进入「账号与安全」（登录方式、绑定邮箱、注销芽豆账号），第二行退出登录。
-/// 「关于」分组最后一行「给芽豆资产评分」，跳到 App Store 的写评论页。
+/// 「关于」分组最后一行「给芽豆账本评分」，跳到 App Store 的写评论页。
 /// 「截图记账」和「重看引导」按环境开关显示，线上暂时隐藏（`AuthConfig.isScreenshotShortcutAvailable` / `isOnboardingReplayAvailable`）。
 struct SettingsView: View {
     @Environment(\.locale) private var locale

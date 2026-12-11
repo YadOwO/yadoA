@@ -29,6 +29,9 @@ enum ExpenseRepositoryError: Error, Equatable {
 
     /// 流水引用的分类不存在或已删除。
     case categoryUnavailable(String)
+
+    /// 记到外币账户上的收支要折成账户的币种，本机却没有这种币的汇率；关联值是账户的币种。
+    case exchangeRateUnavailable(String)
 }
 
 /// 在主 actor 上原子保存收支流水和账户金额变化的本地仓库。
@@ -40,17 +43,25 @@ final class LocalExpenseRepository {
     /// 测试可注入的保存前故障点；生产环境默认为空操作。
     private let beforeSave: () throws -> Void
 
+    /// 查汇率：1 `from` 折合多少 `to`；为空时用本机的 `ExchangeRateStore.shared`。
+    /// 只在收支记到外币账户、又没带账户币种的原币时用到（见 `ForeignAmount.fitted`）。测试注入固定汇率。
+    private let exchangeRate: ((_ from: String, _ to: String) -> Decimal?)?
+
     /// 使用应用级容器创建串行写入仓库。
     ///
     /// - Parameters:
     ///   - container: 应用或测试持有的完整本地财务容器。
     ///   - beforeSave: 流水与金额均完成内存修改后、显式保存前执行的故障点。
+    ///   - exchangeRate: 把收支折成外币账户币种时查汇率；注入后是唯一的汇率来源（返回 `nil` 即没有汇率），
+    ///     不注入时用本机的 `ExchangeRateStore`。
     init(
         container: ModelContainer,
-        beforeSave: @escaping () throws -> Void = {}
+        beforeSave: @escaping () throws -> Void = {},
+        exchangeRate: ((_ from: String, _ to: String) -> Decimal?)? = nil
     ) {
         self.container = container
         self.beforeSave = beforeSave
+        self.exchangeRate = exchangeRate
     }
 
     /// 校验草稿，并通过一次显式保存同时新增流水和联动账户金额。
@@ -79,9 +90,10 @@ final class LocalExpenseRepository {
         guard let (entryType, amount) = payload.bookkeepingAmount else {
             throw AccountTransactionValidationError.invalidPayload
         }
+        try fit(transaction, to: account, amount: amount)
         let updatedBalance = try Self.updatedBalance(
             account.balance,
-            by: amount,
+            by: transaction.balanceAmount(amount, accountCurrencyCode: account.balanceCurrencyCode),
             effect: effect,
             entryType: entryType
         )
@@ -151,8 +163,10 @@ final class LocalExpenseRepository {
             )
             let (account, effect) = try Self.bookkeepingAccount(id: transaction.accountID, in: modelContext)
             try requireAvailableCategory(of: transaction.validatedPayload(), in: modelContext)
+            try fit(transaction, to: account, amount: snapshot.amount)
             account.balance = try Self.updatedBalance(
-                account.balance, by: snapshot.amount,
+                account.balance,
+                by: transaction.balanceAmount(snapshot.amount, accountCurrencyCode: account.balanceCurrencyCode),
                 effect: effect, entryType: snapshot.entryType
             )
             modelContext.insert(transaction)
@@ -191,20 +205,26 @@ final class LocalExpenseRepository {
         let (newAmount, newEntryType) = try Self.editableAmountAndType(for: replacement, in: modelContext)
         try requireAvailableCategory(of: replacement.validatedPayload(), in: modelContext)
         let (source, sourceEffect) = try Self.bookkeepingAccount(id: transaction.accountID, in: modelContext)
+        // 外币账户按原币增减：旧的一笔按改之前的原币撤回，新的一笔先对到新账户的币种再记上
+        let oldBalanceAmount = transaction.balanceAmount(oldAmount, accountCurrencyCode: source.balanceCurrencyCode)
 
         if source.id == replacement.accountID {
+            try fit(replacement, to: source, amount: newAmount)
             source.balance = try Self.updatedBalance(
-                source.balance, from: oldAmount, oldEntryType: oldEntryType,
-                to: newAmount, newEntryType: newEntryType, effect: sourceEffect
+                source.balance, from: oldBalanceAmount, oldEntryType: oldEntryType,
+                to: replacement.balanceAmount(newAmount, accountCurrencyCode: source.balanceCurrencyCode),
+                newEntryType: newEntryType, effect: sourceEffect
             )
         } else {
             let (target, targetEffect) = try Self.bookkeepingAccount(id: replacement.accountID, in: modelContext)
+            try fit(replacement, to: target, amount: newAmount)
             let restoredBalance = try Self.updatedBalance(
-                source.balance, by: -oldAmount,
+                source.balance, by: -oldBalanceAmount,
                 effect: sourceEffect, entryType: oldEntryType
             )
             let targetBalance = try Self.updatedBalance(
-                target.balance, by: newAmount,
+                target.balance,
+                by: replacement.balanceAmount(newAmount, accountCurrencyCode: target.balanceCurrencyCode),
                 effect: targetEffect, entryType: newEntryType
             )
             source.balance = restoredBalance
@@ -246,11 +266,38 @@ final class LocalExpenseRepository {
             let (amount, entryType) = try editableAmountAndType(for: transaction, in: context)
             let (account, effect) = try bookkeepingAccount(id: transaction.accountID, in: context)
             account.balance = try updatedBalance(
-                account.balance, by: -amount,
+                account.balance,
+                by: -transaction.balanceAmount(amount, accountCurrencyCode: account.balanceCurrencyCode),
                 effect: effect, entryType: entryType
             )
             context.delete(transaction)
         }
+    }
+
+    /// 记到外币账户上的收支要带着账户币种的原币：没带（按主货币或别的外币记的）时按本机汇率补上，主货币金额不变。
+    ///
+    /// 普通账户和「不关联账户」什么都不做。规则见 `ForeignAmount.fitted`。
+    /// - Parameters:
+    ///   - transaction: 要写入的新流水或替换值，还没插入 context。
+    ///   - account: 它要记入的账户。
+    ///   - amount: 它的主货币金额。
+    /// - Throws: 需要折算却没有汇率时抛出 `ExpenseRepositoryError.exchangeRateUnavailable`。
+    private func fit(_ transaction: AccountTransaction, to account: Account, amount: Decimal) throws {
+        guard account.isForeignCurrency else { return }
+        let accountCode = account.balanceCurrencyCode
+        let foreign = transaction.foreignAmount
+        guard foreign?.currencyCode != accountCode else { return }
+        let fitted = ForeignAmount.fitted(
+            mainAmount: amount,
+            foreign: foreign,
+            accountCurrencyCode: accountCode,
+            mainCurrencyCode: transaction.currencyCode
+        ) { from, to in
+            if let exchangeRate { return exchangeRate(from, to) }
+            return ExchangeRateStore.shared.rate(from: from, to: to)
+        }
+        guard let fitted else { throw ExpenseRepositoryError.exchangeRateUnavailable(accountCode) }
+        transaction.setForeignAmount(fitted)
     }
 
     /// 修改与删除共用的合法收支边界，拒绝币种和账本币种不一致的流水以及损坏载荷。

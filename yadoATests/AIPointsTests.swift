@@ -112,7 +112,7 @@ struct AIPointsTests {
         #expect(Self.entry(kind: .unknown, points: 1).titleKey == "ai.entry.other")
 
         let simplifiedChinese = Locale(identifier: "zh-Hans")
-        #expect(welcome.title(locale: simplifiedChinese) == "芽豆资产新用户赠送")
+        #expect(welcome.title(locale: simplifiedChinese) == "芽豆账本新用户赠送")
         #expect(welcome.title(locale: Locale(identifier: "en")) == "Yado Asset welcome bonus")
         #expect(welcomeWithoutProduct.title(locale: simplifiedChinese) == "新用户赠送")
         #expect(welcomeFromUnknownProduct.title(locale: simplifiedChinese) == "新用户赠送")
@@ -487,7 +487,7 @@ struct AIPointsTests {
         #expect(legacy.symbol == "tray")
 
         let simplifiedChinese = Locale(identifier: "zh-Hans")
-        #expect(welcome.title(locale: simplifiedChinese) == "芽豆资产新用户赠送")
+        #expect(welcome.title(locale: simplifiedChinese) == "芽豆账本新用户赠送")
         #expect(legacy.title(locale: simplifiedChinese) == "早期点数")
         #expect(legacy.title(locale: Locale(identifier: "en")) == "Earlier points")
     }

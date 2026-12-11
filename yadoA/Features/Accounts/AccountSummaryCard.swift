@@ -72,6 +72,13 @@ struct AccountSummaryCard: View {
                     tone: presentation.liabilitiesTone
                 )
             }
+
+            // 外币账户折不成主货币（本机还没取到过汇率）时没算进汇总，说一声
+            if let missingRateText {
+                Text(missingRateText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,7 +94,9 @@ struct AccountSummaryCard: View {
         }
         .startPageDecoration(isEnabled: startPage == .accounts, cornerRadius: 22, seed: 21)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(presentation.accessibilityLabel)
+        .accessibilityLabel(
+            [presentation.accessibilityLabel, missingRateText].compactMap { $0 }.joined(separator: ", ")
+        )
         .accessibilityValue(trendAccessibilityValue)
         .accessibilityHint(
             showsMembershipBadge
@@ -97,6 +106,16 @@ struct AccountSummaryCard: View {
                 : ""
         )
         .accessibilityIdentifier("account-list-summary-card")
+    }
+
+    /// 有外币账户缺汇率、没算进汇总时的说明；卡片上显示，读屏也要念。都算进去了时为空。
+    private var missingRateText: String? {
+        guard presentation.unconvertedAccountCount > 0 else { return nil }
+        return String(
+            format: AccountLocalization.string("account.summary.missing_rate_format", locale: locale),
+            locale: locale,
+            presentation.unconvertedAccountCount
+        )
     }
 
     /// 是否在净资产下面画迷你走势：传了走势且至少两个点。

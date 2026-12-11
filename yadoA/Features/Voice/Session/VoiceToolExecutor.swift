@@ -277,6 +277,7 @@ struct VoiceToolExecutor {
                  .unsupportedAccountType, .duplicateID:
                 .invalidInput
             case .balanceCalculationFailed: .failed
+            case .exchangeRateUnavailable: .exchangeRateUnavailable
             }
         case let error as BalanceAdjustmentRepositoryError:
             switch error {

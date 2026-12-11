@@ -64,6 +64,8 @@ private struct HomeQueryContent: View {
     @Environment(\.modelContext) private var modelContext
     /// 语音记账共享状态；卡片上点选的流水通过它交给首页定位。
     @Environment(VoiceBookkeepingState.self) private var voice
+    /// 打开二级页面（详情）的动作；只在两栏容器的左栏里有值，预览里为 nil。
+    @Environment(\.tabRouteOpen) private var openRoute
     @Binding private var areAmountsVisible: Bool
     @Query private var categories: [BookkeepingCategory]
     /// 判断流水所在账户是否还能修改，以及删除确认里显示账户名称。
@@ -98,6 +100,12 @@ private struct HomeQueryContent: View {
 
     /// 最近一次删除是否失败。
     @State private var isDeleteFailed = false
+
+    /// 点了一行后在半屏小票里正在修改的流水；为空时小票收起。
+    @State private var quickEdit: HomeQuickEditRequest?
+
+    /// 小票里点了「查看详情」：等小票收起后再打开这笔流水的详情。
+    @State private var pendingDetailTransactionID: UUID?
 
     /// 刚新增、修改或删除成功的流水提示通道。
     private let recentEntryHighlight = HomeRecentEntryHighlight.shared
@@ -211,6 +219,23 @@ private struct HomeQueryContent: View {
         .alert(text("bookkeeping.delete.failed"), isPresented: $isDeleteFailed) {
             Button(text("common.close"), role: .cancel) {}
         }
+        .sheet(item: $quickEdit, onDismiss: openPendingDetail) { request in
+            NavigationStack {
+                DiningExpenseQuickEditView(
+                    draft: request.draft,
+                    configuration: .quickEdit,
+                    onOpenDetail: openRoute == nil ? nil : {
+                        pendingDetailTransactionID = request.draft.id
+                        quickEdit = nil
+                    },
+                    initialFocus: request.initialFocus,
+                    save: { try saveQuickEdit($0) }
+                )
+            }
+            // 半屏：上面还看得到列表；键盘起来时系统把小票整体托到键盘上方
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
     }
 
     /// 当前月份的汇总和明细；由按月查询的 `HomeMonthQuery` 交来这个月的投影。
@@ -254,6 +279,12 @@ private struct HomeQueryContent: View {
                     bottomClearance: addButtonClearance,
                     rowActions: HomeRowActions(
                         editableTransactionIDs: editableTransactionIDs,
+                        onEdit: { transactionID, field in
+                            beginQuickEdit(transactionID: transactionID, focus: field)
+                        },
+                        onOpenDetail: openRoute.map { open in
+                            { (transactionID: UUID) in open(HomeRoute.transactionDetail(transactionID)) }
+                        },
                         onRepeat: { transactionID in
                             repeatEntry(transactionID: transactionID)
                         },
@@ -310,6 +341,59 @@ extension HomeQueryContent {
               )
         else { return }
         onRepeatEntry(draft)
+    }
+
+    /// 点了一笔可以修改的流水：弹出半屏小票；这笔流水编辑不了（例如币种和账本不同）时退回进入详情。
+    ///
+    /// - Parameters:
+    ///   - transactionID: 流水 UUID。
+    ///   - focus: 行上点的是金额或备注时，小票打开后停在那一项并整段选中；为空时不弹键盘。
+    private func beginQuickEdit(transactionID: UUID, focus: BookkeepingEntryFormField?) {
+        guard let transaction = fetchTransaction(id: transactionID) else { return }
+        if let draft = DiningExpenseEditDraft(
+            transaction: transaction,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            catalog: catalog
+        ) {
+            quickEdit = HomeQuickEditRequest(draft: draft, initialFocus: focus)
+        } else {
+            openRoute?(HomeRoute.transactionDetail(transactionID))
+        }
+    }
+
+    /// 保存小票里的修改；成功后就地播放「划掉旧值、写上新值」，日期改到别处时切过去并滚到这一笔。
+    ///
+    /// - Parameter draft: 小票提交的草稿。
+    /// - Throws: 持久化失败时抛出，小票保留草稿并提示重试。
+    private func saveQuickEdit(_ draft: DiningExpenseEditDraft) throws {
+        // 保存后流水即被改写，先拷贝修改前的首页行，供首页展示从什么改成了什么。
+        let previous = fetchTransaction(id: draft.id)
+        let previousDay = previous?.transactionDay
+        let previousRow = previous.flatMap {
+            HomeOverviewPresentation.row(
+                for: $0, locale: locale, calendar: environmentCalendar, catalog: catalog
+            )
+        }
+        try LocalExpenseRepository(container: modelContext.container).update(draft)
+        let entry = HomeRecentEntryHighlight.Entry(
+            id: draft.id,
+            transactionDay: draft.transactionDay,
+            change: .updated(previous: previousRow),
+            savedAt: .now
+        )
+        if previousDay == draft.transactionDay {
+            // 用户正看着这一行，就地改写，不滚动列表
+            show(entry)
+        } else {
+            present([entry], animated: true)
+        }
+    }
+
+    /// 小票收起后打开它请求的详情页。
+    private func openPendingDetail() {
+        guard let transactionID = pendingDetailTransactionID else { return }
+        pendingDetailTransactionID = nil
+        openRoute?(HomeRoute.transactionDetail(transactionID))
     }
 
     /// 确认后删除一笔流水并回滚余额；成功时在原位置划掉，失败时提示。
@@ -478,6 +562,17 @@ extension HomeQueryContent {
             }
         }
     }
+}
+
+/// 首页点一行打开半屏小票的请求。
+private struct HomeQuickEditRequest: Identifiable {
+    /// 从这笔流水生成的编辑草稿。
+    let draft: DiningExpenseEditDraft
+
+    /// 小票打开时直接停在哪一项；为空时不弹键盘。
+    let initialFocus: BookkeepingEntryFormField?
+
+    var id: UUID { draft.id }
 }
 
 /// 首页按月读取流水的一层：只查当前月和前后最近的各一笔，换月时随新的 `month` 重新查询。

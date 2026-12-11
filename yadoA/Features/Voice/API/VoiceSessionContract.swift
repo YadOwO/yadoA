@@ -1831,6 +1831,17 @@ nonisolated struct VoiceAccountOption: Encodable, Equatable, Sendable {
     ///
     /// 服务端据此把它排除在资产、负债、净资产合计之外；目前的服务端还不认识这个字段，会直接忽略，合计里仍算着它。
     var excludedFromNetWorth: Bool? = nil
+
+    /// 外币账户自己的币种（ISO 4217，例如 `EUR`）；普通账户不发送。外币账户的 `balance` 按这个币种记。
+    ///
+    /// 服务端据此告诉模型这是外币账户：报余额写这个币种，往里记收支时 `currency` 填它，转账金额按转出账户的币种。
+    /// 老版本服务端不认识这个字段，会直接忽略。
+    var currency: String? = nil
+
+    /// 外币账户余额按本机今天的汇率折成账本币种的金额（十进制字符串）；普通账户、本机没有汇率时不发送。
+    ///
+    /// 服务端合计资产、负债、净资产时用它代替 `balance`；没有它的外币账户不算进合计。
+    var convertedBalance: String? = nil
 }
 
 /// 上下文中的一个分类；支出与收入下的 key 可能相同，需与 `type` 一起确定。
@@ -1861,8 +1872,14 @@ nonisolated enum VoiceSessionCapability: String, Encodable, Equatable, Sendable 
     /// 声明后查询结果里的外币记录带 `originalAmount`、`originalCurrency`。
     case foreignCurrency = "foreign_currency"
 
+    /// 外币账户：账户页能选币种新建外币账户（会员功能），上下文里外币账户带 `currency`、`convertedBalance`。
+    /// 语音只建主货币账户；声明后用户要建外币账户时，服务端请用户到 App 里新建，不会建成主货币账户。
+    case foreignAccounts = "foreign_accounts"
+
     /// 当前版本声明的能力；声明某项能力前，它对应的工具必须都能解码和执行。
-    static let declared: [VoiceSessionCapability] = [.accountTools, .recurringTools, .subscriptionTools, .foreignCurrency]
+    static let declared: [VoiceSessionCapability] = [
+        .accountTools, .recurringTools, .subscriptionTools, .foreignCurrency, .foreignAccounts
+    ]
 }
 
 /// 一次请求：会话上下文与截至目前的全部事件。
@@ -1891,8 +1908,13 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
     /// 账本币种，ISO 4217 三位大写字母；模型按它记账，用户说的货币单位不换算。总是编码，服务端不带时按 `CNY` 处理。
     var currency: String
 
+    /// 手机所在地区新建账户时能选的机构（与添加账户页一致），语音新建账户时模型从里面挑；为空时不编码。
+    ///
+    /// 服务端不带这个字段时按大陆的银行、钱包处理；旧服务端不认识时直接忽略。
+    var accountTemplates: [VoiceAccountTemplateOption] = []
+
     private enum CodingKeys: String, CodingKey {
-        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency
+        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency, accountTemplates
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1905,7 +1927,19 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
         try container.encode(categories, forKey: .categories)
         try container.encode(events, forKey: .events)
         try container.encode(currency, forKey: .currency)
+        if !accountTemplates.isEmpty {
+            try container.encode(accountTemplates, forKey: .accountTemplates)
+        }
     }
+}
+
+/// 新建账户时能选的一个机构。
+nonisolated struct VoiceAccountTemplateOption: Encodable, Equatable, Sendable {
+    /// 完整模板编号「类型.代码」，例如 `debitCard.chase`，即 `AccountTemplate.id`。
+    var id: String
+
+    /// App 里显示的机构名称，最多 50 字。
+    var name: String
 }
 
 /// 追问时供用户点选的候选项。

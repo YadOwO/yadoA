@@ -213,6 +213,8 @@ struct AIChatView: View {
         }
         // 从详情返回、手动记账结束或这一轮写入后，流水和账户可能变了
         .onChange(of: path.count) { _, _ in refreshLedgerState() }
+        // 在这里点开的订阅列表发出了「截图导入」：退回对话，结果就在眼前
+        .onChange(of: voice.chatReturnRequest) { _, _ in path.removeAll() }
         .onChange(of: manualEntryNote == nil) { _, _ in refreshLedgerState() }
         .onChange(of: rows.map(\.snapshot)) { _, _ in refreshLedgerState() }
         .sheet(item: $manualEntryNote) { item in

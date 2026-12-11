@@ -101,7 +101,7 @@ struct OnboardingPlantStep: View {
         }
     }
 
-    /// 底部按钮：重看时“写好了”；打开先看记账时直接去记第一笔，先看账户时进入芽豆资产。
+    /// 底部按钮：重看时“写好了”；打开先看记账时直接去记第一笔，先看账户时进入芽豆账本。
     private var finishTitleKey: String {
         if store.mode == .replay { return "onboarding.plant.replayDone" }
         return store.draft.startPage == .accounts ? "onboarding.opening.enter" : "onboarding.plant.start"

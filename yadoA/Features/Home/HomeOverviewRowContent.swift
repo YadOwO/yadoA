@@ -55,6 +55,11 @@ struct HomeOverviewRowContent: View {
     /// 当前提示的唯一标识；从语音卡片再次定位同一笔时提示类型可能不变，靠它从头重播。
     let markToken: UUID?
 
+    /// 点了金额或主行时的回调，首页据此打开小票并停在那一项；为空时这两处和整行一样（引导页的示例账本）。
+    ///
+    /// 主行是备注的位置：没写备注时这里写着分类名，点它同样停在备注上，方便补一句备注。
+    var onTapField: ((BookkeepingEntryFormField) -> Void)? = nil
+
     /// 新增提示中图标位置手绘对勾的书写进度。
     @State private var tickProgress: CGFloat = 0
 
@@ -129,6 +134,7 @@ struct HomeOverviewRowContent: View {
                         .foregroundStyle(isAddedMarked ? Color(.ledgerRed) : Color.primary)
                         .contentTransition(.interpolate)
                         .modifier(revisionMarks(isChanged: revision?.isTitleChanged, marksWithoutVisibleChanges: true, seed: 1))
+                        .modifier(FieldTapTarget(field: .note, outset: 6, action: onTapField))
                     if let subtitle = displayed.subtitle {
                         Text(subtitle)
                             .font(.subheadline)
@@ -149,6 +155,7 @@ struct HomeOverviewRowContent: View {
                     .minimumScaleFactor(0.75)
                     .contentTransition(.numericText())
                     .modifier(revisionMarks(isChanged: revision?.isAmountChanged, marksWithoutVisibleChanges: true, seed: 3))
+                    .modifier(FieldTapTarget(field: .amount, outset: 10, action: onTapField))
                     .layoutPriority(1)
             }
             .opacity(deletedOpacity)
@@ -312,5 +319,32 @@ private struct HomeRowRevisionMarks: ViewModifier {
                     .opacity(isUnderlineVisible ? 1 : 0)
                     .accessibilityHidden(true)
             }
+    }
+}
+
+/// 行里单独可点的一项（金额、备注）：点它走自己的回调，点行里其他地方仍交给整行。
+///
+/// 文字本身很小，可点区域向四周多出一圈，但不改变排版。
+private struct FieldTapTarget: ViewModifier {
+    /// 这一项对应小票里的哪个输入框。
+    let field: BookkeepingEntryFormField
+
+    /// 可点区域比文字向四周多出的距离。
+    let outset: CGFloat
+
+    /// 点按回调；为空时不单独响应，点按落到整行。
+    let action: ((BookkeepingEntryFormField) -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content
+                .padding(outset)
+                .contentShape(Rectangle())
+                // 子视图的点按优先于外层整行按钮
+                .onTapGesture { action(field) }
+                .padding(-outset)
+        } else {
+            content
+        }
     }
 }

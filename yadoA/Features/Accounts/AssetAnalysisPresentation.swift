@@ -20,7 +20,7 @@ struct AssetRankingRow: Identifiable, Equatable {
     /// 与账户列表相同的行展示数据：名称、类型与尾号、图标、金额和上色语义。
     let row: AccountRowPresentation
 
-    /// 账户当前余额；负债一侧是欠款，正数表示欠了多少。
+    /// 账户当前余额（外币账户已按今天的汇率折成账本币种），用来排序和算占比；负债一侧是欠款，正数表示欠了多少。
     let amount: Decimal
 
     /// 占这一侧正数合计的比例，0...1；金额不为正（透支、多还）时为 `nil`，不画比例线。
@@ -89,12 +89,27 @@ struct AssetAnalysisPresentation: Equatable {
     ///   - accounts: 账户；停用的、「不关联账户」和用户关掉「计入净资产」的会被排除。
     ///   - itemValuation: 计入净资产的芽豆有物物品估值；为 nil 或不大于 0 时没有这一项，结果与不传完全一致。
     ///   - locale: 名称、金额和合并项使用的语言环境。
-    ///   - currencyCode: 估值行金额使用的账本币种。
-    init(accounts: [Account], itemValuation: Decimal? = nil, locale: Locale = .current, currencyCode: String) {
+    ///   - currencyCode: 账本币种：估值行金额用它，外币账户的余额按今天的汇率折成它再合计、排行。
+    ///   - rate: 查汇率（1 外币折合多少账本币种）；为空时用本机的 `ExchangeRateStore.shared`。
+    ///     没有汇率的外币账户不算进来，与汇总卡片一致。
+    init(
+        accounts: [Account],
+        itemValuation: Decimal? = nil,
+        locale: Locale = .current,
+        currencyCode: String,
+        rate: ((_ from: String) -> Decimal?)? = nil
+    ) {
         let valuation = itemValuation.flatMap { $0 > 0 ? $0 : nil }
+        let lookup = rate ?? { ExchangeRateStore.shared.rate(from: $0, to: currencyCode) }
         var assetAccounts: [Account] = []
         var liabilityAccounts: [Account] = []
+        // 各账户折成账本币种的余额；普通账户就是余额本身
+        var balances: [UUID: Decimal] = [:]
         for account in accounts where account.countsTowardNetWorth {
+            guard let balance = AccountBalanceConversion.mainBalance(
+                of: account, mainCurrencyCode: currencyCode, rate: lookup
+            ) else { continue }
+            balances[account.id] = balance
             if account.accountType?.expenseBalanceEffect == .increaseDebt {
                 liabilityAccounts.append(account)
             } else {
@@ -102,12 +117,14 @@ struct AssetAnalysisPresentation: Equatable {
             }
         }
 
-        assets = assetAccounts.reduce(valuation ?? .zero) { $0 + $1.balance }
-        liabilities = liabilityAccounts.reduce(Decimal.zero) { $0 + $1.balance }
-        assetComposition = Self.composition(of: assetAccounts, itemValuation: valuation, locale: locale)
-        liabilityComposition = Self.composition(of: liabilityAccounts, locale: locale)
-        assetRanking = Self.ranking(of: assetAccounts, itemValuation: valuation, locale: locale, currencyCode: currencyCode)
-        liabilityRanking = Self.ranking(of: liabilityAccounts, locale: locale, currencyCode: currencyCode)
+        assets = assetAccounts.reduce(valuation ?? .zero) { $0 + (balances[$1.id] ?? $1.balance) }
+        liabilities = liabilityAccounts.reduce(Decimal.zero) { $0 + (balances[$1.id] ?? $1.balance) }
+        assetComposition = Self.composition(of: assetAccounts, itemValuation: valuation, locale: locale, balances: balances)
+        liabilityComposition = Self.composition(of: liabilityAccounts, locale: locale, balances: balances)
+        assetRanking = Self.ranking(
+            of: assetAccounts, itemValuation: valuation, locale: locale, currencyCode: currencyCode, balances: balances
+        )
+        liabilityRanking = Self.ranking(of: liabilityAccounts, locale: locale, currencyCode: currencyCode, balances: balances)
     }
 
     /// 只有资产、负债合计的分析数据，没有构成和排行：会员功能演示里画资产负债率用。
@@ -144,16 +161,18 @@ struct AssetAnalysisPresentation: Equatable {
     ///   - accounts: 同一侧（资产或负债）的启用账户。
     ///   - itemValuation: 资产一侧额外的芽豆有物物品估值，作为单独一项；为 nil 或不大于 0 时没有这一项。
     ///   - locale: 类型名称使用的语言环境。
+    ///   - balances: 各账户折成账本币种的余额；不在里面的取账户余额本身。
     static func composition(
         of accounts: [Account],
         itemValuation: Decimal? = nil,
-        locale: Locale
+        locale: Locale,
+        balances: [UUID: Decimal] = [:]
     ) -> CategoryBreakdownPresentation {
         var totals: [String: Decimal] = [:]
         var types: [String: AccountType?] = [:]
         for account in accounts {
             let id = account.accountType?.rawValue ?? unknownTypeID
-            totals[id, default: .zero] += account.balance
+            totals[id, default: .zero] += balances[account.id] ?? account.balance
             types[id] = account.accountType
         }
         var items = totals.map { id, amount in
@@ -191,14 +210,20 @@ struct AssetAnalysisPresentation: Equatable {
     ///   - itemValuation: 资产一侧额外的芽豆有物物品估值，作为单独一行；为 nil 或不大于 0 时没有这一行。
     ///   - locale: 名称和金额使用的语言环境。
     ///   - currencyCode: 估值行金额使用的账本币种。
+    ///   - balances: 各账户折成账本币种的余额，排序和占比按它算（行上仍写账户自己币种的余额）；不在里面的取账户余额本身。
     static func ranking(
         of accounts: [Account],
         itemValuation: Decimal? = nil,
         locale: Locale,
-        currencyCode: String
+        currencyCode: String,
+        balances: [UUID: Decimal] = [:]
     ) -> [AssetRankingRow] {
         var entries: [(row: AccountRowPresentation, amount: Decimal, destination: AccountsRoute)] = accounts.map { account in
-            (AccountListPresentation.row(for: account, locale: locale), account.balance, AccountsRoute.detail(account.id))
+            (
+                AccountListPresentation.row(for: account, locale: locale),
+                balances[account.id] ?? account.balance,
+                AccountsRoute.detail(account.id)
+            )
         }
         if let itemValuation, itemValuation > 0 {
             entries.append((

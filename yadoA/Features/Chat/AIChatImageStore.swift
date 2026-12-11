@@ -1,5 +1,7 @@
 import Foundation
 import ImageIO
+import PhotosUI
+import SwiftUI
 import UniformTypeIdentifiers
 
 /// 对话图片的本机文件：发送时压缩好的 JPEG，只存在这台设备上，不进云同步、备份和系统 iCloud 备份。
@@ -116,6 +118,30 @@ nonisolated enum AIChatImageProcessor {
             }
         }
         return nil
+    }
+
+    /// 在后台依次压缩几张图片，聊天输入栏和订阅页「截图导入」共用。
+    ///
+    /// - Parameter sources: 原始图片数据。
+    /// - Returns: 和 `sources` 一一对应的 JPEG；压缩失败的那张为 `nil`。
+    static func compressedJPEGs(from sources: [Data]) async -> [Data?] {
+        await Task.detached(priority: .userInitiated) {
+            sources.map(compressedJPEG(from:))
+        }.value
+    }
+
+    /// 读出相册里选中的图片。
+    ///
+    /// - Parameter items: 相册选择器选中的项目。
+    /// - Returns: 读出来的原始数据；读失败的跳过，调用方按数量比较判断有没有失败。
+    static func loadData(from items: [PhotosPickerItem]) async -> [Data] {
+        var loaded: [Data] = []
+        for item in items {
+            if let data = try? await item.loadTransferable(type: Data.self) {
+                loaded.append(data)
+            }
+        }
+        return loaded
     }
 
     /// 把解码后的图片编码成 JPEG。

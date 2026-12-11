@@ -25,7 +25,7 @@
 | 登录 | Logto 账号 ID（`sub`）、昵称、头像地址；Apple 登录时 Apple 提供的姓名和邮箱（可能是中转邮箱）；邮箱注册时填的邮箱 | 自建 Logto（`accounts.yado1225.top` 或 `cn-accounts.yado1225.top`） | 用户点登录 | `Features/Auth/` |
 | 修改资料 | 昵称；头像图片（目前只有 Debug 构建能上传，Release 隐藏入口） | Logto；阿里云 OSS `yado-avatars` | 用户主动修改 | `Features/Profile/ProfileEditView.swift`、`Features/Profile/Avatar/` |
 | 云同步 | 账户（名称、备注、卡号后四位、期初余额、币种）、流水（金额、分类、备注、日期、对方账户）、分类、默认账户、周期规则、订阅（名称、金额、周期、扣款账户等）；App 随机生成的设备 ID | yadoA_be（`yadoa-api.yado1225.top`），服务器上加密保存（密钥在服务器，服务器自己能解开，**不是端到端加密**） | 默认关闭，用户开启后自动同步 | `Features/Sync/`、`Persistence/Sync/` |
-| AI 记账 | 说的话转成的文字或打的字、图片、账户列表（名称、类型、余额、是否停用）、分类列表、对话上下文（含查到的流水、周期规则和订阅）、当前时间和时区、App 语言 | yado_ai，再转发给 AI 服务商（美国用 OpenRouter，广州用魔搭，见共享清单）；不转发账号 ID | 用户每次发起 | `Features/Voice/API/VoiceSessionContract.swift` |
+| AI 记账 | 说的话转成的文字或打的字、图片、账户列表（名称、类型、余额、是否停用）、分类列表、对话上下文（含查到的流水、周期规则和订阅）、当前时间和时区、App 语言 | yado_ai，再转发给 AI 服务商（美国用 OpenRouter，广州用阿里云百炼，见共享清单）；不转发账号 ID | 用户每次发起 | `Features/Voice/API/VoiceSessionContract.swift` |
 | AI 免费试用（未登录） | 和「AI 记账」相同的内容；另外带 App 随机生成的试用设备 ID（存在钥匙串里，只在本机，重装不变）和 Apple DeviceCheck 令牌 | yado_ai：按设备 ID 数这台设备还剩几次（每台设备 5 次），DeviceCheck 令牌交给 Apple 校验是不是真实设备；不关联任何账号 | 未登录的用户每次发起，以及语音区域出现时查一次剩余次数 | `Features/AI/GuestAITrial.swift`、`Features/AI/GuestAITrialStore.swift` |
 | AI 点数、签到 | 点数获得和消耗记录（时间、功能、模型档位、点数）、签到日期与连签天数、连签礼包的获得和打开记录、每次请求的不可还原输入指纹 | yado_ai | 使用 AI、点签到、开礼包时 | `Features/AI/AIBillingAPI.swift` |
 | 购买点数 | App 内购买的交易（Apple 签名的 JWS：交易编号、商品、购买时间、环境、appAccountToken）；服务端保存交易编号、商品、购买与退款时间、点数和随机生成的 appAccountToken。付款由 Apple 处理，收不到卡号和 Apple 账号 | yado_ai；Apple 的购买、退款通知也直接推给 yado_ai | 用户购买、App 启动补传、Apple 推送 | `Features/AI/AIPointsShop.swift`、`Features/AI/AIStoreKitClient.swift` |
@@ -104,7 +104,7 @@
 
 这些是隐私政策已经承诺、或上架时要向 App Store 申报的事，要在上架前确认：
 
-- ~~yado_ai 的模型从魔搭切到阿里云百炼，与共享清单一致~~（已改为按实际写：2026-12-03 共享清单写明美国用 OpenRouter、广州用魔搭、百炼备用）；
+- ~~yado_ai 的模型从魔搭切到阿里云百炼，与共享清单一致~~（2026-12-10 已切到百炼，共享清单和隐私政策去掉了魔搭）；
 - 首次使用 AI 记账前单独征得同意（共享清单里写了「首次使用前会单独征得你的同意」）；
 - ~~Release 版隐藏「帮助改进 AI」入口，Langfuse 上线前政策里没有这一项~~（已完成 2026-11-14：连线上的包（Release、DebugProd）不显示入口和页面，`AIPointsStore.isTraceConsented` 恒为 false，本机留着的旧授权也不会让请求带 `X-AI-Trace-Consent`；开关在 `Features/Auth/AuthConfig.swift` 的 `isAITraceConsentAvailable`，Langfuse 写进隐私政策和共享清单后再把 prod 改为 true）；
 - ~~中国区首次启动的隐私政策同意弹窗~~（已完成 2026-11-12：系统地区为中国大陆时首次启动先出同意卡，同意前不发任何请求，不同意进入离线模式；见 `Features/Legal/PrivacyAgreementStore.swift`）；

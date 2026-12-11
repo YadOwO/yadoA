@@ -132,3 +132,39 @@ nonisolated struct ForeignCurrencySelection: Hashable, Sendable {
         ForeignAmount(amount: amount, currencyCode: currencyCode, rate: rate)
     }
 }
+
+extension ForeignAmount {
+    /// 把一笔收支对到外币账户上：返回按账户币种记的原币信息，主货币金额不变。
+    ///
+    /// 外币账户的余额按它自己的币种增减，所以记在它上面的收支必须带着账户币种的原币。
+    /// 记账表单会把币种锁成账户的币种，不需要这一步；语音、周期记账（规则的币种和账户不同）等没锁币种的入口靠它补：
+    /// - 原币已经是账户币种：原样返回。
+    /// - 按主货币记的：主货币金额按本机汇率折成账户币种。
+    /// - 原币是第三种币：原币金额按本机汇率折成账户币种（第三种币的原币不再保留）。
+    /// 锁定的汇率按「主货币金额 ÷ 账户币种金额」反算，乘回去正好是原来的主货币金额。
+    /// - Parameters:
+    ///   - mainAmount: 收支的主货币金额，大于零。
+    ///   - foreign: 收支原来的原币信息；按主货币记的为 `nil`。
+    ///   - accountCurrencyCode: 外币账户的币种。
+    ///   - mainCurrencyCode: 主货币代码。
+    ///   - rate: 查汇率，1 `from` 折合多少 `to`。
+    /// - Returns: 账户币种的原币信息；缺汇率、或折算后舍入成零时为 `nil`。
+    static func fitted(
+        mainAmount: Decimal,
+        foreign: ForeignAmount?,
+        accountCurrencyCode: String,
+        mainCurrencyCode: String,
+        rate: (_ from: String, _ to: String) -> Decimal?
+    ) -> ForeignAmount? {
+        if let foreign, foreign.currencyCode == accountCurrencyCode { return foreign }
+        let sourceCode = foreign?.currencyCode ?? mainCurrencyCode
+        let sourceAmount = foreign?.amount ?? mainAmount
+        guard let crossRate = rate(sourceCode, accountCurrencyCode), crossRate > 0 else { return nil }
+        let accountAmount = rounded(
+            sourceAmount * crossRate,
+            fractionDigits: BookkeepingCurrency.inputFractionDigits(for: accountCurrencyCode)
+        )
+        guard let lockedRate = Self.rate(from: accountAmount, to: mainAmount) else { return nil }
+        return ForeignAmount(amount: accountAmount, currencyCode: accountCurrencyCode, rate: lockedRate)
+    }
+}

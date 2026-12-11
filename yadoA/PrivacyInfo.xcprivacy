@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-	芽豆资产的隐私清单。每一项的来源和对应的 App Store Connect 隐私标签见 docs/rules/app-store-privacy-labels.md；
+	芽豆账本的隐私清单。每一项的来源和对应的 App Store Connect 隐私标签见 docs/rules/app-store-privacy-labels.md；
 	新增上传到服务器的数据或用到新的 required-reason API 时，两边一起改。
 -->
 <plist version="1.0">

@@ -139,6 +139,33 @@ struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
     var hasSavableAmount: Bool {
         amount != nil && (foreignCurrency == nil || foreignAmount != nil)
     }
+
+    /// 保存出来是否和另一份草稿一样，用于判断有没有需要确认才能丢弃的修改。
+    ///
+    /// 按保存后的意思比，不按输入框里的字比：`32` 和 `32.00` 是同一个金额，备注前后的空白保存时会去掉，
+    /// 另一个收支方向里备着的分类也不会写进流水。逐字比较会把这些当成修改，小票就关不掉了。
+    /// - Parameter other: 用来比较的草稿，通常是打开编辑时的那一份。
+    /// - Returns: 保存结果相同时为 `true`。
+    func hasSameContent(as other: DiningExpenseEditDraft) -> Bool {
+        id == other.id
+            && accountID == other.accountID
+            && entryType == other.entryType
+            && categoryKey == other.categoryKey
+            && (amount != nil || other.amount != nil ? amount == other.amount : amountText == other.amountText)
+            && transactionDay == other.transactionDay
+            && trimmedNote == other.trimmedNote
+            && foreignCurrency == other.foreignCurrency
+    }
+
+    /// 当前收支方向下会写进流水的分类。
+    private var categoryKey: String {
+        entryType == .expense ? expenseCategoryKey : incomeCategoryKey
+    }
+
+    /// 去掉首尾空白后的备注，与保存时的清理一致。
+    private var trimmedNote: String {
+        note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 /// 完整编辑页使用的提交流程。

@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - 开场
 
-/// 开场：空白的纸上写出对勾品牌标和“芽豆资产”，画一道地面，豆子从上方落下，然后只给一个按钮。
+/// 开场：空白的纸上写出对勾品牌标和“芽豆账本”，画一道地面，豆子从上方落下，然后只给一个按钮。
 struct OnboardingOpeningStep: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
