@@ -24,6 +24,7 @@
   | Release | 线上 | `top.yado1225.yadoA` | `AppIcon` | 各 Scheme 的 Archive | 出包（TestFlight 和上架是同一个包） |
 
 - dev 包靠图标区分：`AppIconDev.icon` 是 `AppIcon.icon` 的副本，换成蓝色背景、右上角加黄色「DEV」丝带。改正式图标时同步改这份副本。显示名两个包相同，因为 `InfoPlist.xcstrings` 按语言给 `CFBundleDisplayName` 定了值，会盖过构建设置。
+- App 名（芽豆账本 / 芽豆帳本 / Yado Asset）只写在 `Localizable.xcstrings` 的 `app.name` 一条里，其他文案写 `{app}`，`AccountLocalization.string` 取文案时替换（`AppNameLocalizationTests` 会拦直接写名字的文案）。系统直接读的文案没法用占位符，改名时另外改：`InfoPlist.xcstrings`（桌面名称、权限说明、备份文件类型名）和 `shortcut.screenshot.description`。
 
 - 登录、各后端地址、本机数据整套跟着环境走：dev 包和线上包是两个 App，数据各一份，不要做"同一个包里切环境"。
 - 随环境变化的值只放在 `AuthConfig` 的 `dev` / `prod` 两套取值里，业务代码读 `AuthConfig.xxx`，不要在别处写死地址或自己按环境分支。
