@@ -59,6 +59,9 @@ final class SubscriptionIconStore {
     /// 是否正在向服务端查询，避免页面反复出现时并发查询。
     @ObservationIgnored private var isRefreshing = false
 
+    /// 本机记录被清空的次数：查询途中清过数据时，查回来的结果整批丢掉。
+    @ObservationIgnored private var generation = 0
+
     /// 保存记录的 `UserDefaults`。
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -130,30 +133,36 @@ final class SubscriptionIconStore {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        var updated = entries
+        // 这里只收集本次查到的结果，网络都回来了再并进最新的记录：等待期间可能有人点了「图标不对」或清了数据
+        let startGeneration = generation
+        var results: [String: Entry] = [:]
         for batch in pending.chunked(into: SubscriptionIconAPI.maxNamesPerRequest) {
             guard let icons = try? await api.lookup(names: batch, region: region) else { break }
             for icon in icons {
                 let key = Self.cacheKey(name: icon.name, region: region)
-                // 用户说过不对的地址一直记着：服务端还给同一个就继续不显示
-                let rejected = updated[key]?.rejectedIconURL
                 switch icon.status {
                 case .found:
                     // 地址不合法时当作没找到，避免反复查
-                    updated[key] = Entry(
-                        iconURL: icon.iconUrl.flatMap(Self.validatedIconURL),
-                        checkedAt: now,
-                        rejectedIconURL: rejected
-                    )
+                    results[key] = Entry(iconURL: icon.iconUrl.flatMap(Self.validatedIconURL), checkedAt: now)
                 case .notFound:
-                    updated[key] = Entry(iconURL: nil, checkedAt: now, rejectedIconURL: rejected)
+                    results[key] = Entry(iconURL: nil, checkedAt: now)
                 case .retryLater, .unknown:
                     continue
                 }
             }
         }
-        guard updated != entries else { return }
-        entries = Self.trimmed(updated)
+        guard generation == startGeneration else { return }
+        var merged = entries
+        for (key, result) in results {
+            // 用户说过不对的地址一直记着：服务端还给同一个就继续不显示
+            merged[key] = Entry(
+                iconURL: result.iconURL,
+                checkedAt: result.checkedAt,
+                rejectedIconURL: entries[key]?.rejectedIconURL
+            )
+        }
+        guard merged != entries else { return }
+        entries = Self.trimmed(merged)
         saveEntries()
     }
 
@@ -202,6 +211,7 @@ final class SubscriptionIconStore {
     static func clear(in defaults: UserDefaults) {
         defaults.removeObject(forKey: storageKey)
         if defaults === UserDefaults.standard {
+            shared.generation += 1
             shared.entries = [:]
             shared.images = [:]
         }

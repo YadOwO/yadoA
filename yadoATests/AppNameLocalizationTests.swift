@@ -13,6 +13,8 @@ struct AppNameLocalizationTests {
         AccountLocalization.appNameKey,
         "shortcut.screenshot.description",
         "shortcut.screenshot.setup.back_tap.detail",
+        // 英文分单复数，{app} 替换够不到变体里的文字，只能写名字
+        "account.delete.summary.yadoa.synced_records",
     ]
 
     @Test("文案里的 {app} 换成当前语言的 App 名", arguments: localeIDs)
@@ -58,8 +60,12 @@ struct AppNameLocalizationTests {
         var literal: [String] = []
         for (key, value) in strings where !Self.literalKeys.contains(key) {
             guard let entry = value as? [String: Any] else { continue }
-            for (language, text) in Self.values(of: entry) where text.contains(names[language] ?? "\u{0}") {
-                literal.append("\(key)（\(language)）")
+            let localizations = entry["localizations"] as? [String: Any] ?? [:]
+            for (language, localization) in localizations {
+                guard let name = names[language] else { continue }
+                if Self.texts(in: localization).contains(where: { $0.contains(name) }) {
+                    literal.append("\(key)（\(language)）")
+                }
             }
         }
         #expect(literal.isEmpty, "这些文案直接写了 App 名，改用 {app}：\(literal.sorted())")
@@ -71,5 +77,21 @@ struct AppNameLocalizationTests {
         return localizations.compactMapValues { localization in
             ((localization as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
         }
+    }
+
+    /// 一种语言下的全部文字：普通值，加上分单复数、分设备等 `variations` 里任意层级的值。
+    private static func texts(in localization: Any) -> [String] {
+        guard let node = localization as? [String: Any] else { return [] }
+        var result: [String] = []
+        if let value = (node["stringUnit"] as? [String: Any])?["value"] as? String {
+            result.append(value)
+        }
+        let variations = node["variations"] as? [String: Any] ?? [:]
+        for kind in variations.values {
+            for variant in (kind as? [String: Any] ?? [:]).values {
+                result.append(contentsOf: texts(in: variant))
+            }
+        }
+        return result
     }
 }

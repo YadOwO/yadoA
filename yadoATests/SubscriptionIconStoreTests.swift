@@ -254,6 +254,34 @@ struct SubscriptionIconStoreTests {
         #expect(store.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == newIcon)
     }
 
+    @Test("查询还没回来时点了「图标不对」：结果回来后照样不显示")
+    func refreshKeepsRejectionMadeWhileWaiting() async throws {
+        let lookupEndpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)
+        let reportEndpoint = StubURLProtocol.register(statusCode: 200, body: Data(#"{"isRecorded":true}"#.utf8))
+        let defaults = try Self.makeDefaults()
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: lookupEndpoint), now: Self.now)
+
+        let region = Self.region
+        let later = Self.now.addingTimeInterval(30 * Self.day)
+        let reportAPI = Self.makeAPI(endpoint: reportEndpoint)
+        // 取 access token 时查询还没回来，趁这个空当点「图标不对」
+        let reportingAPI = SubscriptionIconAPI(
+            endpoint: lookupEndpoint,
+            session: StubURLProtocol.makeSession(),
+            accessToken: {
+                await store.reportWrongIcon(name: "Netflix", region: region, api: reportAPI, now: later)
+                return "ai-token"
+            }
+        )
+        await store.refresh(names: ["Netflix"], region: region, api: reportingAPI, now: later)
+
+        #expect(StubURLProtocol.recordedRequests(for: lookupEndpoint).count == 2)
+        #expect(store.iconURL(forName: "Netflix", region: region) == nil)
+        let reloaded = SubscriptionIconStore(defaults: defaults, catalog: try Self.makeCatalog())
+        #expect(reloaded.iconURL(forName: "Netflix", region: region) == nil)
+    }
+
     @Test("本机名单里有的名字：没按名字查过也显示名单里的图标，也不再发给服务端查")
     func catalogNamesShowIconWithoutLookup() async throws {
         let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)

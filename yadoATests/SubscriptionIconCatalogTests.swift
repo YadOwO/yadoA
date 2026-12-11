@@ -85,8 +85,10 @@ struct SubscriptionIconCatalogTests {
         let catalog = try Self.makeCatalog(services: [Self.netease, Self.netflix, Self.chatGPT, Self.bilibili])
 
         let typed = catalog.suggestions(for: "网")
-        #expect(typed.map(\.name) == ["网易云音乐", "Netflix"])
-        #expect(typed.map(\.matchedAlias) == [nil, "网飞"])
+        let expectedNames: [String] = ["网易云音乐", "Netflix"]
+        let expectedAliases: [String?] = [nil, "网飞"]
+        #expect(typed.map(\.name) == expectedNames)
+        #expect(typed.map(\.matchedAlias) == expectedAliases)
 
         let gpt = catalog.suggestions(for: "gpt plus")
         #expect(gpt.map(\.name) == ["ChatGPT plus"])
@@ -139,7 +141,8 @@ struct SubscriptionIconCatalogTests {
 
         await catalog.refreshIfNeeded(api: Self.makeAPI(endpoint: endpoint), now: Self.now)
 
-        #expect(catalog.services.map(\.name) == ["Netflix", "Future"])
+        let expectedServiceNames: [String] = ["Netflix", "Future"]
+        #expect(catalog.services.map(\.name) == expectedServiceNames)
         #expect(catalog.service(forName: "Future")?.category == nil)
         let request = try #require(StubURLProtocol.recordedRequests(for: endpoint).first)
         #expect(request.httpMethod == "GET")

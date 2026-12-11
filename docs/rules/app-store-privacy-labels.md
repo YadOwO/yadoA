@@ -12,7 +12,7 @@
 
 **什么时候要改：** 新增一种上传到服务器的数据、新接一个 AI 服务商或 SDK、用到新的 required-reason API（文件时间戳、开机时间、磁盘空间、键盘列表、UserDefaults）。
 
-整理日期：2026-11-15，依据当时 `dev` 上的代码（含 App 内注销、意见反馈附带诊断、应用锁）；2026-11-22 补上 App 内购买点数；2026-11-23 补上出口合规；2026-12-03 按订阅管理、两套服务器和 OpenRouter 复核，第二节的勾选项不变；2026-12-08 补上未登录试用 AI 记账（试用设备 ID、Apple DeviceCheck），第二节的勾选项不变，但 App Store Connect 要由维护者按第二节末尾的说明复核一遍。
+整理日期：2026-11-15，依据当时 `dev` 上的代码（含 App 内注销、意见反馈附带诊断、应用锁）；2026-11-22 补上 App 内购买点数；2026-11-23 补上出口合规；2026-12-03 按订阅管理、两套服务器和 OpenRouter 复核，第二节的勾选项不变；2026-12-08 补上未登录试用 AI 记账（试用设备 ID、Apple DeviceCheck），第二节的勾选项不变，但 App Store Connect 要由维护者按第二节末尾的说明复核一遍。2026-12-11 补上订阅图标查询（订阅名和地区发给 yado_ai，可能交给 AI 服务商认名字），归在『其他财务信息』里，第二节勾选项不变；隐私政策和第三方信息共享清单要由维护者补上这一条。
 
 **服务器在哪：** 登录时按 App Store 地区分流，中国大陆的账号连广州（`cn-*.yado1225.top`），其他地区连美国（腾讯云，下表里的域名）。两套各自独立，数据不互通。未登录试用 AI 记账时按同一套规则判断连哪套，但不存成登录用的地区。
 
@@ -28,6 +28,7 @@
 | AI 记账 | 说的话转成的文字或打的字、图片、账户列表（名称、类型、余额、是否停用）、分类列表、对话上下文（含查到的流水、周期规则和订阅）、当前时间和时区、App 语言 | yado_ai，再转发给 AI 服务商（美国用 OpenRouter，广州用阿里云百炼，见共享清单）；不转发账号 ID | 用户每次发起 | `Features/Voice/API/VoiceSessionContract.swift` |
 | AI 免费试用（未登录） | 和「AI 记账」相同的内容；另外带 App 随机生成的试用设备 ID（存在钥匙串里，只在本机，重装不变）和 Apple DeviceCheck 令牌 | yado_ai：按设备 ID 数这台设备还剩几次（每台设备 5 次），DeviceCheck 令牌交给 Apple 校验是不是真实设备；不关联任何账号 | 未登录的用户每次发起，以及语音区域出现时查一次剩余次数 | `Features/AI/GuestAITrial.swift`、`Features/AI/GuestAITrialStore.swift` |
 | AI 点数、签到 | 点数获得和消耗记录（时间、功能、模型档位、点数）、签到日期与连签天数、连签礼包的获得和打开记录、每次请求的不可还原输入指纹 | yado_ai | 使用 AI、点签到、开礼包时 | `Features/AI/AIBillingAPI.swift` |
+| 订阅图标 | 订阅名称（只有名字，不含金额、日期等）和 App Store 地区代码；点「图标不对」时报告该订阅名；下载图标库名单不带用户数据 | yado_ai：先查自己的图标库，查不到去 Apple App Store 搜索，必要时把名字交给 AI 服务商认（和 AI 记账同一家）；图标图片从 Apple 图片 CDN（mzstatic.com）下载 | 登录后打开订阅页时自动查还没查过的名字（找到的 30 天、没找到的 7 天后再查），打开订阅页或编辑页时按时更新图标库名单，用户点「图标不对」时；离线模式不发 | `Features/Subscriptions/SubscriptionServiceIcon.swift`、`Features/Subscriptions/SubscriptionIconCatalog.swift` |
 | 购买点数 | App 内购买的交易（Apple 签名的 JWS：交易编号、商品、购买时间、环境、appAccountToken）；服务端保存交易编号、商品、购买与退款时间、点数和随机生成的 appAccountToken。付款由 Apple 处理，收不到卡号和 Apple 账号 | yado_ai；Apple 的购买、退款通知也直接推给 yado_ai | 用户购买、App 启动补传、Apple 推送 | `Features/AI/AIPointsShop.swift`、`Features/AI/AIStoreKitClient.swift` |
 | 意见反馈 | 反馈文字；App 版本、系统版本、设备型号、App 语言；**用户打开开关时**附带最近最多 5 份 MetricKit 崩溃、卡顿、磁盘写入报告 | yado_hub（`hub-api.yado1225.top`） | 用户发送反馈 | `Features/Feedback/`、`Features/Diagnostics/` |
 | 服务器日志 | IP 地址、时间、接口、结果、耗时；部分服务记账号 ID 和设备 ID | 各后端 | 每次请求 | 各后端 |
@@ -52,7 +53,7 @@
 | --- | --- | --- |
 | 联系信息 | 姓名 | 昵称、Apple 登录提供的姓名 |
 | 联系信息 | 电子邮件地址 | 邮箱注册时填的邮箱、Apple 登录提供的邮箱（都存在 Logto；验证码邮件经阿里云邮件推送发出） |
-| 财务信息 | 其他财务信息 | 同步的账本（含订阅）；AI 记账时发送的账户余额、流水和订阅 |
+| 财务信息 | 其他财务信息 | 同步的账本（含订阅）；AI 记账时发送的账户余额、流水和订阅、查订阅图标时发送的订阅名 |
 | 用户内容 | 照片或视频 | 发给 AI 的图片；头像 |
 | 用户内容 | 客户支持 | 意见反馈 |
 | 用户内容 | 其他用户内容 | 发给 AI 的文字 |

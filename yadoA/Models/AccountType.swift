@@ -25,6 +25,8 @@ enum AccountLocalization {
     ///
     /// App 改名时只改 `app.name`。系统直接读取、不经过这里的文案没法用占位符，要另外改：
     /// `InfoPlist.xcstrings`（桌面名称、权限说明、备份文件类型名）和快捷指令的描述（`shortcut.screenshot.description`）。
+    /// 另外，英文分单复数的 `account.delete.summary.yadoa.synced_records` 也直接写着名字：
+    /// `{app}` 替换够不到复数变体里的文字，改名时一起改。
     static let appNamePlaceholder = "{app}"
 
     /// 按指定语言环境解析稳定的字符串目录键，文案里的 `{app}` 换成 App 名。

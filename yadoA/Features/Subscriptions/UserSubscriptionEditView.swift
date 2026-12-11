@@ -413,6 +413,8 @@ struct UserSubscriptionEditView: View {
         }
         .task {
             await refreshCatalog()
+            // 名单晚到时（首次安装、缓存被清、网络慢）名字可能已经填好了，补选一次分类
+            applySuggestedCategory()
         }
         .onAppear {
             // 从账本里找到的预填名字，打开时就按认出的服务选好分类
@@ -985,7 +987,14 @@ struct UserSubscriptionEditView: View {
                     if status != .cancelled {
                         pickerRow(
                             "subscription.edit.reminder",
-                            selection: $reminderDaysBefore,
+                            // 用户自己选过的提醒不再算自动设置的，换回别的状态时不撤掉
+                            selection: Binding(
+                                get: { reminderDaysBefore },
+                                set: {
+                                    isReminderAutoSet = false
+                                    reminderDaysBefore = $0
+                                }
+                            ),
                             current: reminderDaysBefore.map(reminderTitle) ?? text("subscription.reminder.option.none"),
                             identifier: "subscription-edit-reminder"
                         ) {
