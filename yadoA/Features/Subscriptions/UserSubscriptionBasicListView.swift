@@ -69,7 +69,7 @@ struct UserSubscriptionBasicListView: View {
         .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
     }
 
-    /// 一条订阅：点开编辑，左滑或长按删除。
+    /// 一条订阅：点开编辑，左滑或长按删除；显示着 App 图标时长按还能报「图标不对」。
     private func rowView(_ row: UserSubscriptionRowPresentation) -> some View {
         Button {
             onOpen(row.id)
@@ -77,7 +77,7 @@ struct UserSubscriptionBasicListView: View {
             UserSubscriptionBasicRow(row: row)
         }
         .buttonStyle(.plain)
-        .subscriptionDeleteActions(locale: locale) {
+        .subscriptionDeleteActions(locale: locale, iconName: row.title) {
             onDelete(row)
         }
         .accessibilityIdentifier("subscription-row-\(row.id.uuidString)")

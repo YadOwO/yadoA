@@ -8,6 +8,8 @@ import UIKit
 ///   换台设备按名字再查一次就有，不用改本地库和同步协议。改了订阅名就按新名字重新查。
 /// - 找到的 30 天后再核对一次（服务可能换图标，核对期间照旧显示旧图标），没找到的 7 天后再问，
 ///   服务端说「稍后再试」的不记、下次打开订阅页再问。
+/// - 用户在长按菜单里点「图标不对」：本机马上换回分类图标并告诉服务端（服务端攒够几个人的报错会停用这个叫法）；
+///   7 天后再问，服务端给的还是同一个图标就继续不显示，换了别的才显示。
 /// - 图片走 `URLSession` 的默认缓存（Apple 图片 CDN 给的缓存期很长），解码后的图片留在内存里。
 @Observable
 final class SubscriptionIconStore {
@@ -18,6 +20,15 @@ final class SubscriptionIconStore {
 
         /// 查询的时刻，用来判断该不该再问一次。
         let checkedAt: Date
+
+        /// 用户说过「图标不对」的图标地址；服务端再给同一个地址时也不显示。旧记录里没有这一项，读出来为 `nil`。
+        var rejectedIconURL: URL? = nil
+
+        /// 要显示的图标地址：没找到或被用户说过不对时为 `nil`。
+        var visibleIconURL: URL? {
+            guard let iconURL, iconURL != rejectedIconURL else { return nil }
+            return iconURL
+        }
     }
 
     /// App 里共用的一份：订阅概览、基础版列表、扇形卡叠都读它。
@@ -66,14 +77,14 @@ final class SubscriptionIconStore {
 
     // MARK: - 读取
 
-    /// 某个订阅名查到的图标地址；没查过、没找到时为 `nil`。
+    /// 某个订阅名要显示的图标地址；没查过、没找到、用户说过不对时为 `nil`。
     ///
     /// - Parameters:
     ///   - name: 订阅名。
     ///   - region: 地区代码，默认取 `AppRegion.code`。
     /// - Returns: 图标地址。
     func iconURL(forName name: String, region: String = SubscriptionIconStore.currentRegion) -> URL? {
-        entries[Self.cacheKey(name: name, region: region)]?.iconURL
+        entries[Self.cacheKey(name: name, region: region)]?.visibleIconURL
     }
 
     /// 已下载好的图标；还没下载时为 `nil`。
@@ -107,12 +118,18 @@ final class SubscriptionIconStore {
             guard let icons = try? await api.lookup(names: batch, region: region) else { break }
             for icon in icons {
                 let key = Self.cacheKey(name: icon.name, region: region)
+                // 用户说过不对的地址一直记着：服务端还给同一个就继续不显示
+                let rejected = updated[key]?.rejectedIconURL
                 switch icon.status {
                 case .found:
                     // 地址不合法时当作没找到，避免反复查
-                    updated[key] = Entry(iconURL: icon.iconUrl.flatMap(Self.validatedIconURL), checkedAt: now)
+                    updated[key] = Entry(
+                        iconURL: icon.iconUrl.flatMap(Self.validatedIconURL),
+                        checkedAt: now,
+                        rejectedIconURL: rejected
+                    )
                 case .notFound:
-                    updated[key] = Entry(iconURL: nil, checkedAt: now)
+                    updated[key] = Entry(iconURL: nil, checkedAt: now, rejectedIconURL: rejected)
                 case .retryLater, .unknown:
                     continue
                 }
@@ -121,6 +138,28 @@ final class SubscriptionIconStore {
         guard updated != entries else { return }
         entries = Self.trimmed(updated)
         saveEntries()
+    }
+
+    /// 用户点了「图标不对」：本机马上换回分类图标，再告诉服务端；告诉失败也不影响本机，不提示。
+    ///
+    /// 记下被否掉的地址并把查询时刻改成现在，7 天后再问服务端，换了别的图标才显示。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 地区代码。
+    ///   - api: 报错接口。
+    ///   - now: 当前时刻，测试可注入。
+    func reportWrongIcon(
+        name: String,
+        region: String = SubscriptionIconStore.currentRegion,
+        api: SubscriptionIconAPI,
+        now: Date = .now
+    ) async {
+        let key = Self.cacheKey(name: name, region: region)
+        guard let url = entries[key]?.visibleIconURL else { return }
+        entries[key] = Entry(iconURL: url, checkedAt: now, rejectedIconURL: url)
+        saveEntries()
+        try? await api.report(name: name.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// 下载并解码一张图标；已有或正在下载时直接返回，失败时保持显示分类图标。
@@ -172,7 +211,7 @@ final class SubscriptionIconStore {
         return "\(region.uppercased())|\(normalized)"
     }
 
-    /// 一条记录是不是该再问一次：没查过、找到的过了 30 天、没找到的过了 7 天。
+    /// 一条记录是不是该再问一次：没查过、找到的过了 30 天、没找到或被用户说过不对的过了 7 天。
     ///
     /// - Parameters:
     ///   - entry: 本机记录。
@@ -180,7 +219,7 @@ final class SubscriptionIconStore {
     /// - Returns: 该查时为 `true`。
     nonisolated static func needsLookup(_ entry: Entry?, now: Date) -> Bool {
         guard let entry else { return true }
-        let interval = entry.iconURL == nil ? notFoundRecheckInterval : foundRecheckInterval
+        let interval = entry.visibleIconURL == nil ? notFoundRecheckInterval : foundRecheckInterval
         return now.timeIntervalSince(entry.checkedAt) >= interval
     }
 
@@ -250,13 +289,15 @@ final class SubscriptionIconStore {
     }
 }
 
-/// yado_ai 的订阅图标查询接口：`POST /v1/yadoa/subscription-icons/lookup`，不调模型、不扣点。
+/// yado_ai 的订阅图标接口：`POST /v1/yadoa/subscription-icons/lookup` 查图标、`/report` 报告图标不对。
+///
+/// 不扣点：服务端先查自己的图标库，查不到再去 App Store 搜、必要时问模型认名字，费用由服务端承担。
 nonisolated struct SubscriptionIconAPI: Sendable {
     /// 一次最多查几个名字，与服务端一致。
     static let maxNamesPerRequest = 20
 
-    /// 单次请求的超时时长；服务端每个名字最多等 App Store 5 秒。
-    static let requestTimeout: TimeInterval = 15
+    /// 单次请求的超时时长：库里没有的名字服务端要搜 App Store、可能还要问模型，在后台查，不赶时间。
+    static let requestTimeout: TimeInterval = 30
 
     /// 服务端对一个名字的回答。
     enum Status: String, Decodable, Sendable {
@@ -293,10 +334,15 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         case unavailable
     }
 
-    /// 请求体。
+    /// 查询请求体。
     private struct RequestBody: Encodable {
         let names: [String]
         let region: String
+    }
+
+    /// 报错请求体。
+    private struct ReportBody: Encodable {
+        let name: String
     }
 
     /// 响应体。
@@ -337,27 +383,49 @@ nonisolated struct SubscriptionIconAPI: Sendable {
     /// - Returns: 每个名字的结果。
     /// - Throws: `Failure`。
     func lookup(names: [String], region: String) async throws -> [Icon] {
+        let data = try await post(path: "v1/yadoa/subscription-icons/lookup", body: RequestBody(names: names, region: region))
+        guard let body = try? JSONDecoder().decode(ResponseBody.self, from: data) else {
+            throw Failure.unavailable
+        }
+        return body.icons
+    }
+
+    /// 报告某个订阅显示的图标不对。
+    ///
+    /// - Parameter name: 订阅名。
+    /// - Throws: `Failure`。
+    func report(name: String) async throws {
+        _ = try await post(path: "v1/yadoa/subscription-icons/report", body: ReportBody(name: name))
+    }
+
+    /// 带登录凭证发一个 JSON POST 请求，返回 200 响应的正文。
+    ///
+    /// - Parameters:
+    ///   - path: 接口路径。
+    ///   - body: 请求体。
+    /// - Returns: 响应正文。
+    /// - Throws: 拿不到 access token 时为 `Failure.notSignedIn`，网络错误或非 200 时为 `Failure.unavailable`。
+    private func post(path: String, body: some Encodable) async throws -> Data {
         let token: String
         do {
             token = try await accessToken()
         } catch {
             throw Failure.notSignedIn
         }
-        var request = URLRequest(url: endpoint.appending(path: "v1/yadoa/subscription-icons/lookup"))
+        var request = URLRequest(url: endpoint.appending(path: path))
         request.httpMethod = "POST"
         request.timeoutInterval = Self.requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         AppVersion.apply(to: &request)
-        request.httpBody = try? JSONEncoder().encode(RequestBody(names: names, region: region))
+        request.httpBody = try? JSONEncoder().encode(body)
 
         guard let (data, response) = try? await session.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let body = try? JSONDecoder().decode(ResponseBody.self, from: data) else {
+              (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw Failure.unavailable
         }
-        return body.icons
+        return data
     }
 }
 
@@ -410,6 +478,39 @@ struct SubscriptionServiceIcon<Fallback: View>: View {
             if let url {
                 await store.loadImage(for: url)
             }
+        }
+    }
+}
+
+/// 订阅行长按菜单里的「图标不对」：只在这一行显示着真实 App 图标时出现。
+///
+/// 点了本机马上换回分类图标，再在后台告诉服务端；没登录时只在本机换回。
+struct SubscriptionWrongIconButton: View {
+    @Environment(\.locale) private var locale
+    @Environment(AuthStore.self) private var authStore: AuthStore?
+
+    /// 订阅名。
+    let name: String
+
+    var body: some View {
+        if SubscriptionIconStore.shared.iconURL(forName: name) != nil {
+            Button {
+                report()
+            } label: {
+                Label(AccountLocalization.string("subscription.action.wrong_icon", locale: locale), systemImage: "flag")
+            }
+        }
+    }
+
+    /// 本机换回分类图标并告诉服务端。
+    private func report() {
+        let authStore = authStore
+        let api = SubscriptionIconAPI(accessToken: {
+            guard let authStore else { throw SubscriptionIconAPI.Failure.notSignedIn }
+            return try await authStore.accessTokenForAIService()
+        })
+        Task {
+            await SubscriptionIconStore.shared.reportWrongIcon(name: name, api: api)
         }
     }
 }

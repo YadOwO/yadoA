@@ -36320,6 +36320,30 @@
         }
       }
     },
+    "subscription.action.wrong_icon" : {
+      "comment" : "订阅行长按菜单：显示的 App 图标和这个订阅对不上时点它，本机换回分类图标并告诉服务端",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong Icon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图标不对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖示不對"
+          }
+        }
+      }
+    },
     "subscription.add" : {
       "comment" : "订阅页添加按钮",
       "extractionState" : "manual",

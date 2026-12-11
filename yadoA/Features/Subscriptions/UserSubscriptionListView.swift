@@ -456,7 +456,7 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .subscriptionDeleteActions(locale: locale) {
+        .subscriptionDeleteActions(locale: locale, iconName: row.title) {
             requestDelete(candidate)
         }
         .accessibilityIdentifier("subscription-row-\(row.id.uuidString)")
@@ -640,7 +640,7 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .subscriptionDeleteActions(locale: locale) {
+        .subscriptionDeleteActions(locale: locale, iconName: occurrence.title) {
             requestDelete(candidate)
         }
         .accessibilityIdentifier("\(identifierPrefix)-\(occurrence.id)")
@@ -893,16 +893,20 @@ enum UserSubscriptionDeleteDialog {
 extension View {
     /// 订阅行的删除入口：左滑或长按出现「删除」，确认框由页面负责。完整版的概览、月历票据和基础版列表共用。
     ///
+    /// 长按菜单里还有「图标不对」，只在这一行显示着真实 App 图标时出现，见 `SubscriptionWrongIconButton`。
+    ///
     /// - Parameters:
     ///   - locale: 文案使用的语言环境。
+    ///   - iconName: 这一行的订阅名，用来找它显示的 App 图标。
     ///   - onDelete: 点了「删除」，由页面弹出确认。
-    func subscriptionDeleteActions(locale: Locale, onDelete: @escaping () -> Void) -> some View {
+    func subscriptionDeleteActions(locale: Locale, iconName: String, onDelete: @escaping () -> Void) -> some View {
         swipeActions(edge: .trailing, allowsFullSwipe: false) {
             // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
             UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
                 .tint(Color(.ledgerRed))
         }
         .contextMenu {
+            SubscriptionWrongIconButton(name: iconName)
             UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
         }
     }
