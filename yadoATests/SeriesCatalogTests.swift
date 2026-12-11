@@ -14,7 +14,7 @@ struct SeriesCatalogTests {
     /// 与 yado_run `/api/series.json` 同结构的目录：本 App、一个已上架产品、一个即将上线的产品。
     private static let catalogJSON = """
     {"version":1,"products":[
-      {"code":"yadoa","name":{"en":"yado Assets","zh":"芽豆资产"},"tagline":{"en":"A ledger that listens.","zh":"会听话的账本。"},
+      {"code":"yadoa","name":{"en":"yado Assets","zh":"芽豆账本"},"tagline":{"en":"A ledger that listens.","zh":"会听话的账本。"},
        "status":"coming-soon","accent":"#F0674C","iconURL":null,"appStoreId":null,
        "pageURL":{"en":"https://my.yado1225.top/works/yadoa/","zh":"https://my.yado1225.top/zh/works/yadoa/"}},
       {"code":"yadoi","name":{"en":"yado Items","zh":"芽豆有物"},"tagline":{"en":"What you own.","zh":"记录你拥有的东西。"},
@@ -146,7 +146,7 @@ struct SeriesCatalogTests {
 
     @Test("目录里只有本 App 自己时列表为空")
     func onlyCurrentAppMeansEmpty() async {
-        let json = #"{"products":[{"code":"yadoa","name":{"en":"yado Assets","zh":"芽豆资产"},"status":"coming-soon"}]}"#
+        let json = #"{"products":[{"code":"yadoa","name":{"en":"yado Assets","zh":"芽豆账本"},"status":"coming-soon"}]}"#
         let store = SeriesCatalogStore(fetcher: FakeSeriesFetcher(result: .success(Data(json.utf8))), defaults: makeDefaults())
         await store.refresh()
         #expect(store.products.isEmpty)

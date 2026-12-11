@@ -2066,19 +2066,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deleting your account doesn't cancel a Yado Asset Plus subscription. To stop being charged, cancel it in your App Store subscriptions first."
+            "value" : "Deleting your account doesn't cancel a {app} Plus subscription. To stop being charged, cancel it in your App Store subscriptions first."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "注销账号不会取消芽豆账本会员的订阅。要停止扣费，请先到 App Store 的订阅里取消。"
+            "value" : "注销账号不会取消{app}会员的订阅。要停止扣费，请先到 App Store 的订阅里取消。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "註銷帳號不會取消芽豆帳本會員的訂閱。要停止扣費，請先到 App Store 的訂閱裡取消。"
+            "value" : "註銷帳號不會取消{app}會員的訂閱。要停止扣費，請先到 App Store 的訂閱裡取消。"
           }
         }
       }
@@ -2222,19 +2222,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yado Asset"
+            "value" : "{app}"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆账本"
+            "value" : "{app}"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆帳本"
+            "value" : "{app}"
           }
         }
       }
@@ -2336,13 +2336,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆账本：同步了 %lld 条记录"
+            "value" : "{app}：同步了 %lld 条记录"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆帳本：同步了 %lld 筆紀錄"
+            "value" : "{app}：同步了 %lld 筆紀錄"
           }
         }
       }
@@ -4972,19 +4972,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This isn't a valid Yado Asset backup, or the file is damaged."
+            "value" : "This isn't a valid {app} backup, or the file is damaged."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这不是有效的芽豆账本备份文件，或文件已损坏。"
+            "value" : "这不是有效的{app}备份文件，或文件已损坏。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這不是有效的芽豆帳本備份檔案，或檔案已損毀。"
+            "value" : "這不是有效的{app}備份檔案，或檔案已損毀。"
           }
         }
       }
@@ -5018,19 +5018,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This file is too large to be a Yado Asset backup. Please choose the backup file you exported."
+            "value" : "This file is too large to be a {app} backup. Please choose the backup file you exported."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件太大，不像是芽豆账本的备份。请选择你导出的备份文件。"
+            "value" : "文件太大，不像是{app}的备份。请选择你导出的备份文件。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檔案太大，不像是芽豆帳本的備份。請選擇你匯出的備份檔案。"
+            "value" : "檔案太大，不像是{app}的備份。請選擇你匯出的備份檔案。"
           }
         }
       }
@@ -5064,19 +5064,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This backup was created by a newer version of Yado Asset. Update the app, then try again."
+            "value" : "This backup was created by a newer version of {app}. Update the app, then try again."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份备份由更新版本的芽豆账本生成，请先升级 App 再恢复。"
+            "value" : "这份备份由更新版本的{app}生成，请先升级 App 再恢复。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這份備份由更新版本的芽豆帳本產生，請先更新 App 再回復。"
+            "value" : "這份備份由更新版本的{app}產生，請先更新 App 再回復。"
           }
         }
       }
@@ -11733,7 +11733,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content is used only to complete this one bookkeeping request or lookup. After processing, the Yado Asset servers do not keep your text, images, or AI replies; only the points deduction record is kept. Your chat history stays on this device and is deleted automatically after 90 days. If you turn on “Help Improve AI”, data is kept as described for that switch."
+            "value" : "This content is used only to complete this one bookkeeping request or lookup. After processing, the {app} servers do not keep your text, images, or AI replies; only the points deduction record is kept. Your chat history stays on this device and is deleted automatically after 90 days. If you turn on “Help Improve AI”, data is kept as described for that switch."
           }
         },
         "zh-Hans" : {
@@ -11757,7 +11757,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content is used only to complete this one bookkeeping request or lookup. After processing, the Yado Asset servers do not keep your text, images, or AI replies; only the points deduction record is kept. Your chat history stays on this device and is deleted automatically after 90 days."
+            "value" : "This content is used only to complete this one bookkeeping request or lookup. After processing, the {app} servers do not keep your text, images, or AI replies; only the points deduction record is kept. Your chat history stays on this device and is deleted automatically after 90 days."
           }
         },
         "zh-Hans" : {
@@ -11805,7 +11805,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content goes to the Yado Asset servers in the United States first, which send it through OpenRouter to third-party AI model providers (Qwen models) for processing. Processing may take place in the United States or other countries or regions. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to OpenRouter or the model providers."
+            "value" : "This content goes to the {app} servers in the United States first, which send it through OpenRouter to third-party AI model providers (Qwen models) for processing. Processing may take place in the United States or other countries or regions. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to OpenRouter or the model providers."
           }
         },
         "zh-Hans" : {
@@ -11829,7 +11829,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content goes to the Yado Asset servers in mainland China first, which then pass it to third-party model providers in China for processing. See the [Third-Party Sharing List](yadoa-legal://sharing) for who they are. Your account identifier is not sent to the model providers."
+            "value" : "This content goes to the {app} servers in mainland China first, which then pass it to third-party model providers in China for processing. See the [Third-Party Sharing List](yadoa-legal://sharing) for who they are. Your account identifier is not sent to the model providers."
           }
         },
         "zh-Hans" : {
@@ -11877,7 +11877,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your iPhone converts speech to text. The recording itself is never sent to Yado Asset or the model provider."
+            "value" : "Your iPhone converts speech to text. The recording itself is never sent to {app} or the model provider."
           }
         },
         "zh-Hans" : {
@@ -13095,19 +13095,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yado Asset"
+            "value" : "{app}"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆账本"
+            "value" : "{app}"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆帳本"
+            "value" : "{app}"
           }
         }
       }
@@ -14506,19 +14506,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yado Asset Is Locked"
+            "value" : "{app} Is Locked"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆账本已锁定"
+            "value" : "{app}已锁定"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆帳本已鎖定"
+            "value" : "{app}已鎖定"
           }
         }
       }
@@ -14530,19 +14530,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yado Asset"
+            "value" : "{app}"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆账本"
+            "value" : "{app}"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆帳本"
+            "value" : "{app}"
           }
         }
       }
@@ -14554,19 +14554,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlock Yado Asset to view your ledger."
+            "value" : "Unlock {app} to view your ledger."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解锁芽豆账本，查看你的收支和账户。"
+            "value" : "解锁{app}，查看你的收支和账户。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解鎖芽豆帳本，查看你的收支和帳戶。"
+            "value" : "解鎖{app}，查看你的收支和帳戶。"
           }
         }
       }
@@ -14616,7 +14616,8 @@
             "value" : "芽豆帳本"
           }
         }
-      }
+      },
+      "comment" : "App 名，各语言只写在这里；其他文案里的 {app} 取文案时换成它（AccountLocalization.string）。桌面名称在 InfoPlist.xcstrings 的 CFBundleDisplayName，改名时一起改。"
     },
     "app.split.placeholder.accounts" : {
       "comment" : "宽屏两栏时账户页右栏还没打开账户时的提示",
@@ -21584,19 +21585,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once authorized, Yado Assets reads the total purchase price of your items in yado Items through yado’s servers, turns it into a valuation shown in Accounts, and counts it in net worth by default."
+            "value" : "Once authorized, {app} reads the total purchase price of your items in yado Items through yado’s servers, turns it into a valuation shown in Accounts, and counts it in net worth by default."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授权后，芽豆账本会通过芽豆的服务器，读取你在芽豆有物里的物品购入价合计，折算成估值显示在账户页，默认计入净资产。"
+            "value" : "授权后，{app}会通过芽豆的服务器，读取你在芽豆有物里的物品购入价合计，折算成估值显示在账户页，默认计入净资产。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授權後，芽豆帳本會透過芽豆的伺服器，讀取你在芽豆有物裡的物品購入價合計，折算成估值顯示在帳戶頁，預設計入淨資產。"
+            "value" : "授權後，{app}會透過芽豆的伺服器，讀取你在芽豆有物裡的物品購入價合計，折算成估值顯示在帳戶頁，預設計入淨資產。"
           }
         }
       }
@@ -21758,13 +21759,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先把芽豆账本更新到最新版本再授权。"
+            "value" : "请先把{app}更新到最新版本再授权。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先把芽豆帳本更新到最新版本再授權。"
+            "value" : "請先把{app}更新到最新版本再授權。"
           }
         }
       }
@@ -21776,19 +21777,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once authorized, Yado Assets can read the total purchase price of your items in yado Items, turn it into a valuation, and show it in Accounts and net worth. You can revoke this at any time."
+            "value" : "Once authorized, {app} can read the total purchase price of your items in yado Items, turn it into a valuation, and show it in Accounts and net worth. You can revoke this at any time."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授权后，芽豆账本可以读取你在芽豆有物里的物品购入价合计，折算成估值放进账户页和净资产。随时可以取消。"
+            "value" : "授权后，{app}可以读取你在芽豆有物里的物品购入价合计，折算成估值放进账户页和净资产。随时可以取消。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授權後，芽豆帳本可以讀取你在芽豆有物裡的物品購入價合計，折算成估值放進帳戶頁和淨資產。隨時可以取消。"
+            "value" : "授權後，{app}可以讀取你在芽豆有物裡的物品購入價合計，折算成估值放進帳戶頁和淨資產。隨時可以取消。"
           }
         }
       }
@@ -21872,19 +21873,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After this, Yado Assets stops reading purchase prices from yado Items. The Item Valuation row disappears from Accounts and is no longer counted in net worth."
+            "value" : "After this, {app} stops reading purchase prices from yado Items. The Item Valuation row disappears from Accounts and is no longer counted in net worth."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消后，芽豆账本不再读取芽豆有物的物品购入价，账户页的「物品估值」会消失，净资产也不再包含它。"
+            "value" : "取消后，{app}不再读取芽豆有物的物品购入价，账户页的「物品估值」会消失，净资产也不再包含它。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消後，芽豆帳本不再讀取芽豆有物的物品購入價，帳戶頁的「物品估值」會消失，淨資產也不再包含它。"
+            "value" : "取消後，{app}不再讀取芽豆有物的物品購入價，帳戶頁的「物品估值」會消失，淨資產也不再包含它。"
           }
         }
       }
@@ -27098,19 +27099,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Join Yado Asset Plus"
+            "value" : "Join {app} Plus"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开通芽豆账本会员"
+            "value" : "开通{app}会员"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開通芽豆帳本會員"
+            "value" : "開通{app}會員"
           }
         }
       }
@@ -27410,7 +27411,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Members only. Opens Yado Asset Plus."
+            "value" : "Members only. Opens {app} Plus."
           }
         },
         "zh-Hans" : {
@@ -27482,19 +27483,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yado Asset Plus"
+            "value" : "{app} Plus"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆账本会员"
+            "value" : "{app}会员"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆帳本會員"
+            "value" : "{app}會員"
           }
         }
       }
@@ -29522,7 +29523,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome to Yado Asset Plus"
+            "value" : "Welcome to {app} Plus"
           }
         },
         "zh-Hans" : {
@@ -30242,19 +30243,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter Yado Asset"
+            "value" : "Enter {app}"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "进入芽豆账本"
+            "value" : "进入{app}"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "進入芽豆帳本"
+            "value" : "進入{app}"
           }
         }
       }
@@ -31622,19 +31623,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Without agreeing, Yado Assets can only offer basic offline bookkeeping. Entries, accounts and charts still work and stay on this phone, but sign-in, cloud sync, AI bookkeeping and feedback are unavailable.\n\nYou can review and agree any time from the Profile tab."
+            "value" : "Without agreeing, {app} can only offer basic offline bookkeeping. Entries, accounts and charts still work and stay on this phone, but sign-in, cloud sync, AI bookkeeping and feedback are unavailable.\n\nYou can review and agree any time from the Profile tab."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不同意的话，芽豆账本只能提供基础的离线记账服务：记账、账户和图表照常可用，数据只存在这台手机上；登录、云同步、AI 记账和意见反馈都不能用。\n\n之后可以随时在「我的」页查看并同意。"
+            "value" : "不同意的话，{app}只能提供基础的离线记账服务：记账、账户和图表照常可用，数据只存在这台手机上；登录、云同步、AI 记账和意见反馈都不能用。\n\n之后可以随时在「我的」页查看并同意。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不同意的話，芽豆帳本只能提供基本的離線記帳服務：記帳、帳戶和圖表照常可用，資料只存在這支手機上；登入、雲端同步、AI 記帳和意見回饋都不能用。\n\n之後可以隨時在「我的」頁查看並同意。"
+            "value" : "不同意的話，{app}只能提供基本的離線記帳服務：記帳、帳戶和圖表照常可用，資料只存在這支手機上；登入、雲端同步、AI 記帳和意見回饋都不能用。\n\n之後可以隨時在「我的」頁查看並同意。"
           }
         }
       }
@@ -31910,19 +31911,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Before you use Yado Assets"
+            "value" : "Before you use {app}"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用芽豆账本前"
+            "value" : "使用{app}前"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用芽豆帳本前"
+            "value" : "使用{app}前"
           }
         }
       }
@@ -34939,19 +34940,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rate Yado Asset"
+            "value" : "Rate {app}"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "给芽豆账本评分"
+            "value" : "给{app}评分"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "給芽豆帳本評分"
+            "value" : "給{app}評分"
           }
         }
       }
@@ -36320,6 +36321,30 @@
         }
       }
     },
+    "subscription.action.wrong_icon" : {
+      "comment" : "订阅行长按菜单：显示的 App 图标和这个订阅对不上时点它，本机换回分类图标并告诉服务端",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong Icon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图标不对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖示不對"
+          }
+        }
+      }
+    },
     "subscription.add" : {
       "comment" : "订阅页添加按钮",
       "extractionState" : "manual",
@@ -37159,6 +37184,30 @@
         }
       }
     },
+    "subscription.edit.cost.monthly" : {
+      "comment" : "订阅编辑页：年付时金额下面的小字；%@ 是折算的每月金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ a month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月约 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月約 %@"
+          }
+        }
+      }
+    },
     "subscription.edit.delete" : {
       "comment" : "订阅编辑页底部的删除按钮",
       "extractionState" : "manual",
@@ -37203,6 +37252,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "扣款週期"
+          }
+        }
+      }
+    },
+    "subscription.edit.icon.reported" : {
+      "comment" : "订阅编辑页：点了「图标不对」后图标下面的小字，图标已换回分类图形",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reported. Showing the category instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已反馈，换回分类图形"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回報，換回分類圖形"
+          }
+        }
+      }
+    },
+    "subscription.edit.icon.undo" : {
+      "comment" : "订阅编辑页：撤销刚才的「图标不对」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復原"
+          }
+        }
+      }
+    },
+    "subscription.edit.icon.wrong" : {
+      "comment" : "订阅编辑页：服务图标下面的小字，图标和这个订阅对不上时点它",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong icon?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图标不对？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖示不對？"
           }
         }
       }
@@ -37326,6 +37447,54 @@
         }
       }
     },
+    "subscription.edit.name.rename" : {
+      "comment" : "订阅编辑页：名字是简称时名称下面的小签，点了换成正式名称；%@ 是换好的名字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成 %@"
+          }
+        }
+      }
+    },
+    "subscription.edit.name.rename.dismiss" : {
+      "comment" : "订阅编辑页：关掉「改成正式名称」小签的按钮（读屏用）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep This Name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用改"
+          }
+        }
+      }
+    },
     "subscription.edit.newerVersion" : {
       "comment" : "订阅编辑页顶部的说明：订阅的状态或周期是这一版不认识的值（来自更新版本），只能看不能改。",
       "extractionState" : "manual",
@@ -37339,13 +37508,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这条订阅来自更新版本的芽豆账本，升级 App 后才能修改。"
+            "value" : "这条订阅来自更新版本的{app}，升级 App 后才能修改。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這筆訂閱來自更新版本的芽豆帳本，更新 App 後才能修改。"
+            "value" : "這筆訂閱來自更新版本的{app}，更新 App 後才能修改。"
           }
         }
       }
@@ -37514,6 +37683,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增訂閱"
+          }
+        }
+      }
+    },
+    "subscription.edit.trial.reminder_footer" : {
+      "comment" : "订阅编辑页：选了试用中、自动设上提前 1 天提醒时的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll be reminded 1 day before the trial ends, so you can cancel in time if you don't want to keep it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用结束前 1 天提醒你，不想续费可以及时取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試用結束前 1 天提醒你，不想續訂可以及時取消。"
           }
         }
       }
@@ -43190,19 +43383,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow Yado Asset to use the microphone and speech recognition in Settings."
+            "value" : "Allow {app} to use the microphone and speech recognition in Settings."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在系统设置中允许芽豆账本使用麦克风和语音识别。"
+            "value" : "请在系统设置中允许{app}使用麦克风和语音识别。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在系統設定中允許芽豆帳本使用麥克風和語音辨識。"
+            "value" : "請在系統設定中允許{app}使用麥克風和語音辨識。"
           }
         }
       }

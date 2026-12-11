@@ -18,7 +18,18 @@ enum AccountLocalization {
     /// 已解析语言资源包缓存，避免列表重绘时重复查找 `.lproj`。
     private static let bundleCache = NSCache<NSString, Bundle>()
 
-    /// 按指定语言环境解析稳定的字符串目录键。
+    /// App 名所在的文案键，各语言的 App 名只写在这一条里。
+    static let appNameKey = "app.name"
+
+    /// 文案里代表 App 名的占位符，取文案时换成当前语言的 `app.name`。
+    ///
+    /// App 改名时只改 `app.name`。系统直接读取、不经过这里的文案没法用占位符，要另外改：
+    /// `InfoPlist.xcstrings`（桌面名称、权限说明、备份文件类型名）和快捷指令的描述（`shortcut.screenshot.description`）。
+    /// 另外，英文分单复数的 `account.delete.summary.yadoa.synced_records` 也直接写着名字：
+    /// `{app}` 替换够不到复数变体里的文字，改名时一起改。
+    static let appNamePlaceholder = "{app}"
+
+    /// 按指定语言环境解析稳定的字符串目录键，文案里的 `{app}` 换成 App 名。
     ///
     /// - Parameters:
     ///   - key: `Localizable.xcstrings` 中的稳定键。
@@ -26,7 +37,10 @@ enum AccountLocalization {
     /// - Returns: 已本地化的文案；资源缺失时由系统安全回退为键本身。
     static func string(_ key: String, locale: Locale = .current) -> String {
         let localizedBundle = bundle(for: locale)
-        return localizedBundle.localizedString(forKey: key, value: key, table: nil)
+        let value = localizedBundle.localizedString(forKey: key, value: key, table: nil)
+        guard value.contains(appNamePlaceholder) else { return value }
+        let appName = localizedBundle.localizedString(forKey: appNameKey, value: appNameKey, table: nil)
+        return value.replacingOccurrences(of: appNamePlaceholder, with: appName)
     }
 
     /// 查找并缓存指定语言环境对应的资源包。
