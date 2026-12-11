@@ -28,6 +28,17 @@
 - 第八节脚本：关键词检查不再只查「芽豆、资产」，把名称和副标题里的整词（中文按子串、英文按单词，单复数算同一个词）都查一遍。
 - 截图同步调整（`screenshots.html` 和截图演示数据）：去掉微信、支付宝等第三方商标（审核指南 5.2.1），前三张改成语音、账户和净资产、图表，会员功能加「会员 / Plus」小标签，最后一张换成「不登录先试 5 次」。
 
+## 2026-12-10 改名更新
+
+App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳本」），英文 Yado Asset 不变。为了上架避开「资产」，名称、副标题、关键词里都不再出现这个词。
+
+- 名称：zh-Hans「芽豆账本 - AI语音记账·多账户自动记账软件」、zh-Hant「芽豆帳本 - AI語音記帳·多帳戶自動記帳軟體」（23 字）。品牌里已经有「账本」，去掉了原来的「记账本」，补上「多账户」。
+- 副标题：zh-Hans「说一句话就记好，收支余额一目了然」、zh-Hant「說一句話就記好，收支餘額一目了然」（16 字），「账户资产」换成「收支余额」；名称里已经有「多账户」，副标题不再写「账户」。
+- 关键词：「账本」「收支」已经在名称、副标题里，从简繁关键词里删掉，空出的位置补「钱包、现金」（繁中「錢包、現金」）；「资产」「净资产」不补回来。
+- 英文名称、副标题、关键词不变。
+- 第八节脚本：名称、副标题的词表跟着换；另外检查简繁名称、副标题、关键词里没有「资产」「資產」。
+- App Store Connect 里的名称随 1.1 提审一起改。
+
 ## 〇、怎么用
 
 - 每个字段（名称、副标题、宣传文本、描述、关键词）都单独放在一个代码块里，整块复制粘贴，不要连标题和「字数」那一行一起选。
@@ -41,7 +52,7 @@
 
 | 字段 | 苹果上限 | zh-Hans 字数 | en-US 字数 | zh-Hant 字数 | en-GB 字数 |
 | --- | --- | --- | --- | --- | --- |
-| 名称 | 30 | 21 | 30 | 21 | 30 |
+| 名称 | 30 | 23 | 30 | 23 | 30 |
 | 副标题 | 30 | 16 | 29 | 16 | 29 |
 | 宣传文本 | 170 | 88 | 160 | 88 | 160 |
 | 描述 | 4000 | 1571 | 3972 | 1589 | 3972 |
@@ -67,7 +78,7 @@
 ### 1. 名称
 
 - 手机桌面显示的名字（`CFBundleDisplayName`）仍是「芽豆账本」和「Yado Asset」，只有 App Store 名称加了搜索词。
-- 2026-12-09 定下的 App Store 名称：zh-Hans / zh-Hant「芽豆账本 - AI语音记账本·自动记账软件」/「芽豆帳本 - AI語音記帳本·自動記帳軟體」（21 字）；en-US / en-GB「Yado Asset: AI Expense Tracker」（30 字，正好满）。
+- App Store 名称：zh-Hans / zh-Hant「芽豆账本 - AI语音记账·多账户自动记账软件」/「芽豆帳本 - AI語音記帳·多帳戶自動記帳軟體」（23 字，2026-12-10 改名后重定，见「2026-12-10 改名更新」）；en-US / en-GB「Yado Asset: AI Expense Tracker」（30 字，正好满）。
 - 副标题：zh-Hans / zh-Hant 各 16 字，en-US / en-GB 29 字。
 - 理由（品牌部分）：名称里的品牌词和手机桌面显示的名字一致（`yadoA/InfoPlist.xcstrings` 的 `CFBundleDisplayName`：en 是 Yado Asset，zh-Hans 是芽豆账本，zh-Hant 是芽豆帳本）；yado_run 的隐私政策和用户协议在 `dbd797d` 已经统一成 Yado Asset；截图页 `screenshots.html` 的 brand 也是 Yado Asset。
 
@@ -77,8 +88,6 @@
 | --- | --- | --- |
 | yado_run `src/data/products.ts` 第 137 行 | yadoa 的 `name.en`，是官网产品页的英文标题 | 官网访客 |
 | yado_run `src/content/legal/yadoa/en/sharing.md` 共 5 处 | 第 63 行 1 处、第 67 行 2 处、第 69 行 2 处 | 英文版第三方信息共享清单的读者 |
-| yadoA `yadoA/Localizable.xcstrings` 的英文：`privacy.agreement.title`、`privacy.agreement.decline.alert.message` | 「Before you use Yado Assets」等 | 系统地区是中国大陆、首次启动的同意卡，线上包能看到 |
-| yadoA `yadoA/Localizable.xcstrings` 的英文：`dataLink.intro`、`dataLink.consent.intro`、`dataLink.revoke.confirm.message` | 数据联动页的说明 | 线上暂时看不到（数据联动在线上藏着） |
 | yadoA `yadoATests/SeriesCatalogTests.swift` 第 17、149 行 | 测试用的假数据，不是对外文案 | 只有开发者；可以不改 |
 
 **如果上面定下的名称被占用**，给两个备选（2026-12-09 前写的，是比较短的写法；备选名带了 voice、语音记账，用的话副标题和关键词里的这些词要拿掉，免得重复，用之前重跑第八节的脚本）：
@@ -166,15 +175,15 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 
 <!-- field: zh-Hans name -->
 ```
-芽豆账本 - AI语音记账本·自动记账软件
+芽豆账本 - AI语音记账·多账户自动记账软件
 ```
-字数：21 / 30
+字数：23 / 30
 
 ### 副标题
 
 <!-- field: zh-Hans subtitle -->
 ```
-说一句话就记好，账户资产一目了然
+说一句话就记好，收支余额一目了然
 ```
 字数：16 / 30
 
@@ -249,11 +258,11 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 
 <!-- field: zh-Hans keywords -->
 ```
-记账app,家庭记账,个人记账,账本,收支,账单,花销,开销,消费,流水,生活,日常,记录,明细,信用卡,银行卡,订阅管理,周期记账,存钱,小票,拍照记账,图表,分类,提醒,备份,外币,财务,省钱
+记账app,家庭记账,个人记账,账单,花销,开销,消费,流水,生活,日常,记录,明细,信用卡,银行卡,钱包,现金,订阅管理,周期记账,存钱,小票,拍照记账,图表,分类,提醒,备份,外币,财务,省钱
 ```
 字数：98 / 100
 
-选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、资产、语音记账、自动记账、记账软件，所以也没有「净资产」）；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
+选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、账本、语音记账、多账户、自动记账、记账软件、收支、余额）；为了上架，名称、副标题、关键词都不写「资产」，所以也没有「净资产」；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
 
 ## 三、英文（en-US）
 
@@ -355,15 +364,15 @@ money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring
 
 <!-- field: zh-Hant name -->
 ```
-芽豆帳本 - AI語音記帳本·自動記帳軟體
+芽豆帳本 - AI語音記帳·多帳戶自動記帳軟體
 ```
-字数：21 / 30
+字数：23 / 30
 
 ### 繁體副標題
 
 <!-- field: zh-Hant subtitle -->
 ```
-說一句話就記好，帳戶資產一目了然
+說一句話就記好，收支餘額一目了然
 ```
 字数：16 / 30
 
@@ -438,7 +447,7 @@ money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring
 
 <!-- field: zh-Hant keywords -->
 ```
-記帳app,家庭記帳,個人記帳,帳本,收支,帳單,花費,開銷,消費,明細,生活,日常,記錄,信用卡,金融卡,訂閱管理,週期記帳,存錢,收據,拍照記帳,圖表,分類,提醒,備份,外幣,財務,省錢
+記帳app,家庭記帳,個人記帳,帳單,花費,開銷,消費,明細,生活,日常,記錄,信用卡,金融卡,錢包,現金,訂閱管理,週期記帳,存錢,收據,拍照記帳,圖表,分類,提醒,備份,外幣,財務,省錢
 ```
 字数：95 / 100
 
@@ -705,8 +714,8 @@ LABELS = {"name": "名称", "subtitle": "副标题", "promo": "宣传文本", "d
 # 关键词里不能重复名称和副标题里的词（名称、副标题、关键词三个字段的词是合在一起搜的）
 # 中文按子串比较，英文按单词比较（单复数算同一个词）；「记账」「账本」这类单字级的重叠不查，只查整词
 NAME_WORDS = {
-    "zh-Hans": ["芽豆", "资产", "语音记账", "自动记账", "记账软件", "一目了然", "ai"],
-    "zh-Hant": ["芽豆", "資產", "語音記帳", "自動記帳", "記帳軟體", "一目了然", "ai"],
+    "zh-Hans": ["芽豆", "账本", "语音记账", "多账户", "自动记账", "记账软件", "收支", "余额", "一目了然", "ai"],
+    "zh-Hant": ["芽豆", "帳本", "語音記帳", "多帳戶", "自動記帳", "記帳軟體", "收支", "餘額", "一目了然", "ai"],
     "en-US": ["yado", "asset", "ai", "expense", "tracker", "voice", "bookkeeping", "net", "worth"],
     "en-GB": ["yado", "asset", "ai", "expense", "tracker", "voice", "bookkeeping", "net", "worth"],
 }
@@ -757,6 +766,14 @@ for lang, name, body in fields:
         problems += len(bad)
         print(f"关键词检查 {lang}：{'；'.join(bad) if bad else '通过'}")
 
+# 为了上架，简繁的名称、副标题、关键词（含备选名）都不写「资产」
+SEARCH_BANNED = {"zh-Hans": ["资产"], "zh-Hant": ["資產"]}
+asset_hits = [(lang, name) for lang, name, body in fields
+              if name.split("-alt")[0] in ("name", "subtitle", "keywords")
+              and any(w in body for w in SEARCH_BANNED.get(lang, []))]
+problems += len(asset_hits)
+print("资产检查：" + ("未发现" if not asset_hits else "；".join(f"{lang} {name} 写了资产" for lang, name in asset_hits)))
+
 # 网址里的 .top 会被「top」命中，扫禁用词前先去掉网址
 hits = [(lang, name, p) for lang, name, body in fields for p in BANNED if re.search(p, re.sub(r"https?://\S+", "", body), re.I)]
 problems += len(hits)
@@ -786,7 +803,7 @@ sys.exit(1 if problems else 0)
 EOF
 ```
 
-实际输出（2026-12-09 运行，退出码 0）：
+实际输出（2026-12-10 运行，退出码 0）：
 
 ```text
 字段 | 语言 | 字数 | 上限 | 是否超限
@@ -794,7 +811,7 @@ EOF
 名称（备选） | zh-Hans | 13 | 30 | 未超限
 名称（备选） | en-US | 24 | 30 | 未超限
 名称（备选） | en-US | 30 | 30 | 未超限
-名称 | zh-Hans | 21 | 30 | 未超限
+名称 | zh-Hans | 23 | 30 | 未超限
 副标题 | zh-Hans | 16 | 30 | 未超限
 宣传文本 | zh-Hans | 88 | 170 | 未超限
 描述 | zh-Hans | 1571 | 4000 | 未超限
@@ -804,7 +821,7 @@ EOF
 宣传文本 | en-US | 160 | 170 | 未超限
 描述 | en-US | 3972 | 4000 | 未超限
 关键词 | en-US | 100 | 100 | 未超限
-名称 | zh-Hant | 21 | 30 | 未超限
+名称 | zh-Hant | 23 | 30 | 未超限
 副标题 | zh-Hant | 16 | 30 | 未超限
 宣传文本 | zh-Hant | 88 | 170 | 未超限
 描述 | zh-Hant | 1589 | 4000 | 未超限
@@ -818,6 +835,7 @@ EOF
 关键词检查 en-US：通过
 关键词检查 zh-Hant：通过
 关键词检查 en-GB：通过
+资产检查：未发现
 禁用词检查：未发现
 链接检查 zh-Hans：通过
 链接检查 en-US：通过
