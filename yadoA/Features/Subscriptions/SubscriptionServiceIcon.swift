@@ -1,0 +1,425 @@
+import SwiftUI
+import UIKit
+
+/// 订阅服务的真实 App 图标：按订阅名去 yado_ai 查（服务端在 App Store 里找），查到后替换列表里的分类图标。
+///
+/// - 只把订阅名和地区发给服务端，不发金额、日期等别的订阅信息；没登录、离线模式下不查，照旧显示分类图标。
+/// - 结果按「地区 + 订阅名」记在本机 `UserDefaults`，不进 SwiftData、不同步：图标由名字推出来，
+///   换台设备按名字再查一次就有，不用改本地库和同步协议。改了订阅名就按新名字重新查。
+/// - 找到的 30 天后再核对一次（服务可能换图标，核对期间照旧显示旧图标），没找到的 7 天后再问，
+///   服务端说「稍后再试」的不记、下次打开订阅页再问。
+/// - 图片走 `URLSession` 的默认缓存（Apple 图片 CDN 给的缓存期很长），解码后的图片留在内存里。
+@Observable
+final class SubscriptionIconStore {
+    /// 本机记下的一个名字的查询结果。
+    nonisolated struct Entry: Codable, Equatable, Sendable {
+        /// 图标地址；为 `nil` 表示服务端确认没有对得上的 App。
+        let iconURL: URL?
+
+        /// 查询的时刻，用来判断该不该再问一次。
+        let checkedAt: Date
+    }
+
+    /// App 里共用的一份：订阅概览、基础版列表、扇形卡叠都读它。
+    static let shared = SubscriptionIconStore()
+
+    /// 本机记录所用的 `UserDefaults` 键。
+    nonisolated static let storageKey = "subscription.serviceIcon.entries.v1"
+
+    /// 找到图标的名字多久后再核对一次。
+    nonisolated static let foundRecheckInterval: TimeInterval = 30 * 24 * 60 * 60
+
+    /// 没找到图标的名字多久后再问一次。
+    nonisolated static let notFoundRecheckInterval: TimeInterval = 7 * 24 * 60 * 60
+
+    /// 本机最多记多少个名字，超出时删最早查的。
+    nonisolated static let maxEntries = 300
+
+    /// 已查过的名字，键见 `cacheKey(name:region:)`。
+    private(set) var entries: [String: Entry]
+
+    /// 已下载并解码的图标，按图标地址存。
+    private var images: [URL: UIImage] = [:]
+
+    /// 正在下载的图标地址，避免同一张图同时下载几次。
+    @ObservationIgnored private var loadingImageURLs: Set<URL> = []
+
+    /// 是否正在向服务端查询，避免页面反复出现时并发查询。
+    @ObservationIgnored private var isRefreshing = false
+
+    /// 保存记录的 `UserDefaults`。
+    @ObservationIgnored private let defaults: UserDefaults
+
+    /// 下载图标用的网络会话。
+    @ObservationIgnored private let session: URLSession
+
+    /// 创建图标仓库并读出本机记录。
+    ///
+    /// - Parameters:
+    ///   - defaults: 保存记录的 `UserDefaults`；测试可注入独立套件。
+    ///   - session: 下载图标用的网络会话。
+    init(defaults: UserDefaults = .standard, session: URLSession = .shared) {
+        self.defaults = defaults
+        self.session = session
+        self.entries = Self.loadEntries(from: defaults)
+    }
+
+    // MARK: - 读取
+
+    /// 某个订阅名查到的图标地址；没查过、没找到时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 地区代码，默认取 `AppRegion.code`。
+    /// - Returns: 图标地址。
+    func iconURL(forName name: String, region: String = SubscriptionIconStore.currentRegion) -> URL? {
+        entries[Self.cacheKey(name: name, region: region)]?.iconURL
+    }
+
+    /// 已下载好的图标；还没下载时为 `nil`。
+    ///
+    /// - Parameter url: 图标地址。
+    /// - Returns: 解码后的图片。
+    func image(for url: URL) -> UIImage? {
+        images[url]
+    }
+
+    // MARK: - 查询与下载
+
+    /// 把还没查过或该再问一次的订阅名发给服务端，记下结果。
+    ///
+    /// 失败（没网、没登录、服务端出错）时什么都不记、不提示，下次打开订阅页再试。
+    ///
+    /// - Parameters:
+    ///   - names: 当前全部订阅名。
+    ///   - region: 地区代码。
+    ///   - api: 查询接口。
+    ///   - now: 当前时刻，测试可注入。
+    func refresh(names: [String], region: String, api: SubscriptionIconAPI, now: Date = .now) async {
+        guard !isRefreshing else { return }
+        let pending = Self.namesNeedingLookup(names, region: region, entries: entries, now: now)
+        guard !pending.isEmpty else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
+        var updated = entries
+        for batch in pending.chunked(into: SubscriptionIconAPI.maxNamesPerRequest) {
+            guard let icons = try? await api.lookup(names: batch, region: region) else { break }
+            for icon in icons {
+                let key = Self.cacheKey(name: icon.name, region: region)
+                switch icon.status {
+                case .found:
+                    // 地址不合法时当作没找到，避免反复查
+                    updated[key] = Entry(iconURL: icon.iconUrl.flatMap(Self.validatedIconURL), checkedAt: now)
+                case .notFound:
+                    updated[key] = Entry(iconURL: nil, checkedAt: now)
+                case .retryLater, .unknown:
+                    continue
+                }
+            }
+        }
+        guard updated != entries else { return }
+        entries = Self.trimmed(updated)
+        saveEntries()
+    }
+
+    /// 下载并解码一张图标；已有或正在下载时直接返回，失败时保持显示分类图标。
+    ///
+    /// - Parameter url: 图标地址。
+    func loadImage(for url: URL) async {
+        guard images[url] == nil, !loadingImageURLs.contains(url) else { return }
+        loadingImageURLs.insert(url)
+        defer { loadingImageURLs.remove(url) }
+
+        let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: 15)
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let image = UIImage(data: data) else { return }
+        images[url] = image
+    }
+
+    // MARK: - 清除
+
+    /// 清空本机记录：清除本地数据时调用，订阅都删了，订阅名也不该留在本机。
+    ///
+    /// - Parameter defaults: 保存记录的 `UserDefaults`。
+    static func clear(in defaults: UserDefaults) {
+        defaults.removeObject(forKey: storageKey)
+        if defaults === UserDefaults.standard {
+            shared.entries = [:]
+            shared.images = [:]
+        }
+    }
+
+    // MARK: - 规则（纯函数，便于测试）
+
+    /// 当前地区代码：手机地区（开发包可模拟），取不到时按美区。
+    nonisolated static var currentRegion: String {
+        AppRegion.code ?? "US"
+    }
+
+    /// 本机记录的键：地区加上归一化的订阅名（去首尾空白、连续空白合成一个、小写）。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 地区代码。
+    /// - Returns: 键；订阅名为空时也有值，但不会被查询。
+    nonisolated static func cacheKey(name: String, region: String) -> String {
+        let normalized = name
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+            .lowercased()
+        return "\(region.uppercased())|\(normalized)"
+    }
+
+    /// 一条记录是不是该再问一次：没查过、找到的过了 30 天、没找到的过了 7 天。
+    ///
+    /// - Parameters:
+    ///   - entry: 本机记录。
+    ///   - now: 当前时刻。
+    /// - Returns: 该查时为 `true`。
+    nonisolated static func needsLookup(_ entry: Entry?, now: Date) -> Bool {
+        guard let entry else { return true }
+        let interval = entry.iconURL == nil ? notFoundRecheckInterval : foundRecheckInterval
+        return now.timeIntervalSince(entry.checkedAt) >= interval
+    }
+
+    /// 从全部订阅名里挑出要发给服务端的：去空白、按归一化后的名字去重、只留该查的。
+    ///
+    /// - Parameters:
+    ///   - names: 全部订阅名。
+    ///   - region: 地区代码。
+    ///   - entries: 本机记录。
+    ///   - now: 当前时刻。
+    /// - Returns: 要查的订阅名（去掉首尾空白），保持原顺序。
+    nonisolated static func namesNeedingLookup(
+        _ names: [String],
+        region: String,
+        entries: [String: Entry],
+        now: Date
+    ) -> [String] {
+        var seen: Set<String> = []
+        var result: [String] = []
+        for name in names {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let key = cacheKey(name: trimmed, region: region)
+            guard seen.insert(key).inserted, needsLookup(entries[key], now: now) else { continue }
+            result.append(trimmed)
+        }
+        return result
+    }
+
+    /// 只认 https 的 Apple 图片 CDN 地址，和服务端的核对一致。
+    ///
+    /// - Parameter value: 服务端返回的地址。
+    /// - Returns: 合格的地址；否则为 `nil`。
+    nonisolated static func validatedIconURL(_ value: String) -> URL? {
+        guard let url = URL(string: value),
+              url.scheme == "https",
+              let host = url.host(),
+              host.hasSuffix(".mzstatic.com") else { return nil }
+        return url
+    }
+
+    /// 超出条数上限时删掉最早查的记录。
+    ///
+    /// - Parameter entries: 全部记录。
+    /// - Returns: 不超过 `maxEntries` 条的记录。
+    nonisolated static func trimmed(_ entries: [String: Entry]) -> [String: Entry] {
+        guard entries.count > maxEntries else { return entries }
+        let kept = entries
+            .sorted { $0.value.checkedAt > $1.value.checkedAt }
+            .prefix(maxEntries)
+        return Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
+    }
+
+    // MARK: - 持久化
+
+    /// 从 `UserDefaults` 读出记录；没有或读不出来时为空。
+    private static func loadEntries(from defaults: UserDefaults) -> [String: Entry] {
+        guard let data = defaults.data(forKey: storageKey),
+              let decoded = try? JSONDecoder().decode([String: Entry].self, from: data) else { return [:] }
+        return decoded
+    }
+
+    /// 把记录写回 `UserDefaults`。
+    private func saveEntries() {
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        defaults.set(data, forKey: Self.storageKey)
+    }
+}
+
+/// yado_ai 的订阅图标查询接口：`POST /v1/yadoa/subscription-icons/lookup`，不调模型、不扣点。
+nonisolated struct SubscriptionIconAPI: Sendable {
+    /// 一次最多查几个名字，与服务端一致。
+    static let maxNamesPerRequest = 20
+
+    /// 单次请求的超时时长；服务端每个名字最多等 App Store 5 秒。
+    static let requestTimeout: TimeInterval = 15
+
+    /// 服务端对一个名字的回答。
+    enum Status: String, Decodable, Sendable {
+        /// 找到了图标。
+        case found
+        /// 确认没有对得上的 App。
+        case notFound = "not_found"
+        /// 这次没查，下次再问。
+        case retryLater = "retry_later"
+        /// 以后服务端新增的状态，按「下次再问」处理。
+        case unknown
+
+        init(from decoder: Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            self = Status(rawValue: raw) ?? .unknown
+        }
+    }
+
+    /// 一个名字的查询结果。
+    struct Icon: Decodable, Sendable {
+        /// 请求里的订阅名（服务端去掉了首尾空白）。
+        let name: String
+        /// 查询状态。
+        let status: Status
+        /// 找到时的图标地址。
+        let iconUrl: String?
+    }
+
+    /// 查询失败的原因；调用方一律静默忽略。
+    enum Failure: Error {
+        /// 没登录或登录过期。
+        case notSignedIn
+        /// 网络错误、非 200 响应或响应不符合契约。
+        case unavailable
+    }
+
+    /// 请求体。
+    private struct RequestBody: Encodable {
+        let names: [String]
+        let region: String
+    }
+
+    /// 响应体。
+    private struct ResponseBody: Decodable {
+        let icons: [Icon]
+    }
+
+    /// AI 服务地址（不含路径）。
+    let endpoint: URL
+
+    /// 网络会话。
+    let session: URLSession
+
+    /// 获取 AI 服务 access token 的动作。
+    let accessToken: @Sendable () async throws -> String
+
+    /// 创建接口。
+    ///
+    /// - Parameters:
+    ///   - endpoint: AI 服务地址；默认当前环境、当前服务器地区的地址。
+    ///   - session: 网络会话。
+    ///   - accessToken: 获取 access token 的动作。
+    init(
+        endpoint: URL = AuthConfig.aiServiceURL,
+        session: URLSession = .shared,
+        accessToken: @escaping @Sendable () async throws -> String
+    ) {
+        self.endpoint = endpoint
+        self.session = session
+        self.accessToken = accessToken
+    }
+
+    /// 查一批订阅名的图标。
+    ///
+    /// - Parameters:
+    ///   - names: 订阅名，不超过 `maxNamesPerRequest` 个。
+    ///   - region: 两位地区代码。
+    /// - Returns: 每个名字的结果。
+    /// - Throws: `Failure`。
+    func lookup(names: [String], region: String) async throws -> [Icon] {
+        let token: String
+        do {
+            token = try await accessToken()
+        } catch {
+            throw Failure.notSignedIn
+        }
+        var request = URLRequest(url: endpoint.appending(path: "v1/yadoa/subscription-icons/lookup"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = Self.requestTimeout
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        AppVersion.apply(to: &request)
+        request.httpBody = try? JSONEncoder().encode(RequestBody(names: names, region: region))
+
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let body = try? JSONDecoder().decode(ResponseBody.self, from: data) else {
+            throw Failure.unavailable
+        }
+        return body.icons
+    }
+}
+
+/// 订阅的服务图标：查到真实 App 图标时显示圆角图标，否则显示传入的分类图标。
+///
+/// 图标只是装饰，读屏不念；整行变淡、选中态等由外层处理。
+struct SubscriptionServiceIcon<Fallback: View>: View {
+    /// 订阅名。
+    let name: String
+
+    /// 图标边长。
+    let size: CGFloat
+
+    /// 没有真实图标时显示的分类图标。
+    let fallback: Fallback
+
+    /// 创建服务图标。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - size: 图标边长。
+    ///   - fallback: 没有真实图标时显示的分类图标。
+    init(name: String, size: CGFloat, @ViewBuilder fallback: () -> Fallback) {
+        self.name = name
+        self.size = size
+        self.fallback = fallback()
+    }
+
+    var body: some View {
+        let store = SubscriptionIconStore.shared
+        let url = store.iconURL(forName: name)
+        let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
+
+        Group {
+            if let url, let image = store.image(for: url) {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: size, height: size)
+                    .clipShape(shape)
+                    // 白底图标放在纸色背景上要有一道细边才看得出轮廓
+                    .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+            } else {
+                fallback
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: url) {
+            if let url {
+                await store.loadImage(for: url)
+            }
+        }
+    }
+}
+
+private extension Array {
+    /// 按固定大小切成几段，最后一段可能不满。
+    ///
+    /// - Parameter size: 每段大小，必须大于 0。
+    /// - Returns: 切好的段。
+    func chunked(into size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
+    }
+}

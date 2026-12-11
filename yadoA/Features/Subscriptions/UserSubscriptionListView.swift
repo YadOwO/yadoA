@@ -53,8 +53,11 @@ struct UserSubscriptionListView: View {
     /// 与首页、聊天页共享的语音状态，「截图导入」靠它把截图发进 AI 对话；预览里没有注入时不显示这个入口。
     @Environment(VoiceBookkeepingState.self) private var voice: VoiceBookkeepingState?
 
-    /// 隐私政策同意状态：离线模式不联网，不显示「截图导入」。
+    /// 隐私政策同意状态：离线模式不联网，不显示「截图导入」，也不查服务图标。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
+
+    /// 登录状态：登录后才去查订阅的服务图标；预览里没有注入时不查。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
 
     /// 账本里找到的疑似订阅；打开页面、订阅或周期记账变了时在本机重新算。
     @State private var ledgerCandidates: [UserSubscriptionLedgerCandidate] = []
@@ -79,6 +82,13 @@ struct UserSubscriptionListView: View {
         let subscriptionNames: [String]
         let ruleNotes: [String?]
         let currencyCode: String
+    }
+
+    /// 什么变了要重新查服务图标：订阅名、登录状态、是否离线。
+    private struct ServiceIconLookupKey: Equatable {
+        let subscriptionNames: [String]
+        let isSignedIn: Bool
+        let isOffline: Bool
     }
 
     var body: some View {
@@ -210,6 +220,13 @@ struct UserSubscriptionListView: View {
             currencyCode: ledgerCurrencyCode
         )) {
             refreshLedgerCandidates()
+        }
+        .task(id: ServiceIconLookupKey(
+            subscriptionNames: subscriptions.map(\.name),
+            isSignedIn: authStore?.isAuthenticated ?? false,
+            isOffline: privacyAgreement?.isOfflineMode ?? false
+        )) {
+            await refreshServiceIcons()
         }
         .onAppear {
             if canImportScreenshots {
@@ -772,6 +789,19 @@ struct UserSubscriptionListView: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.15)) {
             ledgerCandidates = found
         }
+    }
+
+    /// 把还没查过的订阅名发给 yado_ai 查服务的真实 App 图标（只发名字和地区）。
+    ///
+    /// 没登录、离线模式下不查；失败静默，列表照旧显示分类图标，下次打开订阅页再试。
+    private func refreshServiceIcons() async {
+        guard let authStore, authStore.isAuthenticated, privacyAgreement?.isOfflineMode != true else { return }
+        let api = SubscriptionIconAPI(accessToken: { try await authStore.accessTokenForAIService() })
+        await SubscriptionIconStore.shared.refresh(
+            names: subscriptions.map(\.name),
+            region: SubscriptionIconStore.currentRegion,
+            api: api
+        )
     }
 
     /// 打开相册选截图；点过一次「截图导入」就不再写「新」字。

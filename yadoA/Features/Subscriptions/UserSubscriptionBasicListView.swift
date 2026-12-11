@@ -95,12 +95,14 @@ private struct UserSubscriptionBasicRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: row.symbolName)
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 38, height: 38)
-                .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: row.id.handDrawnSeed))
-                .accessibilityHidden(true)
+            // 查到服务的真实 App 图标时显示图标，否则显示分类图标
+            SubscriptionServiceIcon(name: row.title, size: 38) {
+                Image(systemName: row.symbolName)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 38, height: 38)
+                    .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: row.id.handDrawnSeed))
+            }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(row.title)
