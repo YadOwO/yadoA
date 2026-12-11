@@ -211,17 +211,18 @@ struct UserSubscriptionUpcomingFanView: View {
         }
 
         return VStack(spacing: 0) {
-            // 上券：手绘墨点图标、服务名称、扣费日期
+            // 上券：服务的真实 App 图标（没查到时是手绘墨点分类图标）、服务名称、扣费日期
             VStack(spacing: 8) {
-                Image(systemName: item.symbolName)
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(isToday && isCenter ? Color(.ledgerRed) : Color.accentColor)
-                    .frame(width: 46, height: 46)
-                    .background(
-                        (isToday && isCenter ? Color(.ledgerRed) : Color.accentColor).opacity(0.09),
-                        in: HandDrawnBlob(seed: item.subscriptionID.handDrawnSeed)
-                    )
-                    .accessibilityHidden(true)
+                SubscriptionServiceIcon(name: item.title, size: 46) {
+                    Image(systemName: item.symbolName)
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(isToday && isCenter ? Color(.ledgerRed) : Color.accentColor)
+                        .frame(width: 46, height: 46)
+                        .background(
+                            (isToday && isCenter ? Color(.ledgerRed) : Color.accentColor).opacity(0.09),
+                            in: HandDrawnBlob(seed: item.subscriptionID.handDrawnSeed)
+                        )
+                }
 
                 Text(item.title)
                     .font(.system(.subheadline, design: .serif, weight: .semibold))

@@ -372,14 +372,15 @@ struct SubscriptionTicketCard: View {
         }
     }
 
-    /// 与周期记账、分类排行一致的手绘墨点底分类图标。
+    /// 查到服务的真实 App 图标时显示图标，否则是与周期记账、分类排行一致的手绘墨点底分类图标。
     private var iconBadge: some View {
-        Image(systemName: symbolName)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(Color.accentColor)
-            .frame(width: 36, height: 36)
-            .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: seed))
-            .accessibilityHidden(true)
+        SubscriptionServiceIcon(name: title, size: 36) {
+            Image(systemName: symbolName)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 36, height: 36)
+                .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: seed))
+        }
     }
 
     /// 标题右侧的短胶囊标签；印章在常规布局单独盖章，辅助字号下退化为浅红胶囊。

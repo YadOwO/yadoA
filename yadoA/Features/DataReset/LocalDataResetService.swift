@@ -85,6 +85,9 @@ final class LocalDataResetService {
         }
         // 账本已清空，上次备份时间和提醒暂缓都不再有意义；保存失败时上面已抛错，走不到这里。
         BackupReminderStore.clear(in: defaults)
+        // 订阅都删了，本机记下的订阅名和图标查询结果也一起清掉
+        SubscriptionIconStore.clear(in: defaults)
+        SubscriptionIconCatalog.clearDismissedRenames(in: defaults)
         // 预置行与被删的行标识相同，放在独立保存里补回，避免同一次保存里先删后插同一唯一标识。
         try? LocalCategoryRepository(container: container).ensurePresets()
         // 对话记录跟随账本一起清空，当前对话段不能再引用已清空的数据

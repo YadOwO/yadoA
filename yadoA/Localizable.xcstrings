@@ -36321,6 +36321,30 @@
         }
       }
     },
+    "subscription.action.wrong_icon" : {
+      "comment" : "订阅行长按菜单：显示的 App 图标和这个订阅对不上时点它，本机换回分类图标并告诉服务端",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong Icon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图标不对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖示不對"
+          }
+        }
+      }
+    },
     "subscription.add" : {
       "comment" : "订阅页添加按钮",
       "extractionState" : "manual",
@@ -37160,6 +37184,30 @@
         }
       }
     },
+    "subscription.edit.cost.monthly" : {
+      "comment" : "订阅编辑页：年付时金额下面的小字；%@ 是折算的每月金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ a month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月约 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月約 %@"
+          }
+        }
+      }
+    },
     "subscription.edit.delete" : {
       "comment" : "订阅编辑页底部的删除按钮",
       "extractionState" : "manual",
@@ -37204,6 +37252,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "扣款週期"
+          }
+        }
+      }
+    },
+    "subscription.edit.icon.reported" : {
+      "comment" : "订阅编辑页：点了「图标不对」后图标下面的小字，图标已换回分类图形",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reported. Showing the category instead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已反馈，换回分类图形"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回報，換回分類圖形"
+          }
+        }
+      }
+    },
+    "subscription.edit.icon.undo" : {
+      "comment" : "订阅编辑页：撤销刚才的「图标不对」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復原"
+          }
+        }
+      }
+    },
+    "subscription.edit.icon.wrong" : {
+      "comment" : "订阅编辑页：服务图标下面的小字，图标和这个订阅对不上时点它",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong icon?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图标不对？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖示不對？"
           }
         }
       }
@@ -37323,6 +37443,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名稱，例如 ChatGPT Plus"
+          }
+        }
+      }
+    },
+    "subscription.edit.name.rename" : {
+      "comment" : "订阅编辑页：名字是简称时名称下面的小签，点了换成正式名称；%@ 是换好的名字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成 %@"
+          }
+        }
+      }
+    },
+    "subscription.edit.name.rename.dismiss" : {
+      "comment" : "订阅编辑页：关掉「改成正式名称」小签的按钮（读屏用）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep This Name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用改"
           }
         }
       }
@@ -37515,6 +37683,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增訂閱"
+          }
+        }
+      }
+    },
+    "subscription.edit.trial.reminder_footer" : {
+      "comment" : "订阅编辑页：选了试用中、自动设上提前 1 天提醒时的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll be reminded 1 day before the trial ends, so you can cancel in time if you don't want to keep it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用结束前 1 天提醒你，不想续费可以及时取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試用結束前 1 天提醒你，不想續訂可以及時取消。"
           }
         }
       }
