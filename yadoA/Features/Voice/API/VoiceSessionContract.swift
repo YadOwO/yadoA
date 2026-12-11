@@ -1872,8 +1872,14 @@ nonisolated enum VoiceSessionCapability: String, Encodable, Equatable, Sendable 
     /// 声明后查询结果里的外币记录带 `originalAmount`、`originalCurrency`。
     case foreignCurrency = "foreign_currency"
 
+    /// 外币账户：账户页能选币种新建外币账户（会员功能），上下文里外币账户带 `currency`、`convertedBalance`。
+    /// 语音只建主货币账户；声明后用户要建外币账户时，服务端请用户到 App 里新建，不会建成主货币账户。
+    case foreignAccounts = "foreign_accounts"
+
     /// 当前版本声明的能力；声明某项能力前，它对应的工具必须都能解码和执行。
-    static let declared: [VoiceSessionCapability] = [.accountTools, .recurringTools, .subscriptionTools, .foreignCurrency]
+    static let declared: [VoiceSessionCapability] = [
+        .accountTools, .recurringTools, .subscriptionTools, .foreignCurrency, .foreignAccounts
+    ]
 }
 
 /// 一次请求：会话上下文与截至目前的全部事件。

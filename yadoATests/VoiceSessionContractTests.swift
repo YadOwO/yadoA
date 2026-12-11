@@ -469,7 +469,7 @@ struct VoiceSessionContractTests {
         }
     }
 
-    @Test("当前版本声明账户工具、周期记账工具、订阅工具和外币")
+    @Test("当前版本声明账户工具、周期记账工具、订阅工具、外币和外币账户")
     func declaresCapabilities() throws {
         let request = VoiceSessionTurnRequest(
             locale: "zh-Hans", capabilities: VoiceSessionCapability.declared, now: "2026-10-20T12:30:00+08:00",
@@ -477,7 +477,7 @@ struct VoiceSessionContractTests {
         )
         #expect(
             try jsonObject(request)["capabilities"] as? [String]
-                == ["account_tools", "recurring_tools", "subscription_tools", "foreign_currency"]
+                == ["account_tools", "recurring_tools", "subscription_tools", "foreign_currency", "foreign_accounts"]
         )
     }
 
