@@ -97,7 +97,7 @@ export type Overlay = {
 };
 
 /** App Store 上的名字，和截图一致。 */
-export const BRAND: Bilingual = {zh: '芽豆资产', en: 'Yado Asset'};
+export const BRAND: Bilingual = {zh: '芽豆账本', en: 'Yado Asset'};
 
 const TITLE: Bilingual = {zh: '每一笔，都有手感', en: 'Every entry, with a feel.'};
 
