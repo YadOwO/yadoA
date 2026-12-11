@@ -252,6 +252,31 @@ struct VoiceSessionContractTests {
         }
     }
 
+    @Test("请求带新建账户能选的机构，没有时不编码")
+    func requestEncodesAccountTemplatesOnlyWhenPresent() throws {
+        var request = VoiceSessionTurnRequest(
+            locale: "en",
+            capabilities: [.accountTools],
+            now: "2026-10-20T12:30:00-07:00",
+            defaultAccountId: nil,
+            accounts: [],
+            categories: [],
+            events: [.user(text: "add a Chase card", selectedOptionId: nil)],
+            currency: "USD"
+        )
+        #expect(try jsonObject(request)["accountTemplates"] == nil)
+
+        request.accountTemplates = [
+            VoiceAccountTemplateOption(id: "debitCard.chase", name: "Chase"),
+            VoiceAccountTemplateOption(id: "debitCard.other", name: "Other Bank"),
+        ]
+        let templates = try #require(try jsonObject(request)["accountTemplates"] as? [[String: Any]])
+        #expect(templates.count == 2)
+        #expect(templates[0]["id"] as? String == "debitCard.chase")
+        #expect(templates[0]["name"] as? String == "Chase")
+        #expect(templates[1]["id"] as? String == "debitCard.other")
+    }
+
     @Test("会话上下文带账本币种，币种不同的账户不能记账")
     func sessionContextCarriesLedgerCurrency() throws {
         let container = try AccountDataContainer.inMemory().modelContainer

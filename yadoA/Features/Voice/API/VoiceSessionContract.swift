@@ -1902,8 +1902,13 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
     /// 账本币种，ISO 4217 三位大写字母；模型按它记账，用户说的货币单位不换算。总是编码，服务端不带时按 `CNY` 处理。
     var currency: String
 
+    /// 手机所在地区新建账户时能选的机构（与添加账户页一致），语音新建账户时模型从里面挑；为空时不编码。
+    ///
+    /// 服务端不带这个字段时按大陆的银行、钱包处理；旧服务端不认识时直接忽略。
+    var accountTemplates: [VoiceAccountTemplateOption] = []
+
     private enum CodingKeys: String, CodingKey {
-        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency
+        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency, accountTemplates
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1916,7 +1921,19 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
         try container.encode(categories, forKey: .categories)
         try container.encode(events, forKey: .events)
         try container.encode(currency, forKey: .currency)
+        if !accountTemplates.isEmpty {
+            try container.encode(accountTemplates, forKey: .accountTemplates)
+        }
     }
+}
+
+/// 新建账户时能选的一个机构。
+nonisolated struct VoiceAccountTemplateOption: Encodable, Equatable, Sendable {
+    /// 完整模板编号「类型.代码」，例如 `debitCard.chase`，即 `AccountTemplate.id`。
+    var id: String
+
+    /// App 里显示的机构名称，最多 50 字。
+    var name: String
 }
 
 /// 追问时供用户点选的候选项。
