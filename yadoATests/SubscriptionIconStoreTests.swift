@@ -37,6 +37,11 @@ struct SubscriptionIconStoreTests {
         return defaults
     }
 
+    /// 没有任何服务的本机名单，免得读到测试宿主里真的名单文件。
+    private static func makeCatalog() throws -> SubscriptionIconCatalog {
+        try SubscriptionIconCatalogTests.makeCatalog(services: [])
+    }
+
     /// 连到桩服务的查询接口。
     private static func makeAPI(endpoint: URL) -> SubscriptionIconAPI {
         SubscriptionIconAPI(endpoint: endpoint, session: StubURLProtocol.makeSession(), accessToken: { "ai-token" })
@@ -112,7 +117,7 @@ struct SubscriptionIconStoreTests {
     func refreshRecordsResults() async throws {
         let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)
         let defaults = try Self.makeDefaults()
-        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession())
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
 
         await store.refresh(
             names: ["Netflix", "健身房", "Spotify"],
@@ -126,7 +131,7 @@ struct SubscriptionIconStoreTests {
         #expect(store.entries[gymKey] == SubscriptionIconStore.Entry(iconURL: nil, checkedAt: Self.now))
         #expect(store.entries[SubscriptionIconStore.cacheKey(name: "Spotify", region: Self.region)] == nil)
 
-        let reloaded = SubscriptionIconStore(defaults: defaults)
+        let reloaded = SubscriptionIconStore(defaults: defaults, catalog: try Self.makeCatalog())
         #expect(reloaded.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == Self.iconURLString)
 
         let requests = StubURLProtocol.recordedRequests(for: endpoint)
@@ -145,7 +150,7 @@ struct SubscriptionIconStoreTests {
     @Test("都查过且没到再问的时候：不发请求")
     func refreshSkipsWhenNothingPending() async throws {
         let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)
-        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession())
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
         let api = Self.makeAPI(endpoint: endpoint)
 
         await store.refresh(names: ["Netflix", "健身房"], region: Self.region, api: api, now: Self.now)
@@ -163,7 +168,7 @@ struct SubscriptionIconStoreTests {
     func refreshIgnoresFailures() async throws {
         let endpoint = StubURLProtocol.register(statusCode: 503)
         let defaults = try Self.makeDefaults()
-        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession())
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
 
         await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
 
@@ -194,7 +199,7 @@ struct SubscriptionIconStoreTests {
         let legacy = #"{"\#(key)":{"iconURL":"\#(Self.iconURLString)","checkedAt":0}}"#
         defaults.set(Data(legacy.utf8), forKey: SubscriptionIconStore.storageKey)
 
-        let store = SubscriptionIconStore(defaults: defaults)
+        let store = SubscriptionIconStore(defaults: defaults, catalog: try Self.makeCatalog())
 
         #expect(store.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == Self.iconURLString)
     }
@@ -205,13 +210,14 @@ struct SubscriptionIconStoreTests {
         let reportEndpoint = StubURLProtocol.register(statusCode: 200, body: Data(#"{"isRecorded":true}"#.utf8))
         let failingEndpoint = StubURLProtocol.register(statusCode: 503)
         let defaults = try Self.makeDefaults()
-        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession())
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
         await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: lookupEndpoint), now: Self.now)
 
         await store.reportWrongIcon(name: " Netflix ", region: Self.region, api: Self.makeAPI(endpoint: reportEndpoint), now: Self.now)
 
         #expect(store.iconURL(forName: "Netflix", region: Self.region) == nil)
-        #expect(SubscriptionIconStore(defaults: defaults).iconURL(forName: "Netflix", region: Self.region) == nil)
+        let reloaded = SubscriptionIconStore(defaults: defaults, catalog: try Self.makeCatalog())
+        #expect(reloaded.iconURL(forName: "Netflix", region: Self.region) == nil)
         let requests = StubURLProtocol.recordedRequests(for: reportEndpoint)
         #expect(requests.count == 1)
         let request = try #require(requests.first)
@@ -235,7 +241,7 @@ struct SubscriptionIconStoreTests {
             statusCode: 200,
             body: Data(#"{"icons":[{"name":"Netflix","status":"found","iconUrl":"\#(newIcon)","appName":"Netflix"}]}"#.utf8)
         )
-        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession())
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
         await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: lookupEndpoint), now: Self.now)
         await store.reportWrongIcon(name: "Netflix", region: Self.region, api: Self.makeAPI(endpoint: reportEndpoint), now: Self.now)
 
@@ -246,6 +252,34 @@ struct SubscriptionIconStoreTests {
         let twoWeeksLater = Self.now.addingTimeInterval(14 * Self.day)
         await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: changedEndpoint), now: twoWeeksLater)
         #expect(store.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == newIcon)
+    }
+
+    @Test("本机名单里有的名字：没按名字查过也显示名单里的图标，也不再发给服务端查")
+    func catalogNamesShowIconWithoutLookup() async throws {
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)
+        let catalog = try SubscriptionIconCatalogTests.makeCatalog(services: [SubscriptionIconCatalogTests.bilibili])
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: catalog)
+
+        #expect(store.iconURL(forName: "B站大会员", region: Self.region)?.absoluteString == SubscriptionIconCatalogTests.bilibili.iconUrl)
+
+        await store.refresh(names: ["B站大会员", "健身房"], region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
+
+        let request = try #require(StubURLProtocol.recordedRequests(for: endpoint).first)
+        let sent = try JSONDecoder().decode(SentBody.self, from: try #require(request.httpBody))
+        #expect(sent.names == ["健身房"])
+    }
+
+    @Test("名单里的图标也能说不对：本机记下后不再显示")
+    func reportWrongIconWorksForCatalogIcons() async throws {
+        let reportEndpoint = StubURLProtocol.register(statusCode: 200, body: Data(#"{"isRecorded":true}"#.utf8))
+        let catalog = try SubscriptionIconCatalogTests.makeCatalog(services: [SubscriptionIconCatalogTests.bilibili])
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: catalog)
+
+        await store.reportWrongIcon(name: "B站", region: Self.region, api: Self.makeAPI(endpoint: reportEndpoint), now: Self.now)
+
+        #expect(store.iconURL(forName: "B站", region: Self.region) == nil)
+        #expect(store.iconURL(forName: "哔哩哔哩", region: Self.region) != nil)
+        #expect(StubURLProtocol.recordedRequests(for: reportEndpoint).count == 1)
     }
 
     @Test("清除本地数据时清掉本机记录")

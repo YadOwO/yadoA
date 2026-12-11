@@ -791,12 +791,14 @@ struct UserSubscriptionListView: View {
         }
     }
 
-    /// 把还没查过的订阅名发给 yado_ai 查服务的真实 App 图标（只发名字和地区）。
+    /// 到时间了先更新本机的图标库名单，再把名单里没有、还没查过的订阅名发给 yado_ai 查服务的真实 App 图标
+    /// （只发名字和地区）。
     ///
     /// 没登录、离线模式下不查；失败静默，列表照旧显示分类图标，下次打开订阅页再试。
     private func refreshServiceIcons() async {
         guard let authStore, authStore.isAuthenticated, privacyAgreement?.isOfflineMode != true else { return }
         let api = SubscriptionIconAPI(accessToken: { try await authStore.accessTokenForAIService() })
+        await SubscriptionIconCatalog.shared.refreshIfNeeded(api: api)
         await SubscriptionIconStore.shared.refresh(
             names: subscriptions.map(\.name),
             region: SubscriptionIconStore.currentRegion,

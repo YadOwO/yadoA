@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// 订阅服务的真实 App 图标：按订阅名去 yado_ai 查（服务端在 App Store 里找），查到后替换列表里的分类图标。
+/// 订阅服务的真实 App 图标：先看本机的图标库名单（`SubscriptionIconCatalog`），名单里没有的按订阅名去 yado_ai 查
+/// （服务端先查自己的图标库，再去 App Store 找），查到后替换列表里的分类图标。
 ///
 /// - 只把订阅名和地区发给服务端，不发金额、日期等别的订阅信息；没登录、离线模式下不查，照旧显示分类图标。
 /// - 结果按「地区 + 订阅名」记在本机 `UserDefaults`，不进 SwiftData、不同步：图标由名字推出来，
@@ -64,27 +65,40 @@ final class SubscriptionIconStore {
     /// 下载图标用的网络会话。
     @ObservationIgnored private let session: URLSession
 
+    /// 本机的图标库名单。
+    @ObservationIgnored private let catalog: SubscriptionIconCatalog
+
     /// 创建图标仓库并读出本机记录。
     ///
     /// - Parameters:
     ///   - defaults: 保存记录的 `UserDefaults`；测试可注入独立套件。
     ///   - session: 下载图标用的网络会话。
-    init(defaults: UserDefaults = .standard, session: URLSession = .shared) {
+    ///   - catalog: 本机的图标库名单。
+    init(defaults: UserDefaults = .standard, session: URLSession = .shared, catalog: SubscriptionIconCatalog = .shared) {
         self.defaults = defaults
         self.session = session
+        self.catalog = catalog
         self.entries = Self.loadEntries(from: defaults)
     }
 
     // MARK: - 读取
 
-    /// 某个订阅名要显示的图标地址；没查过、没找到、用户说过不对时为 `nil`。
+    /// 某个订阅名要显示的图标地址；没查到、用户说过不对时为 `nil`。
+    ///
+    /// 服务端按名字查到过图标的以服务端为准；没查过或服务端说没有的，看本机名单里有没有。
+    /// 用户说过不对的地址不管来自哪里都不显示。
     ///
     /// - Parameters:
     ///   - name: 订阅名。
     ///   - region: 地区代码，默认取 `AppRegion.code`。
     /// - Returns: 图标地址。
     func iconURL(forName name: String, region: String = SubscriptionIconStore.currentRegion) -> URL? {
-        entries[Self.cacheKey(name: name, region: region)]?.visibleIconURL
+        let entry = entries[Self.cacheKey(name: name, region: region)]
+        if let found = entry?.iconURL {
+            return found == entry?.rejectedIconURL ? nil : found
+        }
+        guard let listed = catalog.service(forName: name)?.iconURL, listed != entry?.rejectedIconURL else { return nil }
+        return listed
     }
 
     /// 已下载好的图标；还没下载时为 `nil`。
@@ -108,7 +122,10 @@ final class SubscriptionIconStore {
     ///   - now: 当前时刻，测试可注入。
     func refresh(names: [String], region: String, api: SubscriptionIconAPI, now: Date = .now) async {
         guard !isRefreshing else { return }
-        let pending = Self.namesNeedingLookup(names, region: region, entries: entries, now: now)
+        // 本机名单里有、又没按名字查过的，不用再问服务端
+        let pending = Self.namesNeedingLookup(names, region: region, entries: entries, now: now).filter { name in
+            entries[Self.cacheKey(name: name, region: region)] != nil || catalog.service(forName: name) == nil
+        }
         guard !pending.isEmpty else { return }
         isRefreshing = true
         defer { isRefreshing = false }
@@ -156,7 +173,7 @@ final class SubscriptionIconStore {
         now: Date = .now
     ) async {
         let key = Self.cacheKey(name: name, region: region)
-        guard let url = entries[key]?.visibleIconURL else { return }
+        guard let url = iconURL(forName: name, region: region) else { return }
         entries[key] = Entry(iconURL: url, checkedAt: now, rejectedIconURL: url)
         saveEntries()
         try? await api.report(name: name.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -289,7 +306,8 @@ final class SubscriptionIconStore {
     }
 }
 
-/// yado_ai 的订阅图标接口：`POST /v1/yadoa/subscription-icons/lookup` 查图标、`/report` 报告图标不对。
+/// yado_ai 的订阅图标接口：`POST /v1/yadoa/subscription-icons/lookup` 查图标、`/report` 报告图标不对，
+/// `GET /catalog` 下载图标库名单。
 ///
 /// 不扣点：服务端先查自己的图标库，查不到再去 App Store 搜、必要时问模型认名字，费用由服务端承担。
 nonisolated struct SubscriptionIconAPI: Sendable {
@@ -350,6 +368,28 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         let icons: [Icon]
     }
 
+    /// 名单里的一个服务，原样存进本机名单文件。
+    struct CatalogService: Codable, Equatable, Sendable {
+        /// 正式名称。
+        let name: String
+        /// 128px 图标地址，用之前要按 `SubscriptionIconStore.validatedIconURL` 核对。
+        let iconUrl: String
+        /// 分类的原始值；服务端不知道时为 `nil`。
+        let category: String?
+        /// 归一化后的叫法，正式名称的在前。
+        let keys: [String]
+    }
+
+    /// 下载名单的响应。
+    struct CatalogResponse: Decodable, Sendable {
+        /// 名单的版本号。
+        let version: String
+        /// 为 `true` 时手上那份就是最新的，`services` 为空。
+        let isUnchanged: Bool
+        /// 服务，越常见的越靠前。
+        let services: [CatalogService]
+    }
+
     /// AI 服务地址（不含路径）。
     let endpoint: URL
 
@@ -398,28 +438,57 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         _ = try await post(path: "v1/yadoa/subscription-icons/report", body: ReportBody(name: name))
     }
 
+    /// 下载图标库名单。
+    ///
+    /// - Parameter version: 手上那份的版本号；没有时为 `nil`。
+    /// - Returns: 名单，或「没变」。
+    /// - Throws: `Failure`。
+    func catalog(version: String?) async throws -> CatalogResponse {
+        var url = endpoint.appending(path: "v1/yadoa/subscription-icons/catalog")
+        if let version {
+            url.append(queryItems: [URLQueryItem(name: "version", value: version)])
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        let data = try await send(request)
+        guard let body = try? JSONDecoder().decode(CatalogResponse.self, from: data) else {
+            throw Failure.unavailable
+        }
+        return body
+    }
+
     /// 带登录凭证发一个 JSON POST 请求，返回 200 响应的正文。
     ///
     /// - Parameters:
     ///   - path: 接口路径。
     ///   - body: 请求体。
     /// - Returns: 响应正文。
-    /// - Throws: 拿不到 access token 时为 `Failure.notSignedIn`，网络错误或非 200 时为 `Failure.unavailable`。
+    /// - Throws: 见 `send(_:)`。
     private func post(path: String, body: some Encodable) async throws -> Data {
+        var request = URLRequest(url: endpoint.appending(path: path))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONEncoder().encode(body)
+        return try await send(request)
+    }
+
+    /// 带上登录凭证、版本号和超时发出请求，返回 200 响应的正文。
+    ///
+    /// - Parameter original: 已设好地址、方法和请求体的请求。
+    /// - Returns: 响应正文。
+    /// - Throws: 拿不到 access token 时为 `Failure.notSignedIn`，网络错误或非 200 时为 `Failure.unavailable`。
+    private func send(_ original: URLRequest) async throws -> Data {
         let token: String
         do {
             token = try await accessToken()
         } catch {
             throw Failure.notSignedIn
         }
-        var request = URLRequest(url: endpoint.appending(path: path))
-        request.httpMethod = "POST"
+        var request = original
         request.timeoutInterval = Self.requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         AppVersion.apply(to: &request)
-        request.httpBody = try? JSONEncoder().encode(body)
 
         guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -431,36 +500,65 @@ nonisolated struct SubscriptionIconAPI: Sendable {
 
 /// 订阅的服务图标：查到真实 App 图标时显示圆角图标，否则显示传入的分类图标。
 ///
-/// 图标只是装饰，读屏不念；整行变淡、选中态等由外层处理。
+/// 离线模式下一律显示分类图标，不去下载图片。图标只是装饰，读屏不念；整行变淡、选中态等由外层处理。
 struct SubscriptionServiceIcon<Fallback: View>: View {
-    /// 订阅名。
-    let name: String
+    @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
+
+    /// 显示哪个图标：按订阅名查，或由调用方直接给地址（编辑页要先隐藏用户说不对的图标）。
+    private enum Source {
+        /// 按订阅名查。
+        case name(String)
+        /// 直接给地址；为 `nil` 时显示分类图标。
+        case url(URL?)
+    }
+
+    /// 图标来源。
+    private let source: Source
 
     /// 图标边长。
-    let size: CGFloat
+    private let size: CGFloat
+
+    /// 图标出现时是否像盖章一样落下（编辑页认出服务时用）；列表里不动。
+    private let animatesArrival: Bool
 
     /// 没有真实图标时显示的分类图标。
-    let fallback: Fallback
+    private let fallback: Fallback
 
-    /// 创建服务图标。
+    /// 按订阅名显示服务图标。
     ///
     /// - Parameters:
     ///   - name: 订阅名。
     ///   - size: 图标边长。
     ///   - fallback: 没有真实图标时显示的分类图标。
     init(name: String, size: CGFloat, @ViewBuilder fallback: () -> Fallback) {
-        self.name = name
+        source = .name(name)
         self.size = size
+        animatesArrival = false
+        self.fallback = fallback()
+    }
+
+    /// 显示给定地址的图标。
+    ///
+    /// - Parameters:
+    ///   - iconURL: 图标地址；为 `nil` 时显示分类图标。
+    ///   - size: 图标边长。
+    ///   - animatesArrival: 图标出现、消失时是否带盖章似的动画。
+    ///   - fallback: 没有真实图标时显示的分类图标。
+    init(iconURL: URL?, size: CGFloat, animatesArrival: Bool = false, @ViewBuilder fallback: () -> Fallback) {
+        source = .url(iconURL)
+        self.size = size
+        self.animatesArrival = animatesArrival
         self.fallback = fallback()
     }
 
     var body: some View {
         let store = SubscriptionIconStore.shared
-        let url = store.iconURL(forName: name)
+        let url = resolvedURL(store: store)
+        let image = url.flatMap { store.image(for: $0) }
         let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
 
-        Group {
-            if let url, let image = store.image(for: url) {
+        ZStack {
+            if let image {
                 Image(uiImage: image)
                     .resizable()
                     .interpolation(.high)
@@ -469,16 +567,57 @@ struct SubscriptionServiceIcon<Fallback: View>: View {
                     .clipShape(shape)
                     // 白底图标放在纸色背景上要有一道细边才看得出轮廓
                     .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+                    .transition(animatesArrival ? .subscriptionIconStamp : .identity)
             } else {
                 fallback
+                    .transition(animatesArrival ? .opacity.combined(with: .scale(scale: 0.7)) : .identity)
             }
         }
+        // 盖章：先放大、略歪着出现，压下去时稍微回弹再落定
+        .animation(animatesArrival ? .spring(response: 0.42, dampingFraction: 0.58) : nil, value: image)
         .accessibilityHidden(true)
         .task(id: url) {
             if let url {
                 await store.loadImage(for: url)
             }
         }
+    }
+
+    /// 要显示的图标地址：离线模式下不显示。
+    private func resolvedURL(store: SubscriptionIconStore) -> URL? {
+        guard privacyAgreement?.allowsNetwork ?? true else { return nil }
+        switch source {
+        case .name(let name):
+            return store.iconURL(forName: name)
+        case .url(let url):
+            return url
+        }
+    }
+}
+
+private extension AnyTransition {
+    /// 图标像盖章一样落下：从放大、略歪、透明到原样；消失时缩小淡出。
+    static var subscriptionIconStamp: AnyTransition {
+        .asymmetric(
+            insertion: .modifier(
+                active: SubscriptionIconStampModifier(progress: 0),
+                identity: SubscriptionIconStampModifier(progress: 1)
+            ),
+            removal: .opacity.combined(with: .scale(scale: 0.82))
+        )
+    }
+}
+
+/// 盖章动画的一帧：`progress` 从 0 到 1，弹簧动画越过 1 时略微压扁再回弹。
+private struct SubscriptionIconStampModifier: ViewModifier {
+    /// 动画进度。
+    let progress: Double
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(1 + 0.22 * (1 - progress))
+            .rotationEffect(.degrees(-5 * (1 - progress)))
+            .opacity(min(1, max(0, progress * 1.6)))
     }
 }
 
@@ -488,12 +627,14 @@ struct SubscriptionServiceIcon<Fallback: View>: View {
 struct SubscriptionWrongIconButton: View {
     @Environment(\.locale) private var locale
     @Environment(AuthStore.self) private var authStore: AuthStore?
+    @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
 
     /// 订阅名。
     let name: String
 
     var body: some View {
-        if SubscriptionIconStore.shared.iconURL(forName: name) != nil {
+        // 离线模式下行里显示的是分类图标，没有可以说不对的
+        if privacyAgreement?.allowsNetwork ?? true, SubscriptionIconStore.shared.iconURL(forName: name) != nil {
             Button {
                 report()
             } label: {
