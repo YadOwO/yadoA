@@ -71,10 +71,12 @@ extension AccountTemplate {
     /// 给在两个地方都有账户的人用，例如在美国生活、手里还有国内的招行卡和微信。
     /// - Parameters:
     ///   - region: 手机所在地区（`AppRegion.code`）；不在列表里时所有定了列表的地区都能选。
-    ///   - accountType: 只要能列出这种账户的地区；为 `nil` 时不限。
+    ///   - accountType: 只要能列出这种账户的地区；为 `nil` 时不限。不在 `regionalAccountTypes` 里的类型
+    ///     （例如投资账户）各地一样，返回空列表。
     /// - Returns: 按显示顺序排列的两位大写地区代码。
     static func otherRegionCodes(excluding region: String?, accountType: AccountType? = nil) -> [String] {
-        customizedRegionCodes.filter { code in
+        if let accountType, !regionalAccountTypes.contains(accountType) { return [] }
+        return customizedRegionCodes.filter { code in
             code != region && (accountType.map { !regionalTemplates(for: $0, region: code).isEmpty } ?? true)
         }
     }

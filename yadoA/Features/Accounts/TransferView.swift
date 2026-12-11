@@ -70,12 +70,18 @@ struct TransferView: View {
         }
         // 换汇时按本机汇率自动填到账金额（用户改过就不动）
         .onChange(of: CounterpartSuggestionKey(
+            fromAccountID: flow.draft.fromAccountID, toAccountID: flow.draft.toAccountID,
             amountText: flow.draft.amountText, from: currencies.from, to: currencies.to
         ), initial: true) { _, key in
             suggestCounterpartAmount(for: key)
         }
+        // 转出账户换了币种：已输入的金额按新币种的小数位重新限一次
+        .onChange(of: currencies.from) { _, code in
+            flow.limitAmountFractionDigits(BookkeepingCurrency.inputFractionDigits(for: code))
+        }
         .task(id: ExchangeRateStore.shared.table?.fetchedAt) {
             suggestCounterpartAmount(for: CounterpartSuggestionKey(
+                fromAccountID: flow.draft.fromAccountID, toAccountID: flow.draft.toAccountID,
                 amountText: flow.draft.amountText, from: currencies.from, to: currencies.to
             ))
         }
@@ -234,8 +240,11 @@ struct TransferView: View {
         let isExchange: Bool
     }
 
-    /// 自动填到账金额要看的输入：转出金额和两边币种，任何一个变了都重算。
+    /// 自动填到账金额要看的输入：两边账户、转出金额和两边币种，任何一个变了都重算。
+    /// 账户也要看：换账户会清掉到账金额，换成同币种的账户时币种和金额都不变。
     private struct CounterpartSuggestionKey: Equatable {
+        let fromAccountID: UUID?
+        let toAccountID: UUID?
         let amountText: String
         let from: String
         let to: String

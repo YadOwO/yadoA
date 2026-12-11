@@ -98,6 +98,20 @@ final class TransferFlow: ObservableObject {
         markAsEditing()
     }
 
+    /// 转出账户换了币种后，把已经输入的转出金额限到新币种允许的小数位；多出的位数直接截掉，不四舍五入。
+    ///
+    /// - Parameter fractionDigits: 新币种允许的小数位数，取 `BookkeepingCurrency.inputFractionDigits(for:)`。
+    func limitAmountFractionDigits(_ fractionDigits: Int) {
+        guard !isSaving, let pointIndex = draft.amountText.firstIndex(of: ".") else { return }
+        // 草稿里的金额已经统一用英文句点；不允许小数时连小数点一起去掉
+        let limitedText = fractionDigits > 0
+            ? String(draft.amountText[...pointIndex])
+                + String(draft.amountText[draft.amountText.index(after: pointIndex)...].prefix(fractionDigits))
+            : String(draft.amountText[..<pointIndex])
+        guard limitedText != draft.amountText else { return }
+        draft.amountText = limitedText
+    }
+
     /// 选择转出账户；选到当前的转入账户时两边互换，避免出现同一个账户。
     func selectFromAccount(_ accountID: UUID) {
         guard !isSaving else { return }

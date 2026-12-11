@@ -52,7 +52,8 @@ final class LocalExpenseRepository {
     /// - Parameters:
     ///   - container: 应用或测试持有的完整本地财务容器。
     ///   - beforeSave: 流水与金额均完成内存修改后、显式保存前执行的故障点。
-    ///   - exchangeRate: 把收支折成外币账户币种时查汇率；默认用本机汇率。
+    ///   - exchangeRate: 把收支折成外币账户币种时查汇率；注入后是唯一的汇率来源（返回 `nil` 即没有汇率），
+    ///     不注入时用本机的 `ExchangeRateStore`。
     init(
         container: ModelContainer,
         beforeSave: @escaping () throws -> Void = {},
@@ -292,7 +293,8 @@ final class LocalExpenseRepository {
             accountCurrencyCode: accountCode,
             mainCurrencyCode: transaction.currencyCode
         ) { from, to in
-            exchangeRate?(from, to) ?? ExchangeRateStore.shared.rate(from: from, to: to)
+            if let exchangeRate { return exchangeRate(from, to) }
+            return ExchangeRateStore.shared.rate(from: from, to: to)
         }
         guard let fitted else { throw ExpenseRepositoryError.exchangeRateUnavailable(accountCode) }
         transaction.setForeignAmount(fitted)
