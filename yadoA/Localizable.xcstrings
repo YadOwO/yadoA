@@ -2072,13 +2072,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "注销账号不会取消芽豆资产会员的订阅。要停止扣费，请先到 App Store 的订阅里取消。"
+            "value" : "注销账号不会取消芽豆账本会员的订阅。要停止扣费，请先到 App Store 的订阅里取消。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "註銷帳號不會取消芽豆資產會員的訂閱。要停止扣費，請先到 App Store 的訂閱裡取消。"
+            "value" : "註銷帳號不會取消芽豆帳本會員的訂閱。要停止扣費，請先到 App Store 的訂閱裡取消。"
           }
         }
       }
@@ -2216,7 +2216,7 @@
       }
     },
     "account.delete.summary.product.yadoa" : {
-      "comment" : "数据清单里的产品名：芽豆资产，与应用显示名一致",
+      "comment" : "数据清单里的产品名：芽豆账本，与应用显示名一致",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2228,13 +2228,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产"
+            "value" : "芽豆账本"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產"
+            "value" : "芽豆帳本"
           }
         }
       }
@@ -2312,7 +2312,7 @@
       }
     },
     "account.delete.summary.yadoa.synced_records" : {
-      "comment" : "数据清单：芽豆资产同步到云端的记录数，%lld 为条数",
+      "comment" : "数据清单：芽豆账本同步到云端的记录数，%lld 为条数",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -2336,13 +2336,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产：同步了 %lld 条记录"
+            "value" : "芽豆账本：同步了 %lld 条记录"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產：同步了 %lld 筆紀錄"
+            "value" : "芽豆帳本：同步了 %lld 筆紀錄"
           }
         }
       }
@@ -4978,13 +4978,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这不是有效的芽豆资产备份文件，或文件已损坏。"
+            "value" : "这不是有效的芽豆账本备份文件，或文件已损坏。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這不是有效的芽豆資產備份檔案，或檔案已損毀。"
+            "value" : "這不是有效的芽豆帳本備份檔案，或檔案已損毀。"
           }
         }
       }
@@ -5024,13 +5024,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件太大，不像是芽豆资产的备份。请选择你导出的备份文件。"
+            "value" : "文件太大，不像是芽豆账本的备份。请选择你导出的备份文件。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檔案太大，不像是芽豆資產的備份。請選擇你匯出的備份檔案。"
+            "value" : "檔案太大，不像是芽豆帳本的備份。請選擇你匯出的備份檔案。"
           }
         }
       }
@@ -5070,13 +5070,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份备份由更新版本的芽豆资产生成，请先升级 App 再恢复。"
+            "value" : "这份备份由更新版本的芽豆账本生成，请先升级 App 再恢复。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這份備份由更新版本的芽豆資產產生，請先更新 App 再回復。"
+            "value" : "這份備份由更新版本的芽豆帳本產生，請先更新 App 再回復。"
           }
         }
       }
@@ -12198,7 +12198,7 @@
       }
     },
     "ai.entry.grant.initial.product" : {
-      "comment" : "AI 点数明细中新用户赠送的标题，%@ 为赠送来源的产品名，例如“芽豆资产”",
+      "comment" : "AI 点数明细中新用户赠送的标题，%@ 为赠送来源的产品名，例如“芽豆账本”",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -13101,13 +13101,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产"
+            "value" : "芽豆账本"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產"
+            "value" : "芽豆帳本"
           }
         }
       }
@@ -14512,13 +14512,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产已锁定"
+            "value" : "芽豆账本已锁定"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產已鎖定"
+            "value" : "芽豆帳本已鎖定"
           }
         }
       }
@@ -14536,13 +14536,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产"
+            "value" : "芽豆账本"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產"
+            "value" : "芽豆帳本"
           }
         }
       }
@@ -14560,13 +14560,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解锁芽豆资产，查看你的账本。"
+            "value" : "解锁芽豆账本，查看你的收支和账户。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解鎖芽豆資產，查看你的帳本。"
+            "value" : "解鎖芽豆帳本，查看你的收支和帳戶。"
           }
         }
       }
@@ -14607,13 +14607,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产"
+            "value" : "芽豆账本"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產"
+            "value" : "芽豆帳本"
           }
         }
       }
@@ -21590,13 +21590,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授权后，芽豆资产会通过芽豆的服务器，读取你在芽豆有物里的物品购入价合计，折算成估值显示在账户页，默认计入净资产。"
+            "value" : "授权后，芽豆账本会通过芽豆的服务器，读取你在芽豆有物里的物品购入价合计，折算成估值显示在账户页，默认计入净资产。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授權後，芽豆資產會透過芽豆的伺服器，讀取你在芽豆有物裡的物品購入價合計，折算成估值顯示在帳戶頁，預設計入淨資產。"
+            "value" : "授權後，芽豆帳本會透過芽豆的伺服器，讀取你在芽豆有物裡的物品購入價合計，折算成估值顯示在帳戶頁，預設計入淨資產。"
           }
         }
       }
@@ -21758,13 +21758,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先把芽豆资产更新到最新版本再授权。"
+            "value" : "请先把芽豆账本更新到最新版本再授权。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先把芽豆資產更新到最新版本再授權。"
+            "value" : "請先把芽豆帳本更新到最新版本再授權。"
           }
         }
       }
@@ -21782,13 +21782,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授权后，芽豆资产可以读取你在芽豆有物里的物品购入价合计，折算成估值放进账户页和净资产。随时可以取消。"
+            "value" : "授权后，芽豆账本可以读取你在芽豆有物里的物品购入价合计，折算成估值放进账户页和净资产。随时可以取消。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授權後，芽豆資產可以讀取你在芽豆有物裡的物品購入價合計，折算成估值放進帳戶頁和淨資產。隨時可以取消。"
+            "value" : "授權後，芽豆帳本可以讀取你在芽豆有物裡的物品購入價合計，折算成估值放進帳戶頁和淨資產。隨時可以取消。"
           }
         }
       }
@@ -21878,13 +21878,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消后，芽豆资产不再读取芽豆有物的物品购入价，账户页的「物品估值」会消失，净资产也不再包含它。"
+            "value" : "取消后，芽豆账本不再读取芽豆有物的物品购入价，账户页的「物品估值」会消失，净资产也不再包含它。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消後，芽豆資產不再讀取芽豆有物的物品購入價，帳戶頁的「物品估值」會消失，淨資產也不再包含它。"
+            "value" : "取消後，芽豆帳本不再讀取芽豆有物的物品購入價，帳戶頁的「物品估值」會消失，淨資產也不再包含它。"
           }
         }
       }
@@ -27104,13 +27104,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开通芽豆资产会员"
+            "value" : "开通芽豆账本会员"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開通芽豆資產會員"
+            "value" : "開通芽豆帳本會員"
           }
         }
       }
@@ -27488,13 +27488,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产会员"
+            "value" : "芽豆账本会员"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產會員"
+            "value" : "芽豆帳本會員"
           }
         }
       }
@@ -30248,13 +30248,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "进入芽豆资产"
+            "value" : "进入芽豆账本"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "進入芽豆資產"
+            "value" : "進入芽豆帳本"
           }
         }
       }
@@ -31628,13 +31628,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不同意的话，芽豆资产只能提供基础的离线记账服务：记账、账户和图表照常可用，数据只存在这台手机上；登录、云同步、AI 记账和意见反馈都不能用。\n\n之后可以随时在「我的」页查看并同意。"
+            "value" : "不同意的话，芽豆账本只能提供基础的离线记账服务：记账、账户和图表照常可用，数据只存在这台手机上；登录、云同步、AI 记账和意见反馈都不能用。\n\n之后可以随时在「我的」页查看并同意。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不同意的話，芽豆資產只能提供基本的離線記帳服務：記帳、帳戶和圖表照常可用，資料只存在這支手機上；登入、雲端同步、AI 記帳和意見回饋都不能用。\n\n之後可以隨時在「我的」頁查看並同意。"
+            "value" : "不同意的話，芽豆帳本只能提供基本的離線記帳服務：記帳、帳戶和圖表照常可用，資料只存在這支手機上；登入、雲端同步、AI 記帳和意見回饋都不能用。\n\n之後可以隨時在「我的」頁查看並同意。"
           }
         }
       }
@@ -31916,13 +31916,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用芽豆资产前"
+            "value" : "使用芽豆账本前"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用芽豆資產前"
+            "value" : "使用芽豆帳本前"
           }
         }
       }
@@ -34945,13 +34945,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "给芽豆资产评分"
+            "value" : "给芽豆账本评分"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "給芽豆資產評分"
+            "value" : "給芽豆帳本評分"
           }
         }
       }
@@ -35710,13 +35710,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截图并打开芽豆资产手动记账。请在此动作前添加“截屏”。"
+            "value" : "接收截图并打开芽豆账本手动记账。请在此动作前添加“截屏”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截圖並開啟芽豆資產手動記帳。請在此動作前加入“拍攝螢幕截圖”。"
+            "value" : "接收截圖並開啟芽豆帳本手動記帳。請在此動作前加入“拍攝螢幕截圖”。"
           }
         }
       }
@@ -35911,19 +35911,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Settings, follow this path and choose “芽豆资产截图记账”."
+            "value" : "In Settings, follow this path and choose “芽豆账本截图记账”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在系统设置中按下方路径，选择“芽豆资产截图记账”。"
+            "value" : "在系统设置中按下方路径，选择“芽豆账本截图记账”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在系統設定中按下方路徑，選擇“芽豆资产截图记账”。"
+            "value" : "在系統設定中按下方路徑，選擇“芽豆账本截图记账”。"
           }
         }
       }
@@ -37339,13 +37339,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这条订阅来自更新版本的芽豆资产，升级 App 后才能修改。"
+            "value" : "这条订阅来自更新版本的芽豆账本，升级 App 后才能修改。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這筆訂閱來自更新版本的芽豆資產，更新 App 後才能修改。"
+            "value" : "這筆訂閱來自更新版本的芽豆帳本，更新 App 後才能修改。"
           }
         }
       }
@@ -43196,13 +43196,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在系统设置中允许芽豆资产使用麦克风和语音识别。"
+            "value" : "请在系统设置中允许芽豆账本使用麦克风和语音识别。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在系統設定中允許芽豆資產使用麥克風和語音辨識。"
+            "value" : "請在系統設定中允許芽豆帳本使用麥克風和語音辨識。"
           }
         }
       }

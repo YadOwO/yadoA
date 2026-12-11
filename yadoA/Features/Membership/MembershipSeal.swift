@@ -192,7 +192,7 @@ private struct MembershipAvatarMark: ViewModifier {
                         delay: .milliseconds(520)
                     )
                     .offset(x: -12, y: 6)
-                    // 页头下面有「芽豆资产会员」一行，读屏不用再念一遍
+                    // 页头下面有「芽豆账本会员」一行，读屏不用再念一遍
                     .accessibilityHidden(true)
                 }
             }
