@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		617E5D03302C24960076C208 /* LogtoClient in Frameworks */ = {isa = PBXBuildFile; productRef = 617E5D02302C24960076C208 /* LogtoClient */; };
+		61E1A00A302C24960076C208 /* yadoAWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 61E1A001302C24960076C208 /* yadoAWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,18 +26,55 @@
 			remoteGlobalIDString = 617E5CCD302C24940076C208;
 			remoteInfo = yadoA;
 		};
+		61E1A00B302C24960076C208 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 617E5CC6302C24940076C208 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61E1A002302C24960076C208;
+			remoteInfo = yadoAWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		61E1A00C302C24960076C208 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				61E1A00A302C24960076C208 /* yadoAWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		617E5CCE302C24940076C208 /* yadoA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = yadoA.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		617E5CDB302C24960076C208 /* yadoATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = yadoATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		617E5CE5302C24960076C208 /* yadoAUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = yadoAUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		617E5D10302C24960076C208 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		61E1A001302C24960076C208 /* yadoAWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = yadoAWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		61E1A00D302C24960076C208 /* Exceptions for "yadoA" folder in "yadoAWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Components/HandDrawnShapes.swift,
+				Features/Widgets/WidgetControlIntents.swift,
+				Features/Widgets/WidgetSnapshot.swift,
+			);
+			target = 61E1A002302C24960076C208 /* yadoAWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		617E5CD0302C24940076C208 /* yadoA */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				61E1A00D302C24960076C208 /* Exceptions for "yadoA" folder in "yadoAWidgets" target */,
+			);
 			path = yadoA;
 			sourceTree = "<group>";
 		};
@@ -48,6 +86,11 @@
 		617E5CE8302C24960076C208 /* yadoAUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = yadoAUITests;
+			sourceTree = "<group>";
+		};
+		61E1A003302C24960076C208 /* yadoAWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = yadoAWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -75,6 +118,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		61E1A004302C24960076C208 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -84,6 +134,7 @@
 				617E5CD0302C24940076C208 /* yadoA */,
 				617E5CDE302C24960076C208 /* yadoATests */,
 				617E5CE8302C24960076C208 /* yadoAUITests */,
+				61E1A003302C24960076C208 /* yadoAWidgets */,
 				617E5D11302C24960076C208 /* Config */,
 				617E5CCF302C24940076C208 /* Products */,
 			);
@@ -95,6 +146,7 @@
 				617E5CCE302C24940076C208 /* yadoA.app */,
 				617E5CDB302C24960076C208 /* yadoATests.xctest */,
 				617E5CE5302C24960076C208 /* yadoAUITests.xctest */,
+				61E1A001302C24960076C208 /* yadoAWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -117,10 +169,12 @@
 				617E5CCA302C24940076C208 /* Sources */,
 				617E5CCB302C24940076C208 /* Frameworks */,
 				617E5CCC302C24940076C208 /* Resources */,
+				61E1A00C302C24960076C208 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				61E1A00E302C24960076C208 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				617E5CD0302C24940076C208 /* yadoA */,
@@ -179,6 +233,28 @@
 			productReference = 617E5CE5302C24960076C208 /* yadoAUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		61E1A002302C24960076C208 /* yadoAWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 61E1A009302C24960076C208 /* Build configuration list for PBXNativeTarget "yadoAWidgets" */;
+			buildPhases = (
+				61E1A005302C24960076C208 /* Sources */,
+				61E1A004302C24960076C208 /* Frameworks */,
+				61E1A006302C24960076C208 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				61E1A003302C24960076C208 /* yadoAWidgets */,
+			);
+			name = yadoAWidgets;
+			packageProductDependencies = (
+			);
+			productName = yadoAWidgets;
+			productReference = 61E1A001302C24960076C208 /* yadoAWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -199,6 +275,9 @@
 					617E5CE4302C24960076C208 = {
 						CreatedOnToolsVersion = 26.6;
 						TestTargetID = 617E5CCD302C24940076C208;
+					};
+					61E1A002302C24960076C208 = {
+						CreatedOnToolsVersion = 26.6;
 					};
 				};
 			};
@@ -224,6 +303,7 @@
 				617E5CCD302C24940076C208 /* yadoA */,
 				617E5CDA302C24960076C208 /* yadoATests */,
 				617E5CE4302C24960076C208 /* yadoAUITests */,
+				61E1A002302C24960076C208 /* yadoAWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -244,6 +324,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		617E5CE3302C24960076C208 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		61E1A006302C24960076C208 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -274,6 +361,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		61E1A005302C24960076C208 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -286,6 +380,11 @@
 			isa = PBXTargetDependency;
 			target = 617E5CCD302C24940076C208 /* yadoA */;
 			targetProxy = 617E5CE6302C24960076C208 /* PBXContainerItemProxy */;
+		};
+		61E1A00E302C24960076C208 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61E1A002302C24960076C208 /* yadoAWidgets */;
+			targetProxy = 61E1A00B302C24960076C208 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -479,6 +578,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/yadoA.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = RZS92ZC2WH;
@@ -503,6 +603,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				YADO_APP_GROUP = group.top.yado1225.yadoA.dev;
 			};
 			name = Debug;
 		};
@@ -512,6 +613,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/yadoA.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = RZS92ZC2WH;
@@ -536,6 +638,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				YADO_APP_GROUP = group.top.yado1225.yadoA;
 			};
 			name = DebugProd;
 		};
@@ -544,6 +647,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/yadoA.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = RZS92ZC2WH;
@@ -568,6 +672,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+				YADO_APP_GROUP = group.top.yado1225.yadoA;
 			};
 			name = Release;
 		};
@@ -691,6 +796,99 @@
 			};
 			name = Release;
 		};
+		61E1A010302C24960076C208 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/yadoAWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = RZS92ZC2WH;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/yadoAWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Yado Asset";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = top.yado1225.yadoA.dev.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "WIDGET_EXTENSION $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				YADO_APP_GROUP = group.top.yado1225.yadoA.dev;
+			};
+			name = Debug;
+		};
+		61E1A011302C24960076C208 /* DebugProd */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/yadoAWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = RZS92ZC2WH;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/yadoAWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Yado Asset";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = top.yado1225.yadoA.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "WIDGET_EXTENSION $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				YADO_APP_GROUP = group.top.yado1225.yadoA;
+			};
+			name = DebugProd;
+		};
+		61E1A012302C24960076C208 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/yadoAWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = RZS92ZC2WH;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/yadoAWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Yado Asset";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = top.yado1225.yadoA.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "WIDGET_EXTENSION $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				YADO_APP_GROUP = group.top.yado1225.yadoA;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -730,6 +928,16 @@
 				617E5CF6302C24960076C208 /* Debug */,
 				61DE0A04302C24960076C208 /* DebugProd */,
 				617E5CF7302C24960076C208 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		61E1A009302C24960076C208 /* Build configuration list for PBXNativeTarget "yadoAWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				61E1A010302C24960076C208 /* Debug */,
+				61E1A011302C24960076C208 /* DebugProd */,
+				61E1A012302C24960076C208 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

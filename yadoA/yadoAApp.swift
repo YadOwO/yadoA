@@ -278,6 +278,12 @@ struct yadoAApp: App {
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 Task { await membership.refresh() }
+                // 控制中心按钮的动作万一在小组件进程里执行，要去的地方记在 App Group 里，这里取走
+                WidgetLaunchRouter.shared.collectHandoff()
+            }
+            // 点小组件打开 App：挂在最外层，冷启动、应用锁还没解开时也先收下，根导航出现后再跳
+            .onOpenURL { url in
+                WidgetLaunchRouter.shared.receive(url: url)
             }
             // 允许联网后问一次是不是 TestFlight 包，决定显示不显示每句话的耗时（`VoiceTimingFeature.isSummaryVisible`）
             .task(id: privacyAgreement.allowsNetwork) {

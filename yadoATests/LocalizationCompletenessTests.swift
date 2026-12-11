@@ -15,13 +15,17 @@ struct LocalizationCompletenessTests {
 
     @Test(
         "每条面向用户的文案都有英文、简体、繁体",
-        arguments: ["Localizable.xcstrings", "InfoPlist.xcstrings", "AppShortcuts.xcstrings"]
+        arguments: [
+            "yadoA/Localizable.xcstrings",
+            "yadoA/InfoPlist.xcstrings",
+            "yadoA/AppShortcuts.xcstrings",
+            "yadoAWidgets/Localizable.xcstrings"
+        ]
     )
     func everyEntryHasAllLanguages(catalog: String) throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appending(path: "yadoA")
             .appending(path: catalog)
         let data = try Data(contentsOf: url)
         let object = try JSONSerialization.jsonObject(with: data)
