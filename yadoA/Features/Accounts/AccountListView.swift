@@ -509,13 +509,24 @@ struct AccountListRow: View {
                 .font(.system(.body, design: .serif).monospacedDigit())
                 .amountTone(presentation.amountTone)
                 .modifier(voiceUnderline(seed: 9))
+            // 外币账户：余额下面写折成主货币大约多少
+            if let approximate = presentation.approximateAmount {
+                Text(verbatim: approximate)
+                    .font(.system(.caption, design: .serif).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            presentation.isDefault
-                ? "\(presentation.name), \(AccountLocalization.string("account.default.badge", locale: locale)), \(presentation.amountAccessibilityLabel)"
-                : "\(presentation.name), \(presentation.amountAccessibilityLabel)"
+            [
+                presentation.name,
+                presentation.isDefault ? AccountLocalization.string("account.default.badge", locale: locale) : nil,
+                presentation.amountAccessibilityLabel,
+                presentation.approximateAmount,
+            ]
+            .compactMap { $0 }
+            .joined(separator: ", ")
         )
         .accessibilityIdentifier("account-list-amount-\(presentation.id.uuidString)")
     }

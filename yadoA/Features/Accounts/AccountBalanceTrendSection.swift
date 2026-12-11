@@ -30,6 +30,8 @@ struct AccountBalanceTrendSection: View {
                 BalanceTrendPanel(title: amountLabel, series: series, chartHeight: 150) {
                     BalanceTrendRangePicker(selection: $range, identifier: "account-detail-trend-range")
                 }
+                // 走势的金额按账户余额的币种写：外币账户是它自己的币种（图表按环境里的币种格式化金额）
+                .environment(\.ledgerCurrencyCode, account.balanceCurrencyCode)
                 .ledgerRow(seed: 38, showsRule: false)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("account-detail-trend")

@@ -81,6 +81,9 @@ struct AccountDisposalPlan: Identifiable, Equatable, Sendable {
     /// 可作为默认接替者的值类型候选。
     let replacementCandidates: [AccountCandidate]
 
+    /// 余额的币种：外币账户是它自己的币种；为空时按账本币种显示。
+    var balanceCurrencyCode: String? = nil
+
     /// `sheet(item:)` 使用目标账户 UUID 作为稳定标识。
     var id: UUID { accountID }
 
@@ -152,6 +155,9 @@ struct AccountSnapshot: Equatable, Sendable {
     /// 是否关掉了「计入净资产」；语音不会改它，只在插回被删除的账户时原样还原。
     let excludedFromNetWorth: Bool
 
+    /// 外币账户的币种；语音不会改它，只在插回被删除的账户时原样还原。
+    let foreignCurrencyCode: String?
+
     /// 拷贝账户当前的全部字段。
     init(account: Account) {
         id = account.id
@@ -167,6 +173,7 @@ struct AccountSnapshot: Equatable, Sendable {
         updatedAt = account.updatedAt
         deactivatedAt = account.deactivatedAt
         excludedFromNetWorth = account.excludedFromNetWorth
+        foreignCurrencyCode = account.foreignCurrencyCode
     }
 
     /// 按快照生成尚未插入 context 的账户。
@@ -175,7 +182,7 @@ struct AccountSnapshot: Equatable, Sendable {
             id: id, typeRawValue: typeRawValue, templateID: templateID, name: name, note: note,
             lastFourDigits: lastFourDigits, balance: balance, openingBalance: openingBalance,
             currencyCode: currencyCode, createdAt: createdAt, updatedAt: updatedAt, deactivatedAt: deactivatedAt,
-            excludedFromNetWorth: excludedFromNetWorth
+            excludedFromNetWorth: excludedFromNetWorth, foreignCurrencyCode: foreignCurrencyCode
         )
     }
 }
@@ -346,9 +353,39 @@ final class LocalAccountRepository {
         guard account.isActive else {
             throw AccountRepositoryError.accountDeactivated(draft.id)
         }
+        try requireCurrencyChangeAllowed(draft, for: account, in: context)
 
         try persistChanges(in: context) {
             try account.applying(draft, now: now)
+        }
+    }
+
+    /// 账户是否已经有流水（包括转入它的转账）；有流水的账户不能再改币种。
+    ///
+    /// - Parameter accountID: 账户 UUID。
+    /// - Returns: 有任何流水时为 `true`。
+    /// - Throws: 读取失败时抛出底层错误。
+    func hasTransactions(accountID: UUID) throws -> Bool {
+        try transactionCount(for: accountID, in: makeContext()) > 0
+    }
+
+    /// 改币种前的检查：账户已经有流水时不能改，旧流水的原币和余额都是按原来的币种记的。
+    ///
+    /// - Parameters:
+    ///   - draft: 资料编辑草稿。
+    ///   - account: 要改的账户。
+    ///   - context: 调用方的 context。
+    /// - Throws: 改了币种、账户却有流水时抛出 `AccountRepositoryError.accountHasTransactions`。
+    private func requireCurrencyChangeAllowed(
+        _ draft: AccountEditDraft,
+        for account: Account,
+        in context: ModelContext
+    ) throws {
+        let requested = Account.normalizedForeignCurrencyCode(draft.foreignCurrencyCode, ledgerCurrencyCode: account.currencyCode)
+        let current = account.isForeignCurrency ? account.foreignCurrencyCode : nil
+        guard requested != current, !account.isUnlinked else { return }
+        guard try transactionCount(for: account.id, in: context) == 0 else {
+            throw AccountRepositoryError.accountHasTransactions(account.id)
         }
     }
 
@@ -435,7 +472,8 @@ final class LocalAccountRepository {
             balance: account.balance,
             transactionCount: try transactionCount(for: accountID, in: context),
             defaultAccountID: defaultAccountID,
-            replacementCandidates: candidates
+            replacementCandidates: candidates,
+            balanceCurrencyCode: account.balanceCurrencyCode
         )
     }
 
@@ -548,6 +586,7 @@ final class LocalAccountRepository {
                 throw AccountRepositoryError.accountDeactivated(id)
             }
             if let profile = change.profile {
+                try requireCurrencyChangeAllowed(profile, for: account, in: context)
                 try account.applying(profile, now: now)
             }
             if change.setsDefault {

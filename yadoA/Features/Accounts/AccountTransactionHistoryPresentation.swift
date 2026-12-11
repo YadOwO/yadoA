@@ -109,6 +109,7 @@ enum AccountTransactionHistoryPresentation {
     ///   - locale: 标题、金额和日期使用的语言环境。
     ///   - calendar: 提供当前时区的日历，展示时统一使用公历。
     ///   - catalog: 解析分类名称使用的分类目录。
+    ///   - accountCurrencyCode: 当前账户余额的币种（`Account.balanceCurrencyCode`）；外币账户的流水按它写金额，为空时按普通账户。
     /// - Returns: 按业务日从新到旧排列的分组；损坏的流水不展示。
     static func days(
         for transactions: [AccountTransaction],
@@ -116,7 +117,8 @@ enum AccountTransactionHistoryPresentation {
         accountNames: [UUID: String],
         locale: Locale = .current,
         calendar sourceCalendar: Calendar = .current,
-        catalog: BookkeepingCategoryCatalog = .presets
+        catalog: BookkeepingCategoryCatalog = .presets,
+        accountCurrencyCode: String? = nil
     ) -> [AccountTransactionHistoryDayPresentation] {
         let calendar = TransactionDay.gregorianCalendar(basedOn: sourceCalendar, locale: locale)
         let weekdayFormatter = BookkeepingDateFormatting.formatter(
@@ -163,7 +165,8 @@ enum AccountTransactionHistoryPresentation {
                 locale: locale,
                 catalog: catalog,
                 accountID: accountID,
-                accountNames: accountNames
+                accountNames: accountNames,
+                accountCurrencyCode: accountCurrencyCode
             )
             if transaction.transactionDay != currentDay {
                 closeCurrentDay()
@@ -186,6 +189,8 @@ enum AccountTransactionHistoryPresentation {
     ///   - catalog: 解析分类名称使用的分类目录。
     ///   - accountID: 从哪个账户的角度展示；转账据此区分转出和转入，为空时按转出展示。
     ///   - accountNames: 转账对方账户的展示名称。
+    ///   - accountCurrencyCode: 当前账户余额的币种；外币账户的收支大字写原币（就是账户的币种）、小字写主货币，
+    ///     余额调整和转账按它写金额。为空时按普通账户（流水自己的 `currencyCode`）。
     /// - Returns: 可直接渲染的流水行。
     static func row(
         for transaction: AccountTransaction,
@@ -194,7 +199,8 @@ enum AccountTransactionHistoryPresentation {
         locale: Locale,
         catalog: BookkeepingCategoryCatalog = .presets,
         accountID: UUID? = nil,
-        accountNames: [UUID: String] = [:]
+        accountNames: [UUID: String] = [:],
+        accountCurrencyCode: String? = nil
     ) -> AccountTransactionHistoryRowPresentation {
         let title: String
         let subtitle: String?
@@ -202,37 +208,55 @@ enum AccountTransactionHistoryPresentation {
         let balanceTransition: String?
         let spokenBalanceTransition: String?
         let canOpenBookkeepingDetail: Bool
+        // 余额调整、转账的金额按账户余额的币种记
+        let balanceCode = accountCurrencyCode ?? transaction.currencyCode
+
+        /// 收支的大字金额（正数）、币种和副行里的另一种金额：外币账户上大字是原币、副行是主货币，其余照旧。
+        func entryAmounts(_ amount: Decimal) -> (amount: Decimal, code: String, secondary: String?) {
+            let foreign = transaction.foreignAmount
+            if let foreign, let accountCurrencyCode, accountCurrencyCode != transaction.currencyCode,
+               foreign.currencyCode == accountCurrencyCode {
+                return (
+                    foreign.amount,
+                    accountCurrencyCode,
+                    amount.formattedCurrency(locale: locale, currencyCode: transaction.currencyCode)
+                )
+            }
+            return (
+                amount,
+                transaction.currencyCode,
+                foreign.map { ExchangeRateFormatting.originalAmountText($0, locale: locale) }
+            )
+        }
 
         switch payload {
         case let .expense(_, amount):
             canOpenBookkeepingDetail = true
+            let shown = entryAmounts(amount)
             let lines = BookkeepingEntryLines(
                 note: transaction.note,
                 categoryTitle: payload.categoryTitle(locale: locale, catalog: catalog) ?? "",
-                originalAmountText: transaction.foreignAmount.map {
-                    ExchangeRateFormatting.originalAmountText($0, locale: locale)
-                }
+                originalAmountText: shown.secondary
             )
             title = lines.title
             subtitle = lines.subtitle
-            formattedAmount = (-amount).formattedCurrency(locale: locale, currencyCode: transaction.currencyCode)
+            formattedAmount = (-shown.amount).formattedCurrency(locale: locale, currencyCode: shown.code)
             balanceTransition = nil
             spokenBalanceTransition = nil
 
         case let .income(_, amount):
             canOpenBookkeepingDetail = true
+            let shown = entryAmounts(amount)
             let lines = BookkeepingEntryLines(
                 note: transaction.note,
                 categoryTitle: payload.categoryTitle(locale: locale, catalog: catalog) ?? "",
-                originalAmountText: transaction.foreignAmount.map {
-                    ExchangeRateFormatting.originalAmountText($0, locale: locale)
-                }
+                originalAmountText: shown.secondary
             )
             title = lines.title
             subtitle = lines.subtitle
             formattedAmount = formattedSignedCurrency(
-                amount,
-                code: transaction.currencyCode,
+                shown.amount,
+                code: shown.code,
                 locale: locale
             )
             balanceTransition = nil
@@ -247,16 +271,16 @@ enum AccountTransactionHistoryPresentation {
             subtitle = transaction.note
             formattedAmount = formattedSignedCurrency(
                 balanceDelta,
-                code: transaction.currencyCode,
+                code: balanceCode,
                 locale: locale
             )
             let formattedBalanceBefore = balanceBefore.formattedCurrency(
                 locale: locale,
-                currencyCode: transaction.currencyCode
+                currencyCode: balanceCode
             )
             let formattedBalanceAfter = balanceAfter.formattedCurrency(
                 locale: locale,
-                currencyCode: transaction.currencyCode
+                currencyCode: balanceCode
             )
             balanceTransition = String(
                 format: AccountLocalization.string(
@@ -292,9 +316,10 @@ enum AccountTransactionHistoryPresentation {
                 locale: locale
             )
             subtitle = transaction.note
+            // 转入看转入账户收到的钱（换汇时是 `counterpartAmount`），转出看扣的钱，都是当前账户的币种
             formattedAmount = isIncoming
-                ? formattedSignedCurrency(amount, code: transaction.currencyCode, locale: locale)
-                : (-amount).formattedCurrency(locale: locale, currencyCode: transaction.currencyCode)
+                ? formattedSignedCurrency(transaction.transferInAmount(amount), code: balanceCode, locale: locale)
+                : (-amount).formattedCurrency(locale: locale, currencyCode: balanceCode)
             balanceTransition = nil
             spokenBalanceTransition = nil
         }

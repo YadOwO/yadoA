@@ -362,6 +362,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                 selection: flow.formForeignCurrency,
                 amount: AccountAmountParser.cnyAmount(fromNormalized: flow.formAmountText).flatMap { $0 > 0 ? $0 : nil },
                 identifierPrefix: configuration.identifierPrefix,
+                lockedCurrencyCode: accountCurrencyLock,
                 onWillPresent: { focusedField = nil },
                 onNeedsAmount: { focusedField = .amount },
                 onSelectCurrency: { selection in
@@ -376,6 +377,10 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         // 选了外币但当时本机没汇率（或是「再记一笔」沿用的币种）时，取到汇率后自动补上
         .task(id: ExchangeRateStore.shared.table?.fetchedAt) {
             fillMissingExchangeRate()
+        }
+        // 记到外币账户上只能用它自己的币种：选中（或默认就是）外币账户时把币种换成它的，换回普通账户时退回主货币
+        .onChange(of: accountCurrencyLock, initial: true) { oldLock, newLock in
+            alignCurrency(from: oldLock, to: newLock)
         }
     }
 
@@ -461,6 +466,34 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     /// 金额框允许的小数位数：按正在填的币种，无小数的币种（JPY、KRW 等）不能输入小数点。
     private var amountFractionDigits: Int {
         BookkeepingCurrency.inputFractionDigits(for: inputCurrencyCode)
+    }
+
+    /// 选中的外币账户的币种：外币账户的余额按它自己的币种增减，记在它上面的收支只能用这个币种，币种按钮锁住。
+    private var accountCurrencyLock: String? {
+        guard let account = selectedAccount, account.isForeignCurrency else { return nil }
+        return account.balanceCurrencyCode
+    }
+
+    /// 账户换了以后对齐币种。
+    ///
+    /// 换成外币账户：币种不是它的就换成它的，汇率取本机最新的（编辑旧记录时币种本来就对，锁定的汇率不动）。
+    /// 从外币账户换回普通账户：币种还是那个外币账户的（多半是刚才自动换上的），退回主货币，金额数字不动。
+    /// - Parameters:
+    ///   - oldLock: 换之前锁住的币种。
+    ///   - newLock: 换之后锁住的币种。
+    private func alignCurrency(from oldLock: String?, to newLock: String?) {
+        if let newLock {
+            guard flow.formForeignCurrency?.currencyCode != newLock else { return }
+            flow.selectForeignCurrency(
+                ForeignCurrencySelection(
+                    currencyCode: newLock,
+                    rate: ExchangeRateStore.shared.rate(from: newLock, to: currencyCode)
+                ),
+                fractionDigits: BookkeepingCurrency.inputFractionDigits(for: newLock)
+            )
+        } else if let oldLock, oldLock != newLock, flow.formForeignCurrency?.currencyCode == oldLock {
+            flow.selectForeignCurrency(nil, fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencyCode))
+        }
     }
 
     /// 选了外币却还没有汇率时，用本机汇率补上；本机也没有就等用户自己填主货币金额。
@@ -925,10 +958,13 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
               flow.formEntryType == .expense,
               let account = selectedAccount,
               account.accountType?.expenseBalanceEffect == .decreaseValue,
-              let amount = ledgerAmountForBalanceWarning,
+              let amount = account.isForeignCurrency
+                ? AccountAmountParser.cnyAmount(fromNormalized: flow.formAmountText)
+                : ledgerAmountForBalanceWarning,
               amount > 0
         else { return false }
 
+        // 外币账户的余额和填的金额都是账户的币种（币种锁在账户上），直接比
         return account.balance - amount < 0
     }
 

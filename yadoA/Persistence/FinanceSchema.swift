@@ -259,16 +259,17 @@ enum FinanceSchemaV2: VersionedSchema {
 /// 本地财务库第三版：流水、周期记账规则和订阅各加三个可空的原币字段（原币金额、原币币种、汇率），支持外币记账。
 ///
 /// 只加可空字段，从 V2 轻量迁移即可，老记录三个字段都是空，按普通的主货币记录处理。
-/// V4 改了账户，这里的账户引用 `FinanceSchemaV2.Account` 冻结的副本，其余直接引用顶层模型。
+/// V4 改了账户，这里的账户引用 `FinanceSchemaV2.Account` 冻结的副本；V5 改了流水，流水冻结成本枚举里的嵌套类
+/// `FinanceSchemaV3.AccountTransaction`（V3、V4 两版里一样）；其余直接引用顶层模型。
 enum FinanceSchemaV3: VersionedSchema {
     /// 版本号，比 V2 的 10.0.0 大。
     static let versionIdentifier = Schema.Version(11, 0, 0)
 
-    /// 本版本包含的全部模型，和 V2 是同一组；账户是冻结的副本。
+    /// 本版本包含的全部模型，和 V2 是同一组；账户和流水是冻结的副本。
     static var models: [any PersistentModel.Type] {
         [
             FinanceSchemaV2.Account.self,
-            AccountTransaction.self,
+            FinanceSchemaV3.AccountTransaction.self,
             BookkeepingPreference.self,
             BookkeepingCategory.self,
             RecurringRule.self,
@@ -282,16 +283,157 @@ enum FinanceSchemaV3: VersionedSchema {
     static var schema: Schema {
         Schema(versionedSchema: Self.self)
     }
+
+    /// V3、V4 的账户流水，只用于迁移和迁移测试建旧库，禁止修改字段。
+    ///
+    /// 照抄 V5 改动前顶层 `AccountTransaction` 的存储属性，没有跨币种转账的转入金额。
+    @Model
+    final class AccountTransaction {
+        @Attribute(.unique) var id: UUID
+        var accountID: UUID
+        var typeRawValue: String
+        var categoryRawValue: String?
+        var amount: Decimal?
+        var balanceBefore: Decimal?
+        var balanceAfter: Decimal?
+        var balanceDelta: Decimal?
+        var counterpartAccountID: UUID?
+        var currencyCode: String
+        var transactionDay: Int
+        var note: String?
+        var savedAt: Date
+        var recurringRuleID: UUID?
+        var originalAmount: Decimal?
+        var originalCurrencyCode: String?
+        var exchangeRate: Decimal?
+
+        init(
+            id: UUID,
+            accountID: UUID,
+            typeRawValue: String,
+            categoryRawValue: String?,
+            amount: Decimal?,
+            balanceBefore: Decimal?,
+            balanceAfter: Decimal?,
+            balanceDelta: Decimal?,
+            counterpartAccountID: UUID?,
+            currencyCode: String,
+            transactionDay: Int,
+            note: String?,
+            savedAt: Date,
+            recurringRuleID: UUID? = nil,
+            originalAmount: Decimal? = nil,
+            originalCurrencyCode: String? = nil,
+            exchangeRate: Decimal? = nil
+        ) {
+            self.id = id
+            self.accountID = accountID
+            self.typeRawValue = typeRawValue
+            self.categoryRawValue = categoryRawValue
+            self.amount = amount
+            self.balanceBefore = balanceBefore
+            self.balanceAfter = balanceAfter
+            self.balanceDelta = balanceDelta
+            self.counterpartAccountID = counterpartAccountID
+            self.currencyCode = currencyCode
+            self.transactionDay = transactionDay
+            self.note = note
+            self.savedAt = savedAt
+            self.recurringRuleID = recurringRuleID
+            self.originalAmount = originalAmount
+            self.originalCurrencyCode = originalCurrencyCode
+            self.exchangeRate = exchangeRate
+        }
+    }
 }
 
 /// 本地财务库第四版：账户新增「计入净资产」开关（`Account.excludedFromNetWorth`，默认 `false` 即计入），其余模型不变。
 ///
-/// 只加了一个带默认值的字段，从 V3 轻量迁移即可，老账户迁移后都是计入。它是当前最新版本，`models` 直接引用顶层模型。
+/// 只加了一个带默认值的字段，从 V3 轻量迁移即可，老账户迁移后都是计入。
+/// V5 改了账户和流水：账户冻结成本枚举里的嵌套类 `FinanceSchemaV4.Account`，流水引用 `FinanceSchemaV3.AccountTransaction`。
 enum FinanceSchemaV4: VersionedSchema {
     /// 版本号，比 V3 的 11.0.0 大。
     static let versionIdentifier = Schema.Version(12, 0, 0)
 
-    /// 本版本包含的全部顶层模型，与 V3 是同样的 8 个。
+    /// 本版本包含的全部模型，与 V3 是同样的 8 个；账户和流水是冻结的副本。
+    static var models: [any PersistentModel.Type] {
+        [
+            FinanceSchemaV4.Account.self,
+            FinanceSchemaV3.AccountTransaction.self,
+            BookkeepingPreference.self,
+            BookkeepingCategory.self,
+            RecurringRule.self,
+            SyncLedgerEntry.self,
+            AIChatTurnRecord.self,
+            UserSubscription.self,
+        ]
+    }
+
+    /// 本版本的 Schema 实例，供容器配置和迁移测试建库使用。
+    static var schema: Schema {
+        Schema(versionedSchema: Self.self)
+    }
+
+    /// V4 的账户，只用于迁移和迁移测试建旧库，禁止修改字段。
+    ///
+    /// 照抄 V5 改动前顶层 `Account` 的存储属性和初始化方法，有「计入净资产」，没有外币币种。
+    @Model
+    final class Account {
+        @Attribute(.unique) var id: UUID
+        var typeRawValue: String
+        var templateID: String?
+        var name: String
+        var note: String?
+        var lastFourDigits: String?
+        var balance: Decimal
+        var openingBalance: Decimal
+        var currencyCode: String
+        var createdAt: Date
+        var updatedAt: Date
+        var deactivatedAt: Date?
+        var excludedFromNetWorth: Bool = false
+
+        init(
+            id: UUID,
+            typeRawValue: String,
+            templateID: String?,
+            name: String,
+            note: String?,
+            lastFourDigits: String?,
+            balance: Decimal,
+            openingBalance: Decimal? = nil,
+            currencyCode: String,
+            createdAt: Date,
+            updatedAt: Date,
+            deactivatedAt: Date? = nil,
+            excludedFromNetWorth: Bool = false
+        ) {
+            self.id = id
+            self.typeRawValue = typeRawValue
+            self.templateID = templateID
+            self.name = name
+            self.note = note
+            self.lastFourDigits = lastFourDigits
+            self.balance = balance
+            self.openingBalance = openingBalance ?? balance
+            self.currencyCode = currencyCode
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.deactivatedAt = deactivatedAt
+            self.excludedFromNetWorth = excludedFromNetWorth
+        }
+    }
+}
+
+/// 本地财务库第五版：账户加外币币种（`Account.foreignCurrencyCode`），流水加跨币种转账的转入金额
+/// （`AccountTransaction.counterpartAmount`），支持外币账户。
+///
+/// 两个都是可空字段，从 V4 轻量迁移即可，老账户都是普通账户、老转账都是同币种。它是当前最新版本，`models` 直接引用顶层模型。
+enum FinanceSchemaV5: VersionedSchema {
+    /// 版本号，比 V4 的 12.0.0 大。
+    static let versionIdentifier = Schema.Version(13, 0, 0)
+
+    /// 本版本包含的全部顶层模型，与 V4 是同样的 8 个。
     static var models: [any PersistentModel.Type] {
         [
             Account.self,
@@ -318,7 +460,7 @@ enum FinanceSchemaV4: VersionedSchema {
 enum FinanceMigrationPlan: SchemaMigrationPlan {
     /// 按发布顺序排列的全部版本，最后一个是当前最新版本。
     static var schemas: [any VersionedSchema.Type] {
-        [FinanceSchemaV1.self, FinanceSchemaV2.self, FinanceSchemaV3.self, FinanceSchemaV4.self]
+        [FinanceSchemaV1.self, FinanceSchemaV2.self, FinanceSchemaV3.self, FinanceSchemaV4.self, FinanceSchemaV5.self]
     }
 
     /// 相邻版本之间的迁移步骤。
@@ -330,6 +472,8 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: FinanceSchemaV2.self, toVersion: FinanceSchemaV3.self),
             // V4 只给账户加一个带默认值的字段，轻量迁移
             .lightweight(fromVersion: FinanceSchemaV3.self, toVersion: FinanceSchemaV4.self),
+            // V5 只给账户、流水各加一个可空字段，轻量迁移
+            .lightweight(fromVersion: FinanceSchemaV4.self, toVersion: FinanceSchemaV5.self),
         ]
     }
 }

@@ -181,7 +181,9 @@ final class AccountTransaction {
     /// 转账的转入账户；流水本身挂在转出账户上。其他类型必须为 `nil`。
     var counterpartAccountID: UUID?
 
-    /// 金额使用的 ISO 4217 货币代码；当前固定为 `CNY`。
+    /// 账本币种（主货币）的 ISO 4217 代码；外币账户上的流水也写账本币种，账户自己的币种看 `Account.balanceCurrencyCode`。
+    ///
+    /// 收支的 `amount` 按它算；余额调整和转账的金额按所在账户余额的币种算（外币账户就是外币），见 `docs/rules/multi-currency-rules.md`。
     var currencyCode: String
 
     /// 用户业务日，使用 `YYYYMMDD` 整数保存。
@@ -204,6 +206,11 @@ final class AccountTransaction {
 
     /// 外币记账时锁定的汇率（1 原币折合多少主货币）；普通记录为 `nil`。
     var exchangeRate: Decimal?
+
+    /// 跨币种转账（换汇）时转入账户收到的金额，按转入账户余额的币种记，大于零；同币种转账为 `nil`，转入金额就是 `amount`。
+    ///
+    /// 转账的 `amount` 是从转出账户扣的金额，按转出账户余额的币种记。只有转账能带它，见 `transferInAmount(_:)`。
+    var counterpartAmount: Decimal?
 
     /// 外币记账的原币信息；三个字段不全或不合法、或原币就是流水自己的币种时为 `nil`，按普通记录处理。
     var foreignAmount: ForeignAmount? {
@@ -230,6 +237,32 @@ final class AccountTransaction {
         originalAmount = foreign.amount
         originalCurrencyCode = foreign.currencyCode
         exchangeRate = foreign.rate
+    }
+
+    /// 收支对所在账户余额生效的金额：外币账户上取原币金额（原币就是账户的币种时），其余取主货币金额。
+    ///
+    /// 外币账户的余额按它自己的币种记，所以收支按原币增减；写入时保证外币账户上的收支都带着账户币种的原币，
+    /// 万一没有（例如旧版本改过这笔），退回主货币金额，各端算出来的结果仍然一致。
+    /// 仓库增量改余额和 `AccountBalanceRebuilder` 全量重算都按它算。
+    /// - Parameters:
+    ///   - amount: 收支载荷里的主货币金额（正数，撤销时可以是负数）。
+    ///   - accountCurrencyCode: 账户余额的币种（`Account.balanceCurrencyCode`）。
+    /// - Returns: 对账户余额生效的金额，正负号和 `amount` 相同。
+    func balanceAmount(_ amount: Decimal, accountCurrencyCode: String) -> Decimal {
+        guard accountCurrencyCode != currencyCode,
+              let foreign = foreignAmount,
+              foreign.currencyCode == accountCurrencyCode
+        else { return amount }
+        return amount < 0 ? -foreign.amount : foreign.amount
+    }
+
+    /// 转账时转入账户收到的金额：跨币种转账取 `counterpartAmount`，否则和转出金额相同。
+    ///
+    /// - Parameter amount: 转账载荷里的转出金额。
+    /// - Returns: 转入账户余额增加的金额（按转入账户的币种）。
+    func transferInAmount(_ amount: Decimal) -> Decimal {
+        guard transactionType == .transfer, let counterpartAmount, counterpartAmount > 0 else { return amount }
+        return counterpartAmount
     }
 
     /// 已知持久化值对应的账户流水类型；未知或损坏值返回 `nil`。
@@ -474,7 +507,8 @@ final class AccountTransaction {
     ///   - id: 转账表单生命周期内保持稳定的流水 UUID。
     ///   - fromAccountID: 转出账户 UUID，流水挂在这个账户上。
     ///   - toAccountID: 转入账户 UUID，不能与转出账户相同。
-    ///   - amount: 大于零且最多两位小数的 CNY 转账金额。
+    ///   - amount: 从转出账户扣的金额，大于零且最多两位小数，按转出账户余额的币种。
+    ///   - counterpartAmount: 跨币种转账时转入账户收到的金额（按转入账户的币种）；同币种转账传 `nil`。
     ///   - transactionDay: 用户选择的 `YYYYMMDD` 公历记账日。
     ///   - note: 允许为空的备注原始值。
     ///   - savedAt: 注入的保存时间，便于同日排序与确定性测试。
@@ -485,12 +519,18 @@ final class AccountTransaction {
         fromAccountID: UUID,
         toAccountID: UUID,
         amount: Decimal,
+        counterpartAmount: Decimal? = nil,
         currencyCode: String,
         transactionDay: Int,
         note: String = "",
         savedAt: Date = .now
     ) throws -> AccountTransaction {
-        try validatingPersistedFields(
+        if let counterpartAmount {
+            guard counterpartAmount > 0, AccountAmountParser.hasCNYPrecision(counterpartAmount) else {
+                throw AccountTransactionValidationError.invalidAmount
+            }
+        }
+        let transaction = try validatingPersistedFields(
             id: id,
             accountID: fromAccountID,
             typeRawValue: AccountTransactionType.transfer.rawValue,
@@ -505,6 +545,8 @@ final class AccountTransaction {
             note: note,
             savedAt: savedAt
         )
+        transaction.counterpartAmount = counterpartAmount
+        return transaction
     }
 
     /// 验证持久化字段是否严格符合指定流水类型的专属字段矩阵。

@@ -15,6 +15,9 @@ enum LedgerCurrencyRepositoryError: Error, Equatable {
 /// 外币记录例外，因为它们的原币才是用户真正填的数：原币正好是新币种的变回普通记录（主货币金额换成原币金额）；
 /// 其余的原币不动，主货币金额按新币种的最新汇率重算（本机没有汇率时只换符号），账户余额跟着差额调整。
 /// 周期记账规则和订阅同样处理。
+///
+/// 外币账户的余额按它自己的币种记，不跟着变：币种正好是新币种的变回普通账户，其余仍是外币账户；
+/// 它们上面的收支照上面的规则重算主货币金额，但余额不动（余额只按原币增减）。
 @MainActor
 final class LocalLedgerCurrencyRepository {
     /// 应用或测试持有的完整本地财务容器；每次保存命令创建新鲜 context。
@@ -65,9 +68,20 @@ final class LocalLedgerCurrencyRepository {
         let context = container.makeManualSaveContext()
         do {
             let accounts = try context.fetch(FetchDescriptor<Account>())
-            for account in accounts where account.currencyCode != code {
-                account.currencyCode = code
-                account.updatedAt = now
+            // 先记下哪些是外币账户：改完币种后，币种等于新币种的外币账户就不再算外币账户了
+            let foreignAccountIDs = Set(accounts.filter(\.isForeignCurrency).map(\.id))
+            for account in accounts {
+                var changed = false
+                if account.currencyCode != code {
+                    account.currencyCode = code
+                    changed = true
+                }
+                // 外币账户的币种正好是新币种：变回普通账户，余额数字不变
+                if account.foreignCurrencyCode != nil, !account.isForeignCurrency {
+                    account.foreignCurrencyCode = nil
+                    changed = true
+                }
+                if changed { account.updatedAt = now }
             }
             let accountsByID = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for transaction in try context.fetch(FetchDescriptor<AccountTransaction>())
@@ -76,7 +90,10 @@ final class LocalLedgerCurrencyRepository {
                 let foreign = transaction.foreignAmount
                 transaction.currencyCode = code
                 if let foreign {
-                    try reconvert(transaction, foreign: foreign, to: code, accountsByID: accountsByID)
+                    try reconvert(
+                        transaction, foreign: foreign, to: code, accountsByID: accountsByID,
+                        foreignAccountIDs: foreignAccountIDs
+                    )
                 }
             }
             for rule in try context.fetch(FetchDescriptor<RecurringRule>()) {
@@ -119,11 +136,13 @@ final class LocalLedgerCurrencyRepository {
     /// 重算一笔外币流水，并把主货币金额的差额记到它的账户余额上。
     ///
     /// 本机没有汇率时只换符号：主货币金额不动，汇率按「主货币金额 ÷ 原币金额」反算，原币和金额仍然对得上。
+    /// 改币种前是外币账户的，余额按原币记、原币没变，所以余额不动。
     private func reconvert(
         _ transaction: AccountTransaction,
         foreign: ForeignAmount,
         to code: String,
-        accountsByID: [UUID: Account]
+        accountsByID: [UUID: Account],
+        foreignAccountIDs: Set<UUID>
     ) throws {
         guard let (entryType, oldAmount) = try? transaction.validatedPayload().bookkeepingAmount else { return }
         let (newAmount, updated) = reconverted(foreign, to: code)
@@ -139,6 +158,7 @@ final class LocalLedgerCurrencyRepository {
         transaction.setForeignAmount(updated)
         // 「不关联账户」不算余额；停用的账户余额也照样跟着调整，和删掉一笔它的流水一致
         guard newAmount != oldAmount,
+              !foreignAccountIDs.contains(transaction.accountID),
               let account = accountsByID[transaction.accountID],
               !account.isUnlinked,
               let effect = account.accountType?.expenseBalanceEffect

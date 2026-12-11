@@ -52,7 +52,7 @@ struct AccountLifecycleSheet: View {
 
                 if plan.balance != .zero {
                     LedgerFormRow(title: text("account.lifecycle.current_balance")) {
-                        Text(plan.balance.formattedCurrency(locale: locale, currencyCode: currencyCode))
+                        Text(plan.balance.formattedCurrency(locale: locale, currencyCode: plan.balanceCurrencyCode ?? currencyCode))
                             .font(.system(.body, design: .serif))
                             .monospacedDigit()
                     }

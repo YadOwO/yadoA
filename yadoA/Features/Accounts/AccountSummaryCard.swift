@@ -72,6 +72,19 @@ struct AccountSummaryCard: View {
                     tone: presentation.liabilitiesTone
                 )
             }
+
+            // 外币账户折不成主货币（本机还没取到过汇率）时没算进汇总，说一声
+            if presentation.unconvertedAccountCount > 0 {
+                Text(
+                    String(
+                        format: AccountLocalization.string("account.summary.missing_rate_format", locale: locale),
+                        locale: locale,
+                        presentation.unconvertedAccountCount
+                    )
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)

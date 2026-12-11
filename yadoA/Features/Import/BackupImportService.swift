@@ -515,7 +515,11 @@ extension BackupImportService {
         }
         let hasOpeningBalance = Set(backupAccounts.filter { $0.openingBalance != nil }.map(\.id))
         do {
-            let effects = try AccountBalanceRebuilder.netEffects(of: transactions, accountTypes: accountTypes)
+            let effects = try AccountBalanceRebuilder.netEffects(
+                of: transactions,
+                accountTypes: accountTypes,
+                accountCurrencies: AccountBalanceRebuilder.foreignCurrencies(of: accounts)
+            )
             for account in accounts {
                 guard let effect = effects[account.id] else { continue }
                 if !hasOpeningBalance.contains(account.id) {
@@ -651,6 +655,7 @@ extension Account {
         setIfChanged(\.updatedAt, to: other.updatedAt)
         setIfChanged(\.deactivatedAt, to: other.deactivatedAt)
         setIfChanged(\.excludedFromNetWorth, to: other.excludedFromNetWorth)
+        setIfChanged(\.foreignCurrencyCode, to: other.foreignCurrencyCode)
     }
 }
 
@@ -688,6 +693,7 @@ extension AccountTransaction {
         setIfChanged(\.originalAmount, to: other.originalAmount)
         setIfChanged(\.originalCurrencyCode, to: other.originalCurrencyCode)
         setIfChanged(\.exchangeRate, to: other.exchangeRate)
+        setIfChanged(\.counterpartAmount, to: other.counterpartAmount)
     }
 }
 
@@ -726,7 +732,9 @@ extension BackupAccount {
             createdAt: createdAt,
             updatedAt: updatedAt,
             deactivatedAt: deactivatedAt,
-            excludedFromNetWorth: excludedFromNetWorth
+            excludedFromNetWorth: excludedFromNetWorth,
+            // 格式已在解码时校验；和账本币种相同时 `isForeignCurrency` 自然按普通账户算
+            foreignCurrencyCode: foreignCurrencyCode
         )
     }
 }
@@ -761,6 +769,12 @@ extension BackupTransaction {
         record.recurringRuleID = recurringRuleID
         // 原币字段不合法时按普通记录收下，主货币金额照常可用
         record.setForeignAmount(foreign?.validated)
+        // 转入金额不合法时按同币种转账收下（转入金额等于转出金额）
+        if record.transactionType == .transfer,
+           let counterpartAmount = try? BackupImportService.optionalDecimal(from: counterpartAmount),
+           counterpartAmount > 0, AccountAmountParser.hasCNYPrecision(counterpartAmount) {
+            record.counterpartAmount = counterpartAmount
+        }
         return record
     }
 }

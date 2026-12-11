@@ -7,6 +7,7 @@ import SwiftUI
 ///   本机没有这个币的汇率时这一行改成提示，点它同样去填主货币金额。
 /// 选币种和填金额的弹层由这个视图自己管，结果通过回调交给调用方的草稿。
 /// 外币是会员功能：非会员还按主货币记时，点币种按钮先弹外币记账的会员功能演示；已经是外币的记录照常能换币种、改金额。
+/// 记到外币账户上时币种跟着账户走（`lockedCurrencyCode`）：按钮只显示币种、点不开，折算那一行照常能改。
 struct EntryCurrencyControls: View {
     @Environment(\.locale) private var locale
     /// 会员状态；预览中没有注入时为 nil，按会员处理、不锁。
@@ -23,6 +24,9 @@ struct EntryCurrencyControls: View {
 
     /// 自动化标识前缀，沿用所在表单的前缀。
     let identifierPrefix: String
+
+    /// 选的是外币账户时它的币种：币种按钮锁住，不能换；为空时照常可选。
+    var lockedCurrencyCode: String? = nil
 
     /// 打开选币种或填金额前调用，表单借此收起键盘、结束算式。
     var onWillPresent: () -> Void = {}
@@ -95,7 +99,7 @@ struct EntryCurrencyControls: View {
         }
     }
 
-    /// 币种代码加一个向下的小箭头；平时是灰色小字，不抢金额的位置。
+    /// 币种代码加一个向下的小箭头；平时是灰色小字，不抢金额的位置。锁在外币账户的币种上时没有箭头、点不开。
     private var currencyButton: some View {
         Button {
             onWillPresent()
@@ -106,10 +110,12 @@ struct EntryCurrencyControls: View {
             }
         } label: {
             HStack(spacing: 3) {
-                Text(verbatim: selection?.currencyCode ?? mainCurrencyCode)
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .accessibilityHidden(true)
+                Text(verbatim: lockedCurrencyCode ?? selection?.currencyCode ?? mainCurrencyCode)
+                if lockedCurrencyCode == nil {
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
             }
             .font(.system(.footnote, design: .serif, weight: .medium))
             .foregroundStyle(selection == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
@@ -117,11 +123,16 @@ struct EntryCurrencyControls: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(lockedCurrencyCode != nil)
         .featureDemoTapTarget("\(identifierPrefix)-currency")
         .accessibilityLabel(text("currency.entry.button"))
         .accessibilityValue(
-            BookkeepingCurrency.displayName(for: selection?.currencyCode ?? mainCurrencyCode, locale: locale)
+            BookkeepingCurrency.displayName(
+                for: lockedCurrencyCode ?? selection?.currencyCode ?? mainCurrencyCode,
+                locale: locale
+            )
         )
+        .accessibilityHint(lockedCurrencyCode == nil ? "" : text("currency.entry.locked_hint"))
         .accessibilityIdentifier("\(identifierPrefix)-currency")
     }
 

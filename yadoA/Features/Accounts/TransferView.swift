@@ -3,6 +3,9 @@ import SwiftUI
 import UIKit
 
 /// 账户之间转账的表单：选转出、转入账户，填金额、日期和备注，一次保存同时更新两边余额。
+///
+/// 两个账户余额的币种不同（有一边是外币账户）时就是换汇：转出金额按转出账户的币种，下面多一行到账金额，
+/// 按本机汇率自动填，可以改成实际到账的数。
 struct TransferView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -38,10 +41,12 @@ struct TransferView: View {
     var body: some View {
         let accounts = Self.transferableAccounts(queriedAccounts, order: AccountDisplayOrder(preferences: preferences))
 
+        let currencies = transferCurrencies(in: accounts)
+
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 accountsCard(accounts)
-                detailsCard
+                detailsCard(currencies)
                 inlineFeedback
             }
             .padding(.horizontal, 20)
@@ -59,9 +64,20 @@ struct TransferView: View {
                 isSaving: flow.isSaving,
                 action: submit
             )
-            .disabled(!flow.canSubmit)
+            .disabled(!flow.canSubmit(requiresCounterpartAmount: currencies.isExchange))
             .ledgerBottomBar()
             .accessibilityIdentifier("transfer-save")
+        }
+        // 换汇时按本机汇率自动填到账金额（用户改过就不动）
+        .onChange(of: CounterpartSuggestionKey(
+            amountText: flow.draft.amountText, from: currencies.from, to: currencies.to
+        ), initial: true) { _, key in
+            suggestCounterpartAmount(for: key)
+        }
+        .task(id: ExchangeRateStore.shared.table?.fetchedAt) {
+            suggestCounterpartAmount(for: CounterpartSuggestionKey(
+                amountText: flow.draft.amountText, from: currencies.from, to: currencies.to
+            ))
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -204,13 +220,66 @@ struct TransferView: View {
         }
     }
 
+    // MARK: - 币种
+
+    /// 转出、转入两边余额的币种。
+    private struct TransferCurrencies {
+        /// 转出账户余额的币种；还没选账户时是账本币种。
+        let from: String
+
+        /// 转入账户余额的币种；还没选账户时是账本币种。
+        let to: String
+
+        /// 两个账户都选了且币种不同：换汇，要填到账金额。
+        let isExchange: Bool
+    }
+
+    /// 自动填到账金额要看的输入：转出金额和两边币种，任何一个变了都重算。
+    private struct CounterpartSuggestionKey: Equatable {
+        let amountText: String
+        let from: String
+        let to: String
+    }
+
+    /// 当前所选两个账户的币种。
+    private func transferCurrencies(in accounts: [Account]) -> TransferCurrencies {
+        let from = accounts.first { $0.id == flow.draft.fromAccountID }
+        let to = accounts.first { $0.id == flow.draft.toAccountID }
+        let fromCode = from?.balanceCurrencyCode ?? currencyCode
+        let toCode = to?.balanceCurrencyCode ?? currencyCode
+        return TransferCurrencies(from: fromCode, to: toCode, isExchange: from != nil && to != nil && fromCode != toCode)
+    }
+
+    /// 按本机汇率算到账金额交给草稿；同币种、没填金额或没有汇率时填空。
+    private func suggestCounterpartAmount(for key: CounterpartSuggestionKey) {
+        guard key.from != key.to,
+              let amount = AccountAmountParser.cnyAmount(fromNormalized: key.amountText), amount > 0,
+              let rate = ExchangeRateStore.shared.rate(from: key.from, to: key.to)
+        else {
+            flow.suggestCounterpartAmount("")
+            return
+        }
+        let converted = ForeignAmount.converting(amount, rate: rate, into: key.to)
+        var value = converted
+        flow.suggestCounterpartAmount(converted > 0 ? NSDecimalString(&value, Locale(identifier: "en_US_POSIX")) : "")
+    }
+
     // MARK: - 金额、日期与备注
 
-    /// 金额写在横线上，下面是日期和备注。
-    private var detailsCard: some View {
+    /// 金额写在横线上，换汇时下面多一行到账金额，再下面是日期和备注。
+    private func detailsCard(_ currencies: TransferCurrencies) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(text("account.transfer.amount"))
-                .font(.system(.headline, design: .serif))
+            HStack(alignment: .firstTextBaseline) {
+                Text(text(currencies.isExchange ? "account.transfer.amount_out" : "account.transfer.amount"))
+                    .font(.system(.headline, design: .serif))
+                Spacer(minLength: 8)
+                // 外币账户转账时写出币种，免得把欧元当成主货币填
+                if currencies.from != currencyCode || currencies.isExchange {
+                    Text(verbatim: currencies.from)
+                        .font(.system(.footnote, design: .serif, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
 
             TextField(
                 text("account.transfer.amount"),
@@ -221,7 +290,7 @@ struct TransferView: View {
                         flow.updateAmountText(
                             $0,
                             decimalSeparator: locale.decimalSeparator ?? ".",
-                            fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+                            fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencies.from)
                         )
                     }
                 ),
@@ -241,6 +310,10 @@ struct TransferView: View {
                 .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
                 .frame(height: 3)
                 .accessibilityHidden(true)
+
+            if currencies.isExchange {
+                counterpartAmountRow(currencies)
+            }
 
             DatePicker(
                 selection: Binding(
@@ -277,6 +350,60 @@ struct TransferView: View {
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .ledgerFormBorder(seed: 144)
+    }
+
+    /// 换汇时的到账金额：按转入账户的币种填，下面写两个金额对出来的汇率。
+    private func counterpartAmountRow(_ currencies: TransferCurrencies) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(text("account.transfer.amount_in"))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                TextField(
+                    text("account.transfer.amount_in"),
+                    text: Binding(
+                        get: { flow.draft.counterpartAmountText },
+                        set: {
+                            isSaveErrorFocused = false
+                            flow.updateCounterpartAmountText(
+                                $0,
+                                decimalSeparator: locale.decimalSeparator ?? ".",
+                                fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencies.to)
+                            )
+                        }
+                    ),
+                    prompt: Text(verbatim: "0")
+                )
+                .font(.system(.title3, design: .serif, weight: .medium))
+                .monospacedDigit()
+                .keyboardType(.decimalPad)
+                .focused($focusedField, equals: .counterpartAmount)
+                .multilineTextAlignment(.trailing)
+                .accessibilityIdentifier("transfer-counterpart-amount")
+                Text(verbatim: currencies.to)
+                    .font(.system(.footnote, design: .serif, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 44)
+
+            Text(exchangeRateHint(currencies))
+                .font(.system(.footnote, design: .serif).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("transfer-exchange-rate")
+        }
+    }
+
+    /// 到账金额下面的小字：两个金额都填了时写它们对出来的汇率，否则写本机汇率；都没有时提示自己填。
+    private func exchangeRateHint(_ currencies: TransferCurrencies) -> String {
+        if let amount = flow.draft.amount,
+           let received = flow.draft.counterpartAmount,
+           let rate = ForeignAmount.rate(from: amount, to: received) {
+            return ExchangeRateFormatting.rateText(from: currencies.from, to: currencies.to, rate: rate, locale: locale)
+        }
+        if let rate = ExchangeRateStore.shared.rate(from: currencies.from, to: currencies.to) {
+            return ExchangeRateFormatting.rateText(from: currencies.from, to: currencies.to, rate: rate, locale: locale)
+        }
+        return text("account.transfer.rate_missing")
     }
 
     /// 草稿记账日对应的日期；无法解析时退回今天。
@@ -324,6 +451,7 @@ struct TransferView: View {
     /// 表单内可唤起系统键盘的输入区域。
     private enum FocusedField: Hashable {
         case amount
+        case counterpartAmount
         case note
     }
 }

@@ -398,6 +398,9 @@ struct AccountDraft: Identifiable, Equatable, Sendable {
     /// 尚未转换为精确金额的用户输入。
     var amountText: String
 
+    /// 选的外币（建成外币账户，会员功能）；为空或等于账本币种时建普通账户。期初余额按这个币种填。
+    var foreignCurrencyCode: String?
+
     /// 创建账户草稿并按当前语言预填可用名称。
     init(
         id: UUID = UUID(),
@@ -407,6 +410,7 @@ struct AccountDraft: Identifiable, Equatable, Sendable {
         note: String = "",
         lastFourDigits: String = "",
         amountText: String = "",
+        foreignCurrencyCode: String? = nil,
         locale: Locale = .current
     ) {
         self.id = id
@@ -420,6 +424,7 @@ struct AccountDraft: Identifiable, Equatable, Sendable {
         self.note = note
         self.lastFourDigits = lastFourDigits
         self.amountText = amountText
+        self.foreignCurrencyCode = foreignCurrencyCode
     }
 
     /// 名称非空且金额没填或可解析为非负值时允许保存。
@@ -477,9 +482,12 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
     /// 编辑页「计入净资产」开关：打开为计入，保存时取反写进 `Account.excludedFromNetWorth`。
     var countsTowardNetWorth: Bool
 
+    /// 外币账户的币种；为空表示普通账户（账本币种）。只有账户还没有任何流水时才允许改，由仓库把关。
+    var foreignCurrencyCode: String?
+
     /// 从已持久化账户创建资料草稿，不包含余额，避免绕过余额流水。
     ///
-    /// 「计入净资产」取账户当前的值，只改名称、备注的流程（例如语音）保存后不会动它。
+    /// 「计入净资产」和币种取账户当前的值，只改名称、备注的流程（例如语音）保存后不会动它们。
     init(account: Account) {
         id = account.id
         accountType = account.accountType
@@ -488,6 +496,7 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
         note = account.note ?? ""
         lastFourDigits = account.lastFourDigits ?? ""
         countsTowardNetWorth = !account.excludedFromNetWorth
+        foreignCurrencyCode = account.isForeignCurrency ? account.foreignCurrencyCode : nil
     }
 
     /// 名称非空时允许提交；其他字段由持久化边界负责清理。

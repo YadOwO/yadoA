@@ -318,9 +318,9 @@ private struct AccountFormView: View {
     @StateObject private var flow: AccountCreationFlow
     @Binding private var isSheetSaving: Bool
 
-    /// 期初余额允许的小数位数：按账本币种，无小数的币种（JPY、KRW 等）不能填小数。
+    /// 期初余额允许的小数位数：按账户的币种（选了外币时是外币），无小数的币种（JPY、KRW 等）不能填小数。
     private var fractionDigits: Int {
-        BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+        BookkeepingCurrency.inputFractionDigits(for: flow.draft.foreignCurrencyCode ?? currencyCode)
     }
 
     /// 创建与持久化共同使用的语言环境。
@@ -396,6 +396,12 @@ private struct AccountFormView: View {
                     .accessibilityIdentifier("account-creation-note")
                 }
 
+                // 选了外币就建成外币账户（会员功能），余额按这个币种填
+                AccountCurrencyRow(
+                    foreignCurrencyCode: $flow.draft.foreignCurrencyCode,
+                    identifierPrefix: "account-creation"
+                )
+
                 LedgerFormRow(title: flow.draft.accountType.amountLabel(locale: locale)) {
                     TextField(
                         flow.draft.accountType.amountLabel(locale: locale),
@@ -407,6 +413,15 @@ private struct AccountFormView: View {
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("account-creation-amount")
                 }
+            }
+
+            if let foreignCurrencyCode = flow.draft.foreignCurrencyCode {
+                AccountOpeningConversionHint(
+                    currencyCode: foreignCurrencyCode,
+                    amount: AccountDraft.openingBalance(
+                        from: flow.draft.amountText, locale: locale, fractionDigits: fractionDigits
+                    )
+                )
             }
 
             // 信用卡、负债填的是欠款：说清楚填正数、会从净资产里扣，免得用户按习惯写成负数
