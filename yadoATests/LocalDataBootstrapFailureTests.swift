@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import yadoA
 
@@ -24,6 +25,11 @@ struct LocalDataBootstrapFailureTests {
             .appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
+    }
+
+    /// 当前迁移计划里每个格式版本包含的模型，最后一项是当前版本。
+    private static func currentSchemaVersions() -> [[any PersistentModel.Type]] {
+        FinanceMigrationPlan.schemas.map { $0.models }
     }
 
     @Test("失败后记下带下层错误的编号")
@@ -77,6 +83,7 @@ struct LocalDataBootstrapFailureTests {
         #expect(LocalDataFailureInfo.abbreviation(forDomain: NSPOSIXErrorDomain) == "POSIX")
         #expect(LocalDataFailureInfo.abbreviation(forDomain: NSCocoaErrorDomain) == "NSCocoa")
         #expect(LocalDataFailureInfo.abbreviation(forDomain: NSOSStatusErrorDomain) == "OSStatus")
+        #expect(LocalDataFailureInfo.abbreviation(forDomain: LocalDataStoreProbe.findingDomain) == "Probe")
         #expect(LocalDataFailureInfo.abbreviation(forDomain: "yadoA.LocalDataBootstrapError") == "LocalDataBootstrapError")
         #expect(LocalDataFailureInfo.abbreviation(forDomain: "...") == "Unknown")
     }
@@ -157,7 +164,7 @@ struct LocalDataBootstrapFailureTests {
         let storeURL = directory.appending(path: "accounts.store")
         try Self.garbageStoreData.write(to: storeURL)
 
-        let error = LocalDataStoreProbe.probe(storeURL: storeURL)
+        let error = LocalDataStoreProbe.probe(storeURL: storeURL, schemaVersions: Self.currentSchemaVersions())
 
         #expect(error != nil)
         #expect(try Data(contentsOf: storeURL) == Self.garbageStoreData)
@@ -169,7 +176,7 @@ struct LocalDataBootstrapFailureTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let storeURL = directory.appending(path: "accounts.store")
 
-        let error = LocalDataStoreProbe.probe(storeURL: storeURL)
+        let error = LocalDataStoreProbe.probe(storeURL: storeURL, schemaVersions: Self.currentSchemaVersions())
 
         #expect(error?.domain == NSCocoaErrorDomain)
         #expect(error?.code == NSFileReadNoSuchFileError)
@@ -185,7 +192,110 @@ struct LocalDataBootstrapFailureTests {
             _ = try AccountDataContainer.fileBacked(storeURL: storeURL)
         }
 
-        #expect(LocalDataStoreProbe.probe(storeURL: storeURL) == nil)
+        #expect(LocalDataStoreProbe.probe(storeURL: storeURL, schemaVersions: Self.currentSchemaVersions()) == nil)
+    }
+
+    @Test("只读探测旧格式的账本报旧格式且不改动文件")
+    func probeReportsOlderFormat() throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "accounts.store")
+        // 旧库放在独立作用域里，出作用域即关闭；故意不带迁移计划，模拟旧版本 App 留下的库。
+        do {
+            let configuration = ModelConfiguration(
+                "FinanceSchemaV9",
+                schema: FinanceSchemaV1.schema,
+                url: storeURL,
+                cloudKitDatabase: .none
+            )
+            _ = try ModelContainer(for: FinanceSchemaV1.schema, configurations: [configuration])
+        }
+        let storeData = try Data(contentsOf: storeURL)
+
+        let error = LocalDataStoreProbe.probe(storeURL: storeURL, schemaVersions: Self.currentSchemaVersions())
+
+        #expect(error?.domain == LocalDataStoreProbe.findingDomain)
+        #expect(error?.code == LocalDataStoreProbe.Finding.olderFormat.rawValue)
+        #expect(try Data(contentsOf: storeURL) == storeData)
+    }
+
+    @Test("只读探测认不出格式的账本报未知格式")
+    func probeReportsUnknownFormat() throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "accounts.store")
+        do {
+            _ = try AccountDataContainer.fileBacked(storeURL: storeURL)
+        }
+        // 只认 V1，当前版本建的库就相当于更新版本 App 写入的库。
+        let olderOnlyVersions: [[any PersistentModel.Type]] = [FinanceSchemaV1.models]
+
+        let error = LocalDataStoreProbe.probe(storeURL: storeURL, schemaVersions: olderOnlyVersions)
+
+        #expect(error?.domain == LocalDataStoreProbe.findingDomain)
+        #expect(error?.code == LocalDataStoreProbe.Finding.unknownFormat.rawValue)
+    }
+
+    @Test("剩余空间阈值：至少 100 MB，且不少于账本大小两倍")
+    func diskSpaceFindingThresholds() {
+        let megabyte: Int64 = 1024 * 1024
+
+        #expect(
+            LocalDataStoreProbe.diskSpaceFinding(availableBytes: 50 * megabyte, storeBytes: megabyte)
+                == .lowDiskSpace
+        )
+        #expect(LocalDataStoreProbe.diskSpaceFinding(availableBytes: 1024 * megabyte, storeBytes: megabyte) == nil)
+        #expect(
+            LocalDataStoreProbe.diskSpaceFinding(availableBytes: 300 * megabyte, storeBytes: 200 * megabyte)
+                == .lowDiskSpace
+        )
+        #expect(LocalDataStoreProbe.diskSpaceFinding(availableBytes: nil, storeBytes: megabyte) == nil)
+    }
+
+    @Test("剩余空间检查用注入的容量，且不改动、不新建文件")
+    func checkDiskSpaceUsesInjectedCapacity() throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storeURL = directory.appending(path: "accounts.store")
+        let storeData = Data("store-content".utf8)
+        try storeData.write(to: storeURL)
+
+        let lowError = LocalDataStoreProbe.checkDiskSpace(storeURL: storeURL) { _ in 10 * 1024 * 1024 }
+        let unknownError = LocalDataStoreProbe.checkDiskSpace(storeURL: storeURL) { _ in nil }
+
+        #expect(lowError?.domain == LocalDataStoreProbe.findingDomain)
+        #expect(lowError?.code == 3)
+        #expect(unknownError == nil)
+        #expect(try Data(contentsOf: storeURL) == storeData)
+        #expect(!FileManager.default.fileExists(
+            atPath: directory.appending(path: "accounts.store-wal").path(percentEncoded: false)
+        ))
+        #expect(!FileManager.default.fileExists(
+            atPath: directory.appending(path: "accounts.store-shm").path(percentEncoded: false)
+        ))
+    }
+
+    @Test("编号里格式问题和空间不足各有自己的错误码")
+    func referenceSeparatesFormatAndSpaceCodes() {
+        let openError = NSError(domain: "SwiftData.SwiftDataError", code: 1)
+        let olderAndLowSpace = LocalDataFailureInfo(
+            error: LocalDataOpenFailure(
+                openError: openError,
+                probeError: LocalDataStoreProbe.Finding.olderFormat.error,
+                diskSpaceError: LocalDataStoreProbe.Finding.lowDiskSpace.error
+            )
+        )
+        let unknownFormat = LocalDataFailureInfo(
+            error: LocalDataOpenFailure(
+                openError: openError,
+                probeError: LocalDataStoreProbe.Finding.unknownFormat.error
+            )
+        )
+
+        #expect(olderAndLowSpace.reference == "SD-1/Probe-1/Probe-3")
+        #expect(olderAndLowSpace.diskSpaceCode == 3)
+        #expect(unknownFormat.reference == "SD-1/Probe-2")
+        #expect(unknownFormat.diskSpaceCode == nil)
     }
 
     @Test("mailto 链接把中文、换行、+ 和 & 全部编码且能还原")
