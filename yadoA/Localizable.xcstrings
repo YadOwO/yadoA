@@ -34055,31 +34055,31 @@
       }
     },
     "profile.avatar.error.not_configured" : {
-      "comment" : "头像上传失败：当前构建未配置上传凭证",
+      "comment" : "换头像失败：服务端还没开放换头像",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avatar upload isn't available in this build."
+            "value" : "Changing avatars isn't available yet. Please try again later."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前版本暂不支持上传头像。"
+            "value" : "暂时还不能更换头像，请稍后再试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前版本暫不支援上傳大頭貼。"
+            "value" : "暫時還不能更換大頭貼，請稍後再試。"
           }
         }
       }
     },
     "profile.avatar.error.not_signed_in" : {
-      "comment" : "头像上传失败：登录已失效",
+      "comment" : "保存头像或昵称失败：登录已失效",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -34102,26 +34102,26 @@
         }
       }
     },
-    "profile.avatar.error.upload_failed" : {
-      "comment" : "头像上传失败：存储服务拒绝",
+    "profile.avatar.error.rejected" : {
+      "comment" : "换头像失败：图片没有通过内容审核",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't upload the avatar. Please try again later."
+            "value" : "This image can't be used as an avatar. Please try another one."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "头像上传失败，请稍后再试。"
+            "value" : "这张图片不能用作头像，换一张试试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "大頭貼上傳失敗，請稍後再試。"
+            "value" : "這張圖片不能用作大頭貼，換一張試試。"
           }
         }
       }
@@ -34366,6 +34366,30 @@
         }
       }
     },
+    "profile.edit.error.name_rejected" : {
+      "comment" : "改昵称失败：名字没有通过内容审核",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This name can't be used. Please try another one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个名字不能用，换一个试试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個名字不能用，換一個試試。"
+          }
+        }
+      }
+    },
     "profile.edit.error.network" : {
       "comment" : "修改资料失败：网络错误",
       "extractionState" : "manual",
@@ -34390,6 +34414,30 @@
         }
       }
     },
+    "profile.edit.error.moderation_unavailable" : {
+      "comment" : "保存资料失败：内容审核服务暂时不可用",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check your changes right now. Please try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法检查内容，请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫時無法檢查內容，請稍後再試。"
+          }
+        }
+      }
+    },
     "profile.edit.error.not_allowed" : {
       "comment" : "修改资料失败：未开放修改或登录已失效",
       "extractionState" : "manual",
@@ -34410,6 +34458,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暫時無法修改，請重新登入後再試。"
+          }
+        }
+      }
+    },
+    "profile.edit.error.rate_limited" : {
+      "comment" : "保存资料失败：改得太频繁，被服务端限流",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're making changes too often. Please try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改得太频繁了，请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改得太頻繁了，請稍後再試。"
           }
         }
       }

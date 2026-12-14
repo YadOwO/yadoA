@@ -19,9 +19,10 @@ topic: auth-profile
   - 待办（其他仓库）：文案已承诺删除所有芽豆 App 的云端数据，但 yadoI_be（`yadoi` 物品、分类）目前还不会随注销清理。芽豆有物上线前必须补上，计划由各后端订阅 Logto 的用户删除事件，或由一处统一调用各服务清理。
   - App 支持注册，App Store 审核条款 5.1.1(v) 要求 App 内可发起删除账号。
   - Logto Account API 未见用户自助删除接口（未核实），大概率需要后端用 Management API 删除；删除前二次确认，并说明本地账本数据不受影响。
-- [ ] **头像上传改为服务端签发 STS**
-  - 目前 OSS 长期密钥只注入 Debug 构建，Release 包无法更换头像。
-  - 方案已记录在 `AvatarUploadCredentials.swift` 的 TODO 中；可与注销账号、用户名修改合用同一个小后端。
+- [x] **头像上传不再用 App 里的 OSS 密钥**（2026-12-14，分支 `feat/avatar-moderation`）
+  - 没用 STS：App 把处理好的 JPEG 直接交给 yado_hub（`PUT /v1/profile/yadoa/avatar`），hub 存进 OSS、审核通过后用 Management API 写进 Logto；昵称同样改走 hub（`PUT /v1/profile/yadoa/name`）。广州服务器的 hub 会先交给阿里云内容安全审核，美国服务器不审。
+  - Debug 包里的长期 AccessKey（`Secrets.xcconfig`、Info.plist 的 OSS 键、`OSSRequestSigner`）已删掉，正式包登录后也能换头像。
+  - Logto 账户中心的 name、avatar 字段要改为只读，防止绕过审核直接调 Account API 改；这一步跟着 hub 的上线清单做。
 - [x] **登录页补《隐私政策》《用户协议》链接**（2026-11-09）
   - 登录页底部加「登录即表示你已阅读并同意《用户协议》和《隐私政策》」，设置 › 关于加用户协议、隐私政策、第三方信息共享清单三行；都在 App 内用 Safari 视图打开 yado_run 网站上对应语言的页面（`LegalDocument`）。
   - 未做：Logto 托管登录页自身的协议勾选，需要在 Logto 控制台「登录体验」里填协议链接。
@@ -67,12 +68,12 @@ topic: auth-profile
 - Logto 本身不支持“修改冷却期”，只有 Off / ReadOnly / Edit 三档；webhook 只能事后通知，无法拦截。
 - 若以后开放改名，走后端：Logto token 鉴权 → 校验冷却期（如 30 天一次）→ Management API 修改；上次修改时间存在用户不可写的位置（不要用对用户开放编辑的 `customData`）。
 - 可考虑旧用户名保留一段时间不被他人注册，防止冒用。
-- `LogtoAccountAPI` 中的 `username` 参数目前未被调用，保留备用；确定走后端方案后可删除。`verifyPassword` 已用于绑定邮箱前验证身份。
+- 改资料的 `LogtoAccountAPI.updateProfile`（含没被调用的 `username` 参数）已删掉，昵称和头像都走 yado_hub；以后开放改用户名也走后端。`verifyPassword` 仍用于绑定邮箱前验证身份。
 
 ## 体验与细节
 
 - [ ] “我的”页页头在昵称下方显示 `@username`，用户名只读后这是用户唯一能看到登录名的地方。
 - [ ] 头像加缓存：`ProfileAvatarView` 使用 `AsyncImage`，没有持久缓存，每次进入页面都重新加载并闪一下占位图。
-- [ ] OSS 旧头像清理：换头像后旧文件不会删除；上传成功但写回 Logto 失败时也会留下无引用文件。可由后端定期清理，或设置 OSS 生命周期规则。
-- [ ] Logto Console 中用户头像不显示（见 `LogtoAccountAPI.swift` 的 TODO）：优先排查 OSS 防盗链（Referer 白名单）。
+- [x] OSS 旧头像清理：换头像改由 yado_hub 保存后，hub 换头像时会删掉这个用户以前的头像文件，注销时删掉全部头像（2026-12-14）。
+- [ ] Logto Console 中用户头像不显示（旧流程写进 Logto 后 App 里显示正常、Console 里不显示，没查完）：优先排查 OSS 防盗链（Referer 白名单）、跨域或 CSP。
 - [ ] 登录页加载失败时被归为“用户取消”而不提示（`AuthStore.isUserCancellation` 已记录的局限），可考虑在登录前检查网络可达性。

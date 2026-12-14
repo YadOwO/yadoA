@@ -46,13 +46,9 @@ final class AuthStore {
     /// 只能有一个接收方，由 `DataLinkStore.init(authStore:isNetworkAllowed:)` 设置。
     @ObservationIgnored var onSignedOut: ((String) -> Void)?
 
-    /// 头像上传器；凭证来源目前是 Debug 构建注入的本地密钥。
-    // TODO: 接入服务端 STS 签发后，把这里换成 STS 凭证来源，详见 `BundledOSSCredentialProvider` 上的说明。
-    private let avatarUploader = AvatarUploader(credentialProvider: BundledOSSCredentialProvider())
-
-    /// 当前构建是否可以更换头像：需已登录且本地配置了上传凭证（仅 Debug 构建）。
+    /// 是否可以更换头像：登录了就能换，图片交给 yado_hub 审核和保存（见 `ProfileAPI`）。
     var canChangeAvatar: Bool {
-        isAuthenticated && BundledOSSCredentialProvider().isAvailable
+        isAuthenticated
     }
 
     /// Logto 客户端，连当前服务器地区（`ServerRegion.current`）那套 Logto。
@@ -273,50 +269,46 @@ final class AuthStore {
         client.isAuthenticated ? client.idToken : nil
     }
 
-    /// 把处理好的头像上传到 OSS，返回公开访问地址；此时尚未写入 Logto 资料。
+    /// 换头像：把处理好的 JPEG 交给 yado_hub，审核通过后 hub 存进 OSS 并写进 Logto 资料，成功后立即更新本地资料。
     ///
     /// - Parameter jpegData: `AvatarImageProcessor` 输出的 JPEG 数据。
-    /// - Throws: `AvatarUploadError`。
+    /// - Returns: 新头像的公开地址。
+    /// - Throws: `ProfileUpdateError`；审核没通过时为 `.avatarRejected`。
     func uploadAvatar(jpegData: Data) async throws -> URL {
-        // sub 是 Logto 用户的稳定 ID，不随改用户名变化，作为头像目录名
-        guard let userID else {
-            throw AvatarUploadError.notSignedIn
+        guard isAuthenticated else {
+            throw ProfileUpdateError.notSignedIn
         }
-        return try await avatarUploader.upload(jpegData: jpegData, userID: userID)
+        let userID = userID
+        let url = try await profileAPI.updateAvatar(jpegData: jpegData)
+        // 等待期间可能已退出或换了账号，此时不能把结果写到别人的资料上；只改头像这一项，昵称等保留最新值
+        guard isAuthenticated, self.userID == userID else { return url }
+        profile?.avatarURL = url
+        return url
     }
 
-    /// 修改昵称和 / 或头像，成功后立即更新本地资料。
+    /// 改昵称：交给 yado_hub，审核通过后 hub 写进 Logto 资料，成功后立即更新本地资料。
     ///
-    /// 用户名同时是登录标识，暂不开放修改（Logto Account Center 中该字段应设为只读）；
-    /// 后续若开放，需由服务端控制修改频率，不走这里直连 Account API。
-    /// - Parameters:
-    ///   - name: 新昵称；外层 nil 表示不修改，内层 nil 表示清空。
-    ///   - avatar: 已上传到 OSS 的新头像地址；nil 表示不修改。
-    /// - Throws: `AccountProfileError`。
-    func updateProfile(name: String??, avatar: URL? = nil) async throws {
-        let api = LogtoAccountAPI(endpoint: Self.endpointURL)
-        let accessToken: String
-        do {
-            // 不指定资源时拿到的是访问 Logto 用户接口的 token，SDK 会在过期时自动续期
-            accessToken = try await client.getAccessToken(for: nil)
-        } catch {
-            throw AccountProfileError.notAllowed
+    /// 用户名同时是登录标识，暂不开放修改（Logto 账户中心里该字段是只读的）；
+    /// 后续若开放，需由服务端控制修改频率，见 `docs/todos/2026-10-18-auth-profile-todo.md`。
+    /// - Parameter name: 新昵称；nil 表示清空。
+    /// - Throws: `ProfileUpdateError`；审核没通过时为 `.nameRejected`。
+    func updateName(_ name: String?) async throws {
+        guard isAuthenticated else {
+            throw ProfileUpdateError.notSignedIn
         }
+        let userID = userID
+        let saved = try await profileAPI.updateName(name)
+        // 同上：只改昵称这一项，头像等保留最新值
+        guard isAuthenticated, self.userID == userID else { return }
+        profile?.name = saved
+    }
 
-        let updated = try await api.updateProfile(
-            name: name,
-            username: nil,
-            avatar: avatar,
-            verificationID: nil,
-            accessToken: accessToken
-        )
-        guard isAuthenticated else { return }
-        // 接口未返回头像时，优先用本次提交的地址，其次沿用已有地址
-        profile = AccountProfile(
-            name: updated.name,
-            username: updated.username,
-            avatarURL: updated.avatarURL ?? avatar ?? profile?.avatarURL
-        )
+    /// 保存头像、昵称用的 yado_hub 资料接口；凭证取自公共服务的 access token。
+    private var profileAPI: ProfileAPI {
+        ProfileAPI { [weak self] in
+            guard let self else { throw ServiceAuthError.notSignedIn }
+            return try await self.accessTokenForHubService()
+        }
     }
 
     // MARK: - 账号与安全
