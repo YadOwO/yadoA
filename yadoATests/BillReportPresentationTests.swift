@@ -131,6 +131,21 @@ struct BillReportPresentationTests {
         #expect(sentence.contains("3,020"), "\(sentence)")
     }
 
+    @Test("没过完的月份：小结里「到今天花了」不含提前记的账，和同期比同一口径")
+    func inProgressSummaryExcludesAdvanceRecords() throws {
+        let transactions = [
+            try expense("60", .dining, day: 20261205),
+            try expense("3000", .housing, day: 20261220),
+            try expense("100", .dining, day: 20261103)
+        ]
+        let report = makeReport(transactions, scope: .month(Self.december))
+        let text = BillReportText(locale: Locale(identifier: "zh-Hans"), calendar: calendar, currencyCode: "CNY")
+        let sentence = String(text.summary(of: report).characters)
+        #expect(sentence.contains("60"), "\(sentence)")
+        #expect(sentence.contains("同期少"), "\(sentence)")
+        #expect(!sentence.contains("3,060"), "\(sentence)")
+    }
+
     @Test("月底估算：不足三天、已经到月底或没花钱时不估")
     func projectionGuards() {
         let twoDays: [Decimal] = [10, 20]

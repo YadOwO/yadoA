@@ -529,14 +529,16 @@ struct BillReportText {
                 parts.append(format("bill.report.say.topCategory", escaped(top.title)))
             }
         } else if report.isInProgress {
+            // 「到今天花了」和下面的同期比用同一个口径（截至今天），不含提前记的账，免得同一句话前后矛盾
+            let spentSoFar = escaped(wholeMoney(report.sameTime?.current.expense ?? report.totals.expense))
             if scope.isYear {
-                parts.append(format("bill.report.say.yearSoFar", name, spent))
+                parts.append(format("bill.report.say.yearSoFar", name, spentSoFar))
             } else {
                 parts.append(format(
                     "bill.report.say.monthSoFar",
                     name,
                     report.elapsedDays.formatted(.number.locale(locale)),
-                    spent
+                    spentSoFar
                 ))
             }
             if let sameTime = report.sameTime, sameTime.previous.expense > 0 {
