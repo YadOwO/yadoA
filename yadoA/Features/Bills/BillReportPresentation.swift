@@ -125,6 +125,15 @@ struct BillReportCategoryChange: Equatable {
     let delta: Decimal
 }
 
+/// 没过完的一期和上一期「同期」比：两边都只算到同一天，例如 12 月 1–13 日和 11 月 1–13 日。
+struct BillReportSameTime: Equatable {
+    /// 这一期到今天为止的收支（不含提前记的、今天之后的账）。
+    let current: BillTotals
+
+    /// 上一期到同一天为止的收支；上一期短一些时到它的最后一天。
+    let previous: BillTotals
+}
+
 /// 月度报告里「花钱的节奏」：这个月和上个月逐日累计的支出。
 struct BillReportPace: Equatable {
     /// 这个月每天结束时的累计支出，第 i 项是第 i+1 天；没过完的月份只到今天。
@@ -245,6 +254,9 @@ struct BillReportPresentation {
     /// 这一期是否还没开始（今天在它之前）；这时里面只有提前记的账。
     let isUpcoming: Bool
 
+    /// 没过完的一期和上一期同期比；过完、还没开始的一期为 `nil`。
+    let sameTime: BillReportSameTime?
+
     /// 日均按几天算：没过完的一期算到今天，还没开始的为 0，其余按整期天数。
     let elapsedDays: Int
 
@@ -360,6 +372,17 @@ struct BillReportPresentation {
         self.isInProgress = isInProgress
         self.isUpcoming = isUpcoming
         self.elapsedDays = elapsedDays
+        if isInProgress {
+            // 业务日是 YYYYMMDD 整数，上一期第一天加上同样的偏移就是「同一天」：
+            // 11 月 13 日、2025 年 12 月 13 日；上一期没有这一天（例如 2 月 31 日）时自然包含整个上一期
+            let previousCutoff = previousScope.startDay + (today - scope.startDay)
+            self.sameTime = BillReportSameTime(
+                current: Self.totals(of: current.filter { $0.day <= today }),
+                previous: Self.totals(of: previous.filter { $0.day <= previousCutoff })
+            )
+        } else {
+            self.sameTime = nil
+        }
         self.recordedDays = Set(current.map(\.day)).count
 
         let dailyExpense = Dictionary(grouping: currentExpenses, by: \.day)

@@ -47,6 +47,7 @@ struct BillReportPresentationTests {
         #expect(!report.isInProgress)
         #expect(!report.isUpcoming)
         #expect(report.isCompleted)
+        #expect(report.sameTime == nil)
         #expect(report.elapsedDays == 30)
         #expect(report.recordedDays == 4)
 
@@ -92,13 +93,14 @@ struct BillReportPresentationTests {
         #expect(pace.projectedTotal == nil)
     }
 
-    @Test("没过完的月份：日均算到今天，累计只到今天，去掉最大的一天按日均估到月底，不写分类变化")
+    @Test("没过完的月份：日均算到今天，累计只到今天，去掉最大的一天按日均估到月底，不写分类变化，和上月同期比")
     func inProgressMonth() throws {
         let transactions = [
             try expense("3000", .housing, day: 20261201),
             try expense("60", .dining, day: 20261205),
             try expense("60", .dining, day: 20261210),
-            try expense("100", .dining, day: 20261103)
+            try expense("100", .dining, day: 20261103),
+            try expense("500", .shopping, day: 20261120)
         ]
         let report = makeReport(transactions, scope: .month(Self.december))
         #expect(report.isInProgress)
@@ -113,6 +115,20 @@ struct BillReportPresentationTests {
         #expect(pace.daysInMonth == 31)
         // (3120 − 3000) ÷ 12 天 × 剩下 18 天 = 180
         #expect(pace.projectedTotal == 3300)
+
+        // 上月同期只算 11 月 1–13 日，20 日那笔不算
+        let sameTime = try #require(report.sameTime)
+        #expect(sameTime.current.expense == 3120)
+        #expect(sameTime.previous.expense == 100)
+        #expect(report.previousTotals.expense == 600)
+
+        let zh = Locale(identifier: "zh-Hans")
+        let text = BillReportText(locale: zh, calendar: calendar, currencyCode: "CNY")
+        let comparison = try #require(text.comparison(of: report))
+        #expect(comparison.contains("同期"), "\(comparison)")
+        let sentence = String(text.summary(of: report).characters)
+        #expect(sentence.contains("同期多"), "\(sentence)")
+        #expect(sentence.contains("3,020"), "\(sentence)")
     }
 
     @Test("月底估算：不足三天、已经到月底或没花钱时不估")
@@ -154,7 +170,8 @@ struct BillReportPresentationTests {
             try income("1000", .salary, day: 20260305),
             try expense("100", .dining, day: 20260310),
             try expense("900", .shopping, day: 20261202),
-            try expense("50", .dining, day: 20250610)
+            try expense("50", .dining, day: 20250610),
+            try expense("70", .dining, day: 20251220)
         ]
         let report = makeReport(transactions, scope: .year(2026))
         #expect(report.months.count == 12)
@@ -164,7 +181,12 @@ struct BillReportPresentationTests {
         #expect(report.months[11].isInProgress)
         #expect(!report.months[11].isFuture)
         #expect(report.totals.expense == 1400)
-        #expect(report.previousTotals.expense == 50)
+        #expect(report.previousTotals.expense == 120)
+        // 去年同期只算到 2025 年 12 月 13 日，20 日那笔不算
+        #expect(report.sameTime == BillReportSameTime(
+            current: BillTotals(income: 2000, expense: 1400, transactionCount: 5),
+            previous: BillTotals(expense: 50, transactionCount: 1)
+        ))
 
         let completedIDs: [Int] = report.completedMonths.map(\.id)
         #expect(completedIDs == [202601, 202603])
@@ -206,6 +228,7 @@ struct BillReportPresentationTests {
         #expect(report.dailyAverageExpense == 0)
         #expect(report.pace == nil)
         #expect(report.biggestCategoryChange == nil)
+        #expect(report.sameTime == nil)
 
         let text = BillReportText(locale: locale, calendar: calendar, currencyCode: "CNY")
         #expect(text.comparison(of: report) == nil)

@@ -16078,6 +16078,29 @@
         }
       }
     },
+    "bill.report.compare.sameTime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (vs. the same point in %2$@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（和%2$@同期比）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（和%2$@同期比）"
+          }
+        }
+      }
+    },
     "bill.report.empty.month" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17113,6 +17136,29 @@
         }
       }
     },
+    "bill.report.say.lessSameTime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", **%2$@** less than at this point in %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，比%1$@同期少 **%2$@**"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，比%1$@同期少 **%2$@**"
+          }
+        }
+      }
+    },
     "bill.report.say.months" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17178,6 +17224,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "，比%1$@多 **%2$@**"
+          }
+        }
+      }
+    },
+    "bill.report.say.moreSameTime" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", **%2$@** more than at this point in %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，比%1$@同期多 **%2$@**"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，比%1$@同期多 **%2$@**"
           }
         }
       }

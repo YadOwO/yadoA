@@ -486,24 +486,32 @@ struct BillReportText {
         return BookkeepingDateFormatting.formatter(template: template, locale: locale, calendar: gregorian).string(from: date)
     }
 
-    /// 结余框底部和上一期的对比：「收入 ↓5% · 支出 ↑37%（和10月比）」。
+    /// 结余框底部和上一期的对比：过完的一期整期比「收入 ↓5% · 支出 ↑37%（和10月比）」，
+    /// 没过完的一期只算到今天、和上一期同一天比「…（和11月同期比）」（半个月和整月比没有意义）。
     ///
-    /// 没过完、还没开始的一期不比（半个月和整月比没有意义，节奏图里按同一天比）；上一期没有收支、或两项都没法比时为 `nil`。
+    /// 还没开始的一期不比；上一期（同期）没有收支、或两项都没法比时为 `nil`。
     func comparison(of report: BillReportPresentation) -> String? {
-        guard report.isCompleted, report.hasPrevious else { return nil }
+        let pair: (current: BillTotals, previous: BillTotals, key: String)
+        if let sameTime = report.sameTime {
+            pair = (sameTime.current, sameTime.previous, "bill.report.compare.sameTime")
+        } else if report.isCompleted, report.hasPrevious {
+            pair = (report.totals, report.previousTotals, "bill.report.compare")
+        } else {
+            return nil
+        }
         let parts = [
-            change(BillReportPresentation.changeRatio(current: report.totals.income, previous: report.previousTotals.income))
+            change(BillReportPresentation.changeRatio(current: pair.current.income, previous: pair.previous.income))
                 .map { format("bill.report.compare.income", $0) },
-            change(BillReportPresentation.changeRatio(current: report.totals.expense, previous: report.previousTotals.expense))
+            change(BillReportPresentation.changeRatio(current: pair.current.expense, previous: pair.previous.expense))
                 .map { format("bill.report.compare.expense", $0) },
         ].compactMap { $0 }
         guard !parts.isEmpty else { return nil }
-        return format("bill.report.compare", parts.joined(separator: " · "), shortTitle(report.scope.previous))
+        return format(pair.key, parts.joined(separator: " · "), shortTitle(report.scope.previous))
     }
 
     /// 一句话小结，关键数字加粗。
     ///
-    /// 过完的一期：花了多少、比上一期多或少、主要多（少）在哪一类；没过完的：到今天花了多少、哪一类最多；
+    /// 过完的一期：花了多少、比上一期多或少、主要多（少）在哪一类；没过完的：到今天花了多少、比上一期同期多或少、哪一类最多；
     /// 还没开始的：已经提前记了多少、哪一类最多。后面接收入存下了几成（还没开始的不写）；
     /// 年度再写花得最多和最省的月份。各段文案自带标点，按顺序直接拼起来。
     func summary(of report: BillReportPresentation) -> AttributedString {
@@ -530,6 +538,16 @@ struct BillReportText {
                     report.elapsedDays.formatted(.number.locale(locale)),
                     spent
                 ))
+            }
+            if let sameTime = report.sameTime, sameTime.previous.expense > 0 {
+                let difference = sameTime.current.expense - sameTime.previous.expense
+                if difference != 0 {
+                    parts.append(format(
+                        difference > 0 ? "bill.report.say.moreSameTime" : "bill.report.say.lessSameTime",
+                        previousName,
+                        escaped(wholeMoney(abs(difference)))
+                    ))
+                }
             }
             if let top = report.expenseRanking.first {
                 parts.append(format("bill.report.say.topCategory", escaped(top.title)))
