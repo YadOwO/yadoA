@@ -48,6 +48,7 @@ struct HomeOverviewHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(MembershipStore.self) private var membership: MembershipStore?
+    @Environment(\.showsChristmasDecoration) private var showsChristmas
 
     /// 用户选择的启动页面；记账页是启动页时汇总框才带装饰。
     @AppStorage(AppStartPage.storageKey) private var startPage: AppStartPage = .home
@@ -97,18 +98,31 @@ struct HomeOverviewHeader: View {
                 )
         }
         .startPageDecoration(isEnabled: startPage == .home, cornerRadius: 22, seed: 7)
+        // 圣诞季框顶落雪、插冬青，框底挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
+        .christmasBoxDecoration(
+            isEnabled: showsChristmas,
+            showsLights: true,
+            boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .home)
+        )
         // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角
         .overlay(alignment: .topTrailing) {
             if membership?.showsMemberMark == true {
                 let outsets = StartPageDecorationLayout.outsets(isEnabled: startPage == .home)
-                MembershipSeal(size: 30, seed: "home.summary.seal".handDrawnSeed, angle: -9, placement: .homeSummary)
+                MembershipSeal(
+                    size: 30,
+                    seed: "home.summary.seal".handDrawnSeed,
+                    angle: -9,
+                    placement: .homeSummary,
+                    wearsSantaHat: showsChristmas
+                )
                     // 一半压在框线上、一半落在纸面外
                     .offset(x: -(18 + outsets.trailing), y: -13 + outsets.top)
             }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .padding(.bottom, 16)
+        // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
+        .padding(.top, 8 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0))
+        .padding(.bottom, 16 + (showsChristmas ? ChristmasDecorationLayout.lightsClearance : 0))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-fixed-header")
     }

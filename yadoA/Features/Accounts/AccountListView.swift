@@ -24,6 +24,7 @@ struct AccountListView: View {
     @State private var isPresentingCreation = false
     /// 会员：资产分析页只给会员，非会员点汇总卡片先打开会员功能演示。没注入时不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
+    @Environment(\.showsChristmasDecoration) private var showsChristmas
     /// 是否打开资产分析的会员功能演示（非会员点汇总卡片时）。
     @State private var isPresentingFeaturePreview = false
     @State private var isPresentingManagement = false
@@ -279,8 +280,14 @@ struct AccountListView: View {
                 }
 
                 summaryCard(summary, trend: netWorthTrend(of: accounts))
+                    // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
                     .listRowInsets(
-                        EdgeInsets(top: 12, leading: 2, bottom: 8, trailing: 2)
+                        EdgeInsets(
+                            top: 12 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0),
+                            leading: 2,
+                            bottom: 8 + (showsChristmas ? ChristmasDecorationLayout.lightsClearance : 0),
+                            trailing: 2
+                        )
                     )
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -383,7 +390,13 @@ struct AccountListView: View {
             if membership?.isMember ?? true {
                 // 卡片自带手绘方框，不再垫选中底色
                 TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
-                    AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true)
+                    AccountSummaryCard(
+                        presentation: summary,
+                        trend: trend,
+                        showsDisclosure: true,
+                        showsMemberSeal: membership?.showsMemberMark == true,
+                        showsChristmas: showsChristmas
+                    )
                         // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
                         .foregroundStyle(Color.primary)
                 }
@@ -393,7 +406,13 @@ struct AccountListView: View {
                 Button {
                     isPresentingFeaturePreview = true
                 } label: {
-                    AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true, showsMembershipBadge: true)
+                    AccountSummaryCard(
+                        presentation: summary,
+                        trend: trend,
+                        showsDisclosure: true,
+                        showsMembershipBadge: true,
+                        showsChristmas: showsChristmas
+                    )
                         .foregroundStyle(Color.primary)
                 }
                 .buttonStyle(.plain)

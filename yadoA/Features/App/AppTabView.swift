@@ -266,6 +266,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
 struct AppTabView: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    /// 判断圣诞季用的「今天」；回到前台和跨过午夜时刷新，季节到了或过了不用重启 App。
+    @State private var christmasCheckDate = Date.now
+    /// 开发页手动指定的圣诞装饰显示与否（`ChristmasSeason.DebugOverride`）；没存表示按日期。
+    @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasDebugOverride: String?
     /// 全局登录状态；换账号或退出登录时重新查询意见反馈的未读数。
     @Environment(AuthStore.self) private var authStore
     /// 意见反馈的未读回复数，显示在「我的」Tab 的角标上；预览中没有注入时为 nil。
@@ -352,6 +356,16 @@ struct AppTabView: View {
         .voiceBookkeepingHost(voice)
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它
         .environment(balanceHistory)
+        // 圣诞季（12/13–1/15）各页挂上节日装饰
+        .environment(\.showsChristmasDecoration, ChristmasSeason.isShown(at: christmasCheckDate, debugOverride: christmasDebugOverride))
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                christmasCheckDate = .now
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            christmasCheckDate = .now
+        }
         // App 启动、回到前台、换账号或退出登录时刷新意见反馈的未读数；退出登录时清零
         .task(id: FeedbackUnreadTrigger(
             userID: authStore.userID,

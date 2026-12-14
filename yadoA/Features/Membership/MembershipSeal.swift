@@ -7,6 +7,9 @@ nonisolated enum MembershipMarkPlacement: String, Sendable {
 
     /// 首页汇总框右上角。
     case homeSummary
+
+    /// 账户页汇总卡片右上角。
+    case accountsSummary
 }
 
 /// 记下这次启动里哪些位置已经播过落印动画：同一处之后再出现（切 Tab、返回）直接是盖好的样子，不反复盖。
@@ -32,7 +35,7 @@ enum MembershipMarkPlayback {
 
 /// 会员印：一枚朱红小方印，印面是 App 图标上的 A 和红勾，用纸色阴刻出来，印面上有几点没吃上印泥的斑驳。
 ///
-/// 盖在会员头像的左下角和首页汇总框的右上角，只是身份记号，不响应点击。
+/// 盖在会员头像的左下角、首页汇总框和账户页汇总卡片的右上角，只是身份记号，不响应点击。
 /// 每一处在一次启动里第一次出现时「盖」下来一次：从大一圈、多斜一点的地方落下压实；
 /// 之后再出现直接是盖好的样子。打开「减弱动态效果」时不动，直接显示。
 struct MembershipSeal: View {
@@ -54,6 +57,9 @@ struct MembershipSeal: View {
     /// 出现后等多久再落下。
     let delay: Duration
 
+    /// 圣诞季戴一顶小圣诞帽，跟着印一起落下。
+    let wearsSantaHat: Bool
+
     /// 是否已经落下压实。
     @State private var isPressed: Bool
 
@@ -63,17 +69,35 @@ struct MembershipSeal: View {
     ///   - angle: 盖歪的角度（度）。
     ///   - placement: 位置。
     ///   - delay: 出现后等多久再落下。
-    init(size: CGFloat, seed: UInt64, angle: Double, placement: MembershipMarkPlacement, delay: Duration = .milliseconds(300)) {
+    ///   - wearsSantaHat: 是否戴圣诞帽，圣诞季的汇总框上为 true。
+    init(
+        size: CGFloat,
+        seed: UInt64,
+        angle: Double,
+        placement: MembershipMarkPlacement,
+        delay: Duration = .milliseconds(300),
+        wearsSantaHat: Bool = false
+    ) {
         self.size = size
         self.seed = seed
         self.angle = angle
         self.placement = placement
         self.delay = delay
+        self.wearsSantaHat = wearsSantaHat
         _isPressed = State(initialValue: MembershipMarkPlayback.hasPlayed(placement))
     }
 
     var body: some View {
         MembershipSealFace(size: size, seed: seed)
+            // 帽子斜扣在印的上沿，比印再多歪一点
+            .overlay(alignment: .topLeading) {
+                if wearsSantaHat {
+                    SantaHat()
+                        .frame(width: size, height: size * 26 / 30)
+                        .rotationEffect(.degrees(-3))
+                        .offset(x: size * 5 / 30, y: -size * 17 / 30)
+                }
+            }
             .scaleEffect(isPressed ? 1 : 1.9)
             .rotationEffect(.degrees(angle + (isPressed ? 0 : -6)))
             .opacity(isPressed ? 1 : 0)

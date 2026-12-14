@@ -24393,6 +24393,126 @@
         }
       }
     },
+    "developer.christmas.followDate" : {
+      "comment" : "开发页节日装饰选项：按日期显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按日期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按日期"
+          }
+        }
+      }
+    },
+    "developer.christmas.footer" : {
+      "comment" : "开发页节日装饰的脚注。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Christmas decorations show from Dec 13 to Jan 15 by default: snow, holly and lights on the Home and Accounts summaries, snow on the Charts trend card, and a Santa hat on the Profile avatar. Change this to check both looks without changing the date."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青和彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改手机日期就能看两种样子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁匯總框掛積雪、冬青和彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改手機日期就能看兩種樣子。"
+          }
+        }
+      }
+    },
+    "developer.christmas.hidden" : {
+      "comment" : "开发页节日装饰选项：一直不显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never Show"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直不显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直不顯示"
+          }
+        }
+      }
+    },
+    "developer.christmas.override" : {
+      "comment" : "开发页节日装饰：手动指定圣诞装饰显示与否的选择器标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Christmas Decorations"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圣诞装饰"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聖誕裝飾"
+          }
+        }
+      }
+    },
+    "developer.christmas.shown" : {
+      "comment" : "开发页节日装饰选项：一直显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always Show"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直顯示"
+          }
+        }
+      }
+    },
     "developer.lineAvatar.open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24863,6 +24983,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "簽到測試"
+          }
+        }
+      }
+    },
+    "developer.section.christmas" : {
+      "comment" : "开发页「节日装饰」分组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holiday Decorations"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节日装饰"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節日裝飾"
           }
         }
       }
