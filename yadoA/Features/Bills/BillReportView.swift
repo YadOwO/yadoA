@@ -1067,11 +1067,12 @@ struct BillReportMonthBars: View {
         .animation(.easeInOut(duration: 0.25), value: metric)
     }
 
-    /// 一个月的柱子；整列都是点击区。
+    /// 一个月的柱子；整列都是点击区。没记过账的月份什么都不画，也不能点（点了只会看到 0 和一页空报告）。
     private func column(_ month: BillReportMonth, span: Double, baseline: CGFloat) -> some View {
         let value = metric.value(of: month.totals).doubleValue
         let height = Self.plotHeight * abs(value) / span
-        let isHidden = month.isFuture && month.totals.transactionCount == 0
+        let isEmpty = month.totals.transactionCount == 0
+        let isHidden = month.isFuture && isEmpty
         let opacity: Double = if let selectedID, selectedID != month.id {
             0.25
         } else if !month.isCompleted {
@@ -1096,7 +1097,7 @@ struct BillReportMonthBars: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(onSelect == nil || isHidden)
+        .disabled(onSelect == nil || isEmpty)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([monthTitle(month.month), metric.title(locale: locale), amountText(metric.value(of: month.totals))]
             .joined(separator: ", "))
