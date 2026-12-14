@@ -177,7 +177,7 @@ struct BillReportPresentationTests {
         let report = makeReport(transactions, scope: .year(2025))
         #expect(!report.isInProgress)
         #expect(report.elapsedDays == 365)
-        #expect(report.months.allSatisfy(\.isCompleted))
+        #expect(report.months.allSatisfy { $0.isCompleted })
         #expect(report.busiestMonth == nil)
         #expect(report.leanestMonth == nil)
         #expect(!report.hasPrevious)
