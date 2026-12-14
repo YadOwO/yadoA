@@ -57,11 +57,14 @@ struct MembershipSeal: View {
     /// 出现后等多久再落下。
     let delay: Duration
 
-    /// 圣诞季戴一顶小圣诞帽，跟着印一起落下。
+    /// 圣诞季戴一顶小圣诞帽：印盖好以后，帽子再从上方落到印上。
     let wearsSantaHat: Bool
 
     /// 是否已经落下压实。
     @State private var isPressed: Bool
+
+    /// 圣诞帽是否已经戴上；印盖好以后帽子再落上去。
+    @State private var isHatOn: Bool
 
     /// - Parameters:
     ///   - size: 印的边长。
@@ -84,7 +87,9 @@ struct MembershipSeal: View {
         self.placement = placement
         self.delay = delay
         self.wearsSantaHat = wearsSantaHat
-        _isPressed = State(initialValue: MembershipMarkPlayback.hasPlayed(placement))
+        let hasPlayed = MembershipMarkPlayback.hasPlayed(placement)
+        _isPressed = State(initialValue: hasPlayed)
+        _isHatOn = State(initialValue: hasPlayed)
     }
 
     var body: some View {
@@ -92,8 +97,17 @@ struct MembershipSeal: View {
             // 帽子斜扣在印的上沿，比印再多歪一点
             .overlay(alignment: .topLeading) {
                 if wearsSantaHat {
+                    let isDropping = !isHatOn && !reduceMotion
                     SantaHat()
                         .frame(width: size, height: size * 26 / 30)
+                        // 从上方歪着落到印上，带一点回弹
+                        .animation(.spring(duration: 0.48, bounce: 0.38)) {
+                            $0.rotationEffect(.degrees(isDropping ? -30 : 0), anchor: UnitPoint(x: 0.5, y: 0.85))
+                                .offset(x: isDropping ? size * 4 / 30 : 0, y: isDropping ? -size * 22 / 30 : 0)
+                        }
+                        .animation(.linear(duration: 0.14)) {
+                            $0.opacity(isHatOn ? 1 : 0)
+                        }
                         .rotationEffect(.degrees(-3))
                         .offset(x: size * 5 / 30, y: -size * 17 / 30)
                 }
@@ -110,18 +124,26 @@ struct MembershipSeal: View {
             }
     }
 
-    /// 第一次出现时等一小会儿，带一点回弹落下；播过或减弱动态效果时直接压实。
+    /// 第一次出现时等一小会儿，带一点回弹落下，再戴上圣诞帽；播过或减弱动态效果时直接压实。
     private func press() async {
-        guard !isPressed else { return }
+        guard !isPressed else {
+            // 上次戴帽子前离开了页面，回来时直接戴好
+            isHatOn = true
+            return
+        }
         MembershipMarkPlayback.markPlayed(placement)
         guard !reduceMotion else {
             isPressed = true
+            isHatOn = true
             return
         }
         try? await Task.sleep(for: delay)
         withAnimation(.spring(duration: 0.38, bounce: 0.35)) {
             isPressed = true
         }
+        // 印落稳了帽子再落，和汇总框上的彩灯差不多同时挂好
+        try? await Task.sleep(for: .milliseconds(460))
+        isHatOn = true
     }
 }
 

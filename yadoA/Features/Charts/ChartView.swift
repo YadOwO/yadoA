@@ -695,7 +695,7 @@ private struct ChartTrendCard: View {
                 )
         }
         // 圣诞季框顶落雪、插冬青；不挂彩灯，下面紧挨着分类统计
-        .christmasBoxDecoration(isEnabled: showsChristmas, showsLights: false)
+        .christmasBoxDecoration(isEnabled: showsChristmas, showsLights: false, placement: .chartsTrend)
         .padding(.top, showsChristmas ? ChristmasDecorationLayout.topClearance : 0)
         // 换了周期、时间、收支类型或流水变了以后，旧的选中点可能不在新的折线上，统一清掉。
         // 时间桶和金额都在 points 里，周期和时间变了桶就变，流水变了金额就变；

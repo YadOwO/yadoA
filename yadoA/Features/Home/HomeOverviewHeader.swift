@@ -102,7 +102,8 @@ struct HomeOverviewHeader: View {
         .christmasBoxDecoration(
             isEnabled: showsChristmas,
             showsLights: true,
-            boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .home)
+            boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .home),
+            placement: .homeSummary
         )
         // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角
         .overlay(alignment: .topTrailing) {

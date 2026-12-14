@@ -103,7 +103,8 @@ struct AccountSummaryCard: View {
         .christmasBoxDecoration(
             isEnabled: showsChristmas,
             showsLights: true,
-            boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts)
+            boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts),
+            placement: .accountsSummary
         )
         // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角，位置和首页的印一致
         .overlay(alignment: .topTrailing) {

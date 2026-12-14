@@ -69,6 +69,44 @@ extension EnvironmentValues {
     }
 }
 
+// MARK: - 出场
+
+/// 挂圣诞装饰的位置；每一处在一次启动里只播一次出场动画。
+nonisolated enum ChristmasDecorationPlacement: Sendable {
+    /// 首页汇总框。
+    case homeSummary
+
+    /// 账户页汇总卡片。
+    case accountsSummary
+
+    /// 图表页走势卡片。
+    case chartsTrend
+
+    /// 「我的」页头像的圣诞帽。
+    case profileAvatar
+}
+
+/// 记下这次启动里哪些位置已经播过出场动画：同一处之后再出现（切 Tab、返回）直接是挂好的样子，和会员印的落印一样不反复播。
+enum ChristmasDecorationPlayback {
+    /// 这次启动里播过动画的位置。
+    private static var played: Set<ChristmasDecorationPlacement> = []
+
+    /// 这一处是否已经播过。
+    ///
+    /// - Parameter placement: 位置。
+    /// - Returns: 播过为 true。
+    static func hasPlayed(_ placement: ChristmasDecorationPlacement) -> Bool {
+        played.contains(placement)
+    }
+
+    /// 记下这一处已经播过。
+    ///
+    /// - Parameter placement: 位置。
+    static func markPlayed(_ placement: ChristmasDecorationPlacement) {
+        played.insert(placement)
+    }
+}
+
 // MARK: - 颜色
 
 /// 圣诞装饰用的几种颜色：雪、彩灯的暖金；红和绿直接用账本红、账本绿，不另加。
@@ -177,26 +215,59 @@ struct HollyLeaf: Shape {
 }
 
 /// 一小枝冬青：两片账本绿的叶子、三颗账本红的果子。默认 59×49pt，中心是果子。
+///
+/// 出场时两片叶子从合拢朝上的一枝往两边展开，果子再一颗颗冒出来；打开「减弱动态效果」时只淡入。
 struct ChristmasHolly: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     /// 叶子长度；整枝按它缩放。
     var leafLength: CGFloat = 21.3
+
+    /// 是否已经展开；从 false 变成 true 时播出场动画。
+    var isUnfolded = true
+
+    /// 叶子开始展开的延迟（秒），等雪先落下。
+    private static let leafDelay: Double = 0.2
+
+    /// 第一颗果子冒出来的延迟（秒），之后每颗再晚一点。
+    private static let berryDelay: Double = 0.38
 
     var body: some View {
         let scale = leafLength / 26
         ZStack {
-            leaf(angle: -160, scale: scale)
-            leaf(angle: -35, scale: scale)
-            berry(x: -3 * scale, y: 0.5 * scale, radius: 3.8 * scale)
-            berry(x: 4 * scale, y: -0.5 * scale, radius: 3.4 * scale)
-            berry(x: 0.4 * scale, y: 5.6 * scale, radius: 3.3 * scale)
+            // 合拢时两片叶子都朝正上方（约 -97°）
+            leaf(angle: -160, foldedTurn: 63, scale: scale)
+            leaf(angle: -35, foldedTurn: -62, scale: scale)
+            berry(x: -3 * scale, y: 0.5 * scale, radius: 3.8 * scale, order: 0)
+            berry(x: 4 * scale, y: -0.5 * scale, radius: 3.4 * scale, order: 1)
+            berry(x: 0.4 * scale, y: 5.6 * scale, radius: 3.3 * scale, order: 2)
         }
         .frame(width: 72 * scale, height: 60 * scale)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    /// 一片叶子，叶柄在中心，朝 `angle` 方向伸出去。
-    private func leaf(angle: Double, scale: CGFloat) -> some View {
+    /// 还没展开、要做位移动画；减弱动态效果时不动，只淡入。
+    private var isFolded: Bool {
+        !isUnfolded && !reduceMotion
+    }
+
+    /// 一片叶子，叶柄在中心，朝 `angle` 方向伸出去；没展开时再多转 `foldedTurn` 度、缩小，合在一起。
+    private func leaf(angle: Double, foldedTurn: Double, scale: CGFloat) -> some View {
+        leafShape(scale: scale)
+            .rotationEffect(.degrees(angle))
+            // 绕叶柄转开，带一点回弹
+            .animation(.spring(duration: 0.55, bounce: 0.3).delay(Self.leafDelay)) {
+                $0.rotationEffect(.degrees(isFolded ? foldedTurn : 0))
+                    .scaleEffect(isFolded ? 0.3 : 1)
+            }
+            .animation(.linear(duration: 0.15).delay(Self.leafDelay)) {
+                $0.opacity(isUnfolded ? 1 : 0)
+            }
+    }
+
+    /// 叶子本身：叶柄（左端中点）已经挪到中心。
+    private func leafShape(scale: CGFloat) -> some View {
         let length = 26 * scale
         let width = 14 * scale
         return ZStack {
@@ -210,14 +281,14 @@ struct ChristmasHolly: View {
             .stroke(Color(.paperBackground).opacity(0.7), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
         }
         .frame(width: length, height: width)
-        // 先把叶柄（左端中点）挪到中心，再绕中心转
+        // 先把叶柄（左端中点）挪到中心，之后的旋转都绕中心
         .offset(x: length / 2 + scale)
-        .rotationEffect(.degrees(angle))
     }
 
-    /// 一颗果子，带一点高光。
-    private func berry(x: CGFloat, y: CGFloat, radius: CGFloat) -> some View {
-        ZStack {
+    /// 一颗果子，带一点高光；出场时按 `order` 依次从中心弹出来。
+    private func berry(x: CGFloat, y: CGFloat, radius: CGFloat, order: Int) -> some View {
+        let delay = Self.berryDelay + Double(order) * 0.06
+        return ZStack {
             Circle().fill(Color(.ledgerRed))
             Circle().stroke(Color.black.opacity(0.15), lineWidth: 0.7)
             Circle()
@@ -226,6 +297,13 @@ struct ChristmasHolly: View {
                 .offset(x: -radius * 0.35, y: -radius * 0.38)
         }
         .frame(width: radius * 2, height: radius * 2)
+        // 先绕果子自己的中心缩放，再挪到位置上
+        .animation(.spring(duration: 0.35, bounce: 0.5).delay(delay)) {
+            $0.scaleEffect(isFolded ? 0.001 : 1)
+        }
+        .animation(.linear(duration: 0.12).delay(delay)) {
+            $0.opacity(isUnfolded ? 1 : 0)
+        }
         .offset(x: x, y: y)
     }
 }
@@ -235,8 +313,16 @@ struct ChristmasHolly: View {
 /// 一串小彩灯：墨线电线分几段下垂，每段最低处挂一颗灯泡，红、绿、金交替，慢慢一明一暗。
 ///
 /// 电线两端在 `rect` 顶边，灯泡往下垂约 25pt；打开「减弱动态效果」时不闪。
+///
+/// 出场时电线从左往右拉开，拉到哪颗灯，灯就挂上去晃一下，再从灰亮起来。
 struct ChristmasLights: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 是否已经开始挂；false 时什么都不画，等出场。
+    var isHung = true
+
+    /// 挂灯动画开始的时刻；nil 时直接是挂好的样子。
+    var revealStart: Date?
 
     /// 灯泡的颜色，依次循环。
     private static let colors: [Color] = [Color(.ledgerRed), Color(.ledgerGreen), ChristmasPalette.gold]
@@ -247,15 +333,55 @@ struct ChristmasLights: View {
     /// 一明一暗的周期（秒）。
     private static let period: Double = 2.4
 
+    /// 电线开始拉开的延迟（秒），等雪先落下。
+    private static let wireDelay: Double = 0.28
+
+    /// 电线从左拉到右用的时间（秒）。
+    private static let wireDuration: Double = 0.7
+
+    /// 灯泡挂上去晃一下用的弹簧。
+    private static let bulbSpring = Spring(duration: 0.5, bounce: 0.45)
+
+    /// 整串挂完、亮完要多久（秒）；过了这个时间调用方可以把 `revealStart` 清掉。
+    static let revealDuration: Double = 1.6
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { timeline in
+        // 挂灯的时候按屏幕刷新率画，挂完只需要每秒 20 帧闪烁
+        let interval: Double? = revealStart == nil ? 1.0 / 20 : nil
+        TimelineView(.animation(minimumInterval: interval, paused: reduceMotion)) { timeline in
             Canvas { context, size in
-                Self.draw(in: &context, size: size, time: reduceMotion ? nil : timeline.date.timeIntervalSinceReferenceDate)
+                let elapsed: TimeInterval? = isHung ? revealStart.map { timeline.date.timeIntervalSince($0) } : 0
+                Self.draw(
+                    in: &context,
+                    size: size,
+                    time: reduceMotion ? nil : timeline.date.timeIntervalSinceReferenceDate,
+                    elapsed: elapsed
+                )
             }
         }
         .frame(height: 26)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// 电线拉开了多少（0…1），缓入缓出。
+    ///
+    /// - Parameter elapsed: 挂灯动画开始后过了多久（秒）。
+    private static func wireProgress(at elapsed: TimeInterval) -> CGFloat {
+        let linear = min(1, max(0, (elapsed - wireDelay) / wireDuration))
+        return CGFloat((1 - cos(.pi * linear)) / 2)
+    }
+
+    /// 第 `index` 颗灯开始挂上去的时刻（秒）：电线拉到它头顶前一点点。
+    ///
+    /// - Parameters:
+    ///   - index: 第几颗，从左往右。
+    ///   - segments: 一共几颗。
+    private static func hangStart(index: Int, segments: Int) -> TimeInterval {
+        let position = (Double(index) + 0.5) / Double(segments)
+        // 缓入缓出曲线走到 position 处用的时间比例
+        let fraction = acos(1 - 2 * position) / .pi
+        return wireDelay + fraction * wireDuration - 0.06
     }
 
     /// 画电线和灯泡。
@@ -264,7 +390,8 @@ struct ChristmasLights: View {
     ///   - context: 画布。
     ///   - size: 画布大小，宽度决定分几段。
     ///   - time: 当前时刻（秒），为 nil 时不闪。
-    private static func draw(in context: inout GraphicsContext, size: CGSize, time: TimeInterval?) {
+    ///   - elapsed: 挂灯动画开始后过了多久（秒），为 nil 时已经挂好。
+    private static func draw(in context: inout GraphicsContext, size: CGSize, time: TimeInterval?, elapsed: TimeInterval?) {
         let segments = max(4, Int((size.width / 46).rounded()))
         let step = size.width / CGFloat(segments)
 
@@ -277,17 +404,37 @@ struct ChristmasLights: View {
                 control: CGPoint(x: start + step / 2, y: Self.sag * 2)
             )
         }
-        context.stroke(wire, with: .color(Color.primary.opacity(0.7)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+        let drawnWire = elapsed.map { wire.trimmedPath(from: 0, to: Self.wireProgress(at: $0)) } ?? wire
+        context.stroke(drawnWire, with: .color(Color.primary.opacity(0.7)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
 
         for index in 0..<segments {
+            // 挂上去多久了；还没轮到的不画
+            var swing = 1.0
+            var lit = 1.0
+            if let elapsed {
+                let hung = elapsed - Self.hangStart(index: index, segments: segments)
+                guard hung > 0 else { continue }
+                swing = Self.bulbSpring.value(target: 1.0, time: hung)
+                let lighting = min(1, max(0, (hung - 0.18) / 0.32))
+                lit = 1 - pow(1 - lighting, 3)
+            }
+
             let color = Self.colors[index % Self.colors.count]
             // 每颗错开一点，不一起闪
             let delay = Double(index) * 0.37
             let wave = time.map { 0.5 + 0.5 * cos(($0 + delay) / Self.period * 2 * .pi) } ?? 1
             var bulb = context
             bulb.translateBy(x: CGFloat(index) * step + step / 2, y: Self.sag + 0.6)
-            // 越靠两端越往外斜，像真的挂着
-            bulb.rotate(by: .degrees((Double(index) - Double(segments) / 2) * 4))
+            // 越靠两端越往外斜，像真的挂着；刚挂上时多斜一点，弹回来
+            bulb.rotate(by: .degrees((Double(index) - Double(segments) / 2) * 4 + 18 * (1 - swing)))
+            if swing != 1 || lit != 1 {
+                // 绕灯座从小长大，先灰着，再亮起来
+                let size = CGFloat(0.2 + 0.8 * swing)
+                bulb.scaleBy(x: size, y: size)
+                bulb.opacity = min(1, max(0, swing))
+                bulb.addFilter(.saturation(lit))
+                bulb.addFilter(.brightness(0.2 * (1 - lit)))
+            }
 
             // 光晕：亮的时候大一点
             let glow = Path(ellipseIn: CGRect(x: -7, y: 1, width: 14, height: 14))
@@ -373,7 +520,12 @@ nonisolated enum ChristmasDecorationLayout {
 /// 给手绘框挂圣诞装饰：框顶右半边落一层雪，雪的右端插一枝冬青；需要时框底再挂一串彩灯。
 ///
 /// 位置都按框的右上角和底边算；框外还有启动页装饰多占的边距时，用 `boxInsets` 找回框本身。
+///
+/// 每一处在一次启动里第一次出现时播一次出场：雪从上面轻轻落到框上、压实；冬青从合拢的一枝往两边展开，果子一颗颗冒出来；
+/// 电线从左往右拉开，灯泡挂上去一颗颗亮起。之后再出现直接是挂好的样子；打开「减弱动态效果」时只淡入。
 private struct ChristmasBoxDecoration: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     /// 是否显示；不在圣诞季时为 false，什么都不加。
     let isEnabled: Bool
 
@@ -383,11 +535,28 @@ private struct ChristmasBoxDecoration: ViewModifier {
     /// 当前视图比框本身多出来的边距，例如启动页装饰的 `StartPageDecorationLayout.outsets(isEnabled:)`。
     let boxInsets: EdgeInsets
 
+    /// 位置，决定这次启动里还要不要播出场动画。
+    let placement: ChristmasDecorationPlacement
+
+    /// 是否已经挂好；从 false 变成 true 时播出场。
+    @State private var isSettled: Bool
+
+    /// 彩灯出场开始的时刻；挂完后清掉，彩灯回到省电的刷新率。
+    @State private var lightsRevealStart: Date?
+
     /// 雪的最大宽度；框窄时按比例缩。
     private static let snowWidth: CGFloat = 186
 
     /// 雪的右端离框右边的距离，给会员印留出位置。
     private static let snowTrailingInset: CGFloat = 67
+
+    init(isEnabled: Bool, showsLights: Bool, boxInsets: EdgeInsets, placement: ChristmasDecorationPlacement) {
+        self.isEnabled = isEnabled
+        self.showsLights = showsLights
+        self.boxInsets = boxInsets
+        self.placement = placement
+        _isSettled = State(initialValue: ChristmasDecorationPlayback.hasPlayed(placement))
+    }
 
     func body(content: Content) -> some View {
         content
@@ -396,6 +565,7 @@ private struct ChristmasBoxDecoration: ViewModifier {
                     GeometryReader { proxy in
                         let width = min(Self.snowWidth, proxy.size.width * 0.53)
                         let trailing = proxy.size.width - Self.snowTrailingInset
+                        let isFalling = !isSettled && !reduceMotion
                         ZStack(alignment: .topLeading) {
                             ChristmasSnowCap()
                                 .fill(ChristmasPalette.snow)
@@ -403,10 +573,18 @@ private struct ChristmasBoxDecoration: ViewModifier {
                                     ChristmasSnowCap()
                                         .stroke(ChristmasPalette.ink, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
                                 }
-                                // 雪的下沿压进框线里 6pt，正好盖住框线
                                 .frame(width: width, height: 20)
+                                // 从上面落下来，落到框上时被压扁的雪弹回原样
+                                .animation(.spring(duration: 0.6, bounce: 0.18)) {
+                                    $0.scaleEffect(x: 1, y: isFalling ? 0.55 : 1, anchor: .bottom)
+                                        .offset(y: isFalling ? -18 : 0)
+                                }
+                                .animation(.linear(duration: 0.22)) {
+                                    $0.opacity(isSettled ? 1 : 0)
+                                }
+                                // 雪的下沿压进框线里 6pt，正好盖住框线
                                 .offset(x: trailing - width, y: -14)
-                            ChristmasHolly()
+                            ChristmasHolly(isUnfolded: isSettled)
                                 .position(x: trailing - 12.5, y: -6.4)
                         }
                     }
@@ -417,13 +595,85 @@ private struct ChristmasBoxDecoration: ViewModifier {
             }
             .overlay(alignment: .bottom) {
                 if isEnabled, showsLights {
-                    ChristmasLights()
+                    ChristmasLights(isHung: isSettled || reduceMotion, revealStart: lightsRevealStart)
+                        .animation(.linear(duration: 0.22)) {
+                            $0.opacity(isSettled ? 1 : 0)
+                        }
                         .padding(.horizontal, 16)
                         // 电线挂在框底线上
                         .offset(y: 25)
                         .padding(boxInsets)
                 }
             }
+            .task(id: isEnabled) {
+                await settle()
+            }
+    }
+
+    /// 第一次出现时播出场；播过的直接是挂好的样子。
+    private func settle() async {
+        guard isEnabled else { return }
+        guard !isSettled else {
+            // 上次挂灯中途离开了页面，回来时直接挂好
+            lightsRevealStart = nil
+            return
+        }
+        ChristmasDecorationPlayback.markPlayed(placement)
+        let revealsLights = showsLights && !reduceMotion
+        if revealsLights {
+            lightsRevealStart = .now
+        }
+        // 各部分的弹簧和先后都挂在各自的视图上，这里只翻状态
+        isSettled = true
+        guard revealsLights else { return }
+        try? await Task.sleep(for: .seconds(ChristmasLights.revealDuration))
+        lightsRevealStart = nil
+    }
+}
+
+/// 给圆形头像戴圣诞帽：第一次出现时帽子从上方歪着落到头上，带一点回弹。
+private struct ChristmasAvatarHat: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 是否显示；不在圣诞季时为 false，什么都不加。
+    let isEnabled: Bool
+
+    /// 头像直径，帽子按它缩放。
+    let avatarSize: CGFloat
+
+    /// 帽子是否已经戴好；从 false 变成 true 时播出场。
+    @State private var isOn: Bool
+
+    init(isEnabled: Bool, avatarSize: CGFloat) {
+        self.isEnabled = isEnabled
+        self.avatarSize = avatarSize
+        _isOn = State(initialValue: ChristmasDecorationPlayback.hasPlayed(.profileAvatar))
+    }
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topLeading) {
+            if isEnabled {
+                let scale = avatarSize / 96
+                let isDropping = !isOn && !reduceMotion
+                SantaHat()
+                    .frame(width: 66 * scale, height: 57 * scale)
+                    .animation(.spring(duration: 0.48, bounce: 0.38).delay(0.25)) {
+                        $0.rotationEffect(.degrees(isDropping ? -30 : 0), anchor: UnitPoint(x: 0.5, y: 0.85))
+                            .offset(x: isDropping ? 4 * scale : 0, y: isDropping ? -22 * scale : 0)
+                    }
+                    .animation(.linear(duration: 0.14).delay(0.25)) {
+                        $0.opacity(isOn ? 1 : 0)
+                    }
+                    // 帽檐落在头顶左侧，往左歪
+                    .rotationEffect(.degrees(-18), anchor: UnitPoint(x: 0.5, y: 0.8))
+                    .offset(x: -8 * scale, y: -26 * scale)
+                    .task {
+                        guard !isOn else { return }
+                        ChristmasDecorationPlayback.markPlayed(.profileAvatar)
+                        isOn = true
+                    }
+            }
+        }
     }
 }
 
@@ -437,26 +687,23 @@ extension View {
     ///   - isEnabled: 是否显示。
     ///   - showsLights: 是否在框底挂彩灯。
     ///   - boxInsets: 当前视图比框本身多出来的边距；直接加在框上时不用传。
-    func christmasBoxDecoration(isEnabled: Bool, showsLights: Bool, boxInsets: EdgeInsets = EdgeInsets()) -> some View {
-        modifier(ChristmasBoxDecoration(isEnabled: isEnabled, showsLights: showsLights, boxInsets: boxInsets))
+    ///   - placement: 位置，决定这次启动里还要不要播出场动画。
+    func christmasBoxDecoration(
+        isEnabled: Bool,
+        showsLights: Bool,
+        boxInsets: EdgeInsets = EdgeInsets(),
+        placement: ChristmasDecorationPlacement
+    ) -> some View {
+        modifier(ChristmasBoxDecoration(isEnabled: isEnabled, showsLights: showsLights, boxInsets: boxInsets, placement: placement))
     }
 
-    /// 给圆形头像戴一顶圣诞帽，斜戴在左上角；不在圣诞季时什么都不加。
+    /// 给圆形头像戴一顶圣诞帽，斜戴在左上角；不在圣诞季时什么都不加。一次启动里第一次出现时帽子落到头上。
     ///
     /// - Parameters:
     ///   - isEnabled: 是否显示。
     ///   - avatarSize: 头像直径，帽子按它缩放。
     func christmasAvatarHat(isEnabled: Bool, avatarSize: CGFloat) -> some View {
-        overlay(alignment: .topLeading) {
-            if isEnabled {
-                let scale = avatarSize / 96
-                SantaHat()
-                    .frame(width: 66 * scale, height: 57 * scale)
-                    // 帽檐落在头顶左侧，往左歪
-                    .rotationEffect(.degrees(-18), anchor: UnitPoint(x: 0.5, y: 0.8))
-                    .offset(x: -8 * scale, y: -26 * scale)
-            }
-        }
+        modifier(ChristmasAvatarHat(isEnabled: isEnabled, avatarSize: avatarSize))
     }
 }
 
@@ -465,7 +712,7 @@ extension View {
         RoundedRectangle(cornerRadius: 22)
             .stroke(Color.primary, lineWidth: 1.5)
             .frame(height: 100)
-            .christmasBoxDecoration(isEnabled: true, showsLights: true)
+            .christmasBoxDecoration(isEnabled: true, showsLights: true, placement: .homeSummary)
         Circle()
             .fill(Color.primary)
             .frame(width: 96, height: 96)
