@@ -54,4 +54,52 @@ struct ICPBeianTests {
             #expect(!value.isEmpty)
         }
     }
+
+    @Test("AI 算法备案号与完整中文公示文案准确无误，三语均已本地化")
+    func aiAlgorithmFilingNoticeIsLocalized() {
+        #expect(AIAlgorithmFiling.number == "网信算备330110507206401230035号")
+        #expect(
+            AIAlgorithmFiling.notice(locale: Locale(identifier: "zh-Hans"))
+                == "AI 服务由通义千问大模型提供，算法备案号：网信算备330110507206401230035号"
+        )
+
+        let locales: [Locale] = [
+            Locale(identifier: "en"),
+            Locale(identifier: "zh-Hans"),
+            Locale(identifier: "zh-Hant"),
+        ]
+        for locale in locales {
+            let notice = AIAlgorithmFiling.notice(locale: locale)
+            #expect(notice != AIAlgorithmFiling.noticeLocalizationKey)
+            #expect(notice.contains(AIAlgorithmFiling.number))
+        }
+    }
+
+    @Test("AI 算法备案号支持显式服务器地区覆盖（未登录大陆试用时展示，海外试用非大陆地区不展示）")
+    func aiAlgorithmFilingExplicitServerRegionRules() {
+        #expect(AIAlgorithmFiling.isShown(
+            region: .unitedStates,
+            isSignedIn: false,
+            serverRegion: .global,
+            explicitServerRegion: .mainland
+        ))
+        #expect(!AIAlgorithmFiling.isShown(
+            region: .unitedStates,
+            isSignedIn: false,
+            serverRegion: .global,
+            explicitServerRegion: .global
+        ))
+        #expect(AIAlgorithmFiling.isShown(
+            region: .chinaMainland,
+            isSignedIn: false,
+            serverRegion: .global,
+            explicitServerRegion: .global
+        ))
+        #expect(!AIAlgorithmFiling.isShown(
+            region: Locale.Region("HK"),
+            isSignedIn: false,
+            serverRegion: .mainland,
+            explicitServerRegion: nil
+        ))
+    }
 }

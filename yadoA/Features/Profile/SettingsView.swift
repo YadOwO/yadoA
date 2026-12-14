@@ -280,6 +280,14 @@ struct SettingsView: View {
                             font: .footnote,
                             accessibilityIdentifier: "settings-icp-beian"
                         )
+
+                        AIAlgorithmFilingNotice(
+                            isSignedIn: authStore.isAuthenticated,
+                            font: .footnote,
+                            alignment: .center,
+                            accessibilityIdentifier: "settings-ai-algorithm-filing"
+                        )
+                        .padding(.horizontal, 20)
                     }
                     .frame(maxWidth: .infinity)
                 }

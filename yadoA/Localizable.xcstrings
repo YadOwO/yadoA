@@ -28246,6 +28246,30 @@
         }
       }
     },
+    "legal.ai_algorithm_filing" : {
+      "comment" : "中国大陆 AI 算法备案号公示文案；%@ 替换为算法备案编号（网信算备330110507206401230035号）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI services are powered by Qwen (Algorithm Filing No.: %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服务由通义千问大模型提供，算法备案号：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 服務由通義千問大模型提供，演算法備案號：%@"
+          }
+        }
+      }
+    },
     "legal.icp.hint" : {
       "comment" : "中国大陆 ICP 备案号链接的无障碍提示，说明点击会打开工信部备案查询网站",
       "extractionState" : "manual",
