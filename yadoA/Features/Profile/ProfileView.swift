@@ -811,6 +811,12 @@ struct ProfileView: View {
             if let release = updateNotice.availableRelease {
                 updateAvailableButton(release)
             }
+
+            ICPBeianLink(
+                isSignedIn: authStore.isAuthenticated,
+                font: .system(.caption, design: .serif),
+                accessibilityIdentifier: "profile-icp-beian"
+            )
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 12)

@@ -26400,6 +26400,30 @@
         }
       }
     },
+    "legal.icp.hint" : {
+      "comment" : "中国大陆 ICP 备案号链接的无障碍提示，说明点击会打开工信部备案查询网站",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the MIIT ICP filing inquiry website"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往工信部政务服务平台查询备案信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往工信部政務服務平台查詢備案資訊"
+          }
+        }
+      }
+    },
     "legal.privacy.title" : {
       "comment" : "设置页“关于”分组里的隐私政策入口",
       "extractionState" : "manual",

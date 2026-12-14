@@ -49,6 +49,8 @@ struct SettingsView: View {
     @AppStorage(BookkeepingReminder.minutesKey) private var reminderMinutes = BookkeepingReminder.defaultMinutes
     /// 登录时选定的服务器地区（`ServerRegion` 的原始值）；观察它，退出后换个地区重新登录时最底下那一行马上跟着变。
     @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
+    /// 开发页选的模拟地区；用于同步刷新底部 ICP 备案号的显隐。
+    @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
     /// 打开提醒时发现通知权限被拒绝。
     @State private var isReminderDeniedPresented = false
     /// 打开应用锁时发现设备没设置密码，提示先去系统设置里设置。
@@ -259,15 +261,27 @@ struct SettingsView: View {
                     }
                 }
 
-                // 最底下写当前账号的服务器地区：登录时按 App Store 地区定下，退出登录前不变；没登录时还没定，不显示
-                if authStore.isAuthenticated {
-                    Text(serverRegionText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 20)
-                        .accessibilityIdentifier("settings-server-region")
+                // 最底下写当前账号的服务器地区与大陆 ICP 备案号；均不显示时不占位
+                if authStore.isAuthenticated || showsICPBeian {
+                    VStack(spacing: 4) {
+                        // 服务器地区在登录时按 App Store 地区定下，退出登录前不变；没登录时还没定，不显示
+                        if authStore.isAuthenticated {
+                            Text(serverRegionText)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 20)
+                                .accessibilityIdentifier("settings-server-region")
+                        }
+
+                        ICPBeianLink(
+                            isSignedIn: authStore.isAuthenticated,
+                            font: .footnote,
+                            accessibilityIdentifier: "settings-icp-beian"
+                        )
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .buttonStyle(.plain)
@@ -646,6 +660,15 @@ struct SettingsView: View {
             accounts: accounts
         )
         return id.flatMap { Account.displayNames(for: accounts, locale: locale)[$0] } ?? text("account.management.no_default")
+    }
+
+    /// 当前是否需要展示中国大陆 ICP 备案号；用来决定底部信息区是否占位。
+    private var showsICPBeian: Bool {
+        ICPBeian.isShown(
+            regionOverride: regionOverride,
+            isSignedIn: authStore.isAuthenticated,
+            storedServerRegion: storedServerRegion
+        )
     }
 
     /// 设置页最底下那一行，例如「服务器地区：美国」。
