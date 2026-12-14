@@ -242,7 +242,10 @@ struct BillReportPresentation {
     /// 今天是否落在这一期里（还没过完）。
     let isInProgress: Bool
 
-    /// 日均按几天算：没过完的一期算到今天，其余按整期天数。
+    /// 这一期是否还没开始（今天在它之前）；这时里面只有提前记的账。
+    let isUpcoming: Bool
+
+    /// 日均按几天算：没过完的一期算到今天，还没开始的为 0，其余按整期天数。
     let elapsedDays: Int
 
     /// 这一期里有几天记过收支。
@@ -260,7 +263,7 @@ struct BillReportPresentation {
     /// 订阅自动记账的扣费；这一期没有时为 `nil`。
     let subscriptionCharges: BillReportSubscriptionCharges?
 
-    /// 月度报告的逐日累计；年度报告、或两个月都没有支出时为 `nil`。
+    /// 月度报告的逐日累计；年度报告、还没开始的月份、或两个月都没有支出时为 `nil`。
     let pace: BillReportPace?
 
     /// 年度报告的 12 个月；月度报告为空。
@@ -348,10 +351,14 @@ struct BillReportPresentation {
 
         let daysInPeriod = Self.dayCount(of: scope, calendar: calendar)
         let isInProgress = scope.contains(day: today)
-        let elapsedDays = isInProgress
-            ? Self.daysElapsed(in: scope, through: today, calendar: calendar, fallback: daysInPeriod)
-            : daysInPeriod
+        let isUpcoming = scope.startDay > today
+        let elapsedDays = if isInProgress {
+            Self.daysElapsed(in: scope, through: today, calendar: calendar, fallback: daysInPeriod)
+        } else {
+            isUpcoming ? 0 : daysInPeriod
+        }
         self.isInProgress = isInProgress
+        self.isUpcoming = isUpcoming
         self.elapsedDays = elapsedDays
         self.recordedDays = Set(current.map(\.day)).count
 
@@ -410,6 +417,10 @@ struct BillReportPresentation {
         )
 
         switch scope {
+        case .month where isUpcoming:
+            // 还没开始的月份只有提前记的账，没有「节奏」可画
+            self.pace = nil
+            self.months = []
         case .month:
             let previousDaily = Dictionary(grouping: previousExpenses, by: \.day)
                 .mapValues { $0.reduce(Decimal.zero) { $0 + $1.amount } }
@@ -454,6 +465,11 @@ struct BillReportPresentation {
         return (totals.balance / totals.income).doubleValue
     }
 
+    /// 这一期已经过完；只有过完的一期才和上一期整期比。
+    var isCompleted: Bool {
+        !isInProgress && !isUpcoming
+    }
+
     /// 上一期有没有收支；没有时页面不写对比。
     var hasPrevious: Bool {
         previousTotals.transactionCount > 0
@@ -464,9 +480,9 @@ struct BillReportPresentation {
         elapsedDays > 0 ? totals.expense / Decimal(elapsedDays) : 0
     }
 
-    /// 和上一期比变化最大的支出分类；这一期没过完、任一期没有支出时为 `nil`（半个月和整月比没有意义）。
+    /// 和上一期比变化最大的支出分类；这一期没过完或还没开始、任一期没有支出时为 `nil`（半个月和整月比没有意义）。
     var biggestCategoryChange: BillReportCategoryChange? {
-        guard !isInProgress, totals.expense > 0, previousTotals.expense > 0 else { return nil }
+        guard isCompleted, totals.expense > 0, previousTotals.expense > 0 else { return nil }
         let currentByID = Dictionary(uniqueKeysWithValues: expenseRanking.map { ($0.id, $0) })
         let previousByID = Dictionary(uniqueKeysWithValues: previousExpenseRanking.map { ($0.id, $0) })
         return Set(currentByID.keys).union(previousByID.keys)

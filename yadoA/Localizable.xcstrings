@@ -17297,6 +17297,29 @@
         }
       }
     },
+    "bill.report.say.upcoming" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hasn't started yet; **%2$@** in expenses is already recorded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@还没到，已经提前记了 **%2$@** 支出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@還沒到，已經提前記了 **%2$@** 支出"
+          }
+        }
+      }
+    },
     "bill.report.say.yearSoFar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17385,6 +17408,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全年結餘"
+          }
+        }
+      }
+    },
+    "bill.report.upcoming" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not started yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒開始"
           }
         }
       }

@@ -126,7 +126,7 @@ private struct BillReportContent: View {
                     }
 
                     if !report.expenseRanking.isEmpty {
-                        let note: ((CategoryRankingItem) -> String?)? = report.isInProgress || !report.hasPrevious
+                        let note: ((CategoryRankingItem) -> String?)? = !report.isCompleted || !report.hasPrevious
                             ? nil
                             : { text.change(report.expenseChangeRatio(for: $0)) }
                         CategoryRankingView(
@@ -187,7 +187,7 @@ private struct BillReportContent: View {
 
     // MARK: - 顶部翻页
 
-    /// 「‹ 2026年11月 ›」，没过完的一期下面写「截至 12月13日」。
+    /// 「‹ 2026年11月 ›」，没过完的一期下面写「截至 12月13日」，还没开始的写「还没开始」。
     ///
     /// 往前翻要这一期之前还有收支；往后翻要下一期已经开始，或之后还有收支（提前记的）。
     private func periodSelector(report: BillReportPresentation, text: BillReportText) -> some View {
@@ -217,6 +217,10 @@ private struct BillReportContent: View {
                     ))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                } else if report.isUpcoming {
+                    Text(AccountLocalization.string("bill.report.upcoming", locale: locale))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .multilineTextAlignment(.center)
@@ -277,7 +281,7 @@ private struct BillReportContent: View {
     // MARK: - 几个数
 
     /// 两列四格：月度是日均、记账天数、花得最多的一天、订阅扣费（没有时换成最常记的分类）；
-    /// 年度是记账天数、最大的一笔、最常记的分类、订阅全年（没有时换成日均）。
+    /// 年度是记账天数、最大的一笔、最常记的分类、订阅全年（没有时换成日均）。还没开始的一期不写日均。
     private func factsSection(report: BillReportPresentation, text: BillReportText) -> some View {
         var facts: [BillReportFact] = []
         let recorded = BillReportFact(
@@ -322,9 +326,9 @@ private struct BillReportContent: View {
                 ))
             }
             if let frequent { facts.append(frequent) }
-            facts.append(subscriptions ?? dailyAverage)
+            if let fourth = subscriptions ?? (report.isUpcoming ? nil : dailyAverage) { facts.append(fourth) }
         } else {
-            facts.append(dailyAverage)
+            if !report.isUpcoming { facts.append(dailyAverage) }
             facts.append(recorded)
             if let peak = report.peakExpenseDay {
                 facts.append(BillReportFact(
@@ -484,9 +488,9 @@ struct BillReportText {
 
     /// 结余框底部和上一期的对比：「收入 ↓5% · 支出 ↑37%（和10月比）」。
     ///
-    /// 没过完的一期不比（半个月和整月比没有意义，节奏图里按同一天比）；上一期没有收支、或两项都没法比时为 `nil`。
+    /// 没过完、还没开始的一期不比（半个月和整月比没有意义，节奏图里按同一天比）；上一期没有收支、或两项都没法比时为 `nil`。
     func comparison(of report: BillReportPresentation) -> String? {
-        guard !report.isInProgress, report.hasPrevious else { return nil }
+        guard report.isCompleted, report.hasPrevious else { return nil }
         let parts = [
             change(BillReportPresentation.changeRatio(current: report.totals.income, previous: report.previousTotals.income))
                 .map { format("bill.report.compare.income", $0) },
@@ -499,8 +503,9 @@ struct BillReportText {
 
     /// 一句话小结，关键数字加粗。
     ///
-    /// 过完的一期：花了多少、比上一期多或少、主要多（少）在哪一类；没过完的：到今天花了多少、哪一类最多。
-    /// 后面接收入存下了几成；年度再写花得最多和最省的月份。各段文案自带标点，按顺序直接拼起来。
+    /// 过完的一期：花了多少、比上一期多或少、主要多（少）在哪一类；没过完的：到今天花了多少、哪一类最多；
+    /// 还没开始的：已经提前记了多少、哪一类最多。后面接收入存下了几成（还没开始的不写）；
+    /// 年度再写花得最多和最省的月份。各段文案自带标点，按顺序直接拼起来。
     func summary(of report: BillReportPresentation) -> AttributedString {
         let scope = report.scope
         let name = escaped(shortTitle(scope))
@@ -510,6 +515,11 @@ struct BillReportText {
 
         if report.totals.expense == 0 {
             parts.append(format("bill.report.say.noExpense", name))
+        } else if report.isUpcoming {
+            parts.append(format("bill.report.say.upcoming", name, spent))
+            if let top = report.expenseRanking.first {
+                parts.append(format("bill.report.say.topCategory", escaped(top.title)))
+            }
         } else if report.isInProgress {
             if scope.isYear {
                 parts.append(format("bill.report.say.yearSoFar", name, spent))
@@ -545,7 +555,7 @@ struct BillReportText {
         }
         parts.append(string("bill.report.say.end"))
 
-        if let rate = report.savingsRate {
+        if !report.isUpcoming, let rate = report.savingsRate {
             parts.append(rate >= 0
                 ? format("bill.report.say.saved", escaped(percent(rate)))
                 : string("bill.report.say.overspent"))
@@ -852,40 +862,7 @@ private struct BillReportMonthsSection: View {
             }
             .ledgerHeadingRule(seed: 71)
 
-            HStack(alignment: .lastTextBaseline, spacing: 12) {
-                if let selected {
-                    summary(
-                        caption: [text.monthTitle(selected.month), metric.title(locale: locale)].joined(separator: " · "),
-                        amount: metric.value(of: selected.totals)
-                    )
-                    Spacer(minLength: 8)
-                    NavigationLink(value: ProfileRoute.billReport(.month(selected.month))) {
-                        HStack(spacing: 4) {
-                            Text(text.string("bill.report.months.open"))
-                                .font(.subheadline)
-                            LedgerChevron()
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("bill-report-open-month")
-                } else if let average {
-                    summary(
-                        caption: text.format("bill.report.months.average", metric.title(locale: locale)),
-                        amount: average
-                    )
-                    Spacer(minLength: 8)
-                    Text(text.string("bill.report.months.hint"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(text.string("bill.report.months.hint"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 44, alignment: .bottomLeading)
-                }
-            }
+            summaryRow(selected: selected, average: average)
 
             BillReportMonthBars(
                 months: report.months,
@@ -905,17 +882,82 @@ private struct BillReportMonthsSection: View {
         }
     }
 
+    /// 柱子上方一行：点中月份时写这个月的数和「看月报」，没点时写月均和提示，还没有月均时只写提示。
+    ///
+    /// 几种状态高度相同：左边总占着「小标题 + 金额」两行（只有提示时留空），整行居中对齐、至少 44pt，
+    /// 提示最多两行。这样点柱子换月份、取消选中时，下面的柱子不会上下跳。
+    private func summaryRow(selected: BillReportMonth?, average: Decimal?) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            if let selected {
+                summary(
+                    caption: [text.monthTitle(selected.month), metric.title(locale: locale)].joined(separator: " · "),
+                    amount: metric.value(of: selected.totals)
+                )
+                Spacer(minLength: 8)
+                NavigationLink(value: ProfileRoute.billReport(.month(selected.month))) {
+                    HStack(spacing: 4) {
+                        Text(text.string("bill.report.months.open"))
+                            .font(.subheadline)
+                        LedgerChevron()
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("bill-report-open-month")
+            } else if let average {
+                summary(
+                    caption: text.format("bill.report.months.average", metric.title(locale: locale)),
+                    amount: average
+                )
+                Spacer(minLength: 8)
+                hint
+                    .multilineTextAlignment(.trailing)
+            } else {
+                // 隐藏的两行只用来撑住高度，点中月份后左边换成金额时这一行不变高
+                ZStack(alignment: .leading) {
+                    summary(caption: " ", amount: 0)
+                        .hidden()
+                    hint
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    /// 「点柱子看那个月」。
+    private var hint: some View {
+        Text(text.string("bill.report.months.hint"))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+    }
+
     /// 柱子上方的一个数：小标题加衬线金额，结余按正负上色。
+    ///
+    /// 两行都按满字号占住高度：月份名、金额太长缩小字号时，这一块也不变矮。
     private func summary(caption: String, amount: Decimal) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(caption)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(text.money(amount))
-                .font(.system(.title3, design: .serif, weight: .medium).monospacedDigit())
-                .amountTone(metric == .balance ? AmountTone(signOf: amount) : .neutral)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            ZStack(alignment: .leading) {
+                Text(verbatim: " ")
+                    .hidden()
+                Text(caption)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            ZStack(alignment: .leading) {
+                Text(verbatim: "0")
+                    .hidden()
+                Text(text.money(amount))
+                    .amountTone(metric == .balance ? AmountTone(signOf: amount) : .neutral)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .font(.system(.title3, design: .serif, weight: .medium).monospacedDigit())
         }
         .accessibilityElement(children: .combine)
     }
@@ -946,7 +988,7 @@ struct BillReportMetricSwitch: View {
 
 /// 12 个月一排墨线柱：每根是一笔竖着的手画粗线，高度按所选一项，结余为负时往下画；一道虚线是月均。
 ///
-/// 没过完的月份画得淡，还没到的月份不画；点中一根时其余变淡。年度报告和会员功能演示共用，演示不传 `onSelect`。
+/// 没过完的月份、提前记了账的未来月份画得淡，其余还没到的月份不画；点中一根时其余变淡。年度报告和会员功能演示共用，演示不传 `onSelect`。
 struct BillReportMonthBars: View {
     @Environment(\.locale) private var locale
 
@@ -1032,7 +1074,7 @@ struct BillReportMonthBars: View {
         let isHidden = month.isFuture && month.totals.transactionCount == 0
         let opacity: Double = if let selectedID, selectedID != month.id {
             0.25
-        } else if month.isInProgress {
+        } else if !month.isCompleted {
             0.35
         } else {
             0.85

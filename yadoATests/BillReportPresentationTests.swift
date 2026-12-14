@@ -45,6 +45,8 @@ struct BillReportPresentationTests {
         #expect(report.previousTotals.income == 1000)
         #expect(report.hasPrevious)
         #expect(!report.isInProgress)
+        #expect(!report.isUpcoming)
+        #expect(report.isCompleted)
         #expect(report.elapsedDays == 30)
         #expect(report.recordedDays == 4)
 
@@ -100,6 +102,8 @@ struct BillReportPresentationTests {
         ]
         let report = makeReport(transactions, scope: .month(Self.december))
         #expect(report.isInProgress)
+        #expect(!report.isUpcoming)
+        #expect(!report.isCompleted)
         #expect(report.elapsedDays == 13)
         #expect(report.biggestCategoryChange == nil)
 
@@ -181,6 +185,45 @@ struct BillReportPresentationTests {
         #expect(report.busiestMonth == nil)
         #expect(report.leanestMonth == nil)
         #expect(!report.hasPrevious)
+    }
+
+    @Test("还没开始的月份：只有提前记的账，不和上个月比、不画节奏、不算日均、不写存下几成")
+    func upcomingMonth() throws {
+        let january = BillReportScope.month(HomeMonth(year: 2027, month: 1)!)
+        let transactions = [
+            try income("1000", .salary, day: 20270101),
+            try expense("3000", .housing, day: 20270105),
+            try expense("200", .dining, day: 20261210)
+        ]
+        let locale = Locale(identifier: "zh-Hans")
+        let report = makeReport(transactions, scope: january, locale: locale)
+        #expect(report.isUpcoming)
+        #expect(!report.isInProgress)
+        #expect(!report.isCompleted)
+        #expect(report.hasPrevious)
+        #expect(report.totals.expense == 3000)
+        #expect(report.elapsedDays == 0)
+        #expect(report.dailyAverageExpense == 0)
+        #expect(report.pace == nil)
+        #expect(report.biggestCategoryChange == nil)
+
+        let text = BillReportText(locale: locale, calendar: calendar, currencyCode: "CNY")
+        #expect(text.comparison(of: report) == nil)
+        let sentence = String(text.summary(of: report).characters)
+        #expect(sentence.contains("提前"), "\(sentence)")
+        #expect(!sentence.contains("比"), "\(sentence)")
+        #expect(!sentence.contains("存下"), "\(sentence)")
+    }
+
+    @Test("还没开始的一年：12 个月都是未来月份，没有月均")
+    func upcomingYear() throws {
+        let report = makeReport([try expense("3000", .housing, day: 20270105)], scope: .year(2027))
+        #expect(report.isUpcoming)
+        #expect(!report.isCompleted)
+        #expect(report.elapsedDays == 0)
+        #expect(report.months.allSatisfy { $0.isFuture })
+        #expect(report.completedMonths.isEmpty)
+        #expect(report.monthlyAverage(of: .expense) == nil)
     }
 
     @Test("一句话小结：写出比上月多多少、主要多在哪一类、收入存下几成")
