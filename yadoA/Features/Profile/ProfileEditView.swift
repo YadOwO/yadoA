@@ -146,7 +146,9 @@ struct ProfileEditView: View {
         }
     }
 
-    /// 头像图片：有新选的图片时显示本地预览，否则显示当前头像。
+    /// 头像图片：有新选的图片时显示本地预览，否则显示 `AuthStore` 里最新保存的头像。
+    ///
+    /// 不能只用打开弹层时的 `original` 快照：头像已保存成功、再选的图片被拒时，预览会被清掉，此时应显示刚保存的新头像。
     @ViewBuilder
     private var avatarImage: some View {
         if let pendingAvatarPreview {
@@ -156,7 +158,7 @@ struct ProfileEditView: View {
                 .frame(width: 112, height: 112)
                 .clipShape(Circle())
         } else {
-            ProfileAvatarView(url: original.avatarURL, size: 112)
+            ProfileAvatarView(url: authStore.profile?.avatarURL ?? original.avatarURL, size: 112)
         }
     }
 
