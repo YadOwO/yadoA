@@ -2,9 +2,13 @@ import SwiftData
 import SwiftUI
 
 /// 账单页：月模式查看某年每月收支，年模式查看全部年份收支。
+///
+/// 每个有收支的月份点进去是这个月的月度报告；年度报告是会员功能，从汇总框底部和年账单的每一年进入，非会员先看功能演示。
 struct BillView: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
+    /// 会员：年度报告只给会员，非会员点入口先打开会员功能演示。没注入时不锁。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
     /// 只读收支：余额调整和转账不进账单，没必要读出来再逐笔排除。年账单要列全部年份，所以不按时间缩小范围。
     @Query(AccountTransaction.bookkeepingEntriesDescriptor()) private var transactions: [AccountTransaction]
 
@@ -12,6 +16,13 @@ struct BillView: View {
     @State private var period: BillPeriod = .monthly
     /// 未选择时默认当前年，切换年账单不清空此值。
     @State private var selectedYear: Int?
+    /// 是否打开年度报告的会员功能演示（非会员点年度报告入口时）。
+    @State private var isPresentingYearReportPreview = false
+
+    /// 年度报告是否对当前用户锁着。
+    private var isYearReportLocked: Bool {
+        !(membership?.isMember ?? true)
+    }
 
     var body: some View {
         let presentation = BillOverviewPresentation(
@@ -35,7 +46,13 @@ struct BillView: View {
                 )
 
                 // 年份选择放进汇总框的标题行；该行高度固定，切换月/年账单时下方内容不会上下跳动。
-                BillSummaryCard(totals: totals, period: period) {
+                BillSummaryCard(
+                    title: AccountLocalization.string(
+                        period == .monthly ? "bill.summary.yearBalance" : "bill.summary.totalBalance",
+                        locale: locale
+                    ),
+                    totals: totals
+                ) {
                     if period == .monthly {
                         Menu {
                             Picker(
@@ -59,6 +76,11 @@ struct BillView: View {
                         .accessibilityValue(presentation.yearTitle(year))
                         .accessibilityIdentifier("bill-year-selector")
                     }
+                } footer: {
+                    // 月账单下汇总的是这一年，底部一行进这一年的年度报告；这一年没有收支时不放
+                    if period == .monthly, totals.transactionCount > 0 {
+                        yearReportLink(year: year)
+                    }
                 }
 
                 if totals.transactionCount == 0 {
@@ -76,7 +98,9 @@ struct BillView: View {
                 } else {
                     BillTable(
                         rows: period == .monthly ? presentation.monthlyRows(for: year) : presentation.yearlyRows,
-                        period: period
+                        period: period,
+                        isYearReportLocked: isYearReportLocked,
+                        onLockedYearReport: { isPresentingYearReportPreview = true }
                     )
                 }
             }
@@ -86,28 +110,75 @@ struct BillView: View {
         .paperPage()
         .navigationTitle(AccountLocalization.string("bill.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
+        .membershipFeaturePreview(.yearReport, isPresented: $isPresentingYearReportPreview)
+    }
+
+    /// 汇总框底部「2026 年度报告 ›」：会员直接推入，非会员打开功能演示。
+    ///
+    /// - Parameter year: 汇总的年份。
+    @ViewBuilder
+    private func yearReportLink(year: Int) -> some View {
+        let label = HStack(spacing: 8) {
+            Text(AccountLocalization.formatted("bill.report.year.link", value: String(year), locale: locale))
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+            Spacer(minLength: 8)
+            if isYearReportLocked {
+                MembershipBadge()
+            }
+            LedgerChevron()
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+
+        VStack(spacing: 0) {
+            HandDrawnRule(seed: 12)
+                .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                .frame(height: 3)
+                .accessibilityHidden(true)
+                .padding(.bottom, 4)
+            if isYearReportLocked {
+                Button {
+                    isPresentingYearReportPreview = true
+                } label: {
+                    label
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(AccountLocalization.string("membership.locked.hint", locale: locale))
+                .accessibilityIdentifier("bill-year-report-link")
+            } else {
+                NavigationLink(value: ProfileRoute.billReport(.year(year))) {
+                    label
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("bill-year-report-link")
+            }
+        }
+        .padding(.bottom, -8)
     }
 }
 
-/// 延续首页的墨线框和衬线数字，以结余为主、收入支出为辅。
-private struct BillSummaryCard<Accessory: View>: View {
+/// 延续首页的墨线框和衬线数字，以结余为主、收入支出为辅。账单页和账单报告共用。
+struct BillSummaryCard<Accessory: View, Footer: View>: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// 当前模式对应的汇总与文案范围。
+    /// 结余上方的标题，例如「年结余」「当月结余」。
+    let title: String
+    /// 要汇总的收支。
     let totals: BillTotals
-    let period: BillPeriod
+    /// 自动化标识前缀：结余、收入、支出分别是 `<前缀>-balance`、`-income`、`-expense`。
+    var identifierPrefix = "bill-summary"
     /// 标题行右侧的附加控件，月账单下是年份选择；为空时标题行高度不变。
     @ViewBuilder let accessory: () -> Accessory
+    /// 收入支出下面的附加内容：账单页是年度报告入口，报告里是和上一期的对比；为空时不占位置。
+    @ViewBuilder let footer: () -> Footer
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    Text(AccountLocalization.string(
-                        period == .monthly ? "bill.summary.yearBalance" : "bill.summary.totalBalance",
-                        locale: locale
-                    ))
+                    Text(title)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
@@ -121,7 +192,7 @@ private struct BillSummaryCard<Accessory: View>: View {
                     .minimumScaleFactor(0.5)
                     // 结余按全局正负颜色上色，零结余保持墨色。
                     .amountTone(AmountTone(signOf: totals.balance))
-                    .accessibilityIdentifier("bill-summary-balance")
+                    .accessibilityIdentifier("\(identifierPrefix)-balance")
             }
             HandDrawnRule(seed: 11)
                 .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
@@ -134,6 +205,7 @@ private struct BillSummaryCard<Accessory: View>: View {
                 amount(totals.income, titleKey: "bill.income", symbol: "arrow.down.left", isIncome: true)
                 amount(totals.expense, titleKey: "bill.expense", symbol: "arrow.up.right", isIncome: false)
             }
+            footer()
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
@@ -160,10 +232,46 @@ private struct BillSummaryCard<Accessory: View>: View {
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .accessibilityIdentifier(isIncome ? "bill-summary-income" : "bill-summary-expense")
+                .accessibilityIdentifier("\(identifierPrefix)-\(isIncome ? "income" : "expense")")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension BillSummaryCard where Footer == EmptyView {
+    /// 不带附加内容的汇总框。
+    init(
+        title: String,
+        totals: BillTotals,
+        identifierPrefix: String = "bill-summary",
+        @ViewBuilder accessory: @escaping () -> Accessory
+    ) {
+        self.init(
+            title: title,
+            totals: totals,
+            identifierPrefix: identifierPrefix,
+            accessory: accessory,
+            footer: { EmptyView() }
+        )
+    }
+}
+
+extension BillSummaryCard where Accessory == EmptyView {
+    /// 标题行右侧不放控件的汇总框，账单报告用。
+    init(
+        title: String,
+        totals: BillTotals,
+        identifierPrefix: String,
+        @ViewBuilder footer: @escaping () -> Footer
+    ) {
+        self.init(
+            title: title,
+            totals: totals,
+            identifierPrefix: identifierPrefix,
+            accessory: { EmptyView() },
+            footer: footer
+        )
     }
 }
 
@@ -179,6 +287,10 @@ private struct BillTable: View {
     let rows: [BillRowPresentation]
     /// 当前是月账单还是年账单。
     let period: BillPeriod
+    /// 年度报告是否锁着（非会员）；锁着时年账单的行点开是会员功能演示。
+    let isYearReportLocked: Bool
+    /// 非会员点了年账单的某一行。
+    let onLockedYearReport: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -196,11 +308,7 @@ private struct BillTable: View {
 
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 rule(for: row, isHeading: index == 0)
-                rowView(row)
-                    .padding(.vertical, 14)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(rowLabel(row))
-                    .accessibilityIdentifier("bill-row-\(row.id)")
+                link(for: row)
             }
         }
         // 明细像账本内页一样直接写在纸上，不再垫卡片。
@@ -208,8 +316,48 @@ private struct BillTable: View {
         .padding(.top, 6)
     }
 
+    /// 一行能点就点进这一期的报告：月份进月度报告；年份进年度报告，非会员先看功能演示。没有收支的一期不能点。
+    @ViewBuilder
+    private func link(for row: BillRowPresentation) -> some View {
+        let scope: BillReportScope? = switch period {
+        case .monthly: HomeMonth(value: row.id).map(BillReportScope.month)
+        case .yearly: .year(row.id)
+        }
+        let isLocked = period == .yearly && isYearReportLocked
+        if let scope, row.totals.transactionCount > 0 {
+            if isLocked {
+                Button(action: onLockedYearReport) {
+                    rowView(row, showsChevron: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(rowLabel(row))
+                .accessibilityHint(AccountLocalization.string("membership.locked.hint", locale: locale))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("bill-row-\(row.id)")
+            } else {
+                NavigationLink(value: ProfileRoute.billReport(scope)) {
+                    rowView(row, showsChevron: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(rowLabel(row))
+                .accessibilityHint(text(period == .monthly ? "bill.row.open.month" : "bill.row.open.year"))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("bill-row-\(row.id)")
+            }
+        } else {
+            rowView(row, showsChevron: false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(rowLabel(row))
+                .accessibilityIdentifier("bill-row-\(row.id)")
+        }
+    }
+
     /// 一个周期：第一行是周期和结余，第二行是较小的收入、支出。
-    private func rowView(_ row: BillRowPresentation) -> some View {
+    ///
+    /// - Parameter showsChevron: 能点进报告时结余后面加一个箭头。
+    private func rowView(_ row: BillRowPresentation, showsChevron: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(row.title)
@@ -220,6 +368,9 @@ private struct BillTable: View {
                     .amountTone(AmountTone(signOf: row.totals.balance))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                if showsChevron {
+                    LedgerChevron()
+                }
             }
 
             // 两个金额一行放不下（大额或大字号）时改为上下两行，不截断数字。
@@ -237,7 +388,9 @@ private struct BillTable: View {
                 }
             }
         }
+        .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     /// 第二行里的"收入 1,234.00"这样一小段。

@@ -433,6 +433,72 @@ struct ForeignCurrencyFeatureDemo: View {
     }
 }
 
+// MARK: - 年度报告
+
+/// 年度报告的演示：「每个月」那排墨线柱，“手指”轮着点「收入 / 结余 / 支出」，柱子和上方的月均跟着换。
+struct YearReportFeatureDemo: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 柱子看哪一项。
+    @State private var metric: BillReportMetric = .expense
+
+    @State private var tap = FeatureDemoTap()
+
+    var body: some View {
+        let year = calendar.component(.year, from: .now) - 1
+        let months = MembershipFeatureSamples.yearReportMonths(year: year, currencyCode: currencyCode)
+        let average = months.reduce(Decimal.zero) { $0 + metric.value(of: $1.totals) } / Decimal(months.count)
+        let text = BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
+        FeatureDemoFrame(seed: 53, tap: tap) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center) {
+                    Text(text.string("bill.report.months.title"))
+                        .font(.system(.headline, design: .serif))
+                    Spacer(minLength: 8)
+                    BillReportMetricSwitch(metric: $metric, identifierPrefix: "membership-preview-year-metric")
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(text.format("bill.report.months.average", metric.title(locale: locale)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(text.money(average))
+                        .font(.system(.title3, design: .serif, weight: .medium).monospacedDigit())
+                        .contentTransition(.numericText())
+                }
+
+                BillReportMonthBars(
+                    months: months,
+                    metric: metric,
+                    average: average,
+                    selectedID: nil,
+                    monthTitle: { text.monthTitle($0) },
+                    amountText: { text.money($0) }
+                )
+            }
+            .animation(.easeInOut(duration: 0.25), value: metric)
+        }
+        .task { await play() }
+    }
+
+    /// 一轮：每一项停 2.8 秒，“手指”点下一项，循环。
+    private func play() async {
+        guard !reduceMotion else { return }
+        let order: [BillReportMetric] = [.income, .balance, .expense]
+        while !Task.isCancelled {
+            for next in order {
+                guard await featureDemoPause(2.8) else { return }
+                tap.press("membership-preview-year-metric-\(next.rawValue)")
+                guard await featureDemoPause(0.15) else { return }
+                metric = next
+            }
+        }
+    }
+}
+
 // MARK: - 示例数据
 
 /// 会员功能演示的示例数据：金额按人民币写好，换成账本币种后取个整（账本是美元时写 $ 并按汇率换成差不多的数），文字按当前语言。
@@ -487,6 +553,34 @@ enum MembershipFeatureSamples {
             return ForeignAmount.rounded(value, fractionDigits: 0)
         }
         return ForeignAmount.rounded(value, fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencyCode))
+    }
+
+    // MARK: 年度报告
+
+    /// 一整年 12 个月的收支（人民币写好再换成账本币种）：1 月有年终奖，2 月过年人情多，11 月购物多。
+    ///
+    /// - Parameters:
+    ///   - year: 示例用的年份，取去年，12 个月都已过完。
+    ///   - currencyCode: 账本币种。
+    static func yearReportMonths(year: Int, currencyCode: String) -> [BillReportMonth] {
+        let figures: [(income: Decimal, expense: Decimal)] = [
+            (39_000, 6_570), (19_050, 9_840), (15_130, 7_650), (15_000, 7_940),
+            (16_130, 7_170), (15_720, 6_760), (15_280, 8_070), (15_000, 6_720),
+            (16_420, 7_010), (16_460, 6_870), (15_720, 9_440), (15_010, 7_380),
+        ]
+        return figures.enumerated().compactMap { index, figure in
+            guard let month = HomeMonth(year: year, month: index + 1) else { return nil }
+            return BillReportMonth(
+                month: month,
+                totals: BillTotals(
+                    income: amount(figure.income, currencyCode: currencyCode),
+                    expense: amount(figure.expense, currencyCode: currencyCode),
+                    transactionCount: 1
+                ),
+                isInProgress: false,
+                isFuture: false
+            )
+        }
     }
 
     // MARK: 分类统计

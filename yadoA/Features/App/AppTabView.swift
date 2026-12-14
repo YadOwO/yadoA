@@ -132,6 +132,13 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 账单页面。
     case bills
 
+    /// 账单报告：账单里点一个月份进月度报告，点年度报告入口进年度报告（会员功能，入口处已判断）。
+    case billReport(BillReportScope)
+
+    /// 账单报告里点一个分类，看它在这一期的每一笔；沿用图表的分类明细页。
+    /// `categoryID` 含收支方向前缀，例如 `expense.dining`。
+    case billCategoryEntries(entryType: BookkeepingEntryType, categoryID: String, period: ChartPeriod, anchorDay: Int)
+
     /// 分类管理页面。
     case categories
 
@@ -191,7 +198,7 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         switch self {
         case .feedback, .aiProcessingConsent:
             true
-        case .bills, .categories, .recurringRules, .subscriptions, .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
+        case .bills, .billReport, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
              .aiModelTier, .aiTraceConsent, .checkIn, .settings, .accountSecurity, .moreProducts, .developer:
             false
         }
@@ -203,6 +210,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         switch self {
         case .bills:
             BillView()
+        case let .billReport(scope):
+            BillReportView(scope: scope)
+        case let .billCategoryEntries(entryType, categoryID, period, anchorDay):
+            CategoryEntriesView(entryType: entryType, categoryID: categoryID, period: period, anchorDay: anchorDay)
         case .categories:
             CategoryManagementView()
         case .recurringRules:
