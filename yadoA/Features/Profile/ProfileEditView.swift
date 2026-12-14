@@ -5,8 +5,8 @@ import SwiftUI
 ///
 /// 只提交有变化的字段。用户名同时是登录标识，暂不开放修改，只展示并支持长按复制；
 /// 后续若开放，需由服务端控制修改频率，见 `docs/todos/2026-10-18-auth-profile-todo.md`。
-/// 点击头像可从相册选图，先在本地预览，点保存时才上传到 OSS 并写回 Logto；
-/// 未配置上传凭证的构建（如 Release）不显示更换入口。
+/// 点击头像可从相册选图，先在本地预览，点保存时才交给 yado_hub；头像和昵称都由 hub 审核通过后写进 Logto，
+/// 没通过时停在弹层上提示换一张图或换个名字。
 struct ProfileEditView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
@@ -18,8 +18,8 @@ struct ProfileEditView: View {
     /// 名字输入框内容。
     @State private var name: String
     @State private var isSaving = false
-    /// 最近一次保存失败的原因，显示在保存按钮上方。
-    @State private var error: AccountProfileError?
+    /// 最近一次选图或保存失败的原因，显示在保存按钮上方。
+    @State private var error: ProfileUpdateError?
 
     /// 相册选择器当前选中的图片。
     @State private var avatarSelection: PhotosPickerItem?
@@ -27,12 +27,10 @@ struct ProfileEditView: View {
     @State private var pendingAvatarData: Data?
     /// 新头像的本地预览。
     @State private var pendingAvatarPreview: UIImage?
-    /// 本次弹层中已上传成功的头像地址；写回 Logto 失败后重试时直接复用，避免重复上传。
+    /// 本次弹层中已保存成功的头像地址；之后改昵称失败、再点保存时不再重复上传。
     @State private var uploadedAvatarURL: URL?
     /// 是否正在读取和处理选中的图片。
     @State private var isPreparingAvatar = false
-    /// 最近一次头像处理或上传失败的原因。
-    @State private var avatarError: AvatarUploadError?
 
     /// 弹层内容的实际高度，用作弹层高度，让弹层刚好包住内容而不是铺满全屏。
     @State private var contentHeight: CGFloat = 560
@@ -75,9 +73,7 @@ struct ProfileEditView: View {
                     .padding(.top, 24)
                     .padding(.horizontal, 12)
 
-                if let message = validationMessage
-                    ?? avatarError.map({ text($0.localizationKey) })
-                    ?? error.map({ text($0.localizationKey) }) {
+                if let message = validationMessage ?? error.map({ text($0.localizationKey) }) {
                     Text(message)
                         .font(.footnote)
                         .foregroundStyle(.red)
@@ -258,12 +254,12 @@ struct ProfileEditView: View {
     private func prepareAvatar(from item: PhotosPickerItem?) {
         guard let item else { return }
         isPreparingAvatar = true
-        avatarError = nil
+        error = nil
         Task {
             defer { isPreparingAvatar = false }
             do {
                 guard let raw = try await item.loadTransferable(type: Data.self) else {
-                    throw AvatarUploadError.invalidImage
+                    throw ProfileUpdateError.invalidImage
                 }
                 // 解码与缩放较耗时，放到后台执行，避免卡住弹层动画
                 let jpeg = try await Task.detached(priority: .userInitiated) {
@@ -273,44 +269,51 @@ struct ProfileEditView: View {
                 pendingAvatarPreview = UIImage(data: jpeg)
                 uploadedAvatarURL = nil
                 error = nil
-            } catch let uploadError as AvatarUploadError {
-                avatarError = uploadError
+            } catch let updateError as ProfileUpdateError {
+                error = updateError
             } catch {
-                avatarError = .invalidImage
+                self.error = .invalidImage
             }
         }
     }
 
     /// 提交修改，成功后关闭弹层，失败时在按钮上方提示原因。
     ///
-    /// 有新头像时先上传到 OSS，再与昵称一起写回 Logto。
+    /// 有新头像时先交给 hub 保存，再保存昵称；每一步都由 hub 审核后写进 Logto。
+    /// 头像已保存成功、昵称失败时，再点保存只重试昵称，不重复上传头像。
     private func submit() {
         let nameChange = nameChange
         let avatarData = pendingAvatarData
         isSaving = true
         error = nil
-        avatarError = nil
         Task {
             defer { isSaving = false }
             do {
-                var avatarURL = uploadedAvatarURL
-                if let avatarData, avatarURL == nil {
-                    avatarURL = try await authStore.uploadAvatar(jpegData: avatarData)
-                    uploadedAvatarURL = avatarURL
+                if let avatarData, uploadedAvatarURL == nil {
+                    uploadedAvatarURL = try await authStore.uploadAvatar(jpegData: avatarData)
                 }
-                try await authStore.updateProfile(
-                    name: nameChange,
-                    avatar: avatarURL
-                )
+                if let nameChange {
+                    try await authStore.updateName(nameChange)
+                }
                 dismiss()
-            } catch let uploadError as AvatarUploadError {
-                avatarError = uploadError
-            } catch let profileError as AccountProfileError {
-                error = profileError
+            } catch let updateError as ProfileUpdateError {
+                if updateError == .avatarRejected {
+                    // 没通过审核的图片再传一次结果也一样：撤掉预览，让用户重新选
+                    discardPendingAvatar()
+                }
+                error = updateError
             } catch {
-                self.error = .unknown(nil)
+                self.error = .saveFailed
             }
         }
+    }
+
+    /// 撤掉选中的新头像，回到当前头像；清空选择器，重新选同一张图时也能收到变化。
+    private func discardPendingAvatar() {
+        avatarSelection = nil
+        pendingAvatarData = nil
+        pendingAvatarPreview = nil
+        uploadedAvatarURL = nil
     }
 
     /// 按应用当前语言解析 String Catalog 文案。

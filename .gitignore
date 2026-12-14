@@ -22,7 +22,7 @@ build/
 *.xcscmblueprint
 *.moved-aside
 
-# Local secrets (OSS avatar upload keys, etc.)
+# Local secrets: no longer used by the build, but old checkouts may still hold real OSS keys here; keep ignored
 Config/Secrets.xcconfig
 
 # App Store screenshots: simulator captures and rendered images, regenerate with docs/appstore/capture.sh + render.sh

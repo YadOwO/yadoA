@@ -37,7 +37,7 @@ struct AccountProfile: Equatable, Identifiable {
     }
 }
 
-/// 调用 Logto Account API（修改资料、验证身份、绑定邮箱、设置密码、关联 Apple）失败的原因，界面按类型展示本地化文案。
+/// 调用 Logto Account API（验证身份、绑定邮箱、设置密码、关联 Apple）失败的原因，界面按类型展示本地化文案。
 ///
 /// Logto 的错误码只在 `from(logtoCode:)` / `from(statusCode:logtoCode:)` 这一处归类。
 enum AccountProfileError: Error, Equatable {
@@ -167,7 +167,9 @@ enum AccountProfileError: Error, Equatable {
     }
 }
 
-/// Logto Account API 的最小封装：用户以自己的登录凭证读取账号信息、修改资料、绑定邮箱、设置密码和关联 Apple，无需自有后端。
+/// Logto Account API 的最小封装：用户以自己的登录凭证读取账号信息、绑定邮箱、设置密码和关联 Apple，无需自有后端。
+///
+/// 昵称和头像不走这里：Logto 账户中心里这两个字段是只读的，改为交给 yado_hub 审核后保存，见 `ProfileAPI`。
 ///
 /// 前提是服务器已在 Account Center 中开启对应字段的读取 / 编辑权限；
 /// 调用方传入不指定资源的 access token（`getAccessToken(for: nil)`）。
@@ -193,46 +195,6 @@ struct LogtoAccountAPI {
         )
         let response: Response = try await send(request)
         return response.verificationRecordId
-    }
-
-    /// 修改昵称、用户名和 / 或头像，只提交有变化的字段。
-    ///
-    /// - Parameters:
-    ///   - name: 新昵称；外层 nil 表示不修改，内层 nil 表示清空。
-    ///   - username: 新用户名；nil 表示不修改。修改时必须同时提供 `verificationID`。
-    ///   - avatar: 新头像地址；nil 表示不修改。需在 Logto Account Center 中开启头像字段的编辑权限。
-    ///   - verificationID: `verifyPassword` 返回的验证记录 ID。
-    /// - Returns: 服务器保存后的最新资料。
-    func updateProfile(
-        name: String??,
-        username: String?,
-        avatar: URL? = nil,
-        verificationID: String?,
-        accessToken: String
-    ) async throws -> AccountProfile {
-        var body: [String: Any] = [:]
-        if let name {
-            body["name"] = name ?? NSNull()
-        }
-        if let username {
-            body["username"] = username
-        }
-        // TODO: 写入后 iOS 端头像显示正常，但 Logto Console 里该用户头像不显示，尚未排查。
-        // 待查方向：Console 中用户 `avatar` 字段是否真的有值；浏览器直接打开头像地址是否正常；
-        // Console 加载 `avatar.yado1225.top` 图片时是否被防盗链（Referer）、跨域或 CSP 拦截。
-        if let avatar {
-            body["avatar"] = avatar.absoluteString
-        }
-        var request = try makeRequest(path: "api/my-account", method: "PATCH", body: body, accessToken: accessToken)
-        if let verificationID {
-            request.setValue(verificationID, forHTTPHeaderField: Self.verificationHeaderName)
-        }
-        let response: ProfileResponse = try await send(request)
-        return AccountProfile(
-            name: response.name,
-            username: response.username,
-            avatarURL: response.avatar.flatMap(URL.init(string:))
-        )
     }
 
     // MARK: - 账号安全与邮箱
@@ -563,13 +525,6 @@ struct LogtoAccountAPI {
     /// 请求体里的邮箱标识。
     private static func emailIdentifier(_ email: String) -> [String: String] {
         ["type": "email", "value": email]
-    }
-
-    /// Account API 返回的资料字段，只取界面用到的部分。
-    private struct ProfileResponse: Decodable {
-        let name: String?
-        let username: String?
-        let avatar: String?
     }
 
     /// Logto 统一的错误响应体。
