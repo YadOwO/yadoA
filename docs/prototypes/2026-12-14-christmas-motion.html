@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>圣诞装饰 · 出现动效样稿</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+body {
+  --paper: #F2EFE7; --surface: #FBF9F3; --label: #000; --l2: rgba(60,60,67,.6);
+  --red: #D5452B; --red2: #C23A22; --snow: #FFFFFF; --green: #2E7D52; --gold: #E0A93B;
+}
+body.dark {
+  --paper: #101112; --surface: #1B1C1E; --label: #fff; --l2: rgba(235,235,245,.6);
+  --red: #F0674C; --red2: #D5452B; --snow: #E9E7E1; --green: #62B886; --gold: #F2C14E;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+body.dark { background: #2a2a2c; color: #e8e6e0; }
+.serif { font-family: "NY", "PingFang SC", serif; }
+.top { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.top h1 { font-size: 22px; margin-right: 6px; }
+.btn { font-size: 13px; padding: 6px 12px; border-radius: 14px; background: #1d1c1a; color: #fff; cursor: pointer; user-select: none; }
+.btn.off { background: #fff; color: #1d1c1a; box-shadow: 0 0 0 1px #bbb inset; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.6; max-width: 1280px; opacity: .8; }
+.row { display: flex; gap: 36px; margin-bottom: 30px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 12px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 112px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 3px; line-height: 1.55; opacity: .75; }
+.label .rp { float: right; font-weight: 400; font-size: 12px; padding: 3px 10px; border-radius: 12px; box-shadow: 0 0 0 1px #aaa inset; cursor: pointer; }
+.phone { width: 393px; height: 300px; border-radius: 44px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); }
+.phone.short { height: 250px; }
+.status { height: 50px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+.nav { display: flex; justify-content: center; align-items: center; padding: 4px 16px 0; height: 44px; }
+.nav .m { font-size: 19px; font-weight: 600; }
+.sumwrap { position: relative; margin: 30px 20px 0; }
+.sumback { position: absolute; inset: 0; transform: translate(7px, 7px); }
+.sum { position: relative; padding: 18px 22px 20px; display: flex; gap: 36px; }
+.sum .stitch { position: absolute; inset: 7px; }
+.sum small { font-size: 13px; color: var(--l2); display: block; }
+.sum b { font-size: 30px; font-weight: 600; display: block; margin-top: 4px; }
+.tape { position: absolute; left: 26px; top: -12px; width: 66px; height: 22px; background: color-mix(in srgb, var(--label) 42%, transparent); opacity: .55; transform: rotate(-5deg); clip-path: polygon(0 8%, 6% 0, 12% 10%, 18% 0, 82% 0, 88% 9%, 94% 0, 100% 8%, 100% 92%, 94% 100%, 88% 90%, 82% 100%, 18% 100%, 12% 90%, 6% 100%, 0 92%); }
+.day { margin: 44px 20px 0; display: flex; justify-content: space-between; align-items: baseline; }
+.day b { font-size: 18px; } .day span { font-size: 12.5px; color: var(--l2); }
+.dayrule { height: 4px; margin: 8px 20px 0; }
+.tx { display: flex; align-items: center; gap: 14px; padding: 12px 20px; }
+.tx .bl { width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--label) 8%, transparent); display: grid; place-items: center; font-size: 17px; }
+.tx div b { font-size: 17px; display: block; font-weight: 600; } .tx div span { font-size: 13px; color: var(--l2); }
+.tx .amt { margin-left: auto; font-size: 18px; }
+.seal { position: absolute; display: block; z-index: 3; }
+[data-hd] { position: relative; isolation: isolate; }
+svg.hd { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
+.deco { position: absolute; z-index: 4; pointer-events: none; overflow: visible; }
+.deco svg { display: block; }
+svg g, svg path, svg circle { transform-box: fill-box; }
+.bulb { animation: twinkle 2.4s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.glow { animation: glow 2.4s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes glow { 0%, 100% { opacity: .45; } 50% { opacity: .1; } }
+.strip { display: flex; gap: 10px; }
+.frame { width: 180px; height: 104px; overflow: hidden; border-radius: 10px; background: var(--paper); position: relative; }
+.frame .inner { transform: scale(.46); transform-origin: 0 0; width: 393px; position: absolute; left: -2px; top: -4px; color: var(--label); }
+.frame .t { position: absolute; left: 6px; bottom: 4px; font-size: 10px; color: var(--l2); z-index: 9; }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="tg" x1="366" y1="716" x2="732" y2="540" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#C23A22"/><stop offset=".5" stop-color="#D5452B"/><stop offset="1" stop-color="#EC6A4C"/>
+  </linearGradient>
+  <symbol id="tickshape" viewBox="0 0 1024 1024"><path d="M756.5 526.0 C756.5 537.0 750.0 546.6 740.6 550.9 L734.7 554.2 L706.0 571.0 L677.9 588.3 L650.5 606.3 L623.2 623.9 L596.6 642.1 L570.5 661.0 L545.0 680.5 L520.1 700.6 L495.7 721.4 L486.1 729.9 C485.7 730.2 485.4 730.4 485.0 730.7 C479.5 734.4 472.0 737.7 463.6 739.6 C460.9 739.9 459.4 740.0 458.0 740.0 C449.3 739.1 441.2 736.7 433.8 732.8 C428.0 728.2 423.7 723.5 421.7 720.8 C420.7 719.4 420.1 718.4 419.6 717.4 L417.5 713.7 L404.6 692.4 L391.3 671.6 L377.5 651.0 L363.1 630.6 L348.0 610.6 C342.4 604.7 339.0 596.8 339.0 588.0 C339.0 569.8 353.8 555.0 372.0 555.0 C381.5 555.0 390.0 559.0 396.0 565.4 L418.2 586.2 L439.5 607.6 L459.8 629.7 L465.2 635.9 L491.3 617.8 L520.0 599.0 L549.3 581.1 L579.1 564.0 L609.3 547.7 L640.5 532.9 L672.2 519.1 L704.4 506.1 L717.4 501.1 C720.9 499.4 724.9 498.5 729.0 498.5 C744.2 498.5 756.5 510.8 756.5 526.0 Z"/></symbol>
+  <symbol id="abody" viewBox="0 0 1024 1024"><path d="M480.3 153.2 L488.0 156.0 L494.9 160.4 L500.6 166.3 L504.9 173.3 L537.5 241.3 L570.4 307.9 L602.1 373.9 L631.8 439.6 L660.6 504.8 L689.0 569.4 L717.2 633.4 L743.5 697.8 L768.9 762.2 L795.8 825.7 L798.0 832.7 L798.7 840.1 L797.7 847.4 L795.1 854.3 L791.0 860.4 L785.7 865.5 L779.3 869.3 L772.3 871.5 L765.0 872.2 L757.7 871.2 L750.8 868.6 L744.6 864.5 L739.5 859.2 L735.7 852.8 L705.9 790.5 L674.7 728.6 L644.1 666.1 L615.2 602.4 L586.0 538.3 L556.4 473.6 L526.8 408.0 L507.5 363.2 L504.0 371.3 L480.4 426.0 L455.8 481.7 L430.0 538.3 L403.6 595.9 L377.5 654.9 L350.5 714.5 L322.5 774.8 L295.2 836.2 L288.7 851.8 L285.1 858.3 L280.2 863.8 L274.2 868.1 L267.4 870.9 L260.1 872.1 L252.7 871.7 L245.6 869.7 L239.2 866.1 L233.7 861.2 L229.4 855.2 L226.6 848.4 L225.3 841.1 L225.8 833.8 L227.8 826.7 L252.9 763.7 L277.1 701.2 L301.7 639.9 L327.2 580.1 L351.9 521.2 L376.2 463.5 L400.7 407.3 L425.2 352.7 L449.2 299.5 L465.2 263.7 L461.7 255.7 L438.5 204.2 L435.9 196.4 L435.1 188.2 L436.2 180.1 L439.0 172.4 L443.4 165.5 L449.3 159.8 L456.3 155.6 L464.1 152.9 L472.2 152.1 Z"/></symbol>
+</defs></svg>
+<div class="top">
+  <h1>圣诞装饰 · 出现动效</h1>
+  <span class="btn" onclick="replayAll()">全部重播</span>
+  <span class="btn off" id="slowbtn" onclick="toggleSlow()">慢放 ×4</span>
+  <span class="btn off" id="darkbtn" onclick="toggleDark()">深色</span>
+</div>
+<p class="lead">现在装饰是直接「贴」在框上的。三种出现方式，装饰和会员印一样：<b>每个页面一次启动只播一次</b>，切 Tab、返回不重播；打开「减弱动态效果」时只淡入。<br>
+点每个方案右上角的「重播」单独看，或者开「慢放」看细节。下面一排是逐帧分解。</p>
+<div class="row" id="cols"></div>
+<div id="strips"></div>
+<script>
+// ---------- 手绘图形：和 HandDrawnShapes.swift 同一套算法 ----------
+const MASK = (1n << 64n) - 1n, GOLD = 0x9E3779B97F4A7C15n;
+function J(seed) {
+  let s = (BigInt.asUintN(64, BigInt(seed)) + GOLD) & MASK;
+  return () => {
+    s = (s + GOLD) & MASK; let v = s;
+    v = ((v ^ (v >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+    v = ((v ^ (v >> 27n)) * 0x94D049BB133111EBn) & MASK;
+    v = v ^ (v >> 31n);
+    return Number(v >> 11n) / 9007199254740992 * 2 - 1;
+  };
+}
+const f = n => n.toFixed(2);
+function boxPath(w, h, cr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  let tx, ty;
+  ty = wb(); q(w - r, ty, w / 2 + wb(12), wb(1.8));
+  tx = w + wb(); q(tx, r, w + wb(), wb());
+  tx = w + wb(); q(tx, h - r, w + wb(1.8), h / 2 + wb(8));
+  ty = h + wb(); q(w - r, ty, w + wb(), h + wb());
+  ty = h + wb(); q(r, ty, w / 2 + wb(12), h + wb(1.8));
+  tx = wb(); q(tx, h - r, wb(), h + wb());
+  tx = wb(); q(tx, r, wb(1.8), h / 2 + wb(8));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+// 手绘小票：手绘方框的上下两边在副券交界处各挖一个半圆缺口
+function ticketPath(w, h, cr, stub, nr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s, nx = w - stub;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  const a = (tx, ty) => { d += ` A${nr} ${nr} 0 0 0 ${f(tx)} ${f(ty)}`; };
+  q(nx - nr, wb(0.8), (sx + nx - nr) / 2 + wb(8), wb(1.8));
+  a(nx + nr, wb(0.5));
+  q(w - r, wb(), (nx + nr + w - r) / 2 + wb(3), wb(1.2));
+  q(w + wb(), r, w + wb(), wb());
+  q(w + wb(), h - r, w + wb(1.8), h / 2 + wb(6));
+  q(w - r, h + wb(), w + wb(), h + wb());
+  q(nx + nr, h + wb(0.8), (w - r + nx + nr) / 2 + wb(3), h + wb(1.2));
+  a(nx - nr, h + wb(0.5));
+  q(r, h + wb(), (nx - nr + r) / 2 + wb(8), h + wb(1.8));
+  q(wb(), h - r, wb(), h + wb());
+  q(wb(), r, wb(1.8), h / 2 + wb(6));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+function rulePath(w, h, seed, vertical) {
+  const L = vertical ? h : w, T = vertical ? w : h;
+  const j = J(seed), amp = Math.min(T / 2, 1.1), n = Math.max(2, Math.floor(L / 80)), step = L / n, pts = [];
+  for (let i = 0; i <= n; i++) {
+    let x = step * i;
+    if (i === 0) x += (j() + 1) * 2; else if (i === n) x -= (j() + 1) * 2;
+    pts.push([x, T / 2 + j() * amp]);
+  }
+  const P = p => vertical ? `${f(p[1])} ${f(p[0])}` : `${f(p[0])} ${f(p[1])}`;
+  let d = `M${P(pts[0])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${P(pts[i])} ${P(m)}`;
+  }
+  return d + ` L${P(pts[pts.length - 1])}`;
+}
+const hd = o => `data-hd='${JSON.stringify(o)}'`;
+function paint(root = document) {
+  root.querySelectorAll('[data-hd]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.hd), w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    let body = '';
+    const stroke = `stroke:var(${o.c || '--label'});stroke-opacity:${o.op ?? 1};stroke-width:${o.lw || 1};fill:none;stroke-linecap:round;stroke-linejoin:round;${o.dash ? `stroke-dasharray:${o.dash}` : ''}`;
+    if (o.k === 'box' || o.k === 'ticket') {
+      const d = o.k === 'box' ? boxPath(w, h, o.r, o.seed) : ticketPath(w, h, o.r, o.stub, o.nr, o.seed);
+      if (o.fill) body += `<path d="${d}" style="fill:var(${o.fill});fill-opacity:${o.fop ?? 1}"/>`;
+      body += `<path d="${d}" style="${stroke}"/>`;
+    } else if (o.k === 'rule') {
+      body = `<path d="${rulePath(w, h, o.seed, o.v)}" style="${stroke}"/>`;
+    } else if (o.k === 'blob') {
+      body = `<path d="${blobPath(w, h, o.seed)}" style="fill:var(--accent);fill-opacity:${o.op ?? .08}"/>`;
+    }
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  });
+}
+function sealSVG(s, seed) {
+  const j = J(seed + 7), outer = boxPath(s, s, s * .2, seed), inset = 2.6, inner = boxPath(s - inset * 2, s - inset * 2, s * .14, seed + 1);
+  let dots = '';
+  for (let i = 0; i < Math.round(s / 2.6); i++) {
+    const x = (j() + 1) / 2 * s, y = (j() + 1) / 2 * s, r = .3 + (j() + 1) / 2 * .55;
+    dots += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" style="fill:var(--paper)" opacity=".7"/>`;
+  }
+  const pad = s * .2;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" style="overflow:visible;display:block">
+    <path d="${outer}" style="fill:var(--red);stroke:var(--red2);stroke-width:.8"/>
+    <path d="${inner}" transform="translate(${inset} ${inset})" style="fill:none;stroke:var(--paper);stroke-width:${s > 24 ? .9 : .7};opacity:.9"/>
+    <svg x="${f(pad)}" y="${f(pad * .92)}" width="${f(s - pad * 2)}" height="${f(s - pad * 1.84)}" viewBox="200 130 625 750">
+      <use href="#abody" width="1024" height="1024" style="fill:var(--paper)"/><use href="#tickshape" width="1024" height="1024" style="fill:var(--paper)"/></svg>
+    ${dots}</svg>`;
+}
+
+// ---------- 冬青（叶子、果子各自成组，方便单独动）----------
+function hollyLeaf() {
+  const top = [[0,7],[6,2.2],[11.5,0.4],[17,0.6],[22,2.4],[26,7]];
+  const bot = top.map(([x,y]) => [x, 14 - y]).reverse();
+  const pts = top.concat(bot.slice(1));
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], mx = (ax + bx) / 2, my = (ay + by) / 2;
+    d += ` Q${f(mx)} ${f(my + (my < 7 ? 3.4 : -3.4))} ${bx} ${by}`;
+  }
+  return d + 'Z';
+}
+function greenHolly(scale = 1) {
+  const leaf = hollyLeaf();
+  const ink = 'stroke:var(--label);stroke-opacity:.75;stroke-width:1.1;stroke-linejoin:round;stroke-linecap:round';
+  const one = (rot, open) => `<g class="leaf" data-open="${open}" style="transform-box:view-box;transform-origin:36px 30px">
+      <g transform="translate(36 30) rotate(${rot}) translate(1 -7)">
+      <path class="ln" d="${leaf}" style="fill:var(--green);${ink}"/>
+      <path class="ln vein" d="M2 7 Q13 6 23 7" style="fill:none;stroke:var(--paper);stroke-opacity:.7;stroke-width:.9;stroke-linecap:round"/></g></g>`;
+  const berry = (x, y, r) => `<g class="berry" style="transform-origin:center"><circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--red);stroke:var(--red2);stroke-width:.7"/>
+      <circle cx="${f(x - r * .35)}" cy="${f(y - r * .38)}" r="${f(r * .28)}" style="fill:#fff" opacity=".85"/></g>`;
+  return `<svg width="${72 * scale}" height="${60 * scale}" viewBox="0 0 72 60" style="overflow:visible">
+    ${one(-160, 63)}${one(-35, -62)}
+    ${berry(33, 30.5, 3.8)}${berry(40, 29.5, 3.4)}${berry(36.4, 35.6, 3.3)}</svg>`;
+}
+
+// ---------- 积雪 ----------
+function snowSVG(w, bumps, thick, drips) {
+  const j = J(77), step = w / bumps;
+  let d = `M0 3 Q1 -3 5 -4`;
+  for (let i = 0; i < bumps; i++) {
+    const x1 = Math.min(w - 5, (i + 1) * step), h = thick + (j() + 1) * 2.2;
+    d += ` Q${f(i * step + step / 2)} ${f(-h)} ${f(x1)} ${f(-4 + j() * 1.4)}`;
+  }
+  d += ` Q${f(w - 1)} -3 ${w} 3`;
+  const drip = (x, len, wd) => ` L${f(x + wd)} 3 Q${f(x + wd)} ${f(3 + len)} ${f(x)} ${f(3 + len)} Q${f(x - wd)} ${f(3 + len)} ${f(x - wd)} 3`;
+  const under = drips.map(([x, len, wd]) => drip(w * x, len, wd)).join('') + ' Z';
+  return `<svg width="${w}" height="40" viewBox="0 -24 ${w} 40" style="overflow:visible">
+    <path class="ln" d="${d}${under}" style="fill:var(--snow);stroke:var(--label);stroke-opacity:.8;stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round"/></svg>`;
+}
+const thickSnow = () => snowSVG(186, 6, 13, [[.8, 11, 5.5], [.52, 7, 4.5], [.2, 9, 5]]);
+
+// ---------- 彩灯 ----------
+function lightsSVG(w) {
+  const segs = 7, step = w / segs, sag = 9, colors = ['--red', '--green', '--gold'];
+  let wire = `M0 0`, bulbs = '';
+  for (let i = 0; i < segs; i++) {
+    const x0 = i * step, x1 = x0 + step, cx = x0 + step / 2;
+    wire += ` Q${f(cx)} ${f(sag * 2)} ${f(x1)} 0`;
+    const bx = cx, by = sag + .6, c = colors[i % 3], rot = (i - segs / 2) * 4, d = (i * .37 % 1.2).toFixed(2);
+    bulbs += `<g class="bw" data-p="${f((i + .5) / segs)}" style="transform-origin:50% 0"><g transform="translate(${f(bx)} ${f(by)}) rotate(${rot})">
+      <circle cx="0" cy="8" r="7" class="glow" style="fill:var(${c});--d:${d}s"/>
+      <rect x="-2" y="-.5" width="4" height="3.2" rx=".8" style="fill:var(--label);opacity:.8"/>
+      <path d="M0 2.4 C3.6 2.4 4.2 7 3.2 9.4 C2.4 11.6 -2.4 11.6 -3.2 9.4 C-4.2 7 -3.6 2.4 0 2.4Z" class="bulb" style="fill:var(${c});stroke:var(--label);stroke-opacity:.6;stroke-width:.8;--d:${d}s"/>
+      <ellipse cx="-1.2" cy="5.6" rx=".9" ry="1.6" style="fill:#fff" opacity=".6"/></g></g>`;
+  }
+  return `<svg width="${w}" height="30" viewBox="0 0 ${w} 30" style="overflow:visible">
+    <path class="wire" d="${wire}" style="fill:none;stroke:var(--label);stroke-opacity:.7;stroke-width:1.1;stroke-linecap:round"/>${bulbs}</svg>`;
+}
+
+// ---------- 圣诞帽 ----------
+function santaHatSVG(w = 30, h = 26) {
+  const ink = 'stroke:var(--label);stroke-opacity:.75;stroke-width:1;stroke-linejoin:round';
+  return `<svg class="hatsvg" width="${w}" height="${h}" viewBox="0 0 30 26" style="overflow:visible;transform-origin:50% 85%">
+    <path class="ln" d="M3 19 C5 9 12 2 21 3 C25 3.5 27 7 26 11 C24 9 22 8.5 20.5 9.5 C22 13 23 16 23.5 19 Z" style="fill:var(--red);${ink}"/>
+    <circle class="ln" cx="26" cy="12.5" r="3.4" style="fill:var(--snow);${ink}"/>
+    <path class="ln" d="M1 18.5 Q13 15.5 25.5 18.5 Q26.5 21 25.5 23.5 Q13 20.5 1 23.5 Q0 21 1 18.5Z" style="fill:var(--snow);${ink}"/></svg>`;
+}
+
+// ---------- 页面骨架 ----------
+const status = `<div class="status"><span>9:41</span><i>●●● ◗ ▮</i></div>`;
+const deco = (cls, css, svg) => `<span class="deco ${cls}" style="${css}">${svg}</span>`;
+const summaryHTML = () => `<div class="sumwrap"><div class="sumback" ${hd({ k: 'box', r: 22, seed: 90, op: .12, lw: 1, fill: '--label', fop: .08 })}></div>
+  <div class="sum" ${hd({ k: 'box', r: 22, seed: 91, op: .9, lw: 1.5, fill: '--paper', fop: 1 })}>
+    <div class="stitch" ${hd({ k: 'box', r: 16, seed: 92, op: .35, lw: 1, dash: '4 4' })}></div>
+    <div><small>↗ 支出</small><b class="serif">¥4,286.50</b></div><div><small>↙ 收入</small><b class="serif">¥12,686.20</b></div>
+  </div><div class="tape"></div>
+  <span class="seal" style="right:18px;top:-13px;transform:rotate(-9deg)">${sealSVG(30, 31)}</span>
+  ${deco('snow', 'left:100px;top:-21px', thickSnow())}
+  ${deco('holly', 'left:244px;top:-31px', greenHolly(.82))}
+  ${deco('lights', 'left:16px;bottom:-29px;z-index:2', lightsSVG(321))}
+  ${deco('hat', 'right:13px;top:-30px;transform:rotate(-12deg);z-index:6', santaHatSVG())}</div>`;
+const homeHTML = () => status + `<div class="nav"><div class="m serif">2026年12月 ⌄</div></div>` + summaryHTML() +
+  `<div class="day"><b class="serif">2026/12/13</b><span>收入：¥0.00 · 支出：¥60.00</span></div><div class="dayrule" ${hd({ k: 'rule', seed: 95, op: .7, lw: 1.4 })}></div>
+  <div class="tx"><div class="bl">🚌</div><div><b>打车</b><span>交通</span></div><span class="amt serif">-¥28.00</span></div>`;
+const avatarHTML = () => status + `<div style="text-align:center;font-weight:600;font-size:17px">我的</div>
+  <div style="position:relative;width:96px;height:96px;margin:34px auto 0">
+  <div style="width:96px;height:96px;border-radius:50%;background:color-mix(in srgb, var(--label) 85%, transparent);position:relative;overflow:hidden">
+    <div style="position:absolute;width:34px;height:34px;border-radius:50%;background:var(--paper);left:31px;top:20px"></div>
+    <div style="position:absolute;width:70px;height:46px;border-radius:50% 50% 0 0;background:var(--paper);left:13px;top:64px"></div></div>
+  ${deco('hat', 'left:-14px;top:-34px;transform:rotate(-18deg);transform-origin:50% 80%', santaHatSVG(66, 57))}</div>
+  <div class="serif" style="text-align:center;font-size:22px;margin-top:12px;font-weight:600">yado</div>`;
+
+// ---------- 弹簧：和 SwiftUI .spring(duration:bounce:) 同一条曲线 ----------
+function spring(duration, bounce) {
+  const w = 2 * Math.PI / duration, z = 1 - bounce;
+  const x = t => {
+    if (z >= 1) return 1 - Math.exp(-w * t) * (1 + w * t);
+    const wd = w * Math.sqrt(1 - z * z);
+    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t));
+  };
+  let T = duration;
+  while (T < duration * 4 && Math.abs(x(T) - 1) > .002) T += .01;
+  const n = 64, pts = [];
+  for (let i = 0; i <= n; i++) pts.push(f(i === n ? 1 : x(T * i / n)));
+  return { easing: `linear(${pts.join(',')})`, dur: T * 1000 };
+}
+const SINE = 'cubic-bezier(.37,0,.63,1)', OUT = 'cubic-bezier(.2,.8,.2,1)';
+const sineAt = p => Math.acos(1 - 2 * p) / Math.PI;   // 缓入缓出走到 p 处用的时间比例
+let S = 1;
+function A(list, el, frames, delay, timing) {
+  if (!el) return;
+  const t = typeof timing === 'string' ? { easing: timing.split('|')[0], dur: +timing.split('|')[1] } : timing;
+  list.push(el.animate(frames, { delay: delay * S, duration: t.dur * S, easing: t.easing, fill: 'both' }));
+}
+const lin = ms => ({ easing: 'linear', dur: ms });
+const ease = (e, ms) => ({ easing: e, dur: ms });
+function drawIn(list, el, delay, ms, e = SINE) {
+  const L = el.getTotalLength ? el.getTotalLength() : 100;
+  el.style.strokeDasharray = `${L} ${L}`;
+  A(list, el, [{ strokeDashoffset: L }, { strokeDashoffset: 0 }], delay, ease(e, ms));
+}
+// 会员印：现有的落印，出现后 300ms，spring(0.38, 0.35)
+function stamp(list, root) {
+  const s = root.querySelector('.seal'); if (!s) return;
+  A(list, s, [{ transform: 'scale(1.9) rotate(-15deg)', opacity: 0 }, { transform: 'rotate(-9deg)', opacity: 1 }], 300, spring(.38, .35));
+}
+
+// ---------- 三种出现方式 ----------
+const VARIANTS = [
+  { key: 'settle', name: 'A · 落定（推荐）', desc: '雪从上面轻轻落到框上、微微压实；冬青从合拢的一枝向两边展开，三颗果子依次冒出；电线从左往右拉开，灯泡挂上去一颗颗亮起；会员印盖好后，帽子再落到印上。整套 1.2 秒，都是弹簧曲线。',
+    play(root) {
+      const L = [];
+      const snow = root.querySelector('.snow svg');
+      if (snow) {
+        snow.style.transformOrigin = '50% 70%';
+        A(L, snow, [{ transform: 'translateY(-18px) scaleY(.55)' }, { transform: 'none' }], 0, spring(.6, .18));
+        A(L, snow, [{ opacity: 0 }, { opacity: 1 }], 0, lin(220));
+      }
+      root.querySelectorAll('.leaf').forEach(g => {
+        A(L, g, [{ transform: `rotate(${g.dataset.open}deg) scale(.3)` }, { transform: 'none' }], 200, spring(.55, .3));
+        A(L, g, [{ opacity: 0 }, { opacity: 1 }], 200, lin(150));
+      });
+      root.querySelectorAll('.berry').forEach((b, i) => A(L, b, [{ transform: 'scale(0)' }, { transform: 'none' }], 380 + i * 60, spring(.35, .5)));
+      const wire = root.querySelector('.wire');
+      if (wire) drawIn(L, wire, 280, 700);
+      root.querySelectorAll('.bw').forEach(b => {
+        const t = 280 + sineAt(+b.dataset.p) * 700;
+        A(L, b, [{ transform: 'rotate(18deg) scale(.2)', opacity: 0 }, { transform: 'none', opacity: 1 }], t - 60, spring(.5, .45));
+        A(L, b, [{ filter: 'grayscale(1) brightness(1.2)' }, { filter: 'none' }], t + 120, ease(OUT, 320));
+      });
+      stamp(L, root);
+      root.querySelectorAll('.hat .hatsvg').forEach(h => {
+        const late = root.querySelector('.seal') ? 760 : 250;
+        A(L, h, [{ transform: 'translate(4px,-22px) rotate(-30deg)' }, { transform: 'none' }], late, spring(.48, .38));
+        A(L, h, [{ opacity: 0 }, { opacity: 1 }], late, lin(140));
+      });
+      return L;
+    } },
+  { key: 'ink', name: 'B · 手绘', desc: '像有人拿笔当场画上去：墨线先描出雪、叶子和电线的轮廓，颜色再晕开填满，果子和灯泡最后点上。和 App 的手绘墨线最搭，但比 A 慢一点（1.4 秒），动作也更「静」。',
+    play(root) {
+      const L = [];
+      root.querySelectorAll('.snow .ln').forEach(p => { drawIn(L, p, 0, 560); A(L, p, [{ fillOpacity: 0 }, { fillOpacity: 1 }], 380, ease(OUT, 320)); });
+      root.querySelectorAll('.leaf .ln').forEach(p => {
+        const vein = p.classList.contains('vein');
+        drawIn(L, p, vein ? 560 : 260, vein ? 220 : 420);
+        if (!vein) A(L, p, [{ fillOpacity: 0 }, { fillOpacity: 1 }], 560, ease(OUT, 260));
+      });
+      root.querySelectorAll('.berry').forEach((b, i) => A(L, b, [{ transform: 'scale(0)' }, { transform: 'none' }], 760 + i * 50, spring(.3, .4)));
+      const wire = root.querySelector('.wire');
+      if (wire) drawIn(L, wire, 320, 700);
+      root.querySelectorAll('.bw').forEach(b => {
+        const t = 320 + sineAt(+b.dataset.p) * 700;
+        A(L, b, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], t, spring(.3, .3));
+        A(L, b, [{ filter: 'grayscale(1)' }, { filter: 'none' }], t + 150, ease(OUT, 300));
+      });
+      stamp(L, root);
+      const late = root.querySelector('.seal') ? 850 : 150;
+      root.querySelectorAll('.hat .ln').forEach(p => { drawIn(L, p, late, 380); A(L, p, [{ fillOpacity: 0 }, { fillOpacity: 1 }], late + 260, ease(OUT, 280)); });
+      return L;
+    } },
+  { key: 'soft', name: 'C · 轻浮现', desc: '每样装饰从一点模糊里浮上来、变清楚，依次错开一点点。最克制，接近系统自带的过渡，0.7 秒；但没有「圣诞」的小情节，看过一次不太会记得。',
+    play(root) {
+      const L = [], fr = [{ opacity: 0, filter: 'blur(6px)', transform: 'translateY(6px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }];
+      [['.snow', 0], ['.holly', 90], ['.lights', 180]].forEach(([s, d]) => A(L, root.querySelector(`${s} svg`), fr, d, ease(OUT, 520)));
+      stamp(L, root);
+      root.querySelectorAll('.hat .hatsvg').forEach(h => A(L, h, fr, root.querySelector('.seal') ? 640 : 120, ease(OUT, 520)));
+      return L;
+    } },
+];
+
+// ---------- 渲染 ----------
+const running = new Map();
+function replay(i) {
+  (running.get(i) || []).forEach(a => a.cancel());
+  const v = VARIANTS[i], roots = document.querySelectorAll(`[data-v="${i}"]`);
+  running.set(i, [...roots].flatMap(r => v.play(r)));
+}
+function replayAll() { VARIANTS.forEach((_, i) => replay(i)); }
+document.getElementById('cols').innerHTML = VARIANTS.map((v, i) => `<div class="col">
+  <div class="label"><span class="rp" onclick="replay(${i})">重播</span>${v.name}<small>${v.desc}</small></div>
+  <div class="phone" data-v="${i}">${homeHTML()}</div>
+  <div class="phone short" data-v="${i}">${avatarHTML()}</div></div>`).join('');
+const TIMES = [0, 150, 300, 450, 650, 900, 1400];
+document.getElementById('strips').innerHTML = VARIANTS.map((v, i) => `<div class="label" style="min-height:0;margin:6px 0 8px">${v.name} · 分解</div>
+  <div class="strip">${TIMES.map(t => `<div class="frame"><div class="inner" data-strip="${i}" data-t="${t}">${summaryHTML()}</div><span class="t">${t} ms</span></div>`).join('')}</div>`).join('');
+function freezeStrips() {
+  document.querySelectorAll('[data-strip]').forEach(r => {
+    VARIANTS[+r.dataset.strip].play(r).forEach(a => { a.pause(); a.currentTime = +r.dataset.t; });
+  });
+}
+function toggleSlow() {
+  S = S === 1 ? 4 : 1;
+  document.getElementById('slowbtn').classList.toggle('off', S === 1);
+  replayAll();
+}
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  document.getElementById('darkbtn').classList.toggle('off', !document.body.classList.contains('dark'));
+}
+const qs = new URLSearchParams(location.search);
+if (qs.has('dark')) toggleDark();
+paint();
+replayAll();
+freezeStrips();
+if (qs.has('t')) running.forEach(list => list.forEach(a => { a.pause(); a.currentTime = +qs.get('t'); }));
+</script></body></html>

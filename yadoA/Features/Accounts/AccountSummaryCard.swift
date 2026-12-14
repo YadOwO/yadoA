@@ -25,6 +25,12 @@ struct AccountSummaryCard: View {
     /// 资产分析只给会员：非会员时箭头前加一个会员标识，点开是会员功能演示。
     var showsMembershipBadge = false
 
+    /// 会员时在卡片右上角盖会员印，和首页汇总框的印一样只是身份记号；首次引导的示例不盖。
+    var showsMemberSeal = false
+
+    /// 圣诞季挂积雪、冬青和彩灯，会员印戴圣诞帽；首次引导的示例不挂。
+    var showsChristmas = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
@@ -93,6 +99,28 @@ struct AccountSummaryCard: View {
                 )
         }
         .startPageDecoration(isEnabled: startPage == .accounts, cornerRadius: 22, seed: 21)
+        // 圣诞季框顶落雪、插冬青，框底挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
+        .christmasBoxDecoration(
+            isEnabled: showsChristmas,
+            showsLights: true,
+            boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts),
+            placement: .accountsSummary
+        )
+        // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角，位置和首页的印一致
+        .overlay(alignment: .topTrailing) {
+            if showsMemberSeal {
+                let outsets = StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts)
+                MembershipSeal(
+                    size: 30,
+                    seed: "accounts.summary.seal".handDrawnSeed,
+                    angle: -9,
+                    placement: .accountsSummary,
+                    wearsSantaHat: showsChristmas
+                )
+                    // 一半压在框线上、一半落在纸面外
+                    .offset(x: -(18 + outsets.trailing), y: -13 + outsets.top)
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             [presentation.accessibilityLabel, missingRateText].compactMap { $0 }.joined(separator: ", ")

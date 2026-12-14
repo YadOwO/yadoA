@@ -132,6 +132,13 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 账单页面。
     case bills
 
+    /// 账单报告：账单里点一个月份进月度报告，点年度报告入口进年度报告（会员功能，入口处已判断）。
+    case billReport(BillReportScope)
+
+    /// 账单报告里点一个分类，看它在这一期的每一笔；沿用图表的分类明细页。
+    /// `categoryID` 含收支方向前缀，例如 `expense.dining`。
+    case billCategoryEntries(entryType: BookkeepingEntryType, categoryID: String, period: ChartPeriod, anchorDay: Int)
+
     /// 分类管理页面。
     case categories
 
@@ -191,7 +198,7 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         switch self {
         case .feedback, .aiProcessingConsent:
             true
-        case .bills, .categories, .recurringRules, .subscriptions, .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
+        case .bills, .billReport, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
              .aiModelTier, .aiTraceConsent, .checkIn, .settings, .accountSecurity, .moreProducts, .developer:
             false
         }
@@ -203,6 +210,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         switch self {
         case .bills:
             BillView()
+        case let .billReport(scope):
+            BillReportView(scope: scope)
+        case let .billCategoryEntries(entryType, categoryID, period, anchorDay):
+            CategoryEntriesView(entryType: entryType, categoryID: categoryID, period: period, anchorDay: anchorDay)
         case .categories:
             CategoryManagementView()
         case .recurringRules:
@@ -255,6 +266,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
 struct AppTabView: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    /// 判断圣诞季用的「今天」；回到前台和跨过午夜时刷新，季节到了或过了不用重启 App。
+    @State private var christmasCheckDate = Date.now
+    /// 开发页手动指定的圣诞装饰显示与否（`ChristmasSeason.DebugOverride`）；没存表示按日期。
+    @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasDebugOverride: String?
     /// 全局登录状态；换账号或退出登录时重新查询意见反馈的未读数。
     @Environment(AuthStore.self) private var authStore
     /// 意见反馈的未读回复数，显示在「我的」Tab 的角标上；预览中没有注入时为 nil。
@@ -341,6 +356,16 @@ struct AppTabView: View {
         .voiceBookkeepingHost(voice)
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它
         .environment(balanceHistory)
+        // 圣诞季（12/13–1/15）各页挂上节日装饰
+        .environment(\.showsChristmasDecoration, ChristmasSeason.isShown(at: christmasCheckDate, debugOverride: christmasDebugOverride))
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                christmasCheckDate = .now
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            christmasCheckDate = .now
+        }
         // App 启动、回到前台、换账号或退出登录时刷新意见反馈的未读数；退出登录时清零
         .task(id: FeedbackUnreadTrigger(
             userID: authStore.userID,

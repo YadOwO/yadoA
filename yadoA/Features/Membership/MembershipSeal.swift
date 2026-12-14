@@ -7,6 +7,9 @@ nonisolated enum MembershipMarkPlacement: String, Sendable {
 
     /// 首页汇总框右上角。
     case homeSummary
+
+    /// 账户页汇总卡片右上角。
+    case accountsSummary
 }
 
 /// 记下这次启动里哪些位置已经播过落印动画：同一处之后再出现（切 Tab、返回）直接是盖好的样子，不反复盖。
@@ -32,7 +35,7 @@ enum MembershipMarkPlayback {
 
 /// 会员印：一枚朱红小方印，印面是 App 图标上的 A 和红勾，用纸色阴刻出来，印面上有几点没吃上印泥的斑驳。
 ///
-/// 盖在会员头像的左下角和首页汇总框的右上角，只是身份记号，不响应点击。
+/// 盖在会员头像的左下角、首页汇总框和账户页汇总卡片的右上角，只是身份记号，不响应点击。
 /// 每一处在一次启动里第一次出现时「盖」下来一次：从大一圈、多斜一点的地方落下压实；
 /// 之后再出现直接是盖好的样子。打开「减弱动态效果」时不动，直接显示。
 struct MembershipSeal: View {
@@ -54,8 +57,14 @@ struct MembershipSeal: View {
     /// 出现后等多久再落下。
     let delay: Duration
 
+    /// 圣诞季戴一顶小圣诞帽：印盖好以后，帽子再从上方落到印上。
+    let wearsSantaHat: Bool
+
     /// 是否已经落下压实。
     @State private var isPressed: Bool
+
+    /// 圣诞帽是否已经戴上；印盖好以后帽子再落上去。
+    @State private var isHatOn: Bool
 
     /// - Parameters:
     ///   - size: 印的边长。
@@ -63,17 +72,46 @@ struct MembershipSeal: View {
     ///   - angle: 盖歪的角度（度）。
     ///   - placement: 位置。
     ///   - delay: 出现后等多久再落下。
-    init(size: CGFloat, seed: UInt64, angle: Double, placement: MembershipMarkPlacement, delay: Duration = .milliseconds(300)) {
+    ///   - wearsSantaHat: 是否戴圣诞帽，圣诞季的汇总框上为 true。
+    init(
+        size: CGFloat,
+        seed: UInt64,
+        angle: Double,
+        placement: MembershipMarkPlacement,
+        delay: Duration = .milliseconds(300),
+        wearsSantaHat: Bool = false
+    ) {
         self.size = size
         self.seed = seed
         self.angle = angle
         self.placement = placement
         self.delay = delay
-        _isPressed = State(initialValue: MembershipMarkPlayback.hasPlayed(placement))
+        self.wearsSantaHat = wearsSantaHat
+        let hasPlayed = MembershipMarkPlayback.hasPlayed(placement)
+        _isPressed = State(initialValue: hasPlayed)
+        _isHatOn = State(initialValue: hasPlayed)
     }
 
     var body: some View {
         MembershipSealFace(size: size, seed: seed)
+            // 帽子斜扣在印的上沿，比印再多歪一点
+            .overlay(alignment: .topLeading) {
+                if wearsSantaHat {
+                    let isDropping = !isHatOn && !reduceMotion
+                    SantaHat()
+                        .frame(width: size, height: size * 26 / 30)
+                        // 从上方歪着落到印上，带一点回弹
+                        .animation(.spring(duration: 0.48, bounce: 0.38)) {
+                            $0.rotationEffect(.degrees(isDropping ? -30 : 0), anchor: UnitPoint(x: 0.5, y: 0.85))
+                                .offset(x: isDropping ? size * 4 / 30 : 0, y: isDropping ? -size * 22 / 30 : 0)
+                        }
+                        .animation(.linear(duration: 0.14)) {
+                            $0.opacity(isHatOn ? 1 : 0)
+                        }
+                        .rotationEffect(.degrees(-3))
+                        .offset(x: size * 5 / 30, y: -size * 17 / 30)
+                }
+            }
             .scaleEffect(isPressed ? 1 : 1.9)
             .rotationEffect(.degrees(angle + (isPressed ? 0 : -6)))
             .opacity(isPressed ? 1 : 0)
@@ -86,18 +124,26 @@ struct MembershipSeal: View {
             }
     }
 
-    /// 第一次出现时等一小会儿，带一点回弹落下；播过或减弱动态效果时直接压实。
+    /// 第一次出现时等一小会儿，带一点回弹落下，再戴上圣诞帽；播过或减弱动态效果时直接压实。
     private func press() async {
-        guard !isPressed else { return }
+        guard !isPressed else {
+            // 上次戴帽子前离开了页面，回来时直接戴好
+            isHatOn = true
+            return
+        }
         MembershipMarkPlayback.markPlayed(placement)
         guard !reduceMotion else {
             isPressed = true
+            isHatOn = true
             return
         }
         try? await Task.sleep(for: delay)
         withAnimation(.spring(duration: 0.38, bounce: 0.35)) {
             isPressed = true
         }
+        // 印落稳了帽子再落，和汇总框上的彩灯差不多同时挂好
+        try? await Task.sleep(for: .milliseconds(460))
+        isHatOn = true
     }
 }
 

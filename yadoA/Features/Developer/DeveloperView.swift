@@ -7,6 +7,7 @@ import SwiftUI
 /// 昨天漏签（测补签卡）；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
 /// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
+/// 「节日装饰」可以不改日期就让圣诞装饰一直显示或一直不显示（见 `ChristmasSeason`）。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
 struct DeveloperView: View {
@@ -40,6 +41,9 @@ struct DeveloperView: View {
 
     /// 开发页手动指定的服务器地区（`ServerRegion.rawValue`）；没存表示登录时按 App Store 地区判断。
     @AppStorage(ServerRegion.debugOverrideStorageKey) private var serverRegionOverride: String?
+
+    /// 圣诞装饰的手动指定（`ChristmasSeason.DebugOverride`）；没存表示按日期。
+    @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasOverride: String?
 
     /// 当前账本币种，地区测试里对照显示。
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
@@ -88,6 +92,8 @@ struct DeveloperView: View {
             if let membership {
                 membershipSection(membership)
             }
+
+            christmasSection
 
             Section(text("developer.section.sync")) {
                 infoRow("developer.sync.endpoint", value: AuthConfig.syncServiceURL.absoluteString)
@@ -318,6 +324,28 @@ struct DeveloperView: View {
             Text(text("developer.section.membership"))
         } footer: {
             Text(text("developer.membership.footer"))
+        }
+    }
+
+    /// 圣诞装饰：按日期（12/13–1/15）、一直显示或一直不显示，不用改手机日期就能看两种样子。
+    private var christmasSection: some View {
+        Section {
+            Picker(
+                text("developer.christmas.override"),
+                selection: Binding(
+                    get: { christmasOverride.flatMap(ChristmasSeason.DebugOverride.init(rawValue:)) },
+                    set: { christmasOverride = $0?.rawValue }
+                )
+            ) {
+                Text(text("developer.christmas.followDate")).tag(ChristmasSeason.DebugOverride?.none)
+                Text(text("developer.christmas.shown")).tag(ChristmasSeason.DebugOverride?.some(.shown))
+                Text(text("developer.christmas.hidden")).tag(ChristmasSeason.DebugOverride?.some(.hidden))
+            }
+            .accessibilityIdentifier("developer-christmas-override")
+        } header: {
+            Text(text("developer.section.christmas"))
+        } footer: {
+            Text(text("developer.christmas.footer"))
         }
     }
 

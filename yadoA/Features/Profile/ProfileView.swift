@@ -16,6 +16,7 @@ struct ProfileView: View {
     @Environment(AuthStore.self) private var authStore
     /// 会员：页首的会员入口用；没注入时不显示入口。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
+    @Environment(\.showsChristmasDecoration) private var showsChristmas
     /// 整屏登录页的展示状态。
     @Environment(SignInPresentation.self) private var signInPresentation
     /// 云端同步的绑定与开关；预览中没有注入时为 nil。
@@ -673,6 +674,8 @@ struct ProfileView: View {
             // 离线模式下不加载远程头像
             ProfileAvatarView(url: isNetworkAllowed ? authStore.profile?.avatarURL : nil, size: Self.avatarSize)
                 .membershipAvatarMark(isShown: showsMemberMark, avatarSize: Self.avatarSize)
+                // 圣诞季头像戴圣诞帽，会员不会员都戴
+                .christmasAvatarHat(isEnabled: showsChristmas, avatarSize: Self.avatarSize)
                 .overlay(alignment: .bottomTrailing) {
                     if isSignedInOnline {
                         editBadge
@@ -811,6 +814,12 @@ struct ProfileView: View {
             if let release = updateNotice.availableRelease {
                 updateAvailableButton(release)
             }
+
+            ICPBeianLink(
+                isSignedIn: authStore.isAuthenticated,
+                font: .system(.caption, design: .serif),
+                accessibilityIdentifier: "profile-icp-beian"
+            )
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 12)

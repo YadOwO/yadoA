@@ -11,7 +11,9 @@ import Observation
 @Observable
 final class PrivacyAgreementStore {
     /// 当前隐私政策的版本号；政策有大改时加 1，已同意的版本低于它时视为没同意，会再弹一次同意卡。
-    static let currentVersion = 1
+    ///
+    /// 2：1.2 起头像、昵称经阿里云内容安全审核，头像存阿里云、腾讯云对象存储，新增了数据接收方（隐私政策承诺新增接收方要重新征得同意）。
+    static let currentVersion = 2
 
     /// 已同意的政策版本号的存储键。
     static let agreedVersionKey = "privacy.agreement.agreedVersion"

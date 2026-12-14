@@ -6,6 +6,8 @@ import SwiftUI
 /// “发给谁”一段按服务器地区写处理地点（已登录是登录时定下的，未登录试用时是试用所在的），并链到第三方信息共享清单，点链接在 App 内打开。
 struct AIProcessingConsentDetails: View {
     @Environment(\.locale) private var locale
+    /// 全局登录状态；仅用于结合服务器地区判断是否展示大陆算法备案号，预览未注入时为 nil。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
     /// 登录时定下的服务器地区（`ServerRegion` 的原始值）；未登录时没存，回到默认。
     @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
     /// 正在 App 内打开的法律文档（点了“发给谁”里的共享清单链接）。
@@ -30,20 +32,32 @@ struct AIProcessingConsentDetails: View {
         .legalDocumentSheet($presentedLegalDocument)
     }
 
-    /// “发给谁”：正文带第三方信息共享清单的链接，点链接在 App 内打开，不交给系统。
+    /// “发给谁”：正文带第三方信息共享清单的链接，点链接在 App 内打开，不交给系统；大陆地区补充展示大模型与算法备案号。
     private var recipientSection: some View {
         let key = (serverRegion ?? ServerRegion.stored(rawValue: storedServerRegion)).aiConsentRecipientLocalizationKey
-        return section(
-            symbol: "server.rack",
-            title: "ai.consent.recipient.title",
-            body: Text(LegalDocument.linkedText(key, locale: locale))
-        )
-        .tint(Color.primary)
-        .environment(\.openURL, OpenURLAction { url in
-            guard let document = LegalDocument(linkURL: url) else { return .systemAction }
-            presentedLegalDocument = document
-            return .handled
-        })
+        return VStack(alignment: .leading, spacing: 8) {
+            section(
+                symbol: "server.rack",
+                title: "ai.consent.recipient.title",
+                body: Text(LegalDocument.linkedText(key, locale: locale))
+            )
+            .tint(Color.primary)
+            .environment(\.openURL, OpenURLAction { url in
+                guard let document = LegalDocument(linkURL: url) else { return .systemAction }
+                presentedLegalDocument = document
+                return .handled
+            })
+
+            // 左缩进 42pt（图标 28pt + 间距 14pt）与正文左对齐；独立在 section 外，避免被 .combine 吞掉无障碍标识
+            AIAlgorithmFilingNotice(
+                isSignedIn: authStore?.isAuthenticated ?? false,
+                explicitServerRegion: serverRegion,
+                font: .footnote,
+                alignment: .leading,
+                accessibilityIdentifier: "ai-consent-algorithm-filing"
+            )
+            .padding(.leading, 42)
+        }
     }
 
     /// 一段纯文字说明：图标、小标题和正文。

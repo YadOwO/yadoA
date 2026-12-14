@@ -19,6 +19,9 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 多币种：记账时用外币，以及建外币账户。
     case foreignCurrency
 
+    /// 账单里的年度报告：一年的收支写成一页，12 个月一排看下来。月度报告免费。
+    case yearReport
+
     var id: String { rawValue }
 
     /// 演示页大标题的本地化键。
@@ -30,7 +33,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 演示下面打勾的几条要点的本地化键。
     var pointKeys: [String] {
         let count = switch self {
-        case .categoryBreakdown, .assetAnalysis, .subscriptions, .foreignCurrency: 3
+        case .categoryBreakdown, .assetAnalysis, .subscriptions, .foreignCurrency, .yearReport: 3
         case .recurringRules: 2
         }
         return (1 ... count).map { "membership.preview.\(rawValue).point\($0)" }
@@ -41,7 +44,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
         switch self {
         case .subscriptions: MembershipLimits.freeSubscriptions
         case .recurringRules: MembershipLimits.freeRecurringRules
-        case .categoryBreakdown, .assetAnalysis, .foreignCurrency: nil
+        case .categoryBreakdown, .assetAnalysis, .foreignCurrency, .yearReport: nil
         }
     }
 }
@@ -207,6 +210,8 @@ struct MembershipFeaturePreviewSheet: View {
             RecurringRulesFeatureDemo()
         case .foreignCurrency:
             ForeignCurrencyFeatureDemo()
+        case .yearReport:
+            YearReportFeatureDemo()
         }
     }
 
