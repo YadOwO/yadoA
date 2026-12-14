@@ -269,7 +269,7 @@ final class AuthStore {
         client.isAuthenticated ? client.idToken : nil
     }
 
-    /// 换头像：把处理好的 JPEG 交给 yado_hub，审核通过后 hub 存进 OSS 并写进 Logto 资料，成功后立即更新本地资料。
+    /// 换头像：把处理好的 JPEG 交给 yado_hub，审核通过后 hub 存进对象存储并写进 Logto 资料，成功后立即更新本地资料。
     ///
     /// - Parameter jpegData: `AvatarImageProcessor` 输出的 JPEG 数据。
     /// - Returns: 新头像的公开地址。

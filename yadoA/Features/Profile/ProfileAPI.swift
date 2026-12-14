@@ -44,7 +44,7 @@ nonisolated enum ProfileUpdateError: Error, Equatable {
 ///
 /// hub 收到后先审核（广州服务器交给阿里云内容安全，美国服务器不审），通过了才用 Logto Management API 写进资料，
 /// 所以 App 不再自己调 Logto Account API 改昵称和头像（Logto 账户中心里这两个字段是只读的）。
-/// 头像图片由 hub 存进 OSS，换头像时 hub 会删掉这个用户以前的头像文件。
+/// 头像图片由 hub 存进对象存储（广州用阿里云 OSS，美国用腾讯云 COS），换头像时 hub 会删掉这个用户以前的头像文件。
 final class ProfileAPI {
     /// 客户端用到的接口。
     enum Route: Equatable {

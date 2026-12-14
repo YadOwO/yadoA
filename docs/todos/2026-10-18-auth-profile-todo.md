@@ -20,7 +20,7 @@ topic: auth-profile
   - App 支持注册，App Store 审核条款 5.1.1(v) 要求 App 内可发起删除账号。
   - Logto Account API 未见用户自助删除接口（未核实），大概率需要后端用 Management API 删除；删除前二次确认，并说明本地账本数据不受影响。
 - [x] **头像上传不再用 App 里的 OSS 密钥**（2026-12-14，分支 `feat/avatar-moderation`）
-  - 没用 STS：App 把处理好的 JPEG 直接交给 yado_hub（`PUT /v1/profile/yadoa/avatar`），hub 存进 OSS、审核通过后用 Management API 写进 Logto；昵称同样改走 hub（`PUT /v1/profile/yadoa/name`）。广州服务器的 hub 会先交给阿里云内容安全审核，美国服务器不审。
+  - 没用 STS：App 把处理好的 JPEG 直接交给 yado_hub（`PUT /v1/profile/yadoa/avatar`），hub 审核通过后存进对象存储（广州用阿里云 OSS，美国用腾讯云 COS），再用 Management API 写进 Logto；昵称同样改走 hub（`PUT /v1/profile/yadoa/name`）。广州服务器的 hub 会先交给阿里云内容安全审核，美国服务器不审。
   - Debug 包里的长期 AccessKey（`Secrets.xcconfig`、Info.plist 的 OSS 键、`OSSRequestSigner`）已删掉，正式包登录后也能换头像。
   - Logto 账户中心的 name、avatar 字段要改为只读，防止绕过审核直接调 Account API 改；这一步跟着 hub 的上线清单做。
 - [x] **登录页补《隐私政策》《用户协议》链接**（2026-11-09）
