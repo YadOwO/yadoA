@@ -14,8 +14,9 @@ struct CategoryRankingItem: Identifiable, Equatable {
 
 /// 分类排行榜，直接写在纸面上、不带卡片底；调用方传入当前筛选下的分类汇总，组件负责排序和占比展示。
 ///
-/// 传了 `route` 时每一行都能点，用 `NavigationLink(value:)` 推入这个分类的明细（图表页、分类统计页）；
+/// 传了 `route` 时每一行都能点，用 `NavigationLink(value:)` 推入这个分类的明细（图表页、分类统计页、账单报告）；
 /// 不传时只展示（引导页的演示），用不带路由的初始化方法。
+/// 账单报告另外用到两项：只先列前几名、其余收成一行点开再看（`visibleLimit`），以及占比后面的一小段说明（`note`，例如和上月比）。
 struct CategoryRankingView<Route: Hashable>: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -28,6 +29,13 @@ struct CategoryRankingView<Route: Hashable>: View {
     let currencyCode: String
     /// 点某个分类时推入的路由；为 `nil` 时各行不能点。
     let route: ((CategoryRankingItem) -> Route)?
+    /// 先列出的前几名，其余收成一行「展开其余 N 类」；为 `nil` 时全部列出。
+    private(set) var visibleLimit: Int?
+    /// 占比后面跟的一小段说明，例如「↑12%」；为 `nil` 或返回 `nil` 时不写。
+    private(set) var note: ((CategoryRankingItem) -> String?)?
+
+    /// 是否已经展开了收起的那几类。
+    @State private var isExpanded = false
 
     /// 创建可点的排行榜。
     ///
@@ -35,16 +43,22 @@ struct CategoryRankingView<Route: Hashable>: View {
     ///   - title: 已本地化的排行榜标题。
     ///   - items: 每个分类一项的汇总数据。
     ///   - currencyCode: 金额展示使用的货币代码。
+    ///   - visibleLimit: 先列出的前几名，其余收成一行；为 `nil` 时全部列出。
+    ///   - note: 占比后面跟的一小段说明；为 `nil` 时不写。
     ///   - route: 点某个分类时推入的路由，所在导航栈要注册这种路由的目标页。
     init(
         title: String,
         items: [CategoryRankingItem],
         currencyCode: String,
+        visibleLimit: Int? = nil,
+        note: ((CategoryRankingItem) -> String?)? = nil,
         route: @escaping (CategoryRankingItem) -> Route
     ) {
         self.title = title
         self.items = items
         self.currencyCode = currencyCode
+        self.visibleLimit = visibleLimit
+        self.note = note
         self.route = route
     }
 
@@ -54,6 +68,9 @@ struct CategoryRankingView<Route: Hashable>: View {
         }
         let total = rankedItems.reduce(Decimal.zero) { $0 + $1.amount }
         let maximum = rankedItems.first?.amount ?? .zero
+        // 收起时只列前几名；占比和比例线仍按全部分类算
+        let shownItems = isExpanded ? rankedItems : Array(rankedItems.prefix(visibleLimit ?? rankedItems.count))
+        let hiddenItems = rankedItems.dropFirst(shownItems.count)
 
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 7) {
@@ -73,7 +90,7 @@ struct CategoryRankingView<Route: Hashable>: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 64)
             } else {
-                ForEach(rankedItems) { item in
+                ForEach(shownItems) { item in
                     if let route {
                         NavigationLink(value: route(item)) {
                             rankingRow(item, total: total, maximum: maximum, isLink: true)
@@ -88,6 +105,9 @@ struct CategoryRankingView<Route: Hashable>: View {
                         rankingRow(item, total: total, maximum: maximum, isLink: false)
                     }
                 }
+                if !hiddenItems.isEmpty {
+                    showAllRow(Array(hiddenItems))
+                }
             }
         }
         .padding(.horizontal, 2)
@@ -96,6 +116,40 @@ struct CategoryRankingView<Route: Hashable>: View {
         // 先声明为容器：各行能点进明细，整块的标识不能盖掉每一行自己的标识
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("category-ranking")
+    }
+
+    /// 收起的那几类合成一行：写几类、合计多少，点一下全部列出。
+    private func showAllRow(_ hiddenItems: [CategoryRankingItem]) -> some View {
+        let amount = hiddenItems.reduce(Decimal.zero) { $0 + $1.amount }
+            .formattedCurrency(locale: locale, currencyCode: currencyCode)
+        return Button {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                isExpanded = true
+            }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(AccountLocalization.formatted(
+                    "category.ranking.showAll",
+                    value: hiddenItems.count.formatted(.number.locale(locale)),
+                    locale: locale
+                ))
+                .font(.subheadline)
+                Spacer(minLength: 8)
+                Text(amount)
+                    .font(.system(.subheadline, design: .serif).monospacedDigit())
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.secondary)
+            // 和上面各行的文字对齐：让出图标那一列
+            .padding(.leading, 48)
+            .frame(minHeight: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("category-ranking-show-all")
     }
 
     /// 一行分类信息；大字号下将金额移至下一行，保证名称和金额可完整阅读。
@@ -107,8 +161,10 @@ struct CategoryRankingView<Route: Hashable>: View {
         maximum: Decimal,
         isLink: Bool
     ) -> some View {
-        let percentage = ratio(item.amount, to: total)
+        let share = ratio(item.amount, to: total)
             .formatted(.percent.precision(.fractionLength(1)).locale(locale))
+        // 占比后面接上说明（例如和上月比），读屏也一起念
+        let percentage = [share, note?(item)].compactMap { $0 }.joined(separator: " · ")
         let amount = item.amount.formattedCurrency(locale: locale, currencyCode: currencyCode)
 
         return HStack(alignment: .top, spacing: 12) {

@@ -209,23 +209,20 @@ struct ChartOverviewPresentation: Equatable {
             total += transaction.amount
         }
         self.transactionCount = periodTransactions.count
-        self.categoryRanking = Dictionary(grouping: periodTransactions, by: \.categoryID)
-            .compactMap { categoryID, transactions in
-                // 分类名称与图标按分类解析一次，不随流水数量增长。
-                guard let payload = transactions.first?.payload,
-                      let title = payload.categoryTitle(locale: locale, catalog: catalog),
-                      let symbolName = payload.categorySymbolName(in: catalog)
-                else { return nil }
-                return CategoryRankingItem(
-                    id: categoryID,
-                    title: title,
-                    symbolName: symbolName,
-                    amount: transactions.reduce(Decimal.zero) { $0 + $1.amount }
-                )
-            }
-            .sorted {
-                $0.amount == $1.amount ? $0.id < $1.id : $0.amount > $1.amount
-            }
+        self.categoryRanking = CategoryRankingItem.ranked(
+            Dictionary(grouping: periodTransactions, by: \.categoryID)
+                .compactMap { categoryID, transactions in
+                    // 分类名称与图标按分类解析一次，不随流水数量增长。
+                    guard let payload = transactions.first?.payload else { return nil }
+                    return CategoryRankingItem(
+                        categoryID: categoryID,
+                        payload: payload,
+                        amount: transactions.reduce(Decimal.zero) { $0 + $1.amount },
+                        locale: locale,
+                        catalog: catalog
+                    )
+                }
+        )
         let pointFormatter = Self.pointFormatter(
             for: period,
             locale: locale,
