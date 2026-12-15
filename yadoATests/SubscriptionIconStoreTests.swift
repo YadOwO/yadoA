@@ -104,6 +104,16 @@ struct SubscriptionIconStoreTests {
         let url = SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)", base: base)
 
         #expect(url?.absoluteString == "https://ai-api.yado1225.top/v1/yadoa/subscription-icons/images/\(file)")
+
+        // 存进本机记录的形式只有路径，用时再按当前的 AI 服务地址补全
+        let stored: URL? = SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)", base: nil)
+        #expect(stored?.relativeString == "/v1/yadoa/subscription-icons/images/\(file)")
+        let storedPath: URL = URL(string: "/v1/yadoa/subscription-icons/images/\(file)")!
+        let resolved: URL = SubscriptionIconStore.resolvedIconURL(storedPath, base: base)
+        #expect(resolved.absoluteString == "https://ai-api.yado1225.top/v1/yadoa/subscription-icons/images/\(file)")
+        let appStoreIcon: URL = URL(string: Self.iconURLString)!
+        let resolvedAppStoreIcon: URL = SubscriptionIconStore.resolvedIconURL(appStoreIcon, base: base)
+        #expect(resolvedAppStoreIcon == appStoreIcon)
         #expect(SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/../../secret.png", base: base) == nil)
         #expect(SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)?x=1", base: base) == nil)
         #expect(SubscriptionIconStore.validatedIconURL("/v1/other/\(file)", base: base) == nil)

@@ -3,7 +3,7 @@ import UIKit
 
 /// 订阅服务的真实图标：先看本机的图标库名单（`SubscriptionIconCatalog`），名单里没有的按订阅名去 yado_ai 查
 /// （服务端先查自己的图标库，再去 App Store 找，没有 App 的服务取官网图标），查到后替换列表里的分类图标。
-/// 官网图标存在 yado_ai 上，App 从 AI 服务地址下载，不直接连官网。
+/// 官网图标存在 yado_ai 上，App 从 AI 服务地址下载，不直接连官网。本机只记路径，用时按当前的 AI 服务地址补全。
 ///
 /// - 只把订阅名和地区发给服务端，不发金额、日期等别的订阅信息；没登录、离线模式下不查，照旧显示分类图标。
 /// - 结果按「地区 + 订阅名」记在本机 `UserDefaults`，不进 SwiftData、不同步：图标由名字推出来，
@@ -95,8 +95,20 @@ final class SubscriptionIconStore {
     /// - Parameters:
     ///   - name: 订阅名。
     ///   - region: 地区代码，默认取 `AppRegion.code`。
-    /// - Returns: 图标地址。
+    /// - Returns: 图标地址；官网图标已按当前的 AI 服务地址补全。
     func iconURL(forName name: String, region: String = SubscriptionIconStore.currentRegion) -> URL? {
+        storedIconURL(forName: name, region: region).map { Self.resolvedIconURL($0) }
+    }
+
+    /// 某个订阅名要显示的图标地址，保持本机记录里的形式（官网图标只是路径，不补全）。
+    ///
+    /// 和「说过不对」的地址比对都用这个形式：换了服务器地区再查到同一个路径时也能认出来。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 地区代码。
+    /// - Returns: 记录形式的图标地址；没查到、用户说过不对时为 `nil`。
+    private func storedIconURL(forName name: String, region: String) -> URL? {
         let entry = entries[Self.cacheKey(name: name, region: region)]
         if let found = entry?.iconURL {
             return found == entry?.rejectedIconURL ? nil : found
@@ -144,7 +156,8 @@ final class SubscriptionIconStore {
                 switch icon.status {
                 case .found:
                     // 地址不合法时当作没找到，避免反复查
-                    results[key] = Entry(iconURL: icon.iconUrl.flatMap { Self.validatedIconURL($0) }, checkedAt: now)
+                    // 官网图标只记路径，不记当时的服务器域名：换了服务器地区后按新地址补全
+                    results[key] = Entry(iconURL: icon.iconUrl.flatMap { Self.validatedIconURL($0, base: nil) }, checkedAt: now)
                 case .notFound:
                     results[key] = Entry(iconURL: nil, checkedAt: now)
                 case .retryLater, .unknown:
@@ -183,7 +196,7 @@ final class SubscriptionIconStore {
         now: Date = .now
     ) async {
         let key = Self.cacheKey(name: name, region: region)
-        guard let url = iconURL(forName: name, region: region) else { return }
+        guard let url = storedIconURL(forName: name, region: region) else { return }
         entries[key] = Entry(iconURL: url, checkedAt: now, rejectedIconURL: url)
         saveEntries()
         try? await api.report(name: name.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -285,12 +298,14 @@ final class SubscriptionIconStore {
     ///
     /// - Parameters:
     ///   - value: 服务端返回的地址。
-    ///   - base: 补全官网图标路径用的 AI 服务地址，默认当前环境、当前服务器地区的。
+    ///   - base: 补全官网图标路径用的 AI 服务地址，默认当前环境、当前服务器地区的；
+    ///     为 `nil` 时官网图标保持路径原样（不带域名的相对地址），用于存进本机记录。
     /// - Returns: 合格的地址；否则为 `nil`。
-    nonisolated static func validatedIconURL(_ value: String, base: URL = AuthConfig.aiServiceURL) -> URL? {
+    nonisolated static func validatedIconURL(_ value: String, base: URL? = AuthConfig.aiServiceURL) -> URL? {
         if value.hasPrefix(ownImagePathPrefix) {
             let file = value.dropFirst(ownImagePathPrefix.count)
             guard file.wholeMatch(of: #/[0-9a-f]{32}\.(png|jpg)/#) != nil else { return nil }
+            guard let base else { return URL(string: value) }
             return URL(string: value, relativeTo: base)?.absoluteURL
         }
         guard let url = URL(string: value),
@@ -298,6 +313,18 @@ final class SubscriptionIconStore {
               let host = url.host(),
               host.hasSuffix(".mzstatic.com") else { return nil }
         return url
+    }
+
+    /// 把本机记录里的图标地址补成能下载的地址：官网图标只记了路径，按 AI 服务地址补全；
+    /// 其他地址（Apple 图片 CDN、已带域名的旧记录）原样返回。
+    ///
+    /// - Parameters:
+    ///   - url: 本机记录里的图标地址。
+    ///   - base: 补全用的 AI 服务地址，默认当前环境、当前服务器地区的。
+    /// - Returns: 补全后的地址。
+    nonisolated static func resolvedIconURL(_ url: URL, base: URL = AuthConfig.aiServiceURL) -> URL {
+        guard url.host() == nil, url.relativeString.hasPrefix(ownImagePathPrefix) else { return url }
+        return URL(string: url.relativeString, relativeTo: base)?.absoluteURL ?? url
     }
 
     /// 超出条数上限时删掉最早查的记录。
