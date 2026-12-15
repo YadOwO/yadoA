@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 订阅服务的真实 App 图标：先看本机的图标库名单（`SubscriptionIconCatalog`），名单里没有的按订阅名去 yado_ai 查
-/// （服务端先查自己的图标库，再去 App Store 找），查到后替换列表里的分类图标。
+/// 订阅服务的真实图标：先看本机的图标库名单（`SubscriptionIconCatalog`），名单里没有的按订阅名去 yado_ai 查
+/// （服务端先查自己的图标库，再去 App Store 找，没有 App 的服务取官网图标），查到后替换列表里的分类图标。
+/// 官网图标存在 yado_ai 上，App 从 AI 服务地址下载，不直接连官网。
 ///
 /// - 只把订阅名和地区发给服务端，不发金额、日期等别的订阅信息；没登录、离线模式下不查，照旧显示分类图标。
 /// - 结果按「地区 + 订阅名」记在本机 `UserDefaults`，不进 SwiftData、不同步：图标由名字推出来，
@@ -11,7 +12,7 @@ import UIKit
 ///   服务端说「稍后再试」的不记、下次打开订阅页再问。
 /// - 用户在长按菜单里点「图标不对」：本机马上换回分类图标并告诉服务端（服务端攒够几个人的报错会停用这个叫法）；
 ///   7 天后再问，服务端给的还是同一个图标就继续不显示，换了别的才显示。
-/// - 图片走 `URLSession` 的默认缓存（Apple 图片 CDN 给的缓存期很长），解码后的图片留在内存里。
+/// - 图片走 `URLSession` 的默认缓存（Apple 图片 CDN 和 yado_ai 给的缓存期都很长），解码后的图片留在内存里。
 @Observable
 final class SubscriptionIconStore {
     /// 本机记下的一个名字的查询结果。
@@ -143,7 +144,7 @@ final class SubscriptionIconStore {
                 switch icon.status {
                 case .found:
                     // 地址不合法时当作没找到，避免反复查
-                    results[key] = Entry(iconURL: icon.iconUrl.flatMap(Self.validatedIconURL), checkedAt: now)
+                    results[key] = Entry(iconURL: icon.iconUrl.flatMap { Self.validatedIconURL($0) }, checkedAt: now)
                 case .notFound:
                     results[key] = Entry(iconURL: nil, checkedAt: now)
                 case .retryLater, .unknown:
@@ -276,11 +277,22 @@ final class SubscriptionIconStore {
         return result
     }
 
-    /// 只认 https 的 Apple 图片 CDN 地址，和服务端的核对一致。
+    /// yado_ai 上官网图标的路径前缀，和服务端一致。
+    nonisolated static let ownImagePathPrefix = "/v1/yadoa/subscription-icons/images/"
+
+    /// 只认两种地址，和服务端的核对一致：https 的 Apple 图片 CDN 地址；
+    /// 或 yado_ai 上的官网图标路径（`ownImagePathPrefix` 加 32 位十六进制的文件名），按 AI 服务地址补全。
     ///
-    /// - Parameter value: 服务端返回的地址。
+    /// - Parameters:
+    ///   - value: 服务端返回的地址。
+    ///   - base: 补全官网图标路径用的 AI 服务地址，默认当前环境、当前服务器地区的。
     /// - Returns: 合格的地址；否则为 `nil`。
-    nonisolated static func validatedIconURL(_ value: String) -> URL? {
+    nonisolated static func validatedIconURL(_ value: String, base: URL = AuthConfig.aiServiceURL) -> URL? {
+        if value.hasPrefix(ownImagePathPrefix) {
+            let file = value.dropFirst(ownImagePathPrefix.count)
+            guard file.wholeMatch(of: #/[0-9a-f]{32}\.(png|jpg)/#) != nil else { return nil }
+            return URL(string: value, relativeTo: base)?.absoluteURL
+        }
         guard let url = URL(string: value),
               url.scheme == "https",
               let host = url.host(),

@@ -96,6 +96,20 @@ struct SubscriptionIconStoreTests {
         #expect(SubscriptionIconStore.validatedIconURL("https://mzstatic.com.evil.example/a.png") == nil)
     }
 
+    @Test("官网图标：yado_ai 上的图片路径按 AI 服务地址补全，路径和文件名不对的不认")
+    func validatesOwnImagePath() {
+        let base = URL(string: "https://ai-api.yado1225.top")!
+        let file = String(repeating: "ab", count: 16) + ".png"
+
+        let url = SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)", base: base)
+
+        #expect(url?.absoluteString == "https://ai-api.yado1225.top/v1/yadoa/subscription-icons/images/\(file)")
+        #expect(SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/../../secret.png", base: base) == nil)
+        #expect(SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)?x=1", base: base) == nil)
+        #expect(SubscriptionIconStore.validatedIconURL("/v1/other/\(file)", base: base) == nil)
+        #expect(SubscriptionIconStore.validatedIconURL("https://evil.example.com/v1/yadoa/subscription-icons/images/\(file)", base: base) == nil)
+    }
+
     @Test("超出上限时删掉最早查的记录")
     func trimmedDropsOldestEntries() {
         var entries: [String: SubscriptionIconStore.Entry] = [:]
