@@ -58,19 +58,19 @@ struct SubscriptionIconStoreTests {
         )
     }
 
-    @Test("该不该再问：没查过要问；找到的 30 天后、没找到的 7 天后再问")
+    @Test("该不该再问：没查过要问；找到的 30 天后、没找到的 1 天后再问")
     func needsLookupFollowsRecheckIntervals() {
         let url = URL(string: Self.iconURLString)
         let found29 = SubscriptionIconStore.Entry(iconURL: url, checkedAt: Self.now.addingTimeInterval(-29 * Self.day))
         let found30 = SubscriptionIconStore.Entry(iconURL: url, checkedAt: Self.now.addingTimeInterval(-30 * Self.day))
-        let missing6 = SubscriptionIconStore.Entry(iconURL: nil, checkedAt: Self.now.addingTimeInterval(-6 * Self.day))
-        let missing7 = SubscriptionIconStore.Entry(iconURL: nil, checkedAt: Self.now.addingTimeInterval(-7 * Self.day))
+        let missingHours = SubscriptionIconStore.Entry(iconURL: nil, checkedAt: Self.now.addingTimeInterval(-23 * 60 * 60))
+        let missingDay = SubscriptionIconStore.Entry(iconURL: nil, checkedAt: Self.now.addingTimeInterval(-Self.day))
 
         #expect(SubscriptionIconStore.needsLookup(nil, now: Self.now))
         #expect(!SubscriptionIconStore.needsLookup(found29, now: Self.now))
         #expect(SubscriptionIconStore.needsLookup(found30, now: Self.now))
-        #expect(!SubscriptionIconStore.needsLookup(missing6, now: Self.now))
-        #expect(SubscriptionIconStore.needsLookup(missing7, now: Self.now))
+        #expect(!SubscriptionIconStore.needsLookup(missingHours, now: Self.now))
+        #expect(SubscriptionIconStore.needsLookup(missingDay, now: Self.now))
     }
 
     @Test("要查的名字：去掉空名和首尾空白，按归一化去重，跳过还不用再问的")
@@ -179,11 +179,12 @@ struct SubscriptionIconStoreTests {
         let api = Self.makeAPI(endpoint: endpoint)
 
         await store.refresh(names: ["Netflix", "健身房"], region: Self.region, api: api, now: Self.now)
+        // 没找到的「健身房」1 天后才再问，半天后还不用
         await store.refresh(
             names: ["Netflix", "健身房"],
             region: Self.region,
             api: api,
-            now: Self.now.addingTimeInterval(Self.day)
+            now: Self.now.addingTimeInterval(Self.day / 2)
         )
 
         #expect(StubURLProtocol.recordedRequests(for: endpoint).count == 1)
@@ -201,8 +202,8 @@ struct SubscriptionIconStoreTests {
         #expect(defaults.data(forKey: SubscriptionIconStore.storageKey) == nil)
     }
 
-    @Test("用户说过不对的图标：不显示，按没找到的间隔 7 天后再问")
-    func rejectedIconIsHiddenAndRecheckedAfterSevenDays() {
+    @Test("用户说过不对的图标：不显示，按没找到的间隔 1 天后再问")
+    func rejectedIconIsHiddenAndRecheckedAfterOneDay() {
         let url = URL(string: Self.iconURLString)
         let rejected = SubscriptionIconStore.Entry(iconURL: url, checkedAt: Self.now, rejectedIconURL: url)
         let otherIcon = SubscriptionIconStore.Entry(
@@ -213,8 +214,8 @@ struct SubscriptionIconStoreTests {
 
         #expect(rejected.visibleIconURL == nil)
         #expect(otherIcon.visibleIconURL != nil)
-        #expect(!SubscriptionIconStore.needsLookup(rejected, now: Self.now.addingTimeInterval(6 * Self.day)))
-        #expect(SubscriptionIconStore.needsLookup(rejected, now: Self.now.addingTimeInterval(7 * Self.day)))
+        #expect(!SubscriptionIconStore.needsLookup(rejected, now: Self.now.addingTimeInterval(23 * 60 * 60)))
+        #expect(SubscriptionIconStore.needsLookup(rejected, now: Self.now.addingTimeInterval(Self.day)))
     }
 
     @Test("旧版本存的记录没有「说过不对」这一项也能读出来")
