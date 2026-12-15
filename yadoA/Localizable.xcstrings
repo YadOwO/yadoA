@@ -38427,25 +38427,25 @@
       }
     },
     "subscription.icon.feedback.draft.app" : {
-      "comment" : "意见反馈输入框里预先写好的草稿：%1$@ 是订阅名，%2$@ 是图标所属 App 在 App Store 上的名字；用户接着写对的是哪个",
+      "comment" : "意见反馈输入框里预先写好的草稿，只说这个图标不对、现在用的是哪个，不要用户写对的是什么：%1$@ 是订阅名，%2$@ 是图标所属 App 在 App Store 上的名字",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The icon for my subscription “%1$@” is wrong. It's using the icon of “%2$@” from the App Store. The right one is: "
+            "value" : "The icon for my subscription “%1$@” is wrong. It's using the icon of “%2$@” from the App Store."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订阅「%1$@」的图标不对，现在用的是 App Store 上「%2$@」的图标。对的应该是："
+            "value" : "订阅「%1$@」的图标不对，现在用的是 App Store 上「%2$@」的图标。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "訂閱「%1$@」的圖示不對，現在用的是 App Store 上「%2$@」的圖示。對的應該是："
+            "value" : "訂閱「%1$@」的圖示不對，現在用的是 App Store 上「%2$@」的圖示。"
           }
         }
       }
@@ -38457,19 +38457,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The icon for my subscription “%@” is wrong. The right one is: "
+            "value" : "The icon for my subscription “%@” is wrong."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订阅「%@」的图标不对。对的应该是："
+            "value" : "订阅「%@」的图标不对。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "訂閱「%@」的圖示不對。對的應該是："
+            "value" : "訂閱「%@」的圖示不對。"
           }
         }
       }
@@ -38481,19 +38481,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The icon for my subscription “%1$@” is wrong. It's using the icon from the website %2$@. The right one is: "
+            "value" : "The icon for my subscription “%1$@” is wrong. It's using the icon from the website %2$@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订阅「%1$@」的图标不对，现在用的是官网 %2$@ 上的图标。对的应该是："
+            "value" : "订阅「%1$@」的图标不对，现在用的是官网 %2$@ 上的图标。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "訂閱「%1$@」的圖示不對，現在用的是官網 %2$@ 上的圖示。對的應該是："
+            "value" : "訂閱「%1$@」的圖示不對，現在用的是官網 %2$@ 上的圖示。"
           }
         }
       }
@@ -38673,19 +38673,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell Us the Right One"
+            "value" : "Let Us Know in Feedback"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "告诉我们对的是哪个"
+            "value" : "去意见反馈说一声"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "告訴我們對的是哪個"
+            "value" : "去意見回饋說一聲"
           }
         }
       }
@@ -38841,19 +38841,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Want to tell us the right one?"
+            "value" : "Want to let us know in Feedback too?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要告诉我们对的是哪个吗？"
+            "value" : "要去意见反馈跟我们说一声吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要告訴我們對的是哪個嗎？"
+            "value" : "要去意見回饋跟我們說一聲嗎？"
           }
         }
       }

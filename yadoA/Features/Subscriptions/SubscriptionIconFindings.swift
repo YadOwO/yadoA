@@ -42,7 +42,7 @@ nonisolated struct SubscriptionIconSource: Equatable, Sendable {
     }
 }
 
-/// 「图标不对」带去意见反馈的草稿：哪个订阅、现在用的是哪个图标，最后留一句「对的应该是：」让用户接着写。
+/// 「图标不对」带去意见反馈的草稿：只说哪个订阅的图标不对、现在用的是哪个，不要用户写对的是什么（团队在管理端自己找）。
 enum SubscriptionIconFeedbackDraft {
     /// 写草稿。
     ///
@@ -112,7 +112,7 @@ extension EnvironmentValues {
     }
 }
 
-/// 订阅页上「图标不对」之后的追问：已换回分类图标，要不要去意见反馈告诉我们对的是哪个。
+/// 订阅页上「图标不对」之后的追问：已换回分类图标，要不要也去意见反馈说一声。
 private struct SubscriptionWrongIconFollowUpModifier: ViewModifier {
     @Environment(\.locale) private var locale
 
@@ -484,7 +484,7 @@ struct SubscriptionIconFindingsView: View {
 }
 
 /// 清单里的一张卡片：图标、订阅名、从哪来，右边「不对」；说了不对后换成分类图标，右边「撤销」，
-/// 下面多一行「告诉我们对的是哪个」，点了打开意见反馈。
+/// 下面多一行「去意见反馈说一声」，点了打开写好草稿的意见反馈。
 private struct SubscriptionIconFindingCard: View {
     @Environment(\.locale) private var locale
 

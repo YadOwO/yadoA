@@ -492,13 +492,13 @@ struct SubscriptionIconStoreTests {
 
         #expect(
             SubscriptionIconFeedbackDraft.text(name: " 腾讯云服务器 ", source: app, locale: zh)
-                == "订阅「腾讯云服务器」的图标不对，现在用的是 App Store 上「腾讯云IM」的图标。对的应该是："
+                == "订阅「腾讯云服务器」的图标不对，现在用的是 App Store 上「腾讯云IM」的图标。"
         )
         #expect(
             SubscriptionIconFeedbackDraft.text(name: "阿里云ECS", source: site, locale: zh)
-                == "订阅「阿里云ECS」的图标不对，现在用的是官网 aliyun.com 上的图标。对的应该是："
+                == "订阅「阿里云ECS」的图标不对，现在用的是官网 aliyun.com 上的图标。"
         )
-        #expect(SubscriptionIconFeedbackDraft.text(name: "健身房", source: nil, locale: zh) == "订阅「健身房」的图标不对。对的应该是：")
+        #expect(SubscriptionIconFeedbackDraft.text(name: "健身房", source: nil, locale: zh) == "订阅「健身房」的图标不对。")
         #expect(site?.text(locale: zh) == "官网 aliyun.com")
         #expect(app?.text(locale: zh) == "App Store 上的「腾讯云IM」")
         #expect(SubscriptionIconSource(appName: " ", website: nil) == nil)
