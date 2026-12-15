@@ -63,7 +63,7 @@ struct HomeSubscriptionCharge: Equatable {
             return (subscription, chargeDay)
         }
         for (day, chargeDay) in [(Day.today, today), (Day.tomorrow, tomorrow)] {
-            let due = candidates.filter { $0.1 == chargeDay }.map(\.0)
+            let due = candidates.filter { $0.1 == chargeDay }.map { $0.0 }
             guard let first = due.first else { continue }
             let total = due.reduce(Decimal.zero) { sum, subscription in
                 sum + subscription.ledgerAmount(mainCurrencyCode: ledgerCurrencyCode, latestRate: latestRate)

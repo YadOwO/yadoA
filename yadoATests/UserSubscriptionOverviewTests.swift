@@ -42,11 +42,13 @@ struct UserSubscriptionOverviewTests {
         let insurance = Self.subscription(name: "保险", amount: 600, frequency: .semiannually, anchorDay: 20260315)
         let september: [Int] = insurance.chargeDays(inYear: 2026, month: 9, today: today)
         let october: [Int] = insurance.chargeDays(inYear: 2026, month: 10, today: today)
-        #expect(september == [20260915])
+        let expectedSeptember: [Int] = [20260915]
+        #expect(september == expectedSeptember)
         #expect(october.isEmpty)
 
         let reminders: [Int] = UserSubscriptionSchedule.chargeDays(from: 20261201, count: 2, anchorDay: 20261201, frequency: .triennially)
-        #expect(reminders == [20261201, 20291201])
+        let expectedReminders: [Int] = [20261201, 20291201]
+        #expect(reminders == expectedReminders)
 
         let summary = UserSubscriptionListPresentation.summary(
             subscriptions: [insurance],
@@ -69,7 +71,8 @@ struct UserSubscriptionOverviewTests {
         #expect(!RecurringFrequency.recurringRuleChoices.contains(.semiannually))
         // 新周期的持久化值只能追加、不能改名
         let rawValues: [String] = more.map(\.rawValue)
-        #expect(rawValues == ["bimonthly", "semiannually", "biennially", "triennially"])
+        let expectedRawValues: [String] = ["bimonthly", "semiannually", "biennially", "triennially"]
+        #expect(rawValues == expectedRawValues)
     }
 
     @Test("语音契约认新周期，和本机周期互相转换")
@@ -121,10 +124,12 @@ struct UserSubscriptionOverviewTests {
             calendar: calendar
         )
         let currentTitles: [String] = sections.current.map(\.title)
-        #expect(currentTitles == ["视频", "还能用"])
+        let expectedCurrent: [String] = ["视频", "还能用"]
+        #expect(currentTitles == expectedCurrent)
         let ended = try #require(sections.ended)
         let endedTitles: [String] = ended.rows.map(\.title)
-        #expect(endedTitles == ["已到期"])
+        let expectedEnded: [String] = ["已到期"]
+        #expect(endedTitles == expectedEnded)
         // 9 月 30 日之后本该扣 10 月 1 日、11 月 1 日、12 月 1 日三期
         #expect(ended.savedAmount == 90)
 
