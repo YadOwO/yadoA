@@ -107,6 +107,18 @@ nonisolated enum VoiceRecurringFrequency: String, Codable, Equatable, Sendable {
 
     /// 每年同月同日。
     case yearly
+
+    /// 每两个月同一天；只用于订阅，服务端只对声明了 `subscription_cycles` 的客户端下发。
+    case bimonthly
+
+    /// 每半年同一天；只用于订阅，同上。
+    case semiannually
+
+    /// 每两年同月同日；只用于订阅，同上。
+    case biennially
+
+    /// 每三年同月同日；只用于订阅，同上。
+    case triennially
 }
 
 /// 周期记账规则的状态，与周期记账列表的状态一致。
@@ -1876,9 +1888,13 @@ nonisolated enum VoiceSessionCapability: String, Encodable, Equatable, Sendable 
     /// 语音只建主货币账户；声明后用户要建外币账户时，服务端请用户到 App 里新建，不会建成主货币账户。
     case foreignAccounts = "foreign_accounts"
 
+    /// 订阅的更多周期：新建、修改订阅时还可以是每两个月、每半年、每两年、每三年。
+    /// 没声明的旧版本解码不了这几个值，服务端不会下发给它们。
+    case subscriptionCycles = "subscription_cycles"
+
     /// 当前版本声明的能力；声明某项能力前，它对应的工具必须都能解码和执行。
     static let declared: [VoiceSessionCapability] = [
-        .accountTools, .recurringTools, .subscriptionTools, .foreignCurrency, .foreignAccounts
+        .accountTools, .recurringTools, .subscriptionTools, .foreignCurrency, .foreignAccounts, .subscriptionCycles
     ]
 }
 

@@ -78,6 +78,9 @@ struct RecurringRuleEditView: View {
     /// 是否在新建。
     private let isNew: Bool
 
+    /// 打开时规则的频率；不在常用六种里时（订阅留下来的每半年这类）也放进可选项。
+    private let initialFrequency: RecurringFrequency
+
     /// 创建编辑页。
     ///
     /// - Parameters:
@@ -86,6 +89,7 @@ struct RecurringRuleEditView: View {
     ///   - calendar: 把日期转成记账日使用的日历。
     init(seed: RecurringRuleEditSeed, container: ModelContainer, calendar: Calendar) {
         isNew = seed.draft == nil
+        initialFrequency = seed.frequency
         let options = RecurringRuleOptions(
             frequency: seed.frequency,
             endDate: seed.endDay.flatMap { TransactionDay.date(from: $0, calendar: calendar) }
@@ -152,7 +156,7 @@ struct RecurringRuleEditView: View {
         LedgerRecurrenceRow(titleKey: "recurring.edit.frequency") {
             Menu {
                 Picker(text("recurring.edit.frequency"), selection: $options.frequency) {
-                    ForEach(RecurringFrequency.allCases) { frequency in
+                    ForEach(frequencyChoices) { frequency in
                         Text(text(frequency.titleKey)).tag(frequency)
                     }
                 }
@@ -188,6 +192,13 @@ struct RecurringRuleEditView: View {
             .frame(minHeight: 50)
             .accessibilityIdentifier("recurring-edit-end-date")
         }
+    }
+
+    /// 可选的频率：周期记账常用的六种；订阅自动记账建的规则留下来变成普通周期记账时，
+    /// 原来的每两个月、每半年这类频率也放进去，照原样显示和保存，不被悄悄改成别的。
+    private var frequencyChoices: [RecurringFrequency] {
+        let choices = RecurringFrequency.recurringRuleChoices
+        return choices.contains(initialFrequency) ? choices : choices + [initialFrequency]
     }
 
     /// 是否设置了结束日期；打开时默认一年后。

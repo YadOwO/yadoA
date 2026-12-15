@@ -146,8 +146,17 @@ enum UserSubscriptionPhase: Equatable, Sendable {
 
 /// 订阅的排期和金额折算；日期只处理 `YYYYMMDD` 整数，排期规则与周期记账一致。
 enum UserSubscriptionSchedule {
-    /// 订阅可选的扣费周期；同步来的其他频率照样能算。
-    static let cycles: [RecurringFrequency] = [.weekly, .monthly, .quarterly, .yearly]
+    /// 编辑页直接摆出来的常用周期。
+    static let commonCycles: [RecurringFrequency] = [.weekly, .monthly, .quarterly, .yearly]
+
+    /// 收在编辑页「更多」里的周期：每两个月、每半年、每两年、每三年。
+    ///
+    /// 旧版本不认识这几个值：同步、备份过去的只展示不计算（见 `UserSubscription.isFromNewerVersion`），
+    /// 语音里只对声明了 `subscription_cycles` 的客户端开放。
+    static let moreCycles: [RecurringFrequency] = [.bimonthly, .semiannually, .biennially, .triennially]
+
+    /// 订阅可选的全部扣费周期；同步来的其他频率照样能算。
+    static let cycles: [RecurringFrequency] = commonCycles + moreCycles
 
     /// 不早于某天的第一次扣费。
     ///
@@ -183,20 +192,24 @@ enum UserSubscriptionSchedule {
         return days
     }
 
-    /// 把每期金额折算成一年的花费；周按 52 周、两周按 26 期、天按 365 天算。
+    /// 把每期金额折算成一年的花费；周按 52 周、两周按 26 期、天按 365 天算，两年、三年的按年平摊。
     ///
     /// - Parameters:
     ///   - amount: 每期金额。
     ///   - frequency: 扣费周期。
-    /// - Returns: 一年的花费。
+    /// - Returns: 一年的花费，不取整，展示时再按币种格式化。
     static func yearlyAmount(_ amount: Decimal, frequency: RecurringFrequency) -> Decimal {
         switch frequency {
         case .daily: amount * 365
         case .weekly: amount * 52
         case .biweekly: amount * 26
         case .monthly: amount * 12
+        case .bimonthly: amount * 6
         case .quarterly: amount * 4
+        case .semiannually: amount * 2
         case .yearly: amount
+        case .biennially: amount / 2
+        case .triennially: amount / 3
         }
     }
 

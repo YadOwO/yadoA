@@ -36318,6 +36318,54 @@
         }
       }
     },
+    "recurring.frequency.biennially" : {
+      "comment" : "周期：每两年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 2 Years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每两年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每兩年"
+          }
+        }
+      }
+    },
+    "recurring.frequency.bimonthly" : {
+      "comment" : "周期：每两个月扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 2 Months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每两个月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每兩個月"
+          }
+        }
+      }
+    },
     "recurring.frequency.biweekly" : {
       "comment" : "周期记账频率",
       "extractionState" : "manual",
@@ -36410,6 +36458,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每季"
+          }
+        }
+      }
+    },
+    "recurring.frequency.semiannually" : {
+      "comment" : "周期：每半年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 6 Months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每半年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每半年"
+          }
+        }
+      }
+    },
+    "recurring.frequency.triennially" : {
+      "comment" : "周期：每三年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 3 Years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每三年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每三年"
           }
         }
       }
@@ -38422,6 +38518,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖示不對"
+          }
+        }
+      }
+    },
+    "subscription.edit.frequency.more" : {
+      "comment" : "订阅编辑页扣费周期最后一项：点开选每两个月、每半年、每两年、每三年",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
           }
         }
       }
@@ -41732,19 +41852,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yearly, quarterly and weekly prices are averaged per month. Trials and cancelled subscriptions aren't counted."
+            "value" : "Non-monthly prices are averaged per month. Trials and cancelled subscriptions aren't counted."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年付、季付、周付按月平均折算；试用中和已取消的不算。"
+            "value" : "不是按月扣的按月平均折算；试用中和已取消的不算。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年繳、季繳、週繳按月平均換算；試用中和已取消的不算。"
+            "value" : "不是按月扣的按月平均換算；試用中和已取消的不算。"
           }
         }
       }

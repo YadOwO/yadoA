@@ -22,11 +22,43 @@ enum RecurringFrequency: String, CaseIterable, Identifiable, Sendable {
     /// 每年同月同日；平年没有 2 月 29 日时取 2 月 28 日。
     case yearly
 
+    /// 每两个月同一天；当月没有这一天时取月末。订阅的周期，周期记账编辑页不提供。
+    case bimonthly
+
+    /// 每半年同一天；当月没有这一天时取月末。订阅的周期，周期记账编辑页不提供。
+    case semiannually
+
+    /// 每两年同月同日；当年没有 2 月 29 日时取 2 月 28 日。订阅的周期，周期记账编辑页不提供。
+    case biennially
+
+    /// 每三年同月同日；当年没有 2 月 29 日时取 2 月 28 日。订阅的周期，周期记账编辑页不提供。
+    case triennially
+
     /// SwiftUI 选择器使用稳定值作为标识。
     var id: String { rawValue }
 
     /// 频率名称的本地化键。
     var titleKey: String { "recurring.frequency.\(rawValue)" }
+
+    /// 周期记账编辑页可选的频率。
+    ///
+    /// 每两个月、每半年、每两年、每三年只给订阅用：订阅自动记账建的规则可能是这几种，
+    /// 编辑这样的规则时照原样显示和保存（见 `RecurringRuleEditView`）。
+    static let recurringRuleChoices: [RecurringFrequency] = [.daily, .weekly, .biweekly, .monthly, .quarterly, .yearly]
+
+    /// 按月推进的频率每期跨几个月；按天推进的为 `nil`。
+    var monthsPerPeriod: Int? {
+        switch self {
+        case .daily, .weekly, .biweekly: nil
+        case .monthly: 1
+        case .bimonthly: 2
+        case .quarterly: 3
+        case .semiannually: 6
+        case .yearly: 12
+        case .biennially: 24
+        case .triennially: 36
+        }
+    }
 }
 
 /// 周期记账的排期计算；只处理 `YYYYMMDD` 整数，不受设备时区影响。
@@ -48,14 +80,10 @@ enum RecurringSchedule {
     ///   - anchorDay: 起始日的 `YYYYMMDD`。
     /// - Returns: 下一期；日期无效时返回 `nil`。
     static func day(after day: Int, frequency: RecurringFrequency, anchorDay: Int) -> Int? {
-        switch frequency {
-        case .daily: adding(days: 1, to: day)
-        case .weekly: adding(days: 7, to: day)
-        case .biweekly: adding(days: 14, to: day)
-        case .monthly: adding(months: 1, to: day, anchorDay: anchorDay)
-        case .quarterly: adding(months: 3, to: day, anchorDay: anchorDay)
-        case .yearly: adding(months: 12, to: day, anchorDay: anchorDay)
+        if let months = frequency.monthsPerPeriod {
+            return adding(months: months, to: day, anchorDay: anchorDay)
         }
+        return adding(days: daysPerPeriod(frequency), to: day)
     }
 
     /// 计算某一期之前的上一期；按月、按年的月末规则与 `day(after:frequency:anchorDay:)` 对称。
@@ -66,13 +94,19 @@ enum RecurringSchedule {
     ///   - anchorDay: 起始日的 `YYYYMMDD`。
     /// - Returns: 上一期；日期无效或越过公历起点时返回 `nil`。
     static func day(before day: Int, frequency: RecurringFrequency, anchorDay: Int) -> Int? {
+        if let months = frequency.monthsPerPeriod {
+            return adding(months: -months, to: day, anchorDay: anchorDay)
+        }
+        return adding(days: -daysPerPeriod(frequency), to: day)
+    }
+
+    /// 按天推进的频率每期隔几天；按月推进的不会用到，返回 0。
+    private static func daysPerPeriod(_ frequency: RecurringFrequency) -> Int {
         switch frequency {
-        case .daily: adding(days: -1, to: day)
-        case .weekly: adding(days: -7, to: day)
-        case .biweekly: adding(days: -14, to: day)
-        case .monthly: adding(months: -1, to: day, anchorDay: anchorDay)
-        case .quarterly: adding(months: -3, to: day, anchorDay: anchorDay)
-        case .yearly: adding(months: -12, to: day, anchorDay: anchorDay)
+        case .daily: 1
+        case .weekly: 7
+        case .biweekly: 14
+        case .monthly, .bimonthly, .quarterly, .semiannually, .yearly, .biennially, .triennially: 0
         }
     }
 

@@ -202,7 +202,8 @@ enum UserSubscriptionLedgerDetector {
             .filter { seenDays.insert($0.day).inserted }
         guard items.count >= 2 else { return nil }
 
-        for frequency in UserSubscriptionSchedule.cycles {
+        // 只试常用的四种周期：每两个月、每半年这些在账本里样本太少，容易认错
+        for frequency in UserSubscriptionSchedule.commonCycles {
             let periodic = trailingRun(items, frequency: frequency)
             guard periodic.count >= minimumOccurrences(frequency),
                   let priced = priceRun(periodic),
@@ -243,9 +244,9 @@ enum UserSubscriptionLedgerDetector {
         switch frequency {
         case .daily: 0
         case .weekly, .biweekly: 1
-        case .monthly: 4
-        case .quarterly: 6
-        case .yearly: 10
+        case .monthly, .bimonthly: 4
+        case .quarterly, .semiannually: 6
+        case .yearly, .biennially, .triennially: 10
         }
     }
 
@@ -254,9 +255,9 @@ enum UserSubscriptionLedgerDetector {
         switch frequency {
         case .daily: 1
         case .weekly, .biweekly: 3
-        case .monthly: 10
-        case .quarterly: 20
-        case .yearly: 30
+        case .monthly, .bimonthly: 10
+        case .quarterly, .semiannually: 20
+        case .yearly, .biennially, .triennially: 30
         }
     }
 

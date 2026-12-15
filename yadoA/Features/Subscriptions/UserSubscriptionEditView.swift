@@ -174,6 +174,9 @@ struct UserSubscriptionEditView: View {
     /// 提醒是不是因为选了「试用中」自动设上的：换回别的状态时撤掉，通知权限被拒时不弹提示。
     @State private var isReminderAutoSet = false
 
+    /// 是否弹出「更多」里的扣费周期（每两个月、每半年、每两年、每三年）。
+    @State private var isMoreCyclesPresented = false
+
     /// 当前正在输入的框。
     @FocusState private var focusedField: Field?
 
@@ -758,7 +761,7 @@ struct UserSubscriptionEditView: View {
         )
     }
 
-    /// 金额下面一行小字：月付、季付、周付写一年约多少，年付写每月约多少；金额没填时不显示。
+    /// 金额下面一行小字：年付写每月约多少，其他周期（周付、月付、每两年……）写一年约多少；金额没填时不显示。
     @ViewBuilder
     private var costHint: some View {
         if let costHintText {
@@ -871,42 +874,108 @@ struct UserSubscriptionEditView: View {
         }
     }
 
-    /// 金额下面手写的扣费周期；放不下（如英文、大字号）时换成下拉菜单。
+    /// 金额下面手写的扣费周期：常用的四种直接摆出来，每两个月、每半年这些收在最后的「更多」里；
+    /// 选了其中一种时「更多」换成它的名字。放不下（如英文、大字号）时换成下拉菜单，「更多」是里面的子菜单。
     private var frequencyChoice: some View {
         ViewThatFits(in: .horizontal) {
             LedgerSwitch(
                 label: text("subscription.edit.frequency"),
-                selection: $frequency,
-                options: frequencyOptions.map { option in
-                    LedgerSwitch<RecurringFrequency>.Option(
-                        value: option,
-                        title: text(option.titleKey),
-                        identifier: "subscription-edit-frequency-\(option.rawValue)"
-                    )
-                },
+                selection: cycleChoice,
+                options: cycleOptions,
                 size: .compact
             )
             Menu {
                 Picker(text("subscription.edit.frequency"), selection: $frequency) {
-                    ForEach(frequencyOptions) { option in
+                    ForEach(commonFrequencyOptions) { option in
                         Text(text(option.titleKey)).tag(option)
                     }
                 }
+                Menu(text("subscription.edit.frequency.more")) {
+                    Picker(text("subscription.edit.frequency"), selection: $frequency) {
+                        ForEach(UserSubscriptionSchedule.moreCycles) { option in
+                            Text(text(option.titleKey)).tag(option)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("subscription-edit-frequency-more")
             } label: {
                 menuLabel(text(frequency.titleKey))
                     .frame(minHeight: 44)
             }
             .accessibilityLabel(text("subscription.edit.frequency"))
+            .accessibilityValue(text(frequency.titleKey))
             .accessibilityIdentifier("subscription-edit-frequency")
         }
         .frame(maxWidth: .infinity)
+        .confirmationDialog(
+            text("subscription.edit.frequency"),
+            isPresented: $isMoreCyclesPresented,
+            titleVisibility: .visible
+        ) {
+            ForEach(UserSubscriptionSchedule.moreCycles) { option in
+                Button(text(option.titleKey)) {
+                    frequency = option
+                }
+                .accessibilityIdentifier("subscription-edit-frequency-\(option.rawValue)")
+            }
+            Button(text("common.cancel"), role: .cancel) {}
+        }
     }
 
-    /// 可选的周期；同步来的其他频率也放进去，保存前不会被悄悄改掉。
-    private var frequencyOptions: [RecurringFrequency] {
+    /// 周期一栏的选项：常用的一种，或「更多」（弹出其余周期）。
+    private enum CycleChoice: Hashable {
+        /// 直接摆出来的一种周期。
+        case cycle(RecurringFrequency)
+
+        /// 「更多」：每两个月、每半年、每两年、每三年。
+        case more
+    }
+
+    /// 周期一栏的几个词：常用的四种，最后是「更多」；选了「更多」里的一种时写它的名字。
+    private var cycleOptions: [LedgerSwitch<CycleChoice>.Option] {
+        var options = commonFrequencyOptions.map { option in
+            LedgerSwitch<CycleChoice>.Option(
+                value: .cycle(option),
+                title: text(option.titleKey),
+                identifier: "subscription-edit-frequency-\(option.rawValue)"
+            )
+        }
+        let moreTitle = UserSubscriptionSchedule.moreCycles.contains(frequency)
+            ? text(frequency.titleKey)
+            : text("subscription.edit.frequency.more")
+        options.append(
+            LedgerSwitch<CycleChoice>.Option(
+                value: .more,
+                title: moreTitle,
+                identifier: "subscription-edit-frequency-more"
+            )
+        )
+        return options
+    }
+
+    /// 直接摆出来的周期：常用的四种；同步来的其他频率（例如每两周）也放进去，保存前不会被悄悄改掉。
+    private var commonFrequencyOptions: [RecurringFrequency] {
         UserSubscriptionSchedule.cycles.contains(frequency)
-            ? UserSubscriptionSchedule.cycles
-            : UserSubscriptionSchedule.cycles + [frequency]
+            ? UserSubscriptionSchedule.commonCycles
+            : UserSubscriptionSchedule.commonCycles + [frequency]
+    }
+
+    /// 周期一栏选中的是哪一项：收在「更多」里的周期算「更多」。点「更多」不直接改周期，先弹出其余周期让用户挑。
+    private var cycleChoice: Binding<CycleChoice> {
+        Binding(
+            get: {
+                UserSubscriptionSchedule.moreCycles.contains(frequency) ? .more : .cycle(frequency)
+            },
+            set: { choice in
+                switch choice {
+                case let .cycle(option):
+                    frequency = option
+                case .more:
+                    focusedField = nil
+                    isMoreCyclesPresented = true
+                }
+            }
+        )
     }
 
     /// 日期一行：订阅中是下次扣费，试用中是试用结束，已取消是还能用到哪天。
