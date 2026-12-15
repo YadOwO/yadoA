@@ -28,6 +28,12 @@ struct HomeOverviewList: View {
     /// 悬浮记账按钮占用的底部高度，用于列表末尾留白和上拉提示避让。
     let bottomClearance: CGFloat
 
+    /// 今天或明天要扣费的订阅，在明细最上面写一行；不是本月或没有要扣的时为 `nil`。
+    var subscriptionCharge: HomeSubscriptionCharge?
+
+    /// 首页现在是否显示金额（汇总框的眼睛）；藏着时扣费那一行不写金额。
+    var areAmountsVisible = false
+
     /// 流水行的左滑和长按操作。
     let rowActions: HomeRowActions
 
@@ -47,9 +53,26 @@ struct HomeOverviewList: View {
                                     maxWidth: .infinity,
                                     minHeight: max(0, containerGeometry.size.height - 2)
                                 )
+                                // 空状态居中，扣费那一行压在顶上的空白里，不多出滚动
+                                .overlay(alignment: .top) {
+                                    if let subscriptionCharge {
+                                        HomeSubscriptionChargeRow(charge: subscriptionCharge, isAmountVisible: areAmountsVisible)
+                                            .padding(.horizontal, 22)
+                                    }
+                                }
                         }
                     } else {
                         List {
+                            // 今天或明天要扣费的订阅：一行墨色小字，不垫卡片
+                            if let subscriptionCharge {
+                                Section {
+                                    HomeSubscriptionChargeRow(charge: subscriptionCharge, isAmountVisible: areAmountsVisible)
+                                        .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2))
+                                        .listRowBackground(Color.clear)
+                                        .listRowSeparator(.hidden)
+                                }
+                            }
+
                             ForEach(monthPresentation.dayGroups) { day in
                                 Section {
                                     ForEach(day.rows) { row in

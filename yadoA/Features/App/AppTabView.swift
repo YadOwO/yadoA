@@ -72,12 +72,15 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 统一收支详情入口。
     case transactionDetail(UUID)
 
+    /// 打开一个订阅：首页明细最上面「明天扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
+    case subscription(UUID)
+
     /// 记一笔页面底部有保存栏，两栏时右栏是它就收起语音麦克风。
     var hasOwnBottomBar: Bool {
         switch self {
         case .expenseEntry, .repeatEntry:
             true
-        case .search, .transactionDetail:
+        case .search, .transactionDetail, .subscription:
             false
         }
     }
@@ -434,6 +437,9 @@ struct AppTabView: View {
             }
         case let .transactionDetail(transactionID):
             BookkeepingTransactionDetailView(transactionID: transactionID)
+        case .subscription:
+            // 订阅还没有单独的详情页，先打开订阅页；有了详情页后换成打开这个订阅的详情（参数是订阅 UUID）
+            UserSubscriptionListView()
         }
     }
 

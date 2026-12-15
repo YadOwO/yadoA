@@ -27233,6 +27233,102 @@
         }
       }
     },
+    "home.subscription_charge.hint" : {
+      "comment" : "读屏：点首页扣费那一行打开订阅",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟訂閱"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.several" : {
+      "comment" : "首页扣费那一行同一天有几个订阅：%1$@ 为第一个订阅名，%2$lld 为个数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and others (%2$lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 等 %2$lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 等 %2$lld 個"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.today" : {
+      "comment" : "首页明细最上面一行：有订阅今天扣费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣款"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.tomorrow" : {
+      "comment" : "首页明细最上面一行：有订阅明天扣费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣款"
+          }
+        }
+      }
+    },
     "home.summary.expense" : {
       "extractionState" : "manual",
       "localizations" : {

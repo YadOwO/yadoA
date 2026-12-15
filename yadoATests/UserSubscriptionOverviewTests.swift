@@ -196,6 +196,74 @@ struct UserSubscriptionOverviewTests {
         #expect(Self.saved(insurance, today: today, calendar: calendar) == 1800)
     }
 
+    // MARK: - 首页的扣费那一行
+
+    @Test("首页：今天要扣的优先，没有才写明天；同一天几个时合计，点开排在最前面的")
+    func homeChargePrefersToday() {
+        let today = 20261215
+        let tomorrowA = Self.subscription(name: "Netflix", amount: 68, anchorDay: 20261116)
+        let tomorrowB = Self.subscription(name: "Claude", amount: 140, anchorDay: 20261216)
+        let todayOne = Self.subscription(name: "iCloud+", amount: 21, anchorDay: 20261115)
+
+        let both = HomeSubscriptionCharge.make(
+            subscriptions: [tomorrowA, todayOne, tomorrowB],
+            rules: [],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        #expect(both?.day == .today)
+        #expect(both?.firstName == "iCloud+")
+        #expect(both?.count == 1)
+        #expect(both?.totalAmount == 21)
+
+        let tomorrowOnly = HomeSubscriptionCharge.make(
+            subscriptions: [tomorrowA, tomorrowB],
+            rules: [],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        #expect(tomorrowOnly?.day == .tomorrow)
+        #expect(tomorrowOnly?.count == 2)
+        #expect(tomorrowOnly?.totalAmount == 208)
+        #expect(tomorrowOnly?.firstName == "Claude")
+        #expect(tomorrowOnly?.subscriptionID == tomorrowB.id)
+    }
+
+    @Test("首页：自动记账已经记过今天这一期的不再提；试用明天结束的算；已取消、后天以后的不算")
+    func homeChargeSkipsPostedAndInactive() {
+        let today = 20261215
+        let posted = Self.subscription(name: "已记账", amount: 30, anchorDay: 20261115)
+        let rule = Self.rule(nextDueDay: 20270115)
+        posted.recurringRuleID = rule.id
+        let trialEnds = Self.subscription(name: "试用", amount: 99, status: .trial, anchorDay: 20261216)
+        let cancelled = Self.subscription(name: "已取消", status: .cancelled, anchorDay: 20261116, accessEndDay: 20261231)
+        let later = Self.subscription(name: "后天", anchorDay: 20261217)
+
+        let charge = HomeSubscriptionCharge.make(
+            subscriptions: [posted, trialEnds, cancelled, later],
+            rules: [rule],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        #expect(charge?.day == .tomorrow)
+        #expect(charge?.firstName == "试用")
+        #expect(charge?.count == 1)
+
+        // 规则还没记到今天（例如账户停用了）：照样提
+        let pendingRule = Self.rule(nextDueDay: 20261215)
+        posted.recurringRuleID = pendingRule.id
+        let pending = HomeSubscriptionCharge.make(
+            subscriptions: [posted],
+            rules: [pendingRule],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        #expect(pending?.day == .today)
+
+        let none = HomeSubscriptionCharge.make(subscriptions: [cancelled, later], rules: [], today: today, ledgerCurrencyCode: "CNY")
+        #expect(none == nil)
+    }
+
     // MARK: - 辅助
 
     private static func calendar() throws -> Calendar {
