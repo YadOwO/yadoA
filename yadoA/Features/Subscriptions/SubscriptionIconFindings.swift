@@ -170,8 +170,10 @@ extension View {
 struct SubscriptionIconFeedbackSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-    /// 未登录时点「登录」用：先关掉本弹层再打开登录页，登录页在弹层之下。
+    /// 未登录时点「登录」用：先关掉本弹层，以及外层的语音订阅弹层或聊天页，再打开登录页，登录页在它们之下。
     @Environment(SignInPresentation.self) private var signInPresentation
+    /// 语音状态：订阅页从语音卡片弹层或聊天页进入时，点「登录」要把外层一并关掉，否则根视图上的登录页被挡住；从 Tab 进入时可能没有注入，所以是可选的。
+    @Environment(VoiceBookkeepingState.self) private var voice: VoiceBookkeepingState?
 
     /// 草稿。
     let draft: String
@@ -180,6 +182,8 @@ struct SubscriptionIconFeedbackSheet: View {
         NavigationStack {
             FeedbackView(initialDraft: draft, onSignIn: {
                 dismiss()
+                voice?.isSubscriptionsPresented = false
+                voice?.isChatPresented = false
                 signInPresentation.present(reason: .feedback)
             })
                 .toolbar {
@@ -405,8 +409,10 @@ final class SubscriptionIconFindingsSession {
 struct SubscriptionIconFindingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-    /// 未登录时在反馈页点「登录」用：先关掉整个清单弹层再打开登录页，登录页在弹层之下。
+    /// 未登录时在反馈页点「登录」用：先关掉整个清单弹层，以及外层的语音订阅弹层或聊天页，再打开登录页，登录页在它们之下。
     @Environment(SignInPresentation.self) private var signInPresentation
+    /// 语音状态：订阅页从语音卡片弹层或聊天页进入时，点「登录」要把外层一并关掉，否则根视图上的登录页被挡住；从 Tab 进入时可能没有注入，所以是可选的。
+    @Environment(VoiceBookkeepingState.self) private var voice: VoiceBookkeepingState?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 这次打开的清单。
@@ -460,6 +466,8 @@ struct SubscriptionIconFindingsView: View {
             // dismiss 取的是清单弹层根页面的，关掉的是整个弹层，而不只是退回清单
             FeedbackView(initialDraft: request.draft, onSignIn: {
                 dismiss()
+                voice?.isSubscriptionsPresented = false
+                voice?.isChatPresented = false
                 signInPresentation.present(reason: .feedback)
             })
         }
