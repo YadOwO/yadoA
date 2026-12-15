@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>订阅 · 找到图标后的提示和「图标不对」</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+body {
+  --paper: #F2EFE7; --surface: #FBF9F3; --label: #000; --accent: #17181A; --onaccent: #F2EFE7;
+  --l2: rgba(60,60,67,.6); --l3: rgba(60,60,67,.3); --red: #D5452B; --dim: #B9B6AF; --glass: rgba(251,249,243,.82);
+}
+body.dark {
+  --paper: #101112; --surface: #1B1C1E; --label: #fff; --accent: #F2EFE7; --onaccent: #101112;
+  --l2: rgba(235,235,245,.6); --l3: rgba(235,235,245,.3); --red: #F0674C; --dim: #000; --glass: rgba(40,40,44,.86);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+body.dark { background: #2a2a2c; color: #e8e6e0; }
+.serif { font-family: "NY", "PingFang SC", serif; }
+.top { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.top h1 { font-size: 22px; }
+.btn { font-size: 13px; padding: 6px 12px; border-radius: 14px; background: #1d1c1a; color: #fff; cursor: pointer; user-select: none; }
+.btn.off { background: #fff; color: #1d1c1a; box-shadow: 0 0 0 1px #bbb inset; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.7; max-width: 1240px; opacity: .85; }
+h2.sec { font-size: 17px; margin: 8px 0 12px; }
+.row { display: flex; gap: 36px; margin-bottom: 40px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 92px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 3px; line-height: 1.55; opacity: .75; }
+.label .rec { color: #b8402a; font-weight: 600; }
+
+/* 手机 */
+.phone { width: 393px; height: 852px; border-radius: 54px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); }
+.status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+.nav { display: flex; justify-content: space-between; align-items: center; padding: 4px 16px 0; position: relative; }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; color: var(--label); background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.round.on { box-shadow: 0 0 0 2px var(--label); }
+.round svg.ic { width: 20px; height: 20px; }
+.nav b { font-size: 17px; }
+.seg { display: flex; justify-content: center; gap: 30px; font-size: 22px; margin: 14px 0 4px; }
+.seg span:first-child { font-weight: 700; }
+.seg span:last-child { color: var(--l2); }
+.sbody { padding: 10px 20px; display: flex; flex-direction: column; gap: 10px; }
+.old { opacity: .32; }
+
+/* 「+」弹出的菜单 */
+.menu { position: absolute; right: 14px; top: 54px; width: 214px; border-radius: 22px; background: var(--glass); backdrop-filter: blur(20px); box-shadow: 0 12px 40px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.08); padding: 6px 0; z-index: 5; }
+.menu div { display: flex; justify-content: space-between; align-items: center; padding: 11px 18px; font-size: 17px; }
+.menu div + div { border-top: .5px solid color-mix(in srgb, var(--label) 12%, transparent); }
+.menu svg.ic { width: 20px; height: 20px; }
+.menu small { display: block; font-size: 12px; color: var(--l2); margin-top: 1px; }
+
+/* 账本里找到的提示条 */
+.hint { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 14px; }
+.hint .blob { width: 34px; height: 34px; display: grid; place-items: center; color: var(--accent); flex: none; }
+.hint .blob svg.ic { width: 18px; height: 18px; }
+.hint .tx { flex: 1; }
+.hint .tx b { display: block; font-size: 15.5px; font-weight: 500; }
+.hint .tx span { display: block; font-size: 12.5px; color: var(--l2); margin-top: 2px; }
+.chev { width: 13px; height: 13px; color: var(--l3); flex: none; }
+
+/* 现有内容的示意 */
+.fan { height: 186px; position: relative; margin: 6px 0 4px; }
+.fan .c { position: absolute; width: 150px; height: 170px; top: 6px; border-radius: 14px; }
+.month { height: 104px; }
+.sh { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+.sh b { font-size: 20px; font-weight: 600; }
+.sh span { font-size: 16px; color: var(--l3); }
+.shr { height: 3px; margin: 6px 0 4px; }
+.tk { height: 68px; display: flex; position: relative; }
+.tk .m { flex: 1; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 14px; min-width: 0; }
+.tk .blob { width: 36px; height: 36px; display: grid; place-items: center; color: var(--accent); flex: none; }
+.tk .blob svg.ic { width: 17px; height: 17px; }
+.tk .m b { font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.tk .m b i { font-style: normal; font-size: 12px; font-weight: 500; color: var(--l2); background: color-mix(in srgb, var(--label) 7%, transparent); border-radius: 9px; padding: 1px 7px; }
+.tk .m span { font-size: 13px; color: var(--l2); display: block; margin-top: 3px; }
+.tk .s { width: 104px; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; font-size: 17px; }
+.tk .perf { position: absolute; top: 9px; bottom: 9px; right: 104px; width: 2px; }
+.tk.ghost .m b { font-size: 15.5px; }
+.tk.ghost .s { font-size: 14px; color: var(--l2); width: auto; padding-right: 16px; gap: 4px; }
+
+/* 空状态 */
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 120px 36px 0; }
+.slip { width: 64px; height: 76px; margin-bottom: 18px; }
+.empty h3 { font-size: 22px; font-weight: 700; }
+.empty p { font-size: 15px; color: var(--l2); margin-top: 8px; line-height: 1.5; }
+.pbtn { margin-top: 22px; padding: 12px 26px; border-radius: 24px; background: var(--accent); color: var(--onaccent); font-size: 16px; font-weight: 600; }
+.lbtn { position: relative; margin-top: 14px; padding-right: 4px; font-size: 15.5px; color: var(--label); display: flex; align-items: center; gap: 6px; }
+.lbtn svg.ic { width: 18px; height: 18px; }
+.empty .hint { margin-top: 40px; width: 100%; text-align: left; }
+
+/* 弹层 */
+.sheetbg { background: var(--dim); }
+.sheet { position: absolute; top: 58px; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 38px 38px 0 0; display: flex; flex-direction: column; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--l3); margin: 6px auto 0; }
+.sheet-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; }
+.sheet-top b { font-size: 17px; }
+.sheet-top .round { width: 40px; height: 40px; font-size: 15px; color: var(--l2); }
+.sc { flex: 1; overflow-y: auto; padding: 0 20px 24px; scrollbar-width: none; }
+.sc::-webkit-scrollbar { display: none; }
+.intro { font-size: 13.5px; color: var(--l2); line-height: 1.55; margin: 6px 4px 16px; }
+
+/* 候选 */
+.cand { margin-bottom: 12px; padding: 14px 16px 0; }
+.cand .r1 { display: flex; align-items: center; gap: 12px; }
+.ini { width: 36px; height: 36px; flex: none; display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+.cand .r1 .tx { flex: 1; min-width: 0; }
+.cand .r1 b { display: block; font-size: 17px; font-weight: 500; }
+.cand .r1 span { display: block; font-size: 13px; color: var(--l2); margin-top: 3px; line-height: 1.4; }
+.cand .amt { text-align: right; font-size: 18px; }
+.cand .amt small { display: block; font-size: 12px; color: var(--l2); font-family: -apple-system, "PingFang SC", sans-serif; }
+.cand .rr { height: 3px; margin: 12px 0 0; }
+.cand .acts { display: flex; }
+.cand .acts div { flex: 1; text-align: center; padding: 11px 0 13px; font-size: 15.5px; }
+.cand .acts .no { color: var(--l2); }
+.cand .acts .yes { font-weight: 600; }
+.cand .acts .vr { width: 2px; flex: none; padding: 0; margin: 8px 0; }
+.fine { font-size: 12.5px; color: var(--l2); line-height: 1.55; margin: 6px 4px 0; }
+
+/* 编辑页（示意） */
+.edtk { margin-top: 10px; padding: 8px 18px 6px; }
+.ef { display: flex; justify-content: space-between; align-items: center; min-height: 54px; font-size: 17px; }
+.ef span { color: var(--l2); }
+.ef .serif { font-size: 26px; }
+.ef .cat { display: flex; align-items: center; gap: 10px; }
+.ef .cat .blob { width: 32px; height: 32px; display: grid; place-items: center; }
+.ef .cat svg.ic { width: 16px; height: 16px; }
+.er { height: 3px; }
+.more { display: flex; justify-content: space-between; align-items: center; margin: 18px 6px 0; font-size: 16px; }
+.more svg.ic { width: 13px; height: 13px; color: var(--l3); transform: rotate(90deg); }
+.note { margin: 22px 6px 0; font-size: 13.5px; line-height: 1.55; color: var(--l2); }
+.note b { color: var(--label); font-weight: 500; }
+.new { position: relative; }
+.newtag { position: absolute; right: -14px; top: -12px; font-size: 10.5px; font-weight: 700; color: var(--red); letter-spacing: 1px; background: var(--paper); padding: 0 4px; }
+
+/* 对话 */
+.chat { padding: 8px 16px; display: flex; flex-direction: column; gap: 14px; }
+.ub { align-self: flex-end; max-width: 78%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.thumbs { display: flex; gap: 6px; }
+.shot { width: 74px; height: 132px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.15); padding: 8px 6px; display: flex; flex-direction: column; gap: 5px; }
+body.dark .shot { background: #1c1c1e; }
+.shot i { display: block; height: 4px; border-radius: 2px; background: rgba(0,0,0,.18); }
+body.dark .shot i { background: rgba(255,255,255,.2); }
+.shot .sr { display: flex; gap: 4px; align-items: center; }
+.shot .sr em { width: 12px; height: 12px; border-radius: 3px; background: rgba(0,0,0,.25); flex: none; }
+body.dark .shot .sr em { background: rgba(255,255,255,.3); }
+.shot .sr div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.bubble { background: var(--accent); color: var(--onaccent); padding: 9px 14px; border-radius: 18px; font-size: 16px; }
+.ai { font-size: 16px; line-height: 1.55; }
+.ai .muted { color: var(--l2); font-size: 14px; }
+.card { padding: 6px 14px; }
+.crow { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+.crow .blob { width: 30px; height: 30px; display: grid; place-items: center; flex: none; }
+.crow svg.ic { width: 15px; height: 15px; }
+.crow .tx { flex: 1; }
+.crow .tx b { display: block; font-size: 15.5px; font-weight: 500; }
+.crow .tx span { display: block; font-size: 12.5px; color: var(--l2); }
+.crow .tx span em { font-style: normal; color: var(--red); }
+.crow .a { font-size: 16px; }
+.crr { height: 3px; }
+.undo { display: flex; justify-content: space-between; font-size: 14px; color: var(--l2); padding: 8px 2px 2px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { padding: 8px 14px; font-size: 15px; }
+.composer { position: absolute; left: 12px; right: 12px; bottom: 30px; height: 96px; border-radius: 26px; background: var(--surface); box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 6px 20px rgba(0,0,0,.06); padding: 14px 18px; color: var(--l3); font-size: 16px; }
+
+/* 手绘层 */
+[data-hd] { position: relative; isolation: isolate; }
+svg.hd { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
+
+/* 这次新加的 */
+.app { width: 36px; height: 36px; border-radius: 9px; flex: none; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 17px; box-shadow: 0 0 0 .5px rgba(0,0,0,.12); }
+.app.sm { width: 26px; height: 26px; border-radius: 7px; font-size: 13px; box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 2px rgba(0,0,0,.1); }
+.a-cursor { background: linear-gradient(160deg, #3a3a3a, #111); }
+.a-tv { background: linear-gradient(160deg, #4f8df7, #2a5bd8); }
+.a-im { background: linear-gradient(160deg, #39b1ff, #1677ff); }
+.stack { display: flex; flex: none; width: 40px; height: 34px; position: relative; }
+.stack .app { position: absolute; }
+.stack .app:first-child { left: 0; top: 0; }
+.stack .app:last-child { left: 13px; top: 8px; }
+.tk .fresh { opacity: 1; }
+.tk .dim { opacity: .32; }
+
+/* B：全部订阅下面一行字 */
+.inl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--l2); margin: 2px 2px 6px; }
+.inl b { color: var(--label); font-weight: 500; }
+.inl .go { margin-left: auto; color: var(--label); display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+.inl svg.ic { width: 14px; height: 14px; color: var(--accent); flex: none; }
+
+/* 刚找到的图标 */
+.found { margin-bottom: 12px; padding: 14px 14px 14px 16px; }
+.found .r1 { display: flex; align-items: center; gap: 12px; }
+.found .tx { flex: 1; min-width: 0; }
+.found .tx b { display: block; font-size: 17px; font-weight: 500; }
+.found .tx span { display: block; font-size: 13px; color: var(--l2); margin-top: 3px; }
+.found .blob { width: 36px; height: 36px; display: grid; place-items: center; color: var(--accent); flex: none; }
+.found .blob svg.ic { width: 17px; height: 17px; }
+.nope { flex: none; padding: 6px 14px; font-size: 15px; cursor: pointer; user-select: none; }
+.undo2 { flex: none; font-size: 14px; color: var(--l2); cursor: pointer; padding: 6px 2px; }
+.found .rr { height: 3px; margin: 12px 0 0; }
+.found .tell { display: flex; justify-content: space-between; align-items: center; padding: 11px 2px 0; font-size: 15.5px; font-weight: 500; cursor: pointer; }
+.found .tell svg.ic { width: 13px; height: 13px; color: var(--l3); }
+.found.wrong .tx b { color: var(--l2); }
+
+/* 意见反馈 */
+.fchat { padding: 10px 16px; display: flex; flex-direction: column; gap: 12px; }
+.tb { display: flex; gap: 8px; align-items: flex-start; max-width: 86%; }
+.mark { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.rb { padding: 9px 14px; border-radius: 18px; font-size: 16px; line-height: 1.45; background: color-mix(in srgb, var(--label) 6%, transparent); }
+.ibar { position: absolute; left: 0; right: 0; bottom: 26px; padding: 8px 16px; display: flex; align-items: flex-end; gap: 10px; }
+.field { flex: 1; border-radius: 20px; background: var(--glass); box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 4px 16px rgba(0,0,0,.06); padding: 10px 14px; font-size: 16px; line-height: 1.45; }
+.field .caret { display: inline-block; width: 2px; height: 19px; background: #2f7bf6; vertical-align: -4px; margin-left: 1px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.send { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--onaccent); display: grid; place-items: center; font-size: 18px; font-weight: 700; flex: none; }
+.callout { position: absolute; left: 22px; right: 22px; bottom: 156px; font-size: 13px; line-height: 1.5; color: var(--l2); text-align: center; }
+
+/* 长按后的确认 */
+.lift { position: absolute; left: 20px; right: 20px; top: 300px; z-index: 3; background: var(--paper); border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.22); }
+.cmenu { position: absolute; left: 20px; top: 384px; width: 236px; border-radius: 20px; background: var(--glass); backdrop-filter: blur(20px); box-shadow: 0 12px 40px rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.08); z-index: 3; }
+.cmenu div { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; font-size: 17px; }
+.cmenu div + div { border-top: .5px solid color-mix(in srgb, var(--label) 12%, transparent); }
+.cmenu svg.ic { width: 20px; height: 20px; }
+.cmenu .del { color: var(--red); }
+.cmenu .hl { background: color-mix(in srgb, var(--label) 8%, transparent); border-radius: 20px 20px 0 0; }
+.veil { position: absolute; inset: 0; background: rgba(0,0,0,.18); backdrop-filter: blur(3px); z-index: 2; }
+.dialog { position: absolute; left: 10px; right: 10px; bottom: 30px; z-index: 4; display: flex; flex-direction: column; gap: 8px; }
+.dialog .grp { border-radius: 26px; background: var(--glass); backdrop-filter: blur(24px); box-shadow: 0 0 0 .5px rgba(0,0,0,.08); overflow: hidden; }
+.dialog .t { text-align: center; padding: 14px 20px 12px; font-size: 13px; color: var(--l2); line-height: 1.45; }
+.dialog .t b { display: block; font-size: 13.5px; font-weight: 600; color: var(--l2); }
+.dialog .opt2 { text-align: center; padding: 16px; font-size: 18px; border-top: .5px solid color-mix(in srgb, var(--label) 12%, transparent); }
+.dialog .cancel { text-align: center; padding: 16px; font-size: 18px; font-weight: 600; }
+.arrow { position: absolute; z-index: 6; font-size: 12.5px; color: #b8402a; font-weight: 600; }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 9v6l5-3z" fill="currentColor"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 5c.6 4.2 2.6 6.2 6.8 6.8-4.2.6-6.2 2.6-6.8 6.8-.6-4.2-2.6-6.2-6.8-6.8C8.4 11.2 10.4 9.2 11 5z" fill="currentColor"/><path d="M18.2 2.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z" fill="currentColor"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 9.2 4.7 4.7 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4.5M5.5 5c4-2 7 2 13 0v9c-6 2-9-2-13 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<div class="top">
+  <h1>订阅 · 找到图标后的提示和「图标不对」</h1>
+  <span class="btn off" id="darkbtn" onclick="toggleDark()">深色</span>
+</div>
+<p class="lead">
+  浅色、半透明的是订阅页<b>现有</b>的内容，只用来示意位置；墨色、标了「新」的是这次<b>新加</b>的。彩色方块是 App 图标的示意，真机上是真图标。<br>
+  现在的情况：打开订阅页时在后台查图标，查到的那一行会「盖章」换上真图标，但不说一声；长按一行有「图标不对」，点了只是换回分类图标，没有别的去处。<br>
+  这次加两件事：查到新图标时说一声；说「不对」之后，可以顺手去意见反馈，草稿已经替你写好。还是纸面加手绘线，不加新颜色、不用白底卡片。
+</p>
+
+<h2 class="sec">一、找到图标后怎么说一声</h2>
+<div class="row">
+  <div class="col"><div class="label">A 概览页顶部一行（推荐）<small>和「账本里有 2 笔像订阅」同一个样子、同一个位置（两条都有时，图标这条在下面）。左边叠着刚找到的图标，点开看清单。点开过就不再出现；没点开的，3 天后自己收起。</small></div><div class="phone" id="p1"></div></div>
+  <div class="col"><div class="label">B 「全部订阅」下面一行字<small>更轻：不占顶部，只在列表标题下写一行灰字，「看看」点开同一个清单。缺点是订阅页往下滑才看得到，可能错过。</small></div><div class="phone" id="p2"></div></div>
+  <div class="col"><div class="label">为什么不用浮出来的小胶囊<small>App 里的轻提示（AppToast）定好了只说一句话、几秒后自己收起，不放按钮。「不对可以反馈」要让人点，放进胶囊会和这条规矩冲突，也容易没看清就消失了。所以只画了 A、B 两种。</small></div></div>
+</div>
+
+<h2 class="sec">二、点开：刚找到的图标</h2>
+<div class="row">
+  <div class="col"><div class="label">清单（可以点「不对」「撤销」试试）<small>每个图标下面写它是从哪儿来的（App Store 上哪个 App，或者哪个官网），一眼就能看出认错没有。点「不对」：这一行马上换回分类图标，同时告诉服务端（和现在长按里的「图标不对」一样）。手滑点错可以撤销。</small></div><div class="phone sheetbg" id="p3"></div></div>
+  <div class="col"><div class="label">「告诉我们对的是哪个」→ 意见反馈<small>打开意见反馈，输入框里已经写好：哪个订阅、现在用的是哪个图标。补一句对的是什么就能发；什么都不补直接发也行。反馈只能发文字，所以带过去的是这段说明，不是图片；你在后台看到后用运维脚本改指向。</small></div><div class="phone" id="p4"></div></div>
+</div>
+
+<h2 class="sec">三、长按里的「图标不对」也接上</h2>
+<div class="row">
+  <div class="col"><div class="label">长按一行 → 图标不对<small>菜单不变。</small></div><div class="phone" id="p5"></div></div>
+  <div class="col"><div class="label">点了之后问一句<small>先换回分类图标，再从底部问要不要去意见反馈；「去意见反馈」打开的就是上面那个写好草稿的页面，「不用了」就结束。现在点完什么都不说，用户不知道生效没有。</small></div><div class="phone" id="p6"></div></div>
+</div>
+
+<script>
+// ---------- 手绘图形：和 HandDrawnShapes.swift 同一套算法（拷自 2026-12-09-membership-paper-style.html） ----------
+const MASK = (1n << 64n) - 1n, GOLD = 0x9E3779B97F4A7C15n;
+function J(seed) {
+  let s = (BigInt.asUintN(64, BigInt(seed)) + GOLD) & MASK;
+  return () => {
+    s = (s + GOLD) & MASK; let v = s;
+    v = ((v ^ (v >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+    v = ((v ^ (v >> 27n)) * 0x94D049BB133111EBn) & MASK;
+    v = v ^ (v >> 31n);
+    return Number(v >> 11n) / 9007199254740992 * 2 - 1;
+  };
+}
+const f = n => n.toFixed(2);
+function boxPath(w, h, cr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  let tx, ty;
+  ty = wb(); q(w - r, ty, w / 2 + wb(12), wb(1.8));
+  tx = w + wb(); q(tx, r, w + wb(), wb());
+  tx = w + wb(); q(tx, h - r, w + wb(1.8), h / 2 + wb(8));
+  ty = h + wb(); q(w - r, ty, w + wb(), h + wb());
+  ty = h + wb(); q(r, ty, w / 2 + wb(12), h + wb(1.8));
+  tx = wb(); q(tx, h - r, wb(), h + wb());
+  tx = wb(); q(tx, r, wb(1.8), h / 2 + wb(8));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+function ticketPath(w, h, cr, stub, nr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s, nx = w - stub;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  const a = (tx, ty) => { d += ` A${nr} ${nr} 0 0 0 ${f(tx)} ${f(ty)}`; };
+  q(nx - nr, wb(0.8), (sx + nx - nr) / 2 + wb(8), wb(1.8));
+  a(nx + nr, wb(0.5));
+  q(w - r, wb(), (nx + nr + w - r) / 2 + wb(3), wb(1.2));
+  q(w + wb(), r, w + wb(), wb());
+  q(w + wb(), h - r, w + wb(1.8), h / 2 + wb(6));
+  q(w - r, h + wb(), w + wb(), h + wb());
+  q(nx + nr, h + wb(0.8), (w - r + nx + nr) / 2 + wb(3), h + wb(1.2));
+  a(nx - nr, h + wb(0.5));
+  q(r, h + wb(), (nx - nr + r) / 2 + wb(8), h + wb(1.8));
+  q(wb(), h - r, wb(), h + wb());
+  q(wb(), r, wb(1.8), h / 2 + wb(6));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+function rulePath(w, h, seed, vertical) {
+  const L = vertical ? h : w, T = vertical ? w : h;
+  const j = J(seed), amp = Math.min(T / 2, 1.1), n = Math.max(2, Math.floor(L / 80)), step = L / n, pts = [];
+  for (let i = 0; i <= n; i++) {
+    let x = step * i;
+    if (i === 0) x += (j() + 1) * 2; else if (i === n) x -= (j() + 1) * 2;
+    pts.push([x, T / 2 + j() * amp]);
+  }
+  const P = p => vertical ? `${f(p[1])} ${f(p[0])}` : `${f(p[0])} ${f(p[1])}`;
+  let d = `M${P(pts[0])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${P(pts[i])} ${P(m)}`;
+  }
+  return d + ` L${P(pts[pts.length - 1])}`;
+}
+function blobPath(w, h, seed) {
+  const j = J(seed), n = 7, pts = [];
+  for (let i = 0; i < n; i++) {
+    const ang = (i + j() * 0.22) / n * 2 * Math.PI, reach = 1.04 + j() * 0.09;
+    pts.push([w / 2 + Math.cos(ang) * w / 2 * reach, h / 2 + Math.sin(ang) * h / 2 * reach]);
+  }
+  const mid = i => { const c = pts[i % n], x = pts[(i + 1) % n]; return [(c[0] + x[0]) / 2, (c[1] + x[1]) / 2]; };
+  let d = `M${f(mid(n - 1)[0])} ${f(mid(n - 1)[1])}`;
+  for (let i = 0; i < n; i++) d += ` Q${f(pts[i][0])} ${f(pts[i][1])} ${f(mid(i)[0])} ${f(mid(i)[1])}`;
+  return d + 'Z';
+}
+const hd = o => `data-hd='${JSON.stringify(o)}'`;
+function paint(root = document) {
+  root.querySelectorAll('[data-hd]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.hd), w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    let body = '';
+    const stroke = `stroke:var(${o.c || '--label'});stroke-opacity:${o.op ?? 1};stroke-width:${o.lw || 1};fill:none;stroke-linecap:round;stroke-linejoin:round;${o.dash ? `stroke-dasharray:${o.dash}` : ''}`;
+    if (o.k === 'box' || o.k === 'ticket') {
+      const d = o.k === 'box' ? boxPath(w, h, o.r, o.seed) : ticketPath(w, h, o.r, o.stub, o.nr, o.seed);
+      if (o.fill) body += `<path d="${d}" style="fill:var(${o.fill});fill-opacity:${o.fop ?? 1}"/>`;
+      body += `<path d="${d}" style="${stroke}"/>`;
+    } else if (o.k === 'rule') {
+      body = `<path d="${rulePath(w, h, o.seed, o.v)}" style="${stroke}"/>`;
+    } else if (o.k === 'blob') {
+      body = `<path d="${blobPath(w, h, o.seed)}" style="fill:var(--accent);fill-opacity:${o.op ?? .08}"/>`;
+    }
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  });
+}
+const ic = (id, cls = 'ic') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+
+// ---------- 片段 ----------
+const status = `<div class="status"><span>9:41</span><i>●●● ▮</i></div>`;
+const NEW = `<span class="newtag">新</span>`;
+const nav = status + `<div class="nav"><div class="round">‹</div><b>订阅</b><div class="round">${ic('plus')}</div></div>`;
+const seg = `<div class="seg"><span>概览</span><span>日历</span></div>`;
+const app = (k, letter, sm) => `<div class="app ${sm ? 'sm' : ''} a-${k}">${letter}</div>`;
+const fan = `<div class="fan old">${[0, 1, 2].map(i => `<div class="c" style="left:${96 + i * 18}px;transform:rotate(${(i - 1) * 6}deg)" ${hd({ k: 'box', r: 14, seed: 40 + i, op: .5, lw: 1.1, fill: '--paper' })}></div>`).join('')}</div>`;
+const month = `<div class="month old" ${hd({ k: 'box', r: 18, seed: 29, op: .5, lw: 1.1 })}></div>`;
+const subs = [
+  [null, 'play', '爱奇艺', '3 天后', '每月 · 12/17 扣费', '¥25.00'],
+  [['cursor', 'C'], 'spark', 'Cursor Pro', '9 天后', '每月 · 12/23 扣费', '$20.00'],
+  [['tv', '腾'], 'play', '腾讯视频', '14 天后', '每月 · 12/28 扣费', '¥30.00'],
+];
+const tickets = subs.map(([found, i, n, chip, sub, amt], k) => `<div class="tk" ${hd({ k: 'ticket', r: 16, stub: 104, nr: 6.5, seed: 200 + k, op: .3, lw: 1.1 })}>
+  <div class="m">${found ? `<div class="fresh">${app(found[0], found[1])}</div>` : `<div class="blob dim" ${hd({ k: 'blob', seed: 300 + k })}>${ic(i)}</div>`}<div class="dim"><b>${n}<i>${chip}</i></b><span>${sub}</span></div></div>
+  <div class="perf dim" ${hd({ k: 'rule', seed: 210 + k, v: 1, op: .25, lw: 1, dash: '3.5 3.5' })}></div><div class="s serif dim">${amt}</div></div>`).join('');
+const subHead = `<div class="sh old"><b>全部订阅</b><span>3 项</span></div><div class="shr old" ${hd({ k: 'rule', seed: 9, op: .6, lw: 1.3 })}></div>`;
+
+// A：顶部一行
+const iconHint = `<div class="hint new" ${hd({ k: 'box', r: 18, seed: 71, op: .55, lw: 1.2 })}>${NEW}
+  <div class="stack">${app('cursor', 'C', true)}${app('tv', '腾', true)}</div>
+  <div class="tx"><b>为你找到了 Cursor Pro、腾讯视频的图标</b><span>认错了的话，点开告诉我们</span></div>${ic('chev', 'chev')}</div>`;
+document.getElementById('p1').innerHTML = nav + seg + `<div class="sbody">${iconHint}${fan}${month}${subHead}${tickets}</div>`;
+
+// B：全部订阅下面一行字
+const inline = `<div class="inl new">${NEW}${ic('spark')}<span>为 <b>Cursor Pro、腾讯视频</b> 找到了图标</span><span class="go">看看${ic('chev', 'chev')}</span></div>`;
+document.getElementById('p2').innerHTML = nav + seg + `<div class="sbody">${fan}${month}${subHead}${inline}${tickets}</div>`;
+
+// 清单
+const rows = [
+  { id: 'cursor', app: ['cursor', 'C'], cat: 'spark', name: 'Cursor Pro', from: '官网 cursor.com', wrong: false },
+  { id: 'tv', app: ['tv', '腾'], cat: 'play', name: '腾讯视频', from: 'App Store 上的「腾讯视频」', wrong: false },
+  { id: 'cloud', app: ['im', 'IM'], cat: 'cloud', name: '腾讯云服务器', from: 'App Store 上的「腾讯云IM」', wrong: true },
+];
+const foundRow = (r, k) => r.wrong
+  ? `<div class="found wrong" ${hd({ k: 'box', r: 20, seed: 401 + k * 7, op: .55, lw: 1.15 })}>
+      <div class="r1"><div class="blob" ${hd({ k: 'blob', seed: 402 + k * 7 })}>${ic(r.cat)}</div>
+      <div class="tx"><b>${r.name}</b><span>已换回分类图标，谢谢告诉我们</span></div><div class="undo2" onclick="flip('${r.id}')">撤销</div></div>
+      <div class="rr" ${hd({ k: 'rule', seed: 403 + k * 7, op: .3, lw: 1 })}></div>
+      <div class="tell">告诉我们对的是哪个${ic('chev')}</div></div>`
+  : `<div class="found" ${hd({ k: 'box', r: 20, seed: 401 + k * 7, op: .55, lw: 1.15 })}>
+      <div class="r1">${app(r.app[0], r.app[1])}<div class="tx"><b>${r.name}</b><span>${r.from}</span></div>
+      <div class="nope" onclick="flip('${r.id}')" ${hd({ k: 'box', r: 15, seed: 404 + k * 7, op: .45, lw: 1.1 })}>不对</div></div></div>`;
+function renderSheet() {
+  const p3 = document.getElementById('p3');
+  p3.innerHTML = status + `<div class="sheet"><div class="grab"></div>
+    <div class="sheet-top"><div class="round">✕</div><b>刚找到的图标</b><div style="width:40px"></div></div>
+    <div class="sc"><p class="intro">按订阅名在 App Store 和官网找的，偶尔会认错。认错的点「不对」，那一行换回原来的分类图标。</p>
+    ${rows.map(foundRow).join('')}
+    <p class="fine">找图标时只发订阅名，不发金额和日期。</p></div></div>`;
+  paint(p3);
+}
+function flip(id) { const r = rows.find(x => x.id === id); r.wrong = !r.wrong; renderSheet(); }
+renderSheet();
+
+// 意见反馈：草稿已写好
+document.getElementById('p4').innerHTML = status + `<div class="nav"><div class="round">‹</div><b>意见反馈</b><div style="width:44px"></div></div>
+  <div class="fchat old">
+    <div class="tb"><div class="mark serif" ${hd({ k: 'blob', seed: 801, op: .12 })}>芽</div><div class="rb">你好，这里是芽豆账本。有问题或建议直接写下来，我们会尽快回复。</div></div>
+  </div>
+  <p class="callout new">${NEW}草稿已经写好，补一句对的是哪个就能发</p>
+  <div class="ibar new"><div class="field">订阅「腾讯云服务器」的图标不对，现在用的是 App Store 上「腾讯云IM」的图标。对的应该是：<span class="caret"></span></div><div class="send">↑</div></div>`;
+
+// 长按菜单
+const lifted = (found) => `<div class="tk" ${hd({ k: 'ticket', r: 16, stub: 104, nr: 6.5, seed: 220, op: .45, lw: 1.1 })}>
+  <div class="m">${found ? app('im', 'IM') : `<div class="blob" ${hd({ k: 'blob', seed: 221 })}>${ic('cloud')}</div>`}<div><b>腾讯云服务器<i>20 天后</i></b><span>每月 · 1/3 扣费</span></div></div>
+  <div class="perf" ${hd({ k: 'rule', seed: 222, v: 1, op: .25, lw: 1, dash: '3.5 3.5' })}></div><div class="s serif">¥99.00</div></div>`;
+document.getElementById('p5').innerHTML = nav + seg + `<div class="sbody old">${fan}${month}${subHead}${tickets}</div>
+  <div class="veil"></div><div class="lift">${lifted(true)}</div>
+  <div class="cmenu"><div class="hl"><span>图标不对</span>${ic('flag')}</div><div class="del"><span>删除</span>${ic('trash')}</div></div>`;
+document.getElementById('p6').innerHTML = nav + seg + `<div class="sbody old">${fan}${month}${subHead}${tickets}</div>
+  <div class="veil"></div><div class="lift">${lifted(false)}</div>
+  <div class="dialog new"><div class="grp"><div class="t"><b>已换回分类图标</b>要告诉我们对的是哪个吗？</div><div class="opt2">去意见反馈</div></div><div class="grp"><div class="cancel">不用了</div></div></div>`;
+
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  document.getElementById('darkbtn').classList.toggle('off', !document.body.classList.contains('dark'));
+  paint();
+}
+const qs = new URLSearchParams(location.search);
+if (qs.has('dark')) toggleDark();
+document.fonts.ready.then(() => paint());
+paint();
+</script>
+</body></html>
