@@ -31105,19 +31105,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upcoming charges lined up card by card, a calendar to see each day, and as many subscriptions as you like."
+            "value" : "A calendar of charges day by day, and as many subscriptions as you like."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近期扣费一张张排好，月历上按天看；订阅想记多少记多少。"
+            "value" : "月历上按天看哪天扣了哪几笔；订阅想记多少记多少。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近期扣款一張張排好，月曆上按天看；訂閱想記多少記多少。"
+            "value" : "月曆上按天看哪天扣了哪幾筆；訂閱想記多少記多少。"
           }
         }
       }
@@ -31129,19 +31129,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See when the next charge comes and how much"
+            "value" : "See each day's charges on a calendar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一笔哪天扣、扣多少，一眼看到"
+            "value" : "月历按天看扣费，哪天扣了哪几笔一目了然"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一筆哪天扣、扣多少，一眼看到"
+            "value" : "月曆按天看扣款，哪天扣了哪幾筆一目瞭然"
           }
         }
       }
@@ -31153,19 +31153,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A calendar of charges by day, with this month's total"
+            "value" : "Flip back to last month or ahead to next"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月历按天看扣费，这个月扣了多少一清二楚"
+            "value" : "前后翻月，回看上个月、提前看下个月"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月曆按天看扣款，這個月扣了多少一清二楚"
+            "value" : "前後翻月，回看上個月、提前看下個月"
           }
         }
       }
@@ -31201,19 +31201,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subscription overview and calendar"
+            "value" : "Subscription Calendar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订阅概览与日历"
+            "value" : "订阅日历"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "訂閱總覽與月曆"
+            "value" : "訂閱月曆"
           }
         }
       }
@@ -38542,6 +38542,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多"
+          }
+        }
+      }
+    },
+    "subscription.ended.collapsed" : {
+      "comment" : "读屏：「已结束」一组已收起",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
+          }
+        }
+      }
+    },
+    "subscription.ended.count" : {
+      "comment" : "订阅概览底部收起来的一组：已结束的订阅个数，%lld 为个数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ended"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已结束 %lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已結束 %lld 個"
+          }
+        }
+      }
+    },
+    "subscription.ended.expanded" : {
+      "comment" : "读屏：「已结束」一组已展开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展開"
+          }
+        }
+      }
+    },
+    "subscription.ended.saved" : {
+      "comment" : "订阅概览「已结束」一组标题的后半句，%@ 为取消后省下的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ saved since cancelling"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消后已省下 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消後已省下 %@"
           }
         }
       }

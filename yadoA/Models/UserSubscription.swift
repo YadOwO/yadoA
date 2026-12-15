@@ -297,6 +297,50 @@ enum UserSubscriptionSchedule {
         return backwardDays.reversed() + forwardDays
     }
 
+    /// 数排期往前、往后推算时最多走几步，防止异常数据（例如很早以前的每周订阅）算太久。
+    private static let maxScheduleSteps = 10_000
+
+    /// 某天之后（不含这一天）到某天为止（含这一天）按排期会扣几次；算「取消后已省下」用。
+    ///
+    /// 排期起始日可能晚于开始那天（例如取消时把能用到的日子往前改了），先往回推到开始那天之后的第一期，再往后数。
+    ///
+    /// - Parameters:
+    ///   - startDay: 从这一天之后算起，这一天本身不算。
+    ///   - endDay: 算到这一天，含这一天。
+    ///   - anchorDay: 排期起始的扣费日。
+    ///   - frequency: 扣费周期。
+    /// - Returns: 扣费次数；`endDay` 不晚于 `startDay` 时为 0。
+    static func chargeCount(after startDay: Int, through endDay: Int, anchorDay: Int, frequency: RecurringFrequency) -> Int {
+        guard endDay > startDay else { return 0 }
+        var current = anchorDay
+        var steps = 0
+        // 起始日晚于开始那天：往回推到开始那天之后的第一期
+        while current > startDay, steps < maxScheduleSteps,
+              let previous = RecurringSchedule.day(before: current, frequency: frequency, anchorDay: anchorDay),
+              previous < current, previous > startDay {
+            current = previous
+            steps += 1
+        }
+        // 起始日不晚于开始那天：往后推到开始那天之后的第一期
+        while current <= startDay {
+            guard steps < maxScheduleSteps,
+                  let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
+                  next > current
+            else { return 0 }
+            current = next
+            steps += 1
+        }
+        var count = 0
+        while current <= endDay, count < maxScheduleSteps {
+            count += 1
+            guard let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
+                  next > current
+            else { break }
+            current = next
+        }
+        return count
+    }
+
     /// 两个 `YYYYMMDD` 业务日之间相差的天数（`endDay - startDay`）。
     ///
     /// - Parameters:

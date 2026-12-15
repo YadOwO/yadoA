@@ -83,12 +83,134 @@ struct UserSubscriptionOverviewTests {
         #expect(decoded == .semiannually)
     }
 
+    // MARK: - 概览
+
+    @Test("在扣费的订阅不到 4 个时不画卡叠；已取消的不算")
+    func upcomingFanNeedsFourCharging() {
+        let today = 20261201
+        let three = (0 ..< 3).map { Self.subscription(name: "订阅\($0)", anchorDay: 20261210 + $0) }
+        let cancelled = Self.subscription(name: "已取消", status: .cancelled, anchorDay: 20261110, accessEndDay: 20261209)
+        let trial = Self.subscription(name: "试用", status: .trial, anchorDay: 20261220)
+        #expect(!UserSubscriptionListPresentation.showsUpcomingFan(subscriptions: three, today: today))
+        #expect(!UserSubscriptionListPresentation.showsUpcomingFan(subscriptions: three + [cancelled], today: today))
+        #expect(UserSubscriptionListPresentation.showsUpcomingFan(subscriptions: three + [trial], today: today))
+    }
+
+    @Test("过了能用的日子的已取消订阅收进「已结束」，还能用的留在主列表")
+    func endedGroupSplitsExpired() throws {
+        let calendar = try Self.calendar()
+        let today = 20261215
+        let active = Self.subscription(name: "视频", anchorDay: 20261220)
+        let usable = Self.subscription(name: "还能用", status: .cancelled, anchorDay: 20261101, accessEndDay: 20261231)
+        let expired = Self.subscription(name: "已到期", status: .cancelled, anchorDay: 20260901, accessEndDay: 20260930)
+        expired.createdAt = try #require(TransactionDay.date(from: 20260801, calendar: calendar))
+        let all = [expired, usable, active]
+        let rows = UserSubscriptionListPresentation.rows(
+            subscriptions: all,
+            existingRuleIDs: [],
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            locale: Locale(identifier: "zh-Hans"),
+            calendar: calendar
+        )
+        let sections = UserSubscriptionListPresentation.overviewSections(
+            rows: rows,
+            subscriptions: all,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            calendar: calendar
+        )
+        let currentTitles: [String] = sections.current.map(\.title)
+        #expect(currentTitles == ["视频", "还能用"])
+        let ended = try #require(sections.ended)
+        let endedTitles: [String] = ended.rows.map(\.title)
+        #expect(endedTitles == ["已到期"])
+        // 9 月 30 日之后本该扣 10 月 1 日、11 月 1 日、12 月 1 日三期
+        #expect(ended.savedAmount == 90)
+
+        let noEnded = UserSubscriptionListPresentation.overviewSections(
+            rows: rows.filter { $0.title != "已到期" },
+            subscriptions: [active, usable],
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            calendar: calendar
+        )
+        #expect(noEnded.ended == nil)
+        #expect(noEnded.current.count == 2)
+    }
+
+    @Test("省下的钱：从能用到的那天和添加那天里晚的一天之后算起，到今天为止")
+    func savedAmountStartsAfterLaterOfAccessEndAndCreation() throws {
+        let calendar = try Self.calendar()
+        let today = 20261215
+
+        // 取消以后才记进来的：只算 11 月 10 日添加以后的 12 月 1 日一期
+        let addedLate = Self.subscription(amount: 30, status: .cancelled, anchorDay: 20260901, accessEndDay: 20260930)
+        addedLate.createdAt = try #require(TransactionDay.date(from: 20261110, calendar: calendar))
+        #expect(Self.saved(addedLate, today: today, calendar: calendar) == 30)
+
+        // 排期起始日晚于能用到的日子：往回推，10 月 1 日、11 月 1 日、12 月 1 日都算
+        let anchorLater = Self.subscription(amount: 30, status: .cancelled, anchorDay: 20261201, accessEndDay: 20260930)
+        anchorLater.createdAt = try #require(TransactionDay.date(from: 20260801, calendar: calendar))
+        #expect(Self.saved(anchorLater, today: today, calendar: calendar) == 90)
+
+        // 今天正好是本该扣费的日子，今天也算
+        let dueToday = Self.subscription(amount: 25, status: .cancelled, anchorDay: 20261115, accessEndDay: 20261114)
+        dueToday.createdAt = try #require(TransactionDay.date(from: 20261001, calendar: calendar))
+        #expect(Self.saved(dueToday, today: today, calendar: calendar) == 50)
+
+        // 刚过能用的日子、下一期还没到：已结束，但省下 0
+        let justEnded = Self.subscription(amount: 30, status: .cancelled, anchorDay: 20261116, accessEndDay: 20261214)
+        justEnded.createdAt = try #require(TransactionDay.date(from: 20261001, calendar: calendar))
+        #expect(justEnded.phase(today: today) == .expired)
+        #expect(Self.saved(justEnded, today: today, calendar: calendar) == 0)
+
+        // 还能用的、订阅中的不算省下
+        let usable = Self.subscription(amount: 30, status: .cancelled, anchorDay: 20261101, accessEndDay: 20261231)
+        #expect(Self.saved(usable, today: today, calendar: calendar) == 0)
+        let active = Self.subscription(amount: 30, anchorDay: 20261101)
+        #expect(Self.saved(active, today: today, calendar: calendar) == 0)
+    }
+
+    @Test("省下的钱按最后的价格、主货币算；外币按今天的汇率；新周期也能算")
+    func savedAmountUsesLatestRateAndMoreCycles() throws {
+        let calendar = try Self.calendar()
+        let today = 20261215
+        let chatGPT = Self.subscription(amount: 140, status: .cancelled, anchorDay: 20260915, accessEndDay: 20261014)
+        chatGPT.setForeignAmount(ForeignAmount(amount: 20, currencyCode: "USD", rate: Decimal(string: "7.0")!))
+        chatGPT.createdAt = try #require(TransactionDay.date(from: 20260901, calendar: calendar))
+        let latestRate: (String) -> Decimal? = { $0 == "USD" ? Decimal(string: "7.2") : nil }
+        // 10 月 15 日、11 月 15 日、12 月 15 日三期，每期 $20 × 7.2
+        let saved = UserSubscriptionListPresentation.savedAmount(
+            for: chatGPT,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            latestRate: latestRate,
+            calendar: calendar
+        )
+        #expect(saved == 432)
+
+        let insurance = Self.subscription(amount: 600, frequency: .semiannually, status: .cancelled, anchorDay: 20250601, accessEndDay: 20251130)
+        insurance.createdAt = try #require(TransactionDay.date(from: 20250501, calendar: calendar))
+        // 12 月 1 日、6 月 1 日、12 月 1 日三期
+        #expect(Self.saved(insurance, today: today, calendar: calendar) == 1800)
+    }
+
     // MARK: - 辅助
 
     private static func calendar() throws -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
         return calendar
+    }
+
+    private static func saved(_ subscription: UserSubscription, today: Int, calendar: Calendar) -> Decimal {
+        UserSubscriptionListPresentation.savedAmount(
+            for: subscription,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            calendar: calendar
+        )
     }
 
     private static func subscription(
@@ -112,6 +234,24 @@ struct UserSubscriptionOverviewTests {
             reminderDaysBefore: nil,
             note: nil,
             recurringRuleID: nil,
+            createdAt: .now,
+            updatedAt: .now
+        )
+    }
+
+    private static func rule(nextDueDay: Int) -> RecurringRule {
+        RecurringRule(
+            id: UUID(),
+            entryTypeRawValue: BookkeepingEntryType.expense.rawValue,
+            accountID: UUID(),
+            categoryKey: BookkeepingCategoryKey.other,
+            amount: 30,
+            note: "已记账",
+            frequencyRawValue: RecurringFrequency.monthly.rawValue,
+            anchorDay: 20261115,
+            nextDueDay: nextDueDay,
+            endDay: nil,
+            pausedAt: nil,
             createdAt: .now,
             updatedAt: .now
         )
