@@ -71,6 +71,12 @@ struct UserSubscriptionListView: View {
     /// 「截图导入」旁边要不要写「新」字；页面出现时读一次。
     @State private var isScreenshotImportNew = false
 
+    /// 正在看的「刚找到的图标」清单；关上时据此把说了不对的告诉服务端。
+    @State private var iconFindingsSession: SubscriptionIconFindingsSession?
+
+    /// 是否打开「刚找到的图标」清单。
+    @State private var isIconFindingsPresented = false
+
     /// 删除确认框所需的最小信息，概览票据、月历票据与基础版列表共用。
     private struct DeletionCandidate: Equatable {
         let id: UUID
@@ -112,6 +118,13 @@ struct UserSubscriptionListView: View {
             calendar: calendar
         )
         let pageStyle = UserSubscriptionPageStyle(isMember: membership?.isMember)
+        // 按名字新查到图标的订阅，顶部说一声；离线模式下不显示图标，也不提
+        let iconFindings: [SubscriptionIconFinding] = (privacyAgreement?.allowsNetwork ?? true)
+            ? SubscriptionIconFinding.make(
+                finds: SubscriptionIconStore.shared.findsToAnnounce(names: subscriptions.map(\.name), now: now),
+                rows: rows
+            )
+            : []
 
         Group {
             if rows.isEmpty {
@@ -129,6 +142,8 @@ struct UserSubscriptionListView: View {
                     isAtFreeLimit: isAtFreeLimit,
                     ledgerFindingCount: ledgerCandidates.count,
                     onOpenLedgerFindings: openLedgerCandidates,
+                    iconFindings: iconFindings,
+                    onOpenIconFindings: { openIconFindings(iconFindings) },
                     onOpen: { openEditor(for: $0) },
                     onDelete: { row in
                         requestDelete(DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping))
@@ -139,6 +154,7 @@ struct UserSubscriptionListView: View {
                 case .overview:
                     overviewList(
                         rows: rows,
+                        iconFindings: iconFindings,
                         today: today,
                         currentMonth: currentMonth,
                         latestRate: latestRate
@@ -227,6 +243,14 @@ struct UserSubscriptionListView: View {
             isOffline: privacyAgreement?.isOfflineMode ?? false
         )) {
             await refreshServiceIcons()
+        }
+        .subscriptionWrongIconFollowUp()
+        .sheet(isPresented: $isIconFindingsPresented, onDismiss: finishIconFindings) {
+            if let session = iconFindingsSession {
+                NavigationStack {
+                    SubscriptionIconFindingsView(session: session)
+                }
+            }
         }
         .onAppear {
             if canImportScreenshots {
@@ -317,6 +341,7 @@ struct UserSubscriptionListView: View {
     /// 概览视图：即将扣费扇形卡叠 + 本月三态实扣卡 + 全部订阅穿孔票据 + 常年总账分类饼图。
     private func overviewList(
         rows: [UserSubscriptionRowPresentation],
+        iconFindings: [SubscriptionIconFinding],
         today: Int,
         currentMonth: HomeMonth,
         latestRate: (String) -> Decimal?
@@ -351,6 +376,15 @@ struct UserSubscriptionListView: View {
             if !ledgerCandidates.isEmpty {
                 Section {
                     UserSubscriptionLedgerFindingRow(count: ledgerCandidates.count, action: openLedgerCandidates)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 6, trailing: 2))
+                }
+            }
+
+            if !iconFindings.isEmpty {
+                Section {
+                    SubscriptionIconFindingRow(findings: iconFindings) { openIconFindings(iconFindings) }
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 6, trailing: 2))
@@ -811,6 +845,28 @@ struct UserSubscriptionListView: View {
         FeatureNewMarkStore().noteUsed(.subscriptionScreenshotImport)
         isScreenshotImportNew = false
         isScreenshotPickerPresented = true
+    }
+
+    /// 打开「刚找到的图标」清单；点开过的不再在顶部提。
+    private func openIconFindings(_ findings: [SubscriptionIconFinding]) {
+        guard !findings.isEmpty else { return }
+        AppHaptics.play(.tap)
+        iconFindingsSession = SubscriptionIconFindingsSession(findings: findings)
+        isIconFindingsPresented = true
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.15)) {
+            SubscriptionIconStore.shared.markFindsSeen(Set(findings.map(\.key)))
+        }
+    }
+
+    /// 「刚找到的图标」清单关上了：把还说着不对的告诉服务端（没登录时只在本机换回）。
+    private func finishIconFindings() {
+        guard let session = iconFindingsSession else { return }
+        iconFindingsSession = nil
+        guard let authStore, authStore.isAuthenticated else { return }
+        let api = SubscriptionIconAPI(accessToken: { try await authStore.accessTokenForAIService() })
+        Task {
+            await session.reportRejections(api: api)
+        }
     }
 
     /// 打开候选清单。

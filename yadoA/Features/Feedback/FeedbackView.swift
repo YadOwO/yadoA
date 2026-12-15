@@ -16,10 +16,17 @@ struct FeedbackView: View {
     @State private var conversation: FeedbackConversation?
 
     /// 输入框里的文字；换账号时保留，方便登录后接着发。
-    @State private var draft = ""
+    @State private var draft: String
 
     /// 打开期间拉取新消息的间隔。
     static let pollInterval: Duration = .seconds(15)
+
+    /// 打开意见反馈页。
+    ///
+    /// - Parameter initialDraft: 输入框里预先写好的文字（如订阅「图标不对」带过来的说明），用户可以改了再发。
+    init(initialDraft: String = "") {
+        _draft = State(initialValue: initialDraft)
+    }
 
     var body: some View {
         Group {
