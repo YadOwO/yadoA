@@ -105,7 +105,7 @@ struct VoiceRecurringToolExecutorTests {
         #expect(try #require(try fetchRule(saved.ruleID, in: container)).isFinished)
     }
 
-    @Test("新建：下一期早于今天、结束日期早于第一期、金额或日期格式不对、账户已停用都返回 invalid_input，不写入")
+    @Test("新建：下一期早于今天、结束日期早于第一期、金额或日期格式不对、账户已停用、订阅专用周期都返回 invalid_input，不写入")
     func createErrors() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let cash = try makeAccount(balance: 1000, in: container)
@@ -115,11 +115,12 @@ struct VoiceRecurringToolExecutorTests {
             accountID: String? = nil,
             amount: String = "800",
             nextDueDate: String = "2026-11-01",
-            endDate: String? = nil
+            endDate: String? = nil,
+            frequency: VoiceRecurringFrequency = .monthly
         ) -> VoiceToolOutput {
             executor.execute(.createRecurringRule(id: "c", input: VoiceCreateRecurringRuleInput(
                 type: .expense, amount: amount, accountId: accountID ?? cash.uuidString,
-                categoryId: ExpenseCategory.housing.rawValue, note: nil, frequency: .monthly,
+                categoryId: ExpenseCategory.housing.rawValue, note: nil, frequency: frequency,
                 nextDueDate: nextDueDate, endDate: endDate, inferredFields: []
             ))).result.output
         }
@@ -133,6 +134,8 @@ struct VoiceRecurringToolExecutorTests {
         #expect(create(endDate: "下个月") == .failure(.invalidInput))
         #expect(create(accountID: "not-a-uuid") == .failure(.invalidInput))
         #expect(create(accountID: inactive.uuidString) == .failure(.invalidInput))
+        // 每半年等周期只用于订阅，周期记账编辑页没有这些选项
+        #expect(create(frequency: .semiannually) == .failure(.invalidInput))
         #expect(try ruleCount(in: container) == 0)
         #expect(try transactionCount(in: container) == 0)
     }
@@ -318,7 +321,7 @@ struct VoiceRecurringToolExecutorTests {
         #expect(try balance(cash, in: container) == 1000)
     }
 
-    @Test("修改：找不到规则返回 not_found；没有要改的、下一期早于今天、结束日期早于下一期返回 invalid_input，规则不变")
+    @Test("修改：找不到规则返回 not_found；没有要改的、下一期早于今天、结束日期早于下一期、改成订阅专用周期返回 invalid_input，规则不变")
     func updateErrors() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let cash = try makeAccount(balance: 1000, in: container)
@@ -337,12 +340,15 @@ struct VoiceRecurringToolExecutorTests {
         #expect(update(ruleID.uuidString, VoiceRecurringRulePatch(endDate: .set("2026-10-31"))) == .failure(.invalidInput))
         // 暂停与非法内容一起给出时整次不生效，不会只暂停
         #expect(update(ruleID.uuidString, VoiceRecurringRulePatch(amount: "0", isPaused: true)) == .failure(.invalidInput))
+        // 每两年等周期只用于订阅，每月的规则不能改成这些周期
+        #expect(update(ruleID.uuidString, VoiceRecurringRulePatch(frequency: .biennially)) == .failure(.invalidInput))
 
         let rule = try #require(try fetchRule(ruleID, in: container))
         #expect(rule.amount == 800)
         #expect(rule.nextDueDay == 20261101)
         #expect(rule.endDay == nil)
         #expect(rule.pausedAt == nil)
+        #expect(rule.frequency == .monthly)
     }
 
     // MARK: - 删除

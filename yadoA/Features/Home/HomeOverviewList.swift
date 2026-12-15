@@ -48,18 +48,20 @@ struct HomeOverviewList: View {
                         // 空状态不走 List：分组列表自带的边距和末尾留白会让内容高出可视区，产生多余的滚动。
                         // 内容刚好不超过可视高度，只保留边界回弹用于切换月份。
                         ScrollView {
-                            HomeEmptyState(isLedgerEmpty: monthNavigator.availableMonths.isEmpty)
-                                .frame(
-                                    maxWidth: .infinity,
-                                    minHeight: max(0, containerGeometry.size.height - 2)
-                                )
-                                // 空状态居中，扣费那一行压在顶上的空白里，不多出滚动
-                                .overlay(alignment: .top) {
-                                    if let subscriptionCharge {
-                                        HomeSubscriptionChargeRow(charge: subscriptionCharge, isAmountVisible: areAmountsVisible)
-                                            .padding(.horizontal, 22)
-                                    }
+                            // 扣费那一行按正常布局排在空状态上方，大字号时也不会盖住空状态；
+                            // 内容放得下时总高仍等于可视高度，不多出滚动
+                            VStack(spacing: 0) {
+                                if let subscriptionCharge {
+                                    HomeSubscriptionChargeRow(charge: subscriptionCharge, isAmountVisible: areAmountsVisible)
+                                        .padding(.horizontal, 22)
                                 }
+                                HomeEmptyState(isLedgerEmpty: monthNavigator.availableMonths.isEmpty)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                            .frame(
+                                maxWidth: .infinity,
+                                minHeight: max(0, containerGeometry.size.height - 2)
+                            )
                         }
                     } else {
                         List {

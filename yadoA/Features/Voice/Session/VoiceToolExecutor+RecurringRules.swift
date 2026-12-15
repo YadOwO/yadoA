@@ -59,7 +59,10 @@ extension VoiceToolExecutor {
     }
 
     func createRecurringRule(_ input: VoiceCreateRecurringRuleInput) -> (VoiceToolOutput, [VoiceChange]) {
+        let frequency = RecurringFrequency(input.frequency)
         guard let accountID = UUID(uuidString: input.accountId),
+              // 与编辑页一致，周期记账只能选这几种周期；每半年等是订阅专用的
+              RecurringFrequency.recurringRuleChoices.contains(frequency),
               let nextDueDay = Self.transactionDay(from: input.nextDueDate),
               // 与编辑页一致，下一期只能是今天及以后；补记过去的账由 create_transaction 负责
               nextDueDay >= today,
@@ -90,7 +93,7 @@ extension VoiceToolExecutor {
                     amount: amount,
                     foreign: foreign,
                     note: Self.writtenNote(input.note),
-                    frequency: RecurringFrequency(input.frequency),
+                    frequency: frequency,
                     nextDueDay: nextDueDay,
                     endDay: endDay
                 ),
@@ -127,6 +130,12 @@ extension VoiceToolExecutor {
             return (.failure(.notEditable), [])
         }
         guard var change = Self.recurringRuleChange(from: input.patch, today: today) else {
+            return (.failure(.invalidInput), [])
+        }
+        // 与编辑页一致，不能改成订阅专用的周期；从订阅留下的规则沿用原周期可以照常保存
+        if let newFrequency = change.frequency,
+           !RecurringFrequency.recurringRuleChoices.contains(newFrequency),
+           newFrequency != rule.frequency {
             return (.failure(.invalidInput), [])
         }
         // 金额按改完后的币种理解；换了外币时带上最新汇率，币种没变时沿用规则的汇率

@@ -182,7 +182,7 @@ struct HomeSubscriptionChargeRow: View {
 
     /// 读屏念的一句：哪天扣、扣谁，金额显示着时再念金额。
     private var spokenText: String {
-        ([dayTitle, nameText] + (isAmountVisible ? [amountText] : [])).joined(separator: "，")
+        ([dayTitle, nameText] + (isAmountVisible ? [amountText] : [])).joined(separator: ", ")
     }
 
     /// 按当前语言解析 String Catalog 文案。
