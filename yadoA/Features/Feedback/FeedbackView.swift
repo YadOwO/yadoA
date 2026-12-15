@@ -21,11 +21,18 @@ struct FeedbackView: View {
     /// 打开期间拉取新消息的间隔。
     static let pollInterval: Duration = .seconds(15)
 
+    /// 点「登录」时由调用方接管的动作；为 nil 时直接打开登录页。
+    ///
+    /// 本页放在弹层里时使用：登录页叠在 App 根部、位于弹层之下，调用方要先关掉弹层再打开登录页，否则点了看不到登录页。
+    private let onSignIn: (() -> Void)?
+
     /// 打开意见反馈页。
     ///
     /// - Parameter initialDraft: 输入框里预先写好的文字（如订阅「图标不对」带过来的说明），用户可以改了再发。
-    init(initialDraft: String = "") {
+    /// - Parameter onSignIn: 本页放在弹层里时传入，点「登录」先关闭弹层再打开登录页；不传时直接打开登录页。
+    init(initialDraft: String = "", onSignIn: (() -> Void)? = nil) {
         _draft = State(initialValue: initialDraft)
+        self.onSignIn = onSignIn
     }
 
     var body: some View {
@@ -79,7 +86,11 @@ struct FeedbackView: View {
             Text(text("feedback.signIn.message"))
         } actions: {
             Button {
-                signInPresentation.present(reason: .feedback)
+                if let onSignIn {
+                    onSignIn()
+                } else {
+                    signInPresentation.present(reason: .feedback)
+                }
             } label: {
                 Text(text("auth.sign_in.action"))
                     .onAccentForeground()

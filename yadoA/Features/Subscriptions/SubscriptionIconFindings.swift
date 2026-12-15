@@ -170,13 +170,18 @@ extension View {
 struct SubscriptionIconFeedbackSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    /// 未登录时点「登录」用：先关掉本弹层再打开登录页，登录页在弹层之下。
+    @Environment(SignInPresentation.self) private var signInPresentation
 
     /// 草稿。
     let draft: String
 
     var body: some View {
         NavigationStack {
-            FeedbackView(initialDraft: draft)
+            FeedbackView(initialDraft: draft, onSignIn: {
+                dismiss()
+                signInPresentation.present(reason: .feedback)
+            })
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(AccountLocalization.string("common.close", locale: locale), systemImage: "xmark") {
@@ -400,6 +405,8 @@ final class SubscriptionIconFindingsSession {
 struct SubscriptionIconFindingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    /// 未登录时在反馈页点「登录」用：先关掉整个清单弹层再打开登录页，登录页在弹层之下。
+    @Environment(SignInPresentation.self) private var signInPresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 这次打开的清单。
@@ -450,7 +457,11 @@ struct SubscriptionIconFindingsView: View {
             }
         }
         .navigationDestination(for: SubscriptionIconFeedbackRequest.self) { request in
-            FeedbackView(initialDraft: request.draft)
+            // dismiss 取的是清单弹层根页面的，关掉的是整个弹层，而不只是退回清单
+            FeedbackView(initialDraft: request.draft, onSignIn: {
+                dismiss()
+                signInPresentation.present(reason: .feedback)
+            })
         }
     }
 
