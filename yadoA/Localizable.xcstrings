@@ -38426,6 +38426,486 @@
         }
       }
     },
+    "subscription.icon.feedback.draft.app" : {
+      "comment" : "意见反馈输入框里预先写好的草稿：%1$@ 是订阅名，%2$@ 是图标所属 App 在 App Store 上的名字；用户接着写对的是哪个",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The icon for my subscription “%1$@” is wrong. It's using the icon of “%2$@” from the App Store. The right one is: "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅「%1$@」的图标不对，现在用的是 App Store 上「%2$@」的图标。对的应该是："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱「%1$@」的圖示不對，現在用的是 App Store 上「%2$@」的圖示。對的應該是："
+          }
+        }
+      }
+    },
+    "subscription.icon.feedback.draft.plain" : {
+      "comment" : "意见反馈输入框里预先写好的草稿（不知道图标从哪来时）：%@ 是订阅名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The icon for my subscription “%@” is wrong. The right one is: "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅「%@」的图标不对。对的应该是："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱「%@」的圖示不對。對的應該是："
+          }
+        }
+      }
+    },
+    "subscription.icon.feedback.draft.website" : {
+      "comment" : "意见反馈输入框里预先写好的草稿：%1$@ 是订阅名，%2$@ 是图标取自的官网域名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The icon for my subscription “%1$@” is wrong. It's using the icon from the website %2$@. The right one is: "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅「%1$@」的图标不对，现在用的是官网 %2$@ 上的图标。对的应该是："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱「%1$@」的圖示不對，現在用的是官網 %2$@ 上的圖示。對的應該是："
+          }
+        }
+      }
+    },
+    "subscription.icon.finding.detail" : {
+      "comment" : "订阅页顶部「刚找到的图标」那一行的第二行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If any look wrong, tap to tell us"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "认错了的话，点开告诉我们"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "認錯了的話，點開告訴我們"
+          }
+        }
+      }
+    },
+    "subscription.icon.finding.title.many" : {
+      "comment" : "订阅页顶部那一行：按名字新找到了 3 个以上订阅的图标；%1$@、%2$@ 是前两个订阅名，%3$lld 是总个数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found icons for %3$lld subscriptions, including %1$@ and %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为你找到了 %1$@、%2$@ 等 %3$lld 个订阅的图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為你找到了 %1$@、%2$@ 等 %3$lld 個訂閱的圖示"
+          }
+        }
+      }
+    },
+    "subscription.icon.finding.title.one" : {
+      "comment" : "订阅页顶部那一行：按名字新找到了一个订阅的图标；%@ 是订阅名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found an icon for %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为你找到了 %@ 的图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為你找到了 %@ 的圖示"
+          }
+        }
+      }
+    },
+    "subscription.icon.finding.title.two" : {
+      "comment" : "订阅页顶部那一行：按名字新找到了两个订阅的图标；%1$@、%2$@ 是订阅名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found icons for %1$@ and %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为你找到了 %1$@、%2$@ 的图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為你找到了 %1$@、%2$@ 的圖示"
+          }
+        }
+      }
+    },
+    "subscription.icon.findings.footer" : {
+      "comment" : "「刚找到的图标」清单底部的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only subscription names are sent to find icons, never amounts or dates."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找图标时只发订阅名，不发金额和日期。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找圖示時只傳送訂閱名稱，不傳送金額和日期。"
+          }
+        }
+      }
+    },
+    "subscription.icon.findings.intro" : {
+      "comment" : "「刚找到的图标」清单顶部的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found by subscription name on the App Store and official websites, so one may be wrong. Tap Wrong to switch that subscription back to its category icon."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按订阅名在 App Store 和官网找的，偶尔会认错。认错的点「不对」，那一行换回原来的分类图标。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依訂閱名稱在 App Store 和官網找的，偶爾會認錯。認錯的點「不對」，那一列換回原本的分類圖示。"
+          }
+        }
+      }
+    },
+    "subscription.icon.findings.rejected" : {
+      "comment" : "「刚找到的图标」清单：点了「不对」后订阅名下面的一行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched back to the category icon. Thanks for telling us."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已换回分类图标，谢谢告诉我们"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已換回分類圖示，謝謝告訴我們"
+          }
+        }
+      }
+    },
+    "subscription.icon.findings.tell" : {
+      "comment" : "「刚找到的图标」清单：点了「不对」后多出的一行，点了打开意见反馈",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell Us the Right One"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告诉我们对的是哪个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告訴我們對的是哪個"
+          }
+        }
+      }
+    },
+    "subscription.icon.findings.title" : {
+      "comment" : "「刚找到的图标」清单的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icons We Just Found"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刚找到的图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剛找到的圖示"
+          }
+        }
+      }
+    },
+    "subscription.icon.findings.undo" : {
+      "comment" : "「刚找到的图标」清单：撤销刚才点的「不对」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復原"
+          }
+        }
+      }
+    },
+    "subscription.icon.findings.wrong" : {
+      "comment" : "「刚找到的图标」清单每张卡片右边的按钮：这个图标认错了",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不對"
+          }
+        }
+      }
+    },
+    "subscription.icon.source.app" : {
+      "comment" : "「刚找到的图标」清单：图标来自 App Store 上的哪个 App；%@ 是 App 名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” on the App Store"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 上的「%@」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 上的「%@」"
+          }
+        }
+      }
+    },
+    "subscription.icon.source.website" : {
+      "comment" : "「刚找到的图标」清单：图标取自哪个官网；%@ 是官网域名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the website %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官网 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官網 %@"
+          }
+        }
+      }
+    },
+    "subscription.icon.wrong.followup.feedback" : {
+      "comment" : "长按「图标不对」之后的追问：打开意见反馈",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to Feedback"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去意见反馈"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去意見回饋"
+          }
+        }
+      }
+    },
+    "subscription.icon.wrong.followup.message" : {
+      "comment" : "长按「图标不对」之后的追问正文",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Want to tell us the right one?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要告诉我们对的是哪个吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要告訴我們對的是哪個嗎？"
+          }
+        }
+      }
+    },
+    "subscription.icon.wrong.followup.skip" : {
+      "comment" : "长按「图标不对」之后的追问：不去意见反馈",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Thanks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不用了"
+          }
+        }
+      }
+    },
+    "subscription.icon.wrong.followup.title" : {
+      "comment" : "长按「图标不对」之后的追问标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched Back to the Category Icon"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已换回分类图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已換回分類圖示"
+          }
+        }
+      }
+    },
     "subscription.add" : {
       "comment" : "订阅页添加按钮",
       "extractionState" : "manual",

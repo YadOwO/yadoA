@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 订阅服务图标：本机记录的键、什么时候再问、要查哪些名字、图标地址核对，向 yado_ai 查询并记下结果，以及「图标不对」。
+/// 订阅服务图标：本机记录的键、什么时候再问、要查哪些名字、图标地址核对，向 yado_ai 查询并记下结果，「图标不对」，
+/// 以及「刚找到的图标」和带去意见反馈的草稿。
 @Suite("订阅服务图标")
 @MainActor
 struct SubscriptionIconStoreTests {
@@ -94,6 +95,30 @@ struct SubscriptionIconStoreTests {
         #expect(SubscriptionIconStore.validatedIconURL("http://is1-ssl.mzstatic.com/a.png") == nil)
         #expect(SubscriptionIconStore.validatedIconURL("https://evil.example.com/a.png") == nil)
         #expect(SubscriptionIconStore.validatedIconURL("https://mzstatic.com.evil.example/a.png") == nil)
+    }
+
+    @Test("官网图标：yado_ai 上的图片路径按 AI 服务地址补全，路径和文件名不对的不认")
+    func validatesOwnImagePath() {
+        let base = URL(string: "https://ai-api.yado1225.top")!
+        let file = String(repeating: "ab", count: 16) + ".png"
+
+        let url = SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)", base: base)
+
+        #expect(url?.absoluteString == "https://ai-api.yado1225.top/v1/yadoa/subscription-icons/images/\(file)")
+
+        // 存进本机记录的形式只有路径，用时再按当前的 AI 服务地址补全
+        let stored: URL? = SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)", base: nil)
+        #expect(stored?.relativeString == "/v1/yadoa/subscription-icons/images/\(file)")
+        let storedPath: URL = URL(string: "/v1/yadoa/subscription-icons/images/\(file)")!
+        let resolved: URL = SubscriptionIconStore.resolvedIconURL(storedPath, base: base)
+        #expect(resolved.absoluteString == "https://ai-api.yado1225.top/v1/yadoa/subscription-icons/images/\(file)")
+        let appStoreIcon: URL = URL(string: Self.iconURLString)!
+        let resolvedAppStoreIcon: URL = SubscriptionIconStore.resolvedIconURL(appStoreIcon, base: base)
+        #expect(resolvedAppStoreIcon == appStoreIcon)
+        #expect(SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/../../secret.png", base: base) == nil)
+        #expect(SubscriptionIconStore.validatedIconURL("/v1/yadoa/subscription-icons/images/\(file)?x=1", base: base) == nil)
+        #expect(SubscriptionIconStore.validatedIconURL("/v1/other/\(file)", base: base) == nil)
+        #expect(SubscriptionIconStore.validatedIconURL("https://evil.example.com/v1/yadoa/subscription-icons/images/\(file)", base: base) == nil)
     }
 
     @Test("超出上限时删掉最早查的记录")
@@ -310,13 +335,171 @@ struct SubscriptionIconStoreTests {
         #expect(StubURLProtocol.recordedRequests(for: reportEndpoint).count == 1)
     }
 
-    @Test("清除本地数据时清掉本机记录")
+    @Test("清除本地数据时清掉本机记录和「刚找到的图标」")
     func clearRemovesStoredEntries() throws {
         let defaults = try Self.makeDefaults()
         defaults.set(Data("{}".utf8), forKey: SubscriptionIconStore.storageKey)
+        defaults.set(Data("[]".utf8), forKey: SubscriptionIconStore.recentFindsStorageKey)
 
         SubscriptionIconStore.clear(in: defaults)
 
         #expect(defaults.data(forKey: SubscriptionIconStore.storageKey) == nil)
+        #expect(defaults.data(forKey: SubscriptionIconStore.recentFindsStorageKey) == nil)
+    }
+
+    // MARK: - 刚找到的图标
+
+    /// 官网图标的路径。
+    private static let websiteIconPath = "/v1/yadoa/subscription-icons/images/0123456789abcdef0123456789abcdef.png"
+
+    /// 服务端返回：Netflix 来自 App Store，Cursor Pro 取自官网，健身房没找到。
+    private static let foundWithSourcesResponse = Data(
+        (#"{"icons":[{"name":"Netflix","status":"found","iconUrl":"\#(iconURLString)","appName":"Netflix","website":null},"#
+            + #"{"name":"Cursor Pro","status":"found","iconUrl":"\#(websiteIconPath)","appName":"Cursor","website":"cursor.com"},"#
+            + #"{"name":"健身房","status":"not_found","iconUrl":null,"appName":null,"website":null}]}"#).utf8
+    )
+
+    @Test("新查到图标的记进「刚找到」，带上从哪来；没找到的不记，重启后还在")
+    func refreshRecordsRecentFindsWithSources() async throws {
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.foundWithSourcesResponse)
+        let defaults = try Self.makeDefaults()
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        let names = ["Netflix", "Cursor Pro", "健身房"]
+
+        await store.refresh(names: names, region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
+
+        let finds = store.findsToAnnounce(names: names, region: Self.region, now: Self.now)
+        #expect(finds.map(\.name) == ["Netflix", "Cursor Pro"])
+        #expect(store.iconSource(forName: "Netflix", region: Self.region) == SubscriptionIconSource(appName: "Netflix", website: nil))
+        let cursor = try #require(store.iconSource(forName: "cursor pro", region: Self.region))
+        #expect(cursor.websiteHost == "cursor.com")
+        #expect(store.iconSource(forName: "健身房", region: Self.region) == nil)
+
+        let reloaded = SubscriptionIconStore(defaults: defaults, catalog: try Self.makeCatalog())
+        #expect(reloaded.findsToAnnounce(names: names, region: Self.region, now: Self.now).count == 2)
+    }
+
+    @Test("30 天后核对还是同一个图标：不算新找到；点开看过的不再提")
+    func recheckWithSameIconIsNotAnnouncedAgain() async throws {
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        let api = Self.makeAPI(endpoint: endpoint)
+
+        await store.refresh(names: ["Netflix"], region: Self.region, api: api, now: Self.now)
+        let key = SubscriptionIconStore.cacheKey(name: "Netflix", region: Self.region)
+        store.markFindsSeen([key])
+        #expect(store.findsToAnnounce(names: ["Netflix"], region: Self.region, now: Self.now).isEmpty)
+
+        let monthLater = Self.now.addingTimeInterval(30 * Self.day)
+        await store.refresh(names: ["Netflix"], region: Self.region, api: api, now: monthLater)
+
+        #expect(StubURLProtocol.recordedRequests(for: endpoint).count == 2)
+        #expect(store.findsToAnnounce(names: ["Netflix"], region: Self.region, now: monthLater).isEmpty)
+    }
+
+    @Test("本机名单里已经显示着同一个图标：按名字查到也不算新找到")
+    func catalogIconIsNotAnnounced() async throws {
+        let response = Data(
+            #"{"icons":[{"name":"B站","status":"found","iconUrl":"\#(SubscriptionIconCatalogTests.bilibili.iconUrl)","appName":"哔哩哔哩"}]}"#.utf8
+        )
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: response)
+        let defaults = try Self.makeDefaults()
+        // 名单更新前按名字问过、当时没找到；8 天后该再问了
+        let key = SubscriptionIconStore.cacheKey(name: "B站", region: Self.region)
+        let old = [key: SubscriptionIconStore.Entry(iconURL: nil, checkedAt: Self.now.addingTimeInterval(-8 * Self.day))]
+        defaults.set(try JSONEncoder().encode(old), forKey: SubscriptionIconStore.storageKey)
+        let catalog = try SubscriptionIconCatalogTests.makeCatalog(services: [SubscriptionIconCatalogTests.bilibili])
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: catalog)
+        #expect(store.iconURL(forName: "B站", region: Self.region)?.absoluteString == SubscriptionIconCatalogTests.bilibili.iconUrl)
+
+        await store.refresh(names: ["B站"], region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
+
+        #expect(StubURLProtocol.recordedRequests(for: endpoint).count == 1)
+        #expect(store.entries[key]?.appName == "哔哩哔哩")
+        #expect(store.recentFinds.isEmpty)
+    }
+
+    @Test("顶部只提：没看过、3 天内、订阅还在、显示的还是当时那个图标")
+    func findsToAnnounceFiltersStaleOnes() async throws {
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.foundWithSourcesResponse)
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        await store.refresh(names: ["Netflix", "Cursor Pro"], region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
+
+        #expect(store.findsToAnnounce(names: ["Netflix"], region: Self.region, now: Self.now).map(\.name) == ["Netflix"])
+        #expect(store.findsToAnnounce(names: ["Netflix", "Cursor Pro"], region: Self.region, now: Self.now.addingTimeInterval(3 * Self.day)).isEmpty)
+
+        store.rejectIcon(name: "Netflix", region: Self.region, now: Self.now)
+        #expect(store.findsToAnnounce(names: ["Netflix", "Cursor Pro"], region: Self.region, now: Self.now).map(\.name) == ["Cursor Pro"])
+    }
+
+    @Test("清单里点了不对再撤销：图标回来，记录恢复原样，不发报告")
+    func undoRejectionRestoresEntry() async throws {
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.foundWithSourcesResponse)
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        await store.refresh(names: ["Cursor Pro"], region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
+        let key = SubscriptionIconStore.cacheKey(name: "Cursor Pro", region: Self.region)
+        let before = store.entries[key]
+
+        let rejection = try #require(store.rejectIcon(name: "Cursor Pro", region: Self.region, now: Self.now.addingTimeInterval(60)))
+        #expect(store.iconURL(forName: "Cursor Pro", region: Self.region) == nil)
+        // 说了不对，来源还在：草稿要写现在用的是哪个图标
+        #expect(store.iconSource(forName: "Cursor Pro", region: Self.region)?.websiteHost == "cursor.com")
+
+        store.undoRejection(rejection)
+        #expect(store.entries[key] == before)
+        #expect(store.iconURL(forName: "Cursor Pro", region: Self.region) != nil)
+    }
+
+    @Test("清单关上时只把还说着不对的告诉服务端")
+    func findingsSessionReportsOnlyStillRejected() async throws {
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.foundWithSourcesResponse)
+        let reportEndpoint = StubURLProtocol.register(statusCode: 200, body: Data(#"{"isRecorded":true}"#.utf8))
+        let store = SubscriptionIconStore(defaults: try Self.makeDefaults(), session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        let names = ["Netflix", "Cursor Pro"]
+        await store.refresh(names: names, region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
+        let findings = store.findsToAnnounce(names: names, region: Self.region, now: Self.now).map { find in
+            SubscriptionIconFinding(
+                key: find.key,
+                name: find.name,
+                iconURL: find.iconURL,
+                symbolName: "app",
+                source: store.iconSource(forName: find.name, region: Self.region)
+            )
+        }
+        let netflix = try #require(findings.first { $0.name == "Netflix" })
+        let cursor = try #require(findings.first { $0.name == "Cursor Pro" })
+        let session = SubscriptionIconFindingsSession(findings: findings, store: store, region: Self.region)
+
+        session.reject(netflix)
+        session.reject(cursor)
+        session.undo(cursor)
+        await session.reportRejections(api: Self.makeAPI(endpoint: reportEndpoint))
+
+        #expect(session.isRejected(netflix))
+        #expect(!session.isRejected(cursor))
+        let requests = StubURLProtocol.recordedRequests(for: reportEndpoint)
+        #expect(requests.count == 1)
+        let sent = try JSONDecoder().decode([String: String].self, from: try #require(requests.first?.httpBody))
+        #expect(sent == ["name": "Netflix"])
+    }
+
+    @Test("带去意见反馈的草稿：写明订阅名和现在用的是哪个图标")
+    func feedbackDraftMentionsSource() throws {
+        let zh = Locale(identifier: "zh-Hans")
+        let app = SubscriptionIconSource(appName: "腾讯云IM", website: nil)
+        let site = SubscriptionIconSource(appName: "阿里云ECS", website: "aliyun.com/product/ecs")
+
+        #expect(
+            SubscriptionIconFeedbackDraft.text(name: " 腾讯云服务器 ", source: app, locale: zh)
+                == "订阅「腾讯云服务器」的图标不对，现在用的是 App Store 上「腾讯云IM」的图标。对的应该是："
+        )
+        #expect(
+            SubscriptionIconFeedbackDraft.text(name: "阿里云ECS", source: site, locale: zh)
+                == "订阅「阿里云ECS」的图标不对，现在用的是官网 aliyun.com 上的图标。对的应该是："
+        )
+        #expect(SubscriptionIconFeedbackDraft.text(name: "健身房", source: nil, locale: zh) == "订阅「健身房」的图标不对。对的应该是：")
+        #expect(site?.text(locale: zh) == "官网 aliyun.com")
+        #expect(app?.text(locale: zh) == "App Store 上的「腾讯云IM」")
+        #expect(SubscriptionIconSource(appName: " ", website: nil) == nil)
     }
 }

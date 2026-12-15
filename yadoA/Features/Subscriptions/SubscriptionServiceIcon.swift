@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 订阅服务的真实 App 图标：先看本机的图标库名单（`SubscriptionIconCatalog`），名单里没有的按订阅名去 yado_ai 查
-/// （服务端先查自己的图标库，再去 App Store 找），查到后替换列表里的分类图标。
+/// 订阅服务的真实图标：先看本机的图标库名单（`SubscriptionIconCatalog`），名单里没有的按订阅名去 yado_ai 查
+/// （服务端先查自己的图标库，再去 App Store 找，没有 App 的服务取官网图标），查到后替换列表里的分类图标。
+/// 官网图标存在 yado_ai 上，App 从 AI 服务地址下载，不直接连官网。本机只记路径，用时按当前的 AI 服务地址补全。
 ///
 /// - 只把订阅名和地区发给服务端，不发金额、日期等别的订阅信息；没登录、离线模式下不查，照旧显示分类图标。
 /// - 结果按「地区 + 订阅名」记在本机 `UserDefaults`，不进 SwiftData、不同步：图标由名字推出来，
@@ -11,7 +12,9 @@ import UIKit
 ///   服务端说「稍后再试」的不记、下次打开订阅页再问。
 /// - 用户在长按菜单里点「图标不对」：本机马上换回分类图标并告诉服务端（服务端攒够几个人的报错会停用这个叫法）；
 ///   7 天后再问，服务端给的还是同一个图标就继续不显示，换了别的才显示。
-/// - 图片走 `URLSession` 的默认缓存（Apple 图片 CDN 给的缓存期很长），解码后的图片留在内存里。
+/// - 按名字新查到（或换了）图标的订阅记进「刚找到的图标」，订阅页顶部说一声，点开可以逐个说不对，
+///   见 `SubscriptionIconFindingRow`。点开过或过了 3 天就不再提。
+/// - 图片走 `URLSession` 的默认缓存（Apple 图片 CDN 和 yado_ai 给的缓存期都很长），解码后的图片留在内存里。
 @Observable
 final class SubscriptionIconStore {
     /// 本机记下的一个名字的查询结果。
@@ -24,6 +27,17 @@ final class SubscriptionIconStore {
 
         /// 用户说过「图标不对」的图标地址；服务端再给同一个地址时也不显示。旧记录里没有这一项，读出来为 `nil`。
         var rejectedIconURL: URL? = nil
+
+        /// 图标所属服务的官方名（App Store 上的 App 名或官网服务名）；旧记录、没找到时为 `nil`。
+        var appName: String? = nil
+
+        /// 图标取自官网时的官网（如「cursor.com」）；来自 App Store、旧记录时为 `nil`。
+        var website: String? = nil
+
+        /// 图标从哪来；没找到或不知道时为 `nil`。
+        var source: SubscriptionIconSource? {
+            SubscriptionIconSource(appName: appName, website: website)
+        }
 
         /// 要显示的图标地址：没找到或被用户说过不对时为 `nil`。
         var visibleIconURL: URL? {
@@ -47,8 +61,47 @@ final class SubscriptionIconStore {
     /// 本机最多记多少个名字，超出时删最早查的。
     nonisolated static let maxEntries = 300
 
+    /// 「刚找到的图标」所用的 `UserDefaults` 键。
+    nonisolated static let recentFindsStorageKey = "subscription.serviceIcon.recentFinds.v1"
+
+    /// 刚找到的图标在订阅页顶部提几天。
+    nonisolated static let findNoticeInterval: TimeInterval = 3 * 24 * 60 * 60
+
+    /// 「刚找到的图标」最多记几个。
+    nonisolated static let maxRecentFinds = 20
+
+    /// 按名字新查到（或换了）图标的一个订阅。
+    nonisolated struct RecentFind: Codable, Equatable, Sendable {
+        /// 本机记录的键，见 `cacheKey(name:region:)`。
+        let key: String
+
+        /// 查询时发出的订阅名（去掉了首尾空白）。
+        let name: String
+
+        /// 当时查到的图标地址，保持本机记录里的形式；用户说过不对或又换了图标后，这一条就不再提。
+        let iconURL: URL
+
+        /// 查到的时刻。
+        let foundAt: Date
+
+        /// 用户是否已经点开看过。
+        var isSeen = false
+    }
+
+    /// 「图标不对」的撤销凭据：记着说不对之前的那条记录。
+    nonisolated struct Rejection: Equatable, Sendable {
+        /// 本机记录的键。
+        let key: String
+
+        /// 说不对之前的记录；之前没有（图标来自本机名单）时为 `nil`。
+        let previous: Entry?
+    }
+
     /// 已查过的名字，键见 `cacheKey(name:region:)`。
     private(set) var entries: [String: Entry]
+
+    /// 按名字新查到图标的订阅，先查到的在前。
+    private(set) var recentFinds: [RecentFind]
 
     /// 已下载并解码的图标，按图标地址存。
     private var images: [URL: UIImage] = [:]
@@ -82,6 +135,7 @@ final class SubscriptionIconStore {
         self.session = session
         self.catalog = catalog
         self.entries = Self.loadEntries(from: defaults)
+        self.recentFinds = Self.loadRecentFinds(from: defaults)
     }
 
     // MARK: - 读取
@@ -94,8 +148,20 @@ final class SubscriptionIconStore {
     /// - Parameters:
     ///   - name: 订阅名。
     ///   - region: 地区代码，默认取 `AppRegion.code`。
-    /// - Returns: 图标地址。
+    /// - Returns: 图标地址；官网图标已按当前的 AI 服务地址补全。
     func iconURL(forName name: String, region: String = SubscriptionIconStore.currentRegion) -> URL? {
+        storedIconURL(forName: name, region: region).map { Self.resolvedIconURL($0) }
+    }
+
+    /// 某个订阅名要显示的图标地址，保持本机记录里的形式（官网图标只是路径，不补全）。
+    ///
+    /// 和「说过不对」的地址比对都用这个形式：换了服务器地区再查到同一个路径时也能认出来。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 地区代码。
+    /// - Returns: 记录形式的图标地址；没查到、用户说过不对时为 `nil`。
+    private func storedIconURL(forName name: String, region: String) -> URL? {
         let entry = entries[Self.cacheKey(name: name, region: region)]
         if let found = entry?.iconURL {
             return found == entry?.rejectedIconURL ? nil : found
@@ -110,6 +176,58 @@ final class SubscriptionIconStore {
     /// - Returns: 解码后的图片。
     func image(for url: URL) -> UIImage? {
         images[url]
+    }
+
+    /// 某个订阅名的图标从哪来：按名字查到的看服务端给的说明，本机名单里的就是名单里那个 App。
+    ///
+    /// 说过不对之后也照样能取到，写意见反馈的草稿要用。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 地区代码。
+    /// - Returns: 来源；不知道时为 `nil`。
+    func iconSource(forName name: String, region: String = SubscriptionIconStore.currentRegion) -> SubscriptionIconSource? {
+        let entry = entries[Self.cacheKey(name: name, region: region)]
+        if entry?.iconURL != nil {
+            return entry?.source
+        }
+        return catalog.service(forName: name).flatMap { SubscriptionIconSource(appName: $0.name, website: nil) }
+    }
+
+    /// 订阅页顶部要提的「刚找到的图标」：没点开看过、3 天内找到、订阅还在、显示的还是当时那个图标。
+    ///
+    /// - Parameters:
+    ///   - names: 当前全部订阅名。
+    ///   - region: 地区代码。
+    ///   - now: 当前时刻。
+    /// - Returns: 要提的，先找到的在前。
+    func findsToAnnounce(
+        names: [String],
+        region: String = SubscriptionIconStore.currentRegion,
+        now: Date = .now
+    ) -> [RecentFind] {
+        let current = Set(names.map { Self.cacheKey(name: $0, region: region) })
+        return recentFinds.filter { find in
+            !find.isSeen
+                && now.timeIntervalSince(find.foundAt) < Self.findNoticeInterval
+                && current.contains(find.key)
+                && entries[find.key]?.visibleIconURL == find.iconURL
+        }
+    }
+
+    /// 用户点开看过了：这几个不再在订阅页顶部提。
+    ///
+    /// - Parameter keys: 看过的记录键。
+    func markFindsSeen(_ keys: Set<String>) {
+        guard recentFinds.contains(where: { keys.contains($0.key) && !$0.isSeen }) else { return }
+        recentFinds = recentFinds.map { find in
+            var find = find
+            if keys.contains(find.key) {
+                find.isSeen = true
+            }
+            return find
+        }
+        saveRecentFinds()
     }
 
     // MARK: - 查询与下载
@@ -136,14 +254,26 @@ final class SubscriptionIconStore {
         // 这里只收集本次查到的结果，网络都回来了再并进最新的记录：等待期间可能有人点了「图标不对」或清了数据
         let startGeneration = generation
         var results: [String: Entry] = [:]
+        // 按发出的顺序记，「刚找到」的顺序和订阅列表一致
+        var orderedKeys: [String] = []
+        var sentNames: [String: String] = [:]
         for batch in pending.chunked(into: SubscriptionIconAPI.maxNamesPerRequest) {
             guard let icons = try? await api.lookup(names: batch, region: region) else { break }
             for icon in icons {
                 let key = Self.cacheKey(name: icon.name, region: region)
+                if sentNames.updateValue(icon.name, forKey: key) == nil {
+                    orderedKeys.append(key)
+                }
                 switch icon.status {
                 case .found:
                     // 地址不合法时当作没找到，避免反复查
-                    results[key] = Entry(iconURL: icon.iconUrl.flatMap(Self.validatedIconURL), checkedAt: now)
+                    // 官网图标只记路径，不记当时的服务器域名：换了服务器地区后按新地址补全
+                    results[key] = Entry(
+                        iconURL: icon.iconUrl.flatMap { Self.validatedIconURL($0, base: nil) },
+                        checkedAt: now,
+                        appName: icon.appName,
+                        website: icon.website
+                    )
                 case .notFound:
                     results[key] = Entry(iconURL: nil, checkedAt: now)
                 case .retryLater, .unknown:
@@ -153,17 +283,35 @@ final class SubscriptionIconStore {
         }
         guard generation == startGeneration else { return }
         var merged = entries
-        for (key, result) in results {
+        var finds = recentFinds
+        for key in orderedKeys {
+            guard let result = results[key] else { continue }
             // 用户说过不对的地址一直记着：服务端还给同一个就继续不显示
-            merged[key] = Entry(
+            let entry = Entry(
                 iconURL: result.iconURL,
                 checkedAt: result.checkedAt,
-                rejectedIconURL: entries[key]?.rejectedIconURL
+                rejectedIconURL: entries[key]?.rejectedIconURL,
+                appName: result.appName,
+                website: result.website
             )
+            merged[key] = entry
+            // 这个名字原来显示的图标（含本机名单里的）和现在的不一样，才算新找到
+            if let name = sentNames[key],
+               let found = entry.visibleIconURL,
+               found != storedIconURL(forName: name, region: region) {
+                finds.removeAll { $0.key == key }
+                finds.append(RecentFind(key: key, name: name, iconURL: found, foundAt: now))
+            }
         }
-        guard merged != entries else { return }
-        entries = Self.trimmed(merged)
-        saveEntries()
+        if merged != entries {
+            entries = Self.trimmed(merged)
+            saveEntries()
+        }
+        let trimmedFinds = Self.trimmedFinds(finds, now: now)
+        if trimmedFinds != recentFinds {
+            recentFinds = trimmedFinds
+            saveRecentFinds()
+        }
     }
 
     /// 用户点了「图标不对」：本机马上换回分类图标，再告诉服务端；告诉失败也不影响本机，不提示。
@@ -181,11 +329,45 @@ final class SubscriptionIconStore {
         api: SubscriptionIconAPI,
         now: Date = .now
     ) async {
-        let key = Self.cacheKey(name: name, region: region)
-        guard let url = iconURL(forName: name, region: region) else { return }
-        entries[key] = Entry(iconURL: url, checkedAt: now, rejectedIconURL: url)
-        saveEntries()
+        guard rejectIcon(name: name, region: region, now: now) != nil else { return }
         try? await api.report(name: name.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// 只在本机说不对：马上换回分类图标，不告诉服务端。「刚找到的图标」清单里用，关上清单时再统一报告，中途可以撤销。
+    ///
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 地区代码。
+    ///   - now: 当前时刻，测试可注入。
+    /// - Returns: 撤销凭据；这个名字本来就没显示图标时为 `nil`。
+    @discardableResult
+    func rejectIcon(
+        name: String,
+        region: String = SubscriptionIconStore.currentRegion,
+        now: Date = .now
+    ) -> Rejection? {
+        let key = Self.cacheKey(name: name, region: region)
+        guard let url = storedIconURL(forName: name, region: region) else { return nil }
+        let previous = entries[key]
+        // 来源留着：写意见反馈的草稿要说现在用的是哪个图标
+        let source = iconSource(forName: name, region: region)
+        entries[key] = Entry(
+            iconURL: url,
+            checkedAt: now,
+            rejectedIconURL: url,
+            appName: source?.appName,
+            website: source?.website
+        )
+        saveEntries()
+        return Rejection(key: key, previous: previous)
+    }
+
+    /// 撤销本机的「不对」：记录恢复成说不对之前的样子。
+    ///
+    /// - Parameter rejection: `rejectIcon` 给的凭据。
+    func undoRejection(_ rejection: Rejection) {
+        entries[rejection.key] = rejection.previous
+        saveEntries()
     }
 
     /// 下载并解码一张图标；已有或正在下载时直接返回，失败时保持显示分类图标。
@@ -210,9 +392,11 @@ final class SubscriptionIconStore {
     /// - Parameter defaults: 保存记录的 `UserDefaults`。
     static func clear(in defaults: UserDefaults) {
         defaults.removeObject(forKey: storageKey)
+        defaults.removeObject(forKey: recentFindsStorageKey)
         if defaults === UserDefaults.standard {
             shared.generation += 1
             shared.entries = [:]
+            shared.recentFinds = []
             shared.images = [:]
         }
     }
@@ -276,16 +460,41 @@ final class SubscriptionIconStore {
         return result
     }
 
-    /// 只认 https 的 Apple 图片 CDN 地址，和服务端的核对一致。
+    /// yado_ai 上官网图标的路径前缀，和服务端一致。
+    nonisolated static let ownImagePathPrefix = "/v1/yadoa/subscription-icons/images/"
+
+    /// 只认两种地址，和服务端的核对一致：https 的 Apple 图片 CDN 地址；
+    /// 或 yado_ai 上的官网图标路径（`ownImagePathPrefix` 加 32 位十六进制的文件名），按 AI 服务地址补全。
     ///
-    /// - Parameter value: 服务端返回的地址。
+    /// - Parameters:
+    ///   - value: 服务端返回的地址。
+    ///   - base: 补全官网图标路径用的 AI 服务地址，默认当前环境、当前服务器地区的；
+    ///     为 `nil` 时官网图标保持路径原样（不带域名的相对地址），用于存进本机记录。
     /// - Returns: 合格的地址；否则为 `nil`。
-    nonisolated static func validatedIconURL(_ value: String) -> URL? {
+    nonisolated static func validatedIconURL(_ value: String, base: URL? = AuthConfig.aiServiceURL) -> URL? {
+        if value.hasPrefix(ownImagePathPrefix) {
+            let file = value.dropFirst(ownImagePathPrefix.count)
+            guard file.wholeMatch(of: #/[0-9a-f]{32}\.(png|jpg)/#) != nil else { return nil }
+            guard let base else { return URL(string: value) }
+            return URL(string: value, relativeTo: base)?.absoluteURL
+        }
         guard let url = URL(string: value),
               url.scheme == "https",
               let host = url.host(),
               host.hasSuffix(".mzstatic.com") else { return nil }
         return url
+    }
+
+    /// 把本机记录里的图标地址补成能下载的地址：官网图标只记了路径，按 AI 服务地址补全；
+    /// 其他地址（Apple 图片 CDN、已带域名的旧记录）原样返回。
+    ///
+    /// - Parameters:
+    ///   - url: 本机记录里的图标地址。
+    ///   - base: 补全用的 AI 服务地址，默认当前环境、当前服务器地区的。
+    /// - Returns: 补全后的地址。
+    nonisolated static func resolvedIconURL(_ url: URL, base: URL = AuthConfig.aiServiceURL) -> URL {
+        guard url.host() == nil, url.relativeString.hasPrefix(ownImagePathPrefix) else { return url }
+        return URL(string: url.relativeString, relativeTo: base)?.absoluteURL ?? url
     }
 
     /// 超出条数上限时删掉最早查的记录。
@@ -298,6 +507,17 @@ final class SubscriptionIconStore {
             .sorted { $0.value.checkedAt > $1.value.checkedAt }
             .prefix(maxEntries)
         return Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
+    }
+
+    /// 去掉过了提示期的「刚找到」，最多留 `maxRecentFinds` 个最近的。
+    ///
+    /// - Parameters:
+    ///   - finds: 全部「刚找到」，先找到的在前。
+    ///   - now: 当前时刻。
+    /// - Returns: 留下的，顺序不变。
+    nonisolated static func trimmedFinds(_ finds: [RecentFind], now: Date) -> [RecentFind] {
+        let fresh = finds.filter { now.timeIntervalSince($0.foundAt) < findNoticeInterval }
+        return Array(fresh.suffix(maxRecentFinds))
     }
 
     // MARK: - 持久化
@@ -313,6 +533,19 @@ final class SubscriptionIconStore {
     private func saveEntries() {
         guard let data = try? JSONEncoder().encode(entries) else { return }
         defaults.set(data, forKey: Self.storageKey)
+    }
+
+    /// 从 `UserDefaults` 读出「刚找到的图标」；没有或读不出来时为空。
+    private static func loadRecentFinds(from defaults: UserDefaults) -> [RecentFind] {
+        guard let data = defaults.data(forKey: recentFindsStorageKey),
+              let decoded = try? JSONDecoder().decode([RecentFind].self, from: data) else { return [] }
+        return decoded
+    }
+
+    /// 把「刚找到的图标」写回 `UserDefaults`。
+    private func saveRecentFinds() {
+        guard let data = try? JSONEncoder().encode(recentFinds) else { return }
+        defaults.set(data, forKey: Self.recentFindsStorageKey)
     }
 }
 
@@ -352,6 +585,10 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         let status: Status
         /// 找到时的图标地址。
         let iconUrl: String?
+        /// 找到时服务的官方名；旧版服务端没有这一项。
+        let appName: String?
+        /// 图标取自官网时的官网（如「cursor.com」）；来自 App Store 或旧版服务端时为 `nil`。
+        let website: String?
     }
 
     /// 查询失败的原因；调用方一律静默忽略。
@@ -634,10 +871,12 @@ private struct SubscriptionIconStampModifier: ViewModifier {
 /// 订阅行长按菜单里的「图标不对」：只在这一行显示着真实 App 图标时出现。
 ///
 /// 点了本机马上换回分类图标，再在后台告诉服务端；没登录时只在本机换回。
+/// 订阅页接着问要不要去意见反馈，见 `subscriptionWrongIconFollowUp()`。
 struct SubscriptionWrongIconButton: View {
     @Environment(\.locale) private var locale
     @Environment(AuthStore.self) private var authStore: AuthStore?
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
+    @Environment(\.subscriptionWrongIconFollowUp) private var followUp
 
     /// 订阅名。
     let name: String
@@ -653,16 +892,19 @@ struct SubscriptionWrongIconButton: View {
         }
     }
 
-    /// 本机换回分类图标并告诉服务端。
+    /// 本机换回分类图标并告诉服务端；在订阅页里再问一句要不要去意见反馈。
     private func report() {
         let authStore = authStore
         let api = SubscriptionIconAPI(accessToken: {
             guard let authStore else { throw SubscriptionIconAPI.Failure.notSignedIn }
             return try await authStore.accessTokenForAIService()
         })
+        // 先记下图标从哪来，草稿里要写现在用的是哪个图标
+        let source = SubscriptionIconStore.shared.iconSource(forName: name)
         Task {
             await SubscriptionIconStore.shared.reportWrongIcon(name: name, api: api)
         }
+        followUp?(name: name, source: source)
     }
 }
 
