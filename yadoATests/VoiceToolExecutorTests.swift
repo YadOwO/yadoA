@@ -352,10 +352,11 @@ struct VoiceToolExecutorTests {
 
         let context = ModelContext(container)
         // 只写过一次的、纯数字的、太长的都不算
-        #expect(VoiceSessionContext.frequentNotes(in: context) == ["瑞幸", "滴滴"])
+        let expectedNotes: [String] = ["瑞幸", "滴滴"]
+        #expect(VoiceSessionContext.frequentNotes(in: context) == expectedNotes)
         let phrases = VoiceSessionContext.recognitionPhrases(container: container, locale: locale)
         #expect(phrases.contains("现金"))
-        #expect(phrases.suffix(2) == ["瑞幸", "滴滴"])
+        #expect(Array(phrases.suffix(2)) == expectedNotes)
         #expect(Set(phrases).count == phrases.count)
     }
 
@@ -364,6 +365,11 @@ struct VoiceToolExecutorTests {
         let homophone = try #require(VoiceKeywordMatcher("瑞星"))
         #expect(homophone.matches("瑞幸咖啡"))
         #expect(homophone.matches("今天瑞幸"))
+        // 转写或备注里商家名后紧跟标点、数字时也按读音对上
+        let ruixing = try #require(VoiceKeywordMatcher("瑞幸"))
+        #expect(ruixing.matches("瑞星，咖啡"))
+        #expect(ruixing.matches("瑞星2杯"))
+        #expect(ruixing.matches("瑞星。"))
         // 拼音字母串包含但不是整字对上：「西安」xi an 不算「香蕉」xiang jiao
         #expect(try #require(VoiceKeywordMatcher("西安")).matches("香蕉") == false)
         // 单个字读音撞的太多，只按原文
