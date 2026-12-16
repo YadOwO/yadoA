@@ -188,6 +188,8 @@ struct UserSubscriptionEditView: View {
     @State private var wrongIconName: String?
 
     /// 提醒是不是因为选了「试用中」自动设上的：换回别的状态时撤掉，通知权限被拒时不弹提示。
+    ///
+    /// 编辑已有订阅时，还在试用中且提醒正好等于该渠道的自动值，也算自动设上的，这样重新打开后改渠道、改状态仍然照规则处理。
     @State private var isReminderAutoSet = false
 
     /// 是否弹出「更多」里的扣费周期（每两个月、每半年、每两年、每三年）。
@@ -241,6 +243,12 @@ struct UserSubscriptionEditView: View {
             _status = State(initialValue: status)
             _accessEndDate = State(initialValue: TransactionDay.date(from: accessEndDay, calendar: calendar) ?? chargeDate)
             _reminderDaysBefore = State(initialValue: subscription.reminderDaysBefore)
+            // 重新打开还在试用中的订阅：提醒正好是该渠道的自动值时，仍当作自动设上的，改渠道、改状态时照样跟着换、撤掉
+            _isReminderAutoSet = State(
+                initialValue: status == .trial
+                    && subscription.reminderDaysBefore
+                        == UserSubscriptionReminderOption.trialAutoDaysBefore(channel: subscription.channel)
+            )
             _startDate = State(initialValue: subscription.startDay.flatMap { TransactionDay.date(from: $0, calendar: calendar) })
             _note = State(initialValue: subscription.note ?? "")
             // 选填项都还是默认值时收起，打开编辑页和新建一样清爽
