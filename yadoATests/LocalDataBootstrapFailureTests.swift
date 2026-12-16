@@ -84,7 +84,8 @@ struct LocalDataBootstrapFailureTests {
         #expect(LocalDataFailureInfo.abbreviation(forDomain: NSCocoaErrorDomain) == "NSCocoa")
         #expect(LocalDataFailureInfo.abbreviation(forDomain: NSOSStatusErrorDomain) == "OSStatus")
         #expect(LocalDataFailureInfo.abbreviation(forDomain: LocalDataStoreProbe.findingDomain) == "Probe")
-        #expect(LocalDataFailureInfo.abbreviation(forDomain: "yadoA.LocalDataBootstrapError") == "LocalDataBootstrapError")
+        // 非系统错误域取最后一段，只保留 ASCII 字母数字并截到 16 个字符。
+        #expect(LocalDataFailureInfo.abbreviation(forDomain: "yadoA.LocalDataBootstrapError") == "LocalDataBootstr")
         #expect(LocalDataFailureInfo.abbreviation(forDomain: "...") == "Unknown")
     }
 

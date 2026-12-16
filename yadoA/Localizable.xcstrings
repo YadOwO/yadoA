@@ -50480,25 +50480,25 @@
       }
     },
     "local_data.support.mail.subject" : {
-      "comment" : "本地数据打不开时求助邮件的标题，%@ 为错误编号。",
+      "comment" : "本地数据打不开时求助邮件的标题，{app} 会替换为 App 名，%@ 为错误编号。",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yado Asset: local data won’t open (%@)"
+            "value" : "{app}: local data won’t open (%@)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆资产：本地数据打不开（%@）"
+            "value" : "{app}：本地数据打不开（%@）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "芽豆資產：本機資料打不開（%@）"
+            "value" : "{app}：本機資料打不開（%@）"
           }
         }
       }
