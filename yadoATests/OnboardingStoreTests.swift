@@ -353,6 +353,30 @@ struct OnboardingStoreTests {
         #expect(progress.draft.accounts == [.cash])
     }
 
+    @Test("「要扣多少」的示例：每月约不算试用中的，票据依次是今天扣、已扣章、试用中")
+    func subscriptionSamplesMatchSubscriptionPage() throws {
+        let locale = Locale(identifier: "zh-Hans")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 10)))
+
+        let samples = OnboardingInsightSamples.subscriptions(locale: locale, calendar: calendar, currencyCode: "CNY", now: now)
+
+        #expect(OnboardingInsightSamples.subscriptionMonthlyTotal == 46)
+        #expect(OnboardingInsightSamples.subscriptionYearlyTotal == 552)
+        #expect(samples.count == OnboardingInsightSamples.subscriptionCount)
+        let titles: [String] = ["视频会员", "云盘", "AI 助手"]
+        #expect(samples.map(\.title) == titles)
+        let statuses: [SubscriptionTicketVisualStatus] = [
+            .dueToday(label: "今天扣"),
+            .paidStamp(title: "已扣", dateText: "12.06"),
+            .pill(label: "试用中"),
+        ]
+        #expect(samples.map(\.status) == statuses)
+        #expect(samples[0].subtitle.hasPrefix("每月 · "))
+        #expect(samples[2].subtitle.hasPrefix("试用至 "))
+    }
+
     @Test("演示的结果提示与语音记账同一套文案")
     func voiceDemoSummaryMatchesVoiceBookkeeping() {
         let locale = Locale(identifier: "zh-Hans")

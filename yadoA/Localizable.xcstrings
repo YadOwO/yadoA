@@ -20478,29 +20478,6 @@
         }
       }
     },
-    "chart.axis.expense" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expense"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "支出"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "支出"
-          }
-        }
-      }
-    },
     "chart.axis.period" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32029,6 +32006,30 @@
         }
       }
     },
+    "onboarding.insight.subscriptions.note" : {
+      "comment" : "首次引导「要扣多少」卡片底部的说明：扣费提醒要自己开，试用到期会问留着还是取消",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get reminded before charges, and choose to keep or cancel when a trial is ending."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扣费前可以提醒你；试用快结束时，问你留着还是去取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扣款前可以提醒你；試用快結束時，問你留著還是去取消。"
+          }
+        }
+      }
+    },
     "onboarding.insight.tab.spending" : {
       "comment" : "首次引导财务演示标签：分类排行",
       "extractionState" : "manual",
@@ -32053,26 +32054,26 @@
         }
       }
     },
-    "onboarding.insight.tab.trend" : {
-      "comment" : "首次引导财务演示标签：趋势",
+    "onboarding.insight.tab.subscriptions" : {
+      "comment" : "首次引导财务演示标签：订阅",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trend"
+            "value" : "What's Due"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "怎么变"
+            "value" : "要扣多少"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "怎麼變"
+            "value" : "要扣多少"
           }
         }
       }
@@ -32108,91 +32109,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See where it goes and what's left"
+            "value" : "See where it goes, what's due, and what's left"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "钱去哪了、还剩多少，都看得到"
+            "value" : "钱去哪了、要扣多少，\n还剩多少，都看得到"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "錢去哪了、還剩多少，都看得到"
-          }
-        }
-      }
-    },
-    "onboarding.insight.trend.average" : {
-      "comment" : "首次引导趋势卡上的日均线",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daily avg"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日均"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日均"
-          }
-        }
-      }
-    },
-    "onboarding.insight.trend.caption" : {
-      "comment" : "首次引导趋势卡的说明；%@ 为今天的支出",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You spent %@ today, about your 7-day average."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天花了 %@，和这 7 天的平均差不多。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天花了 %@，和這 7 天的平均差不多。"
-          }
-        }
-      }
-    },
-    "onboarding.insight.trend.note" : {
-      "comment" : "首次引导趋势卡下方，把今天的数字和语音演示连起来",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Today's total is the lunch and taxi you just logged."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天这笔，就是刚才那句话记下的午饭和打车。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天這筆，就是剛才那句話記下的午餐和計程車。"
+            "value" : "錢去哪了、要扣多少，\n還剩多少，都看得到"
           }
         }
       }
@@ -32625,6 +32554,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "午餐"
+          }
+        }
+      }
+    },
+    "onboarding.sample.subscription.ai" : {
+      "comment" : "首次引导示例订阅：AI 助手（通用叫法，不写真实品牌）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI assistant"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 助手"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 助手"
+          }
+        }
+      }
+    },
+    "onboarding.sample.subscription.cloud" : {
+      "comment" : "首次引导示例订阅：云盘（通用叫法，不写真实品牌）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cloud storage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雲端硬碟"
+          }
+        }
+      }
+    },
+    "onboarding.sample.subscription.video" : {
+      "comment" : "首次引导示例订阅：视频会员（通用叫法，不写真实品牌）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video streaming"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频会员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影音會員"
           }
         }
       }
