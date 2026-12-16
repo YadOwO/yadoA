@@ -288,6 +288,10 @@ struct AppTabView: View {
     @Environment(AuthStore.self) private var authStore
     /// 意见反馈的未读回复数，显示在「我的」Tab 的角标上；预览中没有注入时为 nil。
     @Environment(FeedbackStore.self) private var feedback: FeedbackStore?
+    /// 当前账号的签到状态：今天还没签时「我的」Tab 上显示一个小圆点；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 已经在「我的」页看过签到气泡的那一天（服务端日期 `YYYY-MM-DD`）；这一天 Tab 上不再显示签到圆点。
+    @AppStorage(ProfileTabBadge.checkInSeenDateKey) private var checkInDotSeenDate = ""
     /// 隐私政策同意状态；离线模式下不显示语音入口，也不刷新未读数。预览中没有注入时为 nil，按允许联网处理。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     /// 用户选择的启动页面；对应 Tab 排在底部导航第一位，修改后立即重建并重排。
@@ -331,6 +335,15 @@ struct AppTabView: View {
         privacyAgreement?.allowsNetwork ?? true
     }
 
+    /// 「我的」Tab 现在该显示的角标。
+    private var profileTabBadge: ProfileTabBadge {
+        ProfileTabBadge.resolve(
+            unreadFeedbackCount: feedback?.unreadCount ?? 0,
+            checkInStatus: isNetworkAllowed && authStore.isAuthenticated ? aiPoints?.checkInStatus : nil,
+            checkInSeenDate: checkInDotSeenDate
+        )
+    }
+
     /// 当前 Tab 的一级页面是否露在外面；语音入口和会话卡片只在一级页面出现。
     ///
     /// 各一级页面进入二级页面都走路径导航：单栏时路径为空即停在一级页面；两栏时左栏一直是一级页面，
@@ -356,8 +369,8 @@ struct AppTabView: View {
                 } label: {
                     Label(tab.title(locale: locale), systemImage: tab.symbolName)
                 }
-                // 意见反馈有未读回复时在「我的」上显示条数，为 0 时不显示角标
-                .badge(tab == .profile ? feedback?.unreadCount ?? 0 : 0)
+                // 「我的」上的角标：意见反馈未读条数优先，没有时今天还没签到就显示一个小圆点
+                .badge(tab == .profile ? profileTabBadge.label : nil)
             }
         }
         .tabBarMinimizeOnScrollDownIfAvailable()
@@ -379,6 +392,8 @@ struct AppTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             christmasCheckDate = .now
+            // 跨过零点后服务端的「今天」也换了，重新看今天签没签
+            Task { await aiPoints?.refreshCheckInStatus() }
         }
         // App 启动、回到前台、换账号或退出登录时刷新意见反馈的未读数；退出登录时清零
         .task(id: FeedbackUnreadTrigger(
@@ -388,6 +403,20 @@ struct AppTabView: View {
         )) {
             guard scenePhase == .active else { return }
             await feedback?.refreshUnread()
+        }
+        // 同样的时机刷新签到状态，决定「我的」上要不要显示签到圆点；未登录时 store 自己清空状态
+        .task(id: FeedbackUnreadTrigger(
+            userID: authStore.userID,
+            isActive: scenePhase == .active,
+            isNetworkAllowed: isNetworkAllowed
+        )) {
+            guard scenePhase == .active else { return }
+            await aiPoints?.refreshCheckInStatus()
+        }
+        // 到了「我的」页就看到签到气泡了，记下这一天，之后 Tab 上不再催；第二天没签再出现
+        .onChange(of: selectedTab == .profile ? aiPoints?.checkInStatus?.date : nil, initial: true) { _, date in
+            guard let date else { return }
+            checkInDotSeenDate = date
         }
         // 当前 Tab 往下进页面时收起会话卡片；只按导航路径变深判断，切到停在二级页面的 Tab 不算
         .onChange(of: homePath.count) { oldDepth, newDepth in
@@ -626,6 +655,56 @@ private struct HomeExpenseEntryPage: View {
 }
 
 /// 触发刷新意见反馈未读数的条件：账号变化、App 回到前台，或同意隐私政策后允许联网。
+/// 「我的」Tab 上的角标：意见反馈有未读回复时显示条数；没有未读、今天还没签到、今天也还没去过「我的」页时显示一个小圆点。
+///
+/// 圆点只是轻轻提醒一下：去过「我的」页（看到了签到气泡）当天就不再出现，不签也不会一直挂着；第二天还没签再出现。
+/// 未读条数比签到要紧，两个同时有时只显示条数，进了「我的」页签到气泡照样在。
+enum ProfileTabBadge: Equatable {
+    /// 不显示角标。
+    case none
+
+    /// 意见反馈的未读回复条数。
+    case count(Int)
+
+    /// 今天还没签到的小圆点。
+    case checkInDot
+
+    /// 记录「哪一天已经在“我的”页看过签到气泡」的本机偏好键。
+    static let checkInSeenDateKey = "checkIn.tabDotSeenDate"
+
+    /// 按未读条数和签到状态决定角标。
+    ///
+    /// - Parameters:
+    ///   - unreadFeedbackCount: 意见反馈未读回复数。
+    ///   - checkInStatus: 当前账号的签到状态；未登录、离线或还没拿到时为 nil，不显示圆点。
+    ///   - checkInSeenDate: 已在「我的」页看过签到气泡的那一天（服务端日期），没看过时为空字符串。
+    /// - Returns: 要显示的角标。
+    static func resolve(unreadFeedbackCount: Int, checkInStatus: AICheckInStatus?, checkInSeenDate: String) -> ProfileTabBadge {
+        if unreadFeedbackCount > 0 {
+            return .count(unreadFeedbackCount)
+        }
+        if let checkInStatus, !checkInStatus.checkedIn, checkInStatus.date != checkInSeenDate {
+            return .checkInDot
+        }
+        return .none
+    }
+
+    /// 交给 `.badge(_:)` 的文字；不显示时为 nil。
+    ///
+    /// 圆点用一个空格：系统 Tab Bar 把它画成不带数字的红点；不用空字符串，免得被当成没有角标。
+    var label: Text? {
+        switch self {
+        case .none:
+            nil
+        case let .count(count):
+            Text(count, format: .number)
+        case .checkInDot:
+            Text(verbatim: " ")
+        }
+    }
+}
+
+/// 意见反馈未读数和签到状态的刷新时机：App 启动、回到前台、换账号或退出登录、同意隐私政策后。
 private struct FeedbackUnreadTrigger: Equatable {
     /// 当前登录账号；退出登录时为 nil。
     let userID: String?

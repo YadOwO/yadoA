@@ -50363,6 +50363,30 @@
         }
       }
     },
+    "voice.turn.checkIn" : {
+      "comment" : "语音卡片和 AI 对话里点数不足、今天还没签到时，回复下面打开每日签到的按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check In"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "签到领点数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "簽到領點數"
+          }
+        }
+      }
+    },
     "voice.turn.createAccount" : {
       "extractionState" : "manual",
       "localizations" : {
