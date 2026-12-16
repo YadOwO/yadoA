@@ -349,7 +349,9 @@ struct VoiceSessionContractTests {
         #expect(object["ok"] as? Bool == true)
         #expect(object["isApproximate"] as? Bool == true)
         #expect(object["total"] as? Int == 2)
-        #expect((object["items"] as? [[String: Any]])?.map { $0["id"] as? String } == ["T1", "T2"])
+        let ids = (object["items"] as? [[String: Any]])?.map { $0["id"] as? String }
+        let expectedIDs: [String?] = ["T1", "T2"]
+        #expect(ids == expectedIDs)
     }
 
     @Test("周期记账自动记入的流水在查询结果里带规则 id")

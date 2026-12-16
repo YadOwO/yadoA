@@ -238,12 +238,15 @@ extension VoiceToolExecutor {
               let entry = BookkeepingEntrySnapshot(transaction: transaction, ledgerCurrencyCode: currencyCode)
         else { return nil }
         let direction = entry.entryType
-        let existing = Self.catalog(in: context).items(for: direction).first { item in
-            item.title(locale: locale).compare(
-                name, options: [.caseInsensitive, .widthInsensitive], range: nil, locale: locale
-            ) == .orderedSame
+        if let existing = LocalCategoryRepository.duplicateItem(
+            named: name,
+            direction: direction,
+            excludingKey: nil,
+            catalog: Self.catalog(in: context),
+            locale: locale
+        ) {
+            return existing.key
         }
-        if let existing { return existing.key }
         return try? LocalCategoryRepository(container: container, beforeSave: beforeSave).create(
             name: name,
             symbolName: Self.suggestedCategorySymbol(for: name, locale: locale),

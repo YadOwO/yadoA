@@ -38,11 +38,36 @@ nonisolated struct VoiceKeywordMatcher: Sendable {
         return false
     }
 
-    /// 文字的拼音，按字拆开、去掉声调、转小写；非汉字部分按空白拆开原样保留。
+    /// 文字的拼音，按字拆开、去掉声调、转小写。
+    ///
+    /// 连续的字母算一段（一个字的拼音，或原样保留的英文单词）；连续的数字单独算一段，
+    /// 这样数字两边的字不会被当成相邻；空白、标点（含全角的「，」「。」）、符号、emoji 等
+    /// 其他字符只起分隔作用，不保留。转拼音时这些字符会粘在相邻音节上（「瑞星，」→ `xing，`），
+    /// 不拆开就对不上读音。
     static func syllables(of text: String) -> [String] {
         let latin = text.applyingTransform(.mandarinToLatin, reverse: false) ?? text
         let plain = latin.applyingTransform(.stripDiacritics, reverse: false) ?? latin
-        return plain.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        var tokens: [String] = []
+        var current = ""
+        // 当前这一段是否是数字段；字母段和数字段相接时也要断开
+        var currentIsNumber = false
+        for character in plain.lowercased() {
+            let isLetter = character.isLetter
+            let isNumber = !isLetter && character.isNumber
+            if isLetter || isNumber {
+                if !current.isEmpty && currentIsNumber != isNumber {
+                    tokens.append(current)
+                    current = ""
+                }
+                current.append(character)
+                currentIsNumber = isNumber
+            } else if !current.isEmpty {
+                tokens.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty { tokens.append(current) }
+        return tokens
     }
 }
 

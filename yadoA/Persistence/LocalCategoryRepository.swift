@@ -331,7 +331,33 @@ final class LocalCategoryRepository {
         let cleaned = cleanedName(name)
         guard !cleaned.isEmpty else { return .empty }
         guard cleaned.count <= nameLengthLimit else { return .tooLong }
-        let duplicate = catalog.items(for: direction).first { item in
+        return duplicateItem(
+            named: cleaned,
+            direction: direction,
+            excludingKey: excludingKey,
+            catalog: catalog,
+            locale: locale
+        ).map { .duplicate($0.title(locale: locale)) }
+    }
+
+    /// 同方向里和这个名称重名的分类，比较时不分大小写和全半角；不与 `excludingKey` 自己比较。
+    ///
+    /// - Parameters:
+    ///   - name: 待比较的名称，会先去掉首尾空白。
+    ///   - direction: 收支方向；只在同方向内查找。
+    ///   - excludingKey: 正在编辑的分类 key，不与自己比较；新建时传 `nil`。
+    ///   - catalog: 当前分类目录，预置分类按当前语言的名称参与比较。
+    ///   - locale: 预置分类名称和比较规则使用的语言环境。
+    /// - Returns: 第一个重名的分类；没有重名时返回 `nil`。
+    static func duplicateItem(
+        named name: String,
+        direction: BookkeepingEntryType,
+        excludingKey: String?,
+        catalog: BookkeepingCategoryCatalog,
+        locale: Locale
+    ) -> BookkeepingCategoryItem? {
+        let cleaned = cleanedName(name)
+        return catalog.items(for: direction).first { item in
             guard item.key != excludingKey else { return false }
             return item.title(locale: locale).compare(
                 cleaned,
@@ -340,7 +366,6 @@ final class LocalCategoryRepository {
                 locale: locale
             ) == .orderedSame
         }
-        return duplicate.map { .duplicate($0.title(locale: locale)) }
     }
 
     // MARK: - 私有工具
