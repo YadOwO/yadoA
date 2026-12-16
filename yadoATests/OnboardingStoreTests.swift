@@ -16,26 +16,26 @@ struct OnboardingStoreTests {
         return defaults
     }
 
-    @Test("未登录时第一页之前有登录邀请，已登录时没有；第一页总是最后一行；云端已有账户时跳过建账户")
+    @Test("未登录时只在第一页之前邀请登录一次；已登录时问同步、不再邀请；第一页总是最后一行；云端已有账户时跳过建账户")
     func sequenceFollowsSignInAndCloudAccounts() throws {
         let store = OnboardingStore(defaults: try makeDefaults("sequence"))
 
-        #expect(store.sequence(isSignedIn: false) == [
-            .opening, .privacy, .account, .voiceDemo, .insight, .startPage, .accounts, .signIn, .plant,
-        ])
-        #expect(!store.sequence(isSignedIn: true).contains(.signIn))
+        let signedOut: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .signIn, .plant]
+        #expect(store.sequence(isSignedIn: false) == signedOut)
+        let signedIn: [OnboardingStep] = [.opening, .privacy, .account, .voiceDemo, .insight, .accounts, .plant]
+        #expect(store.sequence(isSignedIn: true) == signedIn)
 
         store.draft.hasCloudAccounts = true
         #expect(!store.sequence(isSignedIn: true).contains(.accounts))
     }
 
-    @Test("重看引导走完演示、设置和第一页，跳过账号和登录邀请")
+    @Test("重看引导走完演示、建账户和第一页，跳过账号和登录邀请")
     func replaySkipsAccountAndLanding() throws {
         let store = OnboardingStore(mode: .replay, defaults: try makeDefaults("replay"))
 
-        #expect(store.sequence(isSignedIn: false) == [
-            .opening, .privacy, .voiceDemo, .insight, .startPage, .accounts, .plant,
-        ])
+        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .plant]
+        #expect(store.sequence(isSignedIn: false) == expected)
+        #expect(store.sequence(isSignedIn: true) == expected)
     }
 
     @Test("离线模式（没同意隐私政策）跳过账号和登录邀请，不管是否登录")
@@ -43,7 +43,7 @@ struct OnboardingStoreTests {
         let store = OnboardingStore(defaults: try makeDefaults("offline"))
         store.setOffline(true)
 
-        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .startPage, .accounts, .plant]
+        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .plant]
         #expect(store.sequence(isSignedIn: false) == expected)
         #expect(store.sequence(isSignedIn: true) == expected)
     }
@@ -51,8 +51,8 @@ struct OnboardingStoreTests {
     @Test("停在账号这一行时切到离线模式，换到后面第一个没答过的行")
     func offlineMovesAwayFromAccountStep() throws {
         let store = OnboardingStore(defaults: try makeDefaults("offline-account"))
-        store.advance(isSignedIn: false)
-        store.advance(isSignedIn: false)
+        store.advance(isSignedIn: true)
+        store.advance(isSignedIn: true)
         #expect(store.step == .account)
 
         store.setOffline(true)
@@ -66,12 +66,39 @@ struct OnboardingStoreTests {
         let store = OnboardingStore(defaults: defaults)
         store.advance(isSignedIn: false)
         store.advance(isSignedIn: false)
-        store.draft.accountOutcome = .firstTime
+        store.draft.accounts = [.cash]
 
         let resumed = OnboardingStore(defaults: defaults)
-        #expect(resumed.step == .account)
-        #expect(resumed.draft.accountOutcome == .firstTime)
+        #expect(resumed.step == .voiceDemo)
+        #expect(resumed.draft.accounts == [.cash])
         #expect(resumed.answered == [.opening, .privacy])
+    }
+
+    @Test("旧版本存的进度里有已经去掉的行（启动页面）时解不出来，从开场重来")
+    func progressWithRemovedStepRestartsFromOpening() throws {
+        let defaults = try makeDefaults("removedStep")
+        let json = #"{"step":"startPage","draft":{"accounts":[],"balances":{},"hasAnsweredAccounts":false,"hasCloudAccounts":false},"answered":["opening","privacy"]}"#
+        defaults.set(Data(json.utf8), forKey: OnboardingStore.progressKey)
+
+        let store = OnboardingStore(defaults: defaults)
+
+        #expect(store.step == .opening)
+        #expect(store.answered.isEmpty)
+    }
+
+    @Test("在隐私页登录后往下写到账号那一行问同步，答完接着演示")
+    func signInOnPrivacyAsksSyncNext() throws {
+        let store = OnboardingStore(defaults: try makeDefaults("privacySignIn"))
+        store.advance(isSignedIn: false)
+        #expect(store.step == .privacy)
+
+        store.draft.accountOutcome = .signedIn
+        store.advance(isSignedIn: true)
+        #expect(store.step == .account)
+
+        store.advance(isSignedIn: true)
+        #expect(store.step == .voiceDemo)
+        #expect(store.answered == [.opening, .privacy, .account])
     }
 
     @Test("回到前面改完后，直接回到原来写到的那一行")
@@ -81,24 +108,26 @@ struct OnboardingStoreTests {
             store.advance(isSignedIn: true)
         }
 
-        store.goBack(to: .startPage)
-        #expect(store.step == .startPage)
+        store.goBack(to: .insight)
+        #expect(store.step == .insight)
         #expect(store.isGoingBack)
 
         store.advance(isSignedIn: true)
         #expect(store.step == .plant)
     }
 
-    @Test("在登录邀请里登录后回到账号那一行补问同步，答完直接到第一页")
+    @Test("在登录邀请里登录后跳到账号那一行补问同步（之前没答过这一行），答完直接到第一页")
     func signInRevisitsAccountThenReturnsToFirstPage() throws {
         let store = OnboardingStore(defaults: try makeDefaults("revisit"))
         while store.step != .signIn {
             store.advance(isSignedIn: false)
         }
+        #expect(!store.answered.contains(.account))
 
         store.revisit(.account)
         #expect(store.step == .account)
         #expect(!store.isGoingBack)
+        #expect(store.sequence(isSignedIn: true).contains(.account))
 
         store.advance(isSignedIn: true)
         #expect(store.step == .plant)
@@ -108,7 +137,6 @@ struct OnboardingStoreTests {
     func skipWritesNothing() throws {
         let defaults = try makeDefaults("skip")
         let store = OnboardingStore(defaults: defaults)
-        store.draft.startPage = .accounts
         store.draft.accounts = [.cash]
 
         store.skip()
@@ -118,12 +146,11 @@ struct OnboardingStoreTests {
         #expect(defaults.string(forKey: AppStartPage.storageKey) == nil)
     }
 
-    @Test("第一页点按钮时一次写入账户和启动页面，第一个账户成为默认记账账户")
+    @Test("第一页点按钮时一次写入账户，第一个账户成为默认记账账户；启动页面不写，保持默认")
     func commitWritesEverything() throws {
         let defaults = try makeDefaults("commit")
         let container = try AccountDataContainer.inMemory().modelContainer
         let store = OnboardingStore(defaults: defaults)
-        store.draft.startPage = .accounts
         store.draft.accounts = [.wechat, .cash, .huabei]
         store.draft.balances = [
             OnboardingAccountOption.wechat.rawValue: "1050.5",
@@ -140,7 +167,7 @@ struct OnboardingStoreTests {
         #expect(accounts.first { $0.typeRawValue == AccountType.cash.rawValue }?.balance == 0)
         #expect(accounts.first { $0.templateID == "creditCard.huabei" }?.balance == 2300)
         #expect(try repository.defaultResolution() == .valid(wechat.id))
-        #expect(defaults.string(forKey: AppStartPage.storageKey) == AppStartPage.accounts.rawValue)
+        #expect(defaults.string(forKey: AppStartPage.storageKey) == nil)
         #expect(OnboardingStore.isCompleted(in: defaults))
         #expect(defaults.data(forKey: OnboardingStore.progressKey) == nil)
         #expect(store.isCommitted)
@@ -151,7 +178,6 @@ struct OnboardingStoreTests {
         let defaults = try makeDefaults("failedCommit")
         let container = try AccountDataContainer.inMemory().modelContainer
         let store = OnboardingStore(defaults: defaults)
-        store.draft.startPage = .accounts
         store.draft.accounts = [.cash, .alipay]
         store.draft.balances = [OnboardingAccountOption.alipay.rawValue: "1.234"]
 
@@ -207,14 +233,29 @@ struct OnboardingStoreTests {
         var draft = OnboardingDraft()
         draft.accountOutcome = .signedIn
         draft.syncChoice = .cloud
-        draft.startPage = .accounts
         draft.accounts = [.wechat, .cash]
         draft.hasAnsweredAccounts = true
 
         let items = OnboardingSummary.items(draft: draft, displayName: "小豆", locale: locale)
 
-        #expect(items.map(\.text) == ["账本：已开启云同步", "芽豆账号：小豆", "打开先看：账户", "账户：微信和现金"])
-        #expect(items.map(\.step) == [.account, .account, .startPage, .accounts])
+        let texts: [String] = ["账本：已开启云同步", "芽豆账号：小豆", "账户：微信和现金"]
+        #expect(items.map(\.text) == texts)
+        let steps: [OnboardingStep] = [.account, .account, .accounts]
+        #expect(items.map(\.step) == steps)
+    }
+
+    @Test("没登录时小结里「账本只存在本机」点回登录邀请，没有账号那一行")
+    func summaryWithoutSignInPointsToInvitation() {
+        let locale = Locale(identifier: "zh-Hans")
+        var draft = OnboardingDraft()
+        draft.hasAnsweredAccounts = true
+
+        let items = OnboardingSummary.items(draft: draft, displayName: nil, locale: locale)
+
+        let texts: [String] = ["账本：只存在本机", "账户：先不建"]
+        #expect(items.map(\.text) == texts)
+        let steps: [OnboardingStep] = [.signIn, .accounts]
+        #expect(items.map(\.step) == steps)
     }
 
     @Test("草稿选了币种：写入时账户按它建，本机存的值也跟着改")
@@ -310,6 +351,30 @@ struct OnboardingStoreTests {
         let progress = try JSONDecoder().decode(OnboardingProgress.self, from: Data(json.utf8))
         #expect(progress.draft.currencyCode == nil)
         #expect(progress.draft.accounts == [.cash])
+    }
+
+    @Test("「要扣多少」的示例：每月约不算试用中的，票据依次是今天扣、已扣章、试用中")
+    func subscriptionSamplesMatchSubscriptionPage() throws {
+        let locale = Locale(identifier: "zh-Hans")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 10)))
+
+        let samples = OnboardingInsightSamples.subscriptions(locale: locale, calendar: calendar, currencyCode: "CNY", now: now)
+
+        #expect(OnboardingInsightSamples.subscriptionMonthlyTotal == 46)
+        #expect(OnboardingInsightSamples.subscriptionYearlyTotal == 552)
+        #expect(samples.count == OnboardingInsightSamples.subscriptionCount)
+        let titles: [String] = ["视频会员", "云盘", "AI 助手"]
+        #expect(samples.map(\.title) == titles)
+        let statuses: [SubscriptionTicketVisualStatus] = [
+            .dueToday(label: "今天扣"),
+            .paidStamp(title: "已扣", dateText: "12.06"),
+            .pill(label: "试用中"),
+        ]
+        #expect(samples.map(\.status) == statuses)
+        #expect(samples[0].subtitle.hasPrefix("每月 · "))
+        #expect(samples[2].subtitle.hasPrefix("试用至 "))
     }
 
     @Test("演示的结果提示与语音记账同一套文案")

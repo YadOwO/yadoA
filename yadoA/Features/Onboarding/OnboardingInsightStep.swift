@@ -1,9 +1,9 @@
-import Charts
 import SwiftUI
 
-/// 演示：钱花在哪、怎么变、还剩多少，三张卡对应图表页的分类排行、趋势和账户页的资产汇总。
+/// 演示：钱花在哪、要扣多少、还剩多少，三张卡对应图表页的分类排行、订阅页的票据和账户页的资产汇总。
 ///
-/// 卡片自动往后翻，也可以点标签或左右滑。数字都是示例，第 3 步记下的午饭和打车算在今天里；不读取真实账本。
+/// 卡片自动往后翻，也可以点标签或左右滑。数字都是示例，第 3 步记下的午饭和打车算在近 7 天里；不读取真实账本。
+/// 「要扣多少」原来是「怎么变」（7 天支出折线）：它和「花在哪」都在讲花了多少，2026-12 换成后来才有的订阅。
 struct OnboardingInsightStep: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
@@ -20,8 +20,8 @@ struct OnboardingInsightStep: View {
     enum Beat: Int, CaseIterable, Identifiable {
         /// 花在哪：分类排行。
         case spending
-        /// 怎么变：每天的支出走势。
-        case trend
+        /// 要扣多少：订阅每月约多少，今天扣的、已扣的、试用中的各一张票据。
+        case subscriptions
         /// 还剩多少：净资产与各账户余额。
         case worth
 
@@ -31,7 +31,7 @@ struct OnboardingInsightStep: View {
         var titleKey: String {
             switch self {
             case .spending: "onboarding.insight.tab.spending"
-            case .trend: "onboarding.insight.tab.trend"
+            case .subscriptions: "onboarding.insight.tab.subscriptions"
             case .worth: "onboarding.insight.tab.worth"
             }
         }
@@ -154,8 +154,8 @@ struct OnboardingInsightStep: View {
         switch beat {
         case .spending:
             spendingCard(isRevealed: isRevealed)
-        case .trend:
-            trendCard(isRevealed: isRevealed)
+        case .subscriptions:
+            subscriptionsCard(isRevealed: isRevealed)
         case .worth:
             worthCard(isRevealed: isRevealed)
         }
@@ -187,74 +187,60 @@ struct OnboardingInsightStep: View {
         .modifier(OnboardingInsightCardFrame(seed: 5))
     }
 
-    /// 怎么变：近 7 天每天的支出折线和日均线，今天那个点标红；写法与图表页的趋势卡一致。
-    private func trendCard(isRevealed: Bool) -> some View {
-        let days = OnboardingInsightSamples.days(calendar: calendar, locale: locale)
-        let average = OnboardingInsightSamples.dailyAverage
+    /// 要扣多少：和订阅页同一套写法。上面是每月约、每年约（试用中的不算），下面三张订阅票据：
+    /// 今天扣的、这个月已扣的、试用中的；最后一句说明扣费前可以提醒、试用快结束时会问。票据直接用订阅页的组件。
+    private func subscriptionsCard(isRevealed: Bool) -> some View {
+        let tickets = OnboardingInsightSamples.subscriptions(locale: locale, calendar: calendar, currencyCode: currencyCode)
         return VStack(alignment: .leading, spacing: 14) {
-            Text(AccountLocalization.formatted(
-                "onboarding.insight.trend.caption",
-                value: OnboardingSamples.currency(OnboardingInsightSamples.today, locale: locale, currencyCode: currencyCode),
-                locale: locale
-            ))
-            .font(.subheadline)
-            .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(text("subscription.summary.monthly"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text(OnboardingSamples.currency(
+                        isRevealed ? OnboardingInsightSamples.subscriptionMonthlyTotal : Decimal.zero,
+                        locale: locale,
+                        currencyCode: currencyCode
+                    ))
+                        .font(.system(.title, design: .serif, weight: .medium).monospacedDigit())
+                        .contentTransition(.numericText(value: isRevealed ? 1 : 0))
+                }
+                Spacer(minLength: 8)
+                Text(AccountLocalization.formatted(
+                    "subscription.summary.yearly_line",
+                    value: OnboardingSamples.currency(OnboardingInsightSamples.subscriptionYearlyTotal, locale: locale, currencyCode: currencyCode),
+                    locale: locale
+                ))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .opacity(isRevealed ? 1 : 0)
+            }
 
-            Chart {
-                ForEach(days) { day in
-                    LineMark(
-                        x: .value(text("chart.axis.period"), day.label),
-                        y: .value(text("chart.axis.expense"), isRevealed ? day.amount : 0)
+            VStack(spacing: 8) {
+                ForEach(Array(tickets.enumerated()), id: \.element.id) { index, ticket in
+                    SubscriptionTicketCard(
+                        seed: ticket.seed,
+                        title: ticket.title,
+                        symbolName: ticket.symbolName,
+                        subtitle: ticket.subtitle,
+                        primaryAmountText: ticket.amountText,
+                        secondaryAmountText: nil,
+                        status: ticket.status,
+                        hasAutoBookkeeping: false
                     )
-                    .foregroundStyle(Color.accentColor)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .opacity(isRevealed ? 1 : 0)
+                    .offset(y: isRevealed || reduceMotion ? 0 : 8)
+                    .animation(.spring(duration: 0.45, bounce: 0.2).delay(0.25 + Double(index) * 0.08), value: isRevealed)
+                }
+            }
 
-                    PointMark(
-                        x: .value(text("chart.axis.period"), day.label),
-                        y: .value(text("chart.axis.expense"), isRevealed ? day.amount : 0)
-                    )
-                    .foregroundStyle(day.isToday ? Color(.ledgerRed) : Color.accentColor)
-                    .symbolSize(day.isToday ? 70 : 16)
-                    .accessibilityLabel(day.label)
-                    .accessibilityValue(OnboardingSamples.currency(Decimal(day.amount), locale: locale, currencyCode: currencyCode))
-                }
-                RuleMark(y: .value(text("onboarding.insight.trend.average"), isRevealed ? average : 0))
-                    .foregroundStyle(Color.secondary)
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .annotation(position: .top, alignment: .leading) {
-                        Text(text("onboarding.insight.trend.average"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-            }
-            .chartYScale(domain: 0...100)
-            .chartYAxis {
-                AxisMarks(position: .leading, values: [0.0, 50.0, 100.0]) { _ in
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1, lineCap: .round))
-                        .foregroundStyle(Color.primary.opacity(0.12))
-                    AxisValueLabel()
-                        .font(.system(.caption2, design: .serif).monospacedDigit())
-                }
-            }
-            .chartXAxis {
-                AxisMarks { value in
-                    AxisValueLabel {
-                        if let label = value.as(String.self) {
-                            Text(label)
-                                .font(.system(.caption2, design: .serif))
-                                .foregroundStyle(label == days.last?.label ? Color(.ledgerRed) : Color.secondary)
-                        }
-                    }
-                }
-            }
-            .frame(height: 190)
-
-            Text(text("onboarding.insight.trend.note"))
+            Text(text("onboarding.insight.subscriptions.note"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .opacity(isRevealed ? 1 : 0)
+                .animation(.easeOut(duration: 0.4).delay(reduceMotion ? 0 : 0.55), value: isRevealed)
         }
-        .modifier(OnboardingInsightCardFrame(seed: 13))
     }
 
     /// 还剩多少：账户页的资产汇总卡和账户行，净资产 = 资产 − 负债。
@@ -291,7 +277,7 @@ struct OnboardingInsightStep: View {
         }
         let count = switch beat {
         case .spending: OnboardingInsightSamples.categoryAmounts.count
-        case .trend: OnboardingInsightSamples.dailyAmounts.count
+        case .subscriptions: OnboardingInsightSamples.subscriptionCount
         case .worth: OnboardingInsightSamples.accountCount
         }
         Task {
@@ -326,17 +312,22 @@ private struct OnboardingInsightCardFrame: ViewModifier {
 
 /// 第 4 步的示例数字：7 天一共 408 元，其中今天 60 元正是第 3 步记下的午饭 32 和打车 28。
 enum OnboardingInsightSamples {
-    /// 示例中的一天。
-    struct Day: Identifiable {
-        /// 距今天的天数，今天为 0。
-        let offset: Int
-        /// 横轴标签：星期几，今天写“今天”。
-        let label: String
-        /// 当天支出。
-        let amount: Double
-        /// 是否为今天。
-        var isToday: Bool { offset == 0 }
-        var id: Int { offset }
+    /// 「要扣多少」里的一张示例订阅票据。
+    struct SubscriptionSample: Identifiable, Equatable {
+        /// 稳定标识。
+        let id: String
+        /// 票据笔迹种子。
+        let seed: UInt64
+        /// 订阅名称。
+        let title: String
+        /// 分类图标，和订阅页没有真实图标时一样。
+        let symbolName: String
+        /// 副行：周期和下次扣费日，或试用到哪天；写法同订阅页。
+        let subtitle: String
+        /// 右边副券上的金额。
+        let amountText: String
+        /// 今天扣、已扣章或试用中。
+        let status: SubscriptionTicketVisualStatus
     }
 
     /// 分类与金额，合计 408。
@@ -344,19 +335,24 @@ enum OnboardingInsightSamples {
         (.dining, 186), (.shopping, 120), (.transportation, 64), (.dailyNecessities, 38),
     ]
 
-    /// 从 6 天前到今天每天的支出，合计 408，今天 60。
-    static let dailyAmounts: [Double] = [64, 38, 92, 55, 84, 15, 60]
-
-    /// 7 天合计。
+    /// 7 天合计，今天的 60 是第 3 步记下的午饭 32 和打车 28。
     static let weekTotal: Decimal = 408
 
-    /// 今天的支出。
-    static let today: Decimal = 60
+    /// 示例订阅的金额：今天扣的视频会员、这个月已扣的云盘、试用中的 AI 助手。
+    static let subscriptionAmounts: (video: Decimal, cloud: Decimal, trial: Decimal) = (25, 21, 68)
 
-    /// 日均支出。
-    static var dailyAverage: Double {
-        dailyAmounts.reduce(0, +) / Double(dailyAmounts.count)
+    /// 每月约：和订阅页一样，试用中的不算，25 + 21 = 46。
+    static var subscriptionMonthlyTotal: Decimal {
+        subscriptionAmounts.video + subscriptionAmounts.cloud
     }
+
+    /// 每年约：都是按月扣的，每月约乘 12，即 552。
+    static var subscriptionYearlyTotal: Decimal {
+        subscriptionMonthlyTotal * 12
+    }
+
+    /// 示例订阅数，决定展开时触感的次数。
+    static let subscriptionCount = 3
 
     /// 示例账户数。
     static let accountCount = 4
@@ -369,20 +365,68 @@ enum OnboardingInsightSamples {
         }
     }
 
-    /// 近 7 天，横轴是星期几，最后一天写“今天”。
-    static func days(calendar: Calendar, locale: Locale) -> [Day] {
-        let today = Date.now
-        return dailyAmounts.enumerated().map { index, amount in
-            let offset = dailyAmounts.count - 1 - index
-            let label: String
-            if offset == 0 {
-                label = AccountLocalization.string("onboarding.sample.today", locale: locale)
-            } else {
-                let date = calendar.date(byAdding: .day, value: -offset, to: today) ?? today
-                label = date.formatted(.dateTime.weekday(.abbreviated).locale(locale))
-            }
-            return Day(offset: offset, label: label, amount: amount)
+    /// 「要扣多少」的三张示例票据，日期跟着今天走：视频会员今天扣，云盘 10 天前已扣、下个月同一天再扣，AI 助手 3 天后试用结束。
+    ///
+    /// 名字用通用叫法、图标用订阅分类图标，不出现真实品牌；副行、状态的文案和订阅页同一套。
+    /// - Parameters:
+    ///   - locale: 文案与金额使用的语言环境。
+    ///   - calendar: 推算日期用的日历。
+    ///   - currencyCode: 金额的币种。
+    ///   - now: 今天，测试时可注入。
+    /// - Returns: 按显示顺序排列的票据。
+    static func subscriptions(locale: Locale, calendar: Calendar, currencyCode: String, now: Date = .now) -> [SubscriptionSample] {
+        func text(_ key: String) -> String {
+            AccountLocalization.string(key, locale: locale)
         }
+        func date(_ value: Date) -> String {
+            BookkeepingDateFormatting.shortDate(value, locale: locale, calendar: calendar)
+        }
+        func amount(_ value: Decimal) -> String {
+            OnboardingSamples.currency(value, locale: locale, currencyCode: currencyCode)
+        }
+        // 按月扣：「每月 · 某天 扣费」，和订阅页的副行一样
+        func monthly(nextCharge: Date) -> String {
+            [
+                text(RecurringFrequency.monthly.titleKey),
+                AccountLocalization.formatted("subscription.row.next_charge", value: date(nextCharge), locale: locale),
+            ].joined(separator: " · ")
+        }
+        let paidDate = calendar.date(byAdding: .day, value: -10, to: now) ?? now
+        let cloudNextCharge = calendar.date(byAdding: .month, value: 1, to: paidDate) ?? paidDate
+        let trialEnd = calendar.date(byAdding: .day, value: 3, to: now) ?? now
+        let paid = calendar.dateComponents([.month, .day], from: paidDate)
+        return [
+            SubscriptionSample(
+                id: "video",
+                seed: 61,
+                title: text("onboarding.sample.subscription.video"),
+                symbolName: UserSubscriptionCategory.media.symbolName,
+                subtitle: monthly(nextCharge: now),
+                amountText: amount(subscriptionAmounts.video),
+                status: .dueToday(label: text("subscription.state.due_today"))
+            ),
+            SubscriptionSample(
+                id: "cloud",
+                seed: 67,
+                title: text("onboarding.sample.subscription.cloud"),
+                symbolName: UserSubscriptionCategory.cloud.symbolName,
+                subtitle: monthly(nextCharge: cloudNextCharge),
+                amountText: amount(subscriptionAmounts.cloud),
+                status: .paidStamp(
+                    title: text("subscription.state.paid"),
+                    dateText: String(format: "%02d.%02d", paid.month ?? 1, paid.day ?? 1)
+                )
+            ),
+            SubscriptionSample(
+                id: "ai",
+                seed: 73,
+                title: text("onboarding.sample.subscription.ai"),
+                symbolName: UserSubscriptionCategory.ai.symbolName,
+                subtitle: AccountLocalization.formatted("subscription.row.trial_until", value: date(trialEnd), locale: locale),
+                amountText: amount(subscriptionAmounts.trial),
+                status: .pill(label: text("subscription.status.trial"))
+            ),
+        ]
     }
 
     /// 示例账户：一张储蓄卡、一个钱包、现金，以及一个欠款的信用账户。

@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>新手引导 · 看清自己的钱 · 加上订阅</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+body {
+  --paper: #F2EFE7; --label: #000; --accent: #17181A; --onaccent: #F2EFE7;
+  --l2: rgba(60,60,67,.6); --l3: rgba(60,60,67,.3); --red: #D5452B; --blob: rgba(23,24,26,.08); --S: 1;
+}
+body.dark {
+  --paper: #101112; --label: #fff; --accent: #F2EFE7; --onaccent: #101112;
+  --l2: rgba(235,235,245,.6); --l3: rgba(235,235,245,.3); --red: #F0674C; --blob: rgba(242,239,231,.1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+body.dark { background: #2a2a2c; color: #e8e6e0; }
+.serif { font-family: "NY", "Songti SC", serif; }
+.top { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.top h1 { font-size: 22px; margin-right: 8px; }
+.btn { font-size: 13px; padding: 6px 12px; border-radius: 14px; background: #1d1c1a; color: #fff; cursor: pointer; user-select: none; }
+.btn.off { background: #fff; color: #1d1c1a; box-shadow: 0 0 0 1px #bbb inset; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.75; max-width: 1260px; opacity: .88; }
+p.lead b { font-weight: 600; }
+.row { display: flex; gap: 36px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 104px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 3px; line-height: 1.6; opacity: .78; }
+.label .rec { color: #D5452B; }
+svg.hd { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: -1; }
+[data-hd] { position: relative; isolation: isolate; }
+svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 手机 */
+.phone { width: 393px; height: 852px; border-radius: 54px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+.status { height: 54px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 8px 34px 0 52px; font-weight: 600; font-size: 16px; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+.bar { flex: none; display: flex; align-items: center; gap: 16px; padding: 4px 24px 0; height: 48px; }
+.bar .rule { flex: 1; height: 24px; position: relative; }
+.bar .rule svg { position: absolute; left: 0; top: 10px; width: 100%; height: 3px; overflow: visible; }
+.bar .bean { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--red); top: 1px; transform: translateX(-50%); }
+.bar .skip { font-size: 15px; color: var(--l2); }
+.history { flex: none; padding: 4px 24px 0; font-size: 13px; color: var(--l2); min-height: 28px; display: flex; align-items: center; }
+.page { flex: 1; min-height: 0; padding: 8px 24px 0; display: flex; flex-direction: column; }
+h2.head { font-family: "NY", "Songti SC", serif; font-weight: 500; font-size: 25px; line-height: 1.38; min-height: 2.76em; }
+h2.head span { opacity: 0; }
+h2.head span.on { opacity: 1; transition: opacity calc(160ms * var(--S)); }
+.tabs { display: flex; align-items: flex-end; gap: 18px; margin-top: 20px; position: relative; }
+.tabs.four { gap: 14px; }
+.tab { font-size: 15px; color: var(--l2); cursor: pointer; padding-bottom: 8px; user-select: none; white-space: nowrap; }
+.tab.on { color: var(--label); font-weight: 600; }
+.tabs .ul { position: absolute; bottom: 0; height: 3px; transition: left calc(450ms * var(--S)) cubic-bezier(.3,1.25,.5,1), width calc(450ms * var(--S)) cubic-bezier(.3,1.25,.5,1); }
+.tabs .ul svg { width: 100%; height: 3px; overflow: visible; display: block; }
+.tabs .badge { margin-left: auto; align-self: center; margin-bottom: 8px; font-size: 11px; font-weight: 600; color: var(--l2); padding: 2px 7px; }
+.stage { height: 440px; margin-top: 14px; position: relative; overflow: hidden; }
+.card { position: absolute; inset: 0; padding: 4px 2px; transition: transform calc(500ms * var(--S)) cubic-bezier(.3,1.1,.5,1), opacity calc(300ms * var(--S)); }
+.foot { flex: none; padding: 0 24px 46px; }
+.cta { height: 52px; border-radius: 26px; background: var(--accent); color: var(--onaccent); display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+
+/* 卡片内容：和图表页、账户页、订阅页一样的写法 */
+.framed { padding: 16px 18px; }
+.cap { font-size: 15px; color: var(--l2); }
+.big { font-family: "NY", "Songti SC", serif; font-size: 30px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.sub { font-size: 13px; color: var(--l2); }
+.hrow { display: flex; align-items: baseline; justify-content: space-between; }
+.rank-t { font-family: "NY", "Songti SC", serif; font-size: 17px; font-weight: 600; margin-top: 18px; }
+.rank { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.blob { width: 36px; height: 36px; flex: none; border-radius: 46% 54% 50% 50% / 52% 46% 54% 48%; background: var(--blob); display: grid; place-items: center; color: var(--accent); }
+.rank .t { flex: 1; }
+.rank .t b { font-size: 15px; font-weight: 500; display: flex; justify-content: space-between; }
+.rank .t b span { font-family: "NY", serif; font-weight: 500; }
+.rank .track { height: 5px; border-radius: 3px; background: var(--blob); margin-top: 6px; }
+.rank .track i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.note { font-size: 13px; color: var(--l2); line-height: 1.55; margin-top: 14px; }
+.chart { margin-top: 12px; height: 190px; }
+.acct { display: flex; align-items: center; gap: 12px; padding: 9px 8px; }
+.acct .t { flex: 1; font-size: 16px; }
+.acct .a { font-family: "NY", serif; font-size: 16px; }
+.sumbox { padding: 14px 18px; }
+.sumbox .figs { display: flex; gap: 28px; margin-top: 8px; }
+.sumbox .figs small { display: block; font-size: 12px; color: var(--l2); }
+.sumbox .figs b { font-family: "NY", serif; font-weight: 500; font-size: 17px; }
+
+/* 订阅票据 */
+.tickets { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.ticket { display: flex; min-height: 68px; }
+.ticket .main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 14px; position: relative; }
+.ticket .tt { flex: 1; min-width: 0; }
+.ticket .tt b { font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.ticket .tt span { display: block; font-size: 12.5px; color: var(--l2); margin-top: 3px; }
+.pill { font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 9px; white-space: nowrap; }
+.pill.red { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+.pill.ink { color: var(--l2); background: var(--blob); font-weight: 500; }
+.ticket .stub { width: 96px; flex: none; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; font-family: "NY", serif; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ticket.today .stub { color: var(--red); }
+.stamp { position: absolute; right: 10px; top: 50%; width: 46px; height: 46px; margin-top: -23px; color: var(--red); transform: rotate(-12deg); display: grid; place-items: center; text-align: center; line-height: 1.05; }
+.stamp svg { position: absolute; inset: 0; overflow: visible; }
+.stamp b { font-size: 10.5px; font-weight: 700; display: block; }
+.stamp small { font-size: 8.5px; font-family: "NY", serif; }
+.three { padding: 16px 18px; }
+.three .cap { font-size: 13px; }
+.three .big { font-size: 28px; }
+.tbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 12px; gap: 2px; background: var(--blob); }
+.tbar i { display: block; height: 100%; transition: width calc(700ms * var(--S)) cubic-bezier(.3,1,.4,1); width: 0; }
+.tbar .paid { background: var(--accent); }
+.tbar .today { background: var(--red); }
+.tbar .due { background: repeating-linear-gradient(45deg, var(--accent) 0 1.4px, transparent 1.4px 4.5px); opacity: .55; }
+.legend { display: flex; gap: 12px; margin-top: 12px; }
+.legend div { flex: 1; }
+.legend small { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--l2); }
+.legend small i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.legend b { display: block; font-family: "NY", serif; font-weight: 500; font-size: 16px; margin-top: 2px; }
+
+/* 出场 */
+.rv { opacity: 0; transform: translateY(10px); }
+.rv.on { opacity: 1; transform: none; transition: opacity calc(380ms * var(--S)) ease-out, transform calc(520ms * var(--S)) cubic-bezier(.3,1.35,.5,1); }
+.stamp.rv { transform: rotate(-12deg) scale(1.35); }
+.stamp.rv.on { transform: rotate(-12deg) scale(1); }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M3.5 6.5h17v11h-17zM9 20.5h6M10 9.5v5l4.2-2.5z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5.5l10-2V16M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></symbol>
+  <symbol id="i-fork" viewBox="0 0 24 24"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3c-2 1.5-3 4-3 7h3v11"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v12H5V5a1 1 0 0 1 1-1zM5 11h14M8 17v2M16 17v2"/></symbol>
+  <symbol id="i-basket" viewBox="0 0 24 24"><path d="M4 10h16l-1.5 9h-13zM8 10l3-6M16 10l-3-6"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h15v12H4zM4 7l11-3v3M15.5 13h.01"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><path d="M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></symbol>
+  <symbol id="i-credit" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 10h18M6 14h3"/></symbol>
+</svg>
+
+<div class="top">
+  <h1>新手引导「看清自己的钱」· 加上订阅</h1>
+  <span class="btn" onclick="replayAll()">重放</span>
+  <span class="btn off" id="slow" onclick="toggleSlow()">4× 慢放</span>
+  <span class="btn off" onclick="document.body.classList.toggle('dark');paint()">深色</span>
+</div>
+<p class="lead">引导里这一页现在讲三件事：花在哪、怎么变、还剩多少。订阅是后来加的重点功能，引导里一个字没有。<b>不加新页</b>，在这页里放一张「要扣多少」。三种放法，默认停在订阅那张，点「重放」看整页从头写一遍、自动翻页（每张 5 秒）。<br>
+示例名字用「视频会员」这类通用叫法、图标用分类图标，不出现真实品牌；数字和订阅页同一套写法（票据、今天扣、已扣章、试用中）。标签点了就停止自动翻。</p>
+
+<div class="row" id="row"></div>
+
+<script>
+// ---------- 手绘图形：和 HandDrawnShapes.swift 同一套算法（拷自 2026-12-15-subscription-home-entry.html） ----------
+const MASK = (1n << 64n) - 1n, GOLD = 0x9E3779B97F4A7C15n;
+function J(seed) {
+  let s = (BigInt.asUintN(64, BigInt(seed)) + GOLD) & MASK;
+  return () => {
+    s = (s + GOLD) & MASK; let v = s;
+    v = ((v ^ (v >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+    v = ((v ^ (v >> 27n)) * 0x94D049BB133111EBn) & MASK;
+    v = v ^ (v >> 31n);
+    return Number(v >> 11n) / 9007199254740992 * 2 - 1;
+  };
+}
+const f = n => n.toFixed(2);
+function boxPath(w, h, cr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  let tx, ty;
+  ty = wb(); q(w - r, ty, w / 2 + wb(12), wb(1.8));
+  tx = w + wb(); q(tx, r, w + wb(), wb());
+  tx = w + wb(); q(tx, h - r, w + wb(1.8), h / 2 + wb(8));
+  ty = h + wb(); q(w - r, ty, w + wb(), h + wb());
+  ty = h + wb(); q(r, ty, w / 2 + wb(12), h + wb(1.8));
+  tx = wb(); q(tx, h - r, wb(), h + wb());
+  tx = wb(); q(tx, r, wb(1.8), h / 2 + wb(8));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+// 横版穿孔票据：右边副券和主票之间上下各一个半圆缺口（示意 HandDrawnTicket）
+function ticketPath(w, h, r, stub, seed) {
+  const j = J(seed), wb = (s = 1) => j() * s, nx = w - stub, nr = 6;
+  let d = `M${f(r)} ${f(wb())}`;
+  d += ` Q${f(nx / 2)} ${f(wb(1.6))} ${f(nx - nr)} ${f(wb())}`;
+  d += ` A${nr} ${nr} 0 0 0 ${f(nx + nr)} ${f(wb(.6))}`;
+  d += ` L${f(w - r)} ${f(wb())} Q${f(w + wb())} ${f(wb())} ${f(w + wb())} ${f(r)}`;
+  d += ` Q${f(w + wb(1.6))} ${f(h / 2)} ${f(w + wb())} ${f(h - r)} Q${f(w + wb())} ${f(h + wb())} ${f(w - r)} ${f(h + wb())}`;
+  d += ` L${f(nx + nr)} ${f(h + wb())} A${nr} ${nr} 0 0 0 ${f(nx - nr)} ${f(h + wb(.6))}`;
+  d += ` Q${f(nx / 2)} ${f(h + wb(1.6))} ${f(r)} ${f(h + wb())} Q${f(wb())} ${f(h + wb())} ${f(wb())} ${f(h - r)}`;
+  d += ` Q${f(wb(1.6))} ${f(h / 2)} ${f(wb())} ${f(r)} Q${f(wb())} ${f(wb())} ${f(r + 8)} ${f(wb() - 1)}`;
+  return d;
+}
+function rulePath(w, h, seed, vertical) {
+  const L = vertical ? h : w, T = vertical ? w : h;
+  const j = J(seed), amp = Math.min(T / 2, 1.1), n = Math.max(2, Math.floor(L / 80)), step = L / n, pts = [];
+  for (let i = 0; i <= n; i++) {
+    let x = step * i;
+    if (i === 0) x += (j() + 1) * 2; else if (i === n) x -= (j() + 1) * 2;
+    pts.push([x, T / 2 + j() * amp]);
+  }
+  const P = p => vertical ? `${f(p[1])} ${f(p[0])}` : `${f(p[0])} ${f(p[1])}`;
+  let d = `M${P(pts[0])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${P(pts[i])} ${P(m)}`;
+  }
+  return d + ` L${P(pts[pts.length - 1])}`;
+}
+function ringPath(cx, cy, r, seed) {
+  const j = J(seed), n = 14; let d = '';
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI * 2 - .3, rr = r + j() * .9;
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    d += (i ? ' L' : 'M') + `${f(x)} ${f(y)}`;
+  }
+  return d;
+}
+const hd = o => `data-hd='${JSON.stringify(o)}'`;
+function paint(root = document) {
+  root.querySelectorAll('[data-hd]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.hd), w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    const stroke = `stroke:var(${o.c || '--label'});stroke-opacity:${o.op ?? 1};stroke-width:${o.lw || 1};fill:none;stroke-linecap:round;stroke-linejoin:round;${o.dash ? `stroke-dasharray:${o.dash}` : ''}`;
+    let body = '';
+    if (o.k === 'box') body = `<path d="${boxPath(w, h, o.r, o.seed)}" style="${stroke}"/>`;
+    else if (o.k === 'ticket') {
+      body = `<path d="${ticketPath(w, h, 14, o.stub, o.seed)}" style="${stroke}"/>`;
+      body += `<path d="${rulePath(3, h - 18, o.seed + 1, true)}" transform="translate(${w - o.stub - 1.5} 9)" style="stroke:var(${o.c || '--label'});stroke-opacity:${o.pop};stroke-width:1;fill:none;stroke-linecap:round;stroke-dasharray:3.5 3.5"/>`;
+    } else if (o.k === 'rule') body = `<path d="${rulePath(w, h, o.seed, o.v)}" style="${stroke}"/>`;
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  });
+}
+const ic = id => `<svg class="ic"><use href="#i-${id}"/></svg>`;
+const yuan = n => '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
+// ---------- 示例数据 ----------
+// 订阅：月合计 108（25 + 15 + 68），今天 12 月 16 日
+const SUBS = [
+  { name: '视频会员', icon: 'tv', sub: '每月 16 日 · 微信', amt: 25, state: 'today' },
+  { name: '音乐会员', icon: 'music', sub: '每月 3 日 · 支付宝', amt: 15, state: 'paid', date: '12.03' },
+  { name: '健身 App', icon: 'fit', sub: '试用到 12 月 19 日', amt: 68, state: 'trial' },
+];
+
+function ticketHTML(s, i) {
+  const pill = s.state === 'today' ? '<span class="pill red">今天扣</span>' : s.state === 'trial' ? '<span class="pill ink">试用中</span>' : '';
+  const stamp = s.state === 'paid'
+    ? `<div class="stamp rv" data-d="${0.42 + i * 0.09}"><svg viewBox="0 0 46 46">${['', ''].map((_, k) => `<path d="${ringPath(23, 23, k ? 17.5 : 21.5, 40 + k)}" style="fill:none;stroke:currentColor;stroke-width:${k ? 1 : 1.5};stroke-linejoin:round"/>`).join('')}</svg><div><b>已扣</b><small>${s.date}</small></div></div>` : '';
+  const today = s.state === 'today';
+  return `<div class="ticket rv ${today ? 'today' : ''}" data-d="${0.28 + i * 0.09}" ${hd({ k: 'ticket', stub: 96, seed: 50 + i * 7, c: today ? '--red' : '--label', op: today ? .55 : .3, lw: today ? 1.35 : 1.1, pop: today ? .38 : .2 })}>
+    <div class="main"><div class="blob">${ic(s.icon)}</div><div class="tt"><b>${s.name}${pill}</b><span>${s.sub}</span></div>${stamp}</div>
+    <div class="stub">${yuan(s.amt)}</div></div>`;
+}
+
+const CARDS = {
+  spending: () => `<div class="framed" style="height:100%" ${hd({ k: 'box', r: 22, seed: 5, op: .85, lw: 1.5 })}>
+      <div class="cap">近 7 天支出</div><div class="big" data-count="408">¥0</div>
+      <div class="rank-t">分类排行</div>
+      ${[['fork', '餐饮', 186], ['bag', '购物', 120], ['bus', '交通', 64], ['basket', '日用', 38]].map(([i, n, a], k) => `
+      <div class="rank rv" data-d="${0.2 + k * .08}"><div class="blob">${ic(i)}</div><div class="t"><b>${n}<span>${yuan(a)}</span></b><div class="track"><i style="width:${a / 186 * 100}%"></i></div></div></div>`).join('')}
+    </div>`,
+  trend: () => {
+    const v = [64, 38, 92, 55, 84, 15, 60], W = 300, H = 160, x = k => 14 + k * (W - 28) / 6, y = a => H - 14 - a / 100 * (H - 28), avg = v.reduce((a, b) => a + b) / 7;
+    const days = ['周三', '周四', '周五', '周六', '周日', '周一', '今天'];
+    return `<div class="framed" style="height:100%" ${hd({ k: 'box', r: 22, seed: 13, op: .85, lw: 1.5 })}>
+      <div style="font-size:15px">今天花了 ¥60，和这 7 天的平均差不多。</div>
+      <svg class="chart rv" data-d=".2" viewBox="0 0 ${W} ${H + 18}" width="100%">
+        <line x1="0" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" style="stroke:var(--l2);stroke-dasharray:4 4"/>
+        <text x="2" y="${y(avg) - 5}" style="font-size:10px;fill:var(--l2)">日均</text>
+        <polyline points="${v.map((a, k) => `${x(k)},${y(a)}`).join(' ')}" style="fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>
+        ${v.map((a, k) => `<circle cx="${x(k)}" cy="${y(a)}" r="${k === 6 ? 4.6 : 2.2}" style="fill:var(${k === 6 ? '--red' : '--accent'})"/>`).join('')}
+        ${days.map((d, k) => `<text x="${x(k)}" y="${H + 14}" text-anchor="middle" style="font-size:10.5px;fill:var(${k === 6 ? '--red' : '--l2'});font-family:NY,serif">${d}</text>`).join('')}
+      </svg>
+      <div class="note">今天这笔，就是刚才那句话记下的午饭和打车。</div>
+    </div>`;
+  },
+  worth: () => `<div class="sumbox" ${hd({ k: 'box', r: 18, seed: 21, op: .85, lw: 1.4 })}>
+      <div class="cap" style="font-size:13px">净资产</div><div class="big" data-count="11550.5">¥0</div>
+      <div class="figs"><div><small>资产</small><b>¥13,850.50</b></div><div><small>负债</small><b>¥2,300</b></div></div>
+    </div>
+    ${[['bank', '招商银行', 12480], ['wallet', '微信', 1050.5], ['cash', '现金', 320], ['credit', '花呗', -2300]].map(([i, n, a], k) => `
+    <div class="acct rv" data-d="${0.25 + k * .08}"><div class="blob">${ic(i)}</div><div class="t">${n}</div><div class="a">${a < 0 ? '-' : ''}${yuan(Math.abs(a))}</div></div>`).join('')}`,
+  // 推荐：和「花在哪」「还剩多少」同一个结构——一行小字、一个大数，下面是订阅页的票据
+  subs: () => `
+    <div class="hrow"><div><div class="cap">每月订阅</div><div class="big" data-count="108">¥0</div></div><div class="sub">每年约 ¥1,296</div></div>
+    <div class="tickets">${SUBS.map(ticketHTML).join('')}</div>
+    <div class="note rv" data-d=".6">扣费前一天提醒你；试用快结束时，问你留着还是去取消。</div>`,
+  // 另一种：照搬订阅页概览顶上的「本月三态汇总框」，下面两张票
+  subsThree: () => `
+    <div class="three" ${hd({ k: 'box', r: 22, seed: 29, op: .85, lw: 1.5 })}>
+      <div class="cap">12月 · 订阅本月要扣</div><div class="big" data-count="108">¥0</div>
+      <div class="tbar"><i class="paid" data-w="${15 / 108 * 100}"></i><i class="today" data-w="${25 / 108 * 100}"></i><i class="due" data-w="${68 / 108 * 100}"></i></div>
+      <div class="legend">
+        <div><small><i style="background:var(--accent)"></i>已扣</small><b>¥15</b></div>
+        <div><small><i style="background:var(--red)"></i>今天扣</small><b>¥25</b></div>
+        <div><small><i style="background:repeating-linear-gradient(45deg,var(--accent) 0 1.2px,transparent 1.2px 3.5px);opacity:.6"></i>待扣</small><b>¥68</b></div>
+      </div>
+    </div>
+    <div class="tickets">${[SUBS[0], SUBS[2]].map(ticketHTML).join('')}</div>
+    <div class="note rv" data-d=".6">扣费前一天提醒你；试用快结束时，问你留着还是去取消。</div>`,
+};
+
+const VARIANTS = [
+  { title: '① 换掉「怎么变」', rec: '推荐', desc: '还是三张卡，页面不变长。「怎么变」和「花在哪」都在讲花了多少，有点重复；趋势在图表页照样有。卡片和「花在哪」「还剩多少」一个结构：一行小字、一个大数、下面一列。',
+    tabs: [['spending', '花在哪'], ['subs', '要扣多少'], ['worth', '还剩多少']], start: 1 },
+  { title: '② 加成第四张', desc: '什么都不删。代价是这页自动翻完要 20 秒，标签也挤一些。',
+    tabs: [['spending', '花在哪'], ['trend', '怎么变'], ['subs', '要扣多少'], ['worth', '还剩多少']], start: 2 },
+  { title: '③ 卡片照搬订阅页', desc: '放法同 ①，卡片换成订阅页最上面的「本月汇总框」（已扣 / 今天扣 / 待扣）加两张票。和订阅页一模一样，但第一次看的人要多读一层。',
+    tabs: [['spending', '花在哪'], ['subsThree', '要扣多少'], ['worth', '还剩多少']], start: 1 },
+];
+const HEAD = '钱去哪了、要扣多少，\n还剩多少，都看得到';
+
+const row = document.getElementById('row');
+const phones = VARIANTS.map((v, vi) => {
+  const col = document.createElement('div');
+  col.className = 'col';
+  col.innerHTML = `<div class="label">${v.title}${v.rec ? ` <span class="rec">· ${v.rec}</span>` : ''}<small>${v.desc}</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i>●●● ▮</i></div>
+    <div class="bar"><div class="rule"><svg ${''}><path d="${rulePath(240, 3, 3)}" style="stroke:var(--label);stroke-opacity:.14;stroke-width:1.2;fill:none;stroke-linecap:round"/><path d="${rulePath(240, 3, 3)}" pathLength="1" style="stroke:var(--label);stroke-opacity:.6;stroke-width:1.4;fill:none;stroke-linecap:round;stroke-dasharray:.5 1"/></svg><span class="bean" style="left:50%"></span></div><span class="skip">跳过</span></div>
+    <div class="history">账本只存在这台手机上</div>
+    <div class="page">
+      <h2 class="head">${[...HEAD].map(c => c === '\n' ? '<br>' : `<span class="on">${c}</span>`).join('')}</h2>
+      <div class="tabs ${v.tabs.length > 3 ? 'four' : ''}">${v.tabs.map(([k, t], i) => `<span class="tab" data-i="${i}">${t}</span>`).join('')}<span class="ul"><svg viewBox="0 0 60 3" preserveAspectRatio="none"><path d="${rulePath(60, 3, 81)}" style="stroke:var(--red);stroke-width:2;fill:none;stroke-linecap:round" vector-effect="non-scaling-stroke"/></svg></span><span class="badge" ${hd({ k: 'box', r: 6, seed: 3, c: '--l2', lw: 1 })}>示例</span></div>
+      <div class="stage">${v.tabs.map(([k], i) => `<div class="card" data-i="${i}">${CARDS[k]()}</div>`).join('')}</div>
+    </div>
+    <div class="foot"><div class="cta">继续</div></div>
+  </div>`;
+  row.appendChild(col);
+  const ph = { el: col.querySelector('.phone'), v, sel: -1, timer: null, stopped: false, run: 0, revealed: new Set() };
+  ph.el.querySelectorAll('.tab').forEach(t => t.onclick = () => { ph.stopped = true; select(ph, +t.dataset.i); });
+  return ph;
+});
+
+function countUp(node, to, ms) {
+  const t0 = performance.now();
+  (function g() {
+    const p = Math.min(1, (performance.now() - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+    node.textContent = yuan(Math.round(to * e * 100) / 100);
+    if (p < 1) requestAnimationFrame(g);
+  })();
+}
+function S() { return parseFloat(getComputedStyle(document.body).getPropertyValue('--S')) || 1; }
+function reveal(ph, i, instant) {
+  const card = ph.el.querySelector(`.card[data-i="${i}"]`);
+  if (ph.revealed.has(i)) return;
+  ph.revealed.add(i);
+  requestAnimationFrame(() => paint(card));
+  card.querySelectorAll('[data-count]').forEach(n => instant ? (n.textContent = yuan(+n.dataset.count)) : countUp(n, +n.dataset.count, 800 * S()));
+  card.querySelectorAll('.rv').forEach(n => instant ? n.classList.add('on') : setTimeout(() => n.classList.add('on'), (+n.dataset.d || 0) * 1000 * S()));
+  card.querySelectorAll('.tbar i').forEach((n, k) => instant ? (n.style.width = n.dataset.w + '%') : setTimeout(() => n.style.width = n.dataset.w + '%', (250 + k * 140) * S()));
+}
+function placeUnderline(ph) {
+  const tab = ph.el.querySelector(`.tab[data-i="${ph.sel}"]`), ul = ph.el.querySelector('.ul');
+  ul.style.left = tab.offsetLeft + 'px'; ul.style.width = tab.offsetWidth + 'px';
+}
+function select(ph, i, instant) {
+  ph.sel = i;
+  ph.el.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', +t.dataset.i === i));
+  ph.el.querySelectorAll('.card').forEach(c => {
+    const k = +c.dataset.i;
+    c.style.transition = instant ? 'none' : '';
+    c.style.transform = `translateX(${(k - i) * 104}%)`;
+    c.style.opacity = k === i ? 1 : 0;
+  });
+  placeUnderline(ph);
+  reveal(ph, i, instant);
+  clearTimeout(ph.timer);
+  const run = ph.run;
+  if (!ph.stopped && i < ph.v.tabs.length - 1 && !instant) {
+    ph.timer = setTimeout(() => { if (run === ph.run && !ph.stopped) select(ph, i + 1); }, 5000 * S());
+  }
+}
+async function replay(ph) {
+  ph.run++; ph.stopped = false; ph.revealed.clear(); clearTimeout(ph.timer);
+  const run = ph.run, el = ph.el;
+  el.querySelectorAll('.rv').forEach(n => n.classList.remove('on'));
+  el.querySelectorAll('.tbar i').forEach(n => n.style.width = 0);
+  el.querySelectorAll('[data-count]').forEach(n => n.textContent = yuan(0));
+  const tabs = el.querySelector('.tabs'), stage = el.querySelector('.stage');
+  [tabs, stage].forEach(n => { n.style.transition = 'none'; n.style.opacity = 0; });
+  const chars = el.querySelectorAll('h2.head span');
+  chars.forEach(c => c.classList.remove('on'));
+  for (const c of chars) { if (run !== ph.run) return; c.classList.add('on'); await new Promise(r => setTimeout(r, 55 * S())); }
+  await new Promise(r => setTimeout(r, 200 * S()));
+  if (run !== ph.run) return;
+  [tabs, stage].forEach((n, k) => { n.style.transition = `opacity ${400 * S()}ms ease-out ${k * 150 * S()}ms`; n.style.opacity = 1; });
+  select(ph, 0, false);
+}
+function replayAll() { phones.forEach(replay); }
+function toggleSlow() {
+  const on = document.body.style.getPropertyValue('--S') !== '4';
+  document.body.style.setProperty('--S', on ? '4' : '1');
+  document.getElementById('slow').classList.toggle('off', !on);
+}
+// 初始：直接停在订阅那张、数字已经到位，方便截图对比
+if (location.search.includes('dark')) document.body.classList.add('dark');
+document.fonts.ready.then(() => { phones.forEach(ph => select(ph, ph.v.start, true)); paint(); if (location.search.includes('replay')) replayAll(); });
+</script>
+</body></html>

@@ -110,7 +110,7 @@ struct OnboardingOpeningStep: View {
 
 /// 本地承诺这一行逐条写下的隐私承诺；文案必须与隐私政策一致，不能写政策里没有的保证（例如云端端到端加密）。
 enum OnboardingPrivacyPromise: String, CaseIterable, Identifiable {
-    /// 账本默认只存在本机，不登录、不联网也能用。
+    /// 账本默认只存在本机，不登录、不联网也能记账、看图表；语音、汇率等要联网的功能不在这条承诺里，所以不说「完整使用」。
     case local
     /// 云同步默认关闭，开启后加密传输、只用于同步，可以随时关闭和删除。
     case sync
@@ -138,18 +138,32 @@ enum OnboardingPrivacyPromise: String, CaseIterable, Identifiable {
 }
 
 /// 本地承诺：逐条写下账本存在哪、同步怎么处理，再用墨线画出一部手机把账本圈在里面，豆子落进圈里。
+///
+/// 底部除了「继续」，还给已有芽豆账号的人（换手机、重装、用过系列其他 App）一个登录入口：
+/// 先登录才能在建账户之前开同步，云端已有账户时就不会再建一份重复的。
 struct OnboardingPrivacyStep: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AuthStore.self) private var authStore
+    @Environment(SignInPresentation.self) private var signInPresentation
 
     /// 触感。
     let haptics: OnboardingHaptics
 
+    /// 是否显示「已有芽豆账号？登录」：只在首次引导、能联网、还没登录时显示。
+    let showsSignIn: Bool
+
     /// 豆子在新位置落定。
     let onBeanLanded: () -> Void
 
+    /// 在这里登录成功、登录页关上后调用，由外层往下写到账号那一行问同步。
+    let onSignedIn: () -> Void
+
     /// 进入下一行。
     let onContinue: () -> Void
+
+    /// 登录页是从这一行打开的，关上时才按结果往下走。
+    @State private var isWaitingForSignIn = false
 
     /// 标题写完后出现说明、插画和按钮。
     @State private var isDetailVisible = false
@@ -180,10 +194,33 @@ struct OnboardingPrivacyStep: View {
                 .buttonStyle(OnboardingPrimaryButtonStyle())
                 .onboardingReveal(isDetailVisible, delay: 0.5)
                 .disabled(!isDetailVisible)
+
+            if showsSignIn {
+                Button(text("onboarding.privacy.signIn")) {
+                    haptics.selection()
+                    isWaitingForSignIn = true
+                    signInPresentation.present()
+                }
+                .font(.body.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 44)
+                .onboardingReveal(isDetailVisible, delay: 0.6)
+                .disabled(!isDetailVisible)
+                .accessibilityIdentifier("onboarding-privacy-sign-in")
+            }
         }
         .onChange(of: isDetailVisible) { _, isVisible in
             guard isVisible else { return }
             Task { await drawPhone() }
+        }
+        .onChange(of: signInPresentation.isPresented) { _, isPresented in
+            // 登录成功、登录页关上后往下问同步；没登录就留在这一行
+            guard !isPresented, isWaitingForSignIn else { return }
+            isWaitingForSignIn = false
+            if authStore.isAuthenticated {
+                haptics.success()
+                onSignedIn()
+            }
         }
     }
 
@@ -285,14 +322,13 @@ struct OnboardingPrivacyStep: View {
 
 // MARK: - 芽豆账号
 
-/// 芽豆账号：认出已登录的芽豆账号，或询问是否用过芽豆系列；登录后询问一次账本要不要同步到云端。
+/// 芽豆账号：只在已登录时出现。引导开始时就登录着的认出来说欢迎回来；在引导里刚登录的直接问账本要不要同步到云端。
 ///
-/// 登录、同步失败或没有网络都不阻塞：写一行小字，按“先在本机用”继续。
+/// 同步失败或没有网络都不阻塞：写一行小字，按“先在本机用”继续。
 struct OnboardingAccountStep: View {
     @Environment(\.locale) private var locale
     @Environment(\.modelContext) private var modelContext
     @Environment(AuthStore.self) private var authStore
-    @Environment(SignInPresentation.self) private var signInPresentation
     @Environment(SyncEngine.self) private var syncEngine: SyncEngine?
     @Environment(SyncLifecycle.self) private var syncLifecycle: SyncLifecycle?
 
@@ -307,12 +343,6 @@ struct OnboardingAccountStep: View {
 
     /// 这一行当前写到哪里。
     private enum Phase: Equatable {
-        /// 问是否用过芽豆系列。
-        case ask
-        /// 已经打开登录页，等它关上。
-        case waitingForSignIn
-        /// 登录没成功，先在本机用。
-        case offline
         /// 认出已登录的芽豆账号。
         case welcome
         /// 问账本要不要同步到云端。
@@ -343,7 +373,7 @@ struct OnboardingAccountStep: View {
                 if let message = message(for: phase) {
                     Text(message)
                         .font(.callout)
-                        .foregroundStyle(phase == .offline || phase == .syncFailed ? Color(.ledgerRed) : Color.secondary)
+                        .foregroundStyle(phase == .syncFailed ? Color(.ledgerRed) : Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 14)
                         .onboardingReveal(isDetailVisible)
@@ -372,31 +402,18 @@ struct OnboardingAccountStep: View {
                 isDetailVisible = false
             }
         }
-        .onChange(of: signInPresentation.isPresented) { _, isPresented in
-            guard !isPresented, phase == .waitingForSignIn else { return }
-            if authStore.isAuthenticated {
-                store.draft.accountOutcome = .signedIn
-                haptics.success()
-                show(.sync)
-            } else {
-                store.draft.accountOutcome = .offline
-                show(.offline)
-            }
-        }
     }
 
-    /// 进入这一行时的状态：已登录的认出来，没登录的先问。
+    /// 进入这一行时的状态：引导开始时就登录着的先说欢迎回来；在引导里刚登录的、或答过又回来改的直接问同步。
     private var initialPhase: Phase {
-        guard authStore.isAuthenticated else { return .ask }
-        // 在这一行登录过、又回来改时直接问同步
+        // 登录凭证在引导途中失效时（很少见）这一行只能先在本机用
+        guard authStore.isAuthenticated else { return .syncFailed }
         return store.draft.accountOutcome == .signedIn ? .sync : .welcome
     }
 
     /// 各状态的标题。
     private func title(for phase: Phase) -> String {
         switch phase {
-        case .ask, .waitingForSignIn, .offline:
-            text("onboarding.account.ask.title")
         case .welcome:
             authStore.displayName.map {
                 AccountLocalization.formatted("onboarding.account.welcome.title", value: $0, locale: locale)
@@ -413,10 +430,6 @@ struct OnboardingAccountStep: View {
     /// 各状态标题下的说明。
     private func message(for phase: Phase) -> String? {
         switch phase {
-        case .ask, .waitingForSignIn:
-            text("onboarding.account.ask.message")
-        case .offline:
-            text("onboarding.account.offline")
         case .welcome:
             text("onboarding.account.welcome.message")
         case .sync:
@@ -436,27 +449,7 @@ struct OnboardingAccountStep: View {
     @ViewBuilder
     private func actions(for phase: Phase) -> some View {
         switch phase {
-        case .ask, .waitingForSignIn:
-            HStack(spacing: 12) {
-                Button(text("onboarding.account.ask.used")) {
-                    haptics.selection()
-                    if phase != .waitingForSignIn {
-                        beginSignIn()
-                    }
-                }
-                .buttonStyle(OnboardingChoiceButtonStyle(seed: 11))
-                .accessibilityIdentifier("onboarding-account-used")
-
-                Button(text("onboarding.account.ask.firstTime")) {
-                    haptics.selection()
-                    store.draft.accountOutcome = .firstTime
-                    store.draft.syncChoice = nil
-                    onContinue()
-                }
-                .buttonStyle(OnboardingChoiceButtonStyle(seed: 12))
-                .accessibilityIdentifier("onboarding-account-first-time")
-            }
-        case .offline, .syncFailed:
+        case .syncFailed:
             Button(text("onboarding.account.localContinue"), action: onContinue)
                 .buttonStyle(OnboardingPrimaryButtonStyle())
         case .welcome:
@@ -507,12 +500,6 @@ struct OnboardingAccountStep: View {
         withAnimation(.spring(duration: 0.45, bounce: 0.15)) {
             phase = next
         }
-    }
-
-    /// 打开现有的整屏登录页；登录页关上后按结果继续。
-    private func beginSignIn() {
-        phase = .waitingForSignIn
-        signInPresentation.present()
     }
 
     /// 用当前账号开启同步，等第一轮同步结束；云端已有账户时跳过建账户。
