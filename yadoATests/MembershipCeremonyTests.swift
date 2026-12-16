@@ -73,6 +73,15 @@ struct MembershipCeremonyTests {
         var noPoints = MembershipCeremonyState()
         noPoints.finish(unlockedCount: 5, points: nil)
         #expect(noPoints.points == 0)
+
+        // 减弱动态效果或读屏：直接盖好，不加盖印次数（不触发纸面微沉、印泥晕开）
+        var still = MembershipCeremonyState()
+        still.finish(unlockedCount: 5, points: 300, animatesStamp: false)
+        #expect(still.seal == .settled)
+        #expect(still.stampCount == 0)
+        #expect(still.isFinished)
+        #expect(still.showsAccept)
+        #expect(still.unlockedTicked == 5)
     }
 
     @Test("按住会员印：会员页开几层按几次，全部放开才松；多放一次不会变成负数")

@@ -196,7 +196,16 @@ struct MembershipCeremonyView: View {
     private func play() async throws {
         let unlockedCount = Self.unlockedPerks(monthlyPoints: monthlyPoints).count
         if reduceMotion || voiceOverEnabled {
-            state.finish(unlockedCount: unlockedCount, points: Self.countablePoints(welcome))
+            // 直接显示盖好的样子：不碰盖印次数（不触发纸面微沉、印泥晕开），也关掉各处的隐式动画
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                state.finish(
+                    unlockedCount: unlockedCount,
+                    points: Self.countablePoints(welcome),
+                    animatesStamp: false
+                )
+            }
             haptics.settle()
             announceWelcome()
             return
@@ -368,13 +377,16 @@ struct MembershipCeremonyState: Equatable {
     /// - Parameters:
     ///   - unlockedCount: 解锁的功能数。
     ///   - points: 到账的点数；不能数时为 nil。
-    mutating func finish(unlockedCount: Int, points: Int?) {
+    ///   - animatesStamp: 是否播盖印那一下（纸面微沉、印泥晕开）；减弱动态效果或读屏时传 `false`，印直接是盖好的样子。
+    mutating func finish(unlockedCount: Int, points: Int?, animatesStamp: Bool = true) {
         isCertificateIn = true
         nameProgress = 1
         underlineProgress = 1
         if seal != .settled {
             seal = .settled
-            stampCount += 1
+            if animatesStamp {
+                stampCount += 1
+            }
         }
         showsSummary = true
         if let points { self.points = Double(points) }

@@ -579,7 +579,8 @@ enum UserSubscriptionListPresentation {
 
     /// 卡叠当前选中的是第几张：按记下的那张卡片找，而不是按原来的位置，前面插进或删掉卡片时不会悄悄换成别的。
     ///
-    /// 找的顺序：同一张卡片 → 同一个订阅（改了扣费日时跟着它走）→ 原来那天及以后最近的一张 → 最后一张。
+    /// 找的顺序：同一张卡片 → 同一个订阅里离原来那天最近的一期（改了扣费日时跟着它走；一样近时取早的）
+    /// → 原来那天及以后最近的一张 → 最后一张。
     /// 还没选过时是第一张。
     ///
     /// - Parameters:
@@ -595,10 +596,42 @@ enum UserSubscriptionListPresentation {
             return exact
         }
         let sameSubscription = items.indices.filter { items[$0].subscriptionID == selection.subscriptionID }
+        if let nearest = nearestChargeIndex(among: sameSubscription, in: items, to: selection.chargeDay) {
+            return nearest
+        }
         if let next = sameSubscription.first(where: { items[$0].chargeDay >= selection.chargeDay }) ?? sameSubscription.first {
             return next
         }
         return items.firstIndex { $0.chargeDay >= selection.chargeDay } ?? items.count - 1
+    }
+
+    /// 在给定的几张卡片里找扣费日离 `day` 最近的一张（按自然日算，跨月跨年也对）；一样近时取早的。
+    ///
+    /// 改早扣费日后，同一订阅的下一期可能比原来那天早，只找「原来那天及以后」会跳到再往后一期。
+    ///
+    /// - Parameters:
+    ///   - candidates: 候选卡片在 `items` 里的下标，按扣费日从早到晚排。
+    ///   - items: 当前的近期扣费卡片。
+    ///   - day: 原来选中那张的扣费业务日 `YYYYMMDD`。
+    /// - Returns: 最近那张的下标；没有候选或有日期换算失败时为 `nil`，由调用方按旧规则兜底。
+    private static func nearestChargeIndex(
+        among candidates: [Int],
+        in items: [UserSubscriptionUpcomingItem],
+        to day: Int
+    ) -> Int? {
+        let calendar = Calendar(identifier: .gregorian)
+        guard let target = TransactionDay.date(from: day, calendar: calendar) else { return nil }
+        var nearest: (index: Int, distance: Int)?
+        for index in candidates {
+            guard let date = TransactionDay.date(from: items[index].chargeDay, calendar: calendar),
+                  let days = calendar.dateComponents([.day], from: target, to: date).day
+            else { return nil }
+            let distance = abs(days)
+            // 下标按日期从早到晚，严格小于才替换，一样近时保留早的
+            if let current = nearest, current.distance <= distance { continue }
+            nearest = (index, distance)
+        }
+        return nearest?.index
     }
 
     /// 新卡插进卡叠之前，卡叠先滑到哪一张：插进去以后紧挨在它后面的那张；插在最后时是原来的最后一张。
