@@ -4,6 +4,9 @@ import SwiftUI
 ///
 /// 支持左右横向滑动（`HorizontalScrubGesture` 不与列表纵向滚动冲突）、点选背景扇页、点刻度尺与无障碍上下调节。
 /// 窄分屏下舞台按可用宽度等比收小，辅助功能超大字号下自动退化为不重叠的单张竖票。
+///
+/// 选中的卡片按卡片本身记，不按第几张记：前面插进一张时，正看着的那张不会悄悄换成别的。
+/// 刚新增的订阅由订阅页指定 `droppingItemID`，那张卡从上面落进卡叠；落定后 `markedItemID` 让它描一圈账本红、写一笔对勾。
 struct UserSubscriptionUpcomingFanView: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
@@ -13,8 +16,17 @@ struct UserSubscriptionUpcomingFanView: View {
     /// 按时间排好序的近期扣费卡片（调用方保证非空）。
     let items: [UserSubscriptionUpcomingItem]
 
-    /// 当前聚焦的卡片下标。
-    @Binding var selectedIndex: Int
+    /// 当前聚焦的卡片；为 `nil` 时是第一张。
+    @Binding var selection: UserSubscriptionUpcomingSelection?
+
+    /// 从上面落进卡叠的那张卡片（刚新增的订阅）；其余卡片出现时只淡入。
+    var droppingItemID: String? = nil
+
+    /// 落定后描红、写对勾的那张卡片。
+    var markedItemID: String? = nil
+
+    /// 订阅页正在把新卡插进来：期间换卡不再震，落定时由订阅页轻震一下。
+    var isRevealing = false
 
     /// 点击当前聚焦卡片时打开对应订阅的详情页。
     let onOpenSubscription: (UUID) -> Void
@@ -26,13 +38,16 @@ struct UserSubscriptionUpcomingFanView: View {
     @State private var scrubStartX: CGFloat?
     @State private var scrubStartIndex: Int?
 
+    /// 落定后那笔对勾的书写进度。
+    @State private var markTickProgress: CGFloat = 0
+
     /// 舞台基准设计宽度与单张竖票尺寸。
     private static let stageDesignWidth: CGFloat = 316
     private static let cardSize = CGSize(width: 186, height: 222)
     private static let scrubPointsPerCard: CGFloat = 34
 
     var body: some View {
-        let clampedIndex = min(max(selectedIndex, 0), max(0, items.count - 1))
+        let clampedIndex = UserSubscriptionListPresentation.upcomingIndex(for: selection, in: items)
         let current = items[clampedIndex]
         let ticks = UserSubscriptionListPresentation.rulerTicks(
             items: items,
@@ -71,7 +86,16 @@ struct UserSubscriptionUpcomingFanView: View {
                 }
             )
         )
-        .appHaptic(.selection, trigger: clampedIndex)
+        // 换到另一张卡时轻震；插新卡时卡叠自己挪动，不震，落定那一下由订阅页震
+        .appHaptic(
+            .selection,
+            trigger: SelectionHapticKey(itemID: current.id, isRevealing: isRevealing)
+        ) { old, new in
+            !old.isRevealing && !new.isRevealing && old.itemID != new.itemID
+        }
+        .task(id: markedItemID) {
+            await writeMarkTick()
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("subscription-upcoming-fan")
     }
@@ -156,6 +180,8 @@ struct UserSubscriptionUpcomingFanView: View {
     // MARK: - 扇形竖票舞台
 
     /// 最多同时画出中心卡左右各两张背景扇页；窄容器下整体等比缩小。
+    ///
+    /// 卡片按卡片本身标识：插进新卡时旁边的卡片滑开让位，而不是原地换内容。
     private func fanStage(clampedIndex: Int) -> some View {
         let scale = min(1, max(0.72, availableWidth / Self.stageDesignWidth))
         let visibleRange = max(0, clampedIndex - 2)...min(items.count - 1, clampedIndex + 2)
@@ -165,8 +191,9 @@ struct UserSubscriptionUpcomingFanView: View {
         }
 
         return ZStack {
-            ForEach(orderedIndices, id: \.self) { index in
-                let item = items[index]
+            ForEach(orderedIndices.map { FanSlot(index: $0, item: items[$0]) }) { slot in
+                let index = slot.index
+                let item = slot.item
                 let relative = index - clampedIndex
                 let isCenter = relative == 0
 
@@ -177,7 +204,7 @@ struct UserSubscriptionUpcomingFanView: View {
                         select(index)
                     }
                 } label: {
-                    verticalTicketCard(item: item, isCenter: isCenter)
+                    verticalTicketCard(item: item, isCenter: isCenter, isMarked: isCenter && item.id == markedItemID)
                 }
                 .buttonStyle(.plain)
                 .scaleEffect(1 - CGFloat(abs(relative)) * 0.065)
@@ -187,6 +214,7 @@ struct UserSubscriptionUpcomingFanView: View {
                     y: CGFloat(abs(relative)) * 8
                 )
                 .zIndex(Double(10 - abs(relative)))
+                .transition(cardTransition(for: item))
                 .accessibilityHidden(!isCenter)
                 .accessibilityIdentifier(isCenter ? "subscription-upcoming-active-card" : "subscription-upcoming-bg-\(index)")
             }
@@ -199,10 +227,17 @@ struct UserSubscriptionUpcomingFanView: View {
     }
 
     /// 单张竖版穿孔手账票据。
-    private func verticalTicketCard(item: UserSubscriptionUpcomingItem, isCenter: Bool) -> some View {
+    ///
+    /// - Parameters:
+    ///   - item: 卡片内容。
+    ///   - isCenter: 是不是正中的焦点卡片。
+    ///   - isMarked: 是不是刚插进来、正描红写对勾的那张。
+    private func verticalTicketCard(item: UserSubscriptionUpcomingItem, isCenter: Bool, isMarked: Bool) -> some View {
         let isToday = item.daysUntil == 0
         let shape = PerforatedVerticalTicketShape(dividerRatio: 0.60)
-        let borderColor: Color = if isCenter && isToday {
+        let borderColor: Color = if isMarked {
+            Color(.ledgerRed).opacity(0.85)
+        } else if isCenter && isToday {
             Color(.ledgerRed).opacity(0.7)
         } else if isCenter {
             Color.primary.opacity(0.38)
@@ -283,7 +318,15 @@ struct UserSubscriptionUpcomingFanView: View {
                     radius: isCenter ? 10 : 4,
                     y: isCenter ? 4 : 2
                 )
-            shape.stroke(borderColor, lineWidth: isCenter ? 1.3 : 0.95)
+            shape.stroke(borderColor, lineWidth: isMarked ? 1.5 : (isCenter ? 1.3 : 0.95))
+        }
+        // 刚插进来的那张：右上角写一笔账本红对勾，和首页新记一笔一样，随后连同红框一起褪掉
+        .overlay(alignment: .topTrailing) {
+            HandDrawnTick(progress: markTickProgress)
+                .frame(width: 22)
+                .padding(14)
+                .opacity(isMarked ? 1 : 0)
+                .accessibilityHidden(true)
         }
     }
 
@@ -435,24 +478,97 @@ struct UserSubscriptionUpcomingFanView: View {
         }
         guard let startX = scrubStartX, let startIndex = scrubStartIndex else { return }
         let deltaCards = Int(((startX - x) / Self.scrubPointsPerCard).rounded())
-        let nextIndex = min(max(startIndex + deltaCards, 0), max(0, items.count - 1))
-        if nextIndex != selectedIndex {
-            select(nextIndex)
-        }
+        // 下标没变时 select 自己会跳过
+        select(startIndex + deltaCards)
     }
 
     /// 切换到指定卡片下标。
     private func select(_ index: Int) {
         guard !items.isEmpty else { return }
         let clamped = min(max(index, 0), items.count - 1)
-        guard clamped != selectedIndex else { return }
+        guard clamped != UserSubscriptionListPresentation.upcomingIndex(for: selection, in: items) else { return }
+        let next = UserSubscriptionUpcomingSelection(item: items[clamped])
         if reduceMotion {
-            selectedIndex = clamped
+            selection = next
         } else {
             withAnimation(.snappy(duration: 0.25)) {
-                selectedIndex = clamped
+                selection = next
             }
         }
+    }
+
+    /// 刚插进来的卡片落定后写出那笔对勾；减弱动态效果时直接写完。
+    ///
+    /// 只在开始标记新卡时才把进度归零；取消标记时不动进度，对勾连同红框一起褪掉，不会一下子消失。
+    private func writeMarkTick() async {
+        guard markedItemID != nil else { return }
+        markTickProgress = 0
+        if reduceMotion {
+            markTickProgress = 1
+            return
+        }
+        // 先让进度归零生效，再开始书写
+        try? await Task.sleep(for: .milliseconds(30))
+        withAnimation(.easeInOut(duration: 0.4)) {
+            markTickProgress = 1
+        }
+    }
+
+    /// 卡片进出卡叠的过渡：正落进来的新卡（且没开减弱动态效果）从上面落下，其余淡入淡出。
+    private func cardTransition(for item: UserSubscriptionUpcomingItem) -> AnyTransition {
+        if item.id == droppingItemID && !reduceMotion {
+            return Self.dropTransition
+        } else {
+            return AnyTransition.opacity
+        }
+    }
+
+    /// 换卡震动的触发值：插新卡期间不震。
+    private struct SelectionHapticKey: Equatable {
+        let itemID: String
+        let isRevealing: Bool
+    }
+
+    /// 舞台上的一张卡片：按卡片本身标识，带着它在全部卡片里的下标。
+    private struct FanSlot: Identifiable {
+        let index: Int
+        let item: UserSubscriptionUpcomingItem
+
+        var id: String { item.id }
+    }
+
+    /// 新卡从上面落进卡叠：从上方 60pt、稍微向左倾、略大、透明处，带一点回弹落到正中；淡入比位移快，落到一半时已经看清。
+    ///
+    /// 动画自带：旁边的卡片先开始让位，新卡晚 0.07 秒落下。
+    private static let dropTransition = AnyTransition.asymmetric(
+        insertion: .modifier(
+            active: UpcomingCardDropModifier(progress: 0),
+            identity: UpcomingCardDropModifier(progress: 1)
+        )
+        .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(0.07)),
+        removal: .opacity
+    )
+
+    /// 新卡落下时间：从开始插入到第一次落到正中，约 0.33 秒；订阅页按它在落定时轻震。
+    static let dropLandingDelay: Duration = .milliseconds(330)
+}
+
+/// 新卡落进卡叠的过程：`progress` 从 0（上方、倾斜、透明）到 1（落在正中）。弹簧回弹时会略超过 1，正好往下压一点再弹回。
+private struct UpcomingCardDropModifier: ViewModifier, Animatable {
+    var progress: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let remaining = 1 - progress
+        content
+            .scaleEffect(1 + 0.05 * remaining)
+            .rotationEffect(.degrees(-4 * remaining), anchor: .bottom)
+            .offset(y: -60 * remaining)
+            .opacity(min(1, max(0, progress * 2)))
     }
 }
 

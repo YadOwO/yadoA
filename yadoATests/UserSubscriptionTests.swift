@@ -255,6 +255,113 @@ struct UserSubscriptionTests {
         #expect(ticks[4].targetItemIndex == 1)
     }
 
+    @Test("近期卡叠：同一天扣的按添加先后排，新加的排在同一天最后，不按名字")
+    func upcomingSameDayKeepsAddedOrder() {
+        let earlier = Date(timeIntervalSince1970: 1_800_000_000)
+        let zoom = Self.subscription(name: "Zoom", anchorDay: 20261210, createdAt: earlier)
+        let apple = Self.subscription(name: "Apple Music", anchorDay: 20261210, createdAt: earlier.addingTimeInterval(60))
+        // 1 月 9 日的下一期在 35 天窗口外，卡叠里只有一张
+        let before = Self.subscription(name: "宽带", anchorDay: 20261209, createdAt: earlier.addingTimeInterval(120))
+
+        let titles: [String] = Self.upcoming([apple, before, zoom]).map(\.title)
+        let expected: [String] = ["宽带", "Zoom", "Apple Music"]
+        #expect(titles == expected)
+    }
+
+    @Test("近期卡叠：每个订阅的下一期都在，再多再远也不会被挤掉；周付的后几期才受 12 张限制")
+    func upcomingAlwaysKeepsEveryNextCharge() {
+        // 14 个月付分布在 12 月 5 日到 18 日，一个周付从 12 月 6 日起，一个半年后的年付
+        let monthly = (5...18).map { day in
+            Self.subscription(name: "月付\(day)", anchorDay: 20261200 + day)
+        }
+        let weekly = Self.subscription(name: "游泳课", frequency: .weekly, anchorDay: 20261206)
+        let yearly = Self.subscription(name: "域名", frequency: .yearly, anchorDay: 20270704)
+        let crowded = Self.upcoming(monthly + [weekly, yearly])
+
+        // 下一期已经 16 张，超过 12 张，周付后面几期都不放
+        #expect(crowded.count == 16)
+        #expect(crowded.filter { $0.subscriptionID == weekly.id }.count == 1)
+        #expect(crowded.last?.subscriptionID == yearly.id)
+        let crowdedIDs = Set(crowded.map(\.subscriptionID))
+        let allIDs = Set((monthly + [weekly, yearly]).map(\.id))
+        #expect(crowdedIDs == allIDs)
+
+        // 只有 3 个月付时，周付 35 天内的 5 期都放得下（3 个月付 1 月 5～7 日的第二期也在窗口里）
+        let roomy = Self.upcoming(Array(monthly.prefix(3)) + [weekly])
+        #expect(roomy.filter { $0.subscriptionID == weekly.id }.count == 5)
+        #expect(roomy.count == 11)
+
+        // 下一期 10 张、周付后几期只补到 12 张为止，留最近的
+        let tight = Self.upcoming(Array(monthly.prefix(9)) + [weekly])
+        let weeklyDays: [Int] = tight.filter { $0.subscriptionID == weekly.id }.map(\.chargeDay)
+        let expectedWeeklyDays: [Int] = [20261206, 20261213, 20261220]
+        #expect(tight.count == 12)
+        #expect(weeklyDays == expectedWeeklyDays)
+    }
+
+    @Test("近期卡叠记的是哪一张：前面插进新卡、删掉、改了扣费日都还找得回来")
+    func upcomingSelectionFollowsTheCard() throws {
+        let netflix = Self.subscription(name: "视频", anchorDay: 20261206)
+        let cloud = Self.subscription(name: "网盘", anchorDay: 20261210)
+        let music = Self.subscription(name: "音乐", anchorDay: 20261220)
+        let items = Self.upcoming([netflix, cloud, music])
+        let cloudItem = try #require(items.first { $0.subscriptionID == cloud.id })
+        let selection = UserSubscriptionUpcomingSelection(item: cloudItem)
+        #expect(UserSubscriptionListPresentation.upcomingIndex(for: selection, in: items) == 1)
+
+        // 前面插进一张：还是网盘，变成第 3 张
+        let added = Self.subscription(name: "外卖", anchorDay: 20261208)
+        let afterAdd = Self.upcoming([netflix, cloud, music, added])
+        let addIndex = UserSubscriptionListPresentation.upcomingIndex(for: selection, in: afterAdd)
+        #expect(addIndex == 2)
+        #expect(afterAdd[addIndex].subscriptionID == cloud.id)
+
+        // 网盘删了：落到原来那天以后最近的一张（音乐）
+        let afterDelete = Self.upcoming([netflix, music])
+        let deleteIndex = UserSubscriptionListPresentation.upcomingIndex(for: selection, in: afterDelete)
+        #expect(afterDelete[deleteIndex].subscriptionID == music.id)
+
+        // 网盘改到 12 月 25 日：跟着它走
+        cloud.anchorDay = 20261225
+        let afterEdit = Self.upcoming([netflix, cloud, music])
+        let editIndex = UserSubscriptionListPresentation.upcomingIndex(for: selection, in: afterEdit)
+        #expect(afterEdit[editIndex].subscriptionID == cloud.id)
+        #expect(editIndex == 2)
+
+        // 还没选过时是第一张；原来那天以后都没有卡片时是最后一张
+        #expect(UserSubscriptionListPresentation.upcomingIndex(for: nil, in: items) == 0)
+        let late = Self.subscription(name: "年付", frequency: .yearly, anchorDay: 20270301)
+        let lateItem = try #require(Self.upcoming([late]).first)
+        let lateSelection = UserSubscriptionUpcomingSelection(item: lateItem)
+        #expect(UserSubscriptionListPresentation.upcomingIndex(for: lateSelection, in: items) == items.count - 1)
+    }
+
+    @Test("新卡插进卡叠前先滑到插入点后面那张；插在最后时停在原来的最后一张")
+    func upcomingInsertionSpot() throws {
+        let first = Self.subscription(name: "视频", anchorDay: 20261206)
+        let second = Self.subscription(name: "网盘", anchorDay: 20261210)
+        let third = Self.subscription(name: "音乐", anchorDay: 20261220)
+        let previous = Self.upcoming([first, second, third])
+
+        let middle = Self.subscription(name: "外卖", anchorDay: 20261208)
+        let middleItems = Self.upcoming([first, second, third, middle])
+        let middleLead = try #require(middleItems.first { $0.subscriptionID == middle.id })
+        #expect(UserSubscriptionListPresentation.upcomingInsertionSpot(for: middleLead, in: middleItems, previousItems: previous) == 1)
+
+        let front = Self.subscription(name: "停车", anchorDay: 20261204)
+        let frontItems = Self.upcoming([first, second, third, front])
+        let frontLead = try #require(frontItems.first { $0.subscriptionID == front.id })
+        #expect(UserSubscriptionListPresentation.upcomingInsertionSpot(for: frontLead, in: frontItems, previousItems: previous) == 0)
+
+        // 视频 1 月 6 日的第二期也在卡叠里，1 月 7 日的排在全部后面
+        let end = Self.subscription(name: "词典", anchorDay: 20270107)
+        let endItems = Self.upcoming([first, second, third, end])
+        let endLead = try #require(endItems.first { $0.subscriptionID == end.id })
+        #expect(UserSubscriptionListPresentation.upcomingInsertionSpot(for: endLead, in: endItems, previousItems: previous) == previous.count - 1)
+
+        #expect(UserSubscriptionListPresentation.upcomingInsertionSpot(for: endLead, in: endItems, previousItems: []) == nil)
+    }
+
     @Test("订阅月历：按日聚合多笔扣费与小计，默认选中日随当月和其他月份自动切换")
     func calendarMonthPresentation() throws {
         let today = 20261204
@@ -610,7 +717,8 @@ struct UserSubscriptionTests {
         status: UserSubscriptionStatus = .active,
         anchorDay: Int,
         accessEndDay: Int? = nil,
-        reminderDaysBefore: Int? = nil
+        reminderDaysBefore: Int? = nil,
+        createdAt: Date = .now
     ) -> UserSubscription {
         UserSubscription(
             id: UUID(),
@@ -625,8 +733,19 @@ struct UserSubscriptionTests {
             reminderDaysBefore: reminderDaysBefore,
             note: nil,
             recurringRuleID: nil,
-            createdAt: .now,
-            updatedAt: .now
+            createdAt: createdAt,
+            updatedAt: createdAt
+        )
+    }
+
+    /// 用订阅生成近期卡叠，日期和语言固定。
+    private static func upcoming(_ subscriptions: [UserSubscription], today: Int = 20261204) -> [UserSubscriptionUpcomingItem] {
+        UserSubscriptionListPresentation.upcomingItems(
+            subscriptions: subscriptions,
+            today: today,
+            ledgerCurrencyCode: "CNY",
+            locale: Locale(identifier: "zh-Hans"),
+            calendar: Calendar(identifier: .gregorian)
         )
     }
 

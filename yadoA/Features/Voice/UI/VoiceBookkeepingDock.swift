@@ -76,6 +76,7 @@ struct VoiceBookkeepingDock: View {
                     onOpenRecurringRules: { voice.isRecurringRulesPresented = true },
                     onOpenSubscription: { voice.openSubscription($0) },
                     onOpenMembership: { voice.isMembershipPresented = true },
+                    onCheckIn: { voice.isCheckInPresented = true },
                     onTouchingChange: { voice.isTouchingCard = $0 },
                     isShowingDetail: voice.presentedTransaction != nil || voice.presentedAccount != nil
                         || voice.isRecurringRulesPresented || voice.isSubscriptionsPresented
@@ -491,6 +492,12 @@ private struct VoiceBookkeepingHost: ViewModifier {
             }
             // 卡片上新建被免费版上限拦下时打开；聊天页盖在上面时由聊天页自己弹
             .membershipSheet(isPresented: $voice.isMembershipPresented)
+            // 点数不足时卡片上的「签到领点数」：不切到「我的」，就地弹出签到页，签完关掉还在原来的页面
+            .sheet(isPresented: $voice.isCheckInPresented) {
+                closableSheet(close: { voice.isCheckInPresented = false }) {
+                    CheckInView()
+                }
+            }
             // 聊天页盖在上面时，这些提示由聊天页自己弹，这里弹不出来
             .voiceInputAlerts(
                 voice.input,

@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>订阅 · 新增后卡片插进卡叠</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+body {
+  --paper: #F2EFE7; --surface: #FBF9F3; --label: #000; --accent: #17181A; --onaccent: #F2EFE7;
+  --l2: rgba(60,60,67,.6); --l3: rgba(60,60,67,.3); --red: #D5452B; --dim: rgba(0,0,0,.22);
+  --ink38: rgba(0,0,0,.38); --ink18: rgba(0,0,0,.18); --ink22: rgba(0,0,0,.22);
+  --slow: 1;
+}
+body.dark {
+  --paper: #101112; --surface: #1B1C1E; --label: #fff; --accent: #F2EFE7; --onaccent: #101112;
+  --l2: rgba(235,235,245,.6); --l3: rgba(235,235,245,.3); --red: #F0674C; --dim: rgba(0,0,0,.5);
+  --ink38: rgba(255,255,255,.38); --ink18: rgba(255,255,255,.18); --ink22: rgba(255,255,255,.22);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+body.dark { background: #2a2a2c; color: #e8e6e0; }
+.serif { font-family: "NY", "PingFang SC", serif; }
+.top { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.top h1 { font-size: 22px; margin-right: 8px; }
+.btn { font-size: 13px; padding: 6px 12px; border-radius: 14px; background: #1d1c1a; color: #fff; cursor: pointer; user-select: none; border: 0; }
+.btn.off { background: #fff; color: #1d1c1a; box-shadow: 0 0 0 1px #bbb inset; }
+.btn:disabled { opacity: .35; cursor: default; }
+body.dark .btn { background: #e8e6e0; color: #1d1c1a; }
+body.dark .btn.off { background: #3a3a3c; color: #e8e6e0; box-shadow: 0 0 0 1px #555 inset; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.7; max-width: 1240px; opacity: .85; }
+.row { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 46px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 3px; line-height: 1.55; opacity: .75; }
+.panel { width: 340px; display: flex; flex-direction: column; gap: 14px; font-size: 13.5px; }
+.panel h3 { font-size: 14px; margin-bottom: 6px; }
+.panel .grp { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel .grp .btn { text-align: left; }
+.panel .rec { color: #b8402a; }
+.notes { line-height: 1.65; font-size: 13px; }
+.notes li { margin: 0 0 6px 18px; }
+.notes b { font-weight: 600; }
+
+/* 手机 */
+.phone { width: 393px; height: 852px; border-radius: 54px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); }
+.status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+.nav { display: flex; justify-content: space-between; align-items: center; padding: 4px 16px 0; }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; color: var(--label); background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.nav b { font-size: 17px; }
+.seg { display: flex; justify-content: center; gap: 30px; font-size: 20px; margin: 12px 0 2px; }
+.seg span:first-child { font-weight: 700; }
+.seg span:last-child { color: var(--l2); }
+.content { padding: 4px 20px; }
+
+/* 卡叠头部 */
+.fanwrap { overflow: hidden; }
+.fhead { display: flex; gap: 12px; align-items: flex-start; padding: 6px 2px 0; }
+.fhead .l { flex: 1; min-width: 0; }
+.cd { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-block; }
+.cd.today { color: var(--red); }
+.sub { font-size: 13px; color: var(--l2); margin-top: 4px; }
+.pager { display: flex; align-items: center; font-size: 12px; color: var(--l2); }
+.pager .ch { width: 34px; height: 38px; display: grid; place-items: center; cursor: pointer; color: var(--label); font-weight: 600; user-select: none; }
+.pager .ch.dis { color: var(--l3); cursor: default; }
+.pager .pg { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; display: inline-block; }
+.roll { animation: roll calc(.28s * var(--slow)) cubic-bezier(.2,.8,.3,1); }
+@keyframes roll { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 舞台 */
+.stagebox { height: 242px; display: flex; justify-content: center; margin-top: 14px; touch-action: none; cursor: grab; }
+.stage { width: 316px; height: 242px; position: relative; }
+.card { position: absolute; left: 65px; top: 10px; width: 186px; height: 222px; will-change: transform, opacity; cursor: pointer; }
+.card svg.bg { position: absolute; inset: 0; overflow: visible; }
+.card svg.bg path.f { fill: var(--surface); }
+.card svg.bg path.s { fill: none; stroke: var(--ink18); stroke-width: .95; transition: stroke calc(.9s * var(--slow)) ease; }
+.card.center svg.bg path.s { stroke: var(--ink38); stroke-width: 1.3; }
+.card.center.today svg.bg path.s { stroke: color-mix(in srgb, var(--red) 70%, transparent); }
+.card.hl svg.bg path.s { stroke: var(--red); stroke-width: 1.5; transition: stroke calc(.2s * var(--slow)) ease; }
+.card svg.bg { filter: drop-shadow(0 2px 2px rgba(0,0,0,.03)); }
+.card.center svg.bg { filter: drop-shadow(0 4px 7px rgba(0,0,0,.08)); }
+.card .in { position: relative; height: 100%; display: flex; flex-direction: column; }
+.card:not(.center) .in { opacity: .88; }
+.card .ctop { height: 133px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; margin: 0; }
+.blob { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 47% 53% 50% 50% / 54% 46% 54% 46%; background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent); font-size: 19px; font-weight: 600; }
+.card.center.today .blob { color: var(--red); background: color-mix(in srgb, var(--red) 9%, transparent); }
+.card .nm { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.card .dt { font-size: 12px; color: var(--l2); }
+.card .perf { height: 1px; margin: 0 14px; background-image: linear-gradient(to right, var(--ink22) 4px, transparent 4px); background-size: 7.5px 1px; }
+.card .bot { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.card .amt { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.card.center.today .amt { color: var(--red); }
+.card .fx { font-size: 12px; color: var(--l2); }
+.card .stamp { position: absolute; right: 12px; top: 12px; width: 24px; height: 24px; border-radius: 50%; border: 1.4px solid var(--red); color: var(--red); display: grid; place-items: center; font-size: 13px; font-weight: 700; opacity: 0; transform: scale(.6) rotate(-12deg); transition: opacity calc(.8s * var(--slow)) ease, transform calc(.8s * var(--slow)) ease; }
+.card.hl .stamp { opacity: 1; transform: scale(1) rotate(-12deg); transition: opacity calc(.18s * var(--slow)) ease, transform calc(.3s * var(--slow)) cubic-bezier(.3,1.6,.5,1); }
+
+/* 刻度尺 */
+.ruler { margin-top: 0; }
+.needle { width: 2.2px; height: 14px; border-radius: 2px; background: var(--red); margin: 0 auto 4px; }
+.track { position: relative; height: 46px; overflow: hidden; }
+.track svg.line { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 3px; }
+.tick { position: absolute; top: 0; width: 0; transition: transform calc(.28s * var(--slow)) cubic-bezier(.25,.9,.3,1), opacity calc(.2s * var(--slow)) ease; cursor: pointer; }
+.tick .mj { position: absolute; left: -.6px; top: 1px; width: 1.2px; height: 7px; border-radius: 1px; background: var(--l3); }
+.tick.has .mj { height: 10px; background: color-mix(in srgb, var(--label) 55%, transparent); }
+.tick.c .mj { width: 2px; left: -1px; height: 14px; background: var(--red); }
+.tick .lb { position: absolute; top: 18px; left: -20px; width: 40px; text-align: center; font-size: 11px; color: var(--l2); font-variant-numeric: tabular-nums; }
+.tick.has .lb { color: var(--label); font-weight: 500; }
+.tick.c .lb { color: var(--red); font-weight: 700; }
+.tick .dot { position: absolute; top: 37px; left: -1.75px; width: 3.5px; height: 3.5px; border-radius: 50%; background: color-mix(in srgb, var(--label) 55%, transparent); transform: scale(0); transition: transform calc(.35s * var(--slow)) cubic-bezier(.3,1.7,.5,1); }
+.tick.has .dot { transform: scale(1); }
+.tick.c .dot { background: var(--red); }
+.tick .mn { position: absolute; top: 2.5px; width: .9px; height: 4.5px; background: var(--l3); opacity: .55; }
+
+/* 本月 + 列表 */
+.month { margin-top: 14px; padding: 12px 16px; border: 1px solid var(--ink22); border-radius: 18px 16px 19px 17px; display: flex; justify-content: space-between; align-items: baseline; }
+.month b { font-size: 15px; }
+.month span { font-size: 13px; color: var(--l2); }
+.month .v { font-size: 19px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; display: inline-block; }
+.sh { display: flex; justify-content: space-between; align-items: baseline; margin-top: 18px; padding: 0 2px; }
+.sh b { font-size: 19px; font-weight: 600; }
+.sh span { font-size: 14px; color: var(--l3); display: inline-block; }
+.shr { height: 3px; margin: 6px 0 6px; width: 100%; }
+.rows { display: flex; flex-direction: column; }
+.rw { display: grid; grid-template-rows: 1fr; transition: grid-template-rows calc(.34s * var(--slow)) cubic-bezier(.25,.9,.3,1), opacity calc(.3s * var(--slow)) ease; }
+.rw.enter { grid-template-rows: 0fr; opacity: 0; }
+.rw > div { overflow: hidden; }
+.tk { height: 66px; margin: 5px 0; display: flex; position: relative; border: 1px solid var(--ink22); border-radius: 16px 14px 17px 15px; }
+.tk .m { flex: 1; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 12px; min-width: 0; }
+.tk .blob { width: 36px; height: 36px; font-size: 15px; position: relative; }
+.tk .blob .ck { position: absolute; inset: 0; display: grid; place-items: center; color: var(--red); opacity: 0; font-size: 18px; transition: opacity calc(.3s * var(--slow)); }
+.tk .blob .ch0 { transition: opacity calc(.3s * var(--slow)); }
+.tk .m b { font-size: 16px; font-weight: 500; display: block; transition: color calc(.6s * var(--slow)); }
+.tk .m span { font-size: 12.5px; color: var(--l2); display: block; margin-top: 3px; }
+.tk .s { width: 96px; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; font-size: 16px; font-variant-numeric: tabular-nums; transition: color calc(.6s * var(--slow)); }
+.tk .p2 { position: absolute; top: 9px; bottom: 9px; right: 96px; width: 1px; background-image: linear-gradient(to bottom, var(--ink22) 4px, transparent 4px); background-size: 1px 7.5px; }
+.tk.hl .m b, .tk.hl .s { color: var(--red); transition-duration: calc(.2s * var(--slow)); }
+.tk.hl .blob { background: color-mix(in srgb, var(--red) 9%, transparent); }
+.tk.hl .blob .ck { opacity: 1; }
+.tk.hl .blob .ch0 { opacity: 0; }
+
+/* 弹层 */
+.dimmer { position: absolute; inset: 0; background: var(--dim); opacity: 0; pointer-events: none; transition: opacity calc(.38s * var(--slow)) ease; z-index: 30; }
+.dimmer.on { opacity: 1; }
+.sheet { position: absolute; left: 0; right: 0; top: 64px; bottom: 0; background: var(--paper); border-radius: 38px 38px 0 0; z-index: 31; transform: translateY(105%); transition: transform calc(.42s * var(--slow)) cubic-bezier(.2,.9,.25,1); box-shadow: 0 -4px 30px rgba(0,0,0,.12); }
+.sheet.on { transform: none; }
+.sheet.out { transition: transform calc(.34s * var(--slow)) cubic-bezier(.4,0,.8,.6); }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--l3); margin: 6px auto 0; }
+.stop { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; }
+.stop b { font-size: 17px; }
+.stop .round { width: 40px; height: 40px; font-size: 15px; color: var(--l2); }
+.save { padding: 9px 16px; border-radius: 20px; background: var(--accent); color: var(--onaccent); font-size: 15px; font-weight: 600; transition: transform calc(.12s * var(--slow)); }
+.save.press { transform: scale(.9); }
+.form { margin: 16px 20px; border: 1px solid var(--ink22); border-radius: 18px; padding: 4px 16px; }
+.ef { display: flex; justify-content: space-between; align-items: center; min-height: 52px; font-size: 16px; }
+.ef + .ef { border-top: 1px dashed var(--ink22); }
+.ef span { color: var(--l2); }
+.ef .serif { font-size: 22px; }
+
+/* 震动提示 */
+.hap { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 40; font-size: 11px; color: #fff; background: #1d1c1a; border-radius: 10px; padding: 3px 9px; opacity: 0; transition: opacity calc(.5s * var(--slow)); pointer-events: none; }
+.hap.on { opacity: 1; transition: opacity .05s; }
+
+.small { font-size: 12.5px; opacity: .75; line-height: 1.55; }
+.btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
+</style></head>
+<body>
+<div class="top">
+  <h1>订阅 · 新增后卡片插进卡叠</h1>
+  <button class="btn off" id="bDark">深色</button>
+  <button class="btn off" id="bSlow">慢放 4×</button>
+</div>
+<p class="lead">点右边「加一个订阅」：先弹出新增页、点保存、弹层收下去，然后看卡叠怎么把新卡插进去。加之前可以先左右拖卡叠、点页码或刻度尺换到别的卡，看「从第几张过去」的样子。几个例子可以连着加，「重置」回到 7 个订阅。右边的手机是还不到 4 个订阅、没有卡叠时的样子。</p>
+
+<div class="row">
+  <div class="col">
+    <div class="label">有卡叠（在扣费的订阅 ≥ 4 个）<small>卡叠只画正中一张和左右各两张，在第一张时看起来是 3 张。</small></div>
+    <div class="phone" id="p1">
+      <div class="hap">轻震</div>
+      <div class="status"><span>9:41</span><i>●●● ▮</i></div>
+      <div class="nav"><div class="round">‹</div><b>订阅</b><div class="round">+</div></div>
+      <div class="seg serif"><span>概览</span><span>日历</span></div>
+      <div class="content">
+        <div class="fanwrap" data-fan></div>
+        <div class="month"><b>12月</b><span>待扣 <span class="v serif" data-month>¥0</span></span></div>
+        <div class="sh"><b class="serif">全部订阅</b><span data-count></span></div>
+        <svg class="shr" viewBox="0 0 353 3" preserveAspectRatio="none"><path d="M1 1.6 C 60 1.1, 120 2.0, 180 1.4 S 300 1.0, 352 1.7" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2" fill="none"/></svg>
+        <div class="rows" data-rows></div>
+      </div>
+      <div class="dimmer"></div>
+      <div class="sheet"><div class="grab"></div>
+        <div class="stop"><div class="round">✕</div><b>新增订阅</b><div class="save">保存</div></div>
+        <div class="form">
+          <div class="ef"><span>名称</span><b data-f="name"></b></div>
+          <div class="ef"><span>金额</span><b class="serif" data-f="amt"></b></div>
+          <div class="ef"><span>周期</span><b data-f="freq"></b></div>
+          <div class="ef"><span>下次扣费</span><b data-f="date"></b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div>
+      <h3>入场方式</h3>
+      <div class="grp" id="variants">
+        <button class="btn" data-v="A">A 从上面插进去 <span class="rec">（推荐）</span></button>
+        <button class="btn off" data-v="B">B 从下面递上来</button>
+        <button class="btn off" data-v="C">C 原地淡入</button>
+      </div>
+      <p class="small" style="margin-top:6px" id="vdesc"></p>
+    </div>
+    <div>
+      <h3>加一个订阅</h3>
+      <div class="grp" id="scen"></div>
+      <div class="btnrow" style="margin-top:8px"><button class="btn off" id="bReset">重置</button><button class="btn off" id="bReplay">重放上一次</button></div>
+    </div>
+    <div>
+      <h3>选项</h3>
+      <div class="grp">
+        <button class="btn" id="oSheet">显示新增弹层</button>
+        <button class="btn" id="oMark">落定后标红、盖对勾</button>
+        <button class="btn off" id="oReduce">减弱动态效果</button>
+      </div>
+    </div>
+    <div class="notes">
+      <h3>细节怎么定</h3>
+      <ul>
+        <li><b>排第几：</b>卡叠是按「下次扣费日」排的时间线，新卡插到它自己的日子上，不是固定排最前。只有今天扣的才会排到第一张。</li>
+        <li><b>同一天有好几张：</b>先加的在前，新加的排在同一天最后，已有的不挪。（现在是按名字排，加一个会把同一天的顺序打乱。）</li>
+        <li><b>加完停在哪：</b>停在新卡上，页码、倒计时、刻度尺都跟着到它那天。卡叠先滑到它该在的位置（往左还是往右，就看出它比刚才那张早还是晚），旁边的让开，新卡插进去，落定时轻震一下。</li>
+        <li><b>现在的小毛病：</b>卡叠记的是「第几张」，前面插进一张以后，看着的那张会悄悄变成别的。要改成记「哪一张」。</li>
+        <li><b>只显示 3 张要不要改：</b>不用。新卡总落在正中，左右两边都看得到让位的动作。</li>
+        <li><b>12 张上限：</b>现在最多 12 张，订阅多了以后，下次扣费远的（比如半年后的年付）会被挤掉，加了也看不到。建议改成每个订阅的下一期一定在，只有每周这种重复的几期受 12 张限制。（例子「年付」演示的是改了以后的样子。）</li>
+        <li><b>每周扣的：</b>一次进来好几张，只有第一张插进来，后面几张在远处安静出现。</li>
+        <li><b>页面往下翻着时点「+」：</b>存完先滚回顶上，再播。</li>
+        <li><b>减弱动态效果：</b>不滑不掉，直接换到新卡，淡入。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="label">还没有卡叠（在扣费的订阅不到 4 个）<small>免费版最多 3 个，所以免费用户一直是这种。</small></div>
+    <div class="phone" id="p2">
+      <div class="hap">轻震</div>
+      <div class="status"><span>9:41</span><i>●●● ▮</i></div>
+      <div class="nav"><div class="round">‹</div><b>订阅</b><div class="round">+</div></div>
+      <div class="seg serif"><span>概览</span><span>日历</span></div>
+      <div class="content">
+        <div class="fanwrap" data-fan style="height:0"></div>
+        <div class="month"><b>12月</b><span>待扣 <span class="v serif" data-month>¥0</span></span></div>
+        <div class="sh"><b class="serif">全部订阅</b><span data-count></span></div>
+        <svg class="shr" viewBox="0 0 353 3" preserveAspectRatio="none"><path d="M1 1.6 C 60 1.1, 120 2.0, 180 1.4 S 300 1.0, 352 1.7" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2" fill="none"/></svg>
+        <div class="rows" data-rows></div>
+      </div>
+      <div class="dimmer"></div>
+      <div class="sheet"><div class="grab"></div>
+        <div class="stop"><div class="round">✕</div><b>新增订阅</b><div class="save">保存</div></div>
+        <div class="form">
+          <div class="ef"><span>名称</span><b data-f="name"></b></div>
+          <div class="ef"><span>金额</span><b class="serif" data-f="amt"></b></div>
+          <div class="ef"><span>周期</span><b data-f="freq"></b></div>
+          <div class="ef"><span>下次扣费</span><b data-f="date"></b></div>
+        </div>
+      </div>
+    </div>
+    <div class="btnrow"><button class="btn" id="p2add">加一个</button><button class="btn off" id="p2reset">重置</button></div>
+    <p class="small" id="p2desc">第 3 个：在「全部订阅」里插进一行，和首页新记一笔一样短暂标红、写个对勾。第 4 个：卡叠第一次出现，原来 3 张先淡出来，新卡再插进去。</p>
+  </div>
+</div>
+
+<script>
+// ---------- 日期 ----------
+const TODAY = new Date(2026, 11, 16);
+const WD = ['周日','周一','周二','周三','周四','周五','周六'];
+const dOf = off => { const d = new Date(TODAY); d.setDate(d.getDate() + off); return d; };
+const cardDate = off => { const d = dOf(off); return `${d.getMonth()+1}月${d.getDate()}日 ${WD[d.getDay()]}`; };
+const dayNum = off => dOf(off).getDate();
+const countdown = off => off === 0 ? '今天扣' : `${off} 天后`;
+const yen = n => '¥' + n.toFixed(2).replace(/\.00$/, '');
+
+let SLOW = 1;
+const sleep = ms => new Promise(r => setTimeout(r, ms * SLOW));
+
+// ---------- 弹簧（与 SwiftUI spring(response:dampingFraction:) 同一套参数） ----------
+class Spring {
+  constructor(v) { this.v = v; this.t = v; this.vel = 0; this.set(v, .3, .85); }
+  set(t, response, damping) { this.t = t; this.k = (2 * Math.PI / response) ** 2; this.c = 4 * Math.PI * damping / response; }
+  jump(v) { this.v = v; this.t = v; this.vel = 0; }
+  step(dt) { const a = -this.k * (this.v - this.t) - this.c * this.vel; this.vel += a * dt; this.v += this.vel * dt; }
+  get settled() { return Math.abs(this.v - this.t) < 1e-3 && Math.abs(this.vel) < 1e-3; }
+}
+const animated = new Set();
+let lastT = null;
+function tick(t) {
+  if (lastT == null) lastT = t;
+  let dt = Math.min(0.05, (t - lastT) / 1000) / SLOW; lastT = t;
+  const steps = Math.max(1, Math.ceil(dt / (1 / 480)));
+  for (const obj of animated) {
+    for (let i = 0; i < steps; i++) for (const s of Object.values(obj.sp)) s.step(dt / steps);
+    obj.apply();
+    if (Object.values(obj.sp).every(s => s.settled)) { obj.settle && obj.settle(); }
+  }
+}
+// 截图时（?vt=1）用定时器推进，headless 的虚拟时间下动画帧很少
+if (new URLSearchParams(location.search).get('vt')) setInterval(() => tick(performance.now()), 16);
+else { const frame = t => { tick(t); requestAnimationFrame(frame); }; requestAnimationFrame(frame); }
+
+// ---------- 卡叠 ----------
+const W = 186, H = 222, NY = 133.2, NR = 7, R = 20;
+const ticketPath = `M${R},0 H${W-R} A${R},${R} 0 0 1 ${W},${R} V${NY-NR} A${NR},${NR} 0 0 0 ${W},${NY+NR} V${H-R} A${R},${R} 0 0 1 ${W-R},${H} H${R} A${R},${R} 0 0 1 0,${H-R} V${NY+NR} A${NR},${NR} 0 0 0 0,${NY-NR} V${R} A${R},${R} 0 0 1 ${R},0 Z`;
+const SNAPPY = [.26, .85];
+const target = rel => {
+  const a = Math.abs(rel), vis = a <= 2, c = Math.max(-3, Math.min(3, rel)), ac = Math.abs(c);
+  return { x: c * 38, y: ac * 8, r: c * 7.5, s: 1 - ac * .065, o: vis ? 1 : 0 };
+};
+const ENTRY = {
+  A: { from: { x: 0, y: -60, r: -4, s: 1.05, o: 0 }, pos: [.5, .7], op: [.22, 1], delay: 70,
+       desc: 'A：旁边的卡先往两边让开，新卡从上面落进空出来的位置，带一点点回弹，落定时轻震。像把一张票插回票夹。' },
+  B: { from: { x: 0, y: 130, r: 2.5, s: .93, o: 0 }, pos: [.52, .78], op: [.2, 1], delay: 70,
+       desc: 'B：接着弹层往下收的方向，新卡从刻度尺那边被递上来，停进空位。和弹层连成一个动作，但会从刻度尺上划过。' },
+  C: { from: { x: 0, y: 0, r: 0, s: .86, o: 0 }, pos: [.34, .82], op: [.24, 1], delay: 40,
+       desc: 'C：空位让出来以后新卡原地放大淡入，最安静，也最不像「插进去」。' },
+};
+
+class Card {
+  constructor(fan, item, init) {
+    this.fan = fan; this.item = item;
+    const el = this.el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `<svg class="bg" viewBox="0 0 ${W} ${H}"><path class="f" d="${ticketPath}"/><path class="s" d="${ticketPath}"/></svg>
+      <div class="in"><div class="ctop"><div class="blob">${item.name[0]}</div><div class="nm serif">${item.name}</div><div class="dt">${cardDate(item.day)}</div></div>
+      <div class="perf"></div><div class="bot"><div class="amt serif">${yen(item.amount)}</div>${item.fx ? `<div class="fx serif">${item.fx}</div>` : (item.trial ? '<div class="fx">试用结束首扣</div>' : '')}</div></div>
+      <div class="stamp">✓</div>`;
+    if (item.day === 0) el.classList.add('today');
+    el._card = this;
+    fan.stage.appendChild(el);
+    this.sp = {}; for (const k of ['x','y','r','s','o']) this.sp[k] = new Spring(init[k]);
+    this.apply(); animated.add(this);
+  }
+  to(t, pos = SNAPPY, op = [.2, 1]) { for (const k of ['x','y','r','s']) this.sp[k].set(t[k], ...pos); this.sp.o.set(t.o, ...op); animated.add(this); }
+  jump(t) { for (const k in t) this.sp[k].jump(t[k]); this.apply(); }
+  apply() {
+    const { x, y, r, s, o } = Object.fromEntries(Object.entries(this.sp).map(([k, v]) => [k, v.v]));
+    this.el.style.transform = `translate(${x}px,${y}px) translateY(${H/2}px) rotate(${r}deg) translateY(${-H/2}px) scale(${s})`;
+    this.el.style.opacity = Math.max(0, Math.min(1, o));
+    if (this.onFrame) this.onFrame();
+  }
+  settle() { animated.delete(this); if (this.dead && this.sp.o.t === 0) { this.el.remove(); this.fan.cards.delete(this.item.id); } }
+}
+
+class Fan {
+  constructor(phone) {
+    this.phone = phone;
+    this.wrap = phone.querySelector('[data-fan]');
+    this.wrap.innerHTML = `
+      <div class="fhead"><div class="l"><div class="cd serif" data-cd></div><div class="sub" data-sub></div></div>
+        <div class="pager"><div class="ch" data-prev>‹</div><span class="pg serif" data-pg></span><div class="ch" data-next>›</div></div></div>
+      <div class="stagebox"><div class="stage"></div></div>
+      <div class="ruler"><div class="needle"></div><div class="track"><svg class="line" viewBox="0 0 349 3" preserveAspectRatio="none"><path d="M1 1.5 C 70 1.0, 140 2.1, 200 1.4 S 300 1.1, 348 1.8" stroke="currentColor" stroke-opacity=".22" stroke-width="1" fill="none"/></svg></div></div>`;
+    this.stage = this.wrap.querySelector('.stage');
+    this.track = this.wrap.querySelector('.track');
+    this.cdEl = this.wrap.querySelector('[data-cd]'); this.subEl = this.wrap.querySelector('[data-sub]'); this.pgEl = this.wrap.querySelector('[data-pg]');
+    this.prevEl = this.wrap.querySelector('[data-prev]'); this.nextEl = this.wrap.querySelector('[data-next]');
+    this.prevEl.onclick = () => this.select(this.sel - 1);
+    this.nextEl.onclick = () => this.select(this.sel + 1);
+    this.items = []; this.sel = 0; this.cards = new Map(); this.ticks = new Map(); this.locked = false;
+    // 横向拖动换卡：每 34pt 一张
+    const box = this.wrap.querySelector('.stagebox');
+    box.addEventListener('pointerdown', e => { if (this.locked) return; this.dragX = e.clientX; this.dragSel = this.sel; this.dragMoved = false; box.setPointerCapture(e.pointerId); });
+    box.addEventListener('pointermove', e => { if (this.dragX == null) return; const d = Math.round((this.dragX - e.clientX) / 34); if (Math.abs(this.dragX - e.clientX) > 6) this.dragMoved = true; this.select(this.dragSel + d); });
+    box.addEventListener('pointerup', e => { const moved = this.dragMoved; this.dragX = null; this.dragMoved = false; if (moved || this.locked) return; const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.card'); if (el && el._card) this.tap(el._card.item); });
+  }
+  tap(item) { if (this.locked) return; const i = this.items.findIndex(x => x.id === item.id); if (i >= 0 && i !== this.sel) this.select(i); }
+  select(i, opts = {}) {
+    i = Math.max(0, Math.min(this.items.length - 1, i));
+    if (i === this.sel && !opts.force) return;
+    this.sel = i; this.layout(opts); haptic(this.phone, '选择', true);
+  }
+  // 把卡片摆到当前选中位置；newIds 里的按入场方式进来
+  layout({ reduce = false, entry = null, newIds = new Set(), quiet = false } = {}) {
+    const ids = new Set(this.items.map(i => i.id));
+    this.items.forEach((item, i) => {
+      const rel = i - this.sel, t = target(rel);
+      let c = this.cards.get(item.id);
+      if (!c) {
+        if (Math.abs(rel) > 2) return;
+        const isLead = newIds.has(item.id) && entry && rel === 0;
+        const from = isLead && !reduce ? entry.from : { ...t, o: 0 };
+        c = new Card(this, item, from);
+        this.cards.set(item.id, c);
+        if (isLead) {
+          c.el.style.zIndex = 20;
+          if (reduce) { c.to(t, [.25, 1], [.28, 1]); }
+          else setTimeout(() => c.to(t, entry.pos, entry.op), entry.delay * SLOW);
+          return;
+        }
+        c.to(t, SNAPPY, quiet ? [.4, 1] : [.2, 1]);
+      } else {
+        c.dead = false;
+        if (reduce) { c.jump(t); } else c.to(t);
+      }
+      c.el.style.zIndex = 10 - Math.abs(rel);
+      c.el.classList.toggle('center', rel === 0);
+    });
+    for (const [id, c] of this.cards) if (!ids.has(id)) { c.dead = true; c.to({ ...target(0), o: 0 }); }
+    this.updateCenterClass();
+    this.renderHeader();
+    this.renderRuler(reduce);
+  }
+  updateCenterClass() { this.items.forEach((it, i) => { const c = this.cards.get(it.id); if (c) c.el.classList.toggle('center', i === this.sel); }); }
+  renderHeader() {
+    const it = this.items[this.sel]; if (!it) return;
+    const cd = countdown(it.day), sub = `${cardDate(it.day)} · ${it.channel}`, pg = `${this.sel + 1}/${this.items.length}`;
+    if (this.cdEl.textContent !== cd) { this.cdEl.textContent = cd; reroll(this.cdEl); }
+    this.cdEl.classList.toggle('today', it.day === 0);
+    this.subEl.textContent = sub;
+    if (this.pgEl.textContent !== pg) { this.pgEl.textContent = pg; reroll(this.pgEl); }
+    this.prevEl.classList.toggle('dis', this.sel === 0);
+    this.nextEl.classList.toggle('dis', this.sel === this.items.length - 1);
+  }
+  renderRuler(reduce) {
+    const it = this.items[this.sel]; if (!it) return;
+    const center = it.day, w = this.track.clientWidth || 349, sp = w / 9;
+    const days = new Set(this.items.map(i => i.day));
+    const want = new Set(); for (let o = -4; o <= 4; o++) want.add(center + o);
+    // 新出现的刻度从离开的那一侧滑进来
+    for (const d of want) {
+      let t = this.ticks.get(d);
+      const x = (d - center + 4.5) * sp;
+      if (!t) {
+        t = document.createElement('div'); t.className = 'tick';
+        t.innerHTML = `<div class="mj"></div><div class="lb serif">${dayNum(d)}</div><div class="dot"></div><div class="mn" style="left:${sp/3}px"></div><div class="mn" style="left:${2*sp/3}px"></div>`;
+        const fromX = this.lastCenter == null ? x : (d - this.lastCenter + 4.5) * sp;
+        t.style.transition = 'none'; t.style.transform = `translateX(${fromX}px)`; t.style.opacity = this.lastCenter == null ? 1 : 0;
+        if (days.has(d) && !this.knownDays?.has(d) && this.lastCenter != null) {} else if (days.has(d)) t.classList.add('has');
+        t.onclick = () => { const i = this.items.findIndex(x => x.day === d); if (i >= 0) this.select(i); else this.select(d < center ? this.sel - 1 : this.sel + 1); };
+        this.track.appendChild(t); this.ticks.set(d, t);
+        t.offsetWidth;
+        t.style.transition = '';
+      }
+      t.style.transform = `translateX(${x}px)`; t.style.opacity = 1;
+      t.classList.toggle('c', d === center);
+      if (days.has(d)) { if (!t.classList.contains('has')) setTimeout(() => t.classList.add('has'), (reduce ? 0 : 220) * SLOW); }
+      else t.classList.remove('has');
+      if (reduce) { t.style.transition = 'none'; t.offsetWidth; t.style.transition = ''; }
+    }
+    for (const [d, t] of this.ticks) if (!want.has(d)) {
+      t.style.transform = `translateX(${(d - center + 4.5) * sp}px)`; t.style.opacity = 0;
+      this.ticks.delete(d); setTimeout(() => t.remove(), 400 * SLOW);
+    }
+    this.lastCenter = center; this.knownDays = days;
+  }
+  reset(items, sel = 0) {
+    for (const c of this.cards.values()) { animated.delete(c); c.el.remove(); }
+    this.cards.clear(); for (const t of this.ticks.values()) t.remove(); this.ticks.clear(); this.lastCenter = null;
+    this.items = items; this.sel = sel; this.layout({ reduce: true });
+  }
+}
+function reroll(el) { el.classList.remove('roll'); el.offsetWidth; el.classList.add('roll'); }
+function haptic(phone, text, silent) {
+  if (silent) return;
+  const h = phone.querySelector('.hap'); h.textContent = text; h.classList.add('on');
+  clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('on'), 380);
+}
+
+// ---------- 排序与 12 张上限 ----------
+let SEQ = 100;
+// 按下次扣费日；同一天先加的在前
+const byDay = (a, b) => a.day - b.day || a.seq - b.seq;
+// 每个订阅的下一期一定在；每周这种重复的几期，总数超过 12 时从最远的开始去掉
+function fanItems(subs) {
+  const all = [];
+  for (const s of subs) {
+    if (s.weekly) for (let k = 0, d = s.day; d <= 35 || k === 0; k++, d += 7) all.push({ ...s, id: s.id + '#' + k, sid: s.id, day: d, rep: k > 0 });
+    else all.push({ ...s, id: s.id + '#0', sid: s.id, rep: false });
+  }
+  all.sort(byDay);
+  while (all.length > 12) { const i = all.map(x => x.rep).lastIndexOf(true); if (i < 0) break; all.splice(i, 1); }
+  return all;
+}
+
+// ---------- 列表 ----------
+class Rows {
+  constructor(phone, max) { this.phone = phone; this.el = phone.querySelector('[data-rows]'); this.max = max; this.countEl = phone.querySelector('[data-count]'); this.monthEl = phone.querySelector('[data-month]'); this.map = new Map(); }
+  render(subs, newId, opts = {}) {
+    const sorted = [...subs].sort(byDay);
+    const shown = sorted.slice(0, this.max);
+    const ids = new Set(shown.map(s => s.id));
+    for (const [id, r] of this.map) if (!ids.has(id)) { r.remove(); this.map.delete(id); }
+    shown.forEach((s, i) => {
+      let r = this.map.get(s.id);
+      if (!r) {
+        r = document.createElement('div'); r.className = 'rw';
+        r.innerHTML = `<div><div class="tk"><div class="m"><div class="blob"><span class="ch0">${s.name[0]}</span><span class="ck">✓</span></div><div><b>${s.name}</b><span>${s.weekly ? '每周' : s.yearly ? '每年' : '每月'} · ${cardDate(s.day).replace(/ .*/, '')}扣</span></div></div><div class="p2"></div><div class="s serif">${yen(s.amount)}</div></div></div>`;
+        this.map.set(s.id, r);
+        if (s.id === newId && !opts.reduce) { r.classList.add('enter'); setTimeout(() => r.classList.remove('enter'), 30); }
+      }
+      if (this.el.children[i] !== r) this.el.insertBefore(r, this.el.children[i] || null);
+      if (s.id === newId && opts.mark !== false) {
+        const tk = r.querySelector('.tk');
+        setTimeout(() => { tk.classList.add('hl'); setTimeout(() => tk.classList.remove('hl'), 4500 * SLOW); }, (opts.reduce ? 0 : 200) * SLOW);
+      }
+    });
+    const c = `${subs.length} 个`; if (this.countEl.textContent !== c) { this.countEl.textContent = c; if (newId) reroll(this.countEl); }
+    // 本月待扣：12 月 16 日到 31 日之间的每一期
+    let m = 0; for (const it of fanItems(subs)) if (it.day <= 15) m += it.amount;
+    const mv = yen(m); if (this.monthEl.textContent !== mv) { this.monthEl.textContent = mv; if (newId) reroll(this.monthEl); }
+  }
+}
+
+// ---------- 数据 ----------
+const BASE = [
+  { id: 'v', name: '视频会员', day: 2, amount: 25, channel: 'App Store' },
+  { id: 'n', name: '网盘', day: 5, amount: 30, channel: '支付宝' },
+  { id: 'a', name: 'AI 助手', day: 6, amount: 143.6, fx: 'US$20.00', channel: '官网信用卡' },
+  { id: 'm', name: '音乐', day: 9, amount: 15, channel: '微信' },
+  { id: 'g', name: '健身 App', day: 13, amount: 28, channel: 'App Store' },
+  { id: 's', name: '云服务器', day: 20, amount: 99, channel: '支付宝' },
+  { id: 'o', name: '办公套件', day: 31, amount: 398, channel: '官网信用卡', yearly: true },
+].map((s, i) => ({ ...s, seq: i }));
+const SCEN = [
+  { key: 'early', label: '排在前面：外卖会员 · 3 天后', sub: { name: '外卖会员', day: 3, amount: 15, channel: '支付宝' } },
+  { key: 'late', label: '排在后面：词典 Pro · 1月1日', sub: { name: '词典 Pro', day: 16, amount: 18, channel: 'App Store' } },
+  { key: 'same', label: '和 AI 助手同一天：播客', sub: { name: '播客', day: 6, amount: 12, channel: 'App Store' } },
+  { key: 'today', label: '今天就扣：停车月卡', sub: { name: '停车月卡', day: 0, amount: 150, channel: '微信' } },
+  { key: 'weekly', label: '每周扣：游泳课（一次 5 张）', sub: { name: '游泳课', day: 4, amount: 60, channel: '微信', weekly: true } },
+  { key: 'far', label: '年付、半年后：域名', sub: { name: '域名', day: 200, amount: 69, channel: '官网信用卡', yearly: true } },
+];
+
+// ---------- 状态 ----------
+let variant = 'A', showSheet = true, mark = true, reduce = false;
+const p1 = document.getElementById('p1'), p2 = document.getElementById('p2');
+const fan1 = new Fan(p1), rows1 = new Rows(p1, 2);
+let subs1 = BASE.map(s => ({ ...s })), added = new Set(), lastAdd = null, snapshot = null, busy = false;
+
+function resetP1() {
+  subs1 = BASE.map(s => ({ ...s })); added.clear(); lastAdd = null; snapshot = null;
+  fan1.reset(fanItems(subs1), 0); rows1.el.innerHTML = ''; rows1.map.clear(); rows1.render(subs1); renderScen();
+}
+
+async function playSheet(phone, sub) {
+  if (!showSheet) return;
+  const dim = phone.querySelector('.dimmer'), sh = phone.querySelector('.sheet'), save = sh.querySelector('.save');
+  const f = k => sh.querySelector(`[data-f="${k}"]`);
+  f('name').textContent = sub.name; f('amt').textContent = yen(sub.amount); f('freq').textContent = sub.weekly ? '每周' : sub.yearly ? '每年' : '每月'; f('date').textContent = cardDate(sub.day);
+  sh.classList.remove('out'); dim.classList.add('on'); sh.classList.add('on');
+  await sleep(900);
+  save.classList.add('press'); await sleep(120); save.classList.remove('press');
+  haptic(phone, '保存 · 成功震');
+  sh.classList.add('out'); sh.classList.remove('on'); dim.classList.remove('on');
+  await sleep(360);
+}
+
+// 新卡入场：先滑到它该在的位置，再让开、插进去
+async function insertInto(fan, phone, newItems, opts) {
+  const { entry, reduce } = opts;
+  const merged = [...fan.items, ...newItems].sort(byDay);
+  const lead = newItems.slice().sort(byDay)[0];
+  const k = merged.indexOf(lead);
+  // 第一步：滑到插入点（插到最后时停在原来的最后一张）
+  const old = fan.items;
+  const spot = Math.min(k, old.length - 1);
+  if (!reduce && old.length && spot !== fan.sel) {
+    const far = Math.abs(spot - fan.sel) > 2;
+    fan.select(spot);
+    await sleep(far ? 340 : 300);
+  }
+  // 第二步：数据换成插入后的，选中新卡
+  fan.items = merged; fan.sel = k;
+  const newIds = new Set(newItems.map(i => i.id));
+  fan.layout({ reduce, entry, newIds });
+  const c = fan.cards.get(lead.id);
+  if (c) {
+    // 新卡第一次越过落点时算「落定」：轻震，必要时盖章
+    // 落点是正中：y = 0、缩放 1
+    let fired = false; const fromY = entry.from.y;
+    c.onFrame = () => {
+      const crossed = reduce || (fromY < 0 ? c.sp.y.v >= -.5 : fromY > 0 ? c.sp.y.v <= .5 : c.sp.s.v >= .995);
+      if (!fired && crossed && c.sp.o.v > .5) {
+        fired = true; haptic(phone, '落定 · 轻震');
+        setTimeout(() => { c.el.style.zIndex = 10; }, 120 * SLOW);
+        if (mark) { c.el.classList.add('hl'); setTimeout(() => c.el.classList.remove('hl'), 1800 * SLOW); }
+      }
+    };
+  }
+  await sleep(700);
+}
+
+async function addScenario(sc, isReplay) {
+  if (busy) return; busy = true; fan1.locked = true;
+  if (!isReplay) snapshot = { subs: subs1.map(s => ({ ...s })), sel: fan1.sel, added: new Set(added) };
+  const sub = { ...sc.sub, id: sc.key, seq: SEQ++ };
+  lastAdd = sc;
+  await playSheet(p1, sub);
+  subs1 = [...subs1, sub]; added.add(sc.key); renderScen();
+  await sleep(120);
+  const newItems = fanItems([sub]).filter(it => fanItems(subs1).some(x => x.id === it.id));
+  await insertInto(fan1, p1, newItems, { entry: ENTRY[variant], reduce });
+  // 12 张上限可能挤掉别的重复期
+  const full = fanItems(subs1);
+  if (full.length !== fan1.items.length || full.some((x, i) => x.id !== fan1.items[i].id)) {
+    const keep = fan1.items[fan1.sel]; fan1.items = full; fan1.sel = full.findIndex(x => x.id === keep.id); fan1.layout({ quiet: true });
+  }
+  rows1.render(subs1, sub.id, { mark, reduce });
+  busy = false; fan1.locked = false;
+}
+async function replay() {
+  if (!lastAdd || !snapshot || busy) return;
+  subs1 = snapshot.subs.map(s => ({ ...s })); added = new Set(snapshot.added);
+  fan1.reset(fanItems(subs1), snapshot.sel); rows1.el.innerHTML = ''; rows1.map.clear(); rows1.render(subs1);
+  await sleep(250);
+  addScenario(lastAdd, true);
+}
+function renderScen() {
+  const g = document.getElementById('scen'); g.innerHTML = '';
+  for (const sc of SCEN) {
+    const b = document.createElement('button'); b.className = 'btn off'; b.textContent = sc.label; b.disabled = added.has(sc.key);
+    b.onclick = () => addScenario(sc); g.appendChild(b);
+  }
+}
+
+// ---------- 右边手机：没有卡叠 ----------
+const fan2 = new Fan(p2), rows2 = new Rows(p2, 4);
+const P2BASE = [BASE[0], BASE[1]].map(s => ({ ...s }));
+const P2Q = [
+  { name: 'AI 助手', day: 6, amount: 143.6, fx: 'US$20.00', channel: '官网信用卡' },
+  { name: '外卖会员', day: 3, amount: 15, channel: '支付宝' },
+];
+let subs2, step2 = 0;
+function resetP2() {
+  subs2 = P2BASE.map(s => ({ ...s })); step2 = 0;
+  const fw = p2.querySelector('[data-fan]'); fw.style.transition = 'none'; fw.style.height = '0px'; fw.style.opacity = 0;
+  fan2.reset([], 0); rows2.el.innerHTML = ''; rows2.map.clear(); rows2.render(subs2);
+  document.getElementById('p2add').disabled = false; document.getElementById('p2add').textContent = '加第 3 个';
+}
+async function p2add() {
+  if (busy || step2 >= P2Q.length) return; busy = true;
+  const sub = { ...P2Q[step2], id: 'q' + step2, seq: SEQ++ }; step2++;
+  const btn = document.getElementById('p2add'); btn.disabled = true;
+  await playSheet(p2, sub);
+  subs2 = [...subs2, sub];
+  await sleep(120);
+  if (subs2.length < 4) {
+    rows2.render(subs2, sub.id, { reduce });
+    await sleep(500); haptic(p2, '落定 · 轻震');
+  } else {
+    // 卡叠第一次出现：先撑开位置，原来的几张淡出来，新卡再插进去
+    const fw = p2.querySelector('[data-fan]');
+    const old = fanItems(subs2.filter(s => s.id !== sub.id));
+    const k = fanItems(subs2).findIndex(x => x.sid === sub.id);
+    fan2.reset(old, Math.min(k, old.length - 1));
+    fw.style.transition = reduce ? 'none' : `height ${.42 * SLOW}s cubic-bezier(.25,.9,.3,1), opacity ${.3 * SLOW}s ease ${.12 * SLOW}s`;
+    fw.style.height = '362px'; fw.style.opacity = 1;
+    rows2.render(subs2, sub.id, { mark, reduce });
+    await sleep(reduce ? 0 : 480);
+    await insertInto(fan2, p2, fanItems([sub]), { entry: ENTRY[variant], reduce });
+  }
+  btn.textContent = step2 === 1 ? '加第 4 个' : '加完了';
+  btn.disabled = step2 >= P2Q.length;
+  busy = false;
+}
+
+// ---------- 控件 ----------
+function tog(id, get, set) { const b = document.getElementById(id); const r = () => b.classList.toggle('off', !get()); b.onclick = () => { set(!get()); r(); }; r(); }
+tog('oSheet', () => showSheet, v => showSheet = v);
+tog('oMark', () => mark, v => mark = v);
+tog('oReduce', () => reduce, v => reduce = v);
+tog('bDark', () => document.body.classList.contains('dark'), v => document.body.classList.toggle('dark', v));
+tog('bSlow', () => SLOW === 4, v => { SLOW = v ? 4 : 1; document.body.style.setProperty('--slow', SLOW); });
+document.querySelectorAll('#variants .btn').forEach(b => b.onclick = () => {
+  variant = b.dataset.v; document.querySelectorAll('#variants .btn').forEach(x => x.classList.toggle('off', x !== b));
+  document.getElementById('vdesc').textContent = ENTRY[variant].desc;
+});
+document.getElementById('vdesc').textContent = ENTRY.A.desc;
+document.getElementById('bReset').onclick = () => { if (!busy) resetP1(); };
+document.getElementById('bReplay').onclick = replay;
+document.getElementById('p2add').onclick = p2add;
+document.getElementById('p2reset').onclick = () => { if (!busy) resetP2(); };
+
+resetP1(); resetP2();
+
+// 截图用：?auto=early&v=A&sel=3&nosheet=1
+const q = new URLSearchParams(location.search);
+if (q.get('dark')) document.body.classList.add('dark');
+if (q.get('v')) document.querySelector(`#variants [data-v="${q.get('v')}"]`).click();
+if (q.get('nosheet')) { showSheet = false; document.getElementById('oSheet').classList.add('off'); }
+if (q.get('sel')) fan1.select(+q.get('sel'), { reduce: true });
+if (q.get('auto')) setTimeout(() => addScenario(SCEN.find(s => s.key === q.get('auto'))), 300);
+if (q.get('p2')) setTimeout(async () => { for (let i = 0; i < +q.get('p2'); i++) { await p2add(); await sleep(400); } }, 300);
+</script>
+</body></html>
