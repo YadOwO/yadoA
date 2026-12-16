@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 /// 会员身份标记出现的位置；每一处在一次启动里只播一次落印动画。
@@ -33,11 +34,40 @@ enum MembershipMarkPlayback {
     }
 }
 
+/// 开通会员时先按住各处的会员印：会员页是盖在页面上面的，底下的印这时盖下来用户看不到，等会员页收起再盖。
+///
+/// 会员页出现时 `hold()`、消失时 `release()`，按次数计；按住期间第一次出现的印先不落，放开后再落下，
+/// 落下时补一下轻震，接上开通仪式里那一下盖印。已经播过的印不受影响。
+@Observable
+final class MembershipStampHold {
+    /// 整个 App 共用一份。
+    static let shared = MembershipStampHold()
+
+    /// 还有几处按着。
+    @ObservationIgnored private var holders = 0
+
+    /// 是否按住。
+    private(set) var isHolding = false
+
+    /// 按住：会员页出现时调用。
+    func hold() {
+        holders += 1
+        isHolding = true
+    }
+
+    /// 放开：会员页消失时调用；和 `hold()` 成对。
+    func release() {
+        holders = max(holders - 1, 0)
+        isHolding = holders > 0
+    }
+}
+
 /// 会员印：一枚朱红小方印，印面是 App 图标上的 A 和红勾，用纸色阴刻出来，印面上有几点没吃上印泥的斑驳。
 ///
 /// 盖在会员头像的左下角、首页汇总框和账户页汇总卡片的右上角，只是身份记号，不响应点击。
 /// 每一处在一次启动里第一次出现时「盖」下来一次：从大一圈、多斜一点的地方落下压实；
 /// 之后再出现直接是盖好的样子。打开「减弱动态效果」时不动，直接显示。
+/// 会员页开着时（`MembershipStampHold`）先不落，等会员页收起再落，落下时轻震一下。
 struct MembershipSeal: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -65,6 +95,9 @@ struct MembershipSeal: View {
 
     /// 圣诞帽是否已经戴上；印盖好以后帽子再落上去。
     @State private var isHatOn: Bool
+
+    /// 是否等过会员页收起：刚开通时为 true，落下时轻震一下。
+    @State private var waitedForMembershipPage = false
 
     /// - Parameters:
     ///   - size: 印的边长。
@@ -119,36 +152,52 @@ struct MembershipSeal: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(AccountLocalization.string("membership.name", locale: locale)))
             .accessibilityAddTraits(.isImage)
-            .task {
+            // 会员页收起（放开）时重新跑一次，补上按住期间没落的印
+            .task(id: MembershipStampHold.shared.isHolding) {
                 await press()
             }
     }
 
     /// 第一次出现时等一小会儿，带一点回弹落下，再戴上圣诞帽；播过或减弱动态效果时直接压实。
+    /// 会员页还开着时先不落，等放开后再落；这样落下的印轻震一下。
     private func press() async {
         guard !isPressed else {
             // 上次戴帽子前离开了页面，回来时直接戴好
             isHatOn = true
             return
         }
+        guard !MembershipStampHold.shared.isHolding else {
+            waitedForMembershipPage = true
+            return
+        }
         MembershipMarkPlayback.markPlayed(placement)
         guard !reduceMotion else {
             isPressed = true
             isHatOn = true
+            if waitedForMembershipPage { AppHaptics.play(.commit) }
             return
         }
         try? await Task.sleep(for: delay)
         withAnimation(.spring(duration: 0.38, bounce: 0.35)) {
             isPressed = true
         }
-        // 印落稳了帽子再落，和汇总框上的彩灯差不多同时挂好
-        try? await Task.sleep(for: .milliseconds(460))
+        if waitedForMembershipPage {
+            // 印面碰到纸的那一刻（回弹之前）轻震
+            try? await Task.sleep(for: .milliseconds(120))
+            AppHaptics.play(.commit)
+            try? await Task.sleep(for: .milliseconds(340))
+        } else {
+            // 印落稳了帽子再落，和汇总框上的彩灯差不多同时挂好
+            try? await Task.sleep(for: .milliseconds(460))
+        }
         isHatOn = true
     }
 }
 
 /// 会员印的印面：手画的圆角方块填账本红，内侧一圈纸色细边，中间阴刻 A 和红勾，再撒几点斑驳。
-private struct MembershipSealFace: View {
+///
+/// 不带动画；开通仪式里盖在会员证上的那枚印也用它。
+struct MembershipSealFace: View {
     /// 边长。
     let size: CGFloat
 
@@ -222,7 +271,9 @@ private struct MembershipAvatarMark: ViewModifier {
                         .stroke(Color.primary.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
                         .frame(width: avatarSize + Self.ringGap * 2, height: avatarSize + Self.ringGap * 2)
                         .accessibilityHidden(true)
-                        .task {
+                        // 会员页开着时先不画，等收起后和印一起出现
+                        .task(id: MembershipStampHold.shared.isHolding) {
+                            guard !MembershipStampHold.shared.isHolding else { return }
                             await drawRing()
                         }
                 }

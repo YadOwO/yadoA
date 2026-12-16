@@ -29011,6 +29011,102 @@
         }
       }
     },
+    "membership.ceremony.accept" : {
+      "comment" : "开通仪式最后的按钮：收下会员证",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accept"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收下"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收下"
+          }
+        }
+      }
+    },
+    "membership.certificate.holder" : {
+      "comment" : "开通仪式的会员证：持有人（下面写昵称）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "持有人"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "持有人"
+          }
+        }
+      }
+    },
+    "membership.certificate.plan" : {
+      "comment" : "开通仪式的会员证：方案（年付、月付）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方案"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方案"
+          }
+        }
+      }
+    },
+    "membership.certificate.valid_until" : {
+      "comment" : "开通仪式的会员证：有效期至（下面写日期）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid Through"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有效期至"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有效期至"
+          }
+        }
+      }
+    },
     "membership.entry.detail_format" : {
       "comment" : "我的页会员入口说明，%@ 是每月点数",
       "extractionState" : "manual",
@@ -29727,6 +29823,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個會員已綁定在另一個芽豆帳號，每月點數會發到那個帳號。"
+          }
+        }
+      }
+    },
+    "membership.paywall.all_perks" : {
+      "comment" : "会员页底部链接和全部权益页标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Benefits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部权益"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部權益"
+          }
+        }
+      }
+    },
+    "membership.paywall.headline" : {
+      "comment" : "会员页主标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every penny, accounted for"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看清每一分钱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看清每一分錢"
+          }
+        }
+      }
+    },
+    "membership.paywall.perks" : {
+      "comment" : "会员页权益轮播的读屏名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Member benefits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员权益"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員權益"
           }
         }
       }
@@ -31546,54 +31714,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "測試版的購買不發放點數"
-          }
-        }
-      }
-    },
-    "membership.welcome.renews_format" : {
-      "comment" : "开通成功页，%@ 是日期",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You're a member until %@. It renews automatically."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会员到 %@，到期自动续费。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會員到 %@，到期自動續訂。"
-          }
-        }
-      }
-    },
-    "membership.welcome.start" : {
-      "comment" : "开通成功页按钮",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get Started"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始使用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開始使用"
           }
         }
       }
