@@ -171,6 +171,12 @@ nonisolated enum AuthConfig {
     /// 新增 resource 前已登录的设备需要重新登录一次。
     static let aiServiceResource = "https://api.yado1225.top/ai"
 
+    /// 用户求助邮箱：本地账本打不开时，阻断页「发邮件联系我们」的收件人，打不开邮件时也显示这个地址供拷贝。
+    ///
+    /// 所有环境都用同一个地址，和 yado_run 官网的 `contact.email`、法律文档里的联系邮箱一致。
+    /// Swift 代码里只在这里写这个地址，其他地方一律读 `AuthConfig.supportEmail`。
+    static let supportEmail = "yado.support@gmail.com"
+
     /// AI 交互服务在当前环境的地址（不含路径）。
     static var aiServiceEndpoint: String { current.aiServiceEndpoint }
 
