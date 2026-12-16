@@ -22,10 +22,13 @@ struct SpeakWidget: Widget {
 /// 说一笔的界面。
 struct SpeakWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    /// 手机锁着时系统带上 `.privacy`。
+    @Environment(\.redactionReasons) private var redactionReasons
 
     let entry: LedgerEntry
 
-    private var snapshot: WidgetSnapshot { entry.snapshot }
+    /// 手机锁着时金额写成「••••」，解锁后才显示数字。
+    private var snapshot: WidgetSnapshot { entry.snapshot.maskingAmounts(when: redactionReasons) }
 
     /// 点了去哪：能说话时去说一笔，离线模式去记一笔。
     private var link: WidgetLink {
@@ -62,7 +65,7 @@ struct SpeakWidgetView: View {
                 if snapshot.hasEntries {
                     Text(snapshot.money(figures.todayExpense))
                         .font(.widgetAmount(27))
-                        .privacySensitive()
+                        .privacySensitive(!snapshot.hidesAmounts)
                 } else {
                     Text(snapshot.text("widget.empty"))
                         .font(.system(size: 19, weight: .regular, design: .serif))

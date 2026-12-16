@@ -20,10 +20,13 @@ struct MonthWidget: Widget {
 /// 本月 + 最近的界面。
 struct MonthWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    /// 手机锁着时系统带上 `.privacy`。
+    @Environment(\.redactionReasons) private var redactionReasons
 
     let entry: LedgerEntry
 
-    private var snapshot: WidgetSnapshot { entry.snapshot }
+    /// 手机锁着时金额写成「••••」，解锁后才显示数字。
+    private var snapshot: WidgetSnapshot { entry.snapshot.maskingAmounts(when: redactionReasons) }
 
     var body: some View {
         switch family {
@@ -53,7 +56,7 @@ struct MonthWidgetView: View {
                         .font(.widgetAmount(23))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .privacySensitive()
+                        .privacySensitive(!snapshot.hidesAmounts)
                         .padding(.top, 2)
                     Text(snapshot.text("widget.income"))
                         .font(.system(size: 12.5))
@@ -63,7 +66,7 @@ struct MonthWidgetView: View {
                         .font(.widgetAmount(15))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .privacySensitive()
+                        .privacySensitive(!snapshot.hidesAmounts)
                 } else {
                     // 没记过账：不显示 ¥0.00，只提示还没记账
                     Text(snapshot.text("widget.empty"))
@@ -89,7 +92,7 @@ struct MonthWidgetView: View {
                     if snapshot.hasEntries {
                         Text(snapshot.money(figures.todayExpense))
                             .monospacedDigit()
-                            .privacySensitive()
+                            .privacySensitive(!snapshot.hidesAmounts)
                     }
                 }
                 .font(.system(size: 12.5))
@@ -147,7 +150,7 @@ struct MonthWidgetView: View {
                 .font(.system(size: 14))
                 .monospacedDigit()
                 .lineLimit(1)
-                .privacySensitive()
+                .privacySensitive(!snapshot.hidesAmounts)
         }
         .frame(height: 36)
         .foregroundStyle(WidgetPalette.ink)
@@ -179,13 +182,13 @@ struct MonthWidgetView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .widgetAccentable()
-                    .privacySensitive()
+                    .privacySensitive(!snapshot.hidesAmounts)
                 Text(snapshot.todaySummary(figures))
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .privacySensitive()
+                    .privacySensitive(!snapshot.hidesAmounts)
             } else {
                 // 没记过账：不显示 ¥0.00，只提示还没记账
                 Text(snapshot.text("widget.empty"))
@@ -215,7 +218,7 @@ struct MonthWidgetView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .widgetAccentable()
-                        .privacySensitive()
+                        .privacySensitive(!snapshot.hidesAmounts)
                 } else {
                     // 没记过账：不显示 ¥0，只提示还没记账
                     Text(snapshot.text("widget.empty"))
@@ -237,7 +240,7 @@ struct MonthWidgetView: View {
         Label {
             if snapshot.hasEntries {
                 Text(snapshot.todaySummary(entry.figures))
-                    .privacySensitive()
+                    .privacySensitive(!snapshot.hidesAmounts)
             } else {
                 Text(snapshot.text("widget.empty"))
             }

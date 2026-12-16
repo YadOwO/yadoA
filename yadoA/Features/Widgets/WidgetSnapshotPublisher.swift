@@ -11,9 +11,6 @@ struct WidgetSnapshotSettings: Equatable, Hashable {
     /// 账本主货币。
     var currencyCode: String
 
-    /// 小组件是否遮住金额。
-    var hidesAmounts: Bool
-
     /// 能不能用语音记账。
     var isVoiceAvailable: Bool
 }
@@ -66,7 +63,6 @@ enum WidgetSnapshotBuilder {
         return WidgetSnapshot(
             localeIdentifier: settings.localeIdentifier,
             currencyCode: settings.currencyCode,
-            hidesAmounts: settings.hidesAmounts,
             hasEntries: !recent.isEmpty,
             isVoiceAvailable: settings.isVoiceAvailable,
             day: today,
@@ -215,8 +211,6 @@ private struct WidgetSnapshotPublishing: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
-    /// 应用锁；打开了就遮住小组件上的金额。预览中没有注入时为 nil。
-    @Environment(AppLockController.self) private var appLock: AppLockController?
     /// 隐私政策同意状态；离线模式下没有语音入口。预览中没有注入时为 nil。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
 
@@ -225,8 +219,6 @@ private struct WidgetSnapshotPublishing: ViewModifier {
         WidgetSnapshotSettings(
             localeIdentifier: locale.identifier,
             currencyCode: ledgerCurrencyCode,
-            // 小组件默认显示金额，不跟首页汇总框的眼睛走；只有打开了应用锁才遮住
-            hidesAmounts: appLock?.isEnabled == true,
             isVoiceAvailable: privacyAgreement?.allowsNetwork ?? true
         )
     }
@@ -235,7 +227,7 @@ private struct WidgetSnapshotPublishing: ViewModifier {
         let settings = self.settings
         let container = modelContext.container
         content
-            // 首次出现、设置变化（语言、币种、应用锁、离线模式）时马上写一次；
+            // 首次出现、设置变化（语言、币种、离线模式）时马上写一次；
             // 之后账本的任何保存（手动、语音、同步、恢复备份、周期记账补记）都重写，连续保存合并成一次
             .task(id: settings) {
                 WidgetSnapshotPublisher.shared.schedule(container: container, settings: settings, after: .zero)
@@ -263,7 +255,7 @@ private struct WidgetSnapshotPublishing: ViewModifier {
 }
 
 extension View {
-    /// 在账本和设置变化时更新小组件摘要；挂在能读到账本容器、账本币种和应用锁的地方（`ContentView`）。
+    /// 在账本和设置变化时更新小组件摘要；挂在能读到账本容器和账本币种的地方（`ContentView`）。
     func widgetSnapshotPublishing() -> some View {
         modifier(WidgetSnapshotPublishing())
     }

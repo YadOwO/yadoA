@@ -67,9 +67,9 @@ struct WidgetSnapshotTests {
         #expect(try WidgetSnapshotStore.write(snapshot, to: url) == false)
 
         var changed = snapshot
-        changed.hidesAmounts = true
+        changed.todayCount += 1
         #expect(try WidgetSnapshotStore.write(changed, to: url))
-        #expect(WidgetSnapshotStore.read(from: url)?.hidesAmounts == true)
+        #expect(WidgetSnapshotStore.read(from: url)?.todayCount == snapshot.todayCount + 1)
     }
 
     @Test("版本不对的摘要当作没有")
@@ -207,14 +207,13 @@ struct WidgetSnapshotTests {
         let container = try AccountDataContainer.inMemory().modelContainer
         let snapshot = WidgetSnapshotBuilder.make(
             in: ModelContext(container),
-            settings: WidgetSnapshotSettings(localeIdentifier: "en", currencyCode: "USD", hidesAmounts: true, isVoiceAvailable: false),
+            settings: WidgetSnapshotSettings(localeIdentifier: "en", currencyCode: "USD", isVoiceAvailable: false),
             now: try date(2026, 9, 15, hour: 20),
             calendar: utcCalendar
         )
 
         #expect(snapshot.localeIdentifier == "en")
         #expect(snapshot.currencyCode == "USD")
-        #expect(snapshot.hidesAmounts)
         #expect(!snapshot.isVoiceAvailable)
     }
 
@@ -231,7 +230,7 @@ struct WidgetSnapshotTests {
     }
 
     private func settings() -> WidgetSnapshotSettings {
-        WidgetSnapshotSettings(localeIdentifier: "zh-Hans", currencyCode: "CNY", hidesAmounts: false, isVoiceAvailable: true)
+        WidgetSnapshotSettings(localeIdentifier: "zh-Hans", currencyCode: "CNY", isVoiceAvailable: true)
     }
 
     private func expense(
@@ -258,7 +257,6 @@ struct WidgetSnapshotTests {
         WidgetSnapshot(
             localeIdentifier: "zh-Hans",
             currencyCode: "CNY",
-            hidesAmounts: false,
             hasEntries: true,
             isVoiceAvailable: true,
             day: day,

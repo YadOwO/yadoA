@@ -47,7 +47,6 @@ extension WidgetSnapshot {
         WidgetSnapshot(
             localeIdentifier: Locale.current.identifier,
             currencyCode: Locale.current.currency?.identifier ?? "CNY",
-            hidesAmounts: false,
             hasEntries: false,
             isVoiceAvailable: true,
             day: WidgetSnapshot.dayValue(of: .now),
@@ -68,7 +67,6 @@ extension WidgetSnapshot {
         return WidgetSnapshot(
             localeIdentifier: locale.identifier,
             currencyCode: currency,
-            hidesAmounts: false,
             hasEntries: true,
             isVoiceAvailable: true,
             day: WidgetSnapshot.dayValue(of: .now),

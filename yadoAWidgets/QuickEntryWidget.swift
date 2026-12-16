@@ -20,9 +20,12 @@ struct QuickEntryWidget: Widget {
 
 /// 快捷记一笔的界面。
 struct QuickEntryWidgetView: View {
+    /// 手机锁着时系统带上 `.privacy`。
+    @Environment(\.redactionReasons) private var redactionReasons
     let entry: LedgerEntry
 
-    private var snapshot: WidgetSnapshot { entry.snapshot }
+    /// 手机锁着时金额写成「••••」，解锁后才显示数字。
+    private var snapshot: WidgetSnapshot { entry.snapshot.maskingAmounts(when: redactionReasons) }
 
     var body: some View {
         let figures = entry.figures
@@ -82,7 +85,7 @@ struct QuickEntryWidgetView: View {
                 .font(.widgetAmount(21))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .privacySensitive()
+                .privacySensitive(!snapshot.hidesAmounts)
         }
     }
 

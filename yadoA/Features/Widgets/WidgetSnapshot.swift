@@ -38,8 +38,10 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// 账本主货币。
     var currencyCode: String
 
-    /// 小组件是否遮住金额：只在打开了面容 ID 锁时遮住；首页汇总框的眼睛不影响小组件。
-    var hidesAmounts: Bool
+    /// 小组件这一刻是否把金额写成「••••」：手机锁着（系统要求遮住隐私内容）时为真，用面容 ID 解锁后才显示数字。
+    ///
+    /// 只在小组件渲染时按 `redactionReasons` 设置，不写进摘要文件；App 的应用锁和首页汇总框的眼睛都不影响它。
+    var hidesAmounts = false
 
     /// 账本里有没有记过收支；没有时小组件显示「还没记账」。
     var hasEntries: Bool
@@ -67,6 +69,12 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// 快捷记一笔用的支出分类：最近用得多的排前面。
     var categories: [Category]
+
+    /// 写进摘要文件的字段；`hidesAmounts` 是小组件渲染时才定的，不存。
+    private enum CodingKeys: String, CodingKey {
+        case version, localeIdentifier, currencyCode, hasEntries, isVoiceAvailable
+        case day, todayExpense, todayCount, monthExpense, monthIncome, recent, categories
+    }
 
     /// 生成摘要那天所在的 `YYYYMM`。
     var month: Int { day / 100 }

@@ -65,6 +65,18 @@ enum WidgetText {
 }
 
 extension WidgetSnapshot {
+    /// 按系统这一刻要不要遮隐私内容，决定金额是数字还是「••••」。
+    ///
+    /// 手机锁着时（锁屏、待机显示）系统给小组件带上 `.privacy`，这时金额写成「••••」；用面容 ID 解锁后才显示数字。
+    /// 金额文字另外标了 `privacySensitive`，万一系统没带 `.privacy`，锁着时也会被系统自己遮住。
+    ///
+    /// - Parameter reasons: 当前环境里的 `redactionReasons`。
+    func maskingAmounts(when reasons: RedactionReasons) -> WidgetSnapshot {
+        var snapshot = self
+        snapshot.hidesAmounts = reasons.contains(.privacy)
+        return snapshot
+    }
+
     /// App 的界面语言。
     var locale: Locale {
         Locale(identifier: localeIdentifier)
