@@ -310,8 +310,6 @@ struct AppTabView: View {
     @State private var isSplitExpanded = false
     /// 从小组件、控制中心按钮打开 App 时要去的地方。
     @State private var widgetRouter = WidgetLaunchRouter.shared
-    /// 读分类目录：小组件上点的分类可能已经被删了。
-    @Environment(\.modelContext) private var modelContext
 
     /// 冷启动落在哪个 Tab：用户选的启动页面；Debug 构建截 App Store 宣传图时按截图场景指定。
     private static var launchTab: AppTab {
