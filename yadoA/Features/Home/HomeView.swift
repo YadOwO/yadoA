@@ -71,11 +71,17 @@ private struct HomeQueryContent: View {
     /// 判断流水所在账户是否还能修改，以及删除确认里显示账户名称。
     @Query private var accounts: [Account]
 
-    /// 订阅：今天或明天要扣费的，在明细最上面写一行。
+    /// 订阅：7 天内要扣费的，在明细最上面写一行。
     @Query private var subscriptions: [UserSubscription]
 
-    /// 周期记账：看订阅的自动记账是不是已经把今天这一期记进账本。
+    /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
     @Query private var recurringRules: [RecurringRule]
+
+    /// 用户选的启动页面：订阅那一行只写在启动页上，记账页不是启动页时不写。
+    @AppStorage(AppStartPage.storageKey) private var startPage: AppStartPage = .home
+
+    /// 是否打开「账本里像订阅」的候选清单。
+    @State private var isLedgerFindingsPresented = false
 
     /// 当前已提交的月份；首次出现时按数据选定。放在这一层而不是按月重建的子视图里，iPhone Duo 开合时不丢。
     @State private var selectedMonth: HomeMonth?
@@ -242,6 +248,13 @@ private struct HomeQueryContent: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
+        // 记账页是启动页时在账本里找像订阅的支出，结果写在明细最上面那一行；点开的候选清单也挂在这里
+        .startPageSubscriptionHintHost(
+            isEnabled: startPage == .home,
+            subscriptions: subscriptions,
+            rules: recurringRules,
+            isFindingsPresented: $isLedgerFindingsPresented
+        )
     }
 
     /// 当前月份的汇总和明细；由按月查询的 `HomeMonthQuery` 交来这个月的投影。
@@ -283,8 +296,9 @@ private struct HomeQueryContent: View {
                     rowMarks: rowMarks,
                     scrollRequest: scrollRequest,
                     bottomClearance: addButtonClearance,
-                    subscriptionCharge: subscriptionCharge(in: activeMonth),
+                    subscriptionHint: subscriptionHint(in: activeMonth),
                     areAmountsVisible: areAmountsVisible,
+                    onOpenLedgerFindings: openLedgerFindings,
                     rowActions: HomeRowActions(
                         editableTransactionIDs: editableTransactionIDs,
                         onEdit: { transactionID, field in
@@ -320,23 +334,33 @@ private struct HomeQueryContent: View {
 // MARK: - 流水快捷操作
 
 extension HomeQueryContent {
-    /// 明细最上面「今天扣费 / 明天扣费」那一行；只在看的是本月时写，订阅都在本机算，离线也有。
+    /// 明细最上面那一句订阅提示（扣费或账本里像订阅）；记账页是启动页、看的是本月时才写，都在本机算，离线也有。
     ///
     /// - Parameter month: 正在看的月份。
-    /// - Returns: 要写的那一行；不是本月、或今天明天都没有要扣的时为 `nil`。
-    private func subscriptionCharge(in month: HomeMonth) -> HomeSubscriptionCharge? {
+    /// - Returns: 要写的那一句；记账页不是启动页、不是本月或没有要写的时为 `nil`。
+    private func subscriptionHint(in month: HomeMonth) -> StartPageSubscriptionHint? {
         let now = Date.now
-        guard !subscriptions.isEmpty,
+        guard startPage == .home,
               month == HomeMonth.containing(now, calendar: environmentCalendar, locale: locale)
         else { return nil }
+        let findings = UserSubscriptionLedgerFindingsStore.shared
         let mainCurrencyCode = ledgerCurrencyCode
-        return HomeSubscriptionCharge.make(
+        return StartPageSubscriptionHint.make(
             subscriptions: subscriptions,
             rules: recurringRules,
+            ledgerCandidates: findings.candidates,
+            seenKeys: findings.seenKeys,
             today: TransactionDay.encode(now, calendar: environmentCalendar),
             ledgerCurrencyCode: mainCurrencyCode,
             latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         )
+    }
+
+    /// 打开「账本里像订阅」的候选清单；现在的这些都算看过了，明细上面那一句不再写。
+    private func openLedgerFindings() {
+        AppHaptics.play(.tap)
+        UserSubscriptionLedgerFindingsStore.shared.markAllSeen()
+        isLedgerFindingsPresented = true
     }
 
     /// 首页首次出现时展示的月份；只读当前月和前后最近的各一条，不扫描整个账本。

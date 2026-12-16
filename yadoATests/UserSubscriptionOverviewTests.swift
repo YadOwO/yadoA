@@ -234,7 +234,7 @@ struct UserSubscriptionOverviewTests {
         #expect(tomorrowOnly?.subscriptionID == tomorrowB.id)
     }
 
-    @Test("首页：自动记账已经记过今天这一期的不再提；试用明天结束的算；已取消、后天以后的不算")
+    @Test("首页：自动记账已经记过今天这一期的不再提；试用明天结束的算；已取消、7 天以后的不算")
     func homeChargeSkipsPostedAndInactive() {
         let today = 20261215
         let posted = Self.subscription(name: "已记账", amount: 30, anchorDay: 20261115)
@@ -242,7 +242,7 @@ struct UserSubscriptionOverviewTests {
         posted.recurringRuleID = rule.id
         let trialEnds = Self.subscription(name: "试用", amount: 99, status: .trial, anchorDay: 20261216)
         let cancelled = Self.subscription(name: "已取消", status: .cancelled, anchorDay: 20261116, accessEndDay: 20261231)
-        let later = Self.subscription(name: "后天", anchorDay: 20261217)
+        let later = Self.subscription(name: "8 天后", anchorDay: 20261223)
 
         let charge = HomeSubscriptionCharge.make(
             subscriptions: [posted, trialEnds, cancelled, later],
@@ -269,7 +269,210 @@ struct UserSubscriptionOverviewTests {
         #expect(none == nil)
     }
 
+    @Test("首页：2～7 天后扣费的也写，写最近有要扣的那天；同一天几个时合计；跨月照样数天")
+    func homeChargeWithinSevenDays() {
+        let today = 20261228
+        let inThreeA = Self.subscription(name: "网易云音乐", amount: 15, anchorDay: 20261231)
+        let inThreeB = Self.subscription(name: "Bilibili", amount: 25, anchorDay: 20261231)
+        let inFive = Self.subscription(name: "爱奇艺", amount: 30, anchorDay: 20260102)
+        let inSeven = Self.subscription(name: "腾讯视频", amount: 30, anchorDay: 20260104)
+        let inEight = Self.subscription(name: "优酷", amount: 30, anchorDay: 20260105)
+
+        let nearest = HomeSubscriptionCharge.make(
+            subscriptions: [inFive, inThreeA, inSeven, inThreeB],
+            rules: [],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        #expect(nearest?.day == .inDays(3))
+        #expect(nearest?.count == 2)
+        #expect(nearest?.totalAmount == 40)
+        #expect(nearest?.firstName == "Bilibili")
+        #expect(nearest?.subscriptionID == inThreeB.id)
+
+        // 跨年：1 月 2 日离 12 月 28 日 5 天
+        let crossYear = HomeSubscriptionCharge.make(subscriptions: [inFive, inEight], rules: [], today: today, ledgerCurrencyCode: "CNY")
+        #expect(crossYear?.day == .inDays(5))
+        #expect(crossYear?.firstName == "爱奇艺")
+
+        let lastDay = HomeSubscriptionCharge.make(subscriptions: [inSeven], rules: [], today: today, ledgerCurrencyCode: "CNY")
+        #expect(lastDay?.day == .inDays(7))
+
+        let tooFar = HomeSubscriptionCharge.make(subscriptions: [inEight], rules: [], today: today, ledgerCurrencyCode: "CNY")
+        #expect(tooFar == nil)
+    }
+
+    @Test("首页：几天后那一期自动记账已经记过的不写，换下一个有要扣的那天")
+    func homeChargeLaterDaySkipsPosted() {
+        let today = 20261215
+        let posted = Self.subscription(name: "已记账", amount: 30, anchorDay: 20261218)
+        let rule = Self.rule(nextDueDay: 20270118)
+        posted.recurringRuleID = rule.id
+        let inFour = Self.subscription(name: "四天后", amount: 12, anchorDay: 20261219)
+        let charge = HomeSubscriptionCharge.make(
+            subscriptions: [posted, inFour],
+            rules: [rule],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        #expect(charge?.day == .inDays(4))
+        #expect(charge?.firstName == "四天后")
+    }
+
+    // MARK: - 启动页那一句：优先级、看过的、每月合计
+
+    @Test("启动页：今天明天扣费 ＞ 账本里像订阅 ＞ 2～7 天后扣费")
+    func startPageHintPriority() {
+        let today = 20261215
+        let tomorrow = Self.subscription(name: "Netflix", amount: 68, anchorDay: 20261216)
+        let inThree = Self.subscription(name: "网易云音乐", amount: 15, anchorDay: 20261218)
+        let candidates = [Self.candidate("iqiyi", name: "爱奇艺 VIP", amount: 25)]
+
+        let urgent = StartPageSubscriptionHint.make(
+            subscriptions: [tomorrow, inThree],
+            rules: [],
+            ledgerCandidates: candidates,
+            seenKeys: [],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        guard case let .charge(urgentCharge) = urgent else {
+            Issue.record("明天扣费应排在最前")
+            return
+        }
+        #expect(urgentCharge.day == .tomorrow)
+
+        let ledger = StartPageSubscriptionHint.make(
+            subscriptions: [inThree],
+            rules: [],
+            ledgerCandidates: candidates,
+            seenKeys: [],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        guard case let .ledgerCandidates(ledgerHint) = ledger else {
+            Issue.record("像订阅的支出应排在几天后扣费前面")
+            return
+        }
+        #expect(ledgerHint.firstName == "爱奇艺 VIP")
+
+        let later = StartPageSubscriptionHint.make(
+            subscriptions: [inThree],
+            rules: [],
+            ledgerCandidates: [],
+            seenKeys: [],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        guard case let .charge(laterCharge) = later else {
+            Issue.record("没有像订阅的支出时写几天后扣费")
+            return
+        }
+        #expect(laterCharge.day == .inDays(3))
+
+        let none = StartPageSubscriptionHint.make(
+            subscriptions: [],
+            rules: [],
+            ledgerCandidates: [],
+            seenKeys: [],
+            today: today,
+            ledgerCurrencyCode: "CNY"
+        )
+        #expect(none == nil)
+    }
+
+    @Test("启动页：像订阅的都在清单里看过了就不写，找到新的再写，名称和个数按全部候选")
+    func startPageHintSkipsSeenCandidates() {
+        let candidates = [
+            Self.candidate("iqiyi", name: "爱奇艺 VIP", amount: 25),
+            Self.candidate("baidu", name: "百度网盘", amount: 30),
+        ]
+        let allSeen = StartPageSubscriptionHint.make(
+            charge: nil,
+            ledgerCandidates: candidates,
+            seenKeys: ["iqiyi", "baidu"]
+        )
+        #expect(allSeen == nil)
+
+        let oneNew = StartPageSubscriptionHint.make(
+            charge: nil,
+            ledgerCandidates: candidates,
+            seenKeys: ["iqiyi"]
+        )
+        guard case let .ledgerCandidates(hint) = oneNew else {
+            Issue.record("有没看过的应写像订阅那一句")
+            return
+        }
+        #expect(hint.firstName == "爱奇艺 VIP")
+        #expect(hint.count == 2)
+    }
+
+    @Test("启动页：几个像订阅的折成每月合计；只有一个时写它自己的价格和周期")
+    func startPageLedgerHintAmounts() {
+        let several = StartPageSubscriptionLedgerHint.make(candidates: [
+            Self.candidate("iqiyi", name: "爱奇艺 VIP", amount: 25, frequency: .monthly),
+            Self.candidate("wps", name: "WPS", amount: 300, frequency: .yearly),
+            Self.candidate("gym", name: "游泳", amount: 60, frequency: .quarterly),
+        ])
+        #expect(several?.amount == 70)
+        #expect(several?.frequency == .monthly)
+        #expect(several?.isMonthlyEstimate == true)
+        #expect(several?.count == 3)
+
+        let weekly = StartPageSubscriptionLedgerHint.make(candidates: [
+            Self.candidate("coffee", name: "咖啡订阅", amount: 12, frequency: .weekly),
+        ])
+        #expect(weekly?.amount == 12)
+        #expect(weekly?.frequency == .weekly)
+        #expect(weekly?.isMonthlyEstimate == false)
+
+        let yearly = StartPageSubscriptionLedgerHint.make(candidates: [
+            Self.candidate("wps", name: "WPS", amount: 298, frequency: .yearly),
+        ])
+        #expect(yearly?.amount == 298)
+        #expect(yearly?.frequency == .yearly)
+        #expect(yearly?.count == 1)
+
+        #expect(StartPageSubscriptionLedgerHint.make(candidates: []) == nil)
+    }
+
+    @Test("启动页：打开清单记下看过的，重复记不重复存")
+    func ledgerSeenKeys() throws {
+        let suiteName = "UserSubscriptionOverviewTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = UserSubscriptionLedgerSeenKeys(defaults: defaults)
+        store.markSeen(["iqiyi", "baidu"])
+        store.markSeen(["iqiyi"])
+        let expected: Set<String> = ["iqiyi", "baidu"]
+        #expect(store.keys == expected)
+        #expect(defaults.stringArray(forKey: UserSubscriptionLedgerSeenKeys.storageKey)?.count == 2)
+    }
+
     // MARK: - 辅助
+
+    /// 一个账本里找出来的疑似订阅。
+    private static func candidate(
+        _ key: String,
+        name: String,
+        amount: Decimal,
+        frequency: RecurringFrequency = .monthly
+    ) -> UserSubscriptionLedgerCandidate {
+        UserSubscriptionLedgerCandidate(
+            key: key,
+            name: name,
+            amount: amount,
+            foreign: nil,
+            previousAmount: nil,
+            priceChangedDay: nil,
+            frequency: frequency,
+            occurrenceCount: 3,
+            lastChargeDay: 20261120,
+            nextChargeDay: 20261220,
+            accountID: UUID(),
+            categoryKey: nil
+        )
+    }
 
     private static func calendar() throws -> Calendar {
         var calendar = Calendar(identifier: .gregorian)

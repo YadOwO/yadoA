@@ -579,7 +579,8 @@ enum UserSubscriptionListPresentation {
 
     /// 卡叠当前选中的是第几张：按记下的那张卡片找，而不是按原来的位置，前面插进或删掉卡片时不会悄悄换成别的。
     ///
-    /// 找的顺序：同一张卡片 → 同一个订阅（改了扣费日时跟着它走）→ 原来那天及以后最近的一张 → 最后一张。
+    /// 找的顺序：同一张卡片 → 同一个订阅里离原来那天最近的一张（改了扣费日时跟着它走；前后一样近时取晚的）
+    /// → 原来那天及以后最近的一张 → 最后一张。
     /// 还没选过时是第一张。
     ///
     /// - Parameters:
@@ -594,11 +595,41 @@ enum UserSubscriptionListPresentation {
         if let exact = items.firstIndex(where: { $0.id == selection.itemID }) {
             return exact
         }
-        let sameSubscription = items.indices.filter { items[$0].subscriptionID == selection.subscriptionID }
-        if let next = sameSubscription.first(where: { items[$0].chargeDay >= selection.chargeDay }) ?? sameSubscription.first {
-            return next
+        // 同一个订阅按真实相差天数找最近的一张：改早扣费日后不会跳到下一期，原来那张被裁掉时也不会偏向更早的
+        let sameSubscription = items.indices
+            .filter { items[$0].subscriptionID == selection.subscriptionID }
+            .map { (index: $0, distance: calendarDayDistance(from: selection.chargeDay, to: items[$0].chargeDay)) }
+        let closest = sameSubscription.min { lhs, rhs in
+            if lhs.distance != rhs.distance { return lhs.distance < rhs.distance }
+            return items[lhs.index].chargeDay > items[rhs.index].chargeDay
+        }
+        if let closest {
+            return closest.index
         }
         return items.firstIndex { $0.chargeDay >= selection.chargeDay } ?? items.count - 1
+    }
+
+    /// 算相差天数用的固定 UTC 公历，不受设备时区和夏令时影响。
+    private static let dayDistanceCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return calendar
+    }()
+
+    /// 两个 `YYYYMMDD` 业务日之间相差多少个日历日（取绝对值）。
+    ///
+    /// 不能直接拿整数相减：跨月、跨年时差值不是真实天数（例如 12 月 31 日到 1 月 1 日差 8870）。
+    ///
+    /// - Parameters:
+    ///   - from: 起始业务日 `YYYYMMDD`。
+    ///   - to: 结束业务日 `YYYYMMDD`。
+    /// - Returns: 相差的天数；任一日期无法解析时为 `Int.max`，排在最后。
+    private static func calendarDayDistance(from: Int, to: Int) -> Int {
+        guard let fromDate = TransactionDay.date(from: from, calendar: dayDistanceCalendar),
+              let toDate = TransactionDay.date(from: to, calendar: dayDistanceCalendar),
+              let days = dayDistanceCalendar.dateComponents([.day], from: fromDate, to: toDate).day
+        else { return Int.max }
+        return abs(days)
     }
 
     /// 新卡插进卡叠之前，卡叠先滑到哪一张：插进去以后紧挨在它后面的那张；插在最后时是原来的最后一张。

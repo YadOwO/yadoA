@@ -1298,16 +1298,17 @@ struct UserSubscriptionListView: View {
         }
     }
 
-    /// 打开候选清单；记下现在有哪些订阅，清单关上后据此找出在里面新加的。
+    /// 打开候选清单；记下现在有哪些订阅，清单关上后据此找出在里面新加的。清单里的都算看过了，启动页那一句「账本里像订阅」不再写。
     private func openLedgerCandidates() {
         AppHaptics.play(.tap)
         subscriptionIDsBeforeCandidates = Set(subscriptions.map(\.id))
+        UserSubscriptionLedgerFindingsStore.shared.markSeen(ledgerCandidates.map(\.key))
         isLedgerCandidatesPresented = true
     }
 
-    /// 候选处理掉了（点了「不是」或已经加成订阅）：记下来以后不再提，从清单里划掉。
+    /// 候选处理掉了（点了「不是」或已经加成订阅）：记下来以后不再提，从清单里划掉，启动页那一句也跟着去掉。
     private func resolveLedgerCandidate(_ candidate: UserSubscriptionLedgerCandidate) {
-        UserSubscriptionLedgerDismissals().dismiss(candidate.key)
+        UserSubscriptionLedgerFindingsStore.shared.resolve(candidate)
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.12)) {
             ledgerCandidates.removeAll { $0.key == candidate.key }
         }

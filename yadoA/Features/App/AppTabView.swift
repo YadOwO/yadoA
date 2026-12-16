@@ -72,7 +72,7 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 统一收支详情入口。
     case transactionDetail(UUID)
 
-    /// 打开一个订阅：首页明细最上面「明天扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
+    /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
     case subscription(UUID)
 
     /// 记一笔页面底部有保存栏，两栏时右栏是它就收起语音麦克风。
@@ -120,6 +120,9 @@ enum AccountsRoute: Hashable, TabSplitRoute {
 
     /// 芽豆有物的物品估值详情：从账户页「芽豆有物」那一行或资产分析的排行进入；只有已授权数据联动、有估值时才有入口。
     case itemValuation
+
+    /// 打开一个订阅：账户页是启动页时，汇总下面「明天扣费」「3 天后扣费」那一行点进来。
+    case subscription(UUID)
 
     /// 账户的二级页面都没有自己的底栏，两栏时语音麦克风常显。
     var hasOwnBottomBar: Bool {
@@ -519,7 +522,7 @@ struct AppTabView: View {
         case let .transactionDetail(transactionID):
             BookkeepingTransactionDetailView(transactionID: transactionID)
         case let .subscription(subscriptionID):
-            // 首页「今天/明天扣费」那行点开的订阅详情
+            // 首页「今天/明天/几天后扣费」那行点开的订阅详情
             UserSubscriptionDetailView(subscriptionID: subscriptionID)
         }
     }
@@ -573,6 +576,9 @@ struct AppTabView: View {
                     AssetAnalysisView()
                 case .itemValuation:
                     ItemValuationDetailView()
+                case let .subscription(subscriptionID):
+                    // 账户页是启动页时，汇总下面「几天后扣费」那行点开的订阅详情
+                    UserSubscriptionDetailView(subscriptionID: subscriptionID)
                 }
             }
         case .profile:

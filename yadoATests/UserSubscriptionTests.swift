@@ -336,6 +336,33 @@ struct UserSubscriptionTests {
         #expect(UserSubscriptionListPresentation.upcomingIndex(for: lateSelection, in: items) == items.count - 1)
     }
 
+    @Test("改早扣费日后卡叠停在同一期改过的那天，不跳到下一期")
+    func upcomingSelectionFollowsEarlierChargeDay() throws {
+        // 今天 12 月 4 日：周付 12/6、12/13、12/20、12/27、1/3 都在卡叠里，选中 12 月 20 日那张
+        let weekly = Self.subscription(name: "健身", frequency: .weekly, anchorDay: 20261206)
+        let items = Self.upcoming([weekly])
+        let selectedItem = try #require(items.first { $0.chargeDay == 20261220 })
+        let selection = UserSubscriptionUpcomingSelection(item: selectedItem)
+
+        // 扣费日提前一天：停在 12 月 19 日（同一期），而不是下一周的 12 月 26 日
+        weekly.anchorDay = 20261205
+        let afterEdit = Self.upcoming([weekly])
+        let expectedDays: [Int] = [20261205, 20261212, 20261219, 20261226, 20270102]
+        let actualDays: [Int] = afterEdit.map { $0.chargeDay }
+        #expect(actualDays == expectedDays)
+        let editIndex = UserSubscriptionListPresentation.upcomingIndex(for: selection, in: afterEdit)
+        #expect(afterEdit[editIndex].chargeDay == 20261219)
+
+        // 月付 12 月 5 日改到 12 月 4 日（今天）：卡叠里有 12/4 和 1/4，停在 12 月 4 日
+        let monthly = Self.subscription(name: "视频", anchorDay: 20261205)
+        let monthlyItem = try #require(Self.upcoming([monthly]).first)
+        let monthlySelection = UserSubscriptionUpcomingSelection(item: monthlyItem)
+        monthly.anchorDay = 20261204
+        let monthlyAfterEdit = Self.upcoming([monthly])
+        let monthlyIndex = UserSubscriptionListPresentation.upcomingIndex(for: monthlySelection, in: monthlyAfterEdit)
+        #expect(monthlyAfterEdit[monthlyIndex].chargeDay == 20261204)
+    }
+
     @Test("新卡插进卡叠前先滑到插入点后面那张；插在最后时停在原来的最后一张")
     func upcomingInsertionSpot() throws {
         let first = Self.subscription(name: "视频", anchorDay: 20261206)
