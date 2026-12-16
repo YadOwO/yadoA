@@ -650,10 +650,10 @@ private struct ChristmasAvatarHat: ViewModifier {
         _isOn = State(initialValue: ChristmasDecorationPlayback.hasPlayed(.profileAvatar))
     }
 
-    /// 帽檐下沿正中，在帽子 30×26 画布里的位置；帽子绕这一点歪，也用这一点卡在头像边上。
-    private static let brimAnchor = UnitPoint(x: 13.25 / 30, y: 22 / 26)
+    /// 帽檐下沿正中，在左右翻过来的帽子画布里的位置；帽子绕这一点歪，也用这一点卡在头像边上。
+    private static let brimAnchor = UnitPoint(x: 1 - 13.25 / 30, y: 22 / 26)
 
-    /// 帽子往左歪的角度，也是帽檐落点偏离头顶正上方的角度，帽檐顺着圆边贴住。
+    /// 帽子往右歪的角度，也是帽檐落点偏离头顶正上方的角度，帽檐顺着圆边贴住。
     private static let tilt: Double = 35
 
     func body(content: Content) -> some View {
@@ -667,20 +667,22 @@ private struct ChristmasAvatarHat: ViewModifier {
                 let radius = avatarSize / 2 - 3 * scale
                 let angle = Self.tilt * .pi / 180
                 let rim = CGPoint(
-                    x: avatarSize / 2 - radius * sin(angle),
+                    x: avatarSize / 2 + radius * sin(angle),
                     y: avatarSize / 2 - radius * cos(angle)
                 )
                 SantaHat()
+                    // 左右翻过来，帽尖朝头顶耷拉
+                    .scaleEffect(x: -1, y: 1)
                     .frame(width: width, height: height)
                     .animation(.spring(duration: 0.48, bounce: 0.38).delay(0.25)) {
-                        $0.rotationEffect(.degrees(isDropping ? -30 : 0), anchor: Self.brimAnchor)
-                            .offset(x: isDropping ? 4 * scale : 0, y: isDropping ? -22 * scale : 0)
+                        $0.rotationEffect(.degrees(isDropping ? 30 : 0), anchor: Self.brimAnchor)
+                            .offset(x: isDropping ? -4 * scale : 0, y: isDropping ? -22 * scale : 0)
                     }
                     .animation(.linear(duration: 0.14).delay(0.25)) {
                         $0.opacity(isOn ? 1 : 0)
                     }
-                    // 绕帽檐下沿往左歪，再把这一点挪到头像左上的边上
-                    .rotationEffect(.degrees(-Self.tilt), anchor: Self.brimAnchor)
+                    // 绕帽檐下沿往右歪，再把这一点挪到头像右上的边上
+                    .rotationEffect(.degrees(Self.tilt), anchor: Self.brimAnchor)
                     .offset(
                         x: rim.x - Self.brimAnchor.x * width,
                         y: rim.y - Self.brimAnchor.y * height
@@ -715,7 +717,7 @@ extension View {
         modifier(ChristmasBoxDecoration(isEnabled: isEnabled, showsLights: showsLights, boxInsets: boxInsets, placement: placement))
     }
 
-    /// 给圆形头像戴一顶圣诞帽，帽檐卡在左上角的头像边上，不挡住头像；不在圣诞季时什么都不加。一次启动里第一次出现时帽子落到头上。
+    /// 给圆形头像戴一顶圣诞帽，帽檐卡在右上角的头像边上，不挡住头像；不在圣诞季时什么都不加。一次启动里第一次出现时帽子落到头上。
     ///
     /// - Parameters:
     ///   - isEnabled: 是否显示。
