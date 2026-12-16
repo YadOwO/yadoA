@@ -315,6 +315,8 @@ struct AppTabView: View {
     @State private var balanceHistory = BalanceHistoryStore()
     /// 记账、账户、“我的”是否展开成两栏；由当前显示的两栏容器按可用宽度回报，几个 Tab 宽度相同，共用一个值。
     @State private var isSplitExpanded = false
+    /// 从小组件、控制中心按钮打开 App 时要去的地方。
+    @State private var widgetRouter = WidgetLaunchRouter.shared
 
     /// 冷启动落在哪个 Tab：用户选的启动页面；Debug 构建截 App Store 宣传图时按截图场景指定。
     private static var launchTab: AppTab {
@@ -475,6 +477,11 @@ struct AppTabView: View {
             notificationRouter.pendingSubscription = nil
             openSubscriptionFromNotification(request)
         }
+        // 点了小组件或控制中心按钮：冷启动时跳转先存着，根导航出现时（initial）取走
+        .onChange(of: widgetRouter.pending, initial: true) { _, link in
+            guard link != nil, let link = widgetRouter.takePending() else { return }
+            openFromWidget(link)
+        }
     }
 
     /// 点订阅提醒进来：切到「我的」，打开订阅页再推入这条订阅的详情；订阅已经删了就停在订阅页。
@@ -489,6 +496,68 @@ struct AppTabView: View {
         profilePath = exists
             ? [.subscriptions, .subscriptionDetail(request.subscriptionID, expandsCancelGuide: request.expandsCancelGuide)]
             : [.subscriptions]
+    }
+
+    /// 记账页上是不是开着记一笔表单（单栏时推进去的，或两栏时的右栏）；开着时小组件不替换它，免得填到一半的内容没了。
+    private var isEditingHomeEntry: Bool {
+        homePath.contains { $0.hasOwnBottomBar }
+    }
+
+    /// 按小组件、控制中心按钮的意思打开记账页。
+    ///
+    /// 都先切到记账页。记一笔表单开着时只切过去，不动表单；其他二级页面在单栏时收回一级页面（两栏时一级页面一直在左栏）。
+    /// - Parameter link: 要去的地方。
+    private func openFromWidget(_ link: WidgetLink) {
+        selectedTab = .home
+        switch link {
+        case .home:
+            guard !isEditingHomeEntry else { return }
+            returnHomeToRoot()
+        case .voice:
+            guard !isEditingHomeEntry else { return }
+            returnHomeToRoot()
+            // 离线模式没有语音入口，停在记账页即可
+            guard isNetworkAllowed else { return }
+            // 小组件不能录音，App 也是按住说话：等麦克风出现后让它跳一下、浮出「按住说话」的提示
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                VoiceEntryBeacon.shared.pulse()
+                VoiceEntryBeacon.shared.showHint()
+            }
+        case let .newEntry(categoryKey):
+            guard !isEditingHomeEntry else { return }
+            homePath = TabSplitPath.opening(newEntryRoute(categoryKey: categoryKey))
+        case let .entry(transactionID):
+            guard !isEditingHomeEntry else { return }
+            returnHomeToRoot()
+            // 小票由记账页弹出，等它可见时取走
+            widgetRouter.pendingQuickEdit = transactionID
+        }
+    }
+
+    /// 单栏时把记账页收回一级页面；两栏时一级页面一直在左栏，右栏不用动。
+    private func returnHomeToRoot() {
+        if !isSplitExpanded {
+            homePath = []
+        }
+    }
+
+    /// 记一笔的路由：带着还存在的支出分类时分类已选好、直接输金额，否则和右上角「＋」一样。
+    ///
+    /// - Parameter categoryKey: 小组件上点的分类；分类可能已经被删了。
+    private func newEntryRoute(categoryKey: String?) -> HomeRoute {
+        let catalog = BookkeepingCategoryCatalog(
+            categories: (try? modelContext.fetch(FetchDescriptor<BookkeepingCategory>())) ?? []
+        )
+        guard let categoryKey,
+              catalog.items(for: .expense).contains(where: { $0.key == categoryKey })
+        else { return .expenseEntry }
+        let draft = DiningExpenseDraft(
+            entryType: .expense,
+            expenseCategoryKey: categoryKey,
+            transactionDay: TransactionDay.encode(.now, calendar: .current)
+        )
+        return .repeatEntry(draft)
     }
 
     /// 当前 Tab 往下进了页面时收起语音卡片；对话段不结束，内容仍在聊天页。

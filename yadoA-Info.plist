@@ -12,6 +12,8 @@
 	<string>Yado Asset uses the microphone to hear what you say for voice entry.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Yado Asset uses Apple speech recognition to turn what you say into text for recording income and expenses. Your audio is never sent to Yado servers.</string>
+	<key>YadoAppGroup</key>
+	<string>$(YADO_APP_GROUP)</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

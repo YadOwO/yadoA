@@ -119,6 +119,9 @@ private struct HomeQueryContent: View {
     /// 小票里点了「查看详情」：等小票收起后再打开这笔流水的详情。
     @State private var pendingDetailTransactionID: UUID?
 
+    /// 小组件上点了一笔：记账页可见时取走，弹出这一笔的小票。
+    @State private var widgetRouter = WidgetLaunchRouter.shared
+
     /// 刚新增、修改或删除成功的流水提示通道。
     private let recentEntryHighlight = HomeRecentEntryHighlight.shared
 
@@ -182,6 +185,8 @@ private struct HomeQueryContent: View {
             showRecentEntryHighlightIfNeeded(animated: false)
             // 在别的 Tab 点了卡片上的流水，切过来后再定位；放在最后，定位的月份不被上面的提示改掉
             locatePendingChangeIfNeeded(animated: false)
+            // 从小组件上点了一笔、切过来时记账页还没出现，等出现时再弹小票
+            openWidgetQuickEditIfNeeded()
         }
         .onDisappear {
             isVisible = false
@@ -195,6 +200,10 @@ private struct HomeQueryContent: View {
         // 在首页上点了卡片上的流水，直接定位
         .onChange(of: voice.pendingLocate) { _, _ in
             locatePendingChangeIfNeeded(animated: true)
+        }
+        // 记账页本来就开着时点了小组件上的一笔，直接弹小票
+        .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in
+            openWidgetQuickEditIfNeeded()
         }
         .sheet(isPresented: $isMonthPickerPresented) {
             NavigationStack {
@@ -514,6 +523,24 @@ extension HomeQueryContent {
     private func showRecentEntryHighlightIfNeeded(animated: Bool) {
         guard isVisible else { return }
         present(recentEntryHighlight.consume(), animated: animated)
+    }
+
+    /// 首页可见时取走小组件上点的一笔，弹出它的小票；已经开着一张小票时不换掉它。
+    /// 和首页行一样，所属账户已停用、已删除或不能记账的流水改不了，退回进入详情页。
+    private func openWidgetQuickEditIfNeeded() {
+        guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
+        widgetRouter.pendingQuickEdit = nil
+        guard quickEdit == nil, let transaction = fetchTransaction(id: transactionID) else { return }
+        let isEditable = HomeOverviewPresentation.editableTransactionIDs(
+            transactions: [transaction],
+            accounts: accounts,
+            ledgerCurrencyCode: ledgerCurrencyCode
+        ).contains(transaction.id)
+        if isEditable {
+            beginQuickEdit(transactionID: transactionID, focus: nil)
+        } else {
+            openRoute?(HomeRoute.transactionDetail(transactionID))
+        }
     }
 
     /// 首页可见时取走语音卡片上点选的流水并定位；从别的 Tab 切过来时首页还没出现，等出现时再取。

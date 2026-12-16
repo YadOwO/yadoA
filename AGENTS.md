@@ -24,7 +24,7 @@
   | Release | 线上 | `top.yado1225.yadoA` | `AppIcon` | 各 Scheme 的 Archive | 出包（TestFlight 和上架是同一个包） |
 
 - dev 包靠图标区分：`AppIconDev.icon` 是 `AppIcon.icon` 的副本，换成蓝色背景、右上角加黄色「DEV」丝带。改正式图标时同步改这份副本。显示名两个包相同，因为 `InfoPlist.xcstrings` 按语言给 `CFBundleDisplayName` 定了值，会盖过构建设置。
-- App 名（芽豆账本 / 芽豆帳本 / Yado Asset）只写在 `Localizable.xcstrings` 的 `app.name` 一条里，其他文案写 `{app}`，`AccountLocalization.string` 取文案时替换（`AppNameLocalizationTests` 会拦直接写名字的文案）。系统直接读的文案没法用占位符，改名时另外改：`InfoPlist.xcstrings`（桌面名称、权限说明、备份文件类型名）和 `shortcut.screenshot.description`，以及英文分单复数的 `account.delete.summary.yadoa.synced_records`。
+- App 名（芽豆账本 / 芽豆帳本 / Yado Asset）只写在 `Localizable.xcstrings` 的 `app.name` 一条里，其他文案写 `{app}`，`AccountLocalization.string` 取文案时替换（`AppNameLocalizationTests` 会拦直接写名字的文案）。系统直接读的文案没法用占位符，改名时另外改：`InfoPlist.xcstrings`（桌面名称、权限说明、备份文件类型名）和 `shortcut.screenshot.description`，以及英文分单复数的 `account.delete.summary.yadoa.synced_records`，还有控制中心按钮说明 `widget.control.newEntry.description`、`widget.control.voice.description`（主 App 的 `Localizable.xcstrings` 和 `yadoAWidgets/Localizable.xcstrings` 各一份）。
 
 - 登录、各后端地址、本机数据整套跟着环境走：dev 包和线上包是两个 App，数据各一份，不要做"同一个包里切环境"。
 - 随环境变化的值只放在 `AuthConfig` 的 `dev` / `prod` 两套取值里，业务代码读 `AuthConfig.xxx`，不要在别处写死地址或自己按环境分支。
@@ -70,6 +70,15 @@
 - 所有面向用户的文案必须支持本地化，使用 iOS 原生本地化资源，不直接硬编码仅适用于单一语言的文案。
 - 新增面向用户的文案要同时提供 en、zh-Hans、zh-Hant 三种；繁体用台湾通行的说法（帳戶、記帳、資料、設定、登入等），不要只做逐字转换。`LocalizationCompletenessTests` 会检查三种语言是否齐全。
 - 所有界面必须同时适配浅色和深色外观；优先使用系统语义色或在 Asset Catalog 中配置的动态颜色，避免写死只适用于单一外观的颜色值。
+
+## 小组件
+
+- 小组件扩展是 target `yadoAWidgets`（文件夹 `yadoAWidgets/`），App 打包时嵌进去。包名在 App 后面加 `.widgets`：dev `top.yado1225.yadoA.dev.widgets`，线上 `top.yado1225.yadoA.widgets`。
+- App 和扩展靠 App Group 传数据：dev `group.top.yado1225.yadoA.dev`，线上 `group.top.yado1225.yadoA`，写在两个 target 的构建设置 `YADO_APP_GROUP` 里，entitlements 和 Info.plist（`YadoAppGroup`）都从它取，代码读 `WidgetAppGroup.identifier`，不要按环境写死。
+- 小组件不读账本数据库。App 把要显示的东西算成一份摘要 `WidgetSnapshot`，写进 App Group 里的 JSON；账本保存、设置变化、退到后台时重写，内容没变就不刷新。数字的口径和首页一致（`WidgetSnapshotBuilder` 复用首页的查询和投影）。
+- 点小组件都是打开 App 再做事：URL `yadoa-widget://…`（`WidgetLink`）只在 App 和自己的小组件之间用，没有注册成对外的 URL scheme。控制中心按钮用 `StartVoiceEntryIntent` / `NewEntryIntent`，这两个 intent 两个 target 都编。
+- `yadoA/` 里也要编进扩展的文件（`WidgetSnapshot.swift`、`WidgetControlIntents.swift`、`HandDrawnShapes.swift`）登记在工程的「Exceptions for "yadoA" folder in "yadoAWidgets" target」里；这些文件只能用扩展里也有的类型，扩展专用的分支用 `#if WIDGET_EXTENSION`。
+- 小组件的文字在 `yadoAWidgets/Localizable.xcstrings`，跟 App 的界面语言走（摘要里带 `localeIdentifier`），不跟系统语言。小组件上的金额只在手机解锁后显示：手机锁着时（锁屏、待机显示）系统带上 `.privacy` 遮罩原因，金额写成「••••」（`WidgetSnapshot.maskingAmounts(when:)`），金额文字另标 `privacySensitive` 兜底；不跟 App 的应用锁、也不跟首页汇总框的眼睛走。
 
 ## 对话文字交互
 

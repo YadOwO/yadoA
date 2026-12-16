@@ -73,6 +73,8 @@ struct ContentView: View {
             .modifier(AppUpdatePromptModifier())
             // App Store 有新版本时弹一次说明；等允许联网、引导、同意卡和登录页都结束后再查
             .modifier(AppUpdateNoticeModifier(canCheck: canCheckForUpdate))
+            // 账本或设置变化时更新小组件摘要；放在账本币种里面才读得到币种
+            .widgetSnapshotPublishing()
             // 最外层注入账本币种，引导浮层、截图记账、所有 Tab 和它们的弹层都读得到
             .modifier(LedgerCurrencyModifier())
     }
