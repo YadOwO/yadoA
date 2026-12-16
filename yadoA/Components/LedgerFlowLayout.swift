@@ -5,6 +5,9 @@ struct LedgerFlowLayout: Layout {
     /// 同一行内及行与行之间的间距。
     var spacing: CGFloat
 
+    /// 每行是否居中；默认靠左。
+    var centersRows = false
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let rows = arrange(subviews, in: width)
@@ -16,7 +19,7 @@ struct LedgerFlowLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for row in arrange(subviews, in: bounds.width) {
-            var x = bounds.minX
+            var x = centersRows ? bounds.minX + max(bounds.width - row.width, 0) / 2 : bounds.minX
             for index in row.indices {
                 let size = fittedSize(of: subviews[index], in: bounds.width)
                 subviews[index].place(
