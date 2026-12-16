@@ -214,7 +214,7 @@ struct UserSubscriptionUpcomingFanView: View {
                     y: CGFloat(abs(relative)) * 8
                 )
                 .zIndex(Double(10 - abs(relative)))
-                .transition(item.id == droppingItemID && !reduceMotion ? Self.dropTransition : .opacity)
+                .transition(cardTransition(for: item))
                 .accessibilityHidden(!isCenter)
                 .accessibilityIdentifier(isCenter ? "subscription-upcoming-active-card" : "subscription-upcoming-bg-\(index)")
             }
@@ -498,9 +498,11 @@ struct UserSubscriptionUpcomingFanView: View {
     }
 
     /// 刚插进来的卡片落定后写出那笔对勾；减弱动态效果时直接写完。
+    ///
+    /// 只在开始标记新卡时才把进度归零；取消标记时不动进度，对勾连同红框一起褪掉，不会一下子消失。
     private func writeMarkTick() async {
-        markTickProgress = 0
         guard markedItemID != nil else { return }
+        markTickProgress = 0
         if reduceMotion {
             markTickProgress = 1
             return
@@ -509,6 +511,15 @@ struct UserSubscriptionUpcomingFanView: View {
         try? await Task.sleep(for: .milliseconds(30))
         withAnimation(.easeInOut(duration: 0.4)) {
             markTickProgress = 1
+        }
+    }
+
+    /// 卡片进出卡叠的过渡：正落进来的新卡（且没开减弱动态效果）从上面落下，其余淡入淡出。
+    private func cardTransition(for item: UserSubscriptionUpcomingItem) -> AnyTransition {
+        if item.id == droppingItemID && !reduceMotion {
+            return Self.dropTransition
+        } else {
+            return AnyTransition.opacity
         }
     }
 

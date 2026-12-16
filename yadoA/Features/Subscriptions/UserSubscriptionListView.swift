@@ -1056,7 +1056,7 @@ struct UserSubscriptionListView: View {
         }
     }
 
-    /// 新卡插进卡叠：（往下翻过就先滚回卡叠）→ 卡叠第一次出现时先用原来几张撑出来 → 滑到插入点 →
+    /// 新卡插进卡叠：卡叠第一次出现时先用原来几张撑出来（停在插入点）→（往下翻过就滚回卡叠）→ 滑到插入点 →
     /// 旁边的让开、新卡从上面落下、停在它身上 → 落定轻震、描红写对勾 → 褪掉。
     ///
     /// 减弱动态效果时不滚、不滑、不落：直接换到新卡，淡入，红框和对勾照样有。
@@ -1093,25 +1093,32 @@ struct UserSubscriptionListView: View {
 
         // 等弹层收下的余韵过去，视线落回页面
         try await Task.sleep(for: .milliseconds(120))
-        if isOverviewScrolledDown {
+        let needsScrollBack = isOverviewScrolledDown
+
+        let spot = UserSubscriptionListPresentation.upcomingInsertionSpot(
+            for: lead,
+            in: items,
+            previousItems: previousItems
+        )
+        if let spot, !fanShowedBefore {
+            // 在扣费的从 3 个变 4 个，卡叠第一次出现：原来几张先撑出来，停在插入点；
+            // 先撑出来再滚，卡叠那一行已经在列表里，滚回去才有目标
+            withAnimation(.snappy(duration: 0.4)) {
+                stagesUpcomingFan = true
+                upcomingSelection = UserSubscriptionUpcomingSelection(item: previousItems[spot])
+            }
+            try await Task.sleep(for: .milliseconds(450))
+        }
+
+        // 往下翻过：滚回卡叠
+        if needsScrollBack {
             overviewScrollRequest = OverviewScrollRequest(target: .upcomingFan)
             try await Task.sleep(for: .milliseconds(420))
         }
 
-        if let spot = UserSubscriptionListPresentation.upcomingInsertionSpot(
-            for: lead,
-            in: items,
-            previousItems: previousItems
-        ) {
+        if let spot, fanShowedBefore {
             let spotSelection = UserSubscriptionUpcomingSelection(item: previousItems[spot])
-            if !fanShowedBefore {
-                // 在扣费的从 3 个变 4 个，卡叠第一次出现：原来几张先撑出来，停在插入点
-                withAnimation(.snappy(duration: 0.4)) {
-                    stagesUpcomingFan = true
-                    upcomingSelection = spotSelection
-                }
-                try await Task.sleep(for: .milliseconds(450))
-            } else if UserSubscriptionListPresentation.upcomingIndex(for: upcomingSelection, in: previousItems) != spot {
+            if UserSubscriptionListPresentation.upcomingIndex(for: upcomingSelection, in: previousItems) != spot {
                 // 先滑到新卡该在的位置：往哪边滑，就看出它比刚才那张早还是晚
                 withAnimation(.snappy(duration: 0.26)) {
                     upcomingSelection = spotSelection
