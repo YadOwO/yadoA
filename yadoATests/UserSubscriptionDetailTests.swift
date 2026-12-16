@@ -154,6 +154,20 @@ struct UserSubscriptionDetailTests {
         #expect(subscription.amount == 18)
     }
 
+    @Test("存成已取消时改了价格不记价格变化，免得多一条永远不会生效的")
+    func cancelledSaveDoesNotRecordPriceChange() throws {
+        let fixture = try Fixture()
+        let id = UUID()
+        try fixture.save(id: id, amount: 15, chargeDay: 20261227, today: 20261215)
+
+        try fixture.save(id: id, amount: 18, status: .cancelled, chargeDay: 20261227, today: 20261215)
+
+        let subscription = try fixture.subscription(id)
+        #expect(subscription.status == .cancelled)
+        #expect(subscription.amount == 18)
+        #expect(subscription.priceHistory.isEmpty)
+    }
+
     // MARK: - 推算的扣费
 
     @Test("排期推算：订阅中的往前推、往后推都算；试用期不算；月末起扣的按月末扣")
@@ -467,6 +481,37 @@ struct UserSubscriptionDetailTests {
         #expect(throws: UserSubscriptionRepositoryError.invalidInput) {
             try fixture.save(id: id, chargeDay: 20261227, today: 20261215, startDay: .set(20250230))
         }
+    }
+
+    @Test("来自更新版本的订阅：单独改开始日、删价格变化都不收，开始日和价格变化保持原样")
+    func newerVersionSubscriptionRejectsDetailEdits() throws {
+        let fixture = try Fixture()
+        let id = UUID()
+        try fixture.save(id: id, amount: 15, chargeDay: 20261227, today: 20261215, startDay: .set(20250927))
+        try fixture.save(id: id, amount: 18, chargeDay: 20261227, today: 20261215)
+        let history = try fixture.subscription(id).priceHistory
+        let change = try #require(history.first)
+
+        // 模拟更新版本同步来的排期：这一版不认识
+        let context = ModelContext(fixture.container)
+        let stored = try #require(try context.userSubscription(id: id))
+        stored.frequencyRawValue = "fortnightly-future"
+        try context.save()
+        #expect(try fixture.subscription(id).isFromNewerVersion)
+
+        #expect(throws: UserSubscriptionRepositoryError.invalidInput) {
+            try fixture.repository.setStartDay(20250901, id: id)
+        }
+        #expect(throws: UserSubscriptionRepositoryError.invalidInput) {
+            try fixture.repository.setStartDay(nil, id: id)
+        }
+        #expect(throws: UserSubscriptionRepositoryError.invalidInput) {
+            try fixture.repository.deletePriceChange(change, id: id)
+        }
+
+        let unchanged = try fixture.subscription(id)
+        #expect(unchanged.startDay == 20250927)
+        #expect(unchanged.priceHistory == history)
     }
 
     @Test("账本里找到的加入：开始日取最早一笔，变过价的带上一条价格变化")

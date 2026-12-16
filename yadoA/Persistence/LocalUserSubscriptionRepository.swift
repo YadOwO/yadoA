@@ -42,7 +42,7 @@ final class LocalUserSubscriptionRepository {
     /// 改成已取消时规则的结束日期设为今天：今天及以前该记的照常记，之后不再记；已取消的订阅不新建规则。
     ///
     /// 价格变化：修改已有订阅时，同一种货币里每期金额变了就自动记一条，从改完以后的下一次扣费起算
-    /// （见 `UserSubscriptionPriceHistory.recording`）；新建时用提交里带的 `initialPriceHistory`。
+    /// （见 `UserSubscriptionPriceHistory.recording`）；存成已取消时不记；新建时用提交里带的 `initialPriceHistory`。
     ///
     /// - Parameters:
     ///   - input: 提交内容。
@@ -110,16 +110,19 @@ final class LocalUserSubscriptionRepository {
         subscription.startDay = input.startDay.resolved(current: existing?.startDay)
         subscription.updatedAt = now
         if let previousPrice {
-            // 同一种货币里价格变了：新价格从下一次扣费起算
-            let history = subscription.priceHistory
-            let recorded = UserSubscriptionPriceHistory.recording(
-                from: previousPrice,
-                to: subscription.currentPrice(ledgerCurrencyCode: ledgerCurrencyCode),
-                effectiveDay: subscription.displayedChargeDay(today: today),
-                into: history
-            )
-            if recorded != history {
-                subscription.priceHistory = recorded
+            // 已取消的不记价格变化（和编辑页 priceChangeNote 一致），否则会多一条永远不会生效的「即将生效」
+            if input.status != .cancelled {
+                // 同一种货币里价格变了：新价格从下一次扣费起算
+                let history = subscription.priceHistory
+                let recorded = UserSubscriptionPriceHistory.recording(
+                    from: previousPrice,
+                    to: subscription.currentPrice(ledgerCurrencyCode: ledgerCurrencyCode),
+                    effectiveDay: subscription.displayedChargeDay(today: today),
+                    into: history
+                )
+                if recorded != history {
+                    subscription.priceHistory = recorded
+                }
             }
         } else if !input.initialPriceHistory.isEmpty {
             subscription.priceHistory = input.initialPriceHistory
@@ -251,11 +254,13 @@ final class LocalUserSubscriptionRepository {
 
     /// 只改开始订阅的日子；详情页「从哪天开始订的？」用。
     ///
+    /// 来自更新版本的记录不能改（这一版存不回去，同步时会把不认识的字段写丢）。
+    ///
     /// - Parameters:
     ///   - startDay: 开始日 `YYYYMMDD`；为 `nil` 表示清掉。
     ///   - id: 订阅 UUID。
     ///   - now: 本次修改时间。
-    /// - Throws: 订阅不存在、日期无效或保存失败时抛出。
+    /// - Throws: 订阅不存在；日期无效、来自更新的版本时抛出 `invalidInput`；保存失败时抛出。
     func setStartDay(_ startDay: Int?, id: UUID, now: Date = .now) throws {
         if let startDay, !TransactionDay.isValid(startDay) {
             throw UserSubscriptionRepositoryError.invalidInput
@@ -263,6 +268,9 @@ final class LocalUserSubscriptionRepository {
         let context = container.makeManualSaveContext()
         guard let subscription = try context.userSubscription(id: id) else {
             throw UserSubscriptionRepositoryError.subscriptionNotFound(id)
+        }
+        guard !subscription.isFromNewerVersion else {
+            throw UserSubscriptionRepositoryError.invalidInput
         }
         guard subscription.startDay != startDay else { return }
         subscription.startDay = startDay
@@ -272,15 +280,20 @@ final class LocalUserSubscriptionRepository {
 
     /// 删掉一条记错的价格变化；现在的价格不变。
     ///
+    /// 来自更新版本的记录不能改（这一版存不回去，同步时会把不认识的字段写丢）。
+    ///
     /// - Parameters:
     ///   - change: 要删的那条。
     ///   - id: 订阅 UUID。
     ///   - now: 本次修改时间。
-    /// - Throws: 订阅不存在或保存失败时抛出。
+    /// - Throws: 订阅不存在；来自更新的版本时抛出 `invalidInput`；保存失败时抛出。
     func deletePriceChange(_ change: UserSubscriptionPriceChange, id: UUID, now: Date = .now) throws {
         let context = container.makeManualSaveContext()
         guard let subscription = try context.userSubscription(id: id) else {
             throw UserSubscriptionRepositoryError.subscriptionNotFound(id)
+        }
+        guard !subscription.isFromNewerVersion else {
+            throw UserSubscriptionRepositoryError.invalidInput
         }
         let history = subscription.priceHistory
         let remaining = history.filter { $0 != change }

@@ -1,6 +1,6 @@
 import XCTest
 
-/// 点订阅先到详情页：从订阅页的票据和近期卡叠进入，「我已取消」后顶部的轻提示可以撤销，「编辑」打开编辑页。
+/// 点订阅先到详情页：点订阅页的票据行进入，「我已取消」后顶部的轻提示可以撤销，「编辑」打开编辑页。
 final class SubscriptionDetailFlowUITests: XCTestCase {
     @MainActor
     func testTappingSubscriptionOpensDetailAndQuickCancelCanBeUndone() throws {
@@ -8,10 +8,13 @@ final class SubscriptionDetailFlowUITests: XCTestCase {
         openSubscriptions(in: app)
         addSubscription(named: "Netflix", amount: "15", in: app)
 
-        // 点近期卡叠正中那张：先到详情页，不是编辑页
-        let card = app.buttons["subscription-upcoming-active-card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
-        card.tap()
+        // 点票据行：先到详情页，不是编辑页（只有 1 条订阅时不显示近期卡叠）
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "subscription-row-")).firstMatch
+        if !row.waitForExistence(timeout: 3) || !row.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 3), app.debugDescription)
+        row.tap()
         let markCancelled = app.buttons["subscription-detail-mark-cancelled"]
         XCTAssertTrue(markCancelled.waitForExistence(timeout: 3), app.debugDescription)
         XCTAssertFalse(app.buttons["subscription-edit-save"].exists)

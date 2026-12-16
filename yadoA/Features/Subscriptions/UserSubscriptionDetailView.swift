@@ -338,7 +338,8 @@ private struct UserSubscriptionDetailContent: View {
 
             figures(today: today, payments: payments, latestRate: latestRate)
 
-            if subscription.startDay == nil {
+            // 来自更新版本的记录不能在这里改，免得同步时把不认识的字段写丢
+            if subscription.startDay == nil, !subscription.isFromNewerVersion {
                 askStartDayButton
                     .padding(.top, 10)
             }
@@ -704,14 +705,9 @@ private struct UserSubscriptionDetailContent: View {
             ForEach(Array(changes.enumerated()), id: \.element.id) { index, change in
                 priceRow(change, today: today)
                     .ledgerRow(seed: 700 + UInt64(index), showsRule: index != changes.count - 1)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        // 后面还要确认，不用 destructive 角色，免得行先消失、取消后又闪回来
+                    .modifier(PriceChangeDeleteActions(isEnabled: !subscription.isFromNewerVersion) {
                         deletePriceButton(change)
-                            .tint(Color(.ledgerRed))
-                    }
-                    .contextMenu {
-                        deletePriceButton(change)
-                    }
+                    })
             }
         } header: {
             SubscriptionSectionHeader(title: text("subscription.detail.price.title"), trailing: nil, seed: 619)
@@ -777,7 +773,13 @@ private struct UserSubscriptionDetailContent: View {
                 Label(text(subscription.category.titleKey), systemImage: subscription.category.symbolName)
                     .labelStyle(.titleAndIcon)
             }
-            if let startDay = subscription.startDay {
+            if let startDay = subscription.startDay, subscription.isFromNewerVersion {
+                // 来自更新版本的记录只展示，不能改
+                LedgerFormRow(title: text("subscription.edit.start_day")) {
+                    Text(UserSubscriptionDetailPresentation.fullDayText(startDay, locale: locale, calendar: calendar))
+                        .foregroundStyle(Color.primary)
+                }
+            } else if let startDay = subscription.startDay {
                 Button {
                     isStartDayPickerPresented = true
                 } label: {
@@ -901,8 +903,9 @@ private struct UserSubscriptionDetailContent: View {
         }
     }
 
-    /// 点了删除一条价格变化：先问一句。
+    /// 点了删除一条价格变化：先问一句。来自更新版本的记录不能删。
     private func requestPriceDeletion(_ change: UserSubscriptionPriceChange) {
+        guard !subscription.isFromNewerVersion else { return }
         priceChangePendingDeletion = change
         isPriceDeletionConfirmationPresented = true
     }
@@ -944,6 +947,31 @@ private extension UserSubscriptionPhase {
     var isTrialPhase: Bool {
         if case .trial = self { return true }
         return false
+    }
+}
+
+/// 价格变化行的左滑和长按删除：来自更新版本的订阅不能改，整组不挂。
+private struct PriceChangeDeleteActions<DeleteButton: View>: ViewModifier {
+    /// 是否允许删除；`false` 时行保持原样，不带左滑和长按菜单。
+    let isEnabled: Bool
+
+    /// 删除按钮：只弹确认，不直接删。
+    @ViewBuilder let deleteButton: () -> DeleteButton
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    // 后面还要确认，不用 destructive 角色，免得行先消失、取消后又闪回来
+                    deleteButton()
+                        .tint(Color(.ledgerRed))
+                }
+                .contextMenu {
+                    deleteButton()
+                }
+        } else {
+            content
+        }
     }
 }
 
