@@ -361,7 +361,40 @@ struct AppTabView: View {
         }
     }
 
-    var body: some View {
+    /// 「我的」Tab 上要显示的角标文字；其他 Tab 不显示角标。
+    ///
+    /// - Parameter tab: 要取角标的 Tab。
+    /// - Returns: 交给 `.badge(_:)` 的文字；不显示时为 nil。
+    private func tabBadge(for tab: AppTab) -> Text? {
+        tab == .profile ? profileTabBadge.label : nil
+    }
+
+    /// 「我的」页根页面正露在外面、能看到签到气泡时，当前签到状态的服务端日期；否则为 nil。
+    ///
+    /// 要求当前选中「我的」Tab，且 `ProfileView` 根页面可见：单栏时路径为空，两栏时左栏一直是根页面；
+    /// 同时允许联网、已经登录（签到气泡只在这时出现）。停在「我的」二级页面或从通知直接打开订阅详情时为 nil，不算看过。
+    private var profileCheckInDateOnScreen: String? {
+        guard selectedTab == .profile,
+              profilePath.isEmpty || isSplitExpanded,
+              isNetworkAllowed,
+              authStore.isAuthenticated
+        else { return nil }
+        return aiPoints?.checkInStatus?.date
+    }
+
+    /// 刷新意见反馈未读数和签到状态的时机。
+    private var feedbackUnreadTrigger: FeedbackUnreadTrigger {
+        FeedbackUnreadTrigger(
+            userID: authStore.userID,
+            isActive: scenePhase == .active,
+            isNetworkAllowed: isNetworkAllowed
+        )
+    }
+
+    /// 底部导航本身：各 Tab 的页面、角标、麦克风附属栏，以及按启动页面重排时整体重建的 `.id`。
+    ///
+    /// 语音弹层等挂在 `body` 里、这里的 `.id` 外面，重排 Tab 时不会重建。
+    private var tabView: some View {
         TabView(selection: $selectedTab) {
             ForEach(AppTab.ordered(startingWith: startPage.tab), id: \.self) { tab in
                 Tab(value: tab) {
@@ -370,7 +403,7 @@ struct AppTabView: View {
                     Label(tab.title(locale: locale), systemImage: tab.symbolName)
                 }
                 // 「我的」上的角标：意见反馈未读条数优先，没有时今天还没签到就显示一个小圆点
-                .badge(tab == .profile ? profileTabBadge.label : nil)
+                .badge(tabBadge(for: tab))
             }
         }
         .tabBarMinimizeOnScrollDownIfAvailable()
@@ -379,6 +412,10 @@ struct AppTabView: View {
         // 系统 Tab Bar 原地重排时图标与标题会错位，顺序变化时整体重建；
         // 各导航路径保存在本视图，重建后仍然保留。
         .id(startPage)
+    }
+
+    var body: some View {
+        tabView
         // 会话、计时与弹层挂在 .id 外面，重排 Tab 时不会重建
         .voiceBookkeepingHost(voice)
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它
@@ -395,26 +432,10 @@ struct AppTabView: View {
             // 跨过零点后服务端的「今天」也换了，重新看今天签没签
             Task { await aiPoints?.refreshCheckInStatus() }
         }
-        // App 启动、回到前台、换账号或退出登录时刷新意见反馈的未读数；退出登录时清零
-        .task(id: FeedbackUnreadTrigger(
-            userID: authStore.userID,
-            isActive: scenePhase == .active,
-            isNetworkAllowed: isNetworkAllowed
-        )) {
-            guard scenePhase == .active else { return }
-            await feedback?.refreshUnread()
-        }
-        // 同样的时机刷新签到状态，决定「我的」上要不要显示签到圆点；未登录时 store 自己清空状态
-        .task(id: FeedbackUnreadTrigger(
-            userID: authStore.userID,
-            isActive: scenePhase == .active,
-            isNetworkAllowed: isNetworkAllowed
-        )) {
-            guard scenePhase == .active else { return }
-            await aiPoints?.refreshCheckInStatus()
-        }
-        // 到了「我的」页就看到签到气泡了，记下这一天，之后 Tab 上不再催；第二天没签再出现
-        .onChange(of: selectedTab == .profile ? aiPoints?.checkInStatus?.date : nil, initial: true) { _, date in
+        // App 启动、回到前台、换账号或退出登录时刷新意见反馈未读数和签到状态
+        .modifier(ProfileBadgeRefreshModifier(trigger: feedbackUnreadTrigger, feedback: feedback, aiPoints: aiPoints))
+        // 到了「我的」根页面就看到签到气泡了，记下这一天，之后 Tab 上不再催；第二天没签再出现
+        .onChange(of: profileCheckInDateOnScreen, initial: true) { _, date in
             guard let date else { return }
             checkInDotSeenDate = date
         }
@@ -654,7 +675,6 @@ private struct HomeExpenseEntryPage: View {
     }
 }
 
-/// 触发刷新意见反馈未读数的条件：账号变化、App 回到前台，或同意隐私政策后允许联网。
 /// 「我的」Tab 上的角标：意见反馈有未读回复时显示条数；没有未读、今天还没签到、今天也还没去过「我的」页时显示一个小圆点。
 ///
 /// 圆点只是轻轻提醒一下：去过「我的」页（看到了签到气泡）当天就不再出现，不签也不会一直挂着；第二天还没签再出现。
@@ -714,6 +734,34 @@ private struct FeedbackUnreadTrigger: Equatable {
 
     /// 是否允许联网；同意隐私政策后变为 true，立即重新刷新一次。
     let isNetworkAllowed: Bool
+}
+
+/// 按 `FeedbackUnreadTrigger` 的时机刷新「我的」Tab 角标用到的数据：意见反馈未读数和签到状态。
+///
+/// 从 `AppTabView.body` 拆出来，缩短修饰符链；只在 App 处于前台时刷新。
+private struct ProfileBadgeRefreshModifier: ViewModifier {
+    /// 刷新时机；变化时重新执行两个任务。
+    let trigger: FeedbackUnreadTrigger
+
+    /// 意见反馈的未读数；预览中没有注入时为 nil。
+    let feedback: FeedbackStore?
+
+    /// 签到状态；预览中没有注入时为 nil。
+    let aiPoints: AIPointsStore?
+
+    func body(content: Content) -> some View {
+        content
+            // App 启动、回到前台、换账号或退出登录时刷新意见反馈的未读数；退出登录时清零
+            .task(id: trigger) {
+                guard trigger.isActive else { return }
+                await feedback?.refreshUnread()
+            }
+            // 同样的时机刷新签到状态，决定「我的」上要不要显示签到圆点；未登录时 store 自己清空状态
+            .task(id: trigger) {
+                guard trigger.isActive else { return }
+                await aiPoints?.refreshCheckInStatus()
+            }
+    }
 }
 
 #Preview {
