@@ -95,6 +95,14 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         "\(rawValue):\(userID)"
     }
 
+    /// 未登录试用 AI 时按地区区分的键：“地区:guest”，例如 `mainland:guest`。
+    ///
+    /// 未登录时“AI 记账说明”的同意记在这个键下；两套服务器的说明写的接收方不同，所以也分地区。
+    /// Logto 的用户 ID 是随机生成的长串，不会和 `guest` 撞上。
+    var guestAccountKey: String {
+        "\(rawValue):guest"
+    }
+
     /// 按手机地区判断该连哪套服务器，只在读 App Store 地区超时时用。
     ///
     /// - Parameter code: 手机地区的两位代码，登录时传 `AppRegion.code`；取不到时为 nil。
@@ -123,6 +131,19 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         case .timedOut:
             return forPhoneRegion(code: phoneRegionCode)
         }
+    }
+
+    /// 按 App Store 地区判断该连哪套服务器，规则同 `resolved(storefront:phoneRegionCode:override:)`：
+    /// 开发页手动选过时用手动选的，否则限时读 App Store 地区，超时才按手机地区。只算出结果，不存下来。
+    ///
+    /// 登录前定地区、未登录时发不带凭证的请求（例如会员页的档位）都用它；未登录时本机没存地区，`current` 恒为 `.global`，不能代表用户所在的商店。
+    ///
+    /// - Parameter read: 读取 App Store 地区（`Storefront.countryCode`）的动作，读到空值时返回 nil。
+    /// - Returns: 该连的地区。
+    static func resolvedFromStorefront(read: @escaping @Sendable () async -> String?) async -> ServerRegion {
+        // StoreKit 偶尔卡住不返回，限时读取
+        let storefront = await lookUpStorefront(read: read)
+        return resolved(storefront: storefront, phoneRegionCode: AppRegion.code, override: debugOverride)
     }
 
     /// 登录时读 App Store 地区最多等多久。StoreKit 偶尔会卡住不返回，不设上限时登录按钮会一直转圈。

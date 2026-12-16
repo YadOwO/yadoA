@@ -6,7 +6,7 @@ enum TransferRepositoryError: Error, Equatable {
     /// 相同流水 UUID 已存在，拒绝再次联动账户余额。
     case duplicateID(UUID)
 
-    /// 草稿缺少金额或账户，或转入转出是同一个账户。
+    /// 草稿缺少金额或账户，或转入转出是同一个账户，或跨币种转账没填转入金额。
     case invalidDraft
 
     /// 转出或转入账户不存在。
@@ -32,6 +32,8 @@ enum TransferRepositoryError: Error, Equatable {
 ///
 /// 转账只挂一条流水在转出账户上，转入账户通过 `counterpartAccountID` 关联；
 /// 对转出账户按支出、对转入账户按收入计算余额方向，信用卡和负债账户因此自动按“债务增减”处理。
+/// 两个账户余额的币种不同（有一边是外币账户）时就是换汇：`amount` 是转出账户扣的钱，
+/// `counterpartAmount` 是转入账户收到的钱，各按各的币种。
 @MainActor
 final class LocalTransferRepository {
     /// 应用或测试持有的完整本地财务容器。
@@ -73,12 +75,21 @@ final class LocalTransferRepository {
         }
         let (fromAccount, fromType) = try Self.transferAccount(id: fromAccountID, in: context)
         let (toAccount, toType) = try Self.transferAccount(id: toAccountID, in: context)
+        // 换汇时转入金额必填；同币种时忽略草稿里的转入金额
+        let counterpartAmount: Decimal?
+        if fromAccount.balanceCurrencyCode != toAccount.balanceCurrencyCode {
+            guard let typed = draft.counterpartAmount else { throw TransferRepositoryError.invalidDraft }
+            counterpartAmount = typed
+        } else {
+            counterpartAmount = nil
+        }
 
         let transaction = try AccountTransaction.validatingTransfer(
             id: draft.id,
             fromAccountID: fromAccountID,
             toAccountID: toAccountID,
             amount: amount,
+            counterpartAmount: counterpartAmount,
             currencyCode: fromAccount.currencyCode,
             transactionDay: draft.transactionDay,
             note: draft.note,
@@ -87,6 +98,7 @@ final class LocalTransferRepository {
         context.insert(transaction)
         try Self.apply(
             amount,
+            incoming: counterpartAmount ?? amount,
             from: (fromAccount, fromType),
             to: (toAccount, toType)
         )
@@ -123,13 +135,20 @@ final class LocalTransferRepository {
         }
         let from = try transferAccount(id: transaction.accountID, in: context)
         let to = try transferAccount(id: toAccountID, in: context)
-        try apply(-amount, from: from, to: to)
+        try apply(-amount, incoming: -transaction.transferInAmount(amount), from: from, to: to)
         context.delete(transaction)
     }
 
     /// 把转账金额同时应用到两个账户；撤销时传入负数金额。
+    ///
+    /// - Parameters:
+    ///   - amount: 转出账户扣的金额（按转出账户的币种）。
+    ///   - incoming: 转入账户收到的金额（按转入账户的币种）；同币种时等于 `amount`。
+    ///   - from: 转出账户和类型。
+    ///   - to: 转入账户和类型。
     private static func apply(
         _ amount: Decimal,
+        incoming: Decimal,
         from: (account: Account, type: AccountType),
         to: (account: Account, type: AccountType)
     ) throws {
@@ -141,7 +160,7 @@ final class LocalTransferRepository {
         )
         to.account.balance = try LocalExpenseRepository.updatedBalance(
             to.account.balance,
-            by: amount,
+            by: incoming,
             effect: to.type.expenseBalanceEffect,
             entryType: .income
         )

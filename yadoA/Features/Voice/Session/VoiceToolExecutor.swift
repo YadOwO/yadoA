@@ -28,6 +28,14 @@ struct VoiceToolExecutor {
     /// 测试可注入的保存前故障点。
     var beforeSave: () throws -> Void = {}
 
+    /// 查汇率：1 外币折合多少账本币种；为空时用本机的 `ExchangeRateStore.shared`。测试注入固定汇率。
+    var exchangeRate: ((_ from: String, _ to: String) -> Decimal?)? = nil
+
+    /// 读取当前账号是否是会员：免费版新建订阅、周期记账有上限（见 `MembershipLimits`），会员不限。
+    ///
+    /// 每次新建时现读，会话进行中开通了会员马上生效；默认按会员处理，不知道会员状态时不拦。
+    var isMember: () -> Bool = { true }
+
     /// 执行一次工具调用；任何错误都转换为失败结果回传，不向调用方抛出。
     ///
     /// - Parameter call: 服务端下发的工具调用。
@@ -148,6 +156,37 @@ struct VoiceToolExecutor {
         (result.0, result.1.map { [.recurring($0)] } ?? [])
     }
 
+    // MARK: - 免费版上限
+
+    /// 还能不能再新建一个订阅：会员不限，免费版按 `MembershipLimits` 数已有的。
+    ///
+    /// 只拦新建；超出上限的已有订阅照常修改、取消、恢复、删除。读库失败时不拦，交给保存时的校验。
+    func canAddSubscription() -> Bool {
+        guard !isMember() else { return true }
+        guard let subscriptions = try? container.makeManualSaveContext().fetch(FetchDescriptor<UserSubscription>()) else {
+            return true
+        }
+        return MembershipLimits.canAddSubscription(
+            existingCount: MembershipLimits.countedSubscriptions(subscriptions),
+            isMember: false
+        )
+    }
+
+    /// 还能不能再新建一条周期记账：会员不限，免费版按 `MembershipLimits` 数已有的（订阅自动记账带出来的不算）。
+    ///
+    /// 只拦用户自己建的规则；新建订阅时打开自动记账带出来的那条跟着订阅走，只受订阅的上限约束。读库失败时不拦。
+    func canAddRecurringRule() -> Bool {
+        guard !isMember() else { return true }
+        let context = container.makeManualSaveContext()
+        guard let rules = try? context.fetch(FetchDescriptor<RecurringRule>()),
+              let subscriptions = try? context.fetch(FetchDescriptor<UserSubscription>())
+        else { return true }
+        return MembershipLimits.canAddRecurringRule(
+            existingCount: MembershipLimits.countedRecurringRules(rules, subscriptions: subscriptions),
+            isMember: false
+        )
+    }
+
     // MARK: - 格式转换
 
     /// 当前分类目录。
@@ -238,6 +277,7 @@ struct VoiceToolExecutor {
                  .unsupportedAccountType, .duplicateID:
                 .invalidInput
             case .balanceCalculationFailed: .failed
+            case .exchangeRateUnavailable: .exchangeRateUnavailable
             }
         case let error as BalanceAdjustmentRepositoryError:
             switch error {
@@ -317,6 +357,10 @@ extension RecurringFrequency {
         case .monthly: self = .monthly
         case .quarterly: self = .quarterly
         case .yearly: self = .yearly
+        case .bimonthly: self = .bimonthly
+        case .semiannually: self = .semiannually
+        case .biennially: self = .biennially
+        case .triennially: self = .triennially
         }
     }
 }
@@ -331,6 +375,10 @@ extension VoiceRecurringFrequency {
         case .monthly: self = .monthly
         case .quarterly: self = .quarterly
         case .yearly: self = .yearly
+        case .bimonthly: self = .bimonthly
+        case .semiannually: self = .semiannually
+        case .biennially: self = .biennially
+        case .triennially: self = .triennially
         }
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 // 轻提示：操作成功、验证码已发出、暂未开放这类不用用户回应的反馈，浮出一个小胶囊，几秒后自己收起，轻点也能提前收起。
 //
 // 只说一句话。要用户做决定、或者内容必须读完的（确认删除、撤销后还能保留几天、失败原因要细看）仍用 alert 或页内说明。
+// 刚做完、可以反悔的操作（订阅「我已取消」）可以在句末带一个「撤销」按钮，见 `AppToast.Action`；不点它就当没看见。
 // 触感不在这里统一发：同一个动作只震一次，由调用方按 `AppHaptics` 的规则决定要不要震。
 
 /// 一条轻提示。
@@ -35,9 +36,29 @@ struct AppToast: Identifiable, Equatable {
     /// 无障碍标识，UI 测试据此定位。
     let accessibilityIdentifier: String
 
-    /// 停留时长：失败的提示通常带原因，多留一会儿；其余 2.5 秒。
+    /// 句末的按钮，例如「撤销」；大多数提示没有。
+    var action: Action?
+
+    /// 提示句末的一个按钮：点了执行，提示随即收起。
+    struct Action {
+        /// 已本地化的按钮文字，例如「撤销」。
+        let title: String
+
+        /// 无障碍标识，UI 测试据此定位。
+        let accessibilityIdentifier: String
+
+        /// 点了要做的事。
+        let handler: @MainActor () -> Void
+    }
+
+    /// 停留时长：失败的提示通常带原因、带按钮的要留时间去点，多留一会儿（4 秒）；其余 2.5 秒。
     var duration: Duration {
-        style == .error ? .seconds(4) : .milliseconds(2500)
+        style == .error || action != nil ? .seconds(4) : .milliseconds(2500)
+    }
+
+    /// 两条提示是不是同一条：每条都有自己的 `id`，按它比较（按钮的处理闭包没法比较）。
+    static func == (lhs: AppToast, rhs: AppToast) -> Bool {
+        lhs.id == rhs.id
     }
 
     /// 操作成功的提示，默认带对勾。
@@ -46,12 +67,20 @@ struct AppToast: Identifiable, Equatable {
     ///   - message: 已本地化的提示文字。
     ///   - systemImage: 行首图标，默认对勾。
     ///   - accessibilityIdentifier: 无障碍标识，默认 `app-toast`。
+    ///   - action: 句末的按钮，例如「撤销」；默认没有。
     static func success(
         _ message: String,
         systemImage: String = "checkmark.circle.fill",
-        accessibilityIdentifier: String = "app-toast"
+        accessibilityIdentifier: String = "app-toast",
+        action: Action? = nil
     ) -> AppToast {
-        AppToast(message: message, style: .success, systemImage: systemImage, accessibilityIdentifier: accessibilityIdentifier)
+        AppToast(
+            message: message,
+            style: .success,
+            systemImage: systemImage,
+            accessibilityIdentifier: accessibilityIdentifier,
+            action: action
+        )
     }
 
     /// 中性说明，默认不带图标。
@@ -60,12 +89,20 @@ struct AppToast: Identifiable, Equatable {
     ///   - message: 已本地化的提示文字。
     ///   - systemImage: 行首图标；nil 时只显示文字。
     ///   - accessibilityIdentifier: 无障碍标识，默认 `app-toast`。
+    ///   - action: 句末的按钮，例如「撤销」；默认没有。
     static func info(
         _ message: String,
         systemImage: String? = nil,
-        accessibilityIdentifier: String = "app-toast"
+        accessibilityIdentifier: String = "app-toast",
+        action: Action? = nil
     ) -> AppToast {
-        AppToast(message: message, style: .info, systemImage: systemImage, accessibilityIdentifier: accessibilityIdentifier)
+        AppToast(
+            message: message,
+            style: .info,
+            systemImage: systemImage,
+            accessibilityIdentifier: accessibilityIdentifier,
+            action: action
+        )
     }
 
     /// 操作失败的提示，默认带感叹号。
@@ -92,10 +129,13 @@ enum AppToastPlacement: Equatable {
     case above(spacing: CGFloat)
 }
 
-/// 轻提示的胶囊：可选的图标加一句话；底色 iOS 26 用 Liquid Glass，iOS 18 用材质加投影。
+/// 轻提示的胶囊：可选的图标加一句话，句末可以带一个按钮；底色 iOS 26 用 Liquid Glass，iOS 18 用材质加投影。
 struct AppToastView: View {
     /// 要显示的提示。
     let toast: AppToast
+
+    /// 点了句末的按钮：先收起提示，再执行按钮的处理；没有按钮时不用。
+    var onAction: () -> Void = {}
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -109,13 +149,27 @@ struct AppToastView: View {
                 .foregroundStyle(toast.style == .error ? Color(.ledgerRed) : Color.primary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+
+            if let action = toast.action {
+                Button(action: onAction) {
+                    Text(action.title)
+                        .fontWeight(.semibold)
+                        .underline()
+                        .foregroundStyle(Color.primary)
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 2)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(action.accessibilityIdentifier)
+            }
         }
         .font(.footnote.weight(.medium))
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, toast.action == nil ? 10 : 4)
+        .frame(minHeight: toast.action == nil ? nil : 40)
         .floatingGlassSurface(in: Capsule())
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(toast.accessibilityIdentifier)
+        .modifier(AppToastAccessibility(toast: toast, onAction: onAction))
     }
 
     /// 图标颜色：成功用墨色强调色，失败用账本红，说明用次要色。
@@ -124,6 +178,28 @@ struct AppToastView: View {
         case .success: .accentColor
         case .info: .secondary
         case .error: Color(.ledgerRed)
+        }
+    }
+}
+
+/// 轻提示的无障碍：没有按钮时整条合成一句；有按钮时文字和按钮分开，按钮也挂成整条的一个操作，读屏用户不用再找。
+private struct AppToastAccessibility: ViewModifier {
+    /// 要显示的提示。
+    let toast: AppToast
+
+    /// 点了句末的按钮。
+    let onAction: () -> Void
+
+    func body(content: Content) -> some View {
+        if let action = toast.action {
+            content
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(named: Text(action.title), onAction)
+                .accessibilityIdentifier(toast.accessibilityIdentifier)
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(toast.accessibilityIdentifier)
         }
     }
 }
@@ -143,7 +219,11 @@ private struct AppToastPresenter: ViewModifier {
             .overlay(alignment: .top) {
                 ZStack {
                     if let toast {
-                        AppToastView(toast: toast)
+                        AppToastView(toast: toast) {
+                            // 先收起再执行，按钮的处理里可以接着弹下一条提示
+                            dismiss(toast)
+                            toast.action?.handler()
+                        }
                             .onTapGesture { dismiss(toast) }
                             .id(toast.id)
                             .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : entryOffset)))

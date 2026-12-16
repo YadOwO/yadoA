@@ -1067,7 +1067,7 @@ extension AICreditEntry {
         Self.symbol(kind: kind, feature: feature, reason: reason)
     }
 
-    /// 明细标题，例如“语音记账”“芽豆资产新用户赠送”。
+    /// 明细标题，例如“语音记账”“芽豆账本新用户赠送”。
     ///
     /// - Parameter locale: 文案使用的语言环境。
     /// - Returns: 本地化后的标题。
@@ -1223,7 +1223,7 @@ extension AICreditLot {
         return expiresAt.formatted(.dateTime.year().month().day().locale(locale))
     }
 
-    /// 本地化后的标题，例如“芽豆资产新用户赠送”“退点”。
+    /// 本地化后的标题，例如“芽豆账本新用户赠送”“退点”。
     ///
     /// - Parameter locale: 文案使用的语言环境。
     /// - Returns: 本地化后的标题。

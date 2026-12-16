@@ -22,6 +22,11 @@ struct AccountListView: View {
     /// 隐私政策同意状态；读它是为了允许或禁止联网时重绘估值。预览中没有注入时为 nil。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     @State private var isPresentingCreation = false
+    /// 会员：资产分析页只给会员，非会员点汇总卡片先打开会员功能演示。没注入时不锁。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+    @Environment(\.showsChristmasDecoration) private var showsChristmas
+    /// 是否打开资产分析的会员功能演示（非会员点汇总卡片时）。
+    @State private var isPresentingFeaturePreview = false
     @State private var isPresentingManagement = false
     @State private var isPresentingDeactivated = false
     /// 正在填写的转账；为空时不显示转账表单。
@@ -275,8 +280,14 @@ struct AccountListView: View {
                 }
 
                 summaryCard(summary, trend: netWorthTrend(of: accounts))
+                    // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
                     .listRowInsets(
-                        EdgeInsets(top: 12, leading: 2, bottom: 8, trailing: 2)
+                        EdgeInsets(
+                            top: 12 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0),
+                            leading: 2,
+                            bottom: 8 + (showsChristmas ? ChristmasDecorationLayout.lightsClearance : 0),
+                            trailing: 2
+                        )
                     )
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -375,23 +386,49 @@ struct AccountListView: View {
     ///   - summary: 资产、负债和净资产汇总。
     ///   - trend: 净资产近三个月的走势；还没记过账时为 `nil`，卡片里不画迷你走势。
     private func summaryCard(_ summary: AccountSummaryPresentation, trend: BalanceTrendSeries?) -> some View {
-        // 卡片自带手绘方框，不再垫选中底色
-        TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
-            AccountSummaryCard(presentation: summary, trend: trend, showsDisclosure: true)
-                // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
-                .foregroundStyle(Color.primary)
+        Group {
+            if membership?.isMember ?? true {
+                // 卡片自带手绘方框，不再垫选中底色
+                TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
+                    AccountSummaryCard(
+                        presentation: summary,
+                        trend: trend,
+                        showsDisclosure: true,
+                        showsMemberSeal: membership?.showsMemberMark == true,
+                        showsChristmas: showsChristmas
+                    )
+                        // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
+                        .foregroundStyle(Color.primary)
+                }
+                .navigationLinkIndicatorVisibility(.hidden)
+            } else {
+                // 资产分析只给会员：箭头前加会员标识，点开是会员功能演示
+                Button {
+                    isPresentingFeaturePreview = true
+                } label: {
+                    AccountSummaryCard(
+                        presentation: summary,
+                        trend: trend,
+                        showsDisclosure: true,
+                        showsMembershipBadge: true,
+                        showsChristmas: showsChristmas
+                    )
+                        .foregroundStyle(Color.primary)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .navigationLinkIndicatorVisibility(.hidden)
+        .membershipFeaturePreview(.assetAnalysis, isPresented: $isPresentingFeaturePreview)
     }
 
-    /// 启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
+    /// 计入净资产的启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
     ///
-    /// - Parameter accounts: 列表里的启用账户。
+    /// - Parameter accounts: 列表里的启用账户；关掉「计入净资产」的在这里排除。
     private func netWorthTrend(of accounts: [Account]) -> BalanceTrendSeries? {
         guard let ledgers = balanceHistory.ledgers else { return nil }
         let history = AccountBalanceHistory(
             ledgers: ledgers,
-            accountIDs: Set(accounts.map(\.id)),
+            accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
             calendar: calendar
         )
         guard history.hasHistory() else { return nil }
@@ -491,13 +528,24 @@ struct AccountListRow: View {
                 .font(.system(.body, design: .serif).monospacedDigit())
                 .amountTone(presentation.amountTone)
                 .modifier(voiceUnderline(seed: 9))
+            // 外币账户：余额下面写折成主货币大约多少
+            if let approximate = presentation.approximateAmount {
+                Text(verbatim: approximate)
+                    .font(.system(.caption, design: .serif).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            presentation.isDefault
-                ? "\(presentation.name), \(AccountLocalization.string("account.default.badge", locale: locale)), \(presentation.amountAccessibilityLabel)"
-                : "\(presentation.name), \(presentation.amountAccessibilityLabel)"
+            [
+                presentation.name,
+                presentation.isDefault ? AccountLocalization.string("account.default.badge", locale: locale) : nil,
+                presentation.amountAccessibilityLabel,
+                presentation.approximateAmount,
+            ]
+            .compactMap { $0 }
+            .joined(separator: ", ")
         )
         .accessibilityIdentifier("account-list-amount-\(presentation.id.uuidString)")
     }

@@ -115,7 +115,7 @@ struct BookkeepingEntryLines: Equatable {
     /// 主行文字。
     let title: String
 
-    /// 副行文字；只在主行是备注时为分类名称。
+    /// 副行文字：主行是备注时为分类名称；外币记录在后面接上原币金额（例如「餐饮 · €20.00」）。
     let subtitle: String?
 
     /// 按备注是否有效决定两行文字。
@@ -123,15 +123,19 @@ struct BookkeepingEntryLines: Equatable {
     /// - Parameters:
     ///   - note: 流水的原始备注，空白视为没写。
     ///   - categoryTitle: 当前语言环境下的分类名称。
-    init(note: String?, categoryTitle: String) {
+    ///   - originalAmountText: 外币记录的原币金额文字，例如「€20.00」；普通记录为 `nil`。
+    init(note: String?, categoryTitle: String, originalAmountText: String? = nil) {
         let cleanedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let categoryLine: String?
         if cleanedNote.isEmpty || cleanedNote == categoryTitle {
             title = categoryTitle
-            subtitle = nil
+            categoryLine = nil
         } else {
             title = cleanedNote
-            subtitle = categoryTitle
+            categoryLine = categoryTitle
         }
+        let parts = [categoryLine, originalAmountText].compactMap { $0 }
+        subtitle = parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

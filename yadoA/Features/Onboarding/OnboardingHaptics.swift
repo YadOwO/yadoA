@@ -51,6 +51,7 @@ final class OnboardingHaptics {
     /// - Parameter duration: 书写时长，单位为秒。
     func pen(duration: Double) {
         guard duration > 0.05 else { return }
+        PromoRecording.core("onboarding.pen", ["duration": duration])
         let curve = CHHapticParameterCurve(
             parameterID: .hapticIntensityControl,
             controlPoints: [
@@ -70,6 +71,7 @@ final class OnboardingHaptics {
     ///
     /// - Parameter rebound: 落定后多久回弹；减弱动态效果时传 nil，只震一下。
     func landing(rebound: Double? = 0.16) {
+        PromoRecording.core("onboarding.landing", ["rebound": rebound ?? 0])
         var events = [
             transient(at: 0, intensity: 1, sharpness: 0.3),
             CHHapticEvent(
@@ -93,6 +95,7 @@ final class OnboardingHaptics {
 
     /// 豆子挪到下一处时轻轻一碰。
     func nudge() {
+        PromoRecording.core("onboarding.nudge")
         play([transient(at: 0, intensity: 0.35, sharpness: 0.35)], fallback: .tap)
     }
 
@@ -100,6 +103,7 @@ final class OnboardingHaptics {
 
     /// 写好一笔：对勾收笔那一下，清脆。
     func tick() {
+        PromoRecording.core("onboarding.tick")
         play([transient(at: 0, intensity: 0.6, sharpness: 0.8)], fallback: .commit)
     }
 
@@ -107,6 +111,7 @@ final class OnboardingHaptics {
     ///
     /// - Parameter duration: 划线的书写时长。
     func strike(duration: Double) {
+        PromoRecording.core("onboarding.strike", ["duration": duration])
         play([
             transient(at: 0, intensity: 0.75, sharpness: 0.35),
             continuous(at: 0.02, duration: duration, intensity: 0.3, sharpness: 0.2),
@@ -115,6 +120,7 @@ final class OnboardingHaptics {
 
     /// 一张卡片拍到纸上：比记一笔重、比豆子落定轻。
     func slap() {
+        PromoRecording.core("onboarding.slap")
         play([
             transient(at: 0, intensity: 0.75, sharpness: 0.45),
             transient(at: 0.09, intensity: 0.25, sharpness: 0.3),
@@ -123,6 +129,7 @@ final class OnboardingHaptics {
 
     /// 选择变化：翻卡、选中选项。
     func selection() {
+        PromoRecording.core("onboarding.selection")
         play([transient(at: 0, intensity: 0.45, sharpness: 0.6)], fallback: .selection)
     }
 
@@ -133,6 +140,7 @@ final class OnboardingHaptics {
     ///   - interval: 相邻两个出现的间隔，单位为秒。
     func ripple(count: Int, interval: Double) {
         guard count > 0 else { return }
+        PromoRecording.core("onboarding.ripple", ["count": count, "interval": interval])
         let events = (0..<count).map { index in
             transient(
                 at: Double(index) * interval,
@@ -154,6 +162,7 @@ final class OnboardingHaptics {
     ///
     /// - Parameter duration: 撕纸动画的时长。
     func tear(duration: Double) {
+        PromoRecording.core("onboarding.tear", ["duration": duration])
         let intensity = CHHapticParameterCurve(
             parameterID: .hapticIntensityControl,
             controlPoints: [

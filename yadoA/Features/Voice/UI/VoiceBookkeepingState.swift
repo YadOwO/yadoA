@@ -11,8 +11,21 @@ final class VoiceBookkeepingState {
     /// 当前语音会话；根导航第一次出现时创建。
     var session: VoiceSession?
 
-    /// 按住说话的交互逻辑。
-    let input = VoiceInputController()
+    /// 按住说话的交互逻辑；录宣传视频时（`PromoRecording`）改用脚本识别，不开麦克风。
+    let input: VoiceInputController = {
+        #if DEBUG
+        if PromoRecording.isEnabled {
+            return VoiceInputController(recognizer: PromoSpeechRecognizer(), permission: { .granted })
+        }
+        #endif
+        return VoiceInputController()
+    }()
+
+    /// 未登录时 AI 免费试用的次数和地区；未登录时语音区域、聊天页显示剩余次数，用完后按下麦克风改为询问去登录。
+    let guestTrial: GuestAITrialStore
+
+    /// 当前是否已登录；由根导航注入，默认按已登录处理（不拦）。发出一句话前据此判断免费试用是否已用完。
+    var isSignedIn: () -> Bool = { true }
 
     /// 识别时优先识别的账户名、分类名；进入一级页面时读一次，按下时不再查库，避免卡住按下后的第一帧。
     var contextualStrings: [String] = []
@@ -37,6 +50,9 @@ final class VoiceBookkeepingState {
     /// 是否从卡片打开了订阅列表；由根导航以弹层展示，不离开当前页面，会话卡片保留在下面。
     var isSubscriptionsPresented = false
 
+    /// 从卡片点开的那条订阅：订阅弹层打开时直接推入它的详情；关掉弹层后清空。
+    var subscriptionSheetDetailID: UUID?
+
     /// 带着这句话去手动记账时预填的备注；由根导航以弹层展示。
     var manualEntryNote: VoiceManualEntryNote?
 
@@ -46,8 +62,20 @@ final class VoiceBookkeepingState {
     /// 是否打开模型选择：点数不够所用档位但够更便宜的档位时，从卡片上打开；由根导航以弹层展示，切换后关掉可以接着说。
     var isModelTierPresented = false
 
+    /// 是否打开会员页：新建订阅或周期记账被免费版上限拦下时，从卡片上打开；由根导航以弹层展示，关掉后会话卡片还在。
+    var isMembershipPresented = false
+
+    /// 是否打开每日签到：点数不足、今天还没签到时，从卡片上打开；由根导航以弹层展示，签完关掉可以接着说。
+    var isCheckInPresented = false
+
     /// 是否打开聊天页；由根导航全屏展示，关闭后回到原来的一级页面。
     var isChatPresented = false
+
+    /// 等卡片上打开的订阅列表关掉后再发进聊天页的一句话：在那里点了「截图导入」时，要先关掉弹层才能盖上聊天页。
+    private(set) var pendingChatDraft: VoiceChatDraft?
+
+    /// 请聊天页退回对话：在聊天页里点开的订阅列表发出「截图导入」后，回到对话看结果。每次请求加一。
+    private(set) var chatReturnRequest = 0
 
     /// 记账顺利完成、卡片立即收起后，在语音区域卡片原来的位置浮出的轻提示，例如「已记账：午饭 ¥28.00」。
     ///
@@ -75,9 +103,38 @@ final class VoiceBookkeepingState {
     /// 用户是否正在碰会话卡片：手指按着（点、拖动、长按选字），或内容还在惯性滚动；由当前页面上的卡片报告。
     var isTouchingCard = false
 
+    /// 创建语音状态。
+    ///
+    /// - Parameter guestTrial: 未登录时的免费试用；为空时读本机的 UserDefaults 和钥匙串，测试传入隔离的存储。
+    init(guestTrial: GuestAITrialStore? = nil) {
+        // 默认参数在非隔离上下文中求值，碰不到主线程隔离的类型，所以在初始化体内创建默认值
+        self.guestTrial = guestTrial ?? GuestAITrialStore()
+    }
+
     /// 会话是否正在处理上一句。
     var isProcessing: Bool {
         session?.isProcessing == true
+    }
+
+    /// 未登录且已知免费试用用完：这时不收音、不发请求，改为弹出「试用已用完」询问去登录还是手动记账。
+    ///
+    /// - Parameter isSignedIn: 当前是否已登录。
+    func isGuestTrialUsedUp(isSignedIn: Bool) -> Bool {
+        !isSignedIn && guestTrial.isUsedUp
+    }
+
+    /// 未登录且免费试用已用完时弹出「试用已用完」，所有发往 AI 的入口共用这一道检查。
+    ///
+    /// - Parameter isSignedIn: 当前是否已登录；为空时读根导航注入的 `isSignedIn`。
+    /// - Returns: 弹出了提示时为 true，调用方应当直接返回。
+    @discardableResult
+    func presentGuestTrialUsedUpIfNeeded(isSignedIn: Bool? = nil) -> Bool {
+        guard isGuestTrialUsedUp(isSignedIn: isSignedIn ?? self.isSignedIn()) else { return false }
+        input.transientHint = nil
+        // 这次用完已经提示了，之后不再补一遍
+        _ = guestTrial.takeUsedUpNotice()
+        input.alert = .guestTrialExhausted
+        return true
     }
 
     /// 卡片的闲置计时是否暂停：用户在碰卡片、在用麦克风，或卡片上盖着弹层和提示；恢复后重新计时。
@@ -87,12 +144,14 @@ final class VoiceBookkeepingState {
         isTouchingCard || input.isPressing || input.isRecording || input.isFinishing || isPresentingOverCard
     }
 
-    /// 卡片上点开的弹层或提示是否还开着：详情、周期记账、订阅、手动记账、新建账户、模型选择、聊天页、AI 记账说明，
+    /// 卡片上点开的弹层或提示是否还开着：详情、周期记账、订阅、手动记账、新建账户、模型选择、会员页、签到、聊天页、AI 记账说明，
     /// 以及按住说话和撤销失败的提示。
     private var isPresentingOverCard: Bool {
         presentedTransaction != nil || presentedAccount != nil || isRecurringRulesPresented || isSubscriptionsPresented
             || manualEntryNote != nil
-            || accountCreationTurn != nil || isModelTierPresented || isChatPresented || isAIConsentPresented
+            || accountCreationTurn != nil || isModelTierPresented || isMembershipPresented || isCheckInPresented
+            || isChatPresented
+            || isAIConsentPresented
             || input.alert != nil || session?.hasUndoFailure == true
     }
 
@@ -131,6 +190,11 @@ final class VoiceBookkeepingState {
             switch continuation {
             case .openChat:
                 isChatPresented = true
+            case .openChatAndSend(let draft):
+                isChatPresented = true
+                send(draft.text, images: draft.images)
+            case .send(let draft):
+                send(draft.text, images: draft.images)
             case .hint(let text):
                 input.transientHint = text
             }
@@ -139,18 +203,20 @@ final class VoiceBookkeepingState {
         didAcceptAIConsent = false
     }
 
-    /// 按下麦克风：未登录时松手后提示登录，已登录没同意时弹出说明，都不开始收音；已同意时开始收音。
+    /// 按下麦克风：未登录且免费试用已用完时不收音，松手后询问去登录还是手动记账；没同意“AI 记账说明”时弹出说明，
+    /// 也不收音；其他情况开始收音。未登录还有试用次数时和已登录一样。
     ///
     /// - Parameters:
     ///   - isSignedIn: 当前是否已登录。
     ///   - locale: 识别使用的语言。
     func beginPress(isSignedIn: Bool, locale: Locale) {
-        if isSignedIn,
+        let isTrialUsedUp = isGuestTrialUsedUp(isSignedIn: isSignedIn)
+        if !isTrialUsedUp,
            presentAIConsentIfNeeded(then: .hint(AccountLocalization.string("ai.consent.granted", locale: locale))) {
             return
         }
         input.pressBegan(
-            isSignedIn: isSignedIn,
+            blockingAlert: isTrialUsedUp ? .guestTrialExhausted : nil,
             locale: locale,
             contextualStrings: { [weak self] in self?.contextualStrings ?? [] },
             // 一级页面上轻点麦克风的人可能是想打字：顺带指一下右边的键盘入口；聊天页本身有输入框，只说按住说话
@@ -164,30 +230,73 @@ final class VoiceBookkeepingState {
     ///   - isSignedIn: 当前是否已登录。
     ///   - locale: 识别使用的语言。
     func toggleRecording(isSignedIn: Bool, locale: Locale) {
-        if isSignedIn,
+        let isTrialUsedUp = isGuestTrialUsedUp(isSignedIn: isSignedIn)
+        if !isTrialUsedUp,
            presentAIConsentIfNeeded(then: .hint(AccountLocalization.string("ai.consent.granted", locale: locale))) {
             return
         }
         input.toggleRecording(
-            isSignedIn: isSignedIn,
+            blockingAlert: isTrialUsedUp ? .guestTrialExhausted : nil,
             locale: locale,
             contextualStrings: { [weak self] in self?.contextualStrings ?? [] },
             onText: { [weak self] in self?.send($0) }
         )
     }
 
-    /// 打开聊天页：未登录时和按住说话一样询问是否去登录；正在说话时不响应。上一句还在处理时可以打开，结果会出现在聊天页里。
+    /// 打开聊天页：未登录且免费试用已用完时和按住说话一样询问去登录还是手动记账；正在说话时不响应。
+    /// 上一句还在处理时可以打开，结果会出现在聊天页里。
     ///
     /// - Parameter isSignedIn: 当前是否已登录。
     func openChat(isSignedIn: Bool) {
         guard !input.isPressing, !input.isFinishing else { return }
-        guard isSignedIn else {
-            input.alert = .signInRequired
-            return
-        }
+        guard !presentGuestTrialUsedUpIfNeeded(isSignedIn: isSignedIn) else { return }
         guard !presentAIConsentIfNeeded(then: .openChat) else { return }
         input.transientHint = nil
         isChatPresented = true
+    }
+
+    /// 把别的页面准备好的一句话发进聊天页，例如订阅页「截图导入」选好的截图。
+    ///
+    /// 和打开聊天页一样先看免费试用和“AI 记账说明”。聊天页已经开着（订阅列表是在聊天页里点开的）时退回对话再发；
+    /// 订阅列表是从卡片上以弹层打开的，先关掉弹层，关好后由 `sendPendingChatDraft()` 接着打开聊天页。
+    /// - Parameter draft: 要发的文字和已存到本机的图片。
+    func sendToChat(_ draft: VoiceChatDraft) {
+        guard !input.isPressing, !input.isFinishing else { return }
+        if isChatPresented {
+            chatReturnRequest += 1
+            guard !presentGuestTrialUsedUpIfNeeded() else { return }
+            guard !presentAIConsentIfNeeded(then: .send(draft)) else { return }
+            send(draft.text, images: draft.images)
+        } else if isSubscriptionsPresented {
+            pendingChatDraft = draft
+            isSubscriptionsPresented = false
+        } else {
+            openChat(sending: draft)
+        }
+    }
+
+    /// 卡片上点了一条订阅：打开订阅弹层，并直接推入它的详情。
+    ///
+    /// - Parameter subscriptionID: 订阅 UUID。
+    func openSubscription(_ subscriptionID: UUID) {
+        subscriptionSheetDetailID = subscriptionID
+        isSubscriptionsPresented = true
+    }
+
+    /// 卡片上打开的订阅列表关掉后调用（弹层的 `onDismiss`）：有等着发的话，打开聊天页发出去。
+    func sendPendingChatDraft() {
+        guard let draft = pendingChatDraft else { return }
+        pendingChatDraft = nil
+        openChat(sending: draft)
+    }
+
+    /// 打开聊天页并发出一句话；没同意“AI 记账说明”时先弹说明，同意后再打开、再发。
+    private func openChat(sending draft: VoiceChatDraft) {
+        guard !presentGuestTrialUsedUpIfNeeded() else { return }
+        guard !presentAIConsentIfNeeded(then: .openChatAndSend(draft)) else { return }
+        input.transientHint = nil
+        isChatPresented = true
+        send(draft.text, images: draft.images)
     }
 
     /// 发送一句话或点选的候选项；入口在调用时就定下，之后关掉聊天页也不变。
@@ -198,6 +307,7 @@ final class VoiceBookkeepingState {
     ///   - images: 随这句话发送的图片。
     func send(_ text: String, option: VoiceAskOption? = nil, images: [VoiceImageUpload] = []) {
         guard let session else { return }
+        guard !presentGuestTrialUsedUpIfNeeded() else { return }
         guard !presentAIConsentIfNeeded() else { return }
         // 说话发出的一句带上识别收尾耗时；点选候选项没有识别
         let speechFinalizeDuration = option == nil ? input.takeSpeechFinalizeDuration() : nil
@@ -247,6 +357,12 @@ enum VoiceAIConsentContinuation: Equatable {
     /// 接着打开聊天页。
     case openChat
 
+    /// 接着打开聊天页，并发出这句话（订阅页「截图导入」）。
+    case openChatAndSend(VoiceChatDraft)
+
+    /// 聊天页已经开着，接着发出这句话。
+    case send(VoiceChatDraft)
+
     /// 接着显示一次性提示，例如“已同意，按住麦克风说话”。
     case hint(String)
 }
@@ -266,4 +382,13 @@ enum VoiceMicPlacement {
         }
         return false
     }
+}
+
+/// 别的页面准备好、要发进聊天页的一句话：文字和已存到本机的图片，例如订阅页「截图导入」。
+struct VoiceChatDraft: Equatable {
+    /// 随图片发出的文字。
+    let text: String
+
+    /// 已压缩并存到本机的图片。
+    let images: [VoiceImageUpload]
 }

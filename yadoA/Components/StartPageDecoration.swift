@@ -55,9 +55,6 @@ private struct StartPageDecoration: ViewModifier {
     /// 垫纸与胶带的笔迹种子。
     let seed: UInt64
 
-    /// 垫纸相对汇总框向右下错开的距离。
-    private static let backingOffset = CGSize(width: 6, height: 7)
-
     /// 缝线距离汇总框边缘的内缩量。
     private static let stitchInset: CGFloat = 6
 
@@ -82,15 +79,12 @@ private struct StartPageDecoration: ViewModifier {
             .background {
                 HandDrawnBox(cornerRadius: cornerRadius, seed: seed &+ 1)
                     .fill(Color.accentColor.opacity(0.24))
-                    .offset(Self.backingOffset)
+                    .offset(StartPageDecorationLayout.backingOffset)
                     .opacity(isEnabled ? 1 : 0)
                     .accessibilityHidden(true)
             }
-            // 垫纸错开的部分计入布局，避免被列表行或顶部栏裁掉。
-            .padding(.trailing, isEnabled ? Self.backingOffset.width : 0)
-            .padding(.bottom, isEnabled ? Self.backingOffset.height : 0)
-            // 给伸出框顶的胶带留出位置。
-            .padding(.top, isEnabled ? 6 : 0)
+            // 垫纸错开的部分计入布局，避免被列表行或顶部栏裁掉；上方给伸出框顶的胶带留出位置。
+            .padding(StartPageDecorationLayout.outsets(isEnabled: isEnabled))
     }
 
     /// 一段倾斜的胶带。
@@ -106,6 +100,26 @@ private struct StartPageDecoration: ViewModifier {
             .opacity(isEnabled ? 1 : 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// 启动页装饰在汇总框外多占的位置。
+///
+/// 叠在汇总框角上的东西（例如会员印）要加在装饰之后才能压住缝线，这时用 `outsets(isEnabled:)` 找回汇总框本身的角。
+nonisolated enum StartPageDecorationLayout {
+    /// 垫纸相对汇总框向右下错开的距离。
+    static let backingOffset = CGSize(width: 6, height: 7)
+
+    /// 汇总框上方给胶带留的高度。
+    static let tapeClearance: CGFloat = 6
+
+    /// 装饰在汇总框四周多占的边距：右、下给错开的垫纸，上给胶带；不显示装饰时为零。
+    ///
+    /// - Parameter isEnabled: 当前页面是否为启动页面。
+    /// - Returns: 四周的边距。
+    static func outsets(isEnabled: Bool) -> EdgeInsets {
+        guard isEnabled else { return EdgeInsets() }
+        return EdgeInsets(top: tapeClearance, leading: 0, bottom: backingOffset.height, trailing: backingOffset.width)
     }
 }
 

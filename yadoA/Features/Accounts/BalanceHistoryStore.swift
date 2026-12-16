@@ -9,14 +9,16 @@ import SwiftUI
 /// 流水可能有几万笔，不能每次刷新界面都全部读一遍。这里的做法：
 /// - 本地数据每保存一次，`dataVersion` 加一，旧结果标记为过期，但先不重算；
 /// - 有走势的页面在屏幕上时才重算，连续保存（导入、同步）只在停下来之后算一次；
-/// - 重算用一个临时 context 读出流水，每汇总一批让出一次主线程，算完就释放，不把几万笔流水留在界面的 context 里；
+/// - 重算用一个临时 context 按页读出流水（每页 `batchSize` 笔），每读完、汇总完一页让出一次主线程，
+///   不再一次性同步读出几万笔卡住界面；算完就释放，不把几万笔流水留在界面的 context 里；
+/// - 读到一半本地数据又保存了，这次结果就作废，不会把新旧混杂、或比已有结果更旧的材料写进缓存；
 /// - 重算期间页面照常显示上一次的结果，算好后整体替换。
 ///
 /// 页面通过 `refreshesBalanceHistory()` 触发重算，用 `ledgers` 建 `AccountBalanceHistory` 取点。
 @Observable
 final class BalanceHistoryStore {
-    /// 每汇总这么多笔流水让出一次主线程，保证滚动、点按不卡顿。
-    private static let batchSize = 2_000
+    /// 每页读取并汇总这么多笔流水后让出一次主线程，保证滚动、点按不卡顿。
+    static let batchSize = 1_000
 
     /// 汇总失败时写日志，在 Xcode 控制台按「BalanceTrend」筛选可以看到。
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "yadoA", category: "BalanceTrend")
@@ -75,7 +77,12 @@ final class BalanceHistoryStore {
 
     /// 立即重读全部账户和流水，汇总成各账户每天的余额变化。
     ///
-    /// 读取失败时保留上一次的结果，等下次保存后再试；被更新的版本取消时直接放弃。
+    /// 读取失败时保留上一次的结果，等下次保存后再试；被更新的版本取消、或读到一半本地数据又保存了时直接放弃，
+    /// 由数据版本变化触发的下一次重算接上。
+    ///
+    /// 仍在主线程上读：`@Model` 类型随工程默认隔离在 MainActor 上，挪到后台 actor 要把模型和余额规则
+    /// （`AccountBalanceRebuilder.balanceChanges`、载荷校验等）整条链都改成 `nonisolated`。这里改为按页读取，
+    /// 每页之间让出主线程，单次占用从“一次读完全表”降到“读一页”。
     ///
     /// - Parameters:
     ///   - container: 本地数据容器。
@@ -83,34 +90,48 @@ final class BalanceHistoryStore {
     ///   - version: 这次结果对应的数据版本；不传时取当前版本。
     func reload(container: ModelContainer, calendar: Calendar, version: Int? = nil) async {
         observeSavesIfNeeded()
+        // 只有 refresh() 发起的重算（带版本）才在数据变了时放弃：它之后会按新版本再算一次；
+        // 直接调用时没有后续重算，读完为止，不留空结果
+        let abandonsOnNewerData = version != nil
         let version = version ?? dataVersion
         defer {
             if loadingVersion == version { loadingVersion = nil }
         }
 
         // 临时 context：读出的几万个流水对象只挂在它上面，算完随它一起释放，不会留在界面的 context 里。
-        // 读取用和余额重算（AccountBalanceRebuilder）一样的整表读取。曾用过只读部分字段（propertiesToFetch）
-        // 加分批读取（fetch(_:batchSize:)），构建后走势整段消失；这两个接口项目里别处都没用过，换回前要先验证。
+        // 曾用过只读部分字段（propertiesToFetch）加 `fetch(_:batchSize:)`，构建后走势整段消失，不要换回那两个接口；
+        // 这里用 `fetchOffset` + `fetchLimit` 普通分页（AI 对话记录也这样分页），按唯一的 `id` 排序保证页与页之间不重不漏。
         let context = ModelContext(container)
         context.autosaveEnabled = false
         do {
             let accounts = try context.fetch(FetchDescriptor<Account>())
-            let transactions = try context.fetch(FetchDescriptor<AccountTransaction>())
             var builder = AccountBalanceHistory.LedgerBuilder(accounts: accounts)
             let batchSize = BalanceHistoryStore.batchSize
-            for (index, transaction) in transactions.enumerated() {
-                builder.add(transaction)
-                if index % batchSize == batchSize - 1 {
-                    // 让出主线程，界面在这时照常响应；数据又变了就放弃这一次
-                    await Task.yield()
-                    if Task.isCancelled { return }
+            var descriptor = FetchDescriptor<AccountTransaction>(
+                sortBy: [SortDescriptor(\AccountTransaction.id, order: .forward)]
+            )
+            descriptor.fetchLimit = batchSize
+            var transactionCount = 0
+            while true {
+                descriptor.fetchOffset = transactionCount
+                let page = try context.fetch(descriptor)
+                for transaction in page {
+                    builder.add(transaction)
                 }
+                transactionCount += page.count
+                if page.count < batchSize { break }
+                // 让出主线程，界面在这时照常响应；被取消或数据又变了（分页会错位）就放弃这一次
+                await Task.yield()
+                if Task.isCancelled || (abandonsOnNewerData && dataVersion != version) { return }
+            }
+            // 已有更新版本的结果时不拿旧结果覆盖
+            if let loadedVersion, loadedContainer == ObjectIdentifier(container), loadedVersion > version {
+                return
             }
             let result = builder.ledgers(for: accounts, calendar: calendar)
             ledgers = result
             loadedVersion = version
             loadedContainer = ObjectIdentifier(container)
-            let transactionCount = transactions.count
             let accountCount = accounts.count
             let changedDayCount = result.values.reduce(0) { $0 + $1.changes.count }
             BalanceHistoryStore.logger.debug(

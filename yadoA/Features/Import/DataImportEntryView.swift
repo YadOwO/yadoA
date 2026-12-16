@@ -8,17 +8,27 @@ struct DataImportEntryView: View {
     @StateObject private var flow: DataImportFlow
     @State private var isPresentingPicker = false
 
+    /// 正在进行的整体数据操作；恢复期间和清除、撤销入口互斥。
+    private var activity: DataOperationActivity { .shared }
+
     /// 使用当前应用容器创建恢复流程。
     init(container: ModelContainer) {
         let service = BackupImportService(container: container)
         let undoService = DataUndoService(container: container)
         _flow = StateObject(
             wrappedValue: DataImportFlow(
-                prepareAction: { try service.prepare(from: $0) },
+                prepareAction: { try await service.prepare(from: $0) },
                 // 替换前先存一份撤销快照；快照存不下来就不恢复，现有数据保持原样。
                 restoreAction: { plan in
-                    try undoService.perform(.restore) { try service.restore(plan) }
-                }
+                    // 不管成功还是失败，结束后都丢掉预先校验好的记录，不让几万个未插入的模型留在内存里
+                    defer { service.discardPreparedRecords() }
+                    let didRun = try await DataOperationActivity.shared.run {
+                        try await undoService.performResponsively(.restore) { try service.restore(plan) }
+                    }
+                    // 清除或撤销正在进行（入口已禁用，正常走不到）：不恢复，按失败提示
+                    if !didRun { throw BackupImportError.restoreFailed }
+                },
+                discardAction: { service.discardPreparedRecords() }
             )
         )
     }
@@ -43,8 +53,18 @@ struct DataImportEntryView: View {
             #endif
             isPresentingPicker = true
         } label: {
-            Label(text("account.management.import.title"), systemImage: "square.and.arrow.down")
+            Label {
+                Text(text("account.management.import.title"))
+            } icon: {
+                // 读取校验和恢复进行中在图标位置转圈
+                if flow.isWorking {
+                    ProgressView()
+                } else {
+                    Image(systemName: "square.and.arrow.down")
+                }
+            }
         }
+        .disabled(flow.isWorking || activity.isRunning)
         .accessibilityIdentifier("account-management-import-data")
         .fileImporter(
             isPresented: $isPresentingPicker,
@@ -178,6 +198,8 @@ struct DataImportEntryView: View {
         switch error {
         case .fileUnreadable:
             "account.management.import.error.unreadable"
+        case .fileTooLarge:
+            "account.management.import.error.too_large"
         case .invalidFormat, .invalidContent:
             "account.management.import.error.invalid"
         case .unsupportedVersion:

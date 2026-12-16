@@ -73,6 +73,61 @@ struct AccountBalanceRebuilderTests {
         #expect(account.balance == 70)
     }
 
+    @Test("只重算部分账户：转入账户也算上转账，未保存的新增和删除都计入，其他账户不动")
+    func scopedRebuildReadsOnlyReferencingTransactions() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let fromID = UUID()
+        let toID = UUID()
+        let otherID = UUID()
+        for id in [fromID, toID, otherID] {
+            try saveAccount(id: id, accountType: .cash, amountText: "100", in: container)
+        }
+        let transfer = TransferDraft(fromAccountID: fromID, toAccountID: toID, amountText: "30", transactionDay: 20261020)
+        try LocalTransferRepository(container: container).save(transfer)
+        try LocalExpenseRepository(container: container).save(
+            DiningExpenseDraft(accountID: otherID, amountText: "10", transactionDay: 20261020)
+        )
+
+        let context = container.makeManualSaveContext()
+        for id in [fromID, toID, otherID] {
+            let account = try #require(try context.account(id: id))
+            account.balance = 0
+        }
+
+        // 只按转入方重算：转账作为「转入账户」引用它，也要算上
+        #expect(try AccountBalanceRebuilder.rebuild(accountIDs: [toID], in: context) == 1)
+        #expect(try context.account(id: toID)?.balance == 130)
+        #expect(try context.account(id: fromID)?.balance == 0)
+        #expect(try context.account(id: otherID)?.balance == 0)
+
+        // 尚未保存的新增流水也计入
+        let unsaved = try BackupTransaction(
+            id: UUID(),
+            accountID: fromID,
+            type: AccountTransactionType.expense.rawValue,
+            category: ExpenseCategory.dining.rawValue,
+            amount: "20",
+            balanceBefore: nil,
+            balanceAfter: nil,
+            balanceDelta: nil,
+            currencyCode: "CNY",
+            transactionDay: 20261021,
+            note: nil,
+            savedAt: .now
+        ).validatedTransaction()
+        context.insert(unsaved)
+        try AccountBalanceRebuilder.rebuild(accountIDs: [fromID], in: context)
+        #expect(try context.account(id: fromID)?.balance == 50)
+
+        // 尚未保存的删除不再计入
+        let transferRow = try #require(try context.transaction(id: transfer.id))
+        context.delete(transferRow)
+        try AccountBalanceRebuilder.rebuild(accountIDs: [fromID, toID], in: context)
+        #expect(try context.account(id: fromID)?.balance == 80)
+        #expect(try context.account(id: toID)?.balance == 100)
+        #expect(try context.account(id: otherID)?.balance == 0)
+    }
+
     @Test("导入时按期初余额重算余额，不采用文件里的余额缓存")
     func importRecomputesBalanceFromOpeningBalance() throws {
         let accountID = UUID()

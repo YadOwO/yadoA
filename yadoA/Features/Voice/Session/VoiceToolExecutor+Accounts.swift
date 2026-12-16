@@ -10,12 +10,14 @@ extension VoiceToolExecutor {
             return (.failure(.notFound), nil)
         }
         let before = account.balance
+        // 外币账户的余额按它自己的币种，金额也按它的小数位解析
+        let digits = BookkeepingCurrency.inputFractionDigits(for: account.balanceCurrencyCode)
         // 契约保证目标余额与增减额恰好一个；增减额加到执行时的余额上，信用卡、负债为欠款的增减
         let target: Decimal? = switch (input.targetBalance, input.delta) {
         case let (targetText?, nil):
-            Self.signedAmount(from: targetText, fractionDigits: amountFractionDigits)
+            Self.signedAmount(from: targetText, fractionDigits: digits)
         case let (nil, deltaText?):
-            Self.signedAmount(from: deltaText, fractionDigits: amountFractionDigits).flatMap { $0 == 0 ? nil : before.exactlyAdding($0) }
+            Self.signedAmount(from: deltaText, fractionDigits: digits).flatMap { $0 == 0 ? nil : before.exactlyAdding($0) }
         default:
             nil
         }
@@ -33,11 +35,13 @@ extension VoiceToolExecutor {
             actionText: text("voice.account.action.adjustBalance"),
             title: name,
             symbolName: symbolName(of: account),
-            formattedAmount: formattedAmount(after),
-            detail: AccountLocalization.formatted("voice.account.balanceBefore", value: formattedAmount(before), locale: locale),
+            formattedAmount: formattedBalance(after, of: account),
+            detail: AccountLocalization.formatted(
+                "voice.account.balanceBefore", value: formattedBalance(before, of: account), locale: locale
+            ),
             summary: String(
                 format: text("voice.summary.balanceAdjusted"), locale: locale,
-                name, amountLabel(of: account), formattedAmount(after)
+                name, amountLabel(of: account), formattedBalance(after, of: account)
             ),
             inverse: .removeBalanceAdjustment(id)
         )
@@ -63,20 +67,41 @@ extension VoiceToolExecutor {
         case let (.failure(code), _), let (_, .failure(code)):
             return (.failure(code), nil)
         }
-        guard let amount = Self.amount(from: input.amount, fractionDigits: amountFractionDigits),
+        // 金额按转出账户的币种（只有转入一边时按转入账户的币种）；外币账户就是它自己的币种
+        let amountCurrencyCode = (from ?? to)?.balanceCurrencyCode ?? currencyCode
+        guard let amount = Self.amount(
+                  from: input.amount, fractionDigits: BookkeepingCurrency.inputFractionDigits(for: amountCurrencyCode)
+              ),
               let transactionDay = Self.transactionDay(from: input.date)
         else {
             return (.failure(.invalidInput), nil)
         }
         let id = UUID()
-        let formattedTransferAmount = formattedAmount(amount)
+        let formattedTransferAmount = amount.formattedCurrency(locale: locale, currencyCode: amountCurrencyCode)
         let uncertainty = input.isAmountUncertain ? inferredText([text("voice.inferred.amount")]) : nil
 
         switch (from, to) {
         case let (from?, to?):
             guard from.id != to.id else { return (.failure(.invalidInput), nil) }
+            // 两边币种不同就是换汇：到账金额按本机汇率算，用户之后可以在账户详情里删掉重记
+            var counterpartText = ""
+            var counterpartDetail: String?
+            if from.balanceCurrencyCode != to.balanceCurrencyCode {
+                guard let rate = latestRate(from: from.balanceCurrencyCode, to: to.balanceCurrencyCode) else {
+                    return (.failure(.exchangeRateUnavailable), nil)
+                }
+                let received = ForeignAmount.converting(amount, rate: rate, into: to.balanceCurrencyCode)
+                guard received > 0 else { return (.failure(.invalidInput), nil) }
+                counterpartText = Self.amountString(received)
+                counterpartDetail = AccountLocalization.formatted(
+                    "voice.account.received",
+                    value: received.formattedCurrency(locale: locale, currencyCode: to.balanceCurrencyCode),
+                    locale: locale
+                )
+            }
             let draft = TransferDraft(
                 id: id, fromAccountID: from.id, toAccountID: to.id, amountText: Self.amountString(amount),
+                counterpartAmountText: counterpartText,
                 transactionDay: transactionDay, note: Self.writtenNote(input.note)
             )
             do {
@@ -92,7 +117,7 @@ extension VoiceToolExecutor {
                 title: String(format: text("voice.account.transferTitle"), locale: locale, fromName, toName),
                 symbolName: "arrow.left.arrow.right",
                 formattedAmount: formattedTransferAmount,
-                detail: Self.detail([dateText(transactionDay), uncertainty]),
+                detail: Self.detail([counterpartDetail, dateText(transactionDay), uncertainty]),
                 summary: String(
                     format: text("voice.summary.transferred"), locale: locale,
                     fromName, formattedTransferAmount, toName
@@ -124,7 +149,9 @@ extension VoiceToolExecutor {
                 symbolName: symbolName(of: account),
                 formattedAmount: formattedTransferAmount,
                 detail: Self.detail([
-                    AccountLocalization.formatted("voice.account.balanceAfter", value: formattedAmount(after), locale: locale),
+                    AccountLocalization.formatted(
+                        "voice.account.balanceAfter", value: formattedBalance(after, of: account), locale: locale
+                    ),
                     dateText(transactionDay),
                     uncertainty,
                 ]),
@@ -348,6 +375,16 @@ extension VoiceToolExecutor {
     func displayName(of account: Account) -> String {
         let accounts = (try? container.makeManualSaveContext().fetch(FetchDescriptor<Account>())) ?? []
         return Account.displayNames(for: accounts, locale: locale)[account.id] ?? account.localizedName(locale: locale)
+    }
+
+    /// 按账户余额的币种写金额：外币账户是它自己的币种，其余是账本币种。
+    func formattedBalance(_ amount: Decimal, of account: Account) -> String {
+        amount.formattedCurrency(locale: locale, currencyCode: account.balanceCurrencyCode)
+    }
+
+    /// 本机最新汇率：1 `from` 折合多少 `to`；测试注入的汇率优先。
+    func latestRate(from: String, to: String) -> Decimal? {
+        exchangeRate?(from, to) ?? ExchangeRateStore.shared.rate(from: from, to: to)
     }
 
     /// 账户的图标：优先模板图标，其次类型图标。

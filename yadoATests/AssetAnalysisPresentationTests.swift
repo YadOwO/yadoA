@@ -28,6 +28,49 @@ struct AssetAnalysisPresentationTests {
         #expect(analysis.debtRatioLevel == .partial(perHundred: 74))
     }
 
+    /// 防止关掉「计入净资产」的账户还出现在资产分析的合计、资产负债率、构成或排行里。
+    @Test("关掉「计入净资产」的账户整页都不算：合计、负债率、构成和排行都没有它，与汇总卡片一致")
+    func excludedAccountsLeftOutOfAnalysis() {
+        let accounts = [
+            makeAccount(type: .debitCard, templateID: "debitCard.cmb", name: "招商银行", balance: 10_000),
+            makeAccount(type: .creditCard, templateID: "creditCard.huabei", name: "花呗", balance: 2_000),
+            makeAccount(type: .customAsset, name: "公积金", balance: 30_000, excludedFromNetWorth: true),
+            makeAccount(type: .investment, name: "替爸妈管的基金", balance: 5_000, excludedFromNetWorth: true),
+            makeAccount(type: .liability, name: "代朋友还的贷款", balance: 7_000, excludedFromNetWorth: true)
+        ]
+
+        let analysis = AssetAnalysisPresentation(
+            accounts: accounts,
+            itemValuation: 1_000,
+            locale: chineseLocale,
+            currencyCode: "CNY"
+        )
+        let summary = AccountSummaryPresentation.summary(
+            for: accounts,
+            additionalAssets: 1_000,
+            locale: chineseLocale,
+            currencyCode: "CNY"
+        )
+
+        #expect(analysis.assets == 11_000)
+        #expect(analysis.liabilities == 2_000)
+        #expect(analysis.netAssets == 9_000)
+        #expect(analysis.assets == summary.assets)
+        #expect(analysis.liabilities == summary.liabilities)
+        #expect(analysis.debtRatioLevel == .partial(perHundred: 18))
+
+        let excludedNames: Set<String> = ["公积金", "替爸妈管的基金", "代朋友还的贷款"]
+        #expect(analysis.assetRanking.allSatisfy { !excludedNames.contains($0.row.name) })
+        #expect(analysis.liabilityRanking.allSatisfy { !excludedNames.contains($0.row.name) })
+        #expect(analysis.assetRanking.count == 2)
+        #expect(analysis.liabilityRanking.count == 1)
+
+        let assetTypes = Set(analysis.assetComposition.segments.map(\.id))
+        #expect(!assetTypes.contains(AccountType.customAsset.rawValue))
+        #expect(!assetTypes.contains(AccountType.investment.rawValue))
+        #expect(analysis.liabilityComposition.segments.map(\.id) == [AccountType.creditCard.rawValue])
+    }
+
     @Test("资产负债率的说明分档")
     func debtRatioLevels() {
         let noDebt = AssetAnalysisPresentation(accounts: [
@@ -242,13 +285,15 @@ struct AssetAnalysisPresentationTests {
     ///   - name: 账户名称。
     ///   - balance: 当前余额或欠款。
     ///   - deactivated: 是否已停用。
+    ///   - excludedFromNetWorth: 是否关掉了「计入净资产」。
     private func makeAccount(
         type: AccountType = .cash,
         typeRawValue: String? = nil,
         templateID: String? = nil,
         name: String,
         balance: Decimal,
-        deactivated: Bool = false
+        deactivated: Bool = false,
+        excludedFromNetWorth: Bool = false
     ) -> Account {
         Account(
             id: UUID(),
@@ -261,7 +306,8 @@ struct AssetAnalysisPresentationTests {
             currencyCode: "CNY",
             createdAt: Date(timeIntervalSince1970: 1),
             updatedAt: Date(timeIntervalSince1970: 1),
-            deactivatedAt: deactivated ? Date(timeIntervalSince1970: 2) : nil
+            deactivatedAt: deactivated ? Date(timeIntervalSince1970: 2) : nil,
+            excludedFromNetWorth: excludedFromNetWorth
         )
     }
 }

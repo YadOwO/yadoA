@@ -12,9 +12,20 @@ struct UserSubscriptionEditSeed: Identifiable {
     /// 订阅当前管理的周期记账规则；没打开自动记账或规则已被删掉时为 `nil`。
     let linkedRule: RecurringRule?
 
+    /// 新建时预先填好的内容；空白新建和编辑已有订阅时为 `nil`。
+    let draft: UserSubscriptionDraft?
+
     /// 新建一条订阅。
     static func new() -> UserSubscriptionEditSeed {
-        UserSubscriptionEditSeed(id: UUID(), subscription: nil, linkedRule: nil)
+        UserSubscriptionEditSeed(id: UUID(), subscription: nil, linkedRule: nil, draft: nil)
+    }
+
+    /// 新建一条预先填好的订阅，例如从账本里找到的疑似订阅点了「加入」。
+    ///
+    /// - Parameter draft: 预填的内容。
+    /// - Returns: 新建内容。
+    static func prefilled(_ draft: UserSubscriptionDraft) -> UserSubscriptionEditSeed {
+        UserSubscriptionEditSeed(id: UUID(), subscription: nil, linkedRule: nil, draft: draft)
     }
 
     /// 编辑一条已有订阅。
@@ -27,19 +38,63 @@ struct UserSubscriptionEditSeed: Identifiable {
     @MainActor
     static func edit(_ subscription: UserSubscription, context: ModelContext) throws -> UserSubscriptionEditSeed {
         let rule = try subscription.recurringRuleID.map { try context.recurringRule(id: $0) } ?? nil
-        return UserSubscriptionEditSeed(id: subscription.id, subscription: subscription, linkedRule: rule)
+        return UserSubscriptionEditSeed(id: subscription.id, subscription: subscription, linkedRule: rule, draft: nil)
     }
+}
+
+/// 新建订阅时预先填好的内容：从账本里找到的疑似订阅点「加入」时带进编辑页。
+///
+/// 只预填票据上的几项和扣费渠道；自动记账仍然关着，账户和分类只在用户打开时预选。
+struct UserSubscriptionDraft: Equatable {
+    /// 名称。
+    let name: String
+
+    /// 每期的主货币金额。
+    let amount: Decimal
+
+    /// 按外币记的原币金额和汇率；按主货币记的为 `nil`。
+    let foreign: ForeignAmount?
+
+    /// 扣费周期。
+    let frequency: RecurringFrequency
+
+    /// 下一次扣费的 `YYYYMMDD`。
+    let chargeDay: Int
+
+    /// 扣费渠道。
+    let channel: UserSubscriptionChannel
+
+    /// 打开自动记账时预选的账户；为 `nil` 时按默认记账账户。
+    let bookkeepingAccountID: UUID?
+
+    /// 打开自动记账时预选的支出分类；为 `nil` 时按订阅分类建议。
+    let bookkeepingCategoryKey: String?
+
+    /// 是不是用户一直在手动记的支出：编辑页提醒自动记账先别开，免得记两遍。
+    let isFromLedger: Bool
+
+    /// 开始订阅的日子；账本里找到的取规律里最早的一笔。
+    var startDay: Int? = nil
+
+    /// 新建时一起带上的价格变化，例如账本里看到的涨价。
+    var priceHistory: [UserSubscriptionPriceChange] = []
 }
 
 /// 新建或编辑一条订阅。
 ///
-/// 样式和记账页一致：一张手绘票据里只填分类、名称、金额、周期和日期；状态、扣费渠道、提醒、
-/// 自动记账和备注收在「更多选项」里，新建时默认收起。
+/// 样式和记账页一致：一张手绘票据，最上面是服务图标，下面填名称、金额、周期，再是分类和日期；状态、扣费渠道、提醒、
+/// 自动记账和备注收在「更多选项」里，新建时默认收起，收起时写出当前设置。
+///
+/// 认服务靠本机的图标库名单（`SubscriptionIconCatalog`），打字时不联网：名称下面给候选，认出来就换上 App 图标、
+/// 新建时自动选分类；名字是简称时提示改成正式名称，只提示不自动改。图标不对时点图标下面的小字，
+/// 本机马上换回分类图形，关掉这一页时才告诉服务端，所以点错了可以撤销。
 struct UserSubscriptionEditView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
+    @Environment(AuthStore.self) private var authStore: AuthStore?
+    @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     @Query private var accounts: [Account]
     @Query private var categories: [BookkeepingCategory]
     @Query private var preferences: [BookkeepingPreference]
@@ -56,8 +111,11 @@ struct UserSubscriptionEditView: View {
     /// 名称。
     @State private var name: String
 
-    /// 金额输入框的文字，使用当前语言的小数点。
+    /// 金额输入框的文字，使用当前语言的小数点；选了外币时是原币价格。
     @State private var amountText: String
+
+    /// 选的外币和汇率；为空表示价格按主货币记。
+    @State private var foreignCurrency: ForeignCurrencySelection?
 
     /// 扣费周期。
     @State private var frequency: RecurringFrequency
@@ -79,6 +137,16 @@ struct UserSubscriptionEditView: View {
 
     /// 提前几天提醒扣费；为空表示不提醒。
     @State private var reminderDaysBefore: Int?
+
+    /// 开始订阅的日子；没填时为空。详情页按它算累计已付和订了多久。
+    @State private var startDate: Date?
+
+    /// 是否打开提醒的两个全局设置（几点提醒、新订阅默认怎么提醒）。
+    @State private var isReminderSettingsPresented = false
+
+    /// 提醒时刻（全局设置），提醒一行写出来。
+    @AppStorage(UserSubscriptionReminderPreferences.minutesKey)
+    private var reminderMinutes = UserSubscriptionReminder.defaultFireMinutes
 
     /// 备注。
     @State private var note: String
@@ -109,6 +177,21 @@ struct UserSubscriptionEditView: View {
 
     /// 新建时是否已经把光标放进过名称，避免页面再次出现时又抢焦点。
     @State private var hasAutoFocused = false
+
+    /// 用户是否自己选过分类：选过就不再按认出的服务自动改；编辑已有订阅时一开始就算选过。
+    @State private var isCategoryTouched: Bool
+
+    /// 刚从候选里点的那个名字：图标是用户自己挑的，不显示「图标不对？」。
+    @State private var pickedSuggestionName: String?
+
+    /// 说了「图标不对」的订阅名：本机先藏起图标，关掉这一页时才告诉服务端；撤销时清空。
+    @State private var wrongIconName: String?
+
+    /// 提醒是不是因为选了「试用中」自动设上的：换回别的状态时撤掉，通知权限被拒时不弹提示。
+    @State private var isReminderAutoSet = false
+
+    /// 是否弹出「更多」里的扣费周期（每两个月、每半年、每两年、每三年）。
+    @State private var isMoreCyclesPresented = false
 
     /// 当前正在输入的框。
     @FocusState private var focusedField: Field?
@@ -147,7 +230,10 @@ struct UserSubscriptionEditView: View {
             let accessEndDay = subscription.accessEndDay
                 ?? UserSubscriptionSchedule.defaultAccessEndDay(beforeChargeDay: chargeDay, calendar: calendar)
             _name = State(initialValue: subscription.name)
-            _amountText = State(initialValue: Self.amountText(subscription.amount, locale: amountLocale))
+            // 外币订阅编辑的是原币价格，汇率沿用保存时的那个
+            let foreign = subscription.foreignAmount
+            _amountText = State(initialValue: Self.amountText(foreign?.amount ?? subscription.amount, locale: amountLocale))
+            _foreignCurrency = State(initialValue: foreign.map { ForeignCurrencySelection($0) })
             _frequency = State(initialValue: subscription.frequency ?? .monthly)
             _chargeDate = State(initialValue: chargeDate)
             _category = State(initialValue: subscription.category)
@@ -155,6 +241,7 @@ struct UserSubscriptionEditView: View {
             _status = State(initialValue: status)
             _accessEndDate = State(initialValue: TransactionDay.date(from: accessEndDay, calendar: calendar) ?? chargeDate)
             _reminderDaysBefore = State(initialValue: subscription.reminderDaysBefore)
+            _startDate = State(initialValue: subscription.startDay.flatMap { TransactionDay.date(from: $0, calendar: calendar) })
             _note = State(initialValue: subscription.note ?? "")
             // 选填项都还是默认值时收起，打开编辑页和新建一样清爽
             _showsMoreOptions = State(
@@ -164,23 +251,43 @@ struct UserSubscriptionEditView: View {
                     || seed.linkedRule != nil
                     || !(subscription.note ?? "").isEmpty
             )
+        } else if let draft = seed.draft {
+            let chargeDate = TransactionDay.date(from: draft.chargeDay, calendar: calendar) ?? today
+            _name = State(initialValue: draft.name)
+            _amountText = State(initialValue: Self.amountText(draft.foreign?.amount ?? draft.amount, locale: amountLocale))
+            _foreignCurrency = State(initialValue: draft.foreign.map { ForeignCurrencySelection($0) })
+            _frequency = State(initialValue: draft.frequency)
+            _chargeDate = State(initialValue: chargeDate)
+            _category = State(initialValue: .other)
+            _channel = State(initialValue: draft.channel)
+            _status = State(initialValue: .active)
+            _accessEndDate = State(initialValue: calendar.date(byAdding: .day, value: -1, to: chargeDate) ?? chargeDate)
+            // 新加的订阅按全局设置里的默认提醒
+            _reminderDaysBefore = State(initialValue: UserSubscriptionReminderPreferences.defaultDaysBefore())
+            _startDate = State(initialValue: draft.startDay.flatMap { TransactionDay.date(from: $0, calendar: calendar) })
+            _note = State(initialValue: "")
+            _showsMoreOptions = State(initialValue: false)
         } else {
             let chargeDate = calendar.date(byAdding: .month, value: 1, to: today) ?? today
             _name = State(initialValue: "")
             _amountText = State(initialValue: "")
+            _foreignCurrency = State(initialValue: nil)
             _frequency = State(initialValue: .monthly)
             _chargeDate = State(initialValue: chargeDate)
             _category = State(initialValue: .other)
             _channel = State(initialValue: .appStore)
             _status = State(initialValue: .active)
             _accessEndDate = State(initialValue: calendar.date(byAdding: .day, value: -1, to: chargeDate) ?? chargeDate)
-            _reminderDaysBefore = State(initialValue: nil)
+            _reminderDaysBefore = State(initialValue: UserSubscriptionReminderPreferences.defaultDaysBefore())
+            _startDate = State(initialValue: nil)
             _note = State(initialValue: "")
             _showsMoreOptions = State(initialValue: false)
         }
+        _isCategoryTouched = State(initialValue: seed.subscription != nil)
         _isBookkeepingOn = State(initialValue: seed.linkedRule != nil)
-        _bookkeepingAccountID = State(initialValue: seed.linkedRule?.accountID)
-        _bookkeepingCategoryKey = State(initialValue: seed.linkedRule?.categoryKey)
+        // 预填的账户、分类只在用户打开自动记账时用上；不可用时开关会换成默认值
+        _bookkeepingAccountID = State(initialValue: seed.linkedRule?.accountID ?? seed.draft?.bookkeepingAccountID)
+        _bookkeepingCategoryKey = State(initialValue: seed.linkedRule?.categoryKey ?? seed.draft?.bookkeepingCategoryKey)
     }
 
     /// 是否在新建。
@@ -217,9 +324,20 @@ struct UserSubscriptionEditView: View {
         return bookkeepingAccounts.contains { $0.id == id }
     }
 
-    /// 金额输入允许的小数位，按账本币种（日元、韩元没有小数）。
+    /// 金额输入允许的小数位，按正在填的币种（日元、韩元没有小数）。
     private var amountFractionDigits: Int {
-        BookkeepingCurrency.inputFractionDigits(for: ledgerCurrencyCode)
+        BookkeepingCurrency.inputFractionDigits(for: foreignCurrency?.currencyCode ?? ledgerCurrencyCode)
+    }
+
+    /// 选了外币时配上原币价格的原币信息；没有汇率时为 `nil`。
+    private var foreignAmount: ForeignAmount? {
+        foreignCurrency?.foreignAmount(amount: amount)
+    }
+
+    /// 存进订阅的主货币金额：按主货币记时就是填的金额，外币按汇率折算。
+    private var ledgerAmount: Decimal? {
+        guard foreignCurrency != nil else { return amount }
+        return foreignAmount.map { $0.convertedAmount(into: ledgerCurrencyCode) }.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// 输入框里的金额；不合法时为 `nil`。
@@ -247,7 +365,7 @@ struct UserSubscriptionEditView: View {
         guard !isFromNewerVersion else { return false }
         guard !trimmedName.isEmpty,
               trimmedName.count <= LocalUserSubscriptionRepository.nameLengthLimit,
-              amount != nil
+              ledgerAmount != nil
         else { return false }
         guard isBookkeepingOn, !isBookkeepingLocked else { return true }
         return isSelectableBookkeepingAccount(bookkeepingAccountID)
@@ -266,8 +384,24 @@ struct UserSubscriptionEditView: View {
                     footnote(text("subscription.edit.newerVersion"))
                 }
                 slip
+                if let priceChangeNote {
+                    // 改了价格（同一种货币）：说一声会记进价格变化，不另外弹问
+                    footnote(priceChangeNote)
+                        .transition(.opacity)
+                }
                 if status == .trial {
                     footnote(text("subscription.edit.trial.footer"))
+                    if isReminderAutoSet, reminderDaysBefore == trialAutoReminderDays {
+                        footnote(text(channel == .appStore
+                            ? "subscription.edit.trial.reminder_footer_app_store"
+                            : "subscription.edit.trial.reminder_footer"))
+                            .transition(.opacity)
+                    }
+                }
+                if seed.draft?.isFromLedger == true, !isBookkeepingOn {
+                    // 这笔一直在手动记：提醒自动记账先别开，免得记两遍；打开后由自动记账的说明接手
+                    footnote(text("subscription.edit.ledger.footer"))
+                        .transition(.opacity)
                 }
                 moreOptions
                 if !isNew {
@@ -278,6 +412,13 @@ struct UserSubscriptionEditView: View {
             .padding(.vertical, 16)
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
+            // 开关自动记账时，账户、分类和下面的说明一起淡入淡出
+            .animation(.snappy(duration: 0.25), value: isBookkeepingOn)
+            // 打字时候选出现、消失，图标下面的小字切换
+            .animation(.snappy(duration: 0.22), value: nameSuggestions)
+            .animation(.snappy(duration: 0.22), value: wrongIconName)
+            .animation(.snappy(duration: 0.22), value: isReminderAutoSet)
+            .animation(.easeOut(duration: 0.2), value: priceChangeNote)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -296,25 +437,62 @@ struct UserSubscriptionEditView: View {
             }
         }
         .task {
-            // 新建时直接把光标放进名称，填完名称和金额就能保存
-            guard isNew, !hasAutoFocused else { return }
+            // 新建时直接把光标放进名称，填完名称和金额就能保存；预填好的不弹键盘，核对一下就能保存
+            guard isNew, seed.draft == nil, !hasAutoFocused else { return }
             hasAutoFocused = true
             focusedField = .name
         }
-        .onChange(of: status) { _, newStatus in
+        .task {
+            await refreshCatalog()
+            // 名单晚到时（首次安装、缓存被清、网络慢）名字可能已经填好了，补选一次分类
+            applySuggestedCategory()
+        }
+        .onAppear {
+            // 从账本里找到的预填名字，打开时就按认出的服务选好分类
+            applySuggestedCategory()
+        }
+        .onChange(of: trimmedName) {
+            applySuggestedCategory()
+        }
+        .onDisappear {
+            sendWrongIconReport()
+        }
+        .onChange(of: status) { oldStatus, newStatus in
             // 改成已取消时，可用日期预填为已付费周期的最后一天
             if newStatus == .cancelled {
                 let chargeDay = TransactionDay.encode(chargeDate, calendar: calendar)
                 let accessEndDay = UserSubscriptionSchedule.defaultAccessEndDay(beforeChargeDay: chargeDay, calendar: calendar)
                 accessEndDate = TransactionDay.date(from: accessEndDay, calendar: calendar) ?? chargeDate
             }
+            // 试用最怕忘了取消：没设提醒的自动设上（App Store 提前 2 天，其余提前 1 天）；换回别的状态时撤掉自动设的
+            if newStatus == .trial, reminderDaysBefore == nil {
+                isReminderAutoSet = true
+                reminderDaysBefore = trialAutoReminderDays
+            } else if oldStatus == .trial, isReminderAutoSet {
+                isReminderAutoSet = false
+                if reminderDaysBefore == trialAutoReminderDays {
+                    reminderDaysBefore = nil
+                }
+            }
+        }
+        .onChange(of: channel) { oldChannel, _ in
+            // 自动设的试用提醒跟着渠道换：App Store 的要提前 24 小时以上取消
+            guard status == .trial, isReminderAutoSet,
+                  reminderDaysBefore == UserSubscriptionReminderOption.trialAutoDaysBefore(channel: oldChannel)
+            else { return }
+            reminderDaysBefore = trialAutoReminderDays
         }
         .onChange(of: reminderDaysBefore) { oldValue, newValue in
             guard oldValue == nil, newValue != nil else { return }
             Task {
                 if await !BookkeepingReminderScheduler.requestAuthorization() {
                     reminderDaysBefore = nil
-                    isReminderDeniedPresented = true
+                    // 自动设的提醒被拒就算了，不弹提示；用户自己选的才提示去设置里打开
+                    if isReminderAutoSet {
+                        isReminderAutoSet = false
+                    } else {
+                        isReminderDeniedPresented = true
+                    }
                 }
             }
         }
@@ -355,27 +533,59 @@ struct UserSubscriptionEditView: View {
         .alert(text("subscription.operation_failed"), isPresented: $isOperationFailed) {
             Button(text("common.close"), role: .cancel) {}
         }
+        .sheet(isPresented: $isReminderSettingsPresented) {
+            UserSubscriptionReminderSettingsView()
+        }
+    }
+
+    /// 改成「试用中」时自动设上的提醒：App Store 提前 2 天，其余提前 1 天。
+    private var trialAutoReminderDays: Int {
+        UserSubscriptionReminderOption.trialAutoDaysBefore(channel: channel)
+    }
+
+    /// 改了已有订阅的价格时金额下面的一行小字：「新价格从 12月27日 起算，会记进价格变化」。
+    ///
+    /// 只在同一种货币里金额变了、而且不是已取消时出现；换了币种不算涨价，不提。
+    private var priceChangeNote: String? {
+        guard let subscription = seed.subscription, status != .cancelled, let amount else { return nil }
+        let original = subscription.currentPrice(ledgerCurrencyCode: ledgerCurrencyCode)
+        let currencyCode = foreignCurrency?.currencyCode ?? ledgerCurrencyCode
+        guard original.currencyCode == currencyCode, original.amount != amount else { return nil }
+        let todayDay = TransactionDay.encode(today, calendar: calendar)
+        let effectiveDay = TransactionDay.encode(chargeDate, calendar: calendar)
+        return AccountLocalization.formatted(
+            "subscription.edit.price_change_note",
+            value: UserSubscriptionDetailPresentation.dayText(effectiveDay, today: todayDay, locale: locale, calendar: calendar),
+            locale: locale
+        )
     }
 
     // MARK: - 票据
 
-    /// 和记账页同样的一张手绘票据：分类、名称、金额和周期在上，日期写在下面。
+    /// 和记账页同样的一张手绘票据：服务图标、名称、金额和周期在上，分类和日期写在下面。
     ///
     /// 添加一条订阅只需要填这里；状态、渠道、提醒这些收在「更多选项」里。
     private var slip: some View {
         VStack(spacing: 0) {
             VStack(spacing: 10) {
-                categoryMenu
-                nameField
+                iconHero
+                VStack(spacing: 4) {
+                    nameField
+                    nameAssist
+                }
                 amountField
                 HandDrawnRule(seed: 61)
                     .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
                     .frame(height: 3)
                     .accessibilityHidden(true)
+                currencyControls
                 frequencyChoice
+                costHint
             }
             .padding(.bottom, 8)
             fieldRule(seed: 63)
+            categoryRow
+            fieldRule(seed: 64)
             dateRow
         }
         .padding(.horizontal, 20)
@@ -385,43 +595,266 @@ struct UserSubscriptionEditView: View {
         .ledgerFormBorder(seed: 131)
     }
 
-    /// 票据顶部的分类：图标垫一块淡淡的墨色，点开在固定的几个分类里选。
-    private var categoryMenu: some View {
-        Menu {
-            Picker(text("subscription.edit.category"), selection: $category) {
-                ForEach(UserSubscriptionCategory.allCases) { option in
-                    Label(text(option.titleKey), systemImage: option.symbolName).tag(option)
-                }
+    /// 票据顶部的服务图标：认出服务时是它的 App 图标（像盖章一样落下，带一下轻触感），否则是分类图形。
+    ///
+    /// 显示 App 图标时下面一行小字「图标不对？」；刚从候选里挑的不显示。
+    private var iconHero: some View {
+        VStack(spacing: 4) {
+            SubscriptionServiceIcon(iconURL: heroIconURL, size: Self.heroIconSize, animatesArrival: true) {
+                categorySymbol(category, size: Self.heroIconSize, font: .title2.weight(.medium))
             }
-        } label: {
-            VStack(spacing: 8) {
-                Image(systemName: category.symbolName)
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(.tint)
-                    .frame(width: 52, height: 52)
-                    .background {
-                        HandDrawnBlob(seed: category.rawValue.handDrawnSeed)
-                            .fill(Color.accentColor.opacity(0.08))
-                    }
-                HStack(spacing: 6) {
-                    Text(text(category.titleKey))
-                        .font(.system(.headline, design: .serif))
-                        .foregroundStyle(Color.primary)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+            .frame(width: Self.heroIconSize, height: Self.heroIconSize)
+            iconNote
         }
-        .accessibilityLabel(text("subscription.edit.category"))
-        .accessibilityValue(text(category.titleKey))
-        .accessibilityIdentifier("subscription-edit-category")
+        .appHaptic(.tap, trigger: heroIconURL) { oldValue, newValue in
+            newValue != nil && newValue != oldValue
+        }
     }
 
-    /// 订阅名称，居中写在分类下面。
+    /// 图标下面的小字：显示着 App 图标时是「图标不对？」，点过以后是「已反馈 · 撤销」。
+    @ViewBuilder
+    private var iconNote: some View {
+        if wrongIconName != nil, wrongIconName == trimmedName {
+            HStack(spacing: 6) {
+                Label(text("subscription.edit.icon.reported"), systemImage: "checkmark")
+                    .foregroundStyle(.secondary)
+                Button(text("subscription.edit.icon.undo")) {
+                    wrongIconName = nil
+                    AppHaptics.play(.restore)
+                }
+                .fontWeight(.medium)
+                .foregroundStyle(Color.primary)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+                .accessibilityIdentifier("subscription-edit-icon-undo")
+            }
+            .font(.footnote)
+            .buttonStyle(.plain)
+            .transition(.opacity)
+        } else if heroIconURL != nil, pickedSuggestionName != trimmedName {
+            Button {
+                wrongIconName = trimmedName
+                focusedField = nil
+                AppHaptics.play(.tap)
+            } label: {
+                Text(text("subscription.edit.icon.wrong"))
+                    .underline(pattern: .dash, color: Color.secondary.opacity(0.6))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
+                    .padding(.horizontal, 8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .transition(.opacity)
+            .accessibilityIdentifier("subscription-edit-icon-wrong")
+        }
+    }
+
+    /// 票据顶部要显示的 App 图标：服务端查到的或本机名单里的；说了「图标不对」、离线模式下为 `nil`。
+    private var heroIconURL: URL? {
+        guard privacyAgreement?.allowsNetwork ?? true, wrongIconName != trimmedName else { return nil }
+        return SubscriptionIconStore.shared.iconURL(forName: trimmedName)
+    }
+
+    /// 票据顶部图标的边长。
+    private static let heroIconSize: CGFloat = 64
+
+    /// 名称下面的辅助：打字时是候选，打完是「改成正式名称」的建议。
+    @ViewBuilder
+    private var nameAssist: some View {
+        if focusedField == .name {
+            if !nameSuggestions.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(nameSuggestions.enumerated()), id: \.element.id) { index, suggestion in
+                        if index > 0 {
+                            fieldRule(seed: 640 + UInt64(index))
+                        }
+                        suggestionRow(suggestion, index: index)
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        } else if let suggestion = SubscriptionIconCatalog.shared.renameSuggestion(for: name) {
+            renameChip(suggestion)
+                .transition(.opacity)
+        }
+    }
+
+    /// 名称框正在输入时的候选；没在输入名称时为空。
+    private var nameSuggestions: [SubscriptionIconCatalog.Suggestion] {
+        guard focusedField == .name else { return [] }
+        return SubscriptionIconCatalog.shared.suggestions(for: name)
+    }
+
+    /// 一个候选：图标、换成的名字，右边小字写对上的别名和分类。点了换上名字、光标跳到金额。
+    private func suggestionRow(_ suggestion: SubscriptionIconCatalog.Suggestion, index: Int) -> some View {
+        let detail = [suggestion.matchedAlias, suggestion.service.category.map { text($0.titleKey) }]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+        return Button {
+            pick(suggestion)
+        } label: {
+            HStack(spacing: 11) {
+                SubscriptionServiceIcon(iconURL: suggestion.service.iconURL, size: 30) {
+                    categorySymbol(suggestion.service.category ?? .other, size: 30, font: .footnote.weight(.medium))
+                }
+                .frame(width: 30, height: 30)
+                Text(suggestion.name)
+                    .fontWeight(.medium)
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if !detail.isEmpty {
+                    Text(detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(minHeight: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(suggestion.name)
+        .accessibilityValue(detail)
+        .accessibilityIdentifier("subscription-edit-suggestion-\(index)")
+    }
+
+    /// 「改成 ChatGPT」的小签：点了替换名字，点「×」这个叫法以后不再提。
+    private func renameChip(_ suggestion: SubscriptionIconCatalog.Suggestion) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                name = suggestion.name
+                pickedSuggestionName = suggestion.name
+                AppHaptics.play(.selection)
+            } label: {
+                HStack(spacing: 8) {
+                    SubscriptionServiceIcon(iconURL: suggestion.service.iconURL, size: 22) {
+                        categorySymbol(suggestion.service.category ?? .other, size: 22, font: .caption2.weight(.medium))
+                    }
+                    .frame(width: 22, height: 22)
+                    Text(AccountLocalization.formatted("subscription.edit.name.rename", value: suggestion.name, locale: locale))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                }
+                .padding(.leading, 8)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("subscription-edit-rename")
+            Button {
+                SubscriptionIconCatalog.shared.dismissRename(for: name)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 32, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(text("subscription.edit.name.rename.dismiss"))
+            .accessibilityIdentifier("subscription-edit-rename-dismiss")
+        }
+        .font(.subheadline)
+        .buttonStyle(.plain)
+        .background {
+            HandDrawnBox(cornerRadius: 18, seed: 640)
+                .stroke(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    /// 分类图形：图标垫一块淡淡的墨色，和列表里没有 App 图标时的样子一致。
+    private func categorySymbol(_ category: UserSubscriptionCategory, size: CGFloat, font: Font) -> some View {
+        Image(systemName: category.symbolName)
+            .font(font)
+            .foregroundStyle(.tint)
+            .frame(width: size, height: size)
+            .background {
+                HandDrawnBlob(seed: category.rawValue.handDrawnSeed)
+                    .fill(Color.accentColor.opacity(0.08))
+            }
+            .contentTransition(.symbolEffect(.replace))
+    }
+
+    /// 票据里的分类一行：点开在固定的几个分类里选；新建时按认出的服务自动选好，选过就不再自动改。
+    private var categoryRow: some View {
+        HStack(spacing: 12) {
+            Text(text("subscription.edit.category"))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            Menu {
+                Picker(text("subscription.edit.category"), selection: categoryBinding) {
+                    ForEach(UserSubscriptionCategory.allCases) { option in
+                        Label(text(option.titleKey), systemImage: option.symbolName).tag(option)
+                    }
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    categorySymbol(category, size: 26, font: .footnote.weight(.medium))
+                    Text(text(category.titleKey))
+                        .foregroundStyle(Color.primary)
+                        .id(category)
+                        .transition(.subscriptionInkWriteIn)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(text("subscription.edit.category"))
+            .accessibilityValue(text(category.titleKey))
+            .accessibilityIdentifier("subscription-edit-category")
+        }
+        .frame(minHeight: 50)
+    }
+
+    /// 用户在菜单里选分类：记下选过，以后不再按服务自动改。
+    private var categoryBinding: Binding<UserSubscriptionCategory> {
+        Binding(
+            get: { category },
+            set: { newValue in
+                isCategoryTouched = true
+                category = newValue
+            }
+        )
+    }
+
+    /// 金额下面一行小字：年付写每月约多少，其他周期（周付、月付、每两年……）写一年约多少；金额没填时不显示。
+    @ViewBuilder
+    private var costHint: some View {
+        if let costHintText {
+            Text(costHintText)
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
+                .accessibilityIdentifier("subscription-edit-cost-hint")
+        }
+    }
+
+    /// 年度或每月花费的说明文字，按正在填的币种写。
+    private var costHintText: String? {
+        guard let amount else { return nil }
+        let currencyCode = foreignCurrency?.currencyCode ?? ledgerCurrencyCode
+        if frequency == .yearly {
+            let monthly = UserSubscriptionSchedule.monthlyAmount(amount, frequency: frequency)
+            return AccountLocalization.formatted(
+                "subscription.edit.cost.monthly",
+                value: monthly.formattedCurrency(locale: locale, currencyCode: currencyCode),
+                locale: locale
+            )
+        }
+        let yearly = UserSubscriptionSchedule.yearlyAmount(amount, frequency: frequency)
+        return AccountLocalization.formatted(
+            "subscription.summary.yearly_line",
+            value: yearly.formattedCurrency(locale: locale, currencyCode: currencyCode),
+            locale: locale
+        )
+    }
+
+    /// 订阅名称，居中写在服务图标下面。
     private var nameField: some View {
         TextField(
             text("subscription.edit.name"),
@@ -471,42 +904,138 @@ struct UserSubscriptionEditView: View {
         }
     }
 
-    /// 金额下面手写的扣费周期；放不下（如英文、大字号）时换成下拉菜单。
+    /// 金额下面的币种按钮和折算说明，和记账页同一套。
+    private var currencyControls: some View {
+        EntryCurrencyControls(
+            mainCurrencyCode: ledgerCurrencyCode,
+            selection: foreignCurrency,
+            amount: amount,
+            identifierPrefix: "subscription-edit",
+            onWillPresent: { focusedField = nil },
+            onNeedsAmount: { focusedField = .amount },
+            onSelectCurrency: { selection in
+                foreignCurrency = selection
+                // 换成没有小数的币种时去掉已填价格的小数
+                let digits = BookkeepingCurrency.inputFractionDigits(for: selection?.currencyCode ?? ledgerCurrencyCode)
+                if digits == 0, let amount {
+                    amountText = Self.amountText(ForeignAmount.rounded(amount, fractionDigits: 0), locale: locale)
+                }
+            },
+            onUpdateRate: { rate in
+                foreignCurrency?.rate = rate
+            }
+        )
+        // 选了外币但当时本机没汇率时，取到汇率后自动补上
+        .task(id: ExchangeRateStore.shared.table?.fetchedAt) {
+            guard let selection = foreignCurrency, selection.rate == nil,
+                  let rate = ExchangeRateStore.shared.rate(from: selection.currencyCode, to: ledgerCurrencyCode)
+            else { return }
+            foreignCurrency?.rate = rate
+        }
+    }
+
+    /// 金额下面手写的扣费周期：常用的四种直接摆出来，每两个月、每半年这些收在最后的「更多」里；
+    /// 选了其中一种时「更多」换成它的名字。放不下（如英文、大字号）时换成下拉菜单，「更多」是里面的子菜单。
     private var frequencyChoice: some View {
         ViewThatFits(in: .horizontal) {
             LedgerSwitch(
                 label: text("subscription.edit.frequency"),
-                selection: $frequency,
-                options: frequencyOptions.map { option in
-                    LedgerSwitch<RecurringFrequency>.Option(
-                        value: option,
-                        title: text(option.titleKey),
-                        identifier: "subscription-edit-frequency-\(option.rawValue)"
-                    )
-                },
+                selection: cycleChoice,
+                options: cycleOptions,
                 size: .compact
             )
             Menu {
                 Picker(text("subscription.edit.frequency"), selection: $frequency) {
-                    ForEach(frequencyOptions) { option in
+                    ForEach(commonFrequencyOptions) { option in
                         Text(text(option.titleKey)).tag(option)
                     }
                 }
+                Menu(text("subscription.edit.frequency.more")) {
+                    Picker(text("subscription.edit.frequency"), selection: $frequency) {
+                        ForEach(UserSubscriptionSchedule.moreCycles) { option in
+                            Text(text(option.titleKey)).tag(option)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("subscription-edit-frequency-more")
             } label: {
                 menuLabel(text(frequency.titleKey))
                     .frame(minHeight: 44)
             }
             .accessibilityLabel(text("subscription.edit.frequency"))
+            .accessibilityValue(text(frequency.titleKey))
             .accessibilityIdentifier("subscription-edit-frequency")
         }
         .frame(maxWidth: .infinity)
+        .confirmationDialog(
+            text("subscription.edit.frequency"),
+            isPresented: $isMoreCyclesPresented,
+            titleVisibility: .visible
+        ) {
+            ForEach(UserSubscriptionSchedule.moreCycles) { option in
+                Button(text(option.titleKey)) {
+                    frequency = option
+                }
+                .accessibilityIdentifier("subscription-edit-frequency-\(option.rawValue)")
+            }
+            Button(text("common.cancel"), role: .cancel) {}
+        }
     }
 
-    /// 可选的周期；同步来的其他频率也放进去，保存前不会被悄悄改掉。
-    private var frequencyOptions: [RecurringFrequency] {
+    /// 周期一栏的选项：常用的一种，或「更多」（弹出其余周期）。
+    private enum CycleChoice: Hashable {
+        /// 直接摆出来的一种周期。
+        case cycle(RecurringFrequency)
+
+        /// 「更多」：每两个月、每半年、每两年、每三年。
+        case more
+    }
+
+    /// 周期一栏的几个词：常用的四种，最后是「更多」；选了「更多」里的一种时写它的名字。
+    private var cycleOptions: [LedgerSwitch<CycleChoice>.Option] {
+        var options = commonFrequencyOptions.map { option in
+            LedgerSwitch<CycleChoice>.Option(
+                value: .cycle(option),
+                title: text(option.titleKey),
+                identifier: "subscription-edit-frequency-\(option.rawValue)"
+            )
+        }
+        let moreTitle = UserSubscriptionSchedule.moreCycles.contains(frequency)
+            ? text(frequency.titleKey)
+            : text("subscription.edit.frequency.more")
+        options.append(
+            LedgerSwitch<CycleChoice>.Option(
+                value: .more,
+                title: moreTitle,
+                identifier: "subscription-edit-frequency-more"
+            )
+        )
+        return options
+    }
+
+    /// 直接摆出来的周期：常用的四种；同步来的其他频率（例如每两周）也放进去，保存前不会被悄悄改掉。
+    private var commonFrequencyOptions: [RecurringFrequency] {
         UserSubscriptionSchedule.cycles.contains(frequency)
-            ? UserSubscriptionSchedule.cycles
-            : UserSubscriptionSchedule.cycles + [frequency]
+            ? UserSubscriptionSchedule.commonCycles
+            : UserSubscriptionSchedule.commonCycles + [frequency]
+    }
+
+    /// 周期一栏选中的是哪一项：收在「更多」里的周期算「更多」。点「更多」不直接改周期，先弹出其余周期让用户挑。
+    private var cycleChoice: Binding<CycleChoice> {
+        Binding(
+            get: {
+                UserSubscriptionSchedule.moreCycles.contains(frequency) ? .more : .cycle(frequency)
+            },
+            set: { choice in
+                switch choice {
+                case let .cycle(option):
+                    frequency = option
+                case .more:
+                    focusedField = nil
+                    isMoreCyclesPresented = true
+                }
+            }
+        )
     }
 
     /// 日期一行：订阅中是下次扣费，试用中是试用结束，已取消是还能用到哪天。
@@ -539,12 +1068,21 @@ struct UserSubscriptionEditView: View {
                 focusedField = nil
                 withAnimation(.snappy(duration: 0.25)) { showsMoreOptions.toggle() }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Text(text("subscription.edit.more"))
+                    if !showsMoreOptions {
+                        // 收起时也写出里面设了什么，不用点开就知道
+                        Text(moreOptionsSummary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .transition(.opacity)
+                    }
+                    Spacer(minLength: 0)
                     Image(systemName: showsMoreOptions ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold))
                         .accessibilityHidden(true)
-                    Spacer(minLength: 0)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -576,18 +1114,9 @@ struct UserSubscriptionEditView: View {
                         .accessibilityIdentifier("subscription-edit-manage-app-store")
                     }
                     if status != .cancelled {
-                        pickerRow(
-                            "subscription.edit.reminder",
-                            selection: $reminderDaysBefore,
-                            current: reminderDaysBefore.map(reminderTitle) ?? text("subscription.reminder.option.none"),
-                            identifier: "subscription-edit-reminder"
-                        ) {
-                            Text(text("subscription.reminder.option.none")).tag(Int?.none)
-                            ForEach(reminderOptions, id: \.self) { days in
-                                Text(reminderTitle(days)).tag(Int?.some(days))
-                            }
-                        }
+                        reminderRow
                     }
+                    startDayRow
                     bookkeepingRows
                     LedgerFormRow(title: text("subscription.edit.note")) {
                         TextField(
@@ -638,6 +1167,95 @@ struct UserSubscriptionEditView: View {
                 .accessibilityIdentifier("subscription-edit-status")
             }
         }
+    }
+
+    /// 扣费提醒：不提醒、当天、提前 1、3、7 天；菜单最后一项打开两个全局设置（几点提醒、新订阅默认怎么提醒）。
+    private var reminderRow: some View {
+        LedgerFormRow(title: text("subscription.edit.reminder")) {
+            Menu {
+                Picker(
+                    text("subscription.edit.reminder"),
+                    // 用户自己选过的提醒不再算自动设置的，换回别的状态时不撤掉
+                    selection: Binding(
+                        get: { reminderDaysBefore },
+                        set: {
+                            isReminderAutoSet = false
+                            reminderDaysBefore = $0
+                        }
+                    )
+                ) {
+                    Text(text("subscription.reminder.option.none")).tag(Int?.none)
+                    ForEach(reminderOptions, id: \.self) { days in
+                        Text(reminderTitle(days)).tag(Int?.some(days))
+                    }
+                }
+                Divider()
+                Button {
+                    focusedField = nil
+                    isReminderSettingsPresented = true
+                } label: {
+                    Label(text("subscription.reminder.settings.entry"), systemImage: "clock")
+                }
+                .accessibilityIdentifier("subscription-edit-reminder-settings")
+            } label: {
+                menuLabel(UserSubscriptionDetailPresentation.reminderText(
+                    daysBefore: reminderDaysBefore,
+                    minutes: reminderMinutes,
+                    locale: locale,
+                    calendar: calendar
+                ))
+            }
+            .accessibilityIdentifier("subscription-edit-reminder")
+        }
+    }
+
+    /// 开始订阅的日子：没填时是一个「填一下」，填了是日期和清除按钮。详情页按它算累计已付和订了多久。
+    private var startDayRow: some View {
+        LedgerFormRow(title: text("subscription.edit.start_day")) {
+            if let startDate {
+                HStack(spacing: 4) {
+                    DatePicker(
+                        text("subscription.edit.start_day"),
+                        selection: Binding(get: { startDate }, set: { self.startDate = $0 }),
+                        in: ...today,
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+                    .accessibilityIdentifier("subscription-edit-start-day")
+                    Button {
+                        self.startDate = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.tertiary)
+                            .frame(width: 32, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(text("subscription.detail.start_day.clear"))
+                    .accessibilityIdentifier("subscription-edit-start-day-clear")
+                }
+            } else {
+                Button {
+                    focusedField = nil
+                    // 先放在下一次扣费往前一个周期，多半就是上一期，用户再滚到真正开始的那天
+                    startDate = min(suggestedStartDate, today)
+                } label: {
+                    Text(text("subscription.edit.start_day.add"))
+                        .foregroundStyle(.tint)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("subscription-edit-start-day-add")
+            }
+        }
+    }
+
+    /// 点「填一下」时滚轮先停的日子：下一次扣费往前推一个周期；推不出来就是今天。
+    private var suggestedStartDate: Date {
+        let chargeDay = TransactionDay.encode(chargeDate, calendar: calendar)
+        guard let previous = RecurringSchedule.day(before: chargeDay, frequency: frequency, anchorDay: chargeDay),
+              let date = TransactionDay.date(from: previous, calendar: calendar)
+        else { return today }
+        return date
     }
 
     /// 自动记账开关；打开后多出记入账户和支出分类两行。
@@ -694,6 +1312,18 @@ struct UserSubscriptionEditView: View {
         }
     }
 
+    /// 「更多选项」收起时的一行摘要：状态 · 扣费渠道 · 提醒（已取消的不写提醒），开了自动记账再写一项。
+    private var moreOptionsSummary: String {
+        var parts = [text(status.titleKey), text(channel.titleKey)]
+        if status != .cancelled {
+            parts.append(reminderDaysBefore.map(reminderTitle) ?? text("subscription.reminder.option.none"))
+        }
+        if isBookkeepingOn, !isBookkeepingLocked {
+            parts.append(text("subscription.edit.bookkeeping"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
     /// 可选的提前天数；同步来的其他天数也放进去。
     private var reminderOptions: [Int] {
         let options = UserSubscriptionReminderOption.daysBefore
@@ -703,10 +1333,7 @@ struct UserSubscriptionEditView: View {
 
     /// 提醒选项的名称。
     private func reminderTitle(_ days: Int) -> String {
-        if UserSubscriptionReminderOption.daysBefore.contains(days) {
-            return text("subscription.reminder.option.\(days)")
-        }
-        return String(format: text("subscription.reminder.option.other"), locale: locale, days)
+        UserSubscriptionDetailPresentation.reminderOptionTitle(days, locale: locale)
     }
 
     /// 自动记账的说明：只在打开了自动记账、或者因为已取消而有特别规则时才显示。
@@ -825,6 +1452,46 @@ struct UserSubscriptionEditView: View {
         )
     }
 
+    // MARK: - 认服务
+
+    /// 从候选里挑了一个：换上名字（套餐说法照旧），没选过分类的按服务选好，光标跳到金额。
+    private func pick(_ suggestion: SubscriptionIconCatalog.Suggestion) {
+        name = suggestion.name
+        pickedSuggestionName = suggestion.name
+        focusedField = .amount
+    }
+
+    /// 用户没自己选过分类时，按名字认出的服务选分类；认不出时回到「其他」。
+    private func applySuggestedCategory() {
+        guard !isCategoryTouched else { return }
+        let suggested = SubscriptionIconCatalog.shared.service(forName: trimmedName)?.category ?? .other
+        guard suggested != category else { return }
+        withAnimation(.snappy(duration: 0.3)) {
+            category = suggested
+        }
+    }
+
+    /// 到时间了更新本机的图标库名单；没登录、离线模式下不更新，手上有的照常用。
+    private func refreshCatalog() async {
+        guard let authStore, authStore.isAuthenticated, privacyAgreement?.allowsNetwork ?? true else { return }
+        let api = SubscriptionIconAPI(accessToken: { try await authStore.accessTokenForAIService() })
+        await SubscriptionIconCatalog.shared.refreshIfNeeded(api: api)
+    }
+
+    /// 关掉页面时把「图标不对」告诉服务端：本机记下不再显示这个图标；没登录时只在本机记。
+    private func sendWrongIconReport() {
+        guard let reportedName = wrongIconName else { return }
+        wrongIconName = nil
+        let authStore = authStore
+        let api = SubscriptionIconAPI(accessToken: {
+            guard let authStore else { throw SubscriptionIconAPI.Failure.notSignedIn }
+            return try await authStore.accessTokenForAIService()
+        })
+        Task {
+            await SubscriptionIconStore.shared.reportWrongIcon(name: reportedName, api: api)
+        }
+    }
+
     // MARK: - 保存
 
     /// 保存；原来在自动记账、这次关掉了的，先问保留还是删掉那条周期记账。
@@ -839,7 +1506,7 @@ struct UserSubscriptionEditView: View {
 
     /// 写入订阅；自动记账的这一期是今天的立即记入，然后重排扣费提醒并关闭页面。
     private func commit(deletesRuleWhenUnlinking: Bool) {
-        guard let amount else { return }
+        guard let amount = ledgerAmount else { return }
         let todayDay = TransactionDay.encode(.now, calendar: calendar)
         var bookkeeping: UserSubscriptionBookkeeping?
         if isBookkeepingOn, !isBookkeepingLocked,
@@ -851,6 +1518,7 @@ struct UserSubscriptionEditView: View {
             id: seed.id,
             name: name,
             amount: amount,
+            foreign: foreignAmount,
             frequency: frequency,
             chargeDay: TransactionDay.encode(chargeDate, calendar: calendar),
             category: category,
@@ -860,7 +1528,9 @@ struct UserSubscriptionEditView: View {
             reminderDaysBefore: status == .cancelled ? nil : reminderDaysBefore,
             note: note,
             bookkeeping: bookkeeping,
-            deletesRuleWhenUnlinking: deletesRuleWhenUnlinking
+            deletesRuleWhenUnlinking: deletesRuleWhenUnlinking,
+            startDay: .set(startDate.map { TransactionDay.encode($0, calendar: calendar) }),
+            initialPriceHistory: seed.draft?.priceHistory ?? []
         )
         let container = modelContext.container
         do {
@@ -874,6 +1544,9 @@ struct UserSubscriptionEditView: View {
                 for entry in entries {
                     HomeRecentEntryHighlight.shared.mark(id: entry.id, transactionDay: entry.transactionDay)
                 }
+            }
+            if let code = foreignAmount?.currencyCode {
+                ExchangeRateStore.shared.noteUsed(code)
             }
             AppHaptics.play(.success)
             rescheduleReminders(container: container)
@@ -915,5 +1588,30 @@ struct UserSubscriptionEditView: View {
     /// 已有金额在输入框里的写法：换成当前语言的小数点。
     private static func amountText(_ amount: Decimal, locale: Locale) -> String {
         AmountExpression.amountText(amount).replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
+    }
+}
+
+private extension AnyTransition {
+    /// 分类名像被写进去一样从左往右出现；换掉的旧字淡出。
+    static var subscriptionInkWriteIn: AnyTransition {
+        .asymmetric(
+            insertion: .modifier(
+                active: SubscriptionInkWriteInModifier(progress: 0),
+                identity: SubscriptionInkWriteInModifier(progress: 1)
+            ),
+            removal: .opacity
+        )
+    }
+}
+
+/// 写字动画的一帧：从左往右露出 `progress` 那么宽。
+private struct SubscriptionInkWriteInModifier: ViewModifier {
+    /// 露出的比例，0 到 1。
+    let progress: CGFloat
+
+    func body(content: Content) -> some View {
+        content.mask(alignment: .leading) {
+            Rectangle().scaleEffect(x: progress, y: 1, anchor: .leading)
+        }
     }
 }

@@ -13,15 +13,39 @@ enum TransactionDay {
     private static let daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
     /// 保留调用方时区，并把日历标识统一为公历。
+    ///
+    /// 结果只由时区和语言环境决定，按这两项缓存：列表投影会对每笔流水调用，
+    /// 不必每次都新建日历。`Calendar` 是值类型，调用方拿到的是副本，改了也不影响缓存。
     static func gregorianCalendar(
         basedOn source: Calendar,
         locale: Locale? = nil
     ) -> Calendar {
+        let key = GregorianCalendarKey(timeZone: source.timeZone, locale: locale ?? source.locale)
+        if let cached = gregorianCalendars[key] {
+            return cached
+        }
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = locale ?? source.locale
-        calendar.timeZone = source.timeZone
+        calendar.locale = key.locale
+        calendar.timeZone = key.timeZone
+        // 时区、语言只有寥寥几种；万一频繁变化也不让缓存无限增长
+        if gregorianCalendars.count >= 16 {
+            gregorianCalendars.removeAll()
+        }
+        gregorianCalendars[key] = calendar
         return calendar
     }
+
+    /// `gregorianCalendar(basedOn:locale:)` 的缓存键：决定结果的时区和语言环境。
+    private nonisolated struct GregorianCalendarKey: Hashable, Sendable {
+        /// 调用方日历的时区。
+        let timeZone: TimeZone
+
+        /// 结果日历使用的语言环境；为空时沿用系统默认。
+        let locale: Locale?
+    }
+
+    /// 已建好的公历，按时区和语言环境缓存；只在主线程（工程默认隔离）读写。
+    private static var gregorianCalendars: [GregorianCalendarKey: Calendar] = [:]
 
     /// 把日期转换为当前时区下的 `YYYYMMDD` 整数。
     static func encode(_ date: Date, calendar source: Calendar) -> Int {

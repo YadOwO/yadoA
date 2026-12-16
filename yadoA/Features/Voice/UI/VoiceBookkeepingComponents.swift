@@ -225,8 +225,8 @@ enum VoiceChangeOpenTarget: Equatable {
     /// 周期记账列表：规则不在记账页明细里，在列表里查看和编辑。
     case recurringRules
 
-    /// 订阅列表：订阅不在记账页明细里，在列表里查看和编辑。
-    case subscriptions
+    /// 一条订阅：打开订阅弹层并推入它的详情，返回是全部订阅。
+    case subscription(UUID)
 
     /// 找出纸条上一行要打开的东西。
     ///
@@ -245,7 +245,7 @@ enum VoiceChangeOpenTarget: Equatable {
         case .recurring:
             return row.targetID == nil ? nil : .recurringRules
         case .subscription:
-            return row.targetID == nil ? nil : .subscriptions
+            return row.targetID.map { .subscription($0) }
         }
     }
 }
@@ -336,13 +336,14 @@ extension VoiceSessionFailure {
         case .serviceUnavailable: "voice.failure.serviceUnavailable"
         case .network: "voice.failure.network"
         case .upgradeRequired: "appUpdate.inline"
+        case .guestTrialExhausted: "voice.failure.guestTrialExhausted"
         }
         return AccountLocalization.string(key, locale: locale)
     }
 
-    /// 是否需要（重新）登录。
+    /// 是否需要（重新）登录：未登录、登录失效，或未登录的免费试用已用完。
     var requiresSignIn: Bool {
-        self == .signInRequired || self == .sessionExpired
+        self == .signInRequired || self == .sessionExpired || self == .guestTrialExhausted
     }
 }
 

@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>会员卡片 · 纸面手绘样稿</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+:root { --slow: 1; }
+body {
+  --paper: #F2EFE7; --surface: #FBF9F3; --label: #000; --accent: #17181A; --onaccent: #F2EFE7;
+  --l2: rgba(60,60,67,.6); --l3: rgba(60,60,67,.3); --red: #D5452B; --dim: #B9B6AF;
+}
+body.dark {
+  --paper: #101112; --surface: #1B1C1E; --label: #fff; --accent: #F2EFE7; --onaccent: #101112;
+  --l2: rgba(235,235,245,.6); --l3: rgba(235,235,245,.3); --red: #F0674C; --dim: #000;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+body.dark { background: #2a2a2c; color: #e8e6e0; }
+.serif { font-family: "NY", "PingFang SC", serif; }
+.top { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.top h1 { font-size: 22px; }
+.btn { font-size: 13px; padding: 6px 12px; border-radius: 14px; background: #1d1c1a; color: #fff; cursor: pointer; user-select: none; }
+.btn.off { background: #fff; color: #1d1c1a; box-shadow: 0 0 0 1px #bbb inset; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.6; max-width: 1240px; opacity: .8; }
+h2.sec { font-size: 17px; margin: 8px 0 12px; }
+.row { display: flex; gap: 36px; margin-bottom: 36px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 84px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 3px; line-height: 1.55; opacity: .75; }
+
+/* 手机 */
+.phone { width: 393px; height: 852px; border-radius: 54px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); }
+.phone.short { height: 640px; }
+.phone.mid { height: 560px; }
+.status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+.sheetbg { background: var(--dim); }
+.sheet { position: absolute; top: 58px; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 38px 38px 0 0; display: flex; flex-direction: column; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--l3); margin: 6px auto 0; }
+.sheet-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 6px; }
+.round { width: 36px; height: 36px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; color: var(--l2); font-size: 15px; font-weight: 600; }
+.textbtn { color: var(--l2); font-size: 15px; }
+.sc { flex: 1; overflow-y: auto; padding: 0 20px 24px; scrollbar-width: none; }
+.sc::-webkit-scrollbar { display: none; }
+
+/* 墨色会员卡（不动） */
+.dcard { height: 196px; border-radius: 22px; background: linear-gradient(135deg, #2D2F33, #101113); color: #F1EFE8; position: relative; padding: 18px 20px 16px; display: flex; justify-content: space-between; margin-bottom: 22px; }
+.dcard .nm { font-size: 22px; font-weight: 700; }
+.dcard .en { font-size: 10.5px; letter-spacing: 2.4px; opacity: .6; margin-top: 3px; font-weight: 500; }
+.dcard .pts { position: absolute; left: 20px; bottom: 16px; display: flex; align-items: baseline; gap: 6px; }
+.dcard .pts b { font-size: 36px; font-weight: 400; }
+.dcard .pts span { font-size: 12px; opacity: .72; }
+.dcard .mk { align-self: center; }
+
+/* ---------- 现在：白底格子 ---------- */
+.nowg { margin-bottom: 16px; }
+.nowg .gt { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cell { position: relative; min-height: 96px; padding: 11px 12px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label) 12%, transparent); }
+.cell .ic { width: 24px; height: 24px; }
+.cell b { display: block; font-size: 15px; font-weight: 600; margin-top: 4px; }
+.cell span { display: block; font-size: 12px; color: var(--l2); margin-top: 3px; line-height: 1.35; }
+.cell .corner { position: absolute; top: 11px; right: 10px; }
+.fine { font-size: 13px; color: var(--l2); margin-top: 4px; }
+
+/* ---------- A：清单写在纸上 ---------- */
+.ga { margin-bottom: 22px; }
+.ga .gh { font-size: 17px; font-weight: 600; }
+.ga .hr { height: 3px; margin-top: 7px; margin-bottom: 2px; }
+.ra { display: flex; align-items: center; gap: 12px; padding: 11px 2px; }
+.ra .blob { width: 36px; height: 36px; flex: none; display: grid; place-items: center; color: var(--accent); }
+.ra .blob svg.ic { width: 19px; height: 19px; }
+.ra .tx { flex: 1; min-width: 0; }
+.ra .tx b { display: block; font-size: 16px; font-weight: 500; }
+.ra .tx span { display: block; font-size: 13px; color: var(--l2); margin-top: 2px; line-height: 1.35; }
+.rr { height: 3px; margin: 0 2px; }
+
+/* ---------- B：一组一个手绘框 ---------- */
+.gb { margin-bottom: 18px; }
+.gb .ghb { font-size: 15px; font-weight: 500; color: var(--l2); padding-left: 20px; margin-bottom: 10px; }
+.rb { display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 20px; min-height: 52px; }
+.rb svg.ic { width: 22px; height: 22px; flex: none; }
+.rb .ib { width: 28px; display: grid; place-items: center; flex: none; }
+.rb .tx { flex: 1; }
+.rb .tx b { display: block; font-size: 16px; font-weight: 500; }
+.rb .tx span { display: block; font-size: 12.5px; color: var(--l2); margin-top: 2px; }
+.rbr { height: 3px; margin: 0 20px; }
+
+/* 底部 */
+.foot { padding: 12px 20px 26px; border-top: .5px solid color-mix(in srgb, var(--label) 12%, transparent); display: flex; flex-direction: column; gap: 12px; }
+.tiles { display: flex; gap: 10px; }
+.tile { flex: 1; position: relative; padding: 12px 14px; cursor: pointer; }
+.tile.now { border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1.2px color-mix(in srgb, var(--label) 14%, transparent); }
+.tile.now.on { box-shadow: inset 0 0 0 2px var(--label); }
+.tile .r1 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.tag { font-size: 11px; font-weight: 600; color: var(--l2); padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--label) 8%, transparent); }
+.tile .r2 { display: flex; align-items: baseline; gap: 4px; margin-top: 4px; }
+.tile .r2 .p { font-size: 24px; }
+.tile .r2 .u { font-size: 12.5px; color: var(--l2); }
+.tile .r3 { font-size: 12px; color: var(--l2); }
+.tile .corner { position: absolute; top: 12px; right: 10px; opacity: 0; }
+.tile.on .corner { opacity: 1; }
+.cta { height: 52px; border-radius: 26px; background: var(--accent); color: var(--onaccent); display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+.legal { text-align: center; font-size: 11px; color: var(--l3); line-height: 1.7; }
+
+/* 「我的」页 */
+.ptitle { text-align: center; font-size: 17px; font-weight: 600; margin-top: 4px; }
+.avatar { width: 86px; height: 86px; border-radius: 50%; background: var(--label); margin: 26px auto 0; position: relative; overflow: hidden; }
+.avatar::before { content: ""; position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--paper); left: 28px; top: 18px; }
+.avatar::after { content: ""; position: absolute; width: 62px; height: 40px; border-radius: 50% 50% 0 0; background: var(--paper); left: 12px; top: 58px; }
+.pname { text-align: center; font-size: 30px; margin-top: 12px; }
+.psub { text-align: center; font-size: 15px; color: var(--l2); margin-top: 6px; }
+.pbody { padding: 24px 20px; display: flex; flex-direction: column; gap: 28px; }
+.prow { display: flex; align-items: center; gap: 12px; padding: 12px 20px; min-height: 56px; font-size: 17px; }
+.prow .ib { width: 28px; display: grid; place-items: center; }
+.prow svg.ic { width: 22px; height: 22px; }
+.prow .sp { flex: 1; }
+.chev { width: 13px; height: 13px; color: var(--l3); }
+.prr { height: 3px; margin: 0 20px; }
+
+/* 会员入口卡 */
+.entry { height: 76px; display: flex; align-items: stretch; position: relative; }
+.entry .main { flex: 1; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 16px; min-width: 0; }
+.entry .tt { font-size: 16px; font-weight: 600; }
+.entry .dd { font-size: 12px; color: var(--l2); margin-top: 3px; white-space: nowrap; }
+.entry .stub { width: 86px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: none; }
+.entry .stub .p { font-size: 17px; }
+.entry .stub small { font-size: 11px; color: var(--l2); }
+.entry.nowticket { color: var(--label); }
+.entry .perf { position: absolute; top: 10px; bottom: 10px; right: 86px; width: 2px; }
+.entry.box .side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; padding-right: 18px; gap: 2px; }
+.entry.box .side .p { font-size: 18px; }
+.entry.box .side small { font-size: 11px; color: var(--l2); }
+.memberstrip { background: var(--paper); color: var(--label); border-radius: 18px; padding: 16px; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.memberstrip .cap { font-size: 12px; color: var(--l2); margin-bottom: 10px; }
+
+/* 订阅页 */
+.nav { display: flex; justify-content: space-between; align-items: center; padding: 4px 16px 0; }
+.nav .round { width: 44px; height: 44px; font-size: 20px; color: var(--label); background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.nav b { font-size: 17px; }
+.seg { display: flex; justify-content: center; gap: 30px; font-size: 22px; margin: 14px 0 6px; }
+.seg span:first-child { font-weight: 700; }
+.seg span:last-child { color: var(--l2); }
+.sbody { padding: 12px 20px; display: flex; flex-direction: column; gap: 10px; }
+.limit { display: flex; align-items: center; gap: 12px; padding: 14px 16px; position: relative; }
+.limit.now { border-radius: 20px; background: var(--surface); box-shadow: inset 0 0 0 1.3px var(--label); }
+.limit .tx { flex: 1; }
+.limit .tx b { display: block; font-size: 15px; font-weight: 600; }
+.limit .tx span { display: block; font-size: 13px; color: var(--l2); margin-top: 4px; line-height: 1.4; }
+.limit .act { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.limit .pill { font-size: 14px; font-weight: 600; padding: 6px 14px; border-radius: 16px; background: var(--accent); color: var(--onaccent); }
+.limit .act small { font-size: 11px; color: var(--l2); }
+.sh { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; }
+.sh b { font-size: 20px; font-weight: 600; }
+.sh span { font-size: 16px; color: var(--l3); }
+.shr { height: 3px; margin: 6px 0 4px; }
+.tk { height: 68px; display: flex; position: relative; }
+.tk.now { }
+.tk .m { flex: 1; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 14px; }
+.tk .blob { width: 36px; height: 36px; display: grid; place-items: center; color: var(--accent); flex: none; }
+.tk .blob svg.ic { width: 17px; height: 17px; }
+.tk .m b { font-size: 17px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.tk .m b i { font-style: normal; font-size: 12px; font-weight: 500; color: var(--l2); background: color-mix(in srgb, var(--label) 7%, transparent); border-radius: 9px; padding: 1px 7px; }
+.tk .m span { font-size: 13px; color: var(--l2); display: block; margin-top: 3px; }
+.tk .s { width: 108px; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; font-size: 17px; }
+.tk .perf { position: absolute; top: 9px; bottom: 9px; right: 108px; width: 2px; }
+
+/* 手绘层 */
+[data-hd] { position: relative; isolation: isolate; }
+svg.hd { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
+.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw calc(var(--d) * var(--slow)) ease-out calc(var(--delay) * var(--slow)) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.rise { opacity: 0; transform: translateY(10px); animation: rise calc(420ms * var(--slow)) cubic-bezier(.2,.8,.3,1) calc(var(--delay) * var(--slow)) forwards; }
+@keyframes rise { to { opacity: 1; transform: none; } }
+.final .rise { animation: none; opacity: 1; transform: none; }
+.final .draw { animation: none; stroke-dashoffset: 0; }
+</style></head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="tg" x1="366" y1="716" x2="732" y2="540" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#C23A22"/><stop offset=".5" stop-color="#D5452B"/><stop offset="1" stop-color="#EC6A4C"/>
+  </linearGradient>
+  <symbol id="tickshape" viewBox="0 0 1024 1024"><path d="M756.5 526.0 C756.5 537.0 750.0 546.6 740.6 550.9 L734.7 554.2 L706.0 571.0 L677.9 588.3 L650.5 606.3 L623.2 623.9 L596.6 642.1 L570.5 661.0 L545.0 680.5 L520.1 700.6 L495.7 721.4 L486.1 729.9 C485.7 730.2 485.4 730.4 485.0 730.7 C479.5 734.4 472.0 737.7 463.6 739.6 C460.9 739.9 459.4 740.0 458.0 740.0 C449.3 739.1 441.2 736.7 433.8 732.8 C428.0 728.2 423.7 723.5 421.7 720.8 C420.7 719.4 420.1 718.4 419.6 717.4 L417.5 713.7 L404.6 692.4 L391.3 671.6 L377.5 651.0 L363.1 630.6 L348.0 610.6 C342.4 604.7 339.0 596.8 339.0 588.0 C339.0 569.8 353.8 555.0 372.0 555.0 C381.5 555.0 390.0 559.0 396.0 565.4 L418.2 586.2 L439.5 607.6 L459.8 629.7 L465.2 635.9 L491.3 617.8 L520.0 599.0 L549.3 581.1 L579.1 564.0 L609.3 547.7 L640.5 532.9 L672.2 519.1 L704.4 506.1 L717.4 501.1 C720.9 499.4 724.9 498.5 729.0 498.5 C744.2 498.5 756.5 510.8 756.5 526.0 Z"/></symbol>
+  <symbol id="abody" viewBox="0 0 1024 1024"><path d="M480.3 153.2 L488.0 156.0 L494.9 160.4 L500.6 166.3 L504.9 173.3 L537.5 241.3 L570.4 307.9 L602.1 373.9 L631.8 439.6 L660.6 504.8 L689.0 569.4 L717.2 633.4 L743.5 697.8 L768.9 762.2 L795.8 825.7 L798.0 832.7 L798.7 840.1 L797.7 847.4 L795.1 854.3 L791.0 860.4 L785.7 865.5 L779.3 869.3 L772.3 871.5 L765.0 872.2 L757.7 871.2 L750.8 868.6 L744.6 864.5 L739.5 859.2 L735.7 852.8 L705.9 790.5 L674.7 728.6 L644.1 666.1 L615.2 602.4 L586.0 538.3 L556.4 473.6 L526.8 408.0 L507.5 363.2 L504.0 371.3 L480.4 426.0 L455.8 481.7 L430.0 538.3 L403.6 595.9 L377.5 654.9 L350.5 714.5 L322.5 774.8 L295.2 836.2 L288.7 851.8 L285.1 858.3 L280.2 863.8 L274.2 868.1 L267.4 870.9 L260.1 872.1 L252.7 871.7 L245.6 869.7 L239.2 866.1 L233.7 861.2 L229.4 855.2 L226.6 848.4 L225.3 841.1 L225.8 833.8 L227.8 826.7 L252.9 763.7 L277.1 701.2 L301.7 639.9 L327.2 580.1 L351.9 521.2 L376.2 463.5 L400.7 407.3 L425.2 352.7 L449.2 299.5 L465.2 263.7 L461.7 255.7 L438.5 204.2 L435.9 196.4 L435.1 188.2 L436.2 180.1 L439.0 172.4 L443.4 165.5 L449.3 159.8 L456.3 155.6 L464.1 152.9 L472.2 152.1 Z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 5c.6 4.2 2.6 6.2 6.8 6.8-4.2.6-6.2 2.6-6.8 6.8-.6-4.2-2.6-6.2-6.8-6.8C8.4 11.2 10.4 9.2 11 5z" fill="currentColor"/><path d="M18.2 2.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z" fill="currentColor"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.5V12l6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3.5 4v16.5H21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.5 16l4-4.5 3 2.5 6-6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 7.5h4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.5 9.5h19" stroke="currentColor" stroke-width="2.4"/><rect x="5.5" y="13.5" width="4" height="2.4" rx=".6" fill="currentColor"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M19 8.5A7.5 7.5 0 0 0 5.6 7M5 15.5A7.5 7.5 0 0 0 18.4 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19.6 4v4.6H15M4.4 20v-4.6H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19m0 0-3-3m3 3-3 3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5m0 0 3-3m-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.5 3h7.5l4.5 4.5V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.5 3v5h5M9 13h6M9 16.5h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 9.2 4.7 4.7 0 0 0 7 18.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<div class="top">
+  <h1>会员卡片 · 换成纸面手绘</h1>
+  <span class="btn" onclick="replay()">重播</span>
+  <span class="btn off" id="slowbtn" onclick="toggleSlow()">慢放 4×</span>
+  <span class="btn off" id="darkbtn" onclick="toggleDark()">深色</span>
+</div>
+<p class="lead"><b>2026-12-09 定稿：会员页用 B，「我的」页入口用 1，提示框和订阅小票都换手绘。</b><br>只改一件事：白底 + 电脑画的细边框，换成 App 其他地方用的「纸面 + 手绘线」（和首页汇总框、「我的」设置框是同一支笔）。墨色会员卡、A 的写字动画、价格和按钮的位置都不动。</p>
+
+<h2 class="sec">一、会员页</h2>
+<div class="row">
+  <div class="col"><div class="label">现在<small>五个白底小格子 + 两张白底价格卡，边框是电脑画的直线。AI 那组只有一格，右边空半行。</small></div>
+    <div class="phone sheetbg anim" id="s0"></div></div>
+  <div class="col"><div class="label">A · 打勾清单写在纸上（推荐）<small>不画框，像流水一样一行行写在纸上：标题下一道粗线，行之间细线，每行右边依次打一个红勾。价格卡换成手绘框，选中的那张线变粗、写出红勾（和 AI 档位选择同一套）。</small></div>
+    <div class="phone sheetbg anim" id="sA"></div></div>
+  <div class="col"><div class="label">B · 一组一个手绘框<small>和「我的」页设置列表一个样子：组名在框外，框里一行一项。更规整，但框还是有三个。</small></div>
+    <div class="phone sheetbg anim" id="sB"></div></div>
+</div>
+
+<h2 class="sec">二、「我的」页入口</h2>
+<div class="row">
+  <div class="col"><div class="label">现在<small>白底小票，边线又粗又直，和下面手绘的设置框不是一个画法。</small></div>
+    <div class="phone short" id="p0"></div>
+    <div class="memberstrip" id="m0"></div></div>
+  <div class="col"><div class="label">1 · 手绘墨框（推荐）<small>和账户页、首页的汇总框一样：墨色手绘线、不铺白底。左边 A，右边写新人价，像账本里右对齐的金额。会员后右边换成一个红勾。</small></div>
+    <div class="phone short" id="p1"></div>
+    <div class="memberstrip" id="m1"></div></div>
+  <div class="col"><div class="label">2 · 保留小票，改成手绘<small>还是小票（缺口 + 撕票虚线），但线是手画的、不铺白底。会员卡也从黑色换回纸面。</small></div>
+    <div class="phone short" id="p2"></div>
+    <div class="memberstrip" id="m2"></div></div>
+</div>
+
+<h2 class="sec">三、订阅 / 周期记账页的「免费版记满了」提示</h2>
+<div class="row">
+  <div class="col"><div class="label">现在<small>白底 + 粗直线框。下面的订阅小票也是白底直线（第三张截图）。</small></div>
+    <div class="phone mid" id="t0"></div></div>
+  <div class="col"><div class="label">改后：提示框 + 订阅小票都换手绘<small>提示框用铅笔线（比汇总框淡，不抢眼），按钮还是墨色小胶囊。订阅小票保留缺口和虚线，只把线换成手画、去掉白底。</small></div>
+    <div class="phone mid" id="t1"></div></div>
+  <div class="col"><div class="label">只改提示框，订阅小票不动<small>如果你觉得订阅页小票现在挺好，就只换提示框。</small></div>
+    <div class="phone mid" id="t2"></div></div>
+</div>
+
+<script>
+// ---------- 手绘图形：和 HandDrawnShapes.swift 同一套算法 ----------
+const MASK = (1n << 64n) - 1n, GOLD = 0x9E3779B97F4A7C15n;
+function J(seed) {
+  let s = (BigInt.asUintN(64, BigInt(seed)) + GOLD) & MASK;
+  return () => {
+    s = (s + GOLD) & MASK; let v = s;
+    v = ((v ^ (v >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+    v = ((v ^ (v >> 27n)) * 0x94D049BB133111EBn) & MASK;
+    v = v ^ (v >> 31n);
+    return Number(v >> 11n) / 9007199254740992 * 2 - 1;
+  };
+}
+const f = n => n.toFixed(2);
+function boxPath(w, h, cr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  let tx, ty;
+  ty = wb(); q(w - r, ty, w / 2 + wb(12), wb(1.8));
+  tx = w + wb(); q(tx, r, w + wb(), wb());
+  tx = w + wb(); q(tx, h - r, w + wb(1.8), h / 2 + wb(8));
+  ty = h + wb(); q(w - r, ty, w + wb(), h + wb());
+  ty = h + wb(); q(r, ty, w / 2 + wb(12), h + wb(1.8));
+  tx = wb(); q(tx, h - r, wb(), h + wb());
+  tx = wb(); q(tx, r, wb(1.8), h / 2 + wb(8));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+// 手绘小票：手绘方框的上下两边在副券交界处各挖一个半圆缺口
+function ticketPath(w, h, cr, stub, nr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s, nx = w - stub;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  const a = (tx, ty) => { d += ` A${nr} ${nr} 0 0 0 ${f(tx)} ${f(ty)}`; };
+  q(nx - nr, wb(0.8), (sx + nx - nr) / 2 + wb(8), wb(1.8));
+  a(nx + nr, wb(0.5));
+  q(w - r, wb(), (nx + nr + w - r) / 2 + wb(3), wb(1.2));
+  q(w + wb(), r, w + wb(), wb());
+  q(w + wb(), h - r, w + wb(1.8), h / 2 + wb(6));
+  q(w - r, h + wb(), w + wb(), h + wb());
+  q(nx + nr, h + wb(0.8), (w - r + nx + nr) / 2 + wb(3), h + wb(1.2));
+  a(nx - nr, h + wb(0.5));
+  q(r, h + wb(), (nx - nr + r) / 2 + wb(8), h + wb(1.8));
+  q(wb(), h - r, wb(), h + wb());
+  q(wb(), r, wb(1.8), h / 2 + wb(6));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+function rulePath(w, h, seed, vertical) {
+  const L = vertical ? h : w, T = vertical ? w : h;
+  const j = J(seed), amp = Math.min(T / 2, 1.1), n = Math.max(2, Math.floor(L / 80)), step = L / n, pts = [];
+  for (let i = 0; i <= n; i++) {
+    let x = step * i;
+    if (i === 0) x += (j() + 1) * 2; else if (i === n) x -= (j() + 1) * 2;
+    pts.push([x, T / 2 + j() * amp]);
+  }
+  const P = p => vertical ? `${f(p[1])} ${f(p[0])}` : `${f(p[0])} ${f(p[1])}`;
+  let d = `M${P(pts[0])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${P(pts[i])} ${P(m)}`;
+  }
+  return d + ` L${P(pts[pts.length - 1])}`;
+}
+function blobPath(w, h, seed) {
+  const j = J(seed), n = 7, pts = [];
+  for (let i = 0; i < n; i++) {
+    const ang = (i + j() * 0.22) / n * 2 * Math.PI, reach = 1.04 + j() * 0.09;
+    pts.push([w / 2 + Math.cos(ang) * w / 2 * reach, h / 2 + Math.sin(ang) * h / 2 * reach]);
+  }
+  const mid = i => { const c = pts[i % n], x = pts[(i + 1) % n]; return [(c[0] + x[0]) / 2, (c[1] + x[1]) / 2]; };
+  let d = `M${f(mid(n - 1)[0])} ${f(mid(n - 1)[1])}`;
+  for (let i = 0; i < n; i++) d += ` Q${f(pts[i][0])} ${f(pts[i][1])} ${f(mid(i)[0])} ${f(mid(i)[1])}`;
+  return d + 'Z';
+}
+const hd = o => `data-hd='${JSON.stringify(o)}'`;
+function paint(root = document) {
+  root.querySelectorAll('[data-hd]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.hd), w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    let body = '';
+    const stroke = `stroke:var(${o.c || '--label'});stroke-opacity:${o.op ?? 1};stroke-width:${o.lw || 1};fill:none;stroke-linecap:round;stroke-linejoin:round;${o.dash ? `stroke-dasharray:${o.dash}` : ''}`;
+    if (o.k === 'box' || o.k === 'ticket') {
+      const d = o.k === 'box' ? boxPath(w, h, o.r, o.seed) : ticketPath(w, h, o.r, o.stub, o.nr, o.seed);
+      if (o.fill) body += `<path d="${d}" style="fill:var(${o.fill});fill-opacity:${o.fop ?? 1}"/>`;
+      body += `<path d="${d}" style="${stroke}"/>`;
+    } else if (o.k === 'rule') {
+      body = `<path d="${rulePath(w, h, o.seed, o.v)}" style="${stroke}"/>`;
+    } else if (o.k === 'blob') {
+      body = `<path d="${blobPath(w, h, o.seed)}" style="fill:var(--accent);fill-opacity:${o.op ?? .08}"/>`;
+    }
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  });
+}
+
+// ---------- 红勾和 A ----------
+let uid = 0;
+function tickSVG(w, delay, isStatic) {
+  const id = 'm' + (uid++), h = Math.round(w * 275 / 440);
+  return `<svg width="${w}" height="${h}" viewBox="330 478 440 275" style="display:block;overflow:visible">
+    <mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <path class="${isStatic ? '' : 'draw'}" d="M372 588 L455 702 L729 526" stroke="#fff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round" fill="none" style="--len:480;--d:360ms;--delay:${delay}ms"/>
+    </mask>
+    <use href="#tickshape" width="1024" height="1024" fill="url(#tg)" mask="url(#${id})"/></svg>`;
+}
+function markSVG(w, light) {
+  const h = Math.round(w * 1.2), color = light ? '#F1EFE8' : 'currentColor';
+  return `<svg width="${w}" height="${h}" viewBox="200 130 625 750" style="display:block">
+    <use href="#abody" width="1024" height="1024" fill="${color}"/>
+    <use href="#tickshape" width="1024" height="1024" fill="url(#tg)"/></svg>`;
+}
+const ic = (id, cls = 'ic') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
+const chev = `<svg class="chev"><use href="#i-chev"/></svg>`;
+const tick = (w, delay, st) => `<span data-tick="${w}" data-delay="${delay || 0}" ${st ? 'data-static="1"' : ''}></span>`;
+function hydrateTicks(root) {
+  root.querySelectorAll('[data-tick]').forEach(el => { el.innerHTML = tickSVG(+el.dataset.tick, +el.dataset.delay, el.dataset.static === '1'); });
+}
+
+// ---------- 数据 ----------
+const groups = [
+  { t: 'AI', items: [['spark', '每月 300 点', 'AI 记账、AI 对话都能用，当月有效']] },
+  { t: '看得更深', items: [['pie', '分类统计', '环形图看每类花了多少，单独切周期'], ['trend', '资产分析', '净资产走势、负债率、构成和排行']] },
+  { t: '管得更多', items: [['card', '订阅不限个数', '免费版最多 3 个'], ['loop', '周期记账不限条数', '免费版最多 3 条']] },
+];
+const status = `<div class="status"><span>9:41</span><i>●●● ◗ ▮</i></div>`;
+const darkCard = `<div class="dcard rise" style="--delay:0ms"><div><div class="nm serif">芽豆资产会员</div><div class="en">YADO ASSET PLUS</div></div>
+  <div class="pts"><b class="serif">300</b><span>点 / 月 · 约值 ¥30</span></div><div class="mk">${markSVG(92, true)}</div></div>`;
+const sheetTop = `<div class="grab"></div><div class="sheet-top"><div class="round">✕</div><div class="textbtn">恢复购买</div></div>`;
+const legal = `<div class="legal">到期自动续费，在当期结束前至少 24 小时到 App Store 取消即可<br>用户协议　　隐私政策</div>`;
+
+function perksNow() {
+  let n = 0;
+  return groups.map(g => `<div class="nowg"><div class="gt">${tick(16, 0, true)}<span class="serif">${g.t}</span></div><div class="grid">` +
+    g.items.map(([i, t, d]) => { const k = n++; return `<div class="cell rise" style="--delay:${400 + k * 70}ms">${ic(i)}<span class="corner">${tick(22, 700 + k * 110)}</span><b>${t}</b><span>${d}</span></div>`; }).join('') +
+    `</div></div>`).join('') + `<div class="fine">以后新增的会员功能，会员直接就有。</div>`;
+}
+function perksA() {
+  let n = 0;
+  return groups.map((g, gi) => `<div class="ga"><div class="gh serif">${g.t}</div><div class="hr" ${hd({ k: 'rule', seed: 70 + gi, op: .6, lw: 1.3 })}></div>` +
+    g.items.map(([i, t, d], ii) => { const k = n++;
+      return (ii ? `<div class="rr" ${hd({ k: 'rule', seed: 90 + k, op: .16, lw: 1 })}></div>` : '') +
+        `<div class="ra rise" style="--delay:${400 + k * 70}ms"><div class="blob" ${hd({ k: 'blob', seed: 30 + k })}>${ic(i)}</div><div class="tx"><b>${t}</b><span>${d}</span></div>${tick(22, 750 + k * 120)}</div>`; }).join('') +
+    `</div>`).join('') + `<div class="fine">以后新增的会员功能，会员直接就有。</div>`;
+}
+function perksB() {
+  let n = 0;
+  return groups.map((g, gi) => `<div class="gb"><div class="ghb serif">${g.t}</div><div ${hd({ k: 'box', r: 16, seed: 50 + gi, op: .4, lw: 1.1 })}>` +
+    g.items.map(([i, t, d], ii) => { const k = n++;
+      return (ii ? `<div class="rbr" ${hd({ k: 'rule', seed: 90 + k, op: .16, lw: 1 })}></div>` : '') +
+        `<div class="rb rise" style="--delay:${400 + k * 70}ms"><div class="ib">${ic(i)}</div><div class="tx"><b>${t}</b><span>${d}</span></div>${tick(20, 750 + k * 120)}</div>`; }).join('') +
+    `</div></div>`).join('') + `<div class="fine">以后新增的会员功能，会员直接就有。</div>`;
+}
+function tiles(style) {
+  const plan = (on, name, p, u, r, seed) => {
+    const deco = style === 'now' ? '' : hd({ k: 'box', r: 16, seed, op: on ? .9 : .4, lw: on ? 1.8 : 1.1, fill: '--accent', fop: on ? .06 : 0 });
+    return `<div class="tile ${style === 'now' ? 'now' : 'new'} ${on ? 'on' : ''}" ${deco} data-seed="${seed}"><span class="corner">${tick(26, 0, true)}</span>
+      <div class="r1">${name}<span class="tag">新人专享</span></div><div class="r2"><span class="p serif">${p}</span><span class="u">${u}</span></div><div class="r3">${r}</div></div>`;
+  };
+  return `<div class="tiles">${plan(true, '年付', '¥88', '首年', '之后每年 ¥128', 61)}${plan(false, '月付', '¥6', '首月', '之后每月 ¥18', 62)}</div>`;
+}
+function sheet(id, perks, tileStyle) {
+  const el = document.getElementById(id);
+  el.innerHTML = status + `<div class="sheet">${sheetTop}<div class="sc">${darkCard}${perks}</div>
+    <div class="foot">${tiles(tileStyle)}<div class="cta">支付 ¥88 开通一年</div>${legal}</div></div>`;
+}
+sheet('s0', perksNow(), 'now');
+sheet('sA', perksA(), 'new');
+sheet('sB', perksB(), 'new');
+
+// ---------- 「我的」页 ----------
+const settings = (seed) => {
+  const rows = [['doc', '账单'], ['repeat', '周期记账'], ['card', '订阅'], ['grid', '分类管理']];
+  return `<div ${hd({ k: 'box', r: 16, seed, op: .4, lw: 1.1 })}>` + rows.map(([i, t], k) =>
+    (k ? `<div class="prr" ${hd({ k: 'rule', seed: seed + k, op: .16, lw: 1 })}></div>` : '') +
+    `<div class="prow"><div class="ib">${ic(i)}</div><span class="sp">${t}</span>${chev}</div>`).join('') + `</div>`;
+};
+const profileHead = status + `<div class="ptitle">我的</div><div class="avatar"></div><div class="pname serif">yado</div><div class="psub">已开启云端同步</div>`;
+const entryNow = `<div class="entry nowticket" ${hd({ k: 'ticket', r: 20, stub: 86, nr: 8, seed: 1, op: 1, lw: 1.3, fill: '--surface', fop: 1, perfect: 1 })}>
+  <div class="main">${markSVG(30)}<div><div class="tt">开通芽豆资产会员</div><div class="dd">每月 300 点 · 分类统计 · 资产分析</div></div></div>
+  <div class="perf" ${hd({ k: 'rule', seed: 0, v: 1, op: .35, lw: 1.5, dash: '4 4' })}></div><div class="stub">${chev}</div></div>`;
+const entryBox = `<div class="entry box" ${hd({ k: 'box', r: 22, seed: 21, op: .85, lw: 1.5 })}>
+  <div class="main">${markSVG(30)}<div><div class="tt">开通芽豆资产会员</div><div class="dd">每月 300 点 · 分类统计 · 资产分析</div></div></div>
+  <div class="side"><span class="p serif">¥88</span><small>新人首年</small></div></div>`;
+const entryTicket = `<div class="entry" ${hd({ k: 'ticket', r: 20, stub: 86, nr: 8, seed: 23, op: .85, lw: 1.5 })}>
+  <div class="main">${markSVG(30)}<div><div class="tt">开通芽豆资产会员</div><div class="dd">每月 300 点 · 分类统计 · 资产分析</div></div></div>
+  <div class="perf" ${hd({ k: 'rule', seed: 5, v: 1, op: .35, lw: 1.3, dash: '3.5 4' })}></div><div class="stub"><span class="p serif">¥88</span><small>新人首年</small></div></div>`;
+function profile(id, entry) {
+  document.getElementById(id).innerHTML = profileHead + `<div class="pbody">${entry}${settings(40)}</div>`;
+}
+profile('p0', entryNow); profile('p1', entryBox); profile('p2', entryTicket);
+
+const memberNow = `<div class="entry" style="color:#F1EFE8">
+  <div style="position:absolute;inset:0;border-radius:20px;background:linear-gradient(135deg,#2D2F33,#101113);-webkit-mask:radial-gradient(circle 8px at calc(100% - 86px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 8px at calc(100% - 86px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat"></div>
+  <div class="main" style="position:relative">${markSVG(30, true)}<div><div class="tt serif">芽豆资产会员</div><div class="dd" style="color:rgba(241,239,232,.68)">2027年12月8日 自动续费</div></div></div>
+  <div class="stub" style="position:relative;transform:rotate(-8deg)">${tickSVG(40, 0, true)}</div></div>`;
+const memberBox = `<div class="entry box" ${hd({ k: 'box', r: 22, seed: 21, op: .85, lw: 1.5 })}>
+  <div class="main">${markSVG(30)}<div><div class="tt serif">芽豆资产会员</div><div class="dd">2027年12月8日 自动续费</div></div></div>
+  <div class="side" style="transform:rotate(-8deg);padding-right:22px">${tickSVG(40, 0, true)}</div></div>`;
+const memberTicket = `<div class="entry" ${hd({ k: 'ticket', r: 20, stub: 86, nr: 8, seed: 23, op: .85, lw: 1.5 })}>
+  <div class="main">${markSVG(30)}<div><div class="tt serif">芽豆资产会员</div><div class="dd">2027年12月8日 自动续费</div></div></div>
+  <div class="perf" ${hd({ k: 'rule', seed: 5, v: 1, op: .35, lw: 1.3, dash: '3.5 4' })}></div><div class="stub" style="transform:rotate(-8deg)">${tickSVG(40, 0, true)}</div></div>`;
+document.getElementById('m0').innerHTML = `<div class="cap">开通以后</div>` + memberNow;
+document.getElementById('m1').innerHTML = `<div class="cap">开通以后</div>` + memberBox;
+document.getElementById('m2').innerHTML = `<div class="cap">开通以后</div>` + memberTicket;
+
+// ---------- 订阅页 ----------
+const navSub = status + `<div class="nav"><div class="round">‹</div><b>订阅</b><div class="round">+</div></div><div class="seg"><span>概览</span><span>日历</span></div>`;
+const limitInner = `<div class="tx"><b>免费版可以记 3 个订阅</b><span>已经记满了。开通会员不限个数，已有的照常提醒。</span></div>
+  <div class="act"><span class="pill">开通</span><small>首年 ¥88</small></div>`;
+const limitNow = `<div class="limit now">${limitInner}</div>`;
+const limitNew = `<div class="limit" ${hd({ k: 'box', r: 16, seed: 77, op: .4, lw: 1.1 })}>${limitInner}</div>`;
+const subs = [['spark', 'XGPT', '18 天后', '每月 · 27/12 扣费', 'US$20.00'], ['cloud', 'cloud', '18 天后', '每月 · 27/12 扣费', 'US$800.00']];
+function tickets(handDrawn) {
+  return subs.map(([i, n, chip, sub, amt], k) => {
+    const shape = handDrawn
+      ? hd({ k: 'ticket', r: 16, stub: 108, nr: 6.5, seed: 200 + k, op: .3, lw: 1.1 })
+      : hd({ k: 'ticket', r: 16, stub: 108, nr: 6.5, seed: 0, op: .22, lw: 1, fill: '--surface', fop: 1, perfect: 1 });
+    const perf = handDrawn ? hd({ k: 'rule', seed: 210 + k, v: 1, op: .25, lw: 1, dash: '3.5 3.5' }) : hd({ k: 'rule', seed: 0, v: 1, op: .2, lw: 1, dash: '3.5 3.5', perfect: 1 });
+    return `<div class="tk" ${shape}><div class="m"><div class="blob" ${hd({ k: 'blob', seed: 300 + k })}>${ic(i)}</div><div><b>${n}<i>${chip}</i></b><span>${sub}</span></div></div>
+      <div class="perf" ${perf}></div><div class="s serif">${amt}</div></div>`;
+  }).join('');
+}
+const subHead = `<div class="sh"><b>全部订阅</b><span>3 项</span></div><div class="shr" ${hd({ k: 'rule', seed: 9, op: .6, lw: 1.3 })}></div>`;
+document.getElementById('t0').innerHTML = navSub + `<div class="sbody">${limitNow}${subHead}${tickets(false)}</div>`;
+document.getElementById('t1').innerHTML = navSub + `<div class="sbody">${limitNew}${subHead}${tickets(true)}</div>`;
+document.getElementById('t2').innerHTML = navSub + `<div class="sbody">${limitNew}${subHead}${tickets(false)}</div>`;
+
+// 「现在」的形状要画成电脑直线：把抖动关掉
+const _J = J;
+function paintAll() {
+  document.querySelectorAll('[data-hd]').forEach(el => { const o = JSON.parse(el.dataset.hd); el.dataset.perfect = o.perfect ? '1' : ''; });
+  paint();
+  // 把 perfect 的重画一遍：不抖动
+  document.querySelectorAll('[data-perfect="1"]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.hd), w = el.offsetWidth, h = el.offsetHeight;
+    let d;
+    if (o.k === 'ticket') {
+      const r = o.r, nx = w - o.stub, nr = o.nr;
+      d = `M${r} 0 H${nx - nr} A${nr} ${nr} 0 0 0 ${nx + nr} 0 H${w - r} Q${w} 0 ${w} ${r} V${h - r} Q${w} ${h} ${w - r} ${h} H${nx + nr} A${nr} ${nr} 0 0 0 ${nx - nr} ${h} H${r} Q0 ${h} 0 ${h - r} V${r} Q0 0 ${r} 0 Z`;
+    } else if (o.k === 'rule') {
+      d = o.v ? `M${w / 2} 0 V${h}` : `M0 ${h / 2} H${w}`;
+    }
+    const st = `stroke:var(--label);stroke-opacity:${o.op};stroke-width:${o.lw};fill:none;${o.dash ? `stroke-dasharray:${o.dash}` : ''}`;
+    const fill = o.fill ? `<path d="${d}" style="fill:var(${o.fill})"/>` : '';
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${fill}<path d="${d}" style="${st}"/></svg>`);
+  });
+}
+
+// 价格卡点选
+document.querySelectorAll('.tiles').forEach(group => {
+  group.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => {
+    group.querySelectorAll('.tile').forEach(x => {
+      const on = x === t; x.classList.toggle('on', on);
+      if (x.classList.contains('new')) {
+        x.dataset.hd = JSON.stringify({ k: 'box', r: 16, seed: +x.dataset.seed, op: on ? .9 : .4, lw: on ? 1.8 : 1.1, fill: '--accent', fop: on ? .06 : 0 });
+      }
+    });
+    const c = t.querySelector('.corner span'); c.innerHTML = tickSVG(26, 0, false);
+    group.parentElement.querySelector('.cta').textContent = t.querySelector('.r1').firstChild.textContent === '年付' ? '支付 ¥88 开通一年' : '支付 ¥6 开通一个月';
+    paintAll();
+  }));
+});
+
+function replay() {
+  document.querySelectorAll('.anim').forEach(p => { p.classList.remove('final'); hydrateTicks(p); p.querySelectorAll('.rise').forEach(r => { r.style.animation = 'none'; void r.offsetWidth; r.style.animation = ''; }); });
+}
+function toggleSlow() {
+  const on = document.documentElement.style.getPropertyValue('--slow') === '4';
+  document.documentElement.style.setProperty('--slow', on ? '1' : '4');
+  document.getElementById('slowbtn').classList.toggle('off', on); replay();
+}
+function toggleDark() {
+  document.body.classList.toggle('dark');
+  document.getElementById('darkbtn').classList.toggle('off', !document.body.classList.contains('dark'));
+}
+const qs = new URLSearchParams(location.search);
+if (qs.has('dark')) toggleDark();
+hydrateTicks(document);
+document.fonts.ready.then(() => { paintAll(); });
+paintAll();
+if (qs.has('final')) document.querySelectorAll('.anim').forEach(a => a.classList.add('final'));
+</script>
+</body></html>

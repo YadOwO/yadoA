@@ -22,6 +22,15 @@ struct AccountSummaryCard: View {
     /// 卡片能点进资产分析页时为 true：显示一个向右的箭头，读屏提示点按打开；首次引导的示例不能点，保持默认 false。
     var showsDisclosure = false
 
+    /// 资产分析只给会员：非会员时箭头前加一个会员标识，点开是会员功能演示。
+    var showsMembershipBadge = false
+
+    /// 会员时在卡片右上角盖会员印，和首页汇总框的印一样只是身份记号；首次引导的示例不盖。
+    var showsMemberSeal = false
+
+    /// 圣诞季挂积雪、冬青和彩灯，会员印戴圣诞帽；首次引导的示例不挂。
+    var showsChristmas = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
@@ -69,6 +78,13 @@ struct AccountSummaryCard: View {
                     tone: presentation.liabilitiesTone
                 )
             }
+
+            // 外币账户折不成主货币（本机还没取到过汇率）时没算进汇总，说一声
+            if let missingRateText {
+                Text(missingRateText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,15 +99,51 @@ struct AccountSummaryCard: View {
                 )
         }
         .startPageDecoration(isEnabled: startPage == .accounts, cornerRadius: 22, seed: 21)
+        // 圣诞季框顶落雪、插冬青，框底挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
+        .christmasBoxDecoration(
+            isEnabled: showsChristmas,
+            showsLights: true,
+            boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts),
+            placement: .accountsSummary
+        )
+        // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角，位置和首页的印一致
+        .overlay(alignment: .topTrailing) {
+            if showsMemberSeal {
+                let outsets = StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts)
+                MembershipSeal(
+                    size: 30,
+                    seed: "accounts.summary.seal".handDrawnSeed,
+                    angle: -9,
+                    placement: .accountsSummary,
+                    wearsSantaHat: showsChristmas
+                )
+                    // 一半压在框线上、一半落在纸面外
+                    .offset(x: -(18 + outsets.trailing), y: -13 + outsets.top)
+            }
+        }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(presentation.accessibilityLabel)
+        .accessibilityLabel(
+            [presentation.accessibilityLabel, missingRateText].compactMap { $0 }.joined(separator: ", ")
+        )
         .accessibilityValue(trendAccessibilityValue)
         .accessibilityHint(
-            showsDisclosure
+            showsMembershipBadge
+                ? AccountLocalization.string("membership.locked.hint", locale: locale)
+                : showsDisclosure
                 ? AccountLocalization.string("account.trend.open_hint", locale: locale)
                 : ""
         )
         .accessibilityIdentifier("account-list-summary-card")
+    }
+
+    /// 有外币账户缺汇率、没算进汇总时的说明；卡片上显示，读屏也要念。都算进去了时为空。
+    private var missingRateText: String? {
+        guard presentation.unconvertedAccountCount > 0 else { return nil }
+        return String(
+            format: AccountLocalization.string("account.summary.missing_rate_format", locale: locale),
+            locale: locale,
+            presentation.unconvertedAccountCount
+        )
     }
 
     /// 是否在净资产下面画迷你走势：传了走势且至少两个点。
@@ -99,11 +151,16 @@ struct AccountSummaryCard: View {
         trend?.canDraw == true
     }
 
-    /// 向右的箭头，提示整张卡片能点进资产分析页。
+    /// 向右的箭头，提示整张卡片能点进资产分析页；非会员时前面加会员标识。
     private var disclosureChevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.tertiary)
+        HStack(spacing: 6) {
+            if showsMembershipBadge {
+                MembershipBadge()
+            }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
     }
 
     /// 迷你走势的播报：「较 2026/8/17，+¥1,234.00」；没有走势时为空。

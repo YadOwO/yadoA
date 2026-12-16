@@ -45,6 +45,9 @@ final class AIPointsShop {
         /// 没能发起购买（商品已下架、App Store 暂时不可用等），没有扣款。
         case failed
 
+        /// 测试版（TestFlight）的购买，不扣款、不发放点数；带上原因，额度用完和账号不发放的说法不同。
+        case testPurchaseWithheld(AIStoreWithheldReason)
+
         var id: String {
             switch self {
             case let .credited(points): "credited-\(points)"
@@ -53,6 +56,7 @@ final class AIPointsShop {
             case .otherAccount: "otherAccount"
             case .cannotCredit: "cannotCredit"
             case .failed: "failed"
+            case let .testPurchaseWithheld(reason): "testPurchaseWithheld-\(reason.rawValue)"
             }
         }
     }
@@ -417,7 +421,11 @@ final class AIPointsShop {
     static func notice(for result: DeliveryResult) -> PurchaseNotice? {
         switch result {
         case let .delivered(purchase):
-            purchase.status == .revoked ? nil : .credited(points: purchase.points)
+            switch purchase.status {
+            case .revoked: nil
+            case .withheld: .testPurchaseWithheld(purchase.withheldReason ?? .notAllowlisted)
+            case .credited, .duplicate, .unknown: .credited(points: purchase.points)
+            }
         case .abandoned:
             .cannotCredit
         case .deferred(.otherAccount):

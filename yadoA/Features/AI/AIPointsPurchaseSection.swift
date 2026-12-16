@@ -320,6 +320,7 @@ struct AIPointsPurchaseSection: View {
         case .otherAccount: text("ai.store.notice.otherAccount.title")
         case .cannotCredit: text("ai.store.notice.cannotCredit.title")
         case .failed: text("ai.store.notice.failed.title")
+        case .testPurchaseWithheld: text("ai.store.notice.testWithheld.title")
         case nil: ""
         }
     }
@@ -340,6 +341,8 @@ struct AIPointsPurchaseSection: View {
         case .otherAccount: text("ai.store.notice.otherAccount.message")
         case .cannotCredit: text("ai.store.notice.cannotCredit.message")
         case .failed: text("ai.store.notice.failed.message")
+        case .testPurchaseWithheld(.notAllowlisted): text("ai.store.notice.testWithheld.message")
+        case .testPurchaseWithheld(.dailyCap): text("ai.store.notice.testWithheld.dailyCap.message")
         }
     }
 

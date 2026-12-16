@@ -16,7 +16,7 @@ struct AccountRowPresentation: Identifiable, Equatable {
     /// 使用账户自身货币代码格式化后的金额。
     let formattedAmount: String
 
-    /// 明确表达余额、金额或债务含义的可见标签。
+    /// 明确表达余额、金额或债务含义的可见标签；不计入净资产的账户（和物品估值）写「不计入净资产」。
     let amountLabel: String
 
     /// 同时包含金融语义与金额的无障碍播报文本。
@@ -30,6 +30,9 @@ struct AccountRowPresentation: Identifiable, Equatable {
 
     /// 品牌图片或类型降级图标。
     let icon: AccountIconPresentation
+
+    /// 外币账户余额折成主货币的小字「≈ ¥3,580.00」；普通账户或本机没有汇率时为 `nil`。账户页的行写在余额下面。
+    var approximateAmount: String? = nil
 }
 
 /// 账户列表顶部资产汇总卡片的展示数据。
@@ -55,6 +58,9 @@ struct AccountSummaryPresentation: Equatable {
     /// 包含三项汇总和金额的完整播报文本。
     let accessibilityLabel: String
 
+    /// 本机还没有汇率、没能折成主货币而没算进汇总的外币账户个数；汇总卡片据此加一行说明。
+    var unconvertedAccountCount = 0
+
     /// 净资产为负时用负向色提示，否则保持墨色。
     var netAssetsTone: AmountTone { netAssets < 0 ? .negative : .neutral }
 
@@ -66,27 +72,40 @@ struct AccountSummaryPresentation: Equatable {
     /// 未知账户类型按资产处理，以避免损坏或未来类型的余额从总览中无提示消失；「不关联账户」不是资产，不计入。
     ///
     /// - Parameters:
-    ///   - accounts: 账户；停用的和「不关联账户」会被排除。
+    ///   - accounts: 账户；只算 `Account.countsTowardNetWorth` 的，停用的、「不关联账户」和用户关掉「计入净资产」的都排除。
     ///   - additionalAssets: 额外计入资产的金额，只用于计入净资产的芽豆有物物品估值；负债不受影响。
     ///   - locale: 金额与播报文本使用的语言环境。
     ///   - currencyCode: 金额展示使用的账本币种。
+    ///   - rate: 查汇率（1 外币折合多少账本币种），外币账户按它折算后再加；为空时用本机的 `ExchangeRateStore.shared`。
+    ///     没有汇率的外币账户不算进去，个数记在 `unconvertedAccountCount`。
     static func summary(
         for accounts: [Account],
         additionalAssets: Decimal = .zero,
         locale: Locale = .current,
-        currencyCode: String
+        currencyCode: String,
+        rate: ((_ from: String) -> Decimal?)? = nil
     ) -> AccountSummaryPresentation {
         var assets = additionalAssets
         var liabilities = Decimal.zero
+        var unconverted = 0
+        let lookup = rate ?? { ExchangeRateStore.shared.rate(from: $0, to: currencyCode) }
 
-        for account in accounts where account.isActive && !account.isUnlinked {
+        for account in accounts where account.countsTowardNetWorth {
+            guard let balance = AccountBalanceConversion.mainBalance(
+                of: account, mainCurrencyCode: currencyCode, rate: lookup
+            ) else {
+                unconverted += 1
+                continue
+            }
             if account.accountType?.expenseBalanceEffect == .increaseDebt {
-                liabilities += account.balance
+                liabilities += balance
             } else {
-                assets += account.balance
+                assets += balance
             }
         }
-        return summary(assets: assets, liabilities: liabilities, locale: locale, currencyCode: currencyCode)
+        var result = summary(assets: assets, liabilities: liabilities, locale: locale, currencyCode: currencyCode)
+        result.unconvertedAccountCount = unconverted
+        return result
     }
 
     /// 由已经汇总好的资产和负债生成展示数据；首次引导的示例账户也用它，和账户页保持同一种写法。
@@ -156,17 +175,26 @@ enum AccountListPresentation {
         if account.isUnlinked {
             return unlinkedRow(locale: locale)
         }
-        return row(
+        var presentation = row(
             id: account.id,
             accountType: account.accountType,
             templateID: account.templateID,
             name: account.name,
             lastFourDigits: account.lastFourDigits,
             balance: account.balance,
-            currencyCode: account.currencyCode,
+            // 外币账户按它自己的币种显示余额
+            currencyCode: account.balanceCurrencyCode,
+            countsTowardNetWorth: !account.excludedFromNetWorth,
             locale: locale,
             isDefault: isDefault
         )
+        // 账户的 `currencyCode` 就是账本币种
+        presentation.approximateAmount = AccountBalanceConversion.approximateText(
+            for: account,
+            mainCurrencyCode: account.currencyCode,
+            locale: locale
+        ) { ExchangeRateStore.shared.rate(from: $0, to: account.currencyCode) }
+        return presentation
     }
 
     /// 由账户字段生成行展示数据；首次引导的示例账户不落库，也用它得到与账户页一致的一行。
@@ -179,6 +207,7 @@ enum AccountListPresentation {
     ///   - lastFourDigits: 卡号后四位。
     ///   - balance: 当前余额或欠款。
     ///   - currencyCode: ISO 货币代码。
+    ///   - countsTowardNetWorth: 账户是否计入净资产；不计入时金额上方的标签换成「不计入净资产」，余额照常显示。
     ///   - locale: 文案与金额使用的语言环境。
     ///   - isDefault: 是否为默认记账账户。
     /// - Returns: 账户行展示数据。
@@ -190,14 +219,18 @@ enum AccountListPresentation {
         lastFourDigits: String?,
         balance: Decimal,
         currencyCode: String,
+        countsTowardNetWorth: Bool = true,
         locale: Locale = .current,
         isDefault: Bool = false
     ) -> AccountRowPresentation {
         let template = template(id: templateID, accountType: accountType)
         let typeTitle = accountType?.title(locale: locale)
             ?? AccountLocalization.string("account.type.unknown.title", locale: locale)
-        let amountLabel = accountType?.amountLabel(locale: locale)
-            ?? AccountLocalization.string("account.amount.value", locale: locale)
+        // 与物品估值同一个写法：不计入净资产时标签说明这一点，「余额」「欠款」的含义由类型那一行交代
+        let amountLabel = countsTowardNetWorth
+            ? accountType?.amountLabel(locale: locale)
+                ?? AccountLocalization.string("account.amount.value", locale: locale)
+            : AccountLocalization.string("account.amount.not_in_net_worth", locale: locale)
         let formattedAmount = balance.formattedCurrency(locale: locale, currencyCode: currencyCode)
         let detail: String
         // 银行的卡名称里已经有卡种（「招商银行信用卡」），这一行只写尾号，不再重复卡种
@@ -310,14 +343,16 @@ enum NegativeDebtHint {
         accountType?.expenseBalanceEffect == .increaseDebt && balance < 0
     }
 
-    /// 需要提示的账户：启用中、欠款为负、用户没有确认过，保持传入的顺序。
+    /// 需要提示的账户：启用中、计入净资产、欠款为负、用户没有确认过，保持传入的顺序。
+    ///
+    /// 关掉「计入净资产」的账户不提示：它的欠款不影响净资产，提示里「净资产可能偏高」的说法不成立。
     ///
     /// - Parameters:
     ///   - accounts: 按显示顺序排好的账户。
     ///   - dismissedIDs: 用户确认过「确实多还了」的账户。
     static func accounts(in accounts: [Account], dismissedIDs: Set<UUID>) -> [Account] {
         accounts.filter { account in
-            account.isActive
+            account.countsTowardNetWorth
                 && !dismissedIDs.contains(account.id)
                 && isNegativeDebt(accountType: account.accountType, balance: account.balance)
         }

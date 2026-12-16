@@ -23,6 +23,9 @@ protocol BookkeepingEntryFormFlow: ObservableObject {
     /// 备注原始值；留空时流水展示回退到分类名称。
     var formNote: String { get }
 
+    /// 选的外币和汇率；为空表示按主货币记。
+    var formForeignCurrency: ForeignCurrencySelection? { get }
+
     /// 当前是否正在保存。
     var isSaving: Bool { get }
 
@@ -56,6 +59,12 @@ protocol BookkeepingEntryFormFlow: ObservableObject {
     /// 修改备注。
     func updateNote(_ note: String)
 
+    /// 换记账币种：`nil` 回到主货币；已填金额按新币种的小数位截掉多余的小数。
+    func selectForeignCurrency(_ selection: ForeignCurrencySelection?, fractionDigits: Int)
+
+    /// 写入外币的汇率（本机后来取到了汇率，或用户手改了主货币金额）；没选外币时忽略。
+    func updateExchangeRate(_ rate: Decimal)
+
     /// 执行一次显式保存，仅在持久化成功后调用 `onSaved`。
     func submit(onSaved: @escaping @MainActor () -> Void) async
 }
@@ -73,6 +82,8 @@ extension DiningExpenseEntryFlow: BookkeepingEntryFormFlow {
     var formTransactionDate: Date { transactionDate }
 
     var formNote: String { draft.note }
+
+    var formForeignCurrency: ForeignCurrencySelection? { draft.foreignCurrency }
 
     var isEntryRemoved: Bool { false }
 
@@ -117,5 +128,19 @@ extension DiningExpenseEditFlow: BookkeepingEntryFormFlow {
 
     func updateNote(_ note: String) {
         update { $0.note = note }
+    }
+
+    var formForeignCurrency: ForeignCurrencySelection? { draft.foreignCurrency }
+
+    func selectForeignCurrency(_ selection: ForeignCurrencySelection?, fractionDigits: Int) {
+        update {
+            $0.foreignCurrency = selection
+            $0.amountText = AmountExpression.droppingFractionDigits(from: $0.amountText, fractionDigits: fractionDigits)
+        }
+    }
+
+    func updateExchangeRate(_ rate: Decimal) {
+        guard draft.foreignCurrency != nil, rate > 0 else { return }
+        update { $0.foreignCurrency?.rate = ForeignAmount.roundedRate(rate) }
     }
 }

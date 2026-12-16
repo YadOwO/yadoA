@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -8,7 +9,7 @@ import SwiftUI
 /// 再点注销才冒出选择框、选择框不选直接关掉后注销按钮再也点不开。现在整个流程只有这一个弹层，不再叠弹窗。
 ///
 /// 本机账本的处理方式没有默认值，必须选一项才能注销，避免误清本机数据。
-/// 确认页还会列出 yado_hub 汇总的各产品云端数据量（芽豆资产的记录数、芽豆有物的物品数、剩余 AI 点数），让用户知道会删掉什么；
+/// 确认页还会列出 yado_hub 汇总的各产品云端数据量（芽豆账本的记录数、芽豆有物的物品数、剩余 AI 点数），让用户知道会删掉什么；
 /// 查不到时只提示一句，不影响注销。
 /// 点注销后要先验证身份（当前邮箱验证码、密码或重新登录，都由 hub 校验），换到 10 分钟有效的注销票据才能调注销接口；
 /// 验证身份和数据清单也在这个弹层里切换，不叠系统弹窗。
@@ -39,6 +40,8 @@ struct AccountDeletionSheet: View {
     @State private var summaryState: SummaryState = .loading
     /// 是否已经发起过数据清单查询，保证只查一次。
     @State private var hasRequestedSummary = false
+    /// 是否正在显示系统的订阅管理页。
+    @State private var isManagingSubscriptions = false
     /// 顶部的轻提示：验证码已发出、身份验证通过时弹出，由 `verificationFlow.notice` 驱动。
     @State private var toast: AppToast?
 
@@ -79,6 +82,7 @@ struct AccountDeletionSheet: View {
             }
             .paperPage()
             .appToast($toast)
+            .manageSubscriptionsSheet(isPresented: $isManagingSubscriptions)
             .navigationTitle(text("account.delete.action"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -157,6 +161,8 @@ struct AccountDeletionSheet: View {
             if authStore.isAuthenticated {
                 summarySection
             }
+
+            subscriptionNotice
 
             ProfileSettingsSection("account.delete.choice.title") {
                 choiceRow(.keepOnDevice, titleKey: "account.delete.choice.keep.option", detailKey: "account.delete.choice.keep.detail")
@@ -403,6 +409,28 @@ struct AccountDeletionSheet: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    /// 提醒注销不会取消 App Store 订阅，并给一个直达系统订阅管理的按钮。
+    private var subscriptionNotice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text("account.delete.subscription.notice"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button {
+                isManagingSubscriptions = true
+            } label: {
+                Text(text("ai.store.manageSubscriptions"))
+                    .font(.footnote.weight(.semibold))
+                    .underline()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("account-deletion-manage-subscriptions")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("account-deletion-subscription-notice")
+    }
+
     /// 上次注销没完成：写明原因，并提醒部分数据可能已删、重试即可完成。
     ///
     /// - Parameter failure: 没完成的原因。
@@ -538,6 +566,8 @@ struct AccountDeletionSheet: View {
         ticket: String,
         syncLifecycle: SyncLifecycle
     ) async -> AccountDeletionOutcome {
+        // 恢复、撤销或清除还在进行时先等它做完，免得清除后又被它写回数据
+        await DataOperationActivity.shared.waitUntilIdle()
         let authStore = authStore
         let api = AccountDeletionAPI(hubAccessToken: { try await authStore.accessTokenForHubService() })
         var remoteError: Error?

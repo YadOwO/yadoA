@@ -101,10 +101,9 @@ struct OnboardingPlantStep: View {
         }
     }
 
-    /// 底部按钮：重看时“写好了”；打开先看记账时直接去记第一笔，先看账户时进入芽豆资产。
+    /// 底部按钮：重看时“写好了”，首次引导直接去记第一笔。
     private var finishTitleKey: String {
-        if store.mode == .replay { return "onboarding.plant.replayDone" }
-        return store.draft.startPage == .accounts ? "onboarding.opening.enter" : "onboarding.plant.start"
+        store.mode == .replay ? "onboarding.plant.replayDone" : "onboarding.plant.start"
     }
 
     // MARK: - 清单
@@ -144,10 +143,11 @@ struct OnboardingPlantStep: View {
         }
     }
 
-    /// 清单的各行；重看时和离线模式（没同意隐私政策）下都没有问账号和同步，不写账本存在哪里和账号这两行，免得和实际情况对不上，点了也回不去。
+    /// 清单的各行；重看时和离线模式（没同意隐私政策）下都没有账号、同步和登录邀请，不写账本存在哪里和账号这两行，免得和实际情况对不上，点了也回不去。
     private var summaryItems: [OnboardingSummaryItem] {
         let items = OnboardingSummary.items(draft: store.draft, displayName: authStore.displayName, locale: locale)
-        return store.mode == .replay || store.isOffline ? items.filter { $0.step != .account } : items
+        guard store.mode == .replay || store.isOffline else { return items }
+        return items.filter { $0.step != .account && $0.step != .signIn }
     }
 
     /// 一行一行写出清单：每写一行打一个勾、芽长一节；写完后豆子落到芽尖上，再出现按钮。
@@ -380,17 +380,16 @@ struct OnboardingSummaryItem: Identifiable, Equatable {
 enum OnboardingSummary {
     /// 小结清单：账本存在哪里一定有一行，其余按回答情况列出。
     ///
+    /// 账本存在哪里：登录了的点回账号那一行改同步；没登录的点回登录邀请，登录后才能开同步。
     /// - Parameters:
     ///   - draft: 回答草稿。
     ///   - displayName: 已登录账号的名称。
     ///   - locale: 文案语言。
     static func items(draft: OnboardingDraft, displayName: String?, locale: Locale) -> [OnboardingSummaryItem] {
-        var items = [OnboardingSummaryItem(step: .account, text: storageText(draft: draft, locale: locale))]
-        if draft.accountOutcome == .signedIn {
-            items.append(OnboardingSummaryItem(step: .account, text: accountText(draft: draft, displayName: displayName, locale: locale)))
-        }
-        if let text = startPageText(draft: draft, locale: locale) {
-            items.append(OnboardingSummaryItem(step: .startPage, text: text))
+        let isSignedIn = draft.accountOutcome == .signedIn
+        var items = [OnboardingSummaryItem(step: isSignedIn ? .account : .signIn, text: storageText(draft: draft, locale: locale))]
+        if isSignedIn {
+            items.append(OnboardingSummaryItem(step: .account, text: accountText(displayName: displayName, locale: locale)))
         }
         if let text = accountsText(draft: draft, locale: locale) {
             items.append(OnboardingSummaryItem(step: draft.hasCloudAccounts ? .account : .accounts, text: text))
@@ -404,14 +403,11 @@ enum OnboardingSummary {
         case .privacy:
             return string("onboarding.history.privacy", locale)
         case .account:
-            guard draft.accountOutcome != nil else { return nil }
-            var parts = [accountText(draft: draft, displayName: displayName, locale: locale)]
-            if draft.accountOutcome == .signedIn {
-                parts.append(storageText(draft: draft, locale: locale))
-            }
-            return parts.joined(separator: " · ")
-        case .startPage:
-            return startPageText(draft: draft, locale: locale)
+            guard draft.accountOutcome == .signedIn else { return nil }
+            return [
+                accountText(displayName: displayName, locale: locale),
+                storageText(draft: draft, locale: locale),
+            ].joined(separator: " · ")
         case .accounts:
             return accountsText(draft: draft, locale: locale)
         case .opening, .voiceDemo, .insight, .plant, .signIn:
@@ -424,24 +420,10 @@ enum OnboardingSummary {
         string(draft.syncChoice == .cloud ? "onboarding.summary.storage.cloud" : "onboarding.summary.storage.local", locale)
     }
 
-    /// 芽豆账号的情况。
-    static func accountText(draft: OnboardingDraft, displayName: String?, locale: Locale) -> String {
-        switch draft.accountOutcome {
-        case .signedIn:
-            displayName.map { AccountLocalization.formatted("onboarding.summary.account.signedIn", value: $0, locale: locale) }
-                ?? string("onboarding.summary.account.signedIn.noname", locale)
-        case .offline:
-            string("onboarding.account.offline", locale)
-        case .firstTime, nil:
-            string("onboarding.summary.account.firstTime", locale)
-        }
-    }
-
-    /// 打开先看哪一页；还没答时为 nil。
-    static func startPageText(draft: OnboardingDraft, locale: Locale) -> String? {
-        draft.startPage.map {
-            AccountLocalization.formatted("onboarding.summary.startPage", value: $0.tab.title(locale: locale), locale: locale)
-        }
+    /// 已登录的芽豆账号。
+    static func accountText(displayName: String?, locale: Locale) -> String {
+        displayName.map { AccountLocalization.formatted("onboarding.summary.account.signedIn", value: $0, locale: locale) }
+            ?? string("onboarding.summary.account.signedIn.noname", locale)
     }
 
     /// 建了哪些账户；还没答时为 nil。

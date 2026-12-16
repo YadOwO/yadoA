@@ -79,7 +79,7 @@ struct AccountDisplayNameTests {
         #expect(duplicated[cash.id] == "现金")
     }
 
-    @Test("发给 AI 的账户选项用展示名称，并带最近记账日期")
+    @Test("发给 AI 的账户选项用展示名称，并带最近记账日期和「不计入净资产」标记")
     func sessionContextUsesDisplayNamesAndLastUsedDates() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let context = ModelContext(container)
@@ -87,6 +87,8 @@ struct AccountDisplayNameTests {
         let debit = makeAccount(type: .debitCard, templateID: "debitCard.cmb", name: "招商银行")
         let credit = makeAccount(type: .creditCard, templateID: "creditCard.cmb", name: "招商银行")
         let cash = makeAccount(type: .cash, templateID: nil, name: "现金")
+        // 现金关掉了「计入净资产」：选项里带上标记，其余账户不带
+        cash.excludedFromNetWorth = true
         for account in [debit, credit, cash] {
             context.insert(account)
         }
@@ -114,6 +116,8 @@ struct AccountDisplayNameTests {
         #expect(options[credit.id.uuidString]?.lastUsedDate == "2026-12-01")
         #expect(options[debit.id.uuidString]?.lastUsedDate == "2026-11-03")
         #expect(options[cash.id.uuidString]?.lastUsedDate == nil)
+        #expect(options[cash.id.uuidString]?.excludedFromNetWorth == true)
+        #expect(options[debit.id.uuidString]?.excludedFromNetWorth == nil)
     }
 
     /// 生成尚未插入 context 的账户。

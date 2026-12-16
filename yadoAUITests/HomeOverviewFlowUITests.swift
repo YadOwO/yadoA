@@ -113,15 +113,67 @@ final class HomeOverviewFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home-month-selector"].exists)
     }
 
+    /// 点行里的分类图标：弹出半屏小票，不弹键盘。
     @MainActor
-    func testTransactionTapOpensSharedDetailAndFullEditor() throws {
+    func testTappingRowIconOpensQuickEditWithoutKeyboard() throws {
         let app = launchHomeFixtureInEnglish()
         let transaction = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'home-transaction-'")
         ).firstMatch
 
         XCTAssertTrue(transaction.waitForExistence(timeout: 3))
-        transaction.tap()
+        transaction.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
+
+        XCTAssertTrue(app.textFields["quick-edit-amount"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.navigationBars["Transaction Details"].exists, "点一行不再先进详情")
+        XCTAssertTrue(app.descendants(matching: .any)["quick-edit-category-strip"].exists)
+        XCTAssertTrue(app.buttons["quick-edit-category-more"].exists)
+        XCTAssertTrue(app.textViews["quick-edit-note"].exists || app.textFields["quick-edit-note"].exists)
+        XCTAssertFalse(app.buttons["quick-edit-type-income"].exists, "收支方向放进「更多」分类面板")
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 1), "点图标打开不弹键盘")
+    }
+
+    /// 点行上的金额：小票打开就停在金额上并整段选中，直接输入即替换；完成保存后小票收起，行上是新金额。
+    @MainActor
+    func testTappingRowAmountOpensQuickEditWithAmountSelected() throws {
+        let app = launchHomeFixtureInEnglish()
+        let transaction = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'home-transaction-'")
+        ).firstMatch
+
+        XCTAssertTrue(transaction.waitForExistence(timeout: 3))
+        let identifier = transaction.identifier
+        transaction.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+
+        let amount = app.textFields["quick-edit-amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "点金额打开直接弹键盘")
+        amount.typeText("12")
+        XCTAssertEqual(amount.value as? String, "12")
+        app.buttons["quick-edit-save"].tap()
+
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 3))
+        let row = app.buttons[identifier]
+        let newAmount = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "12.00"),
+            object: row
+        )
+        wait(for: [newAmount], timeout: 6)
+    }
+
+    /// 长按菜单里的「查看详情」仍能进入详情和整页编辑。
+    @MainActor
+    func testLongPressOpensSharedDetailAndFullEditor() throws {
+        let app = launchHomeFixtureInEnglish()
+        let transaction = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'home-transaction-'")
+        ).firstMatch
+
+        XCTAssertTrue(transaction.waitForExistence(timeout: 3))
+        transaction.press(forDuration: 1)
+        let detail = app.buttons["View Details"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 3))
+        detail.tap()
 
         XCTAssertTrue(app.navigationBars["Transaction Details"].waitForExistence(timeout: 3))
         app.buttons["bookkeeping-detail-edit"].tap()

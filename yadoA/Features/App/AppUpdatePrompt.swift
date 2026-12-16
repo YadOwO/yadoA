@@ -18,7 +18,7 @@ final class AppUpdatePrompt {
 
     /// App 的 App Store 数字 ID（正式包的 ID）。
     ///
-    /// dev 包没有自己的 App Store 页面，共用这个 ID，不按环境分支。「需要更新」提示的跳转、「我的」页的「给芽豆资产评分」都用它。
+    /// dev 包没有自己的 App Store 页面，共用这个 ID，不按环境分支。「需要更新」提示的跳转、「我的」页的「给芽豆账本评分」都用它。
     /// 置为 nil 时改用 `AppUpdateNotice` 查到的产品页地址；也没查到过时提示里只有文字和「知道了」按钮，没有跳转按钮。
     nonisolated static let appStoreID: String? = "6835818369"
 

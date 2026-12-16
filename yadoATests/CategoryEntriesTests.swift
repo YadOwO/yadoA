@@ -82,6 +82,61 @@ struct CategoryEntriesTests {
         #expect(entries.summary?.incomeTotal == .zero)
     }
 
+    @Test("分类明细只读本期这个方向的流水，结果与读全部流水相同")
+    func periodQueryMatchesFullScan() throws {
+        let container = try AccountDataContainer.inMemory()
+        let context = ModelContext(container.modelContainer)
+        let english = Locale(identifier: "en")
+        let transactions = [
+            try dining(amount: "30.30", transactionDay: 20260831),
+            try dining(amount: "12.70", transactionDay: 20260801),
+            try dining(amount: "999", transactionDay: 20260901),
+            try dining(amount: "888", transactionDay: 20260731),
+            try AccountTransaction.validatingExpense(
+                id: UUID(), accountID: UUID(), category: .shopping,
+                amount: 50, currencyCode: "CNY", transactionDay: 20260819
+            ),
+            try AccountTransaction.validatingIncome(
+                id: UUID(), accountID: UUID(), category: .salary,
+                amount: 500, currencyCode: "CNY", transactionDay: 20260819
+            )
+        ]
+        for transaction in transactions {
+            context.insert(transaction)
+        }
+        try context.save()
+        let anchorDate = try #require(date(year: 2026, month: 8, day: 19))
+
+        let periodTransactions = try context.fetch(ChartOverviewPresentation.descriptor(
+            period: .month, entryType: .expense, anchorDate: anchorDate, calendar: utcCalendar, locale: english
+        ))
+        let allTransactions = try context.fetch(ChartOverviewPresentation.descriptor())
+        // 本期的支出：两笔餐饮和一笔购物
+        #expect(periodTransactions.count == 3)
+
+        func entries(from source: [AccountTransaction]) -> BookkeepingSearchPresentation {
+            let chart = ChartOverviewPresentation(
+                period: .month, anchorDate: anchorDate, transactions: source,
+                calendar: utcCalendar, locale: english, currencyCode: "CNY"
+            )
+            return BookkeepingSearchPresentation(
+                transactions: source,
+                accounts: [],
+                query: "",
+                timeFilter: chart.dayRange.map(BookkeepingSearchTimeFilter.custom) ?? .all,
+                entryFilter: .expense,
+                categoryID: "expense.dining",
+                calendar: utcCalendar,
+                locale: english
+            )
+        }
+        let narrowed = entries(from: periodTransactions)
+        let full = entries(from: allTransactions)
+        #expect(narrowed.dayGroups == full.dayGroups)
+        #expect(narrowed.summary == full.summary)
+        #expect(narrowed.dayGroups.map(\.transactionDay) == [20260831, 20260801])
+    }
+
     @Test("只给分类条件也会出结果，不会停在搜索初始页")
     func categoryFilterAloneProducesResults() throws {
         let lunch = try dining(amount: "18", transactionDay: 20260819)

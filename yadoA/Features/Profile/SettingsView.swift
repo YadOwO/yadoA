@@ -6,7 +6,7 @@ import UIKit
 ///
 /// 分组顺序为通用、隐私与安全、记账、数据、关于、账号；「清除所有数据」在「数据」分组最后一行，红色显示，点了还要二次确认。
 /// 账号分组第一行进入「账号与安全」（登录方式、绑定邮箱、注销芽豆账号），第二行退出登录。
-/// 「关于」分组最后一行「给芽豆资产评分」，跳到 App Store 的写评论页。
+/// 「关于」分组最后一行「给芽豆账本评分」，跳到 App Store 的写评论页。
 /// 「截图记账」和「重看引导」按环境开关显示，线上暂时隐藏（`AuthConfig.isScreenshotShortcutAvailable` / `isOnboardingReplayAvailable`）。
 struct SettingsView: View {
     @Environment(\.locale) private var locale
@@ -25,6 +25,9 @@ struct SettingsView: View {
     @Environment(AppLockController.self) private var appLock: AppLockController?
     /// 数据联动状态，退出登录时清掉当前账号的物品估值缓存；预览中没有注入时为 nil。
     @Environment(DataLinkStore.self) private var dataLinks: DataLinkStore?
+    /// 退出登录后回到「我的」并弹出「已退出登录」；预览里取不到时为 nil，改用 `dismiss()`。
+    @Environment(\.profileRootReturn) private var returnToProfile
+    @Environment(\.dismiss) private var dismiss
     @Query private var accounts: [Account]
     @Query private var preferences: [BookkeepingPreference]
 
@@ -46,6 +49,8 @@ struct SettingsView: View {
     @AppStorage(BookkeepingReminder.minutesKey) private var reminderMinutes = BookkeepingReminder.defaultMinutes
     /// 登录时选定的服务器地区（`ServerRegion` 的原始值）；观察它，退出后换个地区重新登录时最底下那一行马上跟着变。
     @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
+    /// 开发页选的模拟地区；用于同步刷新底部 ICP 备案号的显隐。
+    @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
     /// 打开提醒时发现通知权限被拒绝。
     @State private var isReminderDeniedPresented = false
     /// 打开应用锁时发现设备没设置密码，提示先去系统设置里设置。
@@ -256,15 +261,35 @@ struct SettingsView: View {
                     }
                 }
 
-                // 最底下写当前账号的服务器地区：登录时按 App Store 地区定下，退出登录前不变；没登录时还没定，不显示
-                if authStore.isAuthenticated {
-                    Text(serverRegionText)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
+                // 最底下写当前账号的服务器地区与大陆 ICP 备案号；均不显示时不占位
+                if authStore.isAuthenticated || showsICPBeian {
+                    VStack(spacing: 4) {
+                        // 服务器地区在登录时按 App Store 地区定下，退出登录前不变；没登录时还没定，不显示
+                        if authStore.isAuthenticated {
+                            Text(serverRegionText)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, 20)
+                                .accessibilityIdentifier("settings-server-region")
+                        }
+
+                        ICPBeianLink(
+                            isSignedIn: authStore.isAuthenticated,
+                            font: .footnote,
+                            accessibilityIdentifier: "settings-icp-beian"
+                        )
+
+                        AIAlgorithmFilingNotice(
+                            isSignedIn: authStore.isAuthenticated,
+                            font: .footnote,
+                            alignment: .center,
+                            accessibilityIdentifier: "settings-ai-algorithm-filing"
+                        )
                         .padding(.horizontal, 20)
-                        .accessibilityIdentifier("settings-server-region")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             .buttonStyle(.plain)
@@ -339,6 +364,7 @@ struct SettingsView: View {
                     // 必须在 signOut 之前、userID 还在时清掉这个账号的联动缓存
                     dataLinks?.clearCurrentUserCache()
                     await authStore.signOut()
+                    finishSignOut()
                 }
             }
             .accessibilityIdentifier("profile-sign-out-confirm")
@@ -579,6 +605,8 @@ struct SettingsView: View {
         guard let syncLifecycle else { return }
         isSigningOut = true
         defer { isSigningOut = false }
+        // 恢复、撤销或清除还在进行时先等它做完，免得清除后又被它写回数据
+        await DataOperationActivity.shared.waitUntilIdle()
         do {
             try await syncLifecycle.prepareForSignOut(choice)
         } catch {
@@ -593,6 +621,16 @@ struct SettingsView: View {
         // 必须在 signOut 之前、userID 还在时清掉这个账号的联动缓存
         dataLinks?.clearCurrentUserCache()
         await authStore.signOut()
+        finishSignOut()
+    }
+
+    /// 退出登录做完后关掉设置页、回到「我的」，在「我的」页顶弹「已退出登录」；不在「我的」Tab 里（预览）时只关掉本页。
+    private func finishSignOut() {
+        if let returnToProfile {
+            returnToProfile(toast: .success(text("auth.sign_out.done"), accessibilityIdentifier: "profile-sign-out-toast"))
+        } else {
+            dismiss()
+        }
     }
 
     /// 币种在设置行里的写法：名称加符号，例如「美元 US$」。
@@ -630,6 +668,15 @@ struct SettingsView: View {
             accounts: accounts
         )
         return id.flatMap { Account.displayNames(for: accounts, locale: locale)[$0] } ?? text("account.management.no_default")
+    }
+
+    /// 当前是否需要展示中国大陆 ICP 备案号；用来决定底部信息区是否占位。
+    private var showsICPBeian: Bool {
+        ICPBeian.isShown(
+            regionOverride: regionOverride,
+            isSignedIn: authStore.isAuthenticated,
+            storedServerRegion: storedServerRegion
+        )
     }
 
     /// 设置页最底下那一行，例如「服务器地区：美国」。

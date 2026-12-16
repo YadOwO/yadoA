@@ -275,6 +275,95 @@ struct HomeOverviewPresentation {
         FetchDescriptor(sortBy: AccountTransactionOrdering.sortDescriptors)
     }
 
+    /// 只读取某个自然月的收支，供首页按月查询，不再把整个账本读进来。
+    ///
+    /// 范围取 `YYYYMM00...YYYYMM99`：同一年月前缀的业务日都算这个月，不存在的日期由投影排除；
+    /// 与 `earlierEntryDescriptor` / `laterEntryDescriptor` 的边界首尾相接，不重不漏。
+    ///
+    /// - Parameter month: 要展示的自然年月。
+    /// - Returns: 按首页稳定顺序排列的当月收支查询。
+    static func descriptor(for month: HomeMonth) -> FetchDescriptor<AccountTransaction> {
+        AccountTransaction.bookkeepingEntriesDescriptor(
+            from: month.value * 100,
+            through: month.value * 100 + 99
+        )
+    }
+
+    /// 早于这个月的收支里最晚的一笔（最多读一条），用来判断往前最近一个有数据的月份。
+    ///
+    /// - Parameter month: 当前展示的自然年月。
+    static func earlierEntryDescriptor(before month: HomeMonth) -> FetchDescriptor<AccountTransaction> {
+        AccountTransaction.latestBookkeepingEntryDescriptor(before: month.value * 100)
+    }
+
+    /// 晚于这个月的收支里最早的一笔（最多读一条），用来判断往后最近一个有数据的月份。
+    ///
+    /// - Parameter month: 当前展示的自然年月。
+    static func laterEntryDescriptor(after month: HomeMonth) -> FetchDescriptor<AccountTransaction> {
+        AccountTransaction.earliestBookkeepingEntryDescriptor(after: month.value * 100 + 99)
+    }
+
+    /// 只用当前月和前后各一个最近的有数据月份组成换月导航，不必知道全部有数据的月份。
+    ///
+    /// 首页只会往前、往后各跳到最近的一个月，并用“有没有任何月份”判断整个账本是否为空，
+    /// 这三项足够得到与全量月份列表相同的结果。
+    ///
+    /// - Parameters:
+    ///   - month: 当前展示的自然年月。
+    ///   - monthHasEntries: 当前月是否有可展示的收支。
+    ///   - earlierEntryDay: 早于当前月最晚一笔收支的业务日；没有时为 `nil`。
+    ///   - laterEntryDay: 晚于当前月最早一笔收支的业务日；没有时为 `nil`。
+    /// - Returns: 只包含这几个月份的导航器。
+    static func monthNavigator(
+        around month: HomeMonth,
+        monthHasEntries: Bool,
+        earlierEntryDay: Int?,
+        laterEntryDay: Int?
+    ) -> HomeMonthNavigator {
+        var months: [HomeMonth] = []
+        if monthHasEntries {
+            months.append(month)
+        }
+        // 查询边界已保证前后两笔不在当前月；年月解不出来的脏业务日直接忽略
+        if let earlier = earlierEntryDay.flatMap({ HomeMonth(value: $0 / 100) }), earlier < month {
+            months.append(earlier)
+        }
+        if let later = laterEntryDay.flatMap({ HomeMonth(value: $0 / 100) }), later > month {
+            months.append(later)
+        }
+        return HomeMonthNavigator(availableMonths: months)
+    }
+
+    /// 首页第一次出现时展示的月份，规则同 `initialMonth(now:calendar:availableMonths:)`，
+    /// 但只读当前月一条、往前最近一条和往后最近一条，不扫描整个账本。
+    ///
+    /// - Parameters:
+    ///   - context: 读取流水的上下文。
+    ///   - now: 注入的当前日期。
+    ///   - calendar: 提供时区和公历规则的日历。
+    /// - Returns: 符合首页初始规则的月份；读取失败时按没有数据处理，停在当前月。
+    static func initialMonth(
+        in context: ModelContext,
+        now: Date = .now,
+        calendar sourceCalendar: Calendar = .current
+    ) -> HomeMonth {
+        let calendar = TransactionDay.gregorianCalendar(basedOn: sourceCalendar)
+        let currentMonth = HomeMonth.containing(now, calendar: calendar)
+        var currentMonthDescriptor = descriptor(for: currentMonth)
+        currentMonthDescriptor.fetchLimit = 1
+        // 读取失败只影响首次停在哪个月，按没有数据处理即可
+        let hasCurrentMonthEntries = !((try? context.fetch(currentMonthDescriptor)) ?? []).isEmpty
+        let earlierDay = (try? context.fetch(earlierEntryDescriptor(before: currentMonth)))?.first?.transactionDay
+        let laterDay = (try? context.fetch(laterEntryDescriptor(after: currentMonth)))?.first?.transactionDay
+        let navigator = monthNavigator(
+            around: currentMonth,
+            monthHasEntries: hasCurrentMonthEntries,
+            earlierEntryDay: earlierDay,
+            laterEntryDay: laterDay
+        )
+        return initialMonth(now: now, calendar: calendar, availableMonths: navigator.availableMonths)
+    }
+
     /// 当前可以修改或删除的流水，规则与流水详情的 `canEdit` 一致：已停用或已不存在的账户下只能查看。
     ///
     /// - Parameters:

@@ -114,6 +114,7 @@ struct AccountDetailView: View {
                     currentBalance: seed.currentBalance,
                     accountType: seed.accountType,
                     initialTargetBalance: seed.initialTargetBalance,
+                    balanceCurrencyCode: seed.balanceCurrencyCode,
                     save: { draft in
                         let repository = LocalBalanceAdjustmentRepository(
                             container: modelContext.container
@@ -289,7 +290,8 @@ private struct AccountDetailQueryContent: View {
             accountID: account.id,
             accountNames: Account.displayNames(for: allAccounts, locale: locale),
             locale: locale,
-            catalog: BookkeepingCategoryCatalog(categories: categories)
+            catalog: BookkeepingCategoryCatalog(categories: categories),
+            accountCurrencyCode: account.balanceCurrencyCode
         )
 
         return List {
@@ -460,10 +462,12 @@ private struct AccountDetailQueryContent: View {
         }
     }
 
-    /// 是否在余额下面提示欠款填成了负数：启用中、能调整余额、欠款为负，且用户没有确认过「确实多还了」。
+    /// 是否在余额下面提示欠款填成了负数：启用中、能调整余额、计入净资产、欠款为负，且用户没有确认过「确实多还了」。
     private func showsNegativeDebtHint(for account: Account, presentation: AccountDetailPresentation) -> Bool {
         presentation.isActive
             && account.supportsBookkeeping
+            // 不计入净资产的账户，欠款填成负数也不会让资产虚高，不提示
+            && !account.excludedFromNetWorth
             && NegativeDebtHint.isNegativeDebt(accountType: account.accountType, balance: account.balance)
             && !NegativeDebtHint.dismissedIDs(from: dismissedNegativeDebtIDs).contains(account.id)
     }
@@ -524,13 +528,20 @@ private struct AccountDetailQueryContent: View {
                     .amountTone(presentation.amountTone)
                     .accessibilityLabel(presentation.amountAccessibilityLabel)
                     .accessibilityIdentifier("account-detail-amount")
+                // 外币账户：余额下面写按今天的汇率折成主货币大约多少
+                if let approximate = presentation.approximateAmount {
+                    Text(verbatim: approximate)
+                        .font(.system(.subheadline, design: .serif).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("account-detail-approximate-amount")
+                }
             }
 
             if showsNegativeDebtHint(for: account, presentation: presentation) {
                 NegativeDebtDetailHint(
                     formattedOwedAmount: (-account.balance).formattedCurrency(
                         locale: locale,
-                        currencyCode: account.currencyCode
+                        currencyCode: account.balanceCurrencyCode
                     ),
                     onFix: {
                         onAdjustBalance(BalanceAdjustmentSheetSeed(
@@ -733,6 +744,9 @@ private struct BalanceAdjustmentSheetSeed: Identifiable {
     /// 预填的目标余额；为 `nil` 时预填当前余额。欠款填成了负数、一键改成正数时使用。
     let initialTargetBalance: Decimal?
 
+    /// 账户余额的币种；外币账户是它自己的币种。
+    let balanceCurrencyCode: String
+
     /// 按账户当前的余额和类型生成。
     ///
     /// - Parameters:
@@ -743,6 +757,7 @@ private struct BalanceAdjustmentSheetSeed: Identifiable {
         currentBalance = account.balance
         accountType = account.accountType
         self.initialTargetBalance = initialTargetBalance
+        balanceCurrencyCode = account.balanceCurrencyCode
     }
 }
 

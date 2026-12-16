@@ -40,6 +40,18 @@ enum VoiceSessionAPIError: Error, Equatable {
 
     /// App 版本低于服务端要求，需要升级后才能使用语音记账。
     case upgradeRequired
+
+    /// 未登录的免费试用次数已用完（或这台设备不能试用），要登录后才能继续用 AI。
+    case guestTrialExhausted
+}
+
+/// 一次会话请求以谁的身份发出。
+enum VoiceRequestIdentity: Equatable {
+    /// 已登录：带 AI 服务的 access token。
+    case account(token: String)
+
+    /// 未登录试用：带设备 ID 和 DeviceCheck 令牌，不带 Authorization。
+    case guest(GuestAICredentials)
 }
 
 /// 发送一步会话请求的能力；测试注入假实现驱动会话循环。
@@ -81,6 +93,9 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
     /// 读取当前账号是否授权上报本次内容；默认未授权。
     private let isTraceConsented: () -> Bool
 
+    /// 未登录时的免费试用；为 nil 时未登录直接按 `notSignedIn` 失败。
+    private let guestTrial: (any GuestAITrialProviding)?
+
     /// 单次请求的超时时长，与服务端单次模型调用的超时、nginx 的读取超时一致。
     ///
     /// 服务端一步最多调用模型两次；第一次的调用不合法、纠正重试又把总时长拖过这里时，这一轮按超时失败，没有写入数据。
@@ -105,18 +120,21 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
     ///   - session: 网络会话。
     ///   - pointsReporter: 每次请求开始时取余额回报动作，用于就地刷新点数显示；通常是 `AIPointsStore.balanceReporter()`。
     ///   - isTraceConsented: 读取当前账号是否打开了“帮助改进 AI”；通常是 `AIPointsStore.isTraceConsented`。
-    ///   - accessToken: 获取 access token 的动作，抛出 `ServiceAuthError`。
+    ///   - guestTrial: 未登录时的免费试用，通常是 `GuestAITrialStore`；为 nil 时未登录不发请求。
+    ///   - accessToken: 获取 access token 的动作，抛出 `ServiceAuthError`；未登录时抛出 `notSignedIn`，这时改走免费试用。
     init(
         endpoint: URL? = nil,
         session: URLSession = .shared,
         pointsReporter: @escaping () -> (Int) -> Void = { { _ in } },
         isTraceConsented: @escaping () -> Bool = { false },
+        guestTrial: (any GuestAITrialProviding)? = nil,
         accessToken: @escaping () async throws -> String
     ) {
         self.endpointOverride = endpoint
         self.session = session
         self.pointsReporter = pointsReporter
         self.isTraceConsented = isTraceConsented
+        self.guestTrial = guestTrial
         self.accessToken = accessToken
     }
 
@@ -134,25 +152,20 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
         // 在取凭证前记下账号：请求期间换了账号，带回的余额不会记到新账号上
         let reportPointsBalance = pointsReporter()
         let tokenStartedAt = VoiceTimingClock.now
-        let token: String
+        let identity: VoiceRequestIdentity
         do {
             // 成功、失败都记下：凭证过期后刷新慢、最终失败时，正需要看出时间耗在这一段
             defer { trace.tokenMs = VoiceTimingClock.milliseconds(since: tokenStartedAt) }
-            token = try await accessToken()
-        } catch ServiceAuthError.notSignedIn {
-            throw VoiceSessionAPIError.notSignedIn
-        } catch ServiceAuthError.sessionExpired {
-            throw VoiceSessionAPIError.sessionExpired
-        } catch {
-            throw VoiceSessionAPIError.network
+            identity = try await requestIdentity(turnID: turnID)
         }
 
         let urlRequest: URLRequest
         do {
-            urlRequest = try makeURLRequest(request, turnID: turnID, tier: tier, trace: trace, token: token)
+            urlRequest = try makeURLRequest(request, turnID: turnID, tier: tier, trace: trace, identity: identity)
         } catch {
             throw VoiceSessionAPIError.invalidContract
         }
+        let isGuest = if case .guest = identity { true } else { false }
 
         let data: Data
         let response: URLResponse
@@ -181,11 +194,19 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
         if let balance = Self.pointsBalance(from: httpResponse, body: data) {
             reportPointsBalance(balance)
         }
+        // 未登录：成功的响应头带着用掉这次之后还剩几次；“已用完”的错误另外记，免得同一次用完提示两遍
+        if isGuest, httpResponse.statusCode == 200, let remaining = GuestAITrial.remaining(from: httpResponse) {
+            guestTrial?.recordRemaining(remaining)
+        }
         if AppUpdatePrompt.checkUpgradeRequired(httpResponse) {
             throw VoiceSessionAPIError.upgradeRequired
         }
         guard httpResponse.statusCode == 200 else {
-            throw Self.error(statusCode: httpResponse.statusCode, body: data)
+            let error = Self.error(statusCode: httpResponse.statusCode, body: data, isGuest: isGuest)
+            if error == .guestTrialExhausted {
+                guestTrial?.markUsedUp()
+            }
+            throw error
         }
         do {
             return try JSONDecoder().decode(VoiceSessionTurnResponse.self, from: data)
@@ -194,7 +215,27 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
         }
     }
 
-    /// 构造一次会话请求；“帮助改进 AI”的授权在此时读取，开关变化从下一次请求生效。
+    /// 取这次请求的身份：已登录用 access token；未登录且接上了免费试用时改用试用身份。
+    ///
+    /// - Parameter turnID: 计费轮次 ID；未登录时新的一句生成新的 DeviceCheck 令牌。
+    /// - Returns: 请求身份。
+    /// - Throws: `VoiceSessionAPIError`：未登录又没有试用身份时为 `notSignedIn`，登录失效为 `sessionExpired`，其他为 `network`。
+    private func requestIdentity(turnID: UUID) async throws -> VoiceRequestIdentity {
+        do {
+            return .account(token: try await accessToken())
+        } catch ServiceAuthError.notSignedIn {
+            guard let guestTrial, let credentials = await guestTrial.credentials(forTurn: turnID) else {
+                throw VoiceSessionAPIError.notSignedIn
+            }
+            return .guest(credentials)
+        } catch ServiceAuthError.sessionExpired {
+            throw VoiceSessionAPIError.sessionExpired
+        } catch {
+            throw VoiceSessionAPIError.network
+        }
+    }
+
+    /// 以登录身份构造一次会话请求，见 `makeURLRequest(_:turnID:tier:trace:identity:)`。
     ///
     /// - Parameters:
     ///   - request: 会话请求内容。
@@ -211,18 +252,50 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
         trace: VoiceRequestTrace,
         token: String
     ) throws -> URLRequest {
-        var urlRequest = URLRequest(url: endpoint.appending(path: "v1/yadoa/voice-session/turn"))
+        try makeURLRequest(request, turnID: turnID, tier: tier, trace: trace, identity: .account(token: token))
+    }
+
+    /// 构造一次会话请求；“帮助改进 AI”的授权在此时读取，开关变化从下一次请求生效。
+    ///
+    /// 未登录试用时连试用所在地区的服务器，带设备 ID 和 DeviceCheck 令牌、不带 Authorization；
+    /// 也不带模型档位和“帮助改进 AI”：试用不扣点数，档位由服务端决定，授权只属于登录账号。
+    ///
+    /// - Parameters:
+    ///   - request: 会话请求内容。
+    ///   - turnID: 计费轮次 ID。
+    ///   - tier: 用户选择的模型档位；为空时不带请求头，由服务端决定。未登录时忽略。
+    ///   - trace: 本次请求的追踪信息。
+    ///   - identity: 请求身份。
+    /// - Returns: 带鉴权头和追踪头的 POST 请求。
+    /// - Throws: 请求内容编码失败时抛出编码错误。
+    func makeURLRequest(
+        _ request: VoiceSessionTurnRequest,
+        turnID: UUID,
+        tier: AIModelTier?,
+        trace: VoiceRequestTrace,
+        identity: VoiceRequestIdentity
+    ) throws -> URLRequest {
+        let baseURL = switch identity {
+        case .account: endpoint
+        case let .guest(credentials): endpointOverride ?? credentials.endpoint
+        }
+        var urlRequest = URLRequest(url: baseURL.appending(path: "v1/yadoa/voice-session/turn"))
         urlRequest.httpMethod = "POST"
         urlRequest.timeoutInterval = Self.requestTimeout
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         AppVersion.apply(to: &urlRequest)
         urlRequest.setValue(turnID.uuidString, forHTTPHeaderField: Self.turnIDHeader)
-        if let tier {
-            urlRequest.setValue(tier.rawValue, forHTTPHeaderField: Self.tierHeader)
-        }
-        if isTraceConsented() {
-            urlRequest.setValue("1", forHTTPHeaderField: Self.traceConsentHeader)
+        switch identity {
+        case let .account(token):
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            if let tier {
+                urlRequest.setValue(tier.rawValue, forHTTPHeaderField: Self.tierHeader)
+            }
+            if isTraceConsented() {
+                urlRequest.setValue("1", forHTTPHeaderField: Self.traceConsentHeader)
+            }
+        case let .guest(credentials):
+            credentials.apply(to: &urlRequest)
         }
         // 服务端日志据此把同一句话的多次请求串起来
         urlRequest.setValue(trace.sessionID, forHTTPHeaderField: VoiceRequestTrace.Header.sessionID)
@@ -254,11 +327,15 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
     /// - Parameters:
     ///   - statusCode: HTTP 状态码。
     ///   - body: 错误响应体 `{ code, message, details? }`。
+    ///   - isGuest: 是否是未登录试用的请求；未登录时没有登录凭证可失效，401 按服务不可用处理，不提示重新登录。
     /// - Returns: 对应的错误。
-    static func error(statusCode: Int, body: Data) -> VoiceSessionAPIError {
+    static func error(statusCode: Int, body: Data, isGuest: Bool = false) -> VoiceSessionAPIError {
+        if GuestAITrial.isExhausted(statusCode: statusCode, body: body) {
+            return .guestTrialExhausted
+        }
         switch statusCode {
         case 401:
-            return .unauthorized
+            return isGuest ? .serviceUnavailable : .unauthorized
         case 402:
             return .insufficientPoints
         case 409:

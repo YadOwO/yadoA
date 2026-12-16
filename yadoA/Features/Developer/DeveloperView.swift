@@ -7,6 +7,8 @@ import SwiftUI
 /// 昨天漏签（测补签卡）；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
 /// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
+/// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
+/// 「节日装饰」可以不改日期就让圣诞装饰一直显示或一直不显示（见 `ChristmasSeason`）。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
 struct DeveloperView: View {
@@ -18,6 +20,8 @@ struct DeveloperView: View {
     @Environment(SyncLifecycle.self) private var syncLifecycle: SyncLifecycle?
     /// 当前账号的 AI 点数与签到状态；预览中没有注入时为 nil，此时不显示签到测试。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 会员状态；预览中没有注入时为 nil，此时不显示会员测试。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     /// 是否正在打开线条头像选择页（原型，尚未接入修改资料）。
     @State private var isPickingLineAvatar = false
@@ -41,6 +45,9 @@ struct DeveloperView: View {
 
     /// 下次冷启动时是否模拟账本打不开；启动时读一次就清掉，见 `LocalDataFailureSimulation`。
     @AppStorage(LocalDataFailureSimulation.storageKey) private var simulatesLocalDataFailure = false
+
+    /// 圣诞装饰的手动指定（`ChristmasSeason.DebugOverride`）；没存表示按日期。
+    @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasOverride: String?
 
     /// 当前账本币种，地区测试里对照显示。
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
@@ -87,6 +94,12 @@ struct DeveloperView: View {
             localDataSection
 
             serverRegionSection
+
+            if let membership {
+                membershipSection(membership)
+            }
+
+            christmasSection
 
             Section(text("developer.section.sync")) {
                 infoRow("developer.sync.endpoint", value: AuthConfig.syncServiceURL.absoluteString)
@@ -305,6 +318,68 @@ struct DeveloperView: View {
             Text(text("developer.section.serverRegion"))
         } footer: {
             Text(text(isSignedIn ? "developer.serverRegion.footer.signedIn" : "developer.serverRegion.footer"))
+        }
+    }
+
+    /// 会员测试：不用真的买，切换跟随账号、当作会员、当作非会员；下面一行是账号真实的会员状态。
+    ///
+    /// 只改本机判断，所有调试包都有（DebugProd 也不会动线上数据）。
+    ///
+    /// - Parameter membership: 会员状态。
+    private func membershipSection(_ membership: MembershipStore) -> some View {
+        Section {
+            Picker(
+                text("developer.membership.override"),
+                selection: Binding(
+                    get: { membership.debugOverride },
+                    set: { membership.setDebugOverride($0) }
+                )
+            ) {
+                Text(text("developer.membership.followAccount")).tag(MembershipStore.DebugOverride?.none)
+                Text(text("developer.membership.member")).tag(MembershipStore.DebugOverride?.some(.member))
+                Text(text("developer.membership.notMember")).tag(MembershipStore.DebugOverride?.some(.notMember))
+            }
+            .accessibilityIdentifier("developer-membership-override")
+
+            infoRow("developer.membership.accountState", value: membershipStateDescription(membership))
+        } header: {
+            Text(text("developer.section.membership"))
+        } footer: {
+            Text(text("developer.membership.footer"))
+        }
+    }
+
+    /// 圣诞装饰：按日期（12/13–1/15）、一直显示或一直不显示，不用改手机日期就能看两种样子。
+    private var christmasSection: some View {
+        Section {
+            Picker(
+                text("developer.christmas.override"),
+                selection: Binding(
+                    get: { christmasOverride.flatMap(ChristmasSeason.DebugOverride.init(rawValue:)) },
+                    set: { christmasOverride = $0?.rawValue }
+                )
+            ) {
+                Text(text("developer.christmas.followDate")).tag(ChristmasSeason.DebugOverride?.none)
+                Text(text("developer.christmas.shown")).tag(ChristmasSeason.DebugOverride?.some(.shown))
+                Text(text("developer.christmas.hidden")).tag(ChristmasSeason.DebugOverride?.some(.hidden))
+            }
+            .accessibilityIdentifier("developer-christmas-override")
+        } header: {
+            Text(text("developer.section.christmas"))
+        } footer: {
+            Text(text("developer.christmas.footer"))
+        }
+    }
+
+    /// 账号真实会员状态的原始描述，不受手动指定影响，例如 `member, expires: …, sandbox: true`。
+    ///
+    /// - Parameter membership: 会员状态。
+    private func membershipStateDescription(_ membership: MembershipStore) -> String {
+        switch membership.state {
+        case let .member(info):
+            "member, expires: \(info.expiresAt.map(formatted) ?? "—"), sandbox: \(info.isSandbox), points: \(info.pointsRecipient)"
+        case .notMember:
+            "notMember"
         }
     }
 

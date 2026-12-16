@@ -112,7 +112,7 @@ struct AIPointsTests {
         #expect(Self.entry(kind: .unknown, points: 1).titleKey == "ai.entry.other")
 
         let simplifiedChinese = Locale(identifier: "zh-Hans")
-        #expect(welcome.title(locale: simplifiedChinese) == "芽豆资产新用户赠送")
+        #expect(welcome.title(locale: simplifiedChinese) == "芽豆账本新用户赠送")
         #expect(welcome.title(locale: Locale(identifier: "en")) == "Yado Asset welcome bonus")
         #expect(welcomeWithoutProduct.title(locale: simplifiedChinese) == "新用户赠送")
         #expect(welcomeFromUnknownProduct.title(locale: simplifiedChinese) == "新用户赠送")
@@ -487,7 +487,7 @@ struct AIPointsTests {
         #expect(legacy.symbol == "tray")
 
         let simplifiedChinese = Locale(identifier: "zh-Hans")
-        #expect(welcome.title(locale: simplifiedChinese) == "芽豆资产新用户赠送")
+        #expect(welcome.title(locale: simplifiedChinese) == "芽豆账本新用户赠送")
         #expect(legacy.title(locale: simplifiedChinese) == "早期点数")
         #expect(legacy.title(locale: Locale(identifier: "en")) == "Earlier points")
     }
@@ -1320,6 +1320,8 @@ struct AIPointsTests {
             "ai.store.notice.delayed.message", "ai.store.notice.otherAccount.title", "ai.store.notice.otherAccount.message",
             "ai.store.notice.cannotCredit.title", "ai.store.notice.cannotCredit.message",
             "ai.store.notice.failed.title", "ai.store.notice.failed.message",
+            "ai.store.notice.testWithheld.title", "ai.store.notice.testWithheld.message",
+            "ai.store.notice.testWithheld.dailyCap.message",
             "ai.store.promotion.starter", "ai.store.promotion.bonus", "ai.store.promotion.bonusPoints",
             "ai.store.promotion.daysLeft", "ai.store.promotion.endsOn", "voice.failure.insufficientPoints.starterHint",
         ]

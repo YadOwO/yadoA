@@ -85,6 +85,44 @@ struct AccountBalanceHistoryTests {
         #expect(net.points.last?.amount == AccountSummaryPresentation.summary(for: accounts, currencyCode: "CNY").netAssets)
     }
 
+    /// 防止关掉「计入净资产」的账户还画进账户页迷你走势和资产分析的净资产走势。
+    @Test("净资产走势只看计入净资产的账户，终点等于排除了这些账户的汇总卡片")
+    func netWorthSeriesSkipsAccountsExcludedFromNetWorth() throws {
+        let cash = makeAccount(type: .cash, balance: 1000, createdDay: 20260810)
+        let housingFund = makeAccount(type: .customAsset, balance: 30_000, createdDay: 20260810)
+        housingFund.excludedFromNetWorth = true
+        let advance = makeAccount(type: .liability, balance: 500, createdDay: 20260812)
+        advance.excludedFromNetWorth = true
+        let accounts = [cash, housingFund, advance]
+        let built = AccountBalanceHistory(
+            accounts: accounts,
+            transactions: [
+                try expense(cash.id, amount: 100, day: 20260815),
+                try income(housingFund.id, amount: 2_000, day: 20260816),
+            ],
+            today: try day(20260819),
+            calendar: utcCalendar
+        )
+
+        let ids = AccountBalanceHistory.netWorthAccountIDs(in: accounts)
+        #expect(ids == [cash.id])
+
+        // 界面走缓存材料再按账户筛选，这里用同样的方式建
+        let history = AccountBalanceHistory(
+            ledgers: built.ledgers,
+            accountIDs: ids,
+            today: try day(20260819),
+            calendar: utcCalendar
+        )
+        let net = history.netWorthSeries(.netAssets, range: .threeMonths)
+        let liabilities = history.netWorthSeries(.liabilities, range: .threeMonths)
+
+        #expect(net.points.first?.amount == 1100)
+        #expect(net.points.last?.amount == 1000)
+        #expect(liabilities.points.allSatisfy { $0.amount == 0 })
+        #expect(net.points.last?.amount == AccountSummaryPresentation.summary(for: accounts, currencyCode: "CNY").netAssets)
+    }
+
     @Test("日期晚于今天的流水让走势画到那一天，终点仍等于当前余额")
     func extendsToFutureDatedTransactions() throws {
         let cash = makeAccount(type: .cash, balance: 70, createdDay: 20260810)
@@ -378,6 +416,46 @@ struct AccountBalanceHistoryTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(store.dataVersion > before)
+    }
+
+    @Test("流水超过一页时按页读完，每笔只计一次，结果与直接推算一致")
+    func storeLoadsAcrossPages() async throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        let cash = makeAccount(type: .cash, balance: 100_000, createdDay: 20250101)
+        // 比一页多出几笔，并让最后一页不满
+        let count = BalanceHistoryStore.batchSize * 2 + 7
+        var transactions: [AccountTransaction] = []
+        for index in 0..<count {
+            let day = 20250101 + index % 28
+            transactions.append(
+                index.isMultiple(of: 3)
+                    ? try income(cash.id, amount: 2, day: day)
+                    : try expense(cash.id, amount: 1, day: day)
+            )
+        }
+        let context = ModelContext(container)
+        context.insert(cash)
+        transactions.forEach { context.insert($0) }
+        try context.save()
+
+        let store = BalanceHistoryStore()
+        await store.reload(container: container, calendar: utcCalendar)
+
+        let ledgers = try #require(store.ledgers)
+        let today = try day(20250201)
+        let cached = AccountBalanceHistory(ledgers: ledgers, today: today, calendar: utcCalendar)
+        let direct = AccountBalanceHistory(
+            accounts: [cash],
+            transactions: transactions,
+            today: today,
+            calendar: utcCalendar
+        )
+        let cachedChanges = try #require(ledgers[cash.id]).changes
+        let directChanges = try #require(direct.ledgers[cash.id]).changes
+        #expect(cachedChanges.map(\.day) == directChanges.map(\.day))
+        #expect(cachedChanges.map(\.amount) == directChanges.map(\.amount))
+        #expect(cached.accountSeries(cash.id, range: .all) == direct.accountSeries(cash.id, range: .all))
     }
 
     // MARK: - 辅助

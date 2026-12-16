@@ -138,6 +138,11 @@ struct AccountCreationView: View {
                         .accessibilityIdentifier("account-creation-type-\(accountType.rawValue)")
                     }
                 }
+
+                // 在两个地方都有账户的人（例如在国外生活、还有国内的卡和微信）从这里挑别处的银行、钱包
+                LedgerCard(seed: 131) {
+                    OtherRegionsLink(accountType: nil)
+                }
             }
             .navigationTitle(AccountLocalization.string("account.creation.title", locale: locale))
             .navigationDestination(for: AccountCreationRoute.self) { route in
@@ -162,29 +167,63 @@ struct AccountCreationView: View {
         case let .templates(accountType):
             AccountTemplateListView(accountType: accountType, region: region)
         case let .form(accountType, template):
-            AccountFormView(
-                accountType: accountType,
+            formView(accountType: accountType, template: template)
+        case let .regions(accountType):
+            AccountRegionPickerView(accountType: accountType, currentRegion: region)
+        case let .regionTemplates(code, accountType):
+            AccountRegionTemplatesView(region: code, accountType: accountType)
+        case let .regionForm(template, code):
+            formView(
+                accountType: template.accountType,
                 template: template,
-                locale: locale,
-                isSheetSaving: $isSaving,
-                saveAction: saveAction,
-                onSaved: { accountID in
-                    onContextResult?(.saved(accountID))
-                    dismiss()
-                },
-                onFailure: {
-                    guard let onContextResult else { return }
-                    onContextResult(.failed)
-                    dismiss()
-                }
+                suggestedCurrencyCode: AppRegion.currencyCode(forRegion: code)
             )
         }
+    }
+
+    /// 填写账户信息的表单。
+    ///
+    /// - Parameters:
+    ///   - accountType: 账户类型。
+    ///   - template: 选好的机构；不用选机构的类型为 `nil`。
+    ///   - suggestedCurrencyCode: 从别的地区挑的机构按那个地区的货币预填币种（只对会员生效）；本地机构为 `nil`。
+    private func formView(
+        accountType: AccountType,
+        template: AccountTemplate?,
+        suggestedCurrencyCode: String? = nil
+    ) -> some View {
+        AccountFormView(
+            accountType: accountType,
+            template: template,
+            suggestedCurrencyCode: suggestedCurrencyCode,
+            locale: locale,
+            isSheetSaving: $isSaving,
+            saveAction: saveAction,
+            onSaved: { accountID in
+                onContextResult?(.saved(accountID))
+                dismiss()
+            },
+            onFailure: {
+                guard let onContextResult else { return }
+                onContextResult(.failed)
+                dismiss()
+            }
+        )
     }
 }
 
 private enum AccountCreationRoute: Hashable {
     case templates(AccountType)
     case form(AccountType, AccountTemplate?)
+
+    /// 选别的国家或地区；带类型时只列能建这种账户的地区，为 `nil` 时钱包、银行、信用卡都看。
+    case regions(AccountType?)
+
+    /// 某个地区的机构（地区代码、类型）；类型为 `nil` 时按钱包、储蓄卡、信用卡分组列出。
+    case regionTemplates(String, AccountType?)
+
+    /// 用别的地区的机构建账户，币种按那个地区的货币预填。
+    case regionForm(AccountTemplate, region: String)
 }
 
 private extension AccountType {
@@ -276,6 +315,13 @@ private struct AccountTemplateListView: View {
                     .accessibilityIdentifier("account-creation-template-\(template.id)")
                 }
             }
+
+            // 本地没有的银行（例如在国外还用着国内的卡）去别的地区挑
+            if !AccountTemplate.otherRegionCodes(excluding: region, accountType: accountType).isEmpty {
+                LedgerCard(seed: 132) {
+                    OtherRegionsLink(accountType: accountType)
+                }
+            }
         }
         .navigationTitle(
             AccountLocalization.formatted(
@@ -284,6 +330,123 @@ private struct AccountTemplateListView: View {
                 locale: locale
             )
         )
+    }
+}
+
+/// 「其他国家和地区」一行，点了去选地区。
+private struct OtherRegionsLink: View {
+    @Environment(\.locale) private var locale
+
+    /// 只看这一类机构；为 `nil` 时（新建账户首页）钱包、银行、信用卡都看，并多一行说明。
+    let accountType: AccountType?
+
+    var body: some View {
+        NavigationLink(value: AccountCreationRoute.regions(accountType)) {
+            HStack(spacing: 12) {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(AccountLocalization.string("account.creation.other_regions", locale: locale))
+
+                        if accountType == nil {
+                            Text(AccountLocalization.string("account.creation.other_regions.subtitle", locale: locale))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "globe")
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+                Spacer(minLength: 8)
+                LedgerChevron()
+            }
+            .ledgerCardRow()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("account-creation-other-regions")
+    }
+}
+
+/// 选别的国家或地区：给在两个地方都有账户的人挑别处的银行、钱包。手机所在的地区不列。
+private struct AccountRegionPickerView: View {
+    @Environment(\.locale) private var locale
+
+    /// 只列能建这种账户的地区；为 `nil` 时不限。
+    let accountType: AccountType?
+
+    /// 手机所在地区（`AppRegion.code`）。
+    let currentRegion: String?
+
+    var body: some View {
+        LedgerFormPage {
+            LedgerCard(seed: 133) {
+                ForEach(AccountTemplate.otherRegionCodes(excluding: currentRegion, accountType: accountType), id: \.self) { code in
+                    NavigationLink(value: AccountCreationRoute.regionTemplates(code, accountType)) {
+                        HStack(spacing: 12) {
+                            Text(AccountTemplate.regionName(code, locale: locale))
+                            Spacer(minLength: 8)
+                            LedgerChevron()
+                        }
+                        .ledgerCardRow()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("account-creation-region-\(code)")
+                }
+            }
+        }
+        .navigationTitle(AccountLocalization.string("account.creation.other_regions.title", locale: locale))
+    }
+}
+
+/// 某个地区的机构，点了进表单；不列「其他」，本地区的列表里已经有。
+private struct AccountRegionTemplatesView: View {
+    @Environment(\.locale) private var locale
+
+    /// 两位大写地区代码。
+    let region: String
+
+    /// 只列这一类；为 `nil` 时钱包、储蓄卡、信用卡分组列出，各组带小标题。
+    let accountType: AccountType?
+
+    private var accountTypes: [AccountType] {
+        accountType.map { [$0] } ?? AccountTemplate.regionalAccountTypes
+    }
+
+    var body: some View {
+        LedgerFormPage {
+            ForEach(accountTypes) { type in
+                let templates = AccountTemplate.regionalTemplates(for: type, region: region)
+                if !templates.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if accountType == nil {
+                            Text(type.title(locale: locale))
+                                .font(.system(.subheadline, design: .serif, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+
+                        LedgerCard(seed: type.rawValue.handDrawnSeed) {
+                            ForEach(templates) { template in
+                                NavigationLink(value: AccountCreationRoute.regionForm(template, region: region)) {
+                                    HStack(spacing: 12) {
+                                        AccountTemplateIcon(template: template)
+                                        Text(template.name(locale: locale))
+                                        Spacer(minLength: 8)
+                                        LedgerChevron()
+                                    }
+                                    .ledgerCardRow()
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("account-creation-region-template-\(template.id)")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(AccountTemplate.regionName(region, locale: locale))
     }
 }
 
@@ -318,9 +481,9 @@ private struct AccountFormView: View {
     @StateObject private var flow: AccountCreationFlow
     @Binding private var isSheetSaving: Bool
 
-    /// 期初余额允许的小数位数：按账本币种，无小数的币种（JPY、KRW 等）不能填小数。
+    /// 期初余额允许的小数位数：按账户的币种（选了外币时是外币），无小数的币种（JPY、KRW 等）不能填小数。
     private var fractionDigits: Int {
-        BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+        BookkeepingCurrency.inputFractionDigits(for: flow.draft.foreignCurrencyCode ?? currencyCode)
     }
 
     /// 创建与持久化共同使用的语言环境。
@@ -332,9 +495,18 @@ private struct AccountFormView: View {
     /// 显式保存失败后的上下文处理；账户列表模式默认为空操作。
     let onFailure: @MainActor () -> Void
 
+    /// 从别的地区挑的机构对应的货币，会员打开表单时预填成账户币种；本地机构为 `nil`。
+    let suggestedCurrencyCode: String?
+
+    /// 是否已经按 `suggestedCurrencyCode` 预填过：只填一次，用户改回主币种后不再填回去。
+    @State private var hasAppliedSuggestedCurrency = false
+
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+
     init(
         accountType: AccountType,
         template: AccountTemplate?,
+        suggestedCurrencyCode: String? = nil,
         locale: Locale,
         isSheetSaving: Binding<Bool>,
         saveAction: @escaping AccountCreationSaveAction,
@@ -352,9 +524,23 @@ private struct AccountFormView: View {
             )
         )
         _isSheetSaving = isSheetSaving
+        self.suggestedCurrencyCode = suggestedCurrencyCode
         self.locale = locale
         self.onSaved = onSaved
         self.onFailure = onFailure
+    }
+
+    /// 会员从别的地区挑了机构（例如在中国用 Chase）时，把币种预填成那个地区的货币；可以再改。
+    ///
+    /// 非会员不预填：外币账户是会员功能，币种一行照常显示会员标记。会员身份可能稍后才读到，所以跟着它变化再试一次。
+    private func applySuggestedCurrencyIfNeeded() {
+        guard !hasAppliedSuggestedCurrency,
+              membership?.isMember == true,
+              flow.draft.foreignCurrencyCode == nil,
+              let code = Account.normalizedForeignCurrencyCode(suggestedCurrencyCode, ledgerCurrencyCode: currencyCode)
+        else { return }
+        hasAppliedSuggestedCurrency = true
+        flow.draft.foreignCurrencyCode = code
     }
 
     var body: some View {
@@ -396,6 +582,12 @@ private struct AccountFormView: View {
                     .accessibilityIdentifier("account-creation-note")
                 }
 
+                // 选了外币就建成外币账户（会员功能），余额按这个币种填
+                AccountCurrencyRow(
+                    foreignCurrencyCode: $flow.draft.foreignCurrencyCode,
+                    identifierPrefix: "account-creation"
+                )
+
                 LedgerFormRow(title: flow.draft.accountType.amountLabel(locale: locale)) {
                     TextField(
                         flow.draft.accountType.amountLabel(locale: locale),
@@ -407,6 +599,15 @@ private struct AccountFormView: View {
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("account-creation-amount")
                 }
+            }
+
+            if let foreignCurrencyCode = flow.draft.foreignCurrencyCode {
+                AccountOpeningConversionHint(
+                    currencyCode: foreignCurrencyCode,
+                    amount: AccountDraft.openingBalance(
+                        from: flow.draft.amountText, locale: locale, fractionDigits: fractionDigits
+                    )
+                )
             }
 
             // 信用卡、负债填的是欠款：说清楚填正数、会从净资产里扣，免得用户按习惯写成负数
@@ -458,6 +659,9 @@ private struct AccountFormView: View {
             )
         )
         .navigationBarBackButtonHidden(flow.isSaving)
+        .onChange(of: membership?.isMember, initial: true) {
+            applySuggestedCurrencyIfNeeded()
+        }
     }
 
     /// 标题里显示的模板：直接新建时自动带上的模板不是用户选的，标题只写类型，如「添加虚拟账户」。

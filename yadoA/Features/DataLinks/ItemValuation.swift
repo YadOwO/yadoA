@@ -169,7 +169,7 @@ enum ItemValuationPresentation {
                 currencyCode: currencyCode
             ),
             amountLabel: AccountLocalization.string(
-                settings.countsTowardNetWorth ? "itemValuation.amount.label" : "itemValuation.notCounted",
+                settings.countsTowardNetWorth ? "itemValuation.amount.label" : "account.amount.not_in_net_worth",
                 locale: locale
             ),
             locale: locale,

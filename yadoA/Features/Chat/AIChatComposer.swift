@@ -92,6 +92,14 @@ struct AIChatComposer: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
+            } else if !authStore.isAuthenticated, !isRecording,
+                      let counter = voice.guestTrial.counterText(locale: locale) {
+                // 未登录时在同一处写着还剩几次免费试用，和一次性提示一样是淡墨小字
+                Text(counter)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("voice-chat-guest-trial-counter")
             }
             if isAttachOpen {
                 attachOptions
@@ -388,6 +396,8 @@ struct AIChatComposer: View {
     /// 发送文字和图片，清空输入栏；图片存到本机，聊天记录据此显示。
     private func send() {
         guard hasContent, !voice.isProcessing else { return }
+        // 未登录的免费试用用完时只弹提示，输入栏里的文字和图片保持原样，登录后可以直接再发
+        guard !voice.presentGuestTrialUsedUpIfNeeded(isSignedIn: authStore.isAuthenticated) else { return }
         // 没同意时只弹说明：放在存图片之前，输入栏里的文字和图片保持原样，同意后由用户再点发送
         guard !voice.presentAIConsentIfNeeded() else { return }
         let uploads: [VoiceImageUpload]
@@ -408,12 +418,7 @@ struct AIChatComposer: View {
     /// 读取相册里选中的图片。
     private func addPhotos(_ items: [PhotosPickerItem]) async {
         isPreparingImages = true
-        var loaded: [Data] = []
-        for item in items {
-            if let data = try? await item.loadTransferable(type: Data.self) {
-                loaded.append(data)
-            }
-        }
+        let loaded = await AIChatImageProcessor.loadData(from: items)
         if loaded.count < items.count {
             voice.input.transientHint = localized("voice.chat.image.failed")
         }
@@ -435,10 +440,7 @@ struct AIChatComposer: View {
     private func addImages(_ sources: [Data]) async {
         isPreparingImages = true
         defer { isPreparingImages = false }
-        let limit = remainingImageCount
-        let compressed = await Task.detached(priority: .userInitiated) {
-            sources.prefix(limit).map(AIChatImageProcessor.compressedJPEG(from:))
-        }.value
+        let compressed = await AIChatImageProcessor.compressedJPEGs(from: Array(sources.prefix(remainingImageCount)))
         let images = compressed.compactMap { data -> AIChatPendingImage? in
             guard let data, let preview = UIImage(data: data) else { return nil }
             return AIChatPendingImage(data: data, preview: preview)

@@ -41,6 +41,9 @@ struct AccountDetailPresentation: Equatable {
 
     /// 是否是当前唯一默认记账账户。
     let isDefault: Bool
+
+    /// 外币账户余额折成主货币的小字「≈ ¥3,580.00」；普通账户或本机没有汇率时为 `nil`。
+    var approximateAmount: String? = nil
 }
 
 /// 账户详情的稳定 UUID 解析与展示转换边界。
@@ -81,7 +84,8 @@ enum AccountDetailPresentationFactory {
             amountTone: row.amountTone,
             icon: row.icon,
             isActive: account.isActive,
-            isDefault: row.isDefault
+            isDefault: row.isDefault,
+            approximateAmount: row.approximateAmount
         )
     }
 }

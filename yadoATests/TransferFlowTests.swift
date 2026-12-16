@@ -44,6 +44,21 @@ struct TransferFlowTests {
         #expect(flow.draft.amountText == "0.5")
     }
 
+    @Test("换到小数位更少的币种时截掉多出的小数，不四舍五入")
+    func limitAmountFractionDigitsTruncates() {
+        let flow = makeFlow(draft: TransferDraft(fromAccountID: UUID(), transactionDay: 20261022))
+
+        flow.limitAmountFractionDigits(0)
+        #expect(flow.draft.amountText.isEmpty)
+
+        flow.updateAmountText("100.5", decimalSeparator: ".")
+        flow.limitAmountFractionDigits(2)
+        #expect(flow.draft.amountText == "100.5")
+
+        flow.limitAmountFractionDigits(0)
+        #expect(flow.draft.amountText == "100")
+    }
+
     @Test("保存失败保留草稿，修改后回到可编辑状态")
     func failedSaveKeepsDraft() async {
         struct InjectedFailure: Error {}

@@ -34,6 +34,9 @@ enum VoiceSessionFailure: Equatable {
 
     /// App 版本过低，需要升级后才能使用语音记账。
     case upgradeRequired
+
+    /// 未登录的免费试用已用完，需要登录后继续使用 AI 记账。
+    case guestTrialExhausted
 }
 
 /// 一次语音记账会话：维护发给 AI 服务的事件记录，在本地执行工具调用，并支持逐轮撤销。
@@ -107,6 +110,9 @@ final class VoiceSession {
         /// 本轮是否只完成了一部分：有工具调用失败，或已写入后请求失败、按已执行的内容结束。这样的轮次不自动收起卡片。
         var isPartiallyCompleted = false
 
+        /// 本轮是否有新建订阅或周期记账被免费版上限拦下（工具回传 `membership_required`）；界面据此在这一轮下面给出开通会员的入口。
+        var requiresMembership = false
+
         /// 本轮第一条事件在会话记录中的位置。
         let eventStartIndex: Int
 
@@ -178,6 +184,8 @@ final class VoiceSession {
     private let api: VoiceSessionTurnSending
     /// 按这句话的入口读取要用的模型档位；每句开始时取一次，为 nil 时由服务端按默认档位处理。
     private let modelTier: (AIModelScope) -> AIModelTier?
+    /// 读取当前账号是否是会员，交给工具执行器判断免费版的新建上限；每次新建时现读。
+    private let isMember: () -> Bool
     private let highlight: HomeRecentEntryHighlight
     private let now: () -> Date
     /// 写入「语音耗时」的记录；未启用语音耗时（`VoiceTimingFeature.isEnabled`）时为空，不保存耗时。
@@ -201,6 +209,7 @@ final class VoiceSession {
     ///   - container: 应用持有的本地财务容器。
     ///   - api: 会话接口。
     ///   - modelTier: 按入口读取模型档位的动作，通常是 `AIPointsStore.requestTier(for:)`；默认不带档位。
+    ///   - isMember: 读取当前账号是否是会员的动作，通常读 `MembershipStore.isMember`；默认按会员处理，不拦新建。
     ///   - locale: 界面语言。
     ///   - calendar: 记账日使用的日历。
     ///   - highlight: 首页变更提示通道。
@@ -211,6 +220,7 @@ final class VoiceSession {
         container: ModelContainer,
         api: VoiceSessionTurnSending,
         modelTier: @escaping (AIModelScope) -> AIModelTier? = { _ in nil },
+        isMember: @escaping () -> Bool = { true },
         locale: Locale = .current,
         calendar: Calendar = .current,
         highlight: HomeRecentEntryHighlight = .shared,
@@ -221,6 +231,7 @@ final class VoiceSession {
         self.container = container
         self.api = api
         self.modelTier = modelTier
+        self.isMember = isMember
         self.locale = locale
         self.calendar = calendar
         self.highlight = highlight
@@ -424,6 +435,10 @@ final class VoiceSession {
             if !execution.result.output.isSuccess {
                 updateTurn(turnID) { $0.isPartiallyCompleted = true }
             }
+            // 免费版上限拦下的新建：回复下面给开通会员的入口
+            if execution.result.output == .failure(.membershipRequired) {
+                updateTurn(turnID) { $0.requiresMembership = true }
+            }
             if let insight = execution.insight {
                 updateTurn(turnID) { $0.insights.append(insight) }
             }
@@ -510,7 +525,10 @@ final class VoiceSession {
             patch: VoiceTransactionPatch(accountId: accountID.uuidString)
         )))
         guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return false }
-        rewriteCreateEvent(transactionID: entry.transactionID, accountID: accountID)
+        rewriteCreateEvent(transactionID: entry.transactionID) { input in
+            input.accountId = accountID.uuidString
+            input.inferredFields.removeAll { $0 == .account }
+        }
         // 仍是原来那次新增：撤销照旧删除这笔，只有展示内容跟着变
         let confirmed = VoiceEntryChange(
             id: entry.id,
@@ -523,9 +541,61 @@ final class VoiceSession {
             formattedAmount: entry.formattedAmount,
             inferredFields: entry.inferredFields.filter { $0 != .account },
             inverse: entry.inverse,
-            highlight: entry.highlight
+            highlight: entry.highlight,
+            suggestedCategoryName: entry.suggestedCategoryName
         )
         updateTurn(turnID) { $0.changes[changeIndex] = .entry(confirmed) }
+        lastActivityAt = now()
+        saveToHistory(turnID)
+        return true
+    }
+
+    /// 新建 AI 建议的分类，并把这笔新记的流水从「其他」移过去：在本机直接做，不请求模型、不扣点，也不新增一轮。
+    ///
+    /// 同方向已有同名分类时直接移过去，不重复建。同时改写会话记录里当初的那次新增，下一轮模型看到的就是新分类。
+    /// 撤销这一轮只删掉这笔流水，建好的分类留着。
+    ///
+    /// - Parameters:
+    ///   - turnID: 这笔流水所在的一轮。
+    ///   - changeID: 这笔流水的改动标识。
+    /// - Returns: 是否成功；处理中、这一轮已撤销、没有建议或流水不可用时为 false。
+    func createSuggestedCategory(turnID: UUID, changeID: UUID) -> Bool {
+        guard !isProcessing,
+              let turn = turns.first(where: { $0.id == turnID }),
+              !turn.isUndone,
+              let changeIndex = turn.changes.firstIndex(where: { $0.id == changeID }),
+              let entry = turn.changes[changeIndex].entryChange,
+              entry.kind == .created,
+              entry.inferredFields.contains(.category),
+              let name = entry.suggestedCategoryName
+        else { return false }
+        let executor = makeExecutor()
+        guard let categoryKey = executor.suggestedCategoryKey(named: name, for: entry.transactionID) else { return false }
+        let execution = executor.execute(.updateTransaction(id: UUID().uuidString, input: VoiceUpdateTransactionInput(
+            id: entry.transactionID.uuidString,
+            patch: VoiceTransactionPatch(categoryId: categoryKey)
+        )))
+        guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return false }
+        rewriteCreateEvent(transactionID: entry.transactionID) { input in
+            input.categoryId = categoryKey
+            input.inferredFields.removeAll { $0 == .category }
+            input.suggestedCategoryName = nil
+        }
+        // 仍是原来那次新增：撤销照旧删除这笔。没写备注时这一行用分类名称称呼，跟着换成新分类
+        let moved = VoiceEntryChange(
+            id: entry.id,
+            kind: entry.kind,
+            transactionID: entry.transactionID,
+            transactionDay: entry.transactionDay,
+            row: updated.row,
+            accountName: entry.accountName,
+            label: updated.label,
+            formattedAmount: entry.formattedAmount,
+            inferredFields: entry.inferredFields.filter { $0 != .category },
+            inverse: entry.inverse,
+            highlight: entry.highlight
+        )
+        updateTurn(turnID) { $0.changes[changeIndex] = .entry(moved) }
         lastActivityAt = now()
         saveToHistory(turnID)
         return true
@@ -566,15 +636,16 @@ final class VoiceSession {
         hasUndoFailure = false
     }
 
-    /// 卡片上是否还有等用户回应的内容：最近一轮在追问、因为没有账户没记上，或者没能完成。
+    /// 卡片上是否还有等用户回应的内容：最近一轮在追问、因为没有账户没记上、没能完成，或者新建被免费版上限拦下。
     ///
-    /// 这时用户多半还在想怎么回答，或者要去点登录、新建账户、手动记账，卡片按 `cardExtendedIdleTimeout` 收起。
+    /// 这时用户多半还在想怎么回答，或者要去点登录、新建账户、手动记账、开通会员，卡片按 `cardExtendedIdleTimeout` 收起。
     /// 账户待确认不算：没说账户就按默认账户记，几乎每笔都标待确认，算进来短时长就用不上了；收起后也能在聊天页改。
     var isCardAwaitingUser: Bool {
         guard let latest = cardTurns.last, !latest.isUndone else { return false }
         switch latest.outcome {
         case .ask, .accountRequired, .failed: return true
-        case .processing, .reply: return false
+        case .reply: return latest.requiresMembership
+        case .processing: return false
         }
     }
 
@@ -632,12 +703,12 @@ final class VoiceSession {
         return false
     }
 
-    /// 把会话记录里新增这笔流水的那次调用改成用户确认的账户，并去掉账户的待确认标记。
+    /// 改写会话记录里新增这笔流水的那次调用，例如换成用户确认的账户、新建的分类，并去掉对应的待确认标记。
     ///
     /// - Parameters:
     ///   - transactionID: 新记的流水。
-    ///   - accountID: 用户确认的账户。
-    private func rewriteCreateEvent(transactionID: UUID, accountID: UUID) {
+    ///   - rewrite: 改写那次调用的参数。
+    private func rewriteCreateEvent(transactionID: UUID, _ rewrite: (inout VoiceCreateTransactionInput) -> Void) {
         let createdOutput = VoiceToolOutput.created(id: transactionID.uuidString)
         // 每个工具调用后面紧跟它的执行结果
         for index in events.indices.dropLast() {
@@ -646,10 +717,9 @@ final class VoiceSession {
                   result.toolCallId == id,
                   result.output == createdOutput
             else { continue }
-            var confirmed = input
-            confirmed.accountId = accountID.uuidString
-            confirmed.inferredFields.removeAll { $0 == .account }
-            events[index] = .toolCall(.createTransaction(id: id, input: confirmed))
+            var rewritten = input
+            rewrite(&rewritten)
+            events[index] = .toolCall(.createTransaction(id: id, input: rewritten))
             return
         }
     }
@@ -712,7 +782,8 @@ final class VoiceSession {
             accounts: context.accounts,
             categories: context.categories,
             events: events,
-            currency: context.currencyCode
+            currency: context.currencyCode,
+            accountTemplates: context.accountTemplates
         )
     }
 
@@ -723,7 +794,8 @@ final class VoiceSession {
             locale: locale,
             calendar: calendar,
             currencyCode: BookkeepingCurrency.currentOrFallback(in: container.makeManualSaveContext()),
-            now: now
+            now: now,
+            isMember: isMember
         )
     }
 
@@ -855,6 +927,7 @@ final class VoiceSession {
         case .turnInvalid: .turnInvalid
         case .network: .network
         case .upgradeRequired: .upgradeRequired
+        case .guestTrialExhausted: .guestTrialExhausted
         case .serviceUnavailable, .timeout, .invalidContract, nil: .serviceUnavailable
         }
     }

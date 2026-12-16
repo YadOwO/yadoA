@@ -150,4 +150,35 @@ final class SyncLedgerEntry {
         entry.pushedRevision = entry.revision
         return entry
     }
+
+    /// 按唯一键批量读取时单次查询最多的键数，控制谓词参数个数。
+    static let keyLookupChunkSize = 500
+
+    /// 按唯一键读取台账，结果按键索引；不存在的键不出现在结果里。
+    ///
+    /// 键多时分块查询，不会为了几百条记录读出整张台账，也不会让单条查询的参数过多。
+    ///
+    /// - Parameters:
+    ///   - keys: 要读取的台账唯一键。
+    ///   - context: 读取所用的 context。
+    /// - Returns: 唯一键到台账的映射。
+    /// - Throws: 读取失败时抛出底层错误。
+    static func entries(forKeys keys: Set<String>, in context: ModelContext) throws -> [String: SyncLedgerEntry] {
+        guard !keys.isEmpty else { return [:] }
+        let allKeys = Array(keys)
+        var result: [String: SyncLedgerEntry] = [:]
+        result.reserveCapacity(allKeys.count)
+        for start in stride(from: 0, to: allKeys.count, by: keyLookupChunkSize) {
+            let chunk = Array(allKeys[start ..< min(start + keyLookupChunkSize, allKeys.count)])
+            let entries = try context.fetch(
+                FetchDescriptor<SyncLedgerEntry>(
+                    predicate: #Predicate<SyncLedgerEntry> { entry in chunk.contains(entry.key) }
+                )
+            )
+            for entry in entries where result[entry.key] == nil {
+                result[entry.key] = entry
+            }
+        }
+        return result
+    }
 }

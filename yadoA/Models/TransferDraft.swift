@@ -11,8 +11,11 @@ struct TransferDraft: Identifiable, Equatable, Sendable {
     /// 转入账户。
     var toAccountID: UUID?
 
-    /// 系统数字键盘维护的非负金额字符，小数点统一为英文句点。
+    /// 系统数字键盘维护的非负金额字符，小数点统一为英文句点；按转出账户余额的币种。
     var amountText: String
+
+    /// 跨币种转账（换汇）时转入账户收到的金额字符，按转入账户余额的币种；同币种转账不用、保存时忽略。
+    var counterpartAmountText: String
 
     /// 用户选择的 `YYYYMMDD` 公历记账日。
     var transactionDay: Int
@@ -34,6 +37,7 @@ struct TransferDraft: Identifiable, Equatable, Sendable {
         fromAccountID: UUID? = nil,
         toAccountID: UUID? = nil,
         amountText: String = "",
+        counterpartAmountText: String = "",
         transactionDay: Int,
         note: String = ""
     ) {
@@ -41,6 +45,7 @@ struct TransferDraft: Identifiable, Equatable, Sendable {
         self.fromAccountID = fromAccountID
         self.toAccountID = toAccountID
         self.amountText = amountText
+        self.counterpartAmountText = counterpartAmountText
         self.transactionDay = transactionDay
         self.note = note
     }
@@ -48,6 +53,14 @@ struct TransferDraft: Identifiable, Equatable, Sendable {
     /// 已解析的正数转账金额；为空、为零或超过两位小数时返回 `nil`。
     var amount: Decimal? {
         guard let amount = AccountAmountParser.cnyAmount(fromNormalized: amountText), amount > 0 else {
+            return nil
+        }
+        return amount
+    }
+
+    /// 已解析的正数转入金额（跨币种转账用）；为空、为零或超过两位小数时返回 `nil`。
+    var counterpartAmount: Decimal? {
+        guard let amount = AccountAmountParser.cnyAmount(fromNormalized: counterpartAmountText), amount > 0 else {
             return nil
         }
         return amount
@@ -64,8 +77,11 @@ struct TransferDraft: Identifiable, Equatable, Sendable {
         amount != nil && hasValidAccounts && TransactionDay.isValid(transactionDay)
     }
 
-    /// 交换转出和转入账户。
+    /// 交换转出和转入账户；跨币种时两边的金额也跟着换，各自仍对得上自己账户的币种。
     mutating func swapAccounts() {
         swap(&fromAccountID, &toAccountID)
+        if !counterpartAmountText.isEmpty {
+            swap(&amountText, &counterpartAmountText)
+        }
     }
 }

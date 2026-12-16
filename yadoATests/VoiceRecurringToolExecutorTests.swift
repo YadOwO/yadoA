@@ -105,7 +105,7 @@ struct VoiceRecurringToolExecutorTests {
         #expect(try #require(try fetchRule(saved.ruleID, in: container)).isFinished)
     }
 
-    @Test("新建：下一期早于今天、结束日期早于第一期、金额或日期格式不对、账户已停用都返回 invalid_input，不写入")
+    @Test("新建：下一期早于今天、结束日期早于第一期、金额或日期格式不对、账户已停用、订阅专用周期都返回 invalid_input，不写入")
     func createErrors() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let cash = try makeAccount(balance: 1000, in: container)
@@ -115,11 +115,12 @@ struct VoiceRecurringToolExecutorTests {
             accountID: String? = nil,
             amount: String = "800",
             nextDueDate: String = "2026-11-01",
-            endDate: String? = nil
+            endDate: String? = nil,
+            frequency: VoiceRecurringFrequency = .monthly
         ) -> VoiceToolOutput {
             executor.execute(.createRecurringRule(id: "c", input: VoiceCreateRecurringRuleInput(
                 type: .expense, amount: amount, accountId: accountID ?? cash.uuidString,
-                categoryId: ExpenseCategory.housing.rawValue, note: nil, frequency: .monthly,
+                categoryId: ExpenseCategory.housing.rawValue, note: nil, frequency: frequency,
                 nextDueDate: nextDueDate, endDate: endDate, inferredFields: []
             ))).result.output
         }
@@ -133,8 +134,84 @@ struct VoiceRecurringToolExecutorTests {
         #expect(create(endDate: "下个月") == .failure(.invalidInput))
         #expect(create(accountID: "not-a-uuid") == .failure(.invalidInput))
         #expect(create(accountID: inactive.uuidString) == .failure(.invalidInput))
+        // 每半年等周期只用于订阅，周期记账编辑页没有这些选项
+        #expect(create(frequency: .semiannually) == .failure(.invalidInput))
         #expect(try ruleCount(in: container) == 0)
         #expect(try transactionCount(in: container) == 0)
+    }
+
+    // MARK: - 免费版上限
+
+    @Test("免费版已有 3 条周期记账时新建第 4 条被拦下：不建规则、不当场记入，余额不变")
+    func freeUserBlockedAtRecurringLimit() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container, isMember: false)
+        for _ in 0..<3 {
+            _ = try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: executor)
+        }
+
+        // 第一期是今天，没拦住的话会当场记入一笔
+        let blocked = executor.execute(createCall(accountID: cash, nextDueDate: "2026-10-20"))
+
+        #expect(blocked.result.output == .failure(.membershipRequired))
+        #expect(blocked.changes.isEmpty)
+        #expect(try ruleCount(in: container) == 3)
+        #expect(try transactionCount(in: container) == 0)
+        #expect(try balance(cash, in: container) == 1000)
+    }
+
+    @Test("已结束的规则、订阅自动记账带出来的规则不算进免费版上限")
+    func finishedAndSubscriptionRulesAreNotCounted() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container, isMember: false)
+        _ = try createRule(accountID: cash, nextDueDate: "2026-10-20", endDate: "2026-10-20", executor: executor)
+        let subscription = executor.execute(.createSubscription(id: "s", input: VoiceCreateSubscriptionInput(
+            name: "Netflix", amount: "68", frequency: .monthly, category: .media, channel: .appStore, status: .active,
+            nextChargeDate: "2026-10-28", reminderDaysBefore: nil, note: nil,
+            bookkeeping: VoiceSubscriptionBookkeeping(accountId: cash.uuidString, categoryId: nil),
+            inferredFields: []
+        )))
+        #expect(subscription.result.output.isSuccess)
+        #expect(try ruleCount(in: container) == 2)
+
+        for _ in 0..<3 {
+            _ = try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: executor)
+        }
+        #expect(executor.execute(createCall(accountID: cash, nextDueDate: "2026-11-01")).result.output == .failure(.membershipRequired))
+        #expect(try ruleCount(in: container) == 5)
+    }
+
+    @Test("会员不受周期记账条数的上限")
+    func memberIsNotLimited() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container, isMember: true)
+
+        for _ in 0..<4 {
+            _ = try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: executor)
+        }
+        #expect(try ruleCount(in: container) == 4)
+    }
+
+    @Test("免费版超出上限的已有规则照常能暂停、能删")
+    func freeUserCanStillEditRulesOverLimit() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let cash = try makeAccount(balance: 1000, in: container)
+        let member = makeExecutor(container)
+        var ruleIDs: [UUID] = []
+        for _ in 0..<4 {
+            ruleIDs.append(try createRule(accountID: cash, nextDueDate: "2026-11-01", executor: member))
+        }
+        let executor = makeExecutor(container, isMember: false)
+        let first = try #require(ruleIDs.first)
+        let last = try #require(ruleIDs.last)
+
+        #expect(executor.execute(updateCall(first, patch: VoiceRecurringRulePatch(isPaused: true))).result.output.isSuccess)
+        let deleted = executor.execute(.deleteRecurringRule(id: "c", input: VoiceDeleteRecurringRuleInput(ruleId: last.uuidString)))
+        #expect(deleted.result.output.isSuccess)
+        #expect(try ruleCount(in: container) == 3)
     }
 
     // MARK: - 修改
@@ -244,7 +321,7 @@ struct VoiceRecurringToolExecutorTests {
         #expect(try balance(cash, in: container) == 1000)
     }
 
-    @Test("修改：找不到规则返回 not_found；没有要改的、下一期早于今天、结束日期早于下一期返回 invalid_input，规则不变")
+    @Test("修改：找不到规则返回 not_found；没有要改的、下一期早于今天、结束日期早于下一期、改成订阅专用周期返回 invalid_input，规则不变")
     func updateErrors() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let cash = try makeAccount(balance: 1000, in: container)
@@ -263,12 +340,15 @@ struct VoiceRecurringToolExecutorTests {
         #expect(update(ruleID.uuidString, VoiceRecurringRulePatch(endDate: .set("2026-10-31"))) == .failure(.invalidInput))
         // 暂停与非法内容一起给出时整次不生效，不会只暂停
         #expect(update(ruleID.uuidString, VoiceRecurringRulePatch(amount: "0", isPaused: true)) == .failure(.invalidInput))
+        // 每两年等周期只用于订阅，每月的规则不能改成这些周期
+        #expect(update(ruleID.uuidString, VoiceRecurringRulePatch(frequency: .biennially)) == .failure(.invalidInput))
 
         let rule = try #require(try fetchRule(ruleID, in: container))
         #expect(rule.amount == 800)
         #expect(rule.nextDueDay == 20261101)
         #expect(rule.endDay == nil)
         #expect(rule.pausedAt == nil)
+        #expect(rule.frequency == .monthly)
     }
 
     // MARK: - 删除
@@ -444,9 +524,13 @@ struct VoiceRecurringToolExecutorTests {
         }
     }
 
-    private func makeExecutor(_ container: ModelContainer, now: Date? = nil) -> VoiceToolExecutor {
+    /// 创建执行器；默认按会员处理，免费版上限的用例传 `isMember: false`。
+    private func makeExecutor(_ container: ModelContainer, now: Date? = nil, isMember: Bool = true) -> VoiceToolExecutor {
         let date = now ?? savedAt
-        return VoiceToolExecutor(container: container, locale: locale, calendar: calendar, currencyCode: "CNY", now: { date })
+        return VoiceToolExecutor(
+            container: container, locale: locale, calendar: calendar, currencyCode: "CNY", now: { date },
+            isMember: { isMember }
+        )
     }
 
     private func createCall(

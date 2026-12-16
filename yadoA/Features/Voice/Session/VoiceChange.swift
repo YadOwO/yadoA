@@ -78,6 +78,9 @@ struct VoiceEntryChange: Equatable, Identifiable {
 
     /// 首页提示；删除的流水不在首页展示范围、没有残影可画时为 `nil`。
     let highlight: VoiceEntryHighlight?
+
+    /// AI 建议新建的分类名称：这笔先记在「其他」，结果里提供一键新建并移过去；建好或没有建议时为 `nil`。
+    var suggestedCategoryName: String? = nil
 }
 
 /// 账户相关改动撤销时执行的反向变更。

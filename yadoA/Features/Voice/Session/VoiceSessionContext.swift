@@ -17,6 +17,9 @@ struct VoiceSessionContext: Equatable {
     /// 当前账本币种（ISO 4217），随每一步请求发给服务端，模型按它记账、不换算。
     let currencyCode: String
 
+    /// 手机所在地区新建账户时能选的机构，语音新建账户时模型从里面挑。
+    var accountTemplates: [VoiceAccountTemplateOption] = []
+
     /// 读取当前上下文。
     ///
     /// - Parameters:
@@ -70,13 +73,89 @@ struct VoiceSessionContext: Equatable {
             accounts: Array(accountOptions),
             categories: Array(categoryOptions),
             defaultAccountID: defaultAccountID?.uuidString,
-            currencyCode: currencyCode
+            currencyCode: currencyCode,
+            accountTemplates: accountTemplateOptions(region: AppRegion.code, locale: locale)
         )
     }
 
-    /// 提供给语音识别的专有名词：启用账户与分类的名称，提高「招行卡」「微信」等的识别率。
+    /// 某个地区新建账户时能选的机构：钱包、储蓄卡、信用卡、投资各自的列表，与添加账户页一致，每类末尾是「其他」。
+    ///
+    /// 只发手机所在地区的；从别的地区挑机构只能在 App 里点，语音说到列表外的机构时按「其他」建、机构名写进备注。
+    /// - Parameters:
+    ///   - region: 两位大写地区代码，通常取 `AppRegion.code`（开发包可模拟）。
+    ///   - locale: 机构名称使用的语言环境。
+    /// - Returns: 按类型、显示顺序排列的机构；名称为空的不发。
+    static func accountTemplateOptions(region: String?, locale: Locale) -> [VoiceAccountTemplateOption] {
+        [AccountType.virtualAccount, .debitCard, .creditCard, .investment].flatMap { type in
+            AccountTemplate.templates(for: type, region: region).compactMap { template in
+                let name = String(template.name(locale: locale).prefix(VoiceSessionLimits.maxOptionNameLength))
+                return name.isEmpty ? nil : VoiceAccountTemplateOption(id: template.id, name: name)
+            }
+        }
+    }
+
+    /// 启用账户与分类的名称，提供给语音识别优先认出；完整的列表见 `recognitionPhrases(container:locale:)`。
     var contextualStrings: [String] {
         accounts.filter(\.isActive).map(\.name) + categories.map(\.name)
+    }
+
+    /// 提供给语音识别的专有名词最多几个：系统要的是几十到一百个短词，再多反而认不准。
+    static let maxRecognitionPhrases = 100
+
+    /// 常写的备注最多取几个，给账户、分类和订阅名称留够名额。
+    static let maxFrequentNotes = 40
+
+    /// 常写的备注多长以内才提供给语音识别：要的是商家、用途这类短词，不是整句话。
+    static let maxRecognitionNoteLength = 10
+
+    /// 提供给语音识别优先认出的词：启用账户、分类、订阅名称和最近常写的备注（多是商家，例如「瑞幸」「滴滴」），
+    /// 去掉重复后最多 `maxRecognitionPhrases` 个，排在前面的先保留。
+    ///
+    /// 系统语音识别不认识这些词时常转成同音字，模型再照着去记账、查账就会出错。
+    ///
+    /// - Parameters:
+    ///   - container: 应用持有的本地财务容器。
+    ///   - locale: 分类名称使用的语言环境。
+    static func recognitionPhrases(container: ModelContainer, locale: Locale) -> [String] {
+        let context = container.makeManualSaveContext()
+        let subscriptionNames = ((try? context.fetch(FetchDescriptor<UserSubscription>())) ?? []).map(\.name)
+        let candidates = make(container: container, locale: locale).contextualStrings
+            + subscriptionNames
+            + frequentNotes(in: context)
+        var seen = Set<String>()
+        let phrases = candidates
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        return Array(phrases.prefix(maxRecognitionPhrases))
+    }
+
+    /// 最近常写的备注：只看最近 `recentEntryScanLimit` 条流水里写过至少两次的短备注，写得多的在前，一样多的最近写的在前。
+    ///
+    /// - Parameter context: 读取流水的上下文。
+    /// - Returns: 最多 `maxFrequentNotes` 个；纯数字、符号或太长的备注不算，读取失败时为空。
+    static func frequentNotes(in context: ModelContext) -> [String] {
+        var descriptor = FetchDescriptor<AccountTransaction>(sortBy: [SortDescriptor(\.savedAt, order: .reverse)])
+        descriptor.fetchLimit = recentEntryScanLimit
+        guard let transactions = try? context.fetch(descriptor) else { return [] }
+        var counts: [String: Int] = [:]
+        // 按第一次出现排列，也就是最近写的在前，作为次数一样时的先后
+        var notes: [String] = []
+        for transaction in transactions {
+            guard let note = transaction.note?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  (2...maxRecognitionNoteLength).contains(note.count),
+                  note.contains(where: \.isLetter)
+            else { continue }
+            if counts[note] == nil { notes.append(note) }
+            counts[note, default: 0] += 1
+        }
+        let repeated = notes.filter { counts[$0, default: 0] >= 2 }
+        // 稳定排序：次数一样时保持最近写的在前
+        let ranked = repeated.enumerated().sorted { lhs, rhs in
+            let lhsCount = counts[lhs.element, default: 0]
+            let rhsCount = counts[rhs.element, default: 0]
+            return lhsCount != rhsCount ? lhsCount > rhsCount : lhs.offset < rhs.offset
+        }
+        return ranked.prefix(maxFrequentNotes).map(\.element)
     }
 
     /// 把账户余额转为契约中带符号、最多两位小数的十进制字符串。
@@ -106,6 +185,13 @@ struct VoiceSessionContext: Equatable {
         let optionName = String((name ?? account.name).prefix(VoiceSessionLimits.maxOptionNameLength))
         let type = String(account.typeRawValue.prefix(VoiceSessionLimits.maxAccountTypeLength))
         guard !optionName.isEmpty, !type.isEmpty else { return nil }
+        // 外币账户：余额按它自己的币种发，另附按今天汇率折成账本币种的金额，服务端合计时用
+        let foreignCode = account.isForeignCurrency ? account.balanceCurrencyCode : nil
+        let converted = foreignCode.flatMap { code in
+            AccountBalanceConversion.mainAmount(
+                account.balance, currencyCode: code, mainCurrencyCode: ledgerCurrencyCode
+            ) { ExchangeRateStore.shared.rate(from: $0, to: ledgerCurrencyCode) }
+        }
         return VoiceAccountOption(
             id: account.id.uuidString,
             name: optionName,
@@ -113,7 +199,10 @@ struct VoiceSessionContext: Equatable {
             isActive: account.acceptsBookkeepingEntries(ledgerCurrencyCode: ledgerCurrencyCode),
             type: type,
             balance: balanceString(account.balance),
-            lastUsedDate: lastUsedDate
+            lastUsedDate: lastUsedDate,
+            excludedFromNetWorth: account.excludedFromNetWorth ? true : nil,
+            currency: foreignCode,
+            convertedBalance: converted.map(balanceString)
         )
     }
 

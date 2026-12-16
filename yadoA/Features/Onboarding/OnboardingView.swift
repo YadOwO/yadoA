@@ -179,15 +179,19 @@ struct OnboardingView: View {
         case .opening:
             OnboardingOpeningStep(haptics: haptics, onDropBean: dropBean, onContinue: next)
         case .privacy:
-            OnboardingPrivacyStep(haptics: haptics, onBeanLanded: landBean, onContinue: next)
+            OnboardingPrivacyStep(
+                haptics: haptics,
+                showsSignIn: showsPrivacySignIn,
+                onBeanLanded: landBean,
+                onSignedIn: continueAfterSignIn,
+                onContinue: next
+            )
         case .account:
             OnboardingAccountStep(store: store, haptics: haptics, onContinue: next)
         case .voiceDemo:
             OnboardingVoiceDemoStep(haptics: haptics, onContinue: next)
         case .insight:
             OnboardingInsightStep(haptics: haptics, onContinue: next)
-        case .startPage:
-            OnboardingStartPageStep(store: store, haptics: haptics, onContinue: next)
         case .accounts:
             OnboardingAccountsStep(store: store, haptics: haptics, onContinue: next)
         case .signIn:
@@ -216,6 +220,11 @@ struct OnboardingView: View {
             insertion: .opacity.combined(with: .offset(y: distance)),
             removal: .opacity.combined(with: .offset(y: -distance)).combined(with: .scale(scale: 0.98, anchor: .top))
         )
+    }
+
+    /// 隐私页底部是否给已有芽豆账号的人一个登录入口：只在首次引导、能联网、还没登录时出现。
+    private var showsPrivacySignIn: Bool {
+        store.mode == .firstLaunch && !store.isOffline && !authStore.isAuthenticated
     }
 
     /// 写入之后、撕纸时都不能再跳过。
@@ -281,7 +290,14 @@ struct OnboardingView: View {
         }
     }
 
-    /// 在登录邀请里登录成功：回到账号那一行问一次要不要同步，答完直接回到第一页。
+    /// 在隐私页底部登录成功：往下写到账号那一行，问一次要不要同步；云端已有账户时后面不再建账户。
+    private func continueAfterSignIn() {
+        store.draft.accountOutcome = .signedIn
+        store.draft.syncChoice = nil
+        next()
+    }
+
+    /// 在登录邀请里登录成功：跳到账号那一行问一次要不要同步，答完直接回到第一页。
     private func askSyncAfterSignIn() {
         store.draft.accountOutcome = .signedIn
         store.draft.syncChoice = nil

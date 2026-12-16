@@ -271,7 +271,8 @@ extension ModelContext {
         }
         let effects = try AccountBalanceRebuilder.netEffects(
             of: fetch(FetchDescriptor<AccountTransaction>()),
-            accountTypes: accountTypes
+            accountTypes: accountTypes,
+            accountCurrencies: AccountBalanceRebuilder.foreignCurrencies(of: accounts)
         )
         for account in accounts {
             guard let effect = effects[account.id] else { continue }

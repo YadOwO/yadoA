@@ -12,6 +12,8 @@ nonisolated final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         let statusCode: Int
         /// 响应体；为空时不回传数据（如 204）。
         let body: Data
+        /// 响应头。
+        let headers: [String: String]
     }
 
     /// 保护静态状态的锁。
@@ -26,9 +28,10 @@ nonisolated final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     /// - Parameters:
     ///   - statusCode: 返回的 HTTP 状态码。
     ///   - body: 返回的响应体。
-    static func register(statusCode: Int, body: Data = Data()) -> URL {
+    ///   - headers: 返回的响应头。
+    static func register(statusCode: Int, body: Data = Data(), headers: [String: String] = [:]) -> URL {
         let host = "\(UUID().uuidString.lowercased()).stub.invalid"
-        lock.withLock { stubs[host] = Stub(statusCode: statusCode, body: body) }
+        lock.withLock { stubs[host] = Stub(statusCode: statusCode, body: body, headers: headers) }
         guard let url = URL(string: "https://\(host)") else {
             preconditionFailure("测试地址不合法：\(host)")
         }
@@ -70,7 +73,7 @@ nonisolated final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         }
         guard let stub,
               let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: stub.statusCode, httpVersion: nil, headerFields: nil)
+              let response = HTTPURLResponse(url: url, statusCode: stub.statusCode, httpVersion: nil, headerFields: stub.headers)
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return

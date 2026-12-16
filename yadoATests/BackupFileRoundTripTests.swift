@@ -36,7 +36,8 @@ struct BackupFileRoundTripTests {
                     currencyCode: "CNY",
                     createdAt: baseDate,
                     updatedAt: baseDate,
-                    deactivatedAt: baseDate
+                    deactivatedAt: baseDate,
+                    excludedFromNetWorth: true
                 ),
             ],
             transactions: [
@@ -157,6 +158,38 @@ struct BackupFileRoundTripTests {
         #expect(transaction["balanceDelta"] is NSNull)
         #expect(transaction["counterpartAccountID"] is NSNull)
         #expect(transaction["note"] is NSNull)
+    }
+
+    /// 防止「计入净资产」在备份里丢失，或者旧备份、旧版本同步来的账户缺这个键时被当成不计入。
+    ///
+    /// 计入的账户不写这个键，编码结果和加字段之前一样，同步台账里已有的内容哈希不会因为升级而变。
+    @Test("「计入净资产」：不计入时写 true 并往返保留，计入时不写键，缺键按计入读")
+    func excludedFromNetWorthRoundTripsAndDefaultsToCounted() throws {
+        let fixture = makeFixture()
+        let data = try BackupFileEncoding.makeEncoder().encode(fixture)
+        let jsonObject = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let accounts = try #require(jsonObject["accounts"] as? [[String: Any]])
+
+        #expect(!accounts[0].keys.contains("excludedFromNetWorth"))
+        #expect(accounts[1]["excludedFromNetWorth"] as? Bool == true)
+
+        let decoded = try BackupFileEncoding.decode(data)
+        #expect(decoded.accounts[0].excludedFromNetWorth == false)
+        #expect(decoded.accounts[1].excludedFromNetWorth == true)
+
+        // 旧备份（加字段之前导出）的账户没有这个键：按计入读
+        let legacy = try BackupFileEncoding.makeDecoder().decode(
+            BackupAccount.self,
+            from: Data(#"{"id":"aaaaaaaa-0000-0000-0000-000000000009","type":"cash","name":"现金","balance":"1"}"#.utf8)
+        )
+        #expect(legacy.excludedFromNetWorth == false)
+
+        // 显式写 false 也按计入读
+        let explicitFalse = try BackupFileEncoding.makeDecoder().decode(
+            BackupAccount.self,
+            from: Data(#"{"id":"aaaaaaaa-0000-0000-0000-000000000009","type":"cash","name":"现金","balance":"1","excludedFromNetWorth":false}"#.utf8)
+        )
+        #expect(explicitFalse.excludedFromNetWorth == false)
     }
 
     @Test("金额边界值与含小数秒日期往返无损")

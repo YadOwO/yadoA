@@ -2,7 +2,7 @@ import Foundation
 
 // 与 yado_hub `/v1/links/*`（数据联动用户端）对应的数据契约，结构以服务端 openapi.json 为准。
 //
-// 数据联动：用户在芽豆资产里授权后，hub 用机器凭证向芽豆有物（yadoI_be）要这个用户的物品购入价汇总，
+// 数据联动：用户在芽豆账本里授权后，hub 用机器凭证向芽豆有物（yadoI_be）要这个用户的物品购入价汇总，
 // 只有合计与件数，没有任何物品明细。金额在接口里是两位小数的字符串，不用 JSON number，避免浮点误差。
 
 // MARK: - 代号
@@ -12,7 +12,7 @@ nonisolated enum DataLinkCode {
     /// 数据来源：芽豆有物。
     static let source = "yadoi"
 
-    /// 数据使用方：芽豆资产（本 App）。
+    /// 数据使用方：芽豆账本（本 App）。
     static let target = "yadoa"
 
     /// 授权的数据范围：物品购入价汇总。

@@ -65,32 +65,36 @@ struct VoiceInputControllerTests {
         #expect(fixture.controller.isRecording)
     }
 
-    @Test("未登录时按下不收音，松手后弹窗询问是否去登录")
-    func releaseWhileSignedOutAsksToSignIn() async {
+    @Test("按下时带着拦截提示（免费试用已用完）：不收音，松手后弹出这条提示")
+    func releaseWithBlockingAlertShowsIt() async {
         let fixture = Fixture()
 
-        fixture.controller.pressBegan(isSignedIn: false, locale: Fixture.locale, contextualStrings: { [] })
+        fixture.controller.pressBegan(
+            blockingAlert: .guestTrialExhausted,
+            locale: Fixture.locale,
+            contextualStrings: { [] }
+        )
         await settle()
         #expect(fixture.controller.alert == nil)
         fixture.controller.pressEnded(onText: { _ in })
 
-        #expect(fixture.controller.alert == .signInRequired)
+        #expect(fixture.controller.alert == .guestTrialExhausted)
         #expect(fixture.recognizer.startCount == 0)
     }
 
-    @Test("未登录时 VoiceOver 切换收音：不收音，直接弹窗询问是否去登录")
-    func accessibilityToggleWhileSignedOutAsksToSignIn() async {
+    @Test("带着拦截提示时 VoiceOver 切换收音：不收音，直接弹出这条提示")
+    func accessibilityToggleWithBlockingAlertShowsIt() async {
         let fixture = Fixture()
 
         fixture.controller.toggleRecording(
-            isSignedIn: false,
+            blockingAlert: .guestTrialExhausted,
             locale: Fixture.locale,
             contextualStrings: { [] },
             onText: { _ in }
         )
         await settle()
 
-        #expect(fixture.controller.alert == .signInRequired)
+        #expect(fixture.controller.alert == .guestTrialExhausted)
         #expect(!fixture.controller.isPressing)
         #expect(fixture.recognizer.startCount == 0)
     }
@@ -116,7 +120,6 @@ struct VoiceInputControllerTests {
         let fixture = Fixture(holdDelay: .seconds(60))
 
         fixture.controller.pressBegan(
-            isSignedIn: true,
             locale: Fixture.locale,
             contextualStrings: { [] },
             shortPressHintKey: "voice.mic.holdHint.orType"
@@ -293,9 +296,9 @@ struct VoiceInputControllerTests {
         /// 识别与提示使用的语言。
         static let locale = Locale(identifier: "zh-Hans")
 
-        /// 已登录状态下按下麦克风。
+        /// 可以收音时按下麦克风。
         func press() {
-            controller.pressBegan(isSignedIn: true, locale: Self.locale, contextualStrings: { [] })
+            controller.pressBegan(locale: Self.locale, contextualStrings: { [] })
         }
 
         /// 按下、等收音开始后松手，停在等待最终文字的状态。

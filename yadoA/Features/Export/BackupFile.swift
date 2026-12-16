@@ -142,6 +142,19 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
     /// 停用时间；为 `nil` 表示账户仍处于启用状态。
     let deactivatedAt: Date?
 
+    /// 用户是否关掉了「计入净资产」，镜像 `Account.excludedFromNetWorth`。
+    ///
+    /// 只在为 `true` 时写出这个键；旧文件、旧版本同步来的记录缺这个键时按 `false`（计入）读。
+    /// 计入的账户编码结果和加这个字段之前逐字节相同，同步台账里已有的内容哈希不会因为升级而变，
+    /// 也就不会把所有账户当成本地修改重新推送。
+    let excludedFromNetWorth: Bool
+
+    /// 外币账户的币种，镜像 `Account.foreignCurrencyCode`；普通账户为 `nil`。
+    ///
+    /// 只有外币账户才写出这个键，普通账户的编码结果和加这个字段之前逐字节相同（理由同 `excludedFromNetWorth`）。
+    /// 旧版本 App 不认识它，会把外币账户当普通账户显示。
+    let foreignCurrencyCode: String?
+
     /// 从持久化账户生成值快照。
     init(_ account: Account) {
         id = account.id
@@ -156,9 +169,13 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         createdAt = account.createdAt
         updatedAt = account.updatedAt
         deactivatedAt = account.deactivatedAt
+        excludedFromNetWorth = account.excludedFromNetWorth
+        foreignCurrencyCode = account.isForeignCurrency ? account.foreignCurrencyCode : nil
     }
 
     /// 编码账户快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
+    ///
+    /// 例外是 `excludedFromNetWorth` 和 `foreignCurrencyCode`：只在不计入净资产、是外币账户时写出，原因见属性的说明。
     ///
     /// UUID 显式使用小写连字符字符串，避免依赖 Foundation 默认编码的大小写。
     func encode(to encoder: Encoder) throws {
@@ -175,6 +192,10 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encode(deactivatedAt, forKey: .deactivatedAt)
+        if excludedFromNetWorth {
+            try container.encode(true, forKey: .excludedFromNetWorth)
+        }
+        try container.encodeIfPresent(foreignCurrencyCode, forKey: .foreignCurrencyCode)
     }
 
     /// 成员逐一初始化，供测试构造精确夹具。
@@ -190,7 +211,9 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         currencyCode: String,
         createdAt: Date,
         updatedAt: Date,
-        deactivatedAt: Date?
+        deactivatedAt: Date?,
+        excludedFromNetWorth: Bool = false,
+        foreignCurrencyCode: String? = nil
     ) {
         self.id = id
         self.type = type
@@ -204,6 +227,8 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deactivatedAt = deactivatedAt
+        self.excludedFromNetWorth = excludedFromNetWorth
+        self.foreignCurrencyCode = foreignCurrencyCode
     }
 
     /// 从备份 JSON 解码账户快照。
@@ -224,6 +249,10 @@ nonisolated struct BackupAccount: Codable, Equatable, Sendable {
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .distantPast
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
         deactivatedAt = try container.decodeIfPresent(Date.self, forKey: .deactivatedAt)
+        excludedFromNetWorth = try container.decodeIfPresent(Bool.self, forKey: .excludedFromNetWorth) ?? false
+        // 格式不对的币种按普通账户收下，不让整条记录解码失败
+        foreignCurrencyCode = (try? container.decodeIfPresent(String.self, forKey: .foreignCurrencyCode))
+            .flatMap { BookkeepingCurrency.isWellFormed($0) ? $0 : nil }
     }
 }
 
@@ -274,6 +303,12 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
     /// 生成这笔流水的周期记账规则；手动记的流水为 `nil`。
     let recurringRuleID: UUID?
 
+    /// 外币记账的原币信息；普通记录为 `nil`。
+    let foreign: BackupForeignAmount?
+
+    /// 跨币种转账时转入账户收到的金额（`Decimal.description`）；其他流水为 `nil`，只在有值时写出。
+    let counterpartAmount: String?
+
     /// 从持久化流水生成值快照。
     init(_ transaction: AccountTransaction) {
         id = transaction.id
@@ -290,11 +325,13 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
         note = transaction.note
         savedAt = transaction.savedAt
         recurringRuleID = transaction.recurringRuleID
+        foreign = transaction.foreignAmount.map(BackupForeignAmount.init)
+        counterpartAmount = transaction.transactionType == .transfer ? transaction.counterpartAmount?.description : nil
     }
 
     /// 编码流水快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
     ///
-    /// 只有后来新增的 `recurringRuleID` 在为空时省略：手动记的流水内容哈希不变，升级后不会被当成修改重新上传。
+    /// 只有后来新增的 `recurringRuleID`、原币字段和转入金额在为空时省略：普通流水的内容哈希不变，升级后不会被当成修改重新上传。
     /// UUID 显式使用小写连字符字符串，避免依赖 Foundation 默认编码的大小写。
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -312,6 +349,8 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
         try container.encode(note, forKey: .note)
         try container.encode(savedAt, forKey: .savedAt)
         try container.encodeIfPresent(recurringRuleID?.backupJSONString, forKey: .recurringRuleID)
+        try foreign?.encode(to: &container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate)
+        try container.encodeIfPresent(counterpartAmount, forKey: .counterpartAmount)
     }
 
     /// 成员逐一初始化，供测试构造精确夹具。
@@ -329,8 +368,12 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
         transactionDay: Int,
         note: String?,
         savedAt: Date,
-        recurringRuleID: UUID? = nil
+        recurringRuleID: UUID? = nil,
+        foreign: BackupForeignAmount? = nil,
+        counterpartAmount: String? = nil
     ) {
+        self.foreign = foreign
+        self.counterpartAmount = counterpartAmount
         self.id = id
         self.accountID = accountID
         self.type = type
@@ -366,6 +409,10 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
         note = try container.decodeIfPresent(String.self, forKey: .note)
         savedAt = try container.decodeIfPresent(Date.self, forKey: .savedAt) ?? .distantPast
         recurringRuleID = try container.decodeIfPresent(UUID.self, forKey: .recurringRuleID)
+        foreign = try BackupForeignAmount.decode(
+            from: container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate
+        )
+        counterpartAmount = try? container.decodeIfPresent(String.self, forKey: .counterpartAmount)
     }
 }
 
@@ -410,6 +457,9 @@ nonisolated struct BackupRecurringRule: Codable, Equatable, Sendable {
     /// 最近一次修改时间。
     let updatedAt: Date
 
+    /// 外币的原币金额、币种和汇率；普通记录为 `nil`。
+    let foreign: BackupForeignAmount?
+
     /// 从持久化规则生成值快照。
     init(_ rule: RecurringRule) {
         id = rule.id
@@ -425,6 +475,7 @@ nonisolated struct BackupRecurringRule: Codable, Equatable, Sendable {
         pausedAt = rule.pausedAt
         createdAt = rule.createdAt
         updatedAt = rule.updatedAt
+        foreign = rule.foreignAmount.map(BackupForeignAmount.init)
     }
 
     /// 编码规则快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
@@ -443,6 +494,8 @@ nonisolated struct BackupRecurringRule: Codable, Equatable, Sendable {
         try container.encode(pausedAt, forKey: .pausedAt)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
+        // 原币字段为空时省略，普通记录的内容哈希不变，升级后不会被当成修改重新上传
+        try foreign?.encode(to: &container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate)
     }
 
     /// 从备份 JSON 解码规则快照；身份字段严格解码，其余字段缺省时使用安全默认值，由校验拦下。
@@ -461,6 +514,9 @@ nonisolated struct BackupRecurringRule: Codable, Equatable, Sendable {
         pausedAt = try container.decodeIfPresent(Date.self, forKey: .pausedAt)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .distantPast
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
+        foreign = try BackupForeignAmount.decode(
+            from: container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate
+        )
     }
 
     /// 稳定 JSON 键名。
@@ -478,6 +534,9 @@ nonisolated struct BackupRecurringRule: Codable, Equatable, Sendable {
         case pausedAt
         case createdAt
         case updatedAt
+        case originalAmount
+        case originalCurrencyCode
+        case exchangeRate
     }
 }
 
@@ -525,6 +584,15 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
     /// 最近一次修改时间。
     let updatedAt: Date
 
+    /// 外币的原币金额、币种和汇率；普通记录为 `nil`。
+    let foreign: BackupForeignAmount?
+
+    /// 开始订阅的日子 `YYYYMMDD`；没填时为 `nil`，编码时省略。V6（App 1.3）新增，旧版本读不到也不写回。
+    let startDay: Int?
+
+    /// 价格变化，按生效日从早到晚；没有时为空，编码时省略。V6（App 1.3）新增，旧版本读不到也不写回。
+    let priceHistory: [UserSubscriptionPriceChange]
+
     /// 从持久化订阅生成值快照。
     init(_ subscription: UserSubscription) {
         id = subscription.id
@@ -541,6 +609,9 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         recurringRuleID = subscription.recurringRuleID
         createdAt = subscription.createdAt
         updatedAt = subscription.updatedAt
+        foreign = subscription.foreignAmount.map(BackupForeignAmount.init)
+        startDay = subscription.startDay
+        priceHistory = subscription.priceHistory
     }
 
     /// 编码订阅快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
@@ -560,6 +631,15 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         try container.encode(recurringRuleID?.backupJSONString, forKey: .recurringRuleID)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
+        // 原币字段为空时省略，普通记录的内容哈希不变，升级后不会被当成修改重新上传
+        try foreign?.encode(to: &container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate)
+        // 开始日、价格变化同理：没有时省略，没用到的订阅内容哈希不变
+        if let startDay {
+            try container.encode(startDay, forKey: .startDay)
+        }
+        if !priceHistory.isEmpty {
+            try container.encode(priceHistory, forKey: .priceHistory)
+        }
     }
 
     /// 从备份 JSON 解码订阅快照；身份字段严格解码，其余字段缺省时使用安全默认值，由校验拦下。
@@ -579,6 +659,13 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         recurringRuleID = try container.decodeIfPresent(UUID.self, forKey: .recurringRuleID)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .distantPast
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
+        foreign = try BackupForeignAmount.decode(
+            from: container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate
+        )
+        // 新加的两项读不出来时当作没有，不让整条订阅失败
+        startDay = (try? container.decodeIfPresent(Int.self, forKey: .startDay)) ?? nil
+        priceHistory = ((try? container.decodeIfPresent([UserSubscriptionPriceChangeEntry].self, forKey: .priceHistory)) ?? nil)?
+            .compactMap(\.change) ?? []
     }
 
     /// 稳定 JSON 键名。
@@ -597,6 +684,11 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         case recurringRuleID
         case createdAt
         case updatedAt
+        case originalAmount
+        case originalCurrencyCode
+        case exchangeRate
+        case startDay
+        case priceHistory
     }
 }
 
@@ -773,6 +865,8 @@ extension BackupAccount {
         case createdAt
         case updatedAt
         case deactivatedAt
+        case excludedFromNetWorth
+        case foreignCurrencyCode
     }
 }
 
@@ -793,6 +887,10 @@ extension BackupTransaction {
         case note
         case savedAt
         case recurringRuleID
+        case originalAmount
+        case originalCurrencyCode
+        case exchangeRate
+        case counterpartAmount
     }
 }
 
@@ -816,5 +914,70 @@ extension BackupBookkeepingPreference {
     enum CodingKeys: String, CodingKey {
         case defaultAccountID
         case accountTypeOrder
+    }
+}
+
+/// 备份和同步内容里的原币字段，流水、周期记账规则和订阅共用。
+///
+/// 三个值都按字符串存（和金额一样），只有三个都在时才算外币记录；解码时任何一个缺失就当普通记录。
+/// 值不合法时恢复备份和应用同步记录不报错，按普通记录收下（主货币金额 `amount` 仍然可用）。
+nonisolated struct BackupForeignAmount: Equatable, Sendable {
+    /// 原币金额的十进制字符串。
+    let originalAmount: String
+
+    /// 原币的 ISO 4217 代码。
+    let originalCurrencyCode: String
+
+    /// 汇率（1 原币折合多少主货币）的十进制字符串。
+    let exchangeRate: String
+
+    /// 从已校验的原币信息生成。
+    init(_ foreign: ForeignAmount) {
+        originalAmount = foreign.amount.description
+        originalCurrencyCode = foreign.currencyCode
+        exchangeRate = foreign.rate.description
+    }
+
+    /// 成员逐一初始化，供测试构造夹具。
+    init(originalAmount: String, originalCurrencyCode: String, exchangeRate: String) {
+        self.originalAmount = originalAmount
+        self.originalCurrencyCode = originalCurrencyCode
+        self.exchangeRate = exchangeRate
+    }
+
+    /// 校验后的原币信息；任何一个值不合法时为 `nil`，调用方按普通记录处理。
+    var validated: ForeignAmount? {
+        let posix = Locale(identifier: "en_US_POSIX")
+        guard let amount = Decimal(string: originalAmount, locale: posix),
+              AccountAmountParser.hasCNYPrecision(amount),
+              let rate = Decimal(string: exchangeRate, locale: posix)
+        else { return nil }
+        return ForeignAmount(amount: amount, currencyCode: originalCurrencyCode, rate: rate)
+    }
+
+    /// 从记录的容器里读三个原币字段；任何一个缺失时为 `nil`。
+    static func decode<Key: CodingKey>(
+        from container: KeyedDecodingContainer<Key>,
+        amountKey: Key,
+        currencyKey: Key,
+        rateKey: Key
+    ) throws -> BackupForeignAmount? {
+        guard let amount = try container.decodeIfPresent(String.self, forKey: amountKey),
+              let currency = try container.decodeIfPresent(String.self, forKey: currencyKey),
+              let rate = try container.decodeIfPresent(String.self, forKey: rateKey)
+        else { return nil }
+        return BackupForeignAmount(originalAmount: amount, originalCurrencyCode: currency, exchangeRate: rate)
+    }
+
+    /// 把三个原币字段写进记录的容器。
+    func encode<Key: CodingKey>(
+        to container: inout KeyedEncodingContainer<Key>,
+        amountKey: Key,
+        currencyKey: Key,
+        rateKey: Key
+    ) throws {
+        try container.encode(originalAmount, forKey: amountKey)
+        try container.encode(originalCurrencyCode, forKey: currencyKey)
+        try container.encode(exchangeRate, forKey: rateKey)
     }
 }

@@ -150,6 +150,20 @@ struct VoiceSessionTests {
         #expect(fixture.session.events.isEmpty)
     }
 
+    @Test("未登录的免费试用已用完时本轮失败，提示登录，这句话不留在上下文里")
+    func guestTrialExhaustedFailsTurn() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.failure(.guestTrialExhausted)]
+
+        await fixture.session.send("午饭 28")
+
+        let turn = try #require(fixture.session.latestTurn)
+        #expect(turn.outcome == .failed(.guestTrialExhausted))
+        #expect(turn.failure?.requiresSignIn == true)
+        #expect(!turn.isInContext)
+        #expect(fixture.session.events.isEmpty)
+    }
+
     @Test("计费轮次 ID：同一句的续步沿用，回答追问时换新的")
     func reusesBillingTurnIDWithinSentence() async throws {
         let fixture = try Fixture()
@@ -525,6 +539,42 @@ struct VoiceSessionTests {
 
         #expect(fixture.session.latestTurn?.changes.count == 1)
         #expect(fixture.session.quietlyCompletedCardTurn == nil)
+    }
+
+    @Test("免费版新建周期记账被上限拦下：结果回传 membership_required，本轮标出要开通会员，卡片按 2 分钟收起")
+    func membershipRequiredMarksTurn() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [
+            .success(.toolCalls(
+                [fixture.recurringCall("r1"), fixture.recurringCall("r2"), fixture.recurringCall("r3")],
+                canFinishLocally: true
+            )),
+        ]
+        await fixture.session.send("房租、物业、停车费每月都记上")
+        #expect(fixture.session.latestTurn?.requiresMembership == false)
+
+        // 会话进行中变成免费版：执行器每次新建时现读会员状态
+        fixture.membership.isMember = false
+        let reply = "免费版最多 3 条周期记账，开通芽豆账本会员后不限。"
+        fixture.api.responses = [
+            .success(.toolCalls([fixture.recurringCall("r4")], canFinishLocally: true)),
+            .success(.reply(text: reply)),
+        ]
+        await fixture.session.send("网费每月 100 也记上")
+
+        let request = try #require(fixture.api.requests.last)
+        guard case let .toolResult(result)? = request.events.last else {
+            Issue.record("第二次请求应以执行结果结尾")
+            return
+        }
+        #expect(result.output == .failure(.membershipRequired))
+        let turn = try #require(fixture.session.latestTurn)
+        #expect(turn.outcome == .reply(reply))
+        #expect(turn.requiresMembership)
+        #expect(turn.changes.isEmpty)
+        #expect(fixture.session.quietlyCompletedCardTurn == nil)
+        #expect(fixture.session.isCardAwaitingUser)
+        #expect(try ModelContext(fixture.container).fetchCount(FetchDescriptor<RecurringRule>()) == 3)
     }
 
     @Test("已写入后请求失败时不算顺利完成")
@@ -919,6 +969,108 @@ struct VoiceSessionTests {
         #expect(try fixture.balance(of: walletID) == 50)
     }
 
+    @Test("就地新建建议的分类：不请求模型，新分类带图标，这笔移过去，上下文改写，撤销只删流水")
+    func createsSuggestedCategoryLocally() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.toolCalls(
+            [fixture.createCall(
+                "c1", amount: "50", note: "托班", categoryId: "other",
+                inferredFields: [.category], suggestedCategoryName: " 育儿 "
+            )],
+            canFinishLocally: true
+        ))]
+        await fixture.session.send("托班 50")
+        let turn = try #require(fixture.session.latestTurn)
+        let change = try #require(turn.changes.first?.entryChange)
+        #expect(change.suggestedCategoryName == "育儿")
+        #expect(AIChatChangeSnapshot(change: .entry(change)).suggestedCategoryName == "育儿")
+        let eventCount = fixture.session.events.count
+
+        #expect(fixture.session.createSuggestedCategory(turnID: turn.id, changeID: change.id))
+
+        #expect(fixture.api.requests.count == 1)
+        #expect(fixture.session.events.count == eventCount)
+        let catalog = VoiceToolExecutor.catalog(in: ModelContext(fixture.container))
+        let created = try #require(catalog.items(for: .expense).first { $0.title(locale: fixture.session.locale) == "育儿" })
+        #expect(created.symbolName == "figure.child")
+        let transaction = try #require(try ModelContext(fixture.container).transaction(id: change.transactionID))
+        #expect(transaction.categoryRawValue == created.key)
+
+        let moved = try #require(fixture.session.latestTurn?.changes.first?.entryChange)
+        #expect(moved.id == change.id)
+        #expect(moved.inferredFields.isEmpty)
+        #expect(moved.suggestedCategoryName == nil)
+        guard case let .toolCall(.createTransaction(_, input)) = fixture.session.events[1] else {
+            Issue.record("第二条事件应是那次新增")
+            return
+        }
+        #expect(input.categoryId == created.key)
+        #expect(input.inferredFields.isEmpty)
+        #expect(input.suggestedCategoryName == nil)
+        // 建好以后不能再建一次
+        #expect(!fixture.session.createSuggestedCategory(turnID: turn.id, changeID: change.id))
+
+        fixture.session.undoLatestTurn()
+        #expect(try ModelContext(fixture.container).transaction(id: change.transactionID) == nil)
+        #expect(VoiceToolExecutor.catalog(in: ModelContext(fixture.container)).items(for: .expense).contains { $0.key == created.key })
+        #expect(try fixture.balance() == 100)
+    }
+
+    @Test("同名分类已经有了就直接移过去；分类不是兜底的或名称太长时不提供新建")
+    func reusesExistingCategoryForSuggestion() async throws {
+        let fixture = try Fixture()
+        let existingKey = try LocalCategoryRepository(container: fixture.container).create(
+            name: "装修", symbolName: "paintbrush", direction: .expense, locale: fixture.session.locale
+        )
+        fixture.api.responses = [
+            .success(.toolCalls(
+                [fixture.createCall(
+                    "c1", amount: "50", note: "刷墙", categoryId: "other",
+                    inferredFields: [.category], suggestedCategoryName: "装修"
+                )],
+                canFinishLocally: true
+            )),
+            .success(.toolCalls(
+                [
+                    fixture.createCall("c2", amount: "20", suggestedCategoryName: "装修"),
+                    fixture.createCall(
+                        "c3", amount: "30", categoryId: "other",
+                        inferredFields: [.category], suggestedCategoryName: "一二三四五六七八九十一"
+                    ),
+                ],
+                canFinishLocally: true
+            )),
+        ]
+        await fixture.session.send("刷墙 50")
+        let turn = try #require(fixture.session.latestTurn)
+        let change = try #require(turn.changes.first?.entryChange)
+        #expect(fixture.session.createSuggestedCategory(turnID: turn.id, changeID: change.id))
+        let transaction = try #require(try ModelContext(fixture.container).transaction(id: change.transactionID))
+        #expect(transaction.categoryRawValue == existingKey)
+        let names = VoiceToolExecutor.catalog(in: ModelContext(fixture.container)).items(for: .expense)
+            .map { $0.title(locale: fixture.session.locale) }
+        #expect(names.filter { $0 == "装修" }.count == 1)
+
+        await fixture.session.send("餐饮 20，杂项 30")
+        let later = try #require(fixture.session.latestTurn)
+        #expect(later.changes.compactMap(\.entryChange).allSatisfy { $0.suggestedCategoryName == nil })
+    }
+
+    @Test("建议分类的图标按名称从图标库挑，找不到时用通用图标")
+    func picksSymbolForSuggestedCategory() {
+        let locale = Locale(identifier: "zh-Hans")
+        #expect(VoiceToolExecutor.suggestedCategorySymbol(for: "宠物", locale: locale) == "pawprint")
+        #expect(VoiceToolExecutor.suggestedCategorySymbol(for: "宠物用品", locale: locale) == "pawprint")
+        #expect(VoiceToolExecutor.suggestedCategorySymbol(for: "装修", locale: locale) == "hammer")
+        #expect(
+            VoiceToolExecutor.suggestedCategorySymbol(for: "zzz", locale: locale)
+                == VoiceToolExecutor.suggestedCategoryFallbackSymbol
+        )
+        #expect(VoiceToolExecutor.suggestedCategoryName("  ") == nil)
+        #expect(VoiceToolExecutor.suggestedCategoryName("一二三四五六七八九十一") == nil)
+        #expect(VoiceToolExecutor.suggestedCategoryName(" 育儿 ") == "育儿")
+    }
+
     // MARK: - 辅助
 
     /// 一次测试使用的容器、账户、时钟、模型档位与假接口。
@@ -930,6 +1082,7 @@ struct VoiceSessionTests {
         let api: FakeVoiceSessionAPI
         let clock: TestClock
         let tierChoice: TestTierChoice
+        let membership: TestMembership
         let timingStore = VoiceTimingStore(fileURL: nil)
         let session: VoiceSession
 
@@ -957,13 +1110,16 @@ struct VoiceSessionTests {
             let api = FakeVoiceSessionAPI()
             let clock = TestClock()
             let tierChoice = TestTierChoice()
+            let membership = TestMembership()
             self.api = api
             self.clock = clock
             self.tierChoice = tierChoice
+            self.membership = membership
             session = VoiceSession(
                 container: container,
                 api: api,
                 modelTier: { scope in tierChoice.tiers[scope] },
+                isMember: { membership.isMember },
                 locale: Locale(identifier: "zh-Hans"),
                 calendar: calendar,
                 timingStore: timingStore,
@@ -976,11 +1132,23 @@ struct VoiceSessionTests {
             amount: String,
             note: String? = nil,
             date: String = "2026-10-20",
-            inferredFields: [VoiceInferredField] = []
+            categoryId: String = "dining",
+            inferredFields: [VoiceInferredField] = [],
+            suggestedCategoryName: String? = nil
         ) -> VoiceToolCall {
-            .createTransaction(id: id, input: VoiceCreateTransactionInput(
-                type: .expense, amount: amount, accountId: accountID.uuidString, categoryId: "dining",
+            var input = VoiceCreateTransactionInput(
+                type: .expense, amount: amount, accountId: accountID.uuidString, categoryId: categoryId,
                 date: date, note: note, inferredFields: inferredFields
+            )
+            input.suggestedCategoryName = suggestedCategoryName
+            return .createTransaction(id: id, input: input)
+        }
+
+        /// 新建一条下一期在以后的每月周期记账的调用。
+        func recurringCall(_ id: String) -> VoiceToolCall {
+            .createRecurringRule(id: id, input: VoiceCreateRecurringRuleInput(
+                type: .expense, amount: "100", accountId: accountID.uuidString, categoryId: "dining", note: nil,
+                frequency: .monthly, nextDueDate: "2026-11-01", endDate: nil, inferredFields: []
             ))
         }
 
@@ -1026,6 +1194,13 @@ private final class TestClock {
 private final class TestTierChoice {
     /// 各入口当前的档位；没有的入口不带档位。
     var tiers: [AIModelScope: AIModelTier] = [:]
+}
+
+/// 当前账号是否是会员，用例中途可以改。
+@MainActor
+private final class TestMembership {
+    /// 是否是会员；默认是，不受免费版上限影响。
+    var isMember = true
 }
 
 /// 按顺序返回预设响应、记录每次请求的假接口；预设用完后视为服务不可用。

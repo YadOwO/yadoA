@@ -28,6 +28,12 @@ struct HomeOverviewList: View {
     /// 悬浮记账按钮占用的底部高度，用于列表末尾留白和上拉提示避让。
     let bottomClearance: CGFloat
 
+    /// 今天或明天要扣费的订阅，在明细最上面写一行；不是本月或没有要扣的时为 `nil`。
+    var subscriptionCharge: HomeSubscriptionCharge?
+
+    /// 首页现在是否显示金额（汇总框的眼睛）；藏着时扣费那一行不写金额。
+    var areAmountsVisible = false
+
     /// 流水行的左滑和长按操作。
     let rowActions: HomeRowActions
 
@@ -42,14 +48,33 @@ struct HomeOverviewList: View {
                         // 空状态不走 List：分组列表自带的边距和末尾留白会让内容高出可视区，产生多余的滚动。
                         // 内容刚好不超过可视高度，只保留边界回弹用于切换月份。
                         ScrollView {
-                            HomeEmptyState(isLedgerEmpty: monthNavigator.availableMonths.isEmpty)
-                                .frame(
-                                    maxWidth: .infinity,
-                                    minHeight: max(0, containerGeometry.size.height - 2)
-                                )
+                            // 扣费那一行按正常布局排在空状态上方，大字号时也不会盖住空状态；
+                            // 内容放得下时总高仍等于可视高度，不多出滚动
+                            VStack(spacing: 0) {
+                                if let subscriptionCharge {
+                                    HomeSubscriptionChargeRow(charge: subscriptionCharge, isAmountVisible: areAmountsVisible)
+                                        .padding(.horizontal, 22)
+                                }
+                                HomeEmptyState(isLedgerEmpty: monthNavigator.availableMonths.isEmpty)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                            .frame(
+                                maxWidth: .infinity,
+                                minHeight: max(0, containerGeometry.size.height - 2)
+                            )
                         }
                     } else {
                         List {
+                            // 今天或明天要扣费的订阅：一行墨色小字，不垫卡片
+                            if let subscriptionCharge {
+                                Section {
+                                    HomeSubscriptionChargeRow(charge: subscriptionCharge, isAmountVisible: areAmountsVisible)
+                                        .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2))
+                                        .listRowBackground(Color.clear)
+                                        .listRowSeparator(.hidden)
+                                }
+                            }
+
                             ForEach(monthPresentation.dayGroups) { day in
                                 Section {
                                     ForEach(day.rows) { row in
@@ -366,8 +391,14 @@ private struct HomeScrollTarget: Equatable {
 
 /// 首页流水行的快捷操作。
 struct HomeRowActions {
-    /// 可以删除的流水；已停用账户下的流水只能查看，但仍可以作为模板再记一笔。
+    /// 可以修改和删除的流水；已停用账户下的流水只能查看，但仍可以作为模板再记一笔。
     let editableTransactionIDs: Set<UUID>
+
+    /// 点了一笔可以修改的流水，弹出半屏小票直接改；点的是金额或备注时带上它，小票直接停在那一项，否则为空、不弹键盘。
+    let onEdit: (UUID, BookkeepingEntryFormField?) -> Void
+
+    /// 进入这笔流水的详情页；不在两栏容器里（例如预览）时为空，不提供这个入口。
+    let onOpenDetail: ((UUID) -> Void)?
 
     /// 以这笔流水为模板再记一笔。
     let onRepeat: (UUID) -> Void
@@ -376,7 +407,8 @@ struct HomeRowActions {
     let onDelete: (HomeOverviewRowPresentation) -> Void
 }
 
-/// 首页单条流水行：整行点开进入详情（两栏时换掉右栏），左滑删除，长按可再记一笔；纸面样式与变更提示由 `HomeOverviewRowContent` 负责。
+/// 首页单条流水行：可以修改的流水点一下弹出半屏小票直接改（点金额或备注时小票停在那一项并整段选中），只能查看的流水点开进入详情（两栏时换掉右栏）；
+/// 左滑删除，长按可查看详情、再记一笔；纸面样式与变更提示由 `HomeOverviewRowContent` 负责。
 private struct HomeOverviewRow: View {
     @Environment(\.locale) private var locale
 
@@ -397,8 +429,8 @@ private struct HomeOverviewRow: View {
         mark != .deleted
     }
 
-    /// 这一行是否可以删除。
-    private var isDeletable: Bool {
+    /// 这一行是否可以修改和删除。
+    private var isEditable: Bool {
         isExisting && actions.editableTransactionIDs.contains(row.id)
     }
 
@@ -408,61 +440,92 @@ private struct HomeOverviewRow: View {
     }
 
     var body: some View {
-        // 行距很紧，选中底色往外扩一点，不贴着文字
-        TabRouteLink(value: HomeRoute.transactionDetail(row.id), selectionOutset: 6) {
-            HomeOverviewRowContent(row: row, mark: mark, markToken: markToken)
-        }
-        .buttonStyle(.plain)
-        // 整行都可点，纸面上不再逐行重复系统的右箭头。
-        .navigationLinkIndicatorVisibility(.hidden)
-        // 残影对应的流水已不存在，不能再进入详情。
-        .disabled(mark == .deleted)
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if isDeletable {
-                // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
-                Button {
-                    actions.onDelete(row)
-                } label: {
-                    Label(deleteTitle, systemImage: "trash")
+        rowEntry
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if isEditable {
+                    // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
+                    Button {
+                        actions.onDelete(row)
+                    } label: {
+                        Label(deleteTitle, systemImage: "trash")
+                    }
+                    .tint(Color(.ledgerRed))
                 }
-                .tint(Color(.ledgerRed))
             }
-        }
-        .contextMenu {
-            if isExisting {
-                Button {
-                    actions.onRepeat(row.id)
-                } label: {
-                    Label(
-                        AccountLocalization.string("home.transaction.repeat", locale: locale),
-                        systemImage: "plus.square.on.square"
+            .contextMenu {
+                // 点一下是改，详情改到长按里
+                if isEditable, let openDetail = actions.onOpenDetail {
+                    Button {
+                        openDetail(row.id)
+                    } label: {
+                        Label(
+                            AccountLocalization.string("quick_edit.open_detail", locale: locale),
+                            systemImage: "doc.text"
+                        )
+                    }
+                    .accessibilityIdentifier("home-transaction-detail")
+                }
+                if isExisting {
+                    Button {
+                        actions.onRepeat(row.id)
+                    } label: {
+                        Label(
+                            AccountLocalization.string("home.transaction.repeat", locale: locale),
+                            systemImage: "plus.square.on.square"
+                        )
+                    }
+                    .accessibilityIdentifier("home-transaction-repeat")
+                }
+                if isEditable {
+                    Button(role: .destructive) {
+                        actions.onDelete(row)
+                    } label: {
+                        Label(deleteTitle, systemImage: "trash")
+                    }
+                }
+            }
+            .accessibilityLabel(
+                mark == .deleted
+                    ? AccountLocalization.formatted("home.transaction.deleted", value: row.accessibilityLabel, locale: locale)
+                    : row.accessibilityLabel
+            )
+            .accessibilityHint(
+                Text(
+                    AccountLocalization.formatted(
+                        isEditable ? "home.transaction.edit.hint" : "bookkeeping.detail.open",
+                        value: row.title,
+                        locale: locale
                     )
-                }
-                .accessibilityIdentifier("home-transaction-repeat")
-            }
-            if isDeletable {
-                Button(role: .destructive) {
-                    actions.onDelete(row)
-                } label: {
-                    Label(deleteTitle, systemImage: "trash")
-                }
-            }
-        }
-        .accessibilityLabel(
-            mark == .deleted
-                ? AccountLocalization.formatted("home.transaction.deleted", value: row.accessibilityLabel, locale: locale)
-                : row.accessibilityLabel
-        )
-        .accessibilityHint(
-            Text(
-                AccountLocalization.formatted(
-                    "bookkeeping.detail.open",
-                    value: row.title,
-                    locale: locale
                 )
             )
-        )
-        .accessibilityIdentifier("home-transaction-\(row.id.uuidString)")
+            .accessibilityIdentifier("home-transaction-\(row.id.uuidString)")
+    }
+
+    /// 点一下的去处：能改的弹出半屏小票，只能查看的进入详情。
+    @ViewBuilder
+    private var rowEntry: some View {
+        if isEditable {
+            Button {
+                actions.onEdit(row.id, nil)
+            } label: {
+                HomeOverviewRowContent(row: row, mark: mark, markToken: markToken) { field in
+                    actions.onEdit(row.id, field)
+                }
+                // 行距很紧，可点区域往外扩一点，行的上下留白也能点
+                .contentShape(.interaction, Rectangle().inset(by: -6))
+            }
+            .buttonStyle(.plain)
+        } else {
+            // 行距很紧，选中底色往外扩一点，不贴着文字
+            TabRouteLink(value: HomeRoute.transactionDetail(row.id), selectionOutset: 6) {
+                HomeOverviewRowContent(row: row, mark: mark, markToken: markToken)
+            }
+            .buttonStyle(.plain)
+            // 整行都可点，纸面上不再逐行重复系统的右箭头。
+            .navigationLinkIndicatorVisibility(.hidden)
+            // 残影对应的流水已不存在，不能再进入详情。
+            .disabled(mark == .deleted)
+        }
     }
 }
 

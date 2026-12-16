@@ -136,7 +136,7 @@ struct AIModelTierView: View {
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 20)
-            .background { cardBackground(seed: "ai.tier.\(tier.rawValue)".handDrawnSeed, isSelected: isSelected) }
+            .ledgerChoiceBorder(seed: "ai.tier.\(tier.rawValue)".handDrawnSeed, isSelected: isSelected)
             .contentShape(Rectangle())
             .animation(.easeOut(duration: 0.2), value: isSelected)
         }
@@ -144,23 +144,6 @@ struct AIModelTierView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("ai-tier-\(tier.rawValue)")
-    }
-
-    /// 卡片的手绘底框：选中时加浅强调色底、边框加粗加深，与首次引导里的选项一致。
-    ///
-    /// - Parameters:
-    ///   - seed: 笔迹种子，每个档位固定。
-    ///   - isSelected: 是否选中。
-    private func cardBackground(seed: UInt64, isSelected: Bool) -> some View {
-        ZStack {
-            HandDrawnBox(cornerRadius: 16, seed: seed)
-                .fill(Color.accentColor.opacity(isSelected ? 0.1 : 0))
-            HandDrawnBox(cornerRadius: 16, seed: seed)
-                .stroke(
-                    Color.primary.opacity(isSelected ? 0.9 : 0.4),
-                    style: StrokeStyle(lineWidth: isSelected ? 1.8 : 1.1, lineCap: .round, lineJoin: .round)
-                )
-        }
     }
 
     /// 点数信息，例如“每句 2 点 · 余额可说 49 句”；余额不够说一句时后半句用账本红提醒，还没取到余额时只显示每句点数。

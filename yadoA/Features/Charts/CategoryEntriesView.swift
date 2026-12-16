@@ -10,7 +10,6 @@ struct CategoryEntriesView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
-    @Query private var transactions: [AccountTransaction]
     @Query private var accounts: [Account]
     @Query private var categories: [BookkeepingCategory]
 
@@ -44,25 +43,40 @@ struct CategoryEntriesView: View {
         self.categoryID = categoryID
         _period = State(initialValue: period)
         _anchorDay = State(initialValue: anchorDay)
-        _transactions = Query(BookkeepingSearchPresentation.descriptor())
         _accounts = Query(BookkeepingSearchPresentation.accountDescriptor())
         _categories = Query()
     }
 
     var body: some View {
         let catalog = BookkeepingCategoryCatalog(categories: categories)
-        let chart = ChartOverviewPresentation(
+        // 只读取当前周期内这个收支方向的流水，本期合计和这个分类的每一笔都从这一份里算
+        ChartPeriodQuery(
             period: period,
             entryType: entryType,
             anchorDate: TransactionDay.date(from: anchorDay, calendar: calendar, locale: locale),
-            transactions: transactions,
             calendar: calendar,
             locale: locale,
             currencyCode: currencyCode,
             catalog: catalog
-        )
+        ) { chart, periodTransactions in
+            content(chart: chart, periodTransactions: periodTransactions, catalog: catalog)
+        }
+    }
+
+    /// 当前周期这个分类的明细内容，连同顶部周期切换和月份选择器。
+    ///
+    /// - Parameters:
+    ///   - chart: 当前周期的图表投影，提供周期范围和本期合计。
+    ///   - periodTransactions: 当前周期内这个收支方向的原始流水。
+    ///   - catalog: 分类目录。
+    @ViewBuilder
+    private func content(
+        chart: ChartOverviewPresentation,
+        periodTransactions: [AccountTransaction],
+        catalog: BookkeepingCategoryCatalog
+    ) -> some View {
         let entries = BookkeepingSearchPresentation(
-            transactions: transactions,
+            transactions: periodTransactions,
             accounts: accounts,
             query: "",
             timeFilter: chart.dayRange.map(BookkeepingSearchTimeFilter.custom) ?? .all,

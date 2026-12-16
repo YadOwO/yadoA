@@ -1,10 +1,12 @@
 import Foundation
+import os
 import SwiftData
 
 /// 本地记账统一使用的币种约定：一个账本一种币。
 ///
-/// 账户、流水和周期记账生成的流水都写同一个账本币种，不做按账户分币种，也不接汇率；
-/// 换币种只换符号，金额不换算。账本币种不单独存库，而是从已有数据推出来：
+/// 账户、流水和周期记账生成的流水都写同一个账本币种（也叫主货币），不做按账户分币种；
+/// 换币种只换符号，金额不换算。单笔收支、周期记账和订阅可以用外币记，按汇率折成账本币种存进 `amount`，
+/// 原币另存（`ForeignAmount`，规则见 `docs/rules/multi-currency-rules.md`）。账本币种不单独存库，而是从已有数据推出来：
 /// 本机有账户时取最早建的账户的 `currencyCode`；没有账户时取本机存的选择（`storageKey`）；
 /// 也没有时取手机地区的货币（地区统一取 `AppRegion.locale`，开发包可在开发页模拟别的地区）；都拿不到时用 `fallbackCode`。
 /// 币种解析、小数位和可选币种列表只在这里写一份，视图、仓库、语音、备份都调它，不要在别处重复实现。
@@ -124,12 +126,23 @@ nonisolated enum BookkeepingCurrency {
     /// - Parameter code: ISO 4217 货币代码。
     /// - Returns: 该币种显示金额用的小数位数。
     static func fractionDigits(for code: String) -> Int {
+        if let cached = fractionDigitsCache.withLock({ $0[code] }) {
+            return cached
+        }
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.currencyCode = code
-        return formatter.maximumFractionDigits
+        let digits = formatter.maximumFractionDigits
+        fractionDigitsCache.withLock { $0[code] = digits }
+        return digits
     }
+
+    /// 已算过的币种小数位数，键为货币代码。
+    ///
+    /// 每次新建 `NumberFormatter` 成本较高，而金额输入、格式化会反复问同一个币种；币种数量有限，缓存不会无限增长。
+    /// 这个类型是 `nonisolated`，可能在多个线程同时读取，因此用锁保护。
+    private static let fractionDigitsCache = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
 
     /// 金额输入框允许的小数位数：不超过币种自己的小数位，也不超过存储精度（两位）。
     ///

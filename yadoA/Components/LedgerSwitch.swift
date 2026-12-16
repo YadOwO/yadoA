@@ -15,6 +15,9 @@ struct LedgerSwitch<Value: Hashable>: View {
 
         /// 这个选项的自动化标识。
         let identifier: String
+
+        /// 读屏在选项名后面念的提示（例如会员功能）；没有时为 `nil`。
+        var accessibilityHint: String? = nil
     }
 
     /// 字号层级：同一页有两组切换时，用大小区分主次。
@@ -87,6 +90,8 @@ struct LedgerSwitch<Value: Hashable>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .featureDemoTapTarget(option.identifier)
+        .accessibilityHint(Text(option.accessibilityHint ?? ""))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(option.identifier)
     }

@@ -107,6 +107,18 @@ nonisolated enum VoiceRecurringFrequency: String, Codable, Equatable, Sendable {
 
     /// 每年同月同日。
     case yearly
+
+    /// 每两个月同一天；只用于订阅，服务端只对声明了 `subscription_cycles` 的客户端下发。
+    case bimonthly
+
+    /// 每半年同一天；只用于订阅，同上。
+    case semiannually
+
+    /// 每两年同月同日；只用于订阅，同上。
+    case biennially
+
+    /// 每三年同月同日；只用于订阅，同上。
+    case triennially
 }
 
 /// 周期记账规则的状态，与周期记账列表的状态一致。
@@ -293,6 +305,10 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
     /// 大于零的十进制金额字符串。
     var amount: String
 
+    /// 用户说的外币 ISO 4217 代码，此时 `amount` 是原币金额，由 App 按本机汇率折成账本币种；
+    /// 为空表示按账本币种记。只有声明了 `foreign_currency` 能力时服务端才会下发。
+    var currency: String? = nil
+
     /// 启用中的账户 UUID 字符串。
     var accountId: String
 
@@ -308,8 +324,12 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
     /// 由 AI 推断或取了默认值的字段。
     var inferredFields: [VoiceInferredField]
 
+    /// 现有分类都不合适时 AI 建议新建的分类名称，最多 10 个字；这时 `categoryId` 是「其他」。
+    /// App 照样记到「其他」，结果里提供一键新建这个分类并把这笔移过去。只有声明了 `category_suggestions` 时服务端才会下发。
+    var suggestedCategoryName: String? = nil
+
     private enum CodingKeys: String, CodingKey {
-        case type, amount, accountId, categoryId, date, note, inferredFields
+        case type, amount, accountId, categoryId, date, note, inferredFields, currency, suggestedCategoryName
     }
 
     /// 成员逐一初始化。
@@ -335,23 +355,27 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         type = try container.decode(VoiceEntryType.self, forKey: .type)
         amount = try container.decode(String.self, forKey: .amount)
+        currency = try container.decodeIfPresent(String.self, forKey: .currency)
         accountId = try container.decode(String.self, forKey: .accountId)
         categoryId = try container.decode(String.self, forKey: .categoryId)
         date = try container.decode(String.self, forKey: .date)
         note = try container.decodeIfPresent(String.self, forKey: .note)
         inferredFields = try container.decodeIfPresent([VoiceInferredField].self, forKey: .inferredFields) ?? []
+        suggestedCategoryName = try container.decodeIfPresent(String.self, forKey: .suggestedCategoryName)
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(type, forKey: .type)
         try container.encode(amount, forKey: .amount)
+        try container.encodeIfPresent(currency, forKey: .currency)
         try container.encode(accountId, forKey: .accountId)
         try container.encode(categoryId, forKey: .categoryId)
         try container.encode(date, forKey: .date)
         // 契约要求 note 字段必须出现，没有备注时为 null
         try container.encode(note, forKey: .note)
         try container.encode(inferredFields, forKey: .inferredFields)
+        try container.encodeIfPresent(suggestedCategoryName, forKey: .suggestedCategoryName)
     }
 }
 
@@ -404,6 +428,10 @@ nonisolated struct VoiceTransactionPatch: Codable, Equatable, Sendable {
     /// 新金额。
     var amount: String?
 
+    /// 币种的修改：不出现表示不变（只改 `amount` 时按记录现在的币种理解），等于账本币种表示改回账本币种，
+    /// 其他代码表示改成这种外币（没给 `amount` 时原来的数字按新币种理解）。只有声明了 `foreign_currency` 能力时才会下发。
+    var currency: String? = nil
+
     /// 新账户 UUID 字符串。
     var accountId: String?
 
@@ -417,7 +445,7 @@ nonisolated struct VoiceTransactionPatch: Codable, Equatable, Sendable {
     var note: VoiceTextPatch?
 
     private enum CodingKeys: String, CodingKey {
-        case type, amount, accountId, categoryId, date, note
+        case type, amount, accountId, categoryId, date, note, currency
     }
 
     /// 成员逐一初始化，全部默认不改。
@@ -441,6 +469,7 @@ nonisolated struct VoiceTransactionPatch: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         type = try container.decodeIfPresent(VoiceEntryType.self, forKey: .type)
         amount = try container.decodeIfPresent(String.self, forKey: .amount)
+        currency = try container.decodeIfPresent(String.self, forKey: .currency)
         accountId = try container.decodeIfPresent(String.self, forKey: .accountId)
         categoryId = try container.decodeIfPresent(String.self, forKey: .categoryId)
         date = try container.decodeIfPresent(String.self, forKey: .date)
@@ -451,6 +480,7 @@ nonisolated struct VoiceTransactionPatch: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(type, forKey: .type)
         try container.encodeIfPresent(amount, forKey: .amount)
+        try container.encodeIfPresent(currency, forKey: .currency)
         try container.encodeIfPresent(accountId, forKey: .accountId)
         try container.encodeIfPresent(categoryId, forKey: .categoryId)
         try container.encodeIfPresent(date, forKey: .date)
@@ -706,6 +736,10 @@ nonisolated struct VoiceCreateRecurringRuleInput: Codable, Equatable, Sendable {
     /// 每期金额，大于零的十进制字符串。
     var amount: String
 
+    /// 用户说的外币 ISO 4217 代码，此时 `amount` 是原币金额，由 App 按本机汇率折成账本币种；
+    /// 为空表示按账本币种记。只有声明了 `foreign_currency` 能力时服务端才会下发。
+    var currency: String? = nil
+
     /// 启用中的账户 UUID 字符串。
     var accountId: String
 
@@ -728,7 +762,7 @@ nonisolated struct VoiceCreateRecurringRuleInput: Codable, Equatable, Sendable {
     var inferredFields: [VoiceInferredField]
 
     private enum CodingKeys: String, CodingKey {
-        case type, amount, accountId, categoryId, note, frequency, nextDueDate, endDate, inferredFields
+        case type, amount, accountId, categoryId, note, frequency, nextDueDate, endDate, inferredFields, currency
     }
 
     /// 成员逐一初始化。
@@ -758,6 +792,7 @@ nonisolated struct VoiceCreateRecurringRuleInput: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         type = try container.decode(VoiceEntryType.self, forKey: .type)
         amount = try container.decode(String.self, forKey: .amount)
+        currency = try container.decodeIfPresent(String.self, forKey: .currency)
         accountId = try container.decode(String.self, forKey: .accountId)
         categoryId = try container.decode(String.self, forKey: .categoryId)
         note = try container.decodeIfPresent(String.self, forKey: .note)
@@ -771,6 +806,7 @@ nonisolated struct VoiceCreateRecurringRuleInput: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(type, forKey: .type)
         try container.encode(amount, forKey: .amount)
+        try container.encodeIfPresent(currency, forKey: .currency)
         try container.encode(accountId, forKey: .accountId)
         try container.encode(categoryId, forKey: .categoryId)
         // 契约要求可空字段必须出现，没有值时为 null
@@ -792,6 +828,10 @@ nonisolated struct VoiceRecurringRulePatch: Codable, Equatable, Sendable {
 
     /// 新的每期金额。
     var amount: String?
+
+    /// 币种的修改：不出现表示不变（只改 `amount` 时按记录现在的币种理解），等于账本币种表示改回账本币种，
+    /// 其他代码表示改成这种外币（没给 `amount` 时原来的数字按新币种理解）。只有声明了 `foreign_currency` 能力时才会下发。
+    var currency: String? = nil
 
     /// 新账户 UUID 字符串。
     var accountId: String?
@@ -815,7 +855,7 @@ nonisolated struct VoiceRecurringRulePatch: Codable, Equatable, Sendable {
     var isPaused: Bool?
 
     private enum CodingKeys: String, CodingKey {
-        case type, amount, accountId, categoryId, note, frequency, nextDueDate, endDate, isPaused
+        case type, amount, accountId, categoryId, note, frequency, nextDueDate, endDate, isPaused, currency
     }
 
     /// 成员逐一初始化，全部默认不改。
@@ -845,6 +885,7 @@ nonisolated struct VoiceRecurringRulePatch: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         type = try container.decodeIfPresent(VoiceEntryType.self, forKey: .type)
         amount = try container.decodeIfPresent(String.self, forKey: .amount)
+        currency = try container.decodeIfPresent(String.self, forKey: .currency)
         accountId = try container.decodeIfPresent(String.self, forKey: .accountId)
         categoryId = try container.decodeIfPresent(String.self, forKey: .categoryId)
         note = try VoiceTextPatch.decode(from: container, forKey: .note)
@@ -858,6 +899,7 @@ nonisolated struct VoiceRecurringRulePatch: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(type, forKey: .type)
         try container.encodeIfPresent(amount, forKey: .amount)
+        try container.encodeIfPresent(currency, forKey: .currency)
         try container.encodeIfPresent(accountId, forKey: .accountId)
         try container.encodeIfPresent(categoryId, forKey: .categoryId)
         try VoiceTextPatch.encode(note, to: &container, forKey: .note)
@@ -955,6 +997,10 @@ nonisolated struct VoiceCreateSubscriptionInput: Codable, Equatable, Sendable {
     /// 每期金额，大于零的十进制字符串。
     var amount: String
 
+    /// 用户说的外币 ISO 4217 代码，此时 `amount` 是原币金额，由 App 按本机汇率折成账本币种；
+    /// 为空表示按账本币种记。只有声明了 `foreign_currency` 能力时服务端才会下发。
+    var currency: String? = nil
+
     /// 扣费周期；服务端只会下发每周、每月、每季度、每年。
     var frequency: VoiceRecurringFrequency
 
@@ -983,7 +1029,7 @@ nonisolated struct VoiceCreateSubscriptionInput: Codable, Equatable, Sendable {
     var inferredFields: [VoiceSubscriptionInferredField]
 
     private enum CodingKeys: String, CodingKey {
-        case name, amount, frequency, category, channel, status, nextChargeDate, reminderDaysBefore, note
+        case name, amount, frequency, category, channel, status, nextChargeDate, reminderDaysBefore, note, currency
         case bookkeeping, inferredFields
     }
 
@@ -1018,6 +1064,7 @@ nonisolated struct VoiceCreateSubscriptionInput: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decode(String.self, forKey: .name)
         amount = try container.decode(String.self, forKey: .amount)
+        currency = try container.decodeIfPresent(String.self, forKey: .currency)
         frequency = try container.decode(VoiceRecurringFrequency.self, forKey: .frequency)
         category = try container.decode(VoiceSubscriptionCategory.self, forKey: .category)
         channel = try container.decode(VoiceSubscriptionChannel.self, forKey: .channel)
@@ -1033,6 +1080,7 @@ nonisolated struct VoiceCreateSubscriptionInput: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(name, forKey: .name)
         try container.encode(amount, forKey: .amount)
+        try container.encodeIfPresent(currency, forKey: .currency)
         try container.encode(frequency, forKey: .frequency)
         try container.encode(category, forKey: .category)
         try container.encode(channel, forKey: .channel)
@@ -1071,6 +1119,10 @@ nonisolated struct VoiceSubscriptionPatch: Codable, Equatable, Sendable {
     /// 新的每期金额。
     var amount: String?
 
+    /// 币种的修改：不出现表示不变（只改 `amount` 时按记录现在的币种理解），等于账本币种表示改回账本币种，
+    /// 其他代码表示改成这种外币（没给 `amount` 时原来的数字按新币种理解）。只有声明了 `foreign_currency` 能力时才会下发。
+    var currency: String? = nil
+
     /// 新的扣费周期。
     var frequency: VoiceRecurringFrequency?
 
@@ -1102,7 +1154,7 @@ nonisolated struct VoiceSubscriptionPatch: Codable, Equatable, Sendable {
     var keepsRecurringRule: Bool?
 
     private enum CodingKeys: String, CodingKey {
-        case name, amount, frequency, category, channel, status, nextChargeDate, accessEndDate
+        case name, amount, frequency, category, channel, status, nextChargeDate, accessEndDate, currency
         case reminderDaysBefore, note, bookkeeping, keepsRecurringRule
     }
 
@@ -1139,6 +1191,7 @@ nonisolated struct VoiceSubscriptionPatch: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decodeIfPresent(String.self, forKey: .name)
         amount = try container.decodeIfPresent(String.self, forKey: .amount)
+        currency = try container.decodeIfPresent(String.self, forKey: .currency)
         frequency = try container.decodeIfPresent(VoiceRecurringFrequency.self, forKey: .frequency)
         category = try container.decodeIfPresent(VoiceSubscriptionCategory.self, forKey: .category)
         channel = try container.decodeIfPresent(VoiceSubscriptionChannel.self, forKey: .channel)
@@ -1155,6 +1208,7 @@ nonisolated struct VoiceSubscriptionPatch: Codable, Equatable, Sendable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(name, forKey: .name)
         try container.encodeIfPresent(amount, forKey: .amount)
+        try container.encodeIfPresent(currency, forKey: .currency)
         try container.encodeIfPresent(frequency, forKey: .frequency)
         try container.encodeIfPresent(category, forKey: .category)
         try container.encodeIfPresent(channel, forKey: .channel)
@@ -1376,6 +1430,12 @@ nonisolated enum VoiceToolErrorCode: String, Codable, Equatable, Sendable {
     /// 删除账户时账户还有流水。
     case hasTransactions = "has_transactions"
 
+    /// 用户说的外币本机还没有汇率（从来没联网取到过），记不成；模型应请用户联网后再试或在 App 里手动记。
+    case exchangeRateUnavailable = "exchange_rate_unavailable"
+
+    /// 免费版新建订阅或周期记账已到上限（见 `MembershipLimits`），这次没有新建；开通会员后不限。
+    case membershipRequired = "membership_required"
+
     /// 其他本地错误，例如保存失败。
     case failed
 }
@@ -1393,6 +1453,12 @@ nonisolated struct VoiceTransactionItem: Encodable, Equatable, Sendable {
 
     /// 金额，十进制字符串。
     var amount: String
+
+    /// 外币记录的原币金额（十进制字符串），`amount` 是折算后的账本币种金额；普通记录为 `nil`，编码时省略。
+    var originalAmount: String? = nil
+
+    /// 外币记录的原币代码（大写 ISO 4217）；普通记录为 `nil`，编码时省略。
+    var originalCurrency: String? = nil
 
     /// 分类 key。
     var categoryId: String
@@ -1412,7 +1478,7 @@ nonisolated struct VoiceTransactionItem: Encodable, Equatable, Sendable {
     var recurringRuleId: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, date, type, amount, categoryId, accountId, note, isEditable, recurringRuleId
+        case id, date, type, amount, categoryId, accountId, note, isEditable, recurringRuleId, originalAmount, originalCurrency
     }
 
     /// 成员逐一初始化。
@@ -1444,6 +1510,8 @@ nonisolated struct VoiceTransactionItem: Encodable, Equatable, Sendable {
         try container.encode(date, forKey: .date)
         try container.encode(type, forKey: .type)
         try container.encode(amount, forKey: .amount)
+        try container.encodeIfPresent(originalAmount, forKey: .originalAmount)
+        try container.encodeIfPresent(originalCurrency, forKey: .originalCurrency)
         try container.encode(categoryId, forKey: .categoryId)
         try container.encode(accountId, forKey: .accountId)
         try container.encode(note, forKey: .note)
@@ -1462,6 +1530,12 @@ nonisolated struct VoiceRecurringRuleItem: Encodable, Equatable, Sendable {
 
     /// 每期金额，十进制字符串。
     var amount: String
+
+    /// 外币记录的原币金额（十进制字符串），`amount` 是折算后的账本币种金额；普通记录为 `nil`，编码时省略。
+    var originalAmount: String? = nil
+
+    /// 外币记录的原币代码（大写 ISO 4217）；普通记录为 `nil`，编码时省略。
+    var originalCurrency: String? = nil
 
     /// 分类 key。
     var categoryId: String
@@ -1490,7 +1564,7 @@ nonisolated struct VoiceRecurringRuleItem: Encodable, Equatable, Sendable {
     var subscriptionId: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case id, type, amount, categoryId, accountId, note, frequency, nextDueDate, endDate, status, subscriptionId
+        case id, type, amount, categoryId, accountId, note, frequency, nextDueDate, endDate, status, subscriptionId, originalAmount, originalCurrency
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1498,6 +1572,8 @@ nonisolated struct VoiceRecurringRuleItem: Encodable, Equatable, Sendable {
         try container.encode(id, forKey: .id)
         try container.encode(type, forKey: .type)
         try container.encode(amount, forKey: .amount)
+        try container.encodeIfPresent(originalAmount, forKey: .originalAmount)
+        try container.encodeIfPresent(originalCurrency, forKey: .originalCurrency)
         try container.encode(categoryId, forKey: .categoryId)
         try container.encode(accountId, forKey: .accountId)
         try container.encode(note, forKey: .note)
@@ -1519,6 +1595,12 @@ nonisolated struct VoiceSubscriptionItem: Encodable, Equatable, Sendable {
 
     /// 每期金额，十进制字符串。
     var amount: String
+
+    /// 外币记录的原币金额（十进制字符串），`amount` 是折算后的账本币种金额；普通记录为 `nil`，编码时省略。
+    var originalAmount: String? = nil
+
+    /// 外币记录的原币代码（大写 ISO 4217）；普通记录为 `nil`，编码时省略。
+    var originalCurrency: String? = nil
 
     /// 扣费周期；这一版不认识时为 `nil`，编码为 `null`。
     var frequency: VoiceRecurringFrequency?
@@ -1548,7 +1630,7 @@ nonisolated struct VoiceSubscriptionItem: Encodable, Equatable, Sendable {
     var recurringRuleId: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, amount, frequency, category, channel, status, nextChargeDate, accessEndDate
+        case id, name, amount, frequency, category, channel, status, nextChargeDate, accessEndDate, originalAmount, originalCurrency
         case reminderDaysBefore, note, recurringRuleId
     }
 
@@ -1557,6 +1639,8 @@ nonisolated struct VoiceSubscriptionItem: Encodable, Equatable, Sendable {
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)
         try container.encode(amount, forKey: .amount)
+        try container.encodeIfPresent(originalAmount, forKey: .originalAmount)
+        try container.encodeIfPresent(originalCurrency, forKey: .originalCurrency)
         try container.encode(frequency, forKey: .frequency)
         try container.encode(category, forKey: .category)
         try container.encode(channel, forKey: .channel)
@@ -1576,6 +1660,10 @@ nonisolated enum VoiceToolOutput: Encodable, Equatable, Sendable {
 
     /// 查询成功：符合条件的总笔数与按记账日倒序的前若干笔。
     case searchResult(total: Int, items: [VoiceTransactionItem])
+
+    /// 查询时没有完全符合条件的流水，这是最接近的几笔（最接近的在前），编码为带 `isApproximate: true` 的查询结果，
+    /// `total` 为笔数。只有声明了 `approximate_search` 的版本才会返回，服务端据此让模型请用户挑，不直接改或删。
+    case approximateSearchResult(items: [VoiceTransactionItem])
 
     /// 汇总成功。
     case summary(count: Int, expenseTotal: String, incomeTotal: String)
@@ -1619,7 +1707,7 @@ nonisolated enum VoiceToolOutput: Encodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case ok, code, total, items, count, expenseTotal, incomeTotal, id, balanceBefore, balanceAfter
+        case ok, code, total, items, isApproximate, count, expenseTotal, incomeTotal, id, balanceBefore, balanceAfter
         case status, nextDueDate, recordedTransactionIds
         case monthlyTotal, yearlyTotal, nextChargeDate, recurringRuleId
     }
@@ -1633,6 +1721,10 @@ nonisolated enum VoiceToolOutput: Encodable, Equatable, Sendable {
         case let .searchResult(total, items):
             try container.encode(total, forKey: .total)
             try container.encode(items, forKey: .items)
+        case let .approximateSearchResult(items):
+            try container.encode(items.count, forKey: .total)
+            try container.encode(items, forKey: .items)
+            try container.encode(true, forKey: .isApproximate)
         case let .summary(count, expenseTotal, incomeTotal):
             try container.encode(count, forKey: .count)
             try container.encode(expenseTotal, forKey: .expenseTotal)
@@ -1760,6 +1852,22 @@ nonisolated struct VoiceAccountOption: Encodable, Equatable, Sendable {
     /// 用户说的名称能对上几个账户（只说「招行」，储蓄卡、信用卡都有）时，模型选最近用的那张，不再追问。
     /// 老版本服务端不认识这个字段，会直接忽略。
     var lastUsedDate: String? = nil
+
+    /// 用户关掉了这个账户的「计入净资产」时为 `true`，计入时不发送。
+    ///
+    /// 服务端据此把它排除在资产、负债、净资产合计之外；目前的服务端还不认识这个字段，会直接忽略，合计里仍算着它。
+    var excludedFromNetWorth: Bool? = nil
+
+    /// 外币账户自己的币种（ISO 4217，例如 `EUR`）；普通账户不发送。外币账户的 `balance` 按这个币种记。
+    ///
+    /// 服务端据此告诉模型这是外币账户：报余额写这个币种，往里记收支时 `currency` 填它，转账金额按转出账户的币种。
+    /// 老版本服务端不认识这个字段，会直接忽略。
+    var currency: String? = nil
+
+    /// 外币账户余额按本机今天的汇率折成账本币种的金额（十进制字符串）；普通账户、本机没有汇率时不发送。
+    ///
+    /// 服务端合计资产、负债、净资产时用它代替 `balance`；没有它的外币账户不算进合计。
+    var convertedBalance: String? = nil
 }
 
 /// 上下文中的一个分类；支出与收入下的 key 可能相同，需与 `type` 一起确定。
@@ -1786,8 +1894,31 @@ nonisolated enum VoiceSessionCapability: String, Encodable, Equatable, Sendable 
     /// 声明后周期记账查询结果的每条规则都带 `subscriptionId`。
     case subscriptionTools = "subscription_tools"
 
+    /// 外币：记账、周期记账、订阅的新建和修改可以带 `currency`（用户说的外币），由 App 按本机汇率折成账本币种；
+    /// 声明后查询结果里的外币记录带 `originalAmount`、`originalCurrency`。
+    case foreignCurrency = "foreign_currency"
+
+    /// 外币账户：账户页能选币种新建外币账户（会员功能），上下文里外币账户带 `currency`、`convertedBalance`。
+    /// 语音只建主货币账户；声明后用户要建外币账户时，服务端请用户到 App 里新建，不会建成主货币账户。
+    case foreignAccounts = "foreign_accounts"
+
+    /// 订阅的更多周期：新建、修改订阅时还可以是每两个月、每半年、每两年、每三年。
+    /// 没声明的旧版本解码不了这几个值，服务端不会下发给它们。
+    case subscriptionCycles = "subscription_cycles"
+
+    /// 近似查询：流水查询一笔都不满足时，返回最接近的几笔并带 `isApproximate: true`，服务端让模型请用户挑。
+    /// 关键词也按读音匹配，语音听成同音字也能查到。
+    case approximateSearch = "approximate_search"
+
+    /// 建议新分类：没有合适的分类时，`create_transaction` 可以带 `suggestedCategoryName`，
+    /// 这笔照样记到「其他」，结果里提供一键新建这个分类并把这笔移过去。
+    case categorySuggestions = "category_suggestions"
+
     /// 当前版本声明的能力；声明某项能力前，它对应的工具必须都能解码和执行。
-    static let declared: [VoiceSessionCapability] = [.accountTools, .recurringTools, .subscriptionTools]
+    static let declared: [VoiceSessionCapability] = [
+        .accountTools, .recurringTools, .subscriptionTools, .foreignCurrency, .foreignAccounts, .subscriptionCycles,
+        .approximateSearch, .categorySuggestions
+    ]
 }
 
 /// 一次请求：会话上下文与截至目前的全部事件。
@@ -1816,8 +1947,13 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
     /// 账本币种，ISO 4217 三位大写字母；模型按它记账，用户说的货币单位不换算。总是编码，服务端不带时按 `CNY` 处理。
     var currency: String
 
+    /// 手机所在地区新建账户时能选的机构（与添加账户页一致），语音新建账户时模型从里面挑；为空时不编码。
+    ///
+    /// 服务端不带这个字段时按大陆的银行、钱包处理；旧服务端不认识时直接忽略。
+    var accountTemplates: [VoiceAccountTemplateOption] = []
+
     private enum CodingKeys: String, CodingKey {
-        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency
+        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency, accountTemplates
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1830,7 +1966,19 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
         try container.encode(categories, forKey: .categories)
         try container.encode(events, forKey: .events)
         try container.encode(currency, forKey: .currency)
+        if !accountTemplates.isEmpty {
+            try container.encode(accountTemplates, forKey: .accountTemplates)
+        }
     }
+}
+
+/// 新建账户时能选的一个机构。
+nonisolated struct VoiceAccountTemplateOption: Encodable, Equatable, Sendable {
+    /// 完整模板编号「类型.代码」，例如 `debitCard.chase`，即 `AccountTemplate.id`。
+    var id: String
+
+    /// App 里显示的机构名称，最多 50 字。
+    var name: String
 }
 
 /// 追问时供用户点选的候选项。

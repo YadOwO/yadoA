@@ -4,6 +4,7 @@ import SwiftData
 extension VoiceToolExecutor {
     // MARK: - 查询
 
+    /// 按条件查流水。一笔都不满足时退一步，返回最接近的几笔并标明是近似结果，由模型请用户挑。
     func search(_ input: VoiceSearchTransactionsInput) -> VoiceToolOutput {
         let context = container.makeManualSaveContext()
         let matches: [BookkeepingEntrySnapshot]
@@ -12,21 +13,35 @@ extension VoiceToolExecutor {
         case let .failure(code): return .failure(code)
         }
         let activeAccountIDs = Self.activeAccountIDs(in: context)
-        let items = matches.prefix(max(1, min(input.limit, 20))).map { entry in
-            VoiceTransactionItem(
-                id: entry.id.uuidString,
-                date: Self.dateString(from: entry.transactionDay),
-                type: VoiceEntryType(entry.entryType),
-                amount: Self.amountString(entry.amount),
-                categoryId: entry.categoryKey,
-                accountId: entry.accountID.uuidString,
-                // 备注常是商家或用途，提供给模型识别「打车那笔」
-                note: entry.note.map { String($0.prefix(VoiceSessionLimits.maxResultNoteLength)) },
-                isEditable: activeAccountIDs.contains(entry.accountID),
-                recurringRuleId: entry.recurringRuleID?.uuidString
-            )
+        if matches.isEmpty {
+            let closest = closestEntries(input.filter, in: context)
+            if !closest.isEmpty {
+                return .approximateSearchResult(items: closest.map { searchItem($0, activeAccountIDs: activeAccountIDs) })
+            }
+        }
+        let items = matches.prefix(max(1, min(input.limit, 20))).map {
+            searchItem($0, activeAccountIDs: activeAccountIDs)
         }
         return .searchResult(total: matches.count, items: Array(items))
+    }
+
+    /// 查询结果里的一笔流水。
+    private func searchItem(_ entry: BookkeepingEntrySnapshot, activeAccountIDs: Set<UUID>) -> VoiceTransactionItem {
+        var item = VoiceTransactionItem(
+            id: entry.id.uuidString,
+            date: Self.dateString(from: entry.transactionDay),
+            type: VoiceEntryType(entry.entryType),
+            amount: Self.amountString(entry.amount),
+            categoryId: entry.categoryKey,
+            accountId: entry.accountID.uuidString,
+            // 备注常是商家或用途，提供给模型识别「打车那笔」
+            note: entry.note.map { String($0.prefix(VoiceSessionLimits.maxResultNoteLength)) },
+            isEditable: activeAccountIDs.contains(entry.accountID),
+            recurringRuleId: entry.recurringRuleID?.uuidString
+        )
+        // 外币记录带上原币，模型说「€20（约 $21.63）」；金额和合计仍按账本币种
+        (item.originalAmount, item.originalCurrency) = originalFields(entry.foreign)
+        return item
     }
 
     func summarize(_ input: VoiceSummarizeTransactionsInput) -> VoiceToolOutput {
@@ -153,22 +168,11 @@ extension VoiceToolExecutor {
         _ filter: VoiceTransactionFilter,
         in context: ModelContext
     ) -> Result<[BookkeepingEntrySnapshot], VoiceToolErrorCode> {
-        let dayFrom = filter.dateFrom.map(Self.transactionDay(from:))
-        let dayTo = filter.dateTo.map(Self.transactionDay(from:))
-        let fractionDigits = amountFractionDigits
-        let amountMin = filter.amountMin.map { Self.nonNegativeAmount(from: $0, fractionDigits: fractionDigits) }
-        let amountMax = filter.amountMax.map { Self.nonNegativeAmount(from: $0, fractionDigits: fractionDigits) }
-        // 外层 Optional 表示是否给了条件，内层为 nil 表示条件格式不合法
-        if dayFrom == .some(nil) || dayTo == .some(nil) || amountMin == .some(nil) || amountMax == .some(nil) {
+        guard let conditions = VoiceEntryConditions(filter, fractionDigits: amountFractionDigits, calendar: calendar) else {
             return .failure(.invalidInput)
         }
-        let lowerDay = dayFrom.flatMap { $0 } ?? Int.min
-        let upperDay = dayTo.flatMap { $0 } ?? Int.max
-        let accountIDs = filter.accountIds.map { Set($0.compactMap(UUID.init(uuidString:))) }
-        let categoryKeys = filter.categoryIds.map(Set.init)
-        let entryType = filter.type.map { BookkeepingEntryType($0) }
-        let keyword = filter.keyword?.trimmingCharacters(in: .whitespacesAndNewlines)
-
+        let lowerDay = conditions.lowerDay ?? Int.min
+        let upperDay = conditions.upperDay ?? Int.max
         var descriptor = FetchDescriptor<AccountTransaction>(
             predicate: #Predicate<AccountTransaction> { transaction in
                 transaction.transactionDay >= lowerDay && transaction.transactionDay <= upperDay
@@ -177,24 +181,45 @@ extension VoiceToolExecutor {
         descriptor.sortBy = AccountTransactionOrdering.sortDescriptors
         guard let transactions = try? context.fetch(descriptor) else { return .failure(.failed) }
         let catalog = Self.catalog(in: context)
-
-        let ledgerCurrencyCode = currencyCode
-        return .success(transactions.compactMap {
-            BookkeepingEntrySnapshot(transaction: $0, ledgerCurrencyCode: ledgerCurrencyCode)
-        }.filter { entry in
-            if let entryType, entry.entryType != entryType { return false }
-            if let categoryKeys, !categoryKeys.contains(entry.categoryKey) { return false }
-            if let accountIDs, !accountIDs.contains(entry.accountID) { return false }
-            if let minimum = amountMin.flatMap({ $0 }), entry.amount < minimum { return false }
-            if let maximum = amountMax.flatMap({ $0 }), entry.amount > maximum { return false }
-            // 与页面搜索一致：关键词命中备注或分类名称都算，没写备注的流水也能按分类名找到
-            if let keyword, !keyword.isEmpty {
-                let categoryTitle = catalog.resolvedItem(direction: entry.entryType, key: entry.categoryKey).title(locale: locale)
-                guard entry.note?.localizedCaseInsensitiveContains(keyword) == true
-                    || categoryTitle.localizedCaseInsensitiveContains(keyword)
-                else { return false }
-            }
-            return true
+        return .success(entrySnapshots(transactions).filter { entry in
+            conditions.matches(entry, categoryTitle: categoryTitle(of: entry, in: catalog))
         })
+    }
+
+    /// 严格条件查不到时，按和条件有多接近找出最接近的几笔，越接近越靠前，一样接近的按记账日倒序。
+    ///
+    /// 不限记账日：用户记错日期时，金额、商家对得上的流水也要能找出来。
+    ///
+    /// - Returns: 最多 `VoiceEntryConditions.closestLimit` 笔；条件不合法、读取失败或没有沾边的流水时为空。
+    private func closestEntries(_ filter: VoiceTransactionFilter, in context: ModelContext) -> [BookkeepingEntrySnapshot] {
+        guard let conditions = VoiceEntryConditions(filter, fractionDigits: amountFractionDigits, calendar: calendar) else {
+            return []
+        }
+        var descriptor = FetchDescriptor<AccountTransaction>()
+        descriptor.sortBy = AccountTransactionOrdering.sortDescriptors
+        guard let transactions = try? context.fetch(descriptor) else { return [] }
+        let catalog = Self.catalog(in: context)
+        // 已按记账日倒序，排序稳定，同分的保持原来的先后
+        let scored = entrySnapshots(transactions).enumerated().compactMap { index, entry in
+            conditions.closeness(of: entry, categoryTitle: categoryTitle(of: entry, in: catalog))
+                .map { (score: $0, index: index, entry: entry) }
+        }
+        return scored
+            .sorted { $0.score != $1.score ? $0.score > $1.score : $0.index < $1.index }
+            .prefix(VoiceEntryConditions.closestLimit)
+            .map(\.entry)
+    }
+
+    /// 把流水转为收支快照，余额调整、转账这类不是收支的去掉。
+    private func entrySnapshots(_ transactions: [AccountTransaction]) -> [BookkeepingEntrySnapshot] {
+        let ledgerCurrencyCode = currencyCode
+        return transactions.compactMap {
+            BookkeepingEntrySnapshot(transaction: $0, ledgerCurrencyCode: ledgerCurrencyCode)
+        }
+    }
+
+    /// 流水的分类在当前语言下的名称，关键词也匹配它。
+    private func categoryTitle(of entry: BookkeepingEntrySnapshot, in catalog: BookkeepingCategoryCatalog) -> String {
+        catalog.resolvedItem(direction: entry.entryType, key: entry.categoryKey).title(locale: locale)
     }
 }

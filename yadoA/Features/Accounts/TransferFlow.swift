@@ -20,6 +20,9 @@ final class TransferFlow: ObservableObject {
     /// 当前提交状态；失败时保留草稿供用户修改或重试。
     @Published private(set) var submissionState: TransferSubmissionState = .editing
 
+    /// 换汇时用户是否自己改过到账金额；改过以后不再按汇率自动填。换了账户时重新按汇率填。
+    @Published private(set) var isCounterpartAmountEdited = false
+
     /// 由上层注入的本地持久化动作。
     private let saveAction: TransferSaveAction
 
@@ -42,6 +45,41 @@ final class TransferFlow: ObservableObject {
     /// 草稿完整且不在保存中时才能提交。
     var canSubmit: Bool { draft.isComplete && !isSaving }
 
+    /// 是否能提交：换汇（两个账户币种不同）时还要填了到账金额。
+    ///
+    /// - Parameter requiresCounterpartAmount: 两个账户的币种是否不同。
+    /// - Returns: 能提交时为 `true`。
+    func canSubmit(requiresCounterpartAmount: Bool) -> Bool {
+        canSubmit && (!requiresCounterpartAmount || draft.counterpartAmount != nil)
+    }
+
+    /// 接收换汇时到账金额的输入，规则同转出金额，小数位按转入账户的币种；之后不再自动填。
+    ///
+    /// - Parameters:
+    ///   - amountText: 文本框当前尝试写入的金额字符。
+    ///   - decimalSeparator: 当前系统区域使用的小数分隔符。
+    ///   - fractionDigits: 转入账户币种允许的小数位数。
+    func updateCounterpartAmountText(_ amountText: String, decimalSeparator: String, fractionDigits: Int) {
+        guard !isSaving,
+              let normalizedText = AccountAmountParser.normalizedLiveAmountText(
+                  amountText,
+                  decimalSeparator: decimalSeparator,
+                  fractionDigits: fractionDigits
+              )
+        else { return }
+        draft.counterpartAmountText = normalizedText
+        isCounterpartAmountEdited = !normalizedText.isEmpty
+        markAsEditing()
+    }
+
+    /// 按汇率自动填到账金额；用户自己改过就不动。
+    ///
+    /// - Parameter amountText: 按汇率算出的到账金额字符（英文句点）；算不出来时传空字符串。
+    func suggestCounterpartAmount(_ amountText: String) {
+        guard !isSaving, !isCounterpartAmountEdited, draft.counterpartAmountText != amountText else { return }
+        draft.counterpartAmountText = amountText
+    }
+
     /// 接收系统数字键盘输入，统一小数点并按账本币种限制小数位。
     ///
     /// - Parameters:
@@ -60,6 +98,20 @@ final class TransferFlow: ObservableObject {
         markAsEditing()
     }
 
+    /// 转出账户换了币种后，把已经输入的转出金额限到新币种允许的小数位；多出的位数直接截掉，不四舍五入。
+    ///
+    /// - Parameter fractionDigits: 新币种允许的小数位数，取 `BookkeepingCurrency.inputFractionDigits(for:)`。
+    func limitAmountFractionDigits(_ fractionDigits: Int) {
+        guard !isSaving, let pointIndex = draft.amountText.firstIndex(of: ".") else { return }
+        // 草稿里的金额已经统一用英文句点；不允许小数时连小数点一起去掉
+        let limitedText = fractionDigits > 0
+            ? String(draft.amountText[...pointIndex])
+                + String(draft.amountText[draft.amountText.index(after: pointIndex)...].prefix(fractionDigits))
+            : String(draft.amountText[..<pointIndex])
+        guard limitedText != draft.amountText else { return }
+        draft.amountText = limitedText
+    }
+
     /// 选择转出账户；选到当前的转入账户时两边互换，避免出现同一个账户。
     func selectFromAccount(_ accountID: UUID) {
         guard !isSaving else { return }
@@ -67,6 +119,7 @@ final class TransferFlow: ObservableObject {
             draft.swapAccounts()
         } else {
             draft.fromAccountID = accountID
+            resetCounterpartAmount()
         }
         markAsEditing()
     }
@@ -78,6 +131,7 @@ final class TransferFlow: ObservableObject {
             draft.swapAccounts()
         } else {
             draft.toAccountID = accountID
+            resetCounterpartAmount()
         }
         markAsEditing()
     }
@@ -117,6 +171,12 @@ final class TransferFlow: ObservableObject {
         } catch {
             submissionState = .failed
         }
+    }
+
+    /// 换了一边账户：到账金额清掉，重新按汇率自动填。
+    private func resetCounterpartAmount() {
+        draft.counterpartAmountText = ""
+        isCounterpartAmountEdited = false
     }
 
     /// 用户修改草稿后回到可提交状态。
