@@ -458,7 +458,8 @@ struct AppTabView: View {
         selectedTab = .home
         switch link {
         case .home:
-            break
+            guard !isEditingHomeEntry else { return }
+            returnHomeToRoot()
         case .voice:
             guard !isEditingHomeEntry else { return }
             returnHomeToRoot()

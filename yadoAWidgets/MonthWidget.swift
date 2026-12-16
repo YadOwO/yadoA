@@ -48,21 +48,30 @@ struct MonthWidgetView: View {
                 Text(snapshot.monthExpenseTitle(figures))
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)
-                Text(snapshot.money(figures.monthExpense))
-                    .font(.widgetAmount(23))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .privacySensitive()
-                    .padding(.top, 2)
-                Text(snapshot.text("widget.income"))
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 7)
-                Text(snapshot.money(figures.monthIncome))
-                    .font(.widgetAmount(15))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .privacySensitive()
+                if snapshot.hasEntries {
+                    Text(snapshot.money(figures.monthExpense))
+                        .font(.widgetAmount(23))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .privacySensitive()
+                        .padding(.top, 2)
+                    Text(snapshot.text("widget.income"))
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 7)
+                    Text(snapshot.money(figures.monthIncome))
+                        .font(.widgetAmount(15))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .privacySensitive()
+                } else {
+                    // 没记过账：不显示 ¥0.00，只提示还没记账
+                    Text(snapshot.text("widget.empty"))
+                        .font(.system(size: 19, weight: .regular, design: .serif))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(.top, 2)
+                }
                 Spacer(minLength: 6)
                 actionLink
             }
@@ -77,9 +86,11 @@ struct MonthWidgetView: View {
                 HStack {
                     Text(snapshot.text("widget.today"))
                     Spacer(minLength: 4)
-                    Text(snapshot.money(figures.todayExpense))
-                        .monospacedDigit()
-                        .privacySensitive()
+                    if snapshot.hasEntries {
+                        Text(snapshot.money(figures.todayExpense))
+                            .monospacedDigit()
+                            .privacySensitive()
+                    }
                 }
                 .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)
@@ -162,18 +173,27 @@ struct MonthWidgetView: View {
             }
             .font(.system(size: 12.5))
             .foregroundStyle(.secondary)
-            Text(snapshot.money(figures.monthExpense))
-                .font(.system(size: 22, weight: .semibold, design: .serif).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .widgetAccentable()
-                .privacySensitive()
-            Text(snapshot.todaySummary(figures))
-                .font(.system(size: 12.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .privacySensitive()
+            if snapshot.hasEntries {
+                Text(snapshot.money(figures.monthExpense))
+                    .font(.system(size: 22, weight: .semibold, design: .serif).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .widgetAccentable()
+                    .privacySensitive()
+                Text(snapshot.todaySummary(figures))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .privacySensitive()
+            } else {
+                // 没记过账：不显示 ¥0.00，只提示还没记账
+                Text(snapshot.text("widget.empty"))
+                    .font(.system(size: 18, weight: .semibold, design: .serif))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .widgetAccentable()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .widgetURL(WidgetLink.home.url)
@@ -189,12 +209,22 @@ struct MonthWidgetView: View {
                 Text(snapshot.text("widget.today"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
-                Text(snapshot.shortAmount(figures.todayExpense))
-                    .font(.system(size: 19, weight: .semibold, design: .serif).monospacedDigit())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .widgetAccentable()
-                    .privacySensitive()
+                if snapshot.hasEntries {
+                    Text(snapshot.shortAmount(figures.todayExpense))
+                        .font(.system(size: 19, weight: .semibold, design: .serif).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .widgetAccentable()
+                        .privacySensitive()
+                } else {
+                    // 没记过账：不显示 ¥0，只提示还没记账
+                    Text(snapshot.text("widget.empty"))
+                        .font(.system(size: 12, weight: .semibold, design: .serif))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.5)
+                        .widgetAccentable()
+                }
             }
             .padding(.horizontal, 6)
         }
@@ -205,8 +235,12 @@ struct MonthWidgetView: View {
     /// 锁屏时间上方一行：今天花了多少、几笔。
     private var inline: some View {
         Label {
-            Text(snapshot.todaySummary(entry.figures))
-                .privacySensitive()
+            if snapshot.hasEntries {
+                Text(snapshot.todaySummary(entry.figures))
+                    .privacySensitive()
+            } else {
+                Text(snapshot.text("widget.empty"))
+            }
         } icon: {
             Image(systemName: "book.closed")
         }

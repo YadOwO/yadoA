@@ -27,10 +27,19 @@ struct QuickEntryWidgetView: View {
     var body: some View {
         let figures = entry.figures
         VStack(spacing: 0) {
-            HStack(alignment: .top) {
-                summary(title: snapshot.text("widget.today"), amount: figures.todayExpense, alignment: .leading)
-                Spacer(minLength: 8)
-                summary(title: snapshot.monthExpenseTitle(figures), amount: figures.monthExpense, alignment: .trailing)
+            if snapshot.hasEntries {
+                HStack(alignment: .top) {
+                    summary(title: snapshot.text("widget.today"), amount: figures.todayExpense, alignment: .leading)
+                    Spacer(minLength: 8)
+                    summary(title: snapshot.monthExpenseTitle(figures), amount: figures.monthExpense, alignment: .trailing)
+                }
+            } else {
+                // 没记过账：不显示 ¥0.00，只提示还没记账
+                Text(snapshot.text("widget.empty"))
+                    .font(.system(size: 19, weight: .regular, design: .serif))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             InkRule(seed: 51, opacity: 0.35)
@@ -94,4 +103,5 @@ struct QuickEntryWidgetView: View {
     QuickEntryWidget()
 } timeline: {
     LedgerEntry(date: .now, snapshot: .sample)
+    LedgerEntry(date: .now, snapshot: .empty)
 }
