@@ -330,6 +330,26 @@ struct VoiceSessionContractTests {
         #expect(item["isEditable"] as? Bool == false)
         #expect(item["recurringRuleId"] is NSNull)
         #expect(object["total"] as? Int == 1)
+        #expect(object["isApproximate"] == nil)
+    }
+
+    @Test("近似查询结果带 isApproximate，总数就是返回的笔数")
+    func encodesApproximateSearchResult() throws {
+        let output = VoiceToolOutput.approximateSearchResult(items: [
+            VoiceTransactionItem(
+                id: "T1", date: "2026-10-20", type: .expense, amount: "28", categoryId: "food",
+                accountId: "A1", note: "瑞幸", isEditable: true
+            ),
+            VoiceTransactionItem(
+                id: "T2", date: "2026-10-18", type: .expense, amount: "30", categoryId: "food",
+                accountId: "A1", note: nil, isEditable: true
+            ),
+        ])
+        let object = try jsonObject(output)
+        #expect(object["ok"] as? Bool == true)
+        #expect(object["isApproximate"] as? Bool == true)
+        #expect(object["total"] as? Int == 2)
+        #expect((object["items"] as? [[String: Any]])?.map { $0["id"] as? String } == ["T1", "T2"])
     }
 
     @Test("周期记账自动记入的流水在查询结果里带规则 id")
@@ -469,7 +489,7 @@ struct VoiceSessionContractTests {
         }
     }
 
-    @Test("当前版本声明账户工具、周期记账工具、订阅工具、外币、外币账户和订阅的更多周期")
+    @Test("当前版本声明账户工具、周期记账工具、订阅工具、外币、外币账户、订阅的更多周期、近似查询和建议新分类")
     func declaresCapabilities() throws {
         let request = VoiceSessionTurnRequest(
             locale: "zh-Hans", capabilities: VoiceSessionCapability.declared, now: "2026-10-20T12:30:00+08:00",
@@ -477,7 +497,10 @@ struct VoiceSessionContractTests {
         )
         #expect(
             try jsonObject(request)["capabilities"] as? [String]
-                == ["account_tools", "recurring_tools", "subscription_tools", "foreign_currency", "foreign_accounts", "subscription_cycles"]
+                == [
+                    "account_tools", "recurring_tools", "subscription_tools", "foreign_currency", "foreign_accounts",
+                    "subscription_cycles", "approximate_search", "category_suggestions",
+                ]
         )
     }
 

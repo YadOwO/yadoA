@@ -324,8 +324,12 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
     /// 由 AI 推断或取了默认值的字段。
     var inferredFields: [VoiceInferredField]
 
+    /// 现有分类都不合适时 AI 建议新建的分类名称，最多 10 个字；这时 `categoryId` 是「其他」。
+    /// App 照样记到「其他」，结果里提供一键新建这个分类并把这笔移过去。只有声明了 `category_suggestions` 时服务端才会下发。
+    var suggestedCategoryName: String? = nil
+
     private enum CodingKeys: String, CodingKey {
-        case type, amount, accountId, categoryId, date, note, inferredFields, currency
+        case type, amount, accountId, categoryId, date, note, inferredFields, currency, suggestedCategoryName
     }
 
     /// 成员逐一初始化。
@@ -357,6 +361,7 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
         date = try container.decode(String.self, forKey: .date)
         note = try container.decodeIfPresent(String.self, forKey: .note)
         inferredFields = try container.decodeIfPresent([VoiceInferredField].self, forKey: .inferredFields) ?? []
+        suggestedCategoryName = try container.decodeIfPresent(String.self, forKey: .suggestedCategoryName)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -370,6 +375,7 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
         // 契约要求 note 字段必须出现，没有备注时为 null
         try container.encode(note, forKey: .note)
         try container.encode(inferredFields, forKey: .inferredFields)
+        try container.encodeIfPresent(suggestedCategoryName, forKey: .suggestedCategoryName)
     }
 }
 
@@ -1655,6 +1661,10 @@ nonisolated enum VoiceToolOutput: Encodable, Equatable, Sendable {
     /// 查询成功：符合条件的总笔数与按记账日倒序的前若干笔。
     case searchResult(total: Int, items: [VoiceTransactionItem])
 
+    /// 查询时没有完全符合条件的流水，这是最接近的几笔（最接近的在前），编码为带 `isApproximate: true` 的查询结果，
+    /// `total` 为笔数。只有声明了 `approximate_search` 的版本才会返回，服务端据此让模型请用户挑，不直接改或删。
+    case approximateSearchResult(items: [VoiceTransactionItem])
+
     /// 汇总成功。
     case summary(count: Int, expenseTotal: String, incomeTotal: String)
 
@@ -1697,7 +1707,7 @@ nonisolated enum VoiceToolOutput: Encodable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case ok, code, total, items, count, expenseTotal, incomeTotal, id, balanceBefore, balanceAfter
+        case ok, code, total, items, isApproximate, count, expenseTotal, incomeTotal, id, balanceBefore, balanceAfter
         case status, nextDueDate, recordedTransactionIds
         case monthlyTotal, yearlyTotal, nextChargeDate, recurringRuleId
     }
@@ -1711,6 +1721,10 @@ nonisolated enum VoiceToolOutput: Encodable, Equatable, Sendable {
         case let .searchResult(total, items):
             try container.encode(total, forKey: .total)
             try container.encode(items, forKey: .items)
+        case let .approximateSearchResult(items):
+            try container.encode(items.count, forKey: .total)
+            try container.encode(items, forKey: .items)
+            try container.encode(true, forKey: .isApproximate)
         case let .summary(count, expenseTotal, incomeTotal):
             try container.encode(count, forKey: .count)
             try container.encode(expenseTotal, forKey: .expenseTotal)
@@ -1892,9 +1906,18 @@ nonisolated enum VoiceSessionCapability: String, Encodable, Equatable, Sendable 
     /// 没声明的旧版本解码不了这几个值，服务端不会下发给它们。
     case subscriptionCycles = "subscription_cycles"
 
+    /// 近似查询：流水查询一笔都不满足时，返回最接近的几笔并带 `isApproximate: true`，服务端让模型请用户挑。
+    /// 关键词也按读音匹配，语音听成同音字也能查到。
+    case approximateSearch = "approximate_search"
+
+    /// 建议新分类：没有合适的分类时，`create_transaction` 可以带 `suggestedCategoryName`，
+    /// 这笔照样记到「其他」，结果里提供一键新建这个分类并把这笔移过去。
+    case categorySuggestions = "category_suggestions"
+
     /// 当前版本声明的能力；声明某项能力前，它对应的工具必须都能解码和执行。
     static let declared: [VoiceSessionCapability] = [
-        .accountTools, .recurringTools, .subscriptionTools, .foreignCurrency, .foreignAccounts, .subscriptionCycles
+        .accountTools, .recurringTools, .subscriptionTools, .foreignCurrency, .foreignAccounts, .subscriptionCycles,
+        .approximateSearch, .categorySuggestions
     ]
 }
 

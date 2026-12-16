@@ -525,7 +525,10 @@ final class VoiceSession {
             patch: VoiceTransactionPatch(accountId: accountID.uuidString)
         )))
         guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return false }
-        rewriteCreateEvent(transactionID: entry.transactionID, accountID: accountID)
+        rewriteCreateEvent(transactionID: entry.transactionID) { input in
+            input.accountId = accountID.uuidString
+            input.inferredFields.removeAll { $0 == .account }
+        }
         // 仍是原来那次新增：撤销照旧删除这笔，只有展示内容跟着变
         let confirmed = VoiceEntryChange(
             id: entry.id,
@@ -538,9 +541,61 @@ final class VoiceSession {
             formattedAmount: entry.formattedAmount,
             inferredFields: entry.inferredFields.filter { $0 != .account },
             inverse: entry.inverse,
-            highlight: entry.highlight
+            highlight: entry.highlight,
+            suggestedCategoryName: entry.suggestedCategoryName
         )
         updateTurn(turnID) { $0.changes[changeIndex] = .entry(confirmed) }
+        lastActivityAt = now()
+        saveToHistory(turnID)
+        return true
+    }
+
+    /// 新建 AI 建议的分类，并把这笔新记的流水从「其他」移过去：在本机直接做，不请求模型、不扣点，也不新增一轮。
+    ///
+    /// 同方向已有同名分类时直接移过去，不重复建。同时改写会话记录里当初的那次新增，下一轮模型看到的就是新分类。
+    /// 撤销这一轮只删掉这笔流水，建好的分类留着。
+    ///
+    /// - Parameters:
+    ///   - turnID: 这笔流水所在的一轮。
+    ///   - changeID: 这笔流水的改动标识。
+    /// - Returns: 是否成功；处理中、这一轮已撤销、没有建议或流水不可用时为 false。
+    func createSuggestedCategory(turnID: UUID, changeID: UUID) -> Bool {
+        guard !isProcessing,
+              let turn = turns.first(where: { $0.id == turnID }),
+              !turn.isUndone,
+              let changeIndex = turn.changes.firstIndex(where: { $0.id == changeID }),
+              let entry = turn.changes[changeIndex].entryChange,
+              entry.kind == .created,
+              entry.inferredFields.contains(.category),
+              let name = entry.suggestedCategoryName
+        else { return false }
+        let executor = makeExecutor()
+        guard let categoryKey = executor.suggestedCategoryKey(named: name, for: entry.transactionID) else { return false }
+        let execution = executor.execute(.updateTransaction(id: UUID().uuidString, input: VoiceUpdateTransactionInput(
+            id: entry.transactionID.uuidString,
+            patch: VoiceTransactionPatch(categoryId: categoryKey)
+        )))
+        guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return false }
+        rewriteCreateEvent(transactionID: entry.transactionID) { input in
+            input.categoryId = categoryKey
+            input.inferredFields.removeAll { $0 == .category }
+            input.suggestedCategoryName = nil
+        }
+        // 仍是原来那次新增：撤销照旧删除这笔。没写备注时这一行用分类名称称呼，跟着换成新分类
+        let moved = VoiceEntryChange(
+            id: entry.id,
+            kind: entry.kind,
+            transactionID: entry.transactionID,
+            transactionDay: entry.transactionDay,
+            row: updated.row,
+            accountName: entry.accountName,
+            label: updated.label,
+            formattedAmount: entry.formattedAmount,
+            inferredFields: entry.inferredFields.filter { $0 != .category },
+            inverse: entry.inverse,
+            highlight: entry.highlight
+        )
+        updateTurn(turnID) { $0.changes[changeIndex] = .entry(moved) }
         lastActivityAt = now()
         saveToHistory(turnID)
         return true
@@ -648,12 +703,12 @@ final class VoiceSession {
         return false
     }
 
-    /// 把会话记录里新增这笔流水的那次调用改成用户确认的账户，并去掉账户的待确认标记。
+    /// 改写会话记录里新增这笔流水的那次调用，例如换成用户确认的账户、新建的分类，并去掉对应的待确认标记。
     ///
     /// - Parameters:
     ///   - transactionID: 新记的流水。
-    ///   - accountID: 用户确认的账户。
-    private func rewriteCreateEvent(transactionID: UUID, accountID: UUID) {
+    ///   - rewrite: 改写那次调用的参数。
+    private func rewriteCreateEvent(transactionID: UUID, _ rewrite: (inout VoiceCreateTransactionInput) -> Void) {
         let createdOutput = VoiceToolOutput.created(id: transactionID.uuidString)
         // 每个工具调用后面紧跟它的执行结果
         for index in events.indices.dropLast() {
@@ -662,10 +717,9 @@ final class VoiceSession {
                   result.toolCallId == id,
                   result.output == createdOutput
             else { continue }
-            var confirmed = input
-            confirmed.accountId = accountID.uuidString
-            confirmed.inferredFields.removeAll { $0 == .account }
-            events[index] = .toolCall(.createTransaction(id: id, input: confirmed))
+            var rewritten = input
+            rewrite(&rewritten)
+            events[index] = .toolCall(.createTransaction(id: id, input: rewritten))
             return
         }
     }

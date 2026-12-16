@@ -144,11 +144,11 @@ struct VoiceBookkeepingDock: View {
                 // 附属栏计入列表的底部安全区，列表不用再额外留白
                 onButtonHeightChange(0)
             }
-            // 账户、分类可能在别的页面改过，每次回到一级页面重新读一次
-            voice.contextualStrings = VoiceSessionContext.make(
+            // 账户、分类、订阅和常写的备注可能在别的页面改过，每次回到一级页面重新读一次
+            voice.contextualStrings = VoiceSessionContext.recognitionPhrases(
                 container: modelContext.container,
                 locale: locale
-            ).contextualStrings
+            )
             input.prepareRecognizer(locale: locale, contextualStrings: voice.contextualStrings)
         }
         // 未登录时查一次剩余的免费试用次数（离上次不久就不查）；刚退出登录时立即查

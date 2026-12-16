@@ -969,6 +969,108 @@ struct VoiceSessionTests {
         #expect(try fixture.balance(of: walletID) == 50)
     }
 
+    @Test("就地新建建议的分类：不请求模型，新分类带图标，这笔移过去，上下文改写，撤销只删流水")
+    func createsSuggestedCategoryLocally() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.toolCalls(
+            [fixture.createCall(
+                "c1", amount: "50", note: "托班", categoryId: "other",
+                inferredFields: [.category], suggestedCategoryName: " 育儿 "
+            )],
+            canFinishLocally: true
+        ))]
+        await fixture.session.send("托班 50")
+        let turn = try #require(fixture.session.latestTurn)
+        let change = try #require(turn.changes.first?.entryChange)
+        #expect(change.suggestedCategoryName == "育儿")
+        #expect(AIChatChangeSnapshot(change: .entry(change)).suggestedCategoryName == "育儿")
+        let eventCount = fixture.session.events.count
+
+        #expect(fixture.session.createSuggestedCategory(turnID: turn.id, changeID: change.id))
+
+        #expect(fixture.api.requests.count == 1)
+        #expect(fixture.session.events.count == eventCount)
+        let catalog = VoiceToolExecutor.catalog(in: ModelContext(fixture.container))
+        let created = try #require(catalog.items(for: .expense).first { $0.title(locale: fixture.session.locale) == "育儿" })
+        #expect(created.symbolName == "figure.child")
+        let transaction = try #require(try ModelContext(fixture.container).transaction(id: change.transactionID))
+        #expect(transaction.categoryRawValue == created.key)
+
+        let moved = try #require(fixture.session.latestTurn?.changes.first?.entryChange)
+        #expect(moved.id == change.id)
+        #expect(moved.inferredFields.isEmpty)
+        #expect(moved.suggestedCategoryName == nil)
+        guard case let .toolCall(.createTransaction(_, input)) = fixture.session.events[1] else {
+            Issue.record("第二条事件应是那次新增")
+            return
+        }
+        #expect(input.categoryId == created.key)
+        #expect(input.inferredFields.isEmpty)
+        #expect(input.suggestedCategoryName == nil)
+        // 建好以后不能再建一次
+        #expect(!fixture.session.createSuggestedCategory(turnID: turn.id, changeID: change.id))
+
+        fixture.session.undoLatestTurn()
+        #expect(try ModelContext(fixture.container).transaction(id: change.transactionID) == nil)
+        #expect(VoiceToolExecutor.catalog(in: ModelContext(fixture.container)).items(for: .expense).contains { $0.key == created.key })
+        #expect(try fixture.balance() == 100)
+    }
+
+    @Test("同名分类已经有了就直接移过去；分类不是兜底的或名称太长时不提供新建")
+    func reusesExistingCategoryForSuggestion() async throws {
+        let fixture = try Fixture()
+        let existingKey = try LocalCategoryRepository(container: fixture.container).create(
+            name: "装修", symbolName: "paintbrush", direction: .expense, locale: fixture.session.locale
+        )
+        fixture.api.responses = [
+            .success(.toolCalls(
+                [fixture.createCall(
+                    "c1", amount: "50", note: "刷墙", categoryId: "other",
+                    inferredFields: [.category], suggestedCategoryName: "装修"
+                )],
+                canFinishLocally: true
+            )),
+            .success(.toolCalls(
+                [
+                    fixture.createCall("c2", amount: "20", suggestedCategoryName: "装修"),
+                    fixture.createCall(
+                        "c3", amount: "30", categoryId: "other",
+                        inferredFields: [.category], suggestedCategoryName: "一二三四五六七八九十一"
+                    ),
+                ],
+                canFinishLocally: true
+            )),
+        ]
+        await fixture.session.send("刷墙 50")
+        let turn = try #require(fixture.session.latestTurn)
+        let change = try #require(turn.changes.first?.entryChange)
+        #expect(fixture.session.createSuggestedCategory(turnID: turn.id, changeID: change.id))
+        let transaction = try #require(try ModelContext(fixture.container).transaction(id: change.transactionID))
+        #expect(transaction.categoryRawValue == existingKey)
+        let names = VoiceToolExecutor.catalog(in: ModelContext(fixture.container)).items(for: .expense)
+            .map { $0.title(locale: fixture.session.locale) }
+        #expect(names.filter { $0 == "装修" }.count == 1)
+
+        await fixture.session.send("餐饮 20，杂项 30")
+        let later = try #require(fixture.session.latestTurn)
+        #expect(later.changes.compactMap(\.entryChange).allSatisfy { $0.suggestedCategoryName == nil })
+    }
+
+    @Test("建议分类的图标按名称从图标库挑，找不到时用通用图标")
+    func picksSymbolForSuggestedCategory() {
+        let locale = Locale(identifier: "zh-Hans")
+        #expect(VoiceToolExecutor.suggestedCategorySymbol(for: "宠物", locale: locale) == "pawprint")
+        #expect(VoiceToolExecutor.suggestedCategorySymbol(for: "宠物用品", locale: locale) == "pawprint")
+        #expect(VoiceToolExecutor.suggestedCategorySymbol(for: "装修", locale: locale) == "hammer")
+        #expect(
+            VoiceToolExecutor.suggestedCategorySymbol(for: "zzz", locale: locale)
+                == VoiceToolExecutor.suggestedCategoryFallbackSymbol
+        )
+        #expect(VoiceToolExecutor.suggestedCategoryName("  ") == nil)
+        #expect(VoiceToolExecutor.suggestedCategoryName("一二三四五六七八九十一") == nil)
+        #expect(VoiceToolExecutor.suggestedCategoryName(" 育儿 ") == "育儿")
+    }
+
     // MARK: - 辅助
 
     /// 一次测试使用的容器、账户、时钟、模型档位与假接口。
@@ -1030,12 +1132,16 @@ struct VoiceSessionTests {
             amount: String,
             note: String? = nil,
             date: String = "2026-10-20",
-            inferredFields: [VoiceInferredField] = []
+            categoryId: String = "dining",
+            inferredFields: [VoiceInferredField] = [],
+            suggestedCategoryName: String? = nil
         ) -> VoiceToolCall {
-            .createTransaction(id: id, input: VoiceCreateTransactionInput(
-                type: .expense, amount: amount, accountId: accountID.uuidString, categoryId: "dining",
+            var input = VoiceCreateTransactionInput(
+                type: .expense, amount: amount, accountId: accountID.uuidString, categoryId: categoryId,
                 date: date, note: note, inferredFields: inferredFields
-            ))
+            )
+            input.suggestedCategoryName = suggestedCategoryName
+            return .createTransaction(id: id, input: input)
         }
 
         /// 新建一条下一期在以后的每月周期记账的调用。

@@ -469,7 +469,7 @@ struct AIChatView: View {
         AIChatStatus.resolve(isListening: false, processingTurn: row.liveTurn).text(locale: locale)
     }
 
-    /// 这一轮的纸条上能做的事：详情都能看，撤销和就地确认账户只有当前对话段才有。
+    /// 这一轮的纸条上能做的事：详情都能看，撤销、就地确认账户和新建建议的分类只有当前对话段才有。
     private func resultActions(for row: AIChatRow) -> AIChatResultActions {
         var actions = AIChatResultActions(open: { open($0) })
         guard let turn = row.liveTurn, let session, !turn.isUndone else { return actions }
@@ -481,6 +481,9 @@ struct AIChatView: View {
                 session.confirmInferredAccount(turnID: turn.id, changeID: change.id, accountID: accountID)
             }
             actions.accountOptions = { session.currentContext().accounts }
+            actions.createSuggestedCategory = { change in
+                session.createSuggestedCategory(turnID: turn.id, changeID: change.id)
+            }
         }
         return actions
     }
