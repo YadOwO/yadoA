@@ -70,6 +70,7 @@ final class UserSubscriptionLedgerFindingsStore {
     /// 条件变了时重新在账本里找；条件没变时什么也不做。
     ///
     /// 由启动页的 `.task(id:)` 调用：条件又变了时旧的任务被取消，这一次直接放弃，由新的任务接上。
+    /// 等结果期间用户可能在清单里点了「不是」，写回前按最新的「不是」记录再过滤一遍，免得划掉的又出现。
     ///
     /// - Parameters:
     ///   - container: 本地数据容器。
@@ -100,9 +101,12 @@ final class UserSubscriptionLedgerFindingsStore {
             dismissedKeys: dismissals.keys,
             today: today
         ), !Task.isCancelled else { return }
+        // 扫描期间可能又划掉了几个，按最新记录过滤后再写回。
+        let dismissedNow = dismissals.keys
+        let fresh = found.filter { !dismissedNow.contains($0.key) }
         loadedTrigger = trigger
-        if found != candidates {
-            candidates = found
+        if fresh != candidates {
+            candidates = fresh
         }
     }
 
