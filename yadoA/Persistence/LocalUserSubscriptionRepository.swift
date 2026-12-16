@@ -125,7 +125,12 @@ final class LocalUserSubscriptionRepository {
                 }
             }
         } else if !input.initialPriceHistory.isEmpty {
-            subscription.priceHistory = input.initialPriceHistory
+            // 用户改了预填的金额或币种时，带来的价格变化已经不是现价的由来，不再保存，免得详情页和现价、累计已付对不上
+            let current = subscription.currentPrice(ledgerCurrencyCode: ledgerCurrencyCode)
+            let latest = UserSubscriptionPriceHistory.normalized(input.initialPriceHistory).last
+            if latest?.amount == current.amount, latest?.currencyCode == current.currencyCode {
+                subscription.priceHistory = input.initialPriceHistory
+            }
         }
 
         let currentRule = try subscription.recurringRuleID.flatMap { try context.recurringRule(id: $0) }

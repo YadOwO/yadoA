@@ -459,7 +459,7 @@ private struct UserSubscriptionDetailContent: View {
         )
 
         if let startDay = subscription.startDay {
-            let endDay = UserSubscriptionChargeHistory.endDay(for: subscription, today: today, calendar: calendar)
+            let endDay = UserSubscriptionChargeHistory.durationEndDay(for: subscription, today: today, calendar: calendar)
             let isEnded = switch phase {
             case .cancelled, .expired: true
             case .active, .trial, .unknown: false

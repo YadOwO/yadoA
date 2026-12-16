@@ -29,7 +29,7 @@ enum UserSubscriptionReminder {
     /// 「去取消」按钮：打开这条订阅的详情，「怎么退订」展开。
     nonisolated static let cancelActionIdentifier = "subscription.reminder.cancel"
 
-    /// 通知中心里把订阅提醒归成一组。
+    /// 通知分组标识的前缀；实际分组标识是它后面接 `.` 和订阅 UUID（小写），让每条订阅的提醒各自归成一组。
     nonisolated static let threadIdentifier = "subscription.reminder"
 
     /// 排好的一条提醒。
@@ -251,7 +251,7 @@ enum UserSubscriptionReminderScheduler {
             content.sound = .default
             // 点通知打开这条订阅的详情；试用快结束的带「留着」「去取消」
             content.userInfo = [UserSubscriptionReminder.subscriptionIDKey: plan.subscriptionID.uuidString.lowercased()]
-            content.threadIdentifier = UserSubscriptionReminder.threadIdentifier
+            content.threadIdentifier = "\(UserSubscriptionReminder.threadIdentifier).\(plan.subscriptionID.uuidString.lowercased())"
             if plan.isTrialEnd {
                 content.categoryIdentifier = UserSubscriptionReminder.trialCategoryIdentifier
             }

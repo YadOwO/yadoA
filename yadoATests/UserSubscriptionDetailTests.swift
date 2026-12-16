@@ -138,6 +138,36 @@ struct UserSubscriptionDetailTests {
         #expect(try fixture.subscription(newID).priceHistory == carried)
     }
 
+    @Test("新建时带来的价格变化只在和保存的现价对得上时才留：改了预填的金额或币种就丢掉")
+    func initialPriceHistoryIsKeptOnlyWhenItMatchesSavedPrice() throws {
+        let fixture = try Fixture()
+        let carried: [UserSubscriptionPriceChange] = [
+            UserSubscriptionPriceChange(effectiveDay: 20261003, previousAmount: 19, amount: 25, currencyCode: "CNY"),
+        ]
+
+        // 现价和带来的变化对得上：保留
+        let matchingID = UUID()
+        try fixture.save(id: matchingID, amount: 25, chargeDay: 20261227, today: 20261215, initialPriceHistory: carried)
+        #expect(try fixture.subscription(matchingID).priceHistory == carried)
+
+        // 用户把预填的 25 改成 30：现价是 30，带来的「19 → 25」不再描述现价，不存
+        let changedAmountID = UUID()
+        try fixture.save(id: changedAmountID, amount: 30, chargeDay: 20261227, today: 20261215, initialPriceHistory: carried)
+        let changedAmount = try fixture.subscription(changedAmountID)
+        #expect(changedAmount.priceHistory.isEmpty)
+        #expect(changedAmount.priceHistoryData == nil)
+
+        // 带来的变化币种和账本币种不一样：同样不存
+        let foreignCarried: [UserSubscriptionPriceChange] = [
+            UserSubscriptionPriceChange(effectiveDay: 20261003, previousAmount: 19, amount: 25, currencyCode: "USD"),
+        ]
+        let changedCurrencyID = UUID()
+        try fixture.save(
+            id: changedCurrencyID, amount: 25, chargeDay: 20261227, today: 20261215, initialPriceHistory: foreignCarried
+        )
+        #expect(try fixture.subscription(changedCurrencyID).priceHistory.isEmpty)
+    }
+
     @Test("删掉一条记错的价格变化，现在的价格不变")
     func deletingPriceChangeKeepsPrice() throws {
         let fixture = try Fixture()
@@ -336,6 +366,23 @@ struct UserSubscriptionDetailTests {
         let days = cancelledSummary.records.map(\.day)
         let expectedDays: [Int] = [20261001, 20260901, 20260801]
         #expect(days == expectedDays)
+    }
+
+    @Test("订了多久：已取消的算到能用的最后一天，不截到今天；累计已付的结束日仍截到今天；其余都是今天")
+    func durationEndDayIsNotClampedToToday() {
+        let today = 20261215
+        let cancelled = Self.subscription(
+            status: .cancelled,
+            anchorDay: 20260101,
+            accessEndDay: 20270115,
+            startDay: 20260801
+        )
+        #expect(UserSubscriptionChargeHistory.durationEndDay(for: cancelled, today: today, calendar: calendar) == 20270115)
+        #expect(UserSubscriptionChargeHistory.endDay(for: cancelled, today: today, calendar: calendar) == today)
+
+        let active = Self.subscription(anchorDay: 20261227, startDay: 20260801)
+        #expect(UserSubscriptionChargeHistory.durationEndDay(for: active, today: today, calendar: calendar) == today)
+        #expect(UserSubscriptionChargeHistory.endDay(for: active, today: today, calendar: calendar) == today)
     }
 
     @Test("外币订阅：推算的每期按今天的汇率折成主货币，记录里留着原币")

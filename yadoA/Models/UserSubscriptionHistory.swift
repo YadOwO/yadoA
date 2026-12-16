@@ -379,6 +379,8 @@ enum UserSubscriptionChargeHistory {
 
     /// 扣费记录要算到哪天：已取消、到期的算到还能用的最后一天（没填就算到最后一次修改那天），其余算到今天。
     ///
+    /// 结果最晚是今天，因为今天以后的几期还没扣，不算已付；累计已付和扣费记录用它。「订了多久」要算到能用的最后一天，用 `durationEndDay`。
+    ///
     /// - Parameters:
     ///   - subscription: 订阅。
     ///   - today: 今天的 `YYYYMMDD`。
@@ -388,6 +390,18 @@ enum UserSubscriptionChargeHistory {
         guard subscription.status == .cancelled else { return today }
         let end = subscription.accessEndDay ?? TransactionDay.encode(subscription.updatedAt, calendar: calendar)
         return min(today, end)
+    }
+
+    /// 「订了多久」要算到哪天：已取消的算到还能用的最后一天（没填就算到最后一次修改那天），不截到今天；其余算到今天。
+    ///
+    /// - Parameters:
+    ///   - subscription: 订阅。
+    ///   - today: 今天的 `YYYYMMDD`。
+    ///   - calendar: 换算修改时间用的日历。
+    /// - Returns: `YYYYMMDD`。
+    static func durationEndDay(for subscription: UserSubscription, today: Int, calendar: Calendar) -> Int {
+        guard subscription.status == .cancelled else { return today }
+        return subscription.accessEndDay ?? TransactionDay.encode(subscription.updatedAt, calendar: calendar)
     }
 
     /// 扣费记录和累计已付。
