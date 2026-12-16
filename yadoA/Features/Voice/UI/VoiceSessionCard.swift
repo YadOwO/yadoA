@@ -430,10 +430,10 @@ private struct VoiceSessionTurnView: View {
         }
     }
 
-    /// 纸条上能做的事：点行打开详情，就地确认账户。撤销用卡片底部的按钮，纸条上不再放一份。
+    /// 纸条上能做的事：点行打开详情，就地确认账户、新建建议的分类。撤销用卡片底部的按钮，纸条上不再放一份。
     private var slipActions: AIChatResultActions {
         var actions = AIChatResultActions(open: { open($0) })
-        // 已撤销或正在处理下一句时不能就地改账户，点待确认改为打开详情
+        // 已撤销或正在处理下一句时不能就地改账户、建分类，点待确认改为打开详情
         guard !turn.isUndone, !session.isProcessing else { return actions }
         let turnID = turn.id
         actions.confirmAccount = { [session, tapHint] change, accountID in
@@ -441,6 +441,10 @@ private struct VoiceSessionTurnView: View {
             return session.confirmInferredAccount(turnID: turnID, changeID: change.id, accountID: accountID)
         }
         actions.accountOptions = { [session] in session.currentContext().accounts }
+        actions.createSuggestedCategory = { [session, tapHint] change in
+            tapHint.markLearned()
+            return session.createSuggestedCategory(turnID: turnID, changeID: change.id)
+        }
         return actions
     }
 

@@ -13,6 +13,9 @@ struct AIChatResultActions {
 
     /// 读取可以选的账户。
     var accountOptions: () -> [VoiceAccountOption] = { [] }
+
+    /// 新建一行建议的分类并把这笔移过去，返回是否成功；不能就地新建时为 `nil`，不显示新建按钮。
+    var createSuggestedCategory: ((AIChatChangeSnapshot) -> Bool)?
 }
 
 /// 一轮的结果：有改动时是一张纸条，查账时是大数字加分布图，其余是一段文字；模型说的话可以长按选中拷贝。
@@ -131,8 +134,8 @@ struct AIChatResultSlip: View {
     /// 可以选的账户；展开时读一次。
     @State private var accountOptions: [VoiceAccountOption] = []
 
-    /// 确认账户失败。
-    @State private var hasPickFailure = false
+    /// 就地改失败时的提示文案 key：确认账户或新建分类没成功；没有失败时为 `nil`。
+    @State private var failureKey: String?
 
     /// 要显示的行。
     private var visibleChanges: ArraySlice<AIChatChangeSnapshot> {
@@ -158,8 +161,8 @@ struct AIChatResultSlip: View {
                         reduceMotion ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(x: -14))
                     )
             }
-            if hasPickFailure {
-                Text(AccountLocalization.string("voice.chat.pick.failed", locale: locale))
+            if let failureKey {
+                Text(AccountLocalization.string(failureKey, locale: locale))
                     .font(.caption)
                     .foregroundStyle(Color(.ledgerRed))
                     .padding(.vertical, 4)
@@ -234,14 +237,24 @@ struct AIChatResultSlip: View {
                 && change.targetID.map { existingTargetIDs.contains($0) } == true,
             isPicking: pickingChangeID == change.id,
             accountOptions: accountOptions,
+            canCreateSuggestedCategory: actions.createSuggestedCategory != nil,
             onOpen: {
                 // 点下去轻轻一下，和按下时的底色一起告诉用户这一行是能点的
                 AppHaptics.play(.selection)
                 actions.open(change)
             },
             onTapInferred: { tapInferred(change) },
-            onPickAccount: { pick($0, for: change) }
+            onPickAccount: { pick($0, for: change) },
+            onCreateSuggestedCategory: { createSuggestedCategory(for: change) }
         )
+    }
+
+    /// 新建建议的分类并把这笔移过去。
+    private func createSuggestedCategory(for change: AIChatChangeSnapshot) {
+        guard let create = actions.createSuggestedCategory else { return }
+        let isCreated = create(change)
+        failureKey = isCreated ? nil : "voice.chat.category.failed"
+        AppHaptics.play(isCreated ? .selection : .error)
     }
 
     /// 点待确认：账户就地选，其他字段到详情页改。
@@ -250,7 +263,7 @@ struct AIChatResultSlip: View {
             actions.open(change)
             return
         }
-        hasPickFailure = false
+        failureKey = nil
         accountOptions = actions.accountOptions()
         withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2)) {
             pickingChangeID = pickingChangeID == change.id ? nil : change.id
@@ -261,7 +274,7 @@ struct AIChatResultSlip: View {
     private func pick(_ option: VoiceAccountOption, for change: AIChatChangeSnapshot) {
         guard let accountID = UUID(uuidString: option.id), let confirm = actions.confirmAccount else { return }
         let isConfirmed = confirm(change, accountID)
-        hasPickFailure = !isConfirmed
+        failureKey = isConfirmed ? nil : "voice.chat.pick.failed"
         AppHaptics.play(isConfirmed ? .selection : .error)
         withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2)) {
             pickingChangeID = nil
@@ -318,6 +331,9 @@ private struct AIChatChangeRow: View {
     /// 可以选的账户。
     let accountOptions: [VoiceAccountOption]
 
+    /// 能否就地新建建议的分类；历史记录、已撤销或正在处理下一句时不能。
+    let canCreateSuggestedCategory: Bool
+
     /// 打开详情。
     let onOpen: () -> Void
 
@@ -326,6 +342,9 @@ private struct AIChatChangeRow: View {
 
     /// 选了一个账户。
     let onPickAccount: (VoiceAccountOption) -> Void
+
+    /// 点了新建建议的分类。
+    let onCreateSuggestedCategory: () -> Void
 
     /// 划掉的笔迹写到哪里。
     @State private var strikeProgress: CGFloat = 0
@@ -378,6 +397,19 @@ private struct AIChatChangeRow: View {
                 .padding(.top, 4)
                 .transition(.opacity.combined(with: .move(edge: .top)))
                 .accessibilityIdentifier("voice-chat-account-picks")
+            }
+            if let suggestedCategoryTitle, !isUndone {
+                // 和账户候选一样的小胶囊：点一下就建好分类、这笔移过去，不用离开对话
+                Button(action: onCreateSuggestedCategory) {
+                    Label(suggestedCategoryTitle, systemImage: "plus")
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(Color.secondary)
+                .padding(.leading, 42)
+                .padding(.top, 2)
+                .accessibilityIdentifier("voice-chat-create-category")
             }
         }
         .padding(.vertical, 8)
@@ -477,6 +509,16 @@ private struct AIChatChangeRow: View {
     /// 待确认字段的说明。
     private var inferred: String? {
         VoiceEntryChangeText.inferredText(change.inferredFields, locale: locale)
+    }
+
+    /// 新建建议分类的按钮文字，例如「新增分类「育儿」」；没有建议、分类已确认或不能就地新建时为 `nil`。
+    private var suggestedCategoryTitle: String? {
+        guard canCreateSuggestedCategory,
+              change.kind == .created,
+              change.inferredFields.contains(VoiceInferredField.category.rawValue),
+              let name = change.suggestedCategoryName
+        else { return nil }
+        return String(format: AccountLocalization.string("voice.change.category.create", locale: locale), locale: locale, name)
     }
 }
 

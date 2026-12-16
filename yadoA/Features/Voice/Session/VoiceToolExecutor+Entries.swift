@@ -42,13 +42,18 @@ extension VoiceToolExecutor {
         } catch {
             return (.failure(Self.errorCode(for: error)), nil)
         }
-        let change = makeChange(
+        var change = makeChange(
             kind: .created,
             snapshot: withStoredForeign(snapshot),
             inferredFields: input.inferredFields,
             inverse: .delete(snapshot.id),
             highlight: .added(id: snapshot.id, transactionDay: snapshot.transactionDay)
         )
+        // 只有分类是 AI 按「其他」兜底的才提供新建：用户自己说了分类、或服务端已对上现有分类时不提示
+        if input.inferredFields.contains(.category),
+           let name = Self.suggestedCategoryName(input.suggestedCategoryName) {
+            change.suggestedCategoryName = name
+        }
         return (.created(id: snapshot.id.uuidString), change)
     }
 
@@ -209,6 +214,62 @@ extension VoiceToolExecutor {
             highlight: highlight
         )
     }
+
+    // MARK: - 建议的新分类
+
+    /// 整理 AI 建议的分类名称：去掉首尾空白；为空或超过分类名称字数上限时为 `nil`，不提供新建。
+    static func suggestedCategoryName(_ name: String?) -> String? {
+        guard let cleaned = name.map(LocalCategoryRepository.cleanedName), !cleaned.isEmpty,
+              cleaned.count <= LocalCategoryRepository.nameLengthLimit
+        else { return nil }
+        return cleaned
+    }
+
+    /// 找到或新建 AI 建议的分类：同方向已有同名分类（例如用户刚在分类管理里建了）时直接用它，
+    /// 否则按名称从图标库挑一个图标新建，排在同方向列表末尾。
+    ///
+    /// - Parameters:
+    ///   - name: 整理过的分类名称。
+    ///   - transactionID: 要移过去的流水，新分类跟它同一收支方向。
+    /// - Returns: 分类 key；流水找不到、名称不合法或保存失败时为 `nil`，数据不变。
+    func suggestedCategoryKey(named name: String, for transactionID: UUID) -> String? {
+        let context = container.makeManualSaveContext()
+        guard let transaction = try? context.transaction(id: transactionID),
+              let entry = BookkeepingEntrySnapshot(transaction: transaction, ledgerCurrencyCode: currencyCode)
+        else { return nil }
+        let direction = entry.entryType
+        let existing = Self.catalog(in: context).items(for: direction).first { item in
+            item.title(locale: locale).compare(
+                name, options: [.caseInsensitive, .widthInsensitive], range: nil, locale: locale
+            ) == .orderedSame
+        }
+        if let existing { return existing.key }
+        return try? LocalCategoryRepository(container: container, beforeSave: beforeSave).create(
+            name: name,
+            symbolName: Self.suggestedCategorySymbol(for: name, locale: locale),
+            direction: direction,
+            locale: locale,
+            now: now()
+        )
+    }
+
+    /// 按分类名称从图标库挑图标：先找关键词里含这个名称的（「宠物」→ 爪印），
+    /// 再找名称里含某个关键词的（「宠物用品」「Pets」也是爪印）；都没有时用通用的分类图标。
+    static func suggestedCategorySymbol(for name: String, locale: Locale) -> String {
+        if let matched = CategorySymbolLibrary.search(name, locale: locale).first?.symbols.first {
+            return matched.name
+        }
+        let options: String.CompareOptions = [.caseInsensitive, .widthInsensitive, .diacriticInsensitive]
+        let contained = CategorySymbolLibrary.allSymbols.first { symbol in
+            symbol.keywords.contains { keyword in
+                keyword.count >= 2 && name.range(of: keyword, options: options, locale: locale) != nil
+            }
+        }
+        return contained?.name ?? suggestedCategoryFallbackSymbol
+    }
+
+    /// 图标库里找不到合适图标时新分类用的通用图标。
+    static let suggestedCategoryFallbackSymbol = "square.grid.2x2"
 
     /// 结果提示里称呼一笔流水的文字：与列表主行一致，优先备注，没有时用分类名称。
     func label(for snapshot: BookkeepingEntrySnapshot, catalog: BookkeepingCategoryCatalog) -> String {

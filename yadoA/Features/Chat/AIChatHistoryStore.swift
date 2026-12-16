@@ -113,6 +113,10 @@ nonisolated struct AIChatChangeSnapshot: Codable, Equatable, Identifiable, Senda
     /// 账户、周期记账或订阅改动的补充说明；流水改动为空。
     var accountDetail: String?
 
+    /// AI 建议新建的分类名称：新记的这笔先放在「其他」，纸条上提供一键新建；没有建议或已经建好时为空。
+    /// 旧版本写下的历史记录没有这一项，读出来为空。
+    var suggestedCategoryName: String? = nil
+
     /// 是否是流水改动。
     var isEntry: Bool { kind != .account && kind != .recurring && kind != .subscription }
 }
@@ -140,7 +144,8 @@ extension AIChatChangeSnapshot {
                 accountName: entry.accountName,
                 inferredFields: entry.inferredFields.map(\.rawValue),
                 accountAction: nil,
-                accountDetail: nil
+                accountDetail: nil,
+                suggestedCategoryName: entry.suggestedCategoryName
             )
         case let .account(account):
             self.init(

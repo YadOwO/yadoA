@@ -45918,6 +45918,30 @@
         }
       }
     },
+    "voice.change.category.create" : {
+      "comment" : "Capsule button under a voice-recorded entry filed under Other when the AI suggests a new category; tapping adds the category and moves the entry into it. %@ is the suggested category name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add category “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增分类「%@」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增分類「%@」"
+          }
+        }
+      }
+    },
     "voice.change.created" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46247,6 +46271,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上圖片"
+          }
+        }
+      }
+    },
+    "voice.chat.category.failed" : {
+      "comment" : "Shown on the result slip when adding the suggested category inline failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add the category. Open the entry to edit it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能新增这个分类，可以点开这一笔修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒能新增這個分類，可以點開這一筆修改。"
           }
         }
       }

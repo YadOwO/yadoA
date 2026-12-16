@@ -94,9 +94,68 @@ struct VoiceSessionContext: Equatable {
         }
     }
 
-    /// 提供给语音识别的专有名词：启用账户与分类的名称，提高「招行卡」「微信」等的识别率。
+    /// 启用账户与分类的名称，提供给语音识别优先认出；完整的列表见 `recognitionPhrases(container:locale:)`。
     var contextualStrings: [String] {
         accounts.filter(\.isActive).map(\.name) + categories.map(\.name)
+    }
+
+    /// 提供给语音识别的专有名词最多几个：系统要的是几十到一百个短词，再多反而认不准。
+    static let maxRecognitionPhrases = 100
+
+    /// 常写的备注最多取几个，给账户、分类和订阅名称留够名额。
+    static let maxFrequentNotes = 40
+
+    /// 常写的备注多长以内才提供给语音识别：要的是商家、用途这类短词，不是整句话。
+    static let maxRecognitionNoteLength = 10
+
+    /// 提供给语音识别优先认出的词：启用账户、分类、订阅名称和最近常写的备注（多是商家，例如「瑞幸」「滴滴」），
+    /// 去掉重复后最多 `maxRecognitionPhrases` 个，排在前面的先保留。
+    ///
+    /// 系统语音识别不认识这些词时常转成同音字，模型再照着去记账、查账就会出错。
+    ///
+    /// - Parameters:
+    ///   - container: 应用持有的本地财务容器。
+    ///   - locale: 分类名称使用的语言环境。
+    static func recognitionPhrases(container: ModelContainer, locale: Locale) -> [String] {
+        let context = container.makeManualSaveContext()
+        let subscriptionNames = ((try? context.fetch(FetchDescriptor<UserSubscription>())) ?? []).map(\.name)
+        let candidates = make(container: container, locale: locale).contextualStrings
+            + subscriptionNames
+            + frequentNotes(in: context)
+        var seen = Set<String>()
+        let phrases = candidates
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        return Array(phrases.prefix(maxRecognitionPhrases))
+    }
+
+    /// 最近常写的备注：只看最近 `recentEntryScanLimit` 条流水里写过至少两次的短备注，写得多的在前，一样多的最近写的在前。
+    ///
+    /// - Parameter context: 读取流水的上下文。
+    /// - Returns: 最多 `maxFrequentNotes` 个；纯数字、符号或太长的备注不算，读取失败时为空。
+    static func frequentNotes(in context: ModelContext) -> [String] {
+        var descriptor = FetchDescriptor<AccountTransaction>(sortBy: [SortDescriptor(\.savedAt, order: .reverse)])
+        descriptor.fetchLimit = recentEntryScanLimit
+        guard let transactions = try? context.fetch(descriptor) else { return [] }
+        var counts: [String: Int] = [:]
+        // 按第一次出现排列，也就是最近写的在前，作为次数一样时的先后
+        var notes: [String] = []
+        for transaction in transactions {
+            guard let note = transaction.note?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  (2...maxRecognitionNoteLength).contains(note.count),
+                  note.contains(where: \.isLetter)
+            else { continue }
+            if counts[note] == nil { notes.append(note) }
+            counts[note, default: 0] += 1
+        }
+        let repeated = notes.filter { counts[$0, default: 0] >= 2 }
+        // 稳定排序：次数一样时保持最近写的在前
+        let ranked = repeated.enumerated().sorted { lhs, rhs in
+            let lhsCount = counts[lhs.element, default: 0]
+            let rhsCount = counts[rhs.element, default: 0]
+            return lhsCount != rhsCount ? lhsCount > rhsCount : lhs.offset < rhs.offset
+        }
+        return ranked.prefix(maxFrequentNotes).map(\.element)
     }
 
     /// 把账户余额转为契约中带符号、最多两位小数的十进制字符串。
