@@ -45,6 +45,14 @@ struct AccountListView: View {
     @AppStorage(BackupReminderStore.lastExportedAtKey) private var lastExportedAt: Double?
     /// 提醒暂缓截止时间戳；点「以后再说」后写入。
     @AppStorage(BackupReminderStore.snoozedUntilKey) private var backupSnoozedUntil: Double?
+    /// 订阅：账户页是启动页时，7 天内要扣费的在汇总下面写一行。
+    @Query private var subscriptions: [UserSubscription]
+    /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
+    @Query private var recurringRules: [RecurringRule]
+    /// 用户选的启动页面：订阅那一行只写在启动页上。
+    @AppStorage(AppStartPage.storageKey) private var startPage: AppStartPage = .home
+    /// 是否打开「账本里像订阅」的候选清单。
+    @State private var isLedgerFindingsPresented = false
 
     /// 语音改动提示从出现到笔迹淡出所需的总时长，之后清除标记。
     private static let voiceMarkLifetime: Duration = .milliseconds(4000)
@@ -118,7 +126,39 @@ struct AccountListView: View {
             }
             .presentationDragIndicator(.visible)
         }
+        // 账户页是启动页时在账本里找像订阅的支出，结果写在汇总下面那一行；点开的候选清单也挂在这里
+        .startPageSubscriptionHintHost(
+            isEnabled: startPage == .accounts,
+            subscriptions: subscriptions,
+            rules: recurringRules,
+            isFindingsPresented: $isLedgerFindingsPresented
+        )
         .paperPage()
+    }
+
+    /// 汇总下面那一句订阅提示（扣费或账本里像订阅），和记账页明细最上面的同一个；账户页是启动页时才写。
+    ///
+    /// 账户页没有藏金额的开关，金额一直写。
+    private var subscriptionHint: StartPageSubscriptionHint? {
+        guard startPage == .accounts else { return nil }
+        let findings = UserSubscriptionLedgerFindingsStore.shared
+        let mainCurrencyCode = currencyCode
+        return StartPageSubscriptionHint.make(
+            subscriptions: subscriptions,
+            rules: recurringRules,
+            ledgerCandidates: findings.candidates,
+            seenKeys: findings.seenKeys,
+            today: TransactionDay.encode(.now, calendar: calendar),
+            ledgerCurrencyCode: mainCurrencyCode,
+            latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
+        )
+    }
+
+    /// 打开「账本里像订阅」的候选清单；现在的这些都算看过了，汇总下面那一句不再写。
+    private func openLedgerFindings() {
+        AppHaptics.play(.tap)
+        UserSubscriptionLedgerFindingsStore.shared.markAllSeen()
+        isLedgerFindingsPresented = true
     }
 
     /// 物品估值的数据来源：已登录并且允许联网时才是联动状态，否则为 nil，账户页就不出现估值。
@@ -291,6 +331,20 @@ struct AccountListView: View {
                     )
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
+
+                // 订阅扣费或账本里像订阅的支出：紧跟在汇总下面，一行墨色小字，不垫卡片；扣费那句点开订阅详情（两栏时换掉右栏）
+                if let subscriptionHint {
+                    StartPageSubscriptionHintRow(
+                        hint: subscriptionHint,
+                        isAmountVisible: true,
+                        identifierPrefix: "account-list",
+                        chargeRoute: { AccountsRoute.subscription($0) },
+                        onOpenLedgerFindings: openLedgerFindings
+                    )
+                    .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 2))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
 
                 // 有欠款填成了负数时，净资产会偏高；紧跟在汇总下面提示，点一下打开第一个这样的账户去改。
                 // 两栏时打开的账户会在对应的账户行上标出，提示本身不标
