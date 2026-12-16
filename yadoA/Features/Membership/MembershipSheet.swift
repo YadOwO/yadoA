@@ -173,6 +173,8 @@ struct MembershipSheet: View {
                 footer(store: store)
                     .rise(intro.isIn, by: 16, delay: 0.7)
             }
+            // 这一页不滚动，随动态字体放大的文字封顶，免得大字号把关闭按钮和底部链接挤出屏幕
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .frame(maxWidth: 620)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }

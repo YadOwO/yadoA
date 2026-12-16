@@ -52,6 +52,7 @@ struct MembershipCeremonyView: View {
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 8)
+            .frame(maxWidth: 620)
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .contentShape(Rectangle())
@@ -196,7 +197,14 @@ struct MembershipCeremonyView: View {
     private func play() async throws {
         let unlockedCount = Self.unlockedPerks(monthlyPoints: monthlyPoints).count
         if reduceMotion || voiceOverEnabled {
-            state.finish(unlockedCount: unlockedCount, points: Self.countablePoints(welcome))
+            var finished = state
+            finished.finish(unlockedCount: unlockedCount, points: Self.countablePoints(welcome))
+            // stampCount 保持不变：它一变就会触发会员证下沉和印泥晕开，这里要直接显示盖好的样子
+            finished.stampCount = state.stampCount
+            // 关掉动画一次切到最终状态，点数、打勾和「收下」按钮上的隐式动画也不播
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { state = finished }
             haptics.settle()
             announceWelcome()
             return
