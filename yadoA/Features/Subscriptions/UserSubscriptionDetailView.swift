@@ -735,8 +735,13 @@ private struct UserSubscriptionDetailContent: View {
         }
         .frame(minHeight: 32)
         .accessibilityElement(children: .combine)
-        .accessibilityAction(named: Text(text("subscription.detail.price.delete"))) {
-            requestPriceDeletion(change)
+        .accessibilityActions {
+            // 来自更新版本的订阅不能删价格，VoiceOver 里也不提供删除动作
+            if !subscription.isFromNewerVersion {
+                Button(text("subscription.detail.price.delete")) {
+                    requestPriceDeletion(change)
+                }
+            }
         }
     }
 

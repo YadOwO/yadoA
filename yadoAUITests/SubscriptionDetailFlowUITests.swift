@@ -15,8 +15,9 @@ final class SubscriptionDetailFlowUITests: XCTestCase {
         }
         XCTAssertTrue(row.waitForExistence(timeout: 3), app.debugDescription)
         row.tap()
+        XCTAssertTrue(app.buttons["subscription-detail-edit"].waitForExistence(timeout: 3), app.debugDescription)
         let markCancelled = app.buttons["subscription-detail-mark-cancelled"]
-        XCTAssertTrue(markCancelled.waitForExistence(timeout: 3), app.debugDescription)
+        XCTAssertTrue(scrollUntilHittable(markCancelled, in: app), app.debugDescription)
         XCTAssertFalse(app.buttons["subscription-edit-save"].exists)
 
         // 我已取消：按钮收起，顶部出一条带撤销的提示
@@ -27,7 +28,9 @@ final class SubscriptionDetailFlowUITests: XCTestCase {
 
         // 撤销：又回到订阅中，按钮回来
         undo.tap()
-        XCTAssertTrue(markCancelled.waitForExistence(timeout: 3), app.debugDescription)
+        // 退订指引那节重新出现，可能把按钮挤到屏幕外，按需再滑回来
+        _ = markCancelled.waitForExistence(timeout: 3)
+        XCTAssertTrue(scrollUntilHittable(markCancelled, in: app), app.debugDescription)
 
         // 右上角编辑打开原来的编辑页
         app.buttons["subscription-detail-edit"].tap()
@@ -51,6 +54,26 @@ final class SubscriptionDetailFlowUITests: XCTestCase {
         XCTAssertTrue(cancelItem.exists)
         cancelItem.tap()
         XCTAssertTrue(app.buttons["subscription-cancelled-undo"].waitForExistence(timeout: 3), app.debugDescription)
+    }
+
+    /// 详情页是懒加载列表，屏幕外的行不在无障碍树里，往上滑直到能点到。
+    /// - Parameters:
+    ///   - element: 要找的控件。
+    ///   - app: 当前 App。
+    ///   - maxSwipes: 最多上滑几次。
+    /// - Returns: 控件存在且能点到时返回 `true`。
+    @MainActor
+    private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 5) -> Bool {
+        if element.exists && element.isHittable {
+            return true
+        }
+        for _ in 0..<maxSwipes {
+            app.swipeUp()
+            if element.exists && element.isHittable {
+                return true
+            }
+        }
+        return false
     }
 
     /// 打开「我的 › 订阅」。
