@@ -50538,13 +50538,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开芽豆资产的记一笔，直接输金额。"
+            "value" : "打开芽豆账本的记一笔，直接输金额。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開芽豆資產的記一筆，直接輸入金額。"
+            "value" : "打開芽豆帳本的記一筆，直接輸入金額。"
           }
         }
       }
@@ -50584,13 +50584,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开芽豆资产，按住麦克风说一笔。"
+            "value" : "打开芽豆账本，按住麦克风说一笔。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開芽豆資產，按住麥克風說一筆。"
+            "value" : "打開芽豆帳本，按住麥克風說一筆。"
           }
         }
       }

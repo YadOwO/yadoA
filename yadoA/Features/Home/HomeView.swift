@@ -502,11 +502,21 @@ extension HomeQueryContent {
     }
 
     /// 首页可见时取走小组件上点的一笔，弹出它的小票；已经开着一张小票时不换掉它。
+    /// 和首页行一样，所属账户已停用、已删除或不能记账的流水改不了，退回进入详情页。
     private func openWidgetQuickEditIfNeeded() {
         guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
         widgetRouter.pendingQuickEdit = nil
-        guard quickEdit == nil else { return }
-        beginQuickEdit(transactionID: transactionID, focus: nil)
+        guard quickEdit == nil, let transaction = fetchTransaction(id: transactionID) else { return }
+        let isEditable = HomeOverviewPresentation.editableTransactionIDs(
+            transactions: [transaction],
+            accounts: accounts,
+            ledgerCurrencyCode: ledgerCurrencyCode
+        ).contains(transaction.id)
+        if isEditable {
+            beginQuickEdit(transactionID: transactionID, focus: nil)
+        } else {
+            openRoute?(HomeRoute.transactionDetail(transactionID))
+        }
     }
 
     /// 首页可见时取走语音卡片上点选的流水并定位；从别的 Tab 切过来时首页还没出现，等出现时再取。

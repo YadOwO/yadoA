@@ -351,6 +351,7 @@ struct HandDrawnRing: Shape {
     }
 }
 
+#if !WIDGET_EXTENSION
 #Preview {
     VStack(spacing: 28) {
         HandDrawnBox(cornerRadius: 22, seed: 7)
@@ -372,3 +373,4 @@ struct HandDrawnRing: Shape {
     .padding(24)
     .paperPage()
 }
+#endif

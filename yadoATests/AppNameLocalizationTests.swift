@@ -15,6 +15,9 @@ struct AppNameLocalizationTests {
         "shortcut.screenshot.setup.back_tap.detail",
         // 英文分单复数，{app} 替换够不到变体里的文字，只能写名字
         "account.delete.summary.yadoa.synced_records",
+        // 控制中心和快捷指令由系统直接显示，用不了 {app} 占位符
+        "widget.control.newEntry.description",
+        "widget.control.voice.description",
     ]
 
     @Test("文案里的 {app} 换成当前语言的 App 名", arguments: localeIDs)
