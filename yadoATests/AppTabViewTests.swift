@@ -77,4 +77,48 @@ struct AppTabViewTests {
                 == "账户"
         )
     }
+
+    @MainActor
+    @Test("「我的」角标：未读条数优先，今天没签到且今天没去过「我的」时显示圆点")
+    func profileTabBadgePrefersUnreadThenCheckInDot() {
+        let notCheckedIn = AICheckInStatus(date: "2026-12-16", checkedIn: false, checkIn: nil, minPoints: 1, maxPoints: 20)
+        let checkedIn = AICheckInStatus(date: "2026-12-16", checkedIn: true, checkIn: nil, minPoints: 1, maxPoints: 20)
+
+        // 未读回复比签到要紧
+        #expect(
+            ProfileTabBadge.resolve(unreadFeedbackCount: 2, checkInStatus: notCheckedIn, checkInSeenDate: "")
+                == .count(2)
+        )
+        // 今天没签、没看过：圆点；看过的是前一天也照样显示
+        #expect(
+            ProfileTabBadge.resolve(unreadFeedbackCount: 0, checkInStatus: notCheckedIn, checkInSeenDate: "")
+                == .checkInDot
+        )
+        #expect(
+            ProfileTabBadge.resolve(unreadFeedbackCount: 0, checkInStatus: notCheckedIn, checkInSeenDate: "2026-12-15")
+                == .checkInDot
+        )
+        // 今天已经去过「我的」页、已经签过、或者没拿到签到状态（未登录、离线）：不显示
+        #expect(
+            ProfileTabBadge.resolve(unreadFeedbackCount: 0, checkInStatus: notCheckedIn, checkInSeenDate: "2026-12-16")
+                == ProfileTabBadge.none
+        )
+        #expect(
+            ProfileTabBadge.resolve(unreadFeedbackCount: 0, checkInStatus: checkedIn, checkInSeenDate: "")
+                == ProfileTabBadge.none
+        )
+        #expect(
+            ProfileTabBadge.resolve(unreadFeedbackCount: 0, checkInStatus: nil, checkInSeenDate: "")
+                == ProfileTabBadge.none
+        )
+        #expect(ProfileTabBadge.none.label == nil)
+        #expect(ProfileTabBadge.checkInDot.label != nil)
+    }
+
+    @Test("签到领点数按钮的文案三种语言齐全")
+    func checkInButtonLocalization() {
+        #expect(AccountLocalization.string("voice.turn.checkIn", locale: Locale(identifier: "en")) == "Check In")
+        #expect(AccountLocalization.string("voice.turn.checkIn", locale: Locale(identifier: "zh-Hans")) == "签到领点数")
+        #expect(AccountLocalization.string("voice.turn.checkIn", locale: Locale(identifier: "zh-Hant")) == "簽到領點數")
+    }
 }

@@ -146,6 +146,9 @@ struct AIChatView: View {
     /// 是否打开会员页：新建订阅或周期记账被免费版上限拦下时，从那一轮下面的入口打开。
     @State private var isMembershipPresented = false
 
+    /// 是否打开每日签到：点数不足、今天还没签到时，从那一轮下面的入口打开。
+    @State private var isCheckInPresented = false
+
     /// 因为没有账户没能记上、正在为它新建账户的一轮；建好后接着处理这句话。
     @State private var accountCreationTurn: VoiceSession.Turn?
 
@@ -245,6 +248,17 @@ struct AIChatView: View {
         }
         // 聊天页是全屏盖住的，根导航的会员页弹层盖不上来，由这里弹
         .membershipSheet(isPresented: $isMembershipPresented)
+        // 签到页同理由这里弹；签完关掉回到对话，可以点「重新发送」
+        .sheet(isPresented: $isCheckInPresented) {
+            NavigationStack {
+                CheckInView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(text("common.close"), systemImage: "xmark") { isCheckInPresented = false }
+                        }
+                    }
+            }
+        }
         .voiceInputAlerts(
             input,
             guestTrialLimit: voice.guestTrial.limit,
@@ -529,6 +543,7 @@ struct AIChatView: View {
             onCreateAccount: { accountCreationTurn = turn },
             onRetry: { voice.resend(turn) },
             onOpenMembership: { isMembershipPresented = true },
+            onCheckIn: { isCheckInPresented = true },
             showsUndo: false,
             modelScope: .chat
         )
