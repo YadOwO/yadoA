@@ -59,11 +59,18 @@ enum UserSubscriptionLedgerScan {
 
     /// 按候选打开编辑页时预填的内容：名称、金额、周期、下次扣费日，扣费渠道按记账的账户猜。
     ///
+    /// 开始订阅的日子取规律里最早的一笔；变过价的带上一条价格变化（同一种货币，从新价格那一笔起）。
+    ///
     /// - Parameters:
     ///   - candidate: 账本里找出来的疑似订阅。
     ///   - account: 最近一笔记在的账户；已经删掉时为 `nil`。
+    ///   - ledgerCurrencyCode: 账本币种，记价格变化时写明货币。
     /// - Returns: 编辑页的预填内容。
-    static func draft(for candidate: UserSubscriptionLedgerCandidate, account: Account?) -> UserSubscriptionDraft {
+    static func draft(
+        for candidate: UserSubscriptionLedgerCandidate,
+        account: Account?,
+        ledgerCurrencyCode: String
+    ) -> UserSubscriptionDraft {
         UserSubscriptionDraft(
             name: candidate.name,
             amount: candidate.amount,
@@ -73,8 +80,30 @@ enum UserSubscriptionLedgerScan {
             channel: suggestedChannel(note: candidate.name, accountTemplateID: account?.templateID, accountType: account?.accountType),
             bookkeepingAccountID: account?.id,
             bookkeepingCategoryKey: candidate.categoryKey,
-            isFromLedger: true
+            isFromLedger: true,
+            startDay: candidate.firstChargeDay,
+            priceHistory: priceHistory(for: candidate, ledgerCurrencyCode: ledgerCurrencyCode)
         )
+    }
+
+    /// 候选变过价时的那条价格变化；没变过价、或价格对不上时为空。
+    ///
+    /// - Parameters:
+    ///   - candidate: 账本里找出来的疑似订阅。
+    ///   - ledgerCurrencyCode: 账本币种；按主货币记的候选用它。
+    /// - Returns: 最多一条价格变化。
+    static func priceHistory(
+        for candidate: UserSubscriptionLedgerCandidate,
+        ledgerCurrencyCode: String
+    ) -> [UserSubscriptionPriceChange] {
+        guard let previous = candidate.previousAmount, let day = candidate.priceChangedDay else { return [] }
+        let change = UserSubscriptionPriceChange(
+            effectiveDay: day,
+            previousAmount: previous,
+            amount: candidate.foreign?.amount ?? candidate.amount,
+            currencyCode: candidate.foreign?.currencyCode ?? ledgerCurrencyCode
+        )
+        return change.isValid ? [change] : []
     }
 
     /// 按备注和记账的账户猜扣费渠道：备注里有苹果、iCloud 的算 App Store，支付宝、花呗算支付宝，微信算微信支付，

@@ -72,6 +72,12 @@ struct UserSubscriptionDraft: Equatable {
 
     /// 是不是用户一直在手动记的支出：编辑页提醒自动记账先别开，免得记两遍。
     let isFromLedger: Bool
+
+    /// 开始订阅的日子；账本里找到的取规律里最早的一笔。
+    var startDay: Int? = nil
+
+    /// 新建时一起带上的价格变化，例如账本里看到的涨价。
+    var priceHistory: [UserSubscriptionPriceChange] = []
 }
 
 /// 新建或编辑一条订阅。
@@ -131,6 +137,16 @@ struct UserSubscriptionEditView: View {
 
     /// 提前几天提醒扣费；为空表示不提醒。
     @State private var reminderDaysBefore: Int?
+
+    /// 开始订阅的日子；没填时为空。详情页按它算累计已付和订了多久。
+    @State private var startDate: Date?
+
+    /// 是否打开提醒的两个全局设置（几点提醒、新订阅默认怎么提醒）。
+    @State private var isReminderSettingsPresented = false
+
+    /// 提醒时刻（全局设置），提醒一行写出来。
+    @AppStorage(UserSubscriptionReminderPreferences.minutesKey)
+    private var reminderMinutes = UserSubscriptionReminder.defaultFireMinutes
 
     /// 备注。
     @State private var note: String
@@ -222,6 +238,7 @@ struct UserSubscriptionEditView: View {
             _status = State(initialValue: status)
             _accessEndDate = State(initialValue: TransactionDay.date(from: accessEndDay, calendar: calendar) ?? chargeDate)
             _reminderDaysBefore = State(initialValue: subscription.reminderDaysBefore)
+            _startDate = State(initialValue: subscription.startDay.flatMap { TransactionDay.date(from: $0, calendar: calendar) })
             _note = State(initialValue: subscription.note ?? "")
             // 选填项都还是默认值时收起，打开编辑页和新建一样清爽
             _showsMoreOptions = State(
@@ -242,7 +259,9 @@ struct UserSubscriptionEditView: View {
             _channel = State(initialValue: draft.channel)
             _status = State(initialValue: .active)
             _accessEndDate = State(initialValue: calendar.date(byAdding: .day, value: -1, to: chargeDate) ?? chargeDate)
-            _reminderDaysBefore = State(initialValue: nil)
+            // 新加的订阅按全局设置里的默认提醒
+            _reminderDaysBefore = State(initialValue: UserSubscriptionReminderPreferences.defaultDaysBefore())
+            _startDate = State(initialValue: draft.startDay.flatMap { TransactionDay.date(from: $0, calendar: calendar) })
             _note = State(initialValue: "")
             _showsMoreOptions = State(initialValue: false)
         } else {
@@ -256,7 +275,8 @@ struct UserSubscriptionEditView: View {
             _channel = State(initialValue: .appStore)
             _status = State(initialValue: .active)
             _accessEndDate = State(initialValue: calendar.date(byAdding: .day, value: -1, to: chargeDate) ?? chargeDate)
-            _reminderDaysBefore = State(initialValue: nil)
+            _reminderDaysBefore = State(initialValue: UserSubscriptionReminderPreferences.defaultDaysBefore())
+            _startDate = State(initialValue: nil)
             _note = State(initialValue: "")
             _showsMoreOptions = State(initialValue: false)
         }
@@ -361,10 +381,17 @@ struct UserSubscriptionEditView: View {
                     footnote(text("subscription.edit.newerVersion"))
                 }
                 slip
+                if let priceChangeNote {
+                    // 改了价格（同一种货币）：说一声会记进价格变化，不另外弹问
+                    footnote(priceChangeNote)
+                        .transition(.opacity)
+                }
                 if status == .trial {
                     footnote(text("subscription.edit.trial.footer"))
-                    if isReminderAutoSet, reminderDaysBefore == 1 {
-                        footnote(text("subscription.edit.trial.reminder_footer"))
+                    if isReminderAutoSet, reminderDaysBefore == trialAutoReminderDays {
+                        footnote(text(channel == .appStore
+                            ? "subscription.edit.trial.reminder_footer_app_store"
+                            : "subscription.edit.trial.reminder_footer"))
                             .transition(.opacity)
                     }
                 }
@@ -388,6 +415,7 @@ struct UserSubscriptionEditView: View {
             .animation(.snappy(duration: 0.22), value: nameSuggestions)
             .animation(.snappy(duration: 0.22), value: wrongIconName)
             .animation(.snappy(duration: 0.22), value: isReminderAutoSet)
+            .animation(.easeOut(duration: 0.2), value: priceChangeNote)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -433,16 +461,23 @@ struct UserSubscriptionEditView: View {
                 let accessEndDay = UserSubscriptionSchedule.defaultAccessEndDay(beforeChargeDay: chargeDay, calendar: calendar)
                 accessEndDate = TransactionDay.date(from: accessEndDay, calendar: calendar) ?? chargeDate
             }
-            // 试用最怕忘了取消：没设提醒的自动设上提前 1 天；换回别的状态时撤掉自动设的
+            // 试用最怕忘了取消：没设提醒的自动设上（App Store 提前 2 天，其余提前 1 天）；换回别的状态时撤掉自动设的
             if newStatus == .trial, reminderDaysBefore == nil {
                 isReminderAutoSet = true
-                reminderDaysBefore = 1
+                reminderDaysBefore = trialAutoReminderDays
             } else if oldStatus == .trial, isReminderAutoSet {
                 isReminderAutoSet = false
-                if reminderDaysBefore == 1 {
+                if reminderDaysBefore == trialAutoReminderDays {
                     reminderDaysBefore = nil
                 }
             }
+        }
+        .onChange(of: channel) { oldChannel, _ in
+            // 自动设的试用提醒跟着渠道换：App Store 的要提前 24 小时以上取消
+            guard status == .trial, isReminderAutoSet,
+                  reminderDaysBefore == UserSubscriptionReminderOption.trialAutoDaysBefore(channel: oldChannel)
+            else { return }
+            reminderDaysBefore = trialAutoReminderDays
         }
         .onChange(of: reminderDaysBefore) { oldValue, newValue in
             guard oldValue == nil, newValue != nil else { return }
@@ -495,6 +530,31 @@ struct UserSubscriptionEditView: View {
         .alert(text("subscription.operation_failed"), isPresented: $isOperationFailed) {
             Button(text("common.close"), role: .cancel) {}
         }
+        .sheet(isPresented: $isReminderSettingsPresented) {
+            UserSubscriptionReminderSettingsView()
+        }
+    }
+
+    /// 改成「试用中」时自动设上的提醒：App Store 提前 2 天，其余提前 1 天。
+    private var trialAutoReminderDays: Int {
+        UserSubscriptionReminderOption.trialAutoDaysBefore(channel: channel)
+    }
+
+    /// 改了已有订阅的价格时金额下面的一行小字：「新价格从 12月27日 起算，会记进价格变化」。
+    ///
+    /// 只在同一种货币里金额变了、而且不是已取消时出现；换了币种不算涨价，不提。
+    private var priceChangeNote: String? {
+        guard let subscription = seed.subscription, status != .cancelled, let amount else { return nil }
+        let original = subscription.currentPrice(ledgerCurrencyCode: ledgerCurrencyCode)
+        let currencyCode = foreignCurrency?.currencyCode ?? ledgerCurrencyCode
+        guard original.currencyCode == currencyCode, original.amount != amount else { return nil }
+        let todayDay = TransactionDay.encode(today, calendar: calendar)
+        let effectiveDay = TransactionDay.encode(chargeDate, calendar: calendar)
+        return AccountLocalization.formatted(
+            "subscription.edit.price_change_note",
+            value: UserSubscriptionDetailPresentation.dayText(effectiveDay, today: todayDay, locale: locale, calendar: calendar),
+            locale: locale
+        )
     }
 
     // MARK: - 票据
@@ -985,25 +1045,9 @@ struct UserSubscriptionEditView: View {
                         .accessibilityIdentifier("subscription-edit-manage-app-store")
                     }
                     if status != .cancelled {
-                        pickerRow(
-                            "subscription.edit.reminder",
-                            // 用户自己选过的提醒不再算自动设置的，换回别的状态时不撤掉
-                            selection: Binding(
-                                get: { reminderDaysBefore },
-                                set: {
-                                    isReminderAutoSet = false
-                                    reminderDaysBefore = $0
-                                }
-                            ),
-                            current: reminderDaysBefore.map(reminderTitle) ?? text("subscription.reminder.option.none"),
-                            identifier: "subscription-edit-reminder"
-                        ) {
-                            Text(text("subscription.reminder.option.none")).tag(Int?.none)
-                            ForEach(reminderOptions, id: \.self) { days in
-                                Text(reminderTitle(days)).tag(Int?.some(days))
-                            }
-                        }
+                        reminderRow
                     }
+                    startDayRow
                     bookkeepingRows
                     LedgerFormRow(title: text("subscription.edit.note")) {
                         TextField(
@@ -1054,6 +1098,95 @@ struct UserSubscriptionEditView: View {
                 .accessibilityIdentifier("subscription-edit-status")
             }
         }
+    }
+
+    /// 扣费提醒：不提醒、当天、提前 1、3、7 天；菜单最后一项打开两个全局设置（几点提醒、新订阅默认怎么提醒）。
+    private var reminderRow: some View {
+        LedgerFormRow(title: text("subscription.edit.reminder")) {
+            Menu {
+                Picker(
+                    text("subscription.edit.reminder"),
+                    // 用户自己选过的提醒不再算自动设置的，换回别的状态时不撤掉
+                    selection: Binding(
+                        get: { reminderDaysBefore },
+                        set: {
+                            isReminderAutoSet = false
+                            reminderDaysBefore = $0
+                        }
+                    )
+                ) {
+                    Text(text("subscription.reminder.option.none")).tag(Int?.none)
+                    ForEach(reminderOptions, id: \.self) { days in
+                        Text(reminderTitle(days)).tag(Int?.some(days))
+                    }
+                }
+                Divider()
+                Button {
+                    focusedField = nil
+                    isReminderSettingsPresented = true
+                } label: {
+                    Label(text("subscription.reminder.settings.entry"), systemImage: "clock")
+                }
+                .accessibilityIdentifier("subscription-edit-reminder-settings")
+            } label: {
+                menuLabel(UserSubscriptionDetailPresentation.reminderText(
+                    daysBefore: reminderDaysBefore,
+                    minutes: reminderMinutes,
+                    locale: locale,
+                    calendar: calendar
+                ))
+            }
+            .accessibilityIdentifier("subscription-edit-reminder")
+        }
+    }
+
+    /// 开始订阅的日子：没填时是一个「填一下」，填了是日期和清除按钮。详情页按它算累计已付和订了多久。
+    private var startDayRow: some View {
+        LedgerFormRow(title: text("subscription.edit.start_day")) {
+            if let startDate {
+                HStack(spacing: 4) {
+                    DatePicker(
+                        text("subscription.edit.start_day"),
+                        selection: Binding(get: { startDate }, set: { self.startDate = $0 }),
+                        in: ...today,
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+                    .accessibilityIdentifier("subscription-edit-start-day")
+                    Button {
+                        self.startDate = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.tertiary)
+                            .frame(width: 32, height: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(text("subscription.detail.start_day.clear"))
+                    .accessibilityIdentifier("subscription-edit-start-day-clear")
+                }
+            } else {
+                Button {
+                    focusedField = nil
+                    // 先放在下一次扣费往前一个周期，多半就是上一期，用户再滚到真正开始的那天
+                    startDate = min(suggestedStartDate, today)
+                } label: {
+                    Text(text("subscription.edit.start_day.add"))
+                        .foregroundStyle(.tint)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("subscription-edit-start-day-add")
+            }
+        }
+    }
+
+    /// 点「填一下」时滚轮先停的日子：下一次扣费往前推一个周期；推不出来就是今天。
+    private var suggestedStartDate: Date {
+        let chargeDay = TransactionDay.encode(chargeDate, calendar: calendar)
+        guard let previous = RecurringSchedule.day(before: chargeDay, frequency: frequency, anchorDay: chargeDay),
+              let date = TransactionDay.date(from: previous, calendar: calendar)
+        else { return today }
+        return date
     }
 
     /// 自动记账开关；打开后多出记入账户和支出分类两行。
@@ -1131,10 +1264,7 @@ struct UserSubscriptionEditView: View {
 
     /// 提醒选项的名称。
     private func reminderTitle(_ days: Int) -> String {
-        if UserSubscriptionReminderOption.daysBefore.contains(days) {
-            return text("subscription.reminder.option.\(days)")
-        }
-        return String(format: text("subscription.reminder.option.other"), locale: locale, days)
+        UserSubscriptionDetailPresentation.reminderOptionTitle(days, locale: locale)
     }
 
     /// 自动记账的说明：只在打开了自动记账、或者因为已取消而有特别规则时才显示。
@@ -1329,7 +1459,9 @@ struct UserSubscriptionEditView: View {
             reminderDaysBefore: status == .cancelled ? nil : reminderDaysBefore,
             note: note,
             bookkeeping: bookkeeping,
-            deletesRuleWhenUnlinking: deletesRuleWhenUnlinking
+            deletesRuleWhenUnlinking: deletesRuleWhenUnlinking,
+            startDay: .set(startDate.map { TransactionDay.encode($0, calendar: calendar) }),
+            initialPriceHistory: seed.draft?.priceHistory ?? []
         )
         let container = modelContext.container
         do {

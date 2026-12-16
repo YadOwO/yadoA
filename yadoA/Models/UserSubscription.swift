@@ -302,8 +302,16 @@ enum UserSubscriptionSchedule {
 
 /// 扣费提醒可选的提前天数。
 enum UserSubscriptionReminderOption {
-    /// 编辑页可选的提前天数；不提醒存为 `nil`。
-    static let daysBefore: [Int] = [1, 3, 7]
+    /// 编辑页可选的提前天数：当天（0）、提前 1、3、7 天；不提醒存为 `nil`。
+    static let daysBefore: [Int] = [0, 1, 3, 7]
+
+    /// 改成「试用中」时自动设上的提醒提前几天：App Store 的试用要在结束前至少 24 小时取消，提前 2 天；其余提前 1 天。
+    ///
+    /// - Parameter channel: 扣费渠道。
+    /// - Returns: 提前几天。
+    static func trialAutoDaysBefore(channel: UserSubscriptionChannel) -> Int {
+        channel == .appStore ? 2 : 1
+    }
 
     /// 同步或备份里允许的提前天数范围，比编辑页宽一些，给以后加选项留余地。
     static let validRange = 0 ... 30
@@ -362,6 +370,14 @@ final class UserSubscription {
 
     /// 自动记账时由订阅管理的周期记账规则；为空表示不自动记账。规则可能已被删掉，读取时要判空。
     var recurringRuleID: UUID?
+
+    /// 从哪天开始订的 `YYYYMMDD`；没填时为空，累计已付按记账以来（`createdAt`）推算。V6 新增。
+    var startDay: Int?
+
+    /// 价格变化记录，内容是 `[UserSubscriptionPriceChange]` 的 JSON；没变过价时为空。V6 新增。
+    ///
+    /// 只存这一列 JSON，不建子表：条数很少，同步、备份时跟着订阅一起走。读写用 `priceHistory`。
+    var priceHistoryData: Data?
 
     /// 创建时间。
     var createdAt: Date
@@ -446,7 +462,9 @@ final class UserSubscription {
         note: String?,
         recurringRuleID: UUID?,
         createdAt: Date,
-        updatedAt: Date
+        updatedAt: Date,
+        startDay: Int? = nil,
+        priceHistoryData: Data? = nil
     ) {
         self.id = id
         self.name = name
@@ -462,6 +480,8 @@ final class UserSubscription {
         self.recurringRuleID = recurringRuleID
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.startDay = startDay
+        self.priceHistoryData = priceHistoryData
     }
 
     /// 用已校验的值覆盖除稳定标识外的全部持久化字段；恢复备份和应用同步记录时使用。
@@ -482,6 +502,8 @@ final class UserSubscription {
         originalAmount = other.originalAmount
         originalCurrencyCode = other.originalCurrencyCode
         exchangeRate = other.exchangeRate
+        startDay = other.startDay
+        priceHistoryData = other.priceHistoryData
     }
 
     /// 订阅在某一天的实际状态。
@@ -579,4 +601,30 @@ struct UserSubscriptionInput: Equatable, Sendable {
 
     /// 关掉自动记账时是否同时删掉原来那条周期记账；`false` 时它留下来变成普通的周期记账。
     let deletesRuleWhenUnlinking: Bool
+
+    /// 开始订阅的日子怎么改：编辑页和从账本加入时给新值（可以清空），AI 修改时沿用原值。
+    var startDay: UserSubscriptionOptionalEdit<Int> = .keep
+
+    /// 新建时带上的价格变化，例如账本里找到的「10月3日起从 ¥15 涨到 ¥18」；修改已有订阅时不用，价格变化由仓库自动记。
+    var initialPriceHistory: [UserSubscriptionPriceChange] = []
+}
+
+/// 订阅里一个选填项这次怎么改：沿用原值，或者换成新值（新值可以是空，表示清掉）。
+enum UserSubscriptionOptionalEdit<Value: Equatable & Sendable>: Equatable, Sendable {
+    /// 沿用原值；新建时就是空。
+    case keep
+
+    /// 换成新值；为 `nil` 表示清掉。
+    case set(Value?)
+
+    /// 改完以后的值。
+    ///
+    /// - Parameter current: 原值；新建时为 `nil`。
+    /// - Returns: 沿用时是原值，否则是新值。
+    func resolved(current: Value?) -> Value? {
+        switch self {
+        case .keep: current
+        case let .set(value): value
+        }
+    }
 }

@@ -131,7 +131,7 @@ struct UserSubscriptionUpcomingItem: Identifiable, Equatable {
     /// 稳定标识（订阅 UUID 加扣费业务日）。
     let id: String
 
-    /// 对应的订阅 UUID，点击卡片可直接打开编辑页。
+    /// 对应的订阅 UUID，点击卡片打开它的详情页。
     let subscriptionID: UUID
 
     /// 订阅名称。

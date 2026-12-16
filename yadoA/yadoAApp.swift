@@ -10,6 +10,8 @@ import SwiftUI
 
 @main
 struct yadoAApp: App {
+    /// 启动时接上通知中心的代理：订阅提醒点了打开详情、App 在前台时也弹横幅，见 `AppNotificationDelegate`。
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     /// 仅由 UI 自动化参数显式启用的隔离内存容器；生产启动不会创建它。
     private let uiTestingDataContainer: AccountDataContainer?
     /// 隐私政策同意状态：中国大陆地区同意之前不联网，不同意进入离线模式；其他地区不受限制。

@@ -59,6 +59,9 @@ struct UserSubscriptionLedgerCandidate: Identifiable, Equatable, Sendable {
     /// 最近一笔的支出分类；打开自动记账时预选它。
     let categoryKey: String?
 
+    /// 规律里最早的一笔的记账日；加成订阅时预填为开始订阅的日子。
+    var firstChargeDay: Int? = nil
+
     var id: String { key }
 }
 
@@ -223,7 +226,8 @@ enum UserSubscriptionLedgerDetector {
                 lastChargeDay: last.day,
                 nextChargeDay: nextChargeDay,
                 accountID: last.accountID,
-                categoryKey: last.categoryKey
+                categoryKey: last.categoryKey,
+                firstChargeDay: priced.run.first?.day
             )
         }
         return nil

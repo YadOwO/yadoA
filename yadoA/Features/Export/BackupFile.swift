@@ -587,6 +587,12 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
     /// 外币的原币金额、币种和汇率；普通记录为 `nil`。
     let foreign: BackupForeignAmount?
 
+    /// 开始订阅的日子 `YYYYMMDD`；没填时为 `nil`，编码时省略。V6（App 1.3）新增，旧版本读不到也不写回。
+    let startDay: Int?
+
+    /// 价格变化，按生效日从早到晚；没有时为空，编码时省略。V6（App 1.3）新增，旧版本读不到也不写回。
+    let priceHistory: [UserSubscriptionPriceChange]
+
     /// 从持久化订阅生成值快照。
     init(_ subscription: UserSubscription) {
         id = subscription.id
@@ -604,6 +610,8 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         createdAt = subscription.createdAt
         updatedAt = subscription.updatedAt
         foreign = subscription.foreignAmount.map(BackupForeignAmount.init)
+        startDay = subscription.startDay
+        priceHistory = subscription.priceHistory
     }
 
     /// 编码订阅快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
@@ -625,6 +633,13 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         try container.encode(updatedAt, forKey: .updatedAt)
         // 原币字段为空时省略，普通记录的内容哈希不变，升级后不会被当成修改重新上传
         try foreign?.encode(to: &container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate)
+        // 开始日、价格变化同理：没有时省略，没用到的订阅内容哈希不变
+        if let startDay {
+            try container.encode(startDay, forKey: .startDay)
+        }
+        if !priceHistory.isEmpty {
+            try container.encode(priceHistory, forKey: .priceHistory)
+        }
     }
 
     /// 从备份 JSON 解码订阅快照；身份字段严格解码，其余字段缺省时使用安全默认值，由校验拦下。
@@ -647,6 +662,10 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         foreign = try BackupForeignAmount.decode(
             from: container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate
         )
+        // 新加的两项读不出来时当作没有，不让整条订阅失败
+        startDay = (try? container.decodeIfPresent(Int.self, forKey: .startDay)) ?? nil
+        priceHistory = ((try? container.decodeIfPresent([UserSubscriptionPriceChangeEntry].self, forKey: .priceHistory)) ?? nil)?
+            .compactMap(\.change) ?? []
     }
 
     /// 稳定 JSON 键名。
@@ -668,6 +687,8 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         case originalAmount
         case originalCurrencyCode
         case exchangeRate
+        case startDay
+        case priceHistory
     }
 }
 

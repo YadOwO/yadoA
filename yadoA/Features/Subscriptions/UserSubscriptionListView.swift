@@ -35,6 +35,15 @@ struct UserSubscriptionListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: UserSubscriptionEditSeed?
 
+    /// 点订阅打开详情：外层（「我的」、AI 对话、订阅弹层）给的动作，往它们的导航路径里加一页。
+    @Environment(\.subscriptionDetailOpen) private var openSubscriptionDetail
+
+    /// 外层没给打开动作时，在当前导航栈里推入的详情。
+    @State private var pushedSubscriptionID: UUID?
+
+    /// 页顶的轻提示：长按「我已取消」后带撤销。
+    @State private var toast: AppToast?
+
     /// 会员：非会员看基础版，最多记 3 个订阅（已取消的不算），到上限时点「新增」先打开会员功能演示。没注入时不限，按完整版显示。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
@@ -144,7 +153,7 @@ struct UserSubscriptionListView: View {
                     onOpenLedgerFindings: openLedgerCandidates,
                     iconFindings: iconFindings,
                     onOpenIconFindings: { openIconFindings(iconFindings) },
-                    onOpen: { openEditor(for: $0) },
+                    onOpen: { openDetail(for: $0) },
                     onDelete: { row in
                         requestDelete(DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping))
                     }
@@ -173,6 +182,8 @@ struct UserSubscriptionListView: View {
         .paperTopBar(isEnabled: !rows.isEmpty && pageStyle == .full) {
             modeSwitchBar
         }
+        .appToast($toast)
+        .subscriptionDetailFallbackDestination($pushedSubscriptionID)
         .paperPage()
         .navigationTitle(text("subscription.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -396,7 +407,7 @@ struct UserSubscriptionListView: View {
                     UserSubscriptionUpcomingFanView(
                         items: upcoming,
                         selectedIndex: $selectedUpcomingIndex,
-                        onOpenSubscription: { openEditor(for: $0) }
+                        onOpenSubscription: { openDetail(for: $0) }
                     )
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -471,11 +482,11 @@ struct UserSubscriptionListView: View {
         }
     }
 
-    /// 概览里的一张订阅穿孔票据：点开编辑，左滑或长按删除。
+    /// 概览里的一张订阅穿孔票据：点开详情，左滑删除，长按可以编辑、标成已取消或删除。
     private func overviewTicketRow(_ row: UserSubscriptionRowPresentation) -> some View {
         let candidate = DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping)
         return Button {
-            openEditor(for: row.id)
+            openDetail(for: row.id)
         } label: {
             SubscriptionTicketCard(
                 seed: row.id.handDrawnSeed,
@@ -490,7 +501,12 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .subscriptionDeleteActions(locale: locale, iconName: row.title) {
+        .subscriptionRowActions(
+            locale: locale,
+            iconName: row.title,
+            onEdit: { openEditor(for: row.id) },
+            onMarkCancelled: markCancelledAction(for: row.id)
+        ) {
             requestDelete(candidate)
         }
         .accessibilityIdentifier("subscription-row-\(row.id.uuidString)")
@@ -650,7 +666,7 @@ struct UserSubscriptionListView: View {
         .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
     }
 
-    /// 月历里的一笔单次扣费穿孔票据：点开所属订阅编辑页，左滑或长按删除该订阅。
+    /// 月历里的一笔单次扣费穿孔票据：点开所属订阅的详情，左滑删除，长按可以编辑、标成已取消或删除该订阅。
     private func occurrenceTicketRow(
         _ occurrence: UserSubscriptionOccurrencePresentation,
         identifierPrefix: String
@@ -660,7 +676,7 @@ struct UserSubscriptionListView: View {
             hasAutoBookkeeping: occurrence.hasAutoBookkeeping
         )
         return Button {
-            openEditor(for: occurrence.subscriptionID)
+            openDetail(for: occurrence.subscriptionID)
         } label: {
             SubscriptionTicketCard(
                 seed: occurrence.id.handDrawnSeed,
@@ -674,7 +690,12 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .subscriptionDeleteActions(locale: locale, iconName: occurrence.title) {
+        .subscriptionRowActions(
+            locale: locale,
+            iconName: occurrence.title,
+            onEdit: { openEditor(for: occurrence.subscriptionID) },
+            onMarkCancelled: markCancelledAction(for: occurrence.subscriptionID)
+        ) {
             requestDelete(candidate)
         }
         .accessibilityIdentifier("\(identifierPrefix)-\(occurrence.id)")
@@ -682,20 +703,9 @@ struct UserSubscriptionListView: View {
 
     // MARK: - 通用分节标题与状态转换
 
-    /// 与首页、分类管理一致的衬线分节标题加手绘重线，右侧可附笔数或当日小计。
+    /// 与首页、分类管理一致的衬线分节标题加手绘重线，右侧可附笔数或当日小计；和详情页共用 `SubscriptionSectionHeader`。
     private func sectionHeader(title: String, trailing: String?, seed: UInt64) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.system(.headline, design: .serif))
-                .foregroundStyle(Color.primary)
-            Spacer(minLength: 8)
-            if let trailing {
-                Text(trailing)
-                    .font(.system(.subheadline, design: .serif).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .ledgerHeadingRule(seed: seed)
+        SubscriptionSectionHeader(title: title, trailing: trailing, seed: seed)
     }
 
     /// 把概览行的状态标记转换为穿孔票据的视觉表现。
@@ -733,6 +743,44 @@ struct UserSubscriptionListView: View {
     private func switchCalendarMonth(to month: HomeMonth) {
         selectedMonthValue = month.value
         selectedCalendarDay = nil
+    }
+
+    /// 打开指定订阅的详情：有外层给的动作就交给它（推在「我的」或 AI 对话的路径上），否则在当前导航栈里推入。
+    private func openDetail(for id: UUID) {
+        if let openSubscriptionDetail {
+            openSubscriptionDetail(id)
+        } else {
+            pushedSubscriptionID = id
+        }
+    }
+
+    /// 长按菜单里的「我已取消」：只有订阅中、试用中的有。
+    ///
+    /// - Parameter id: 订阅 UUID。
+    /// - Returns: 点了要做的事；不能取消时为 `nil`，菜单里不出现这一项。
+    private func markCancelledAction(for id: UUID) -> (() -> Void)? {
+        let today = TransactionDay.encode(.now, calendar: calendar)
+        guard let subscription = subscriptions.first(where: { $0.id == id }),
+              UserSubscriptionQuickCancel.isAvailable(for: subscription, today: today)
+        else { return nil }
+        return { markCancelled(id) }
+    }
+
+    /// 「我已取消」：标成已取消，页顶弹一条带撤销的提示。
+    private func markCancelled(_ id: UUID) {
+        do {
+            toast = try UserSubscriptionQuickCancel.perform(
+                subscriptionID: id,
+                container: modelContext.container,
+                locale: locale,
+                calendar: calendar
+            ) {
+                isOperationFailed = true
+            }
+        } catch {
+            AppHaptics.play(.error)
+            isOperationFailed = true
+        }
     }
 
     /// 打开指定订阅的编辑页。
@@ -949,7 +997,7 @@ enum UserSubscriptionDeleteDialog {
 }
 
 extension View {
-    /// 订阅行的删除入口：左滑或长按出现「删除」，确认框由页面负责。完整版的概览、月历票据和基础版列表共用。
+    /// 订阅行的删除入口：左滑或长按出现「删除」，确认框由页面负责。
     ///
     /// 长按菜单里还有「图标不对」，只在这一行显示着真实 App 图标时出现，见 `SubscriptionWrongIconButton`。
     ///
@@ -958,12 +1006,42 @@ extension View {
     ///   - iconName: 这一行的订阅名，用来找它显示的 App 图标。
     ///   - onDelete: 点了「删除」，由页面弹出确认。
     func subscriptionDeleteActions(locale: Locale, iconName: String, onDelete: @escaping () -> Void) -> some View {
+        subscriptionRowActions(locale: locale, iconName: iconName, onEdit: nil, onMarkCancelled: nil, onDelete: onDelete)
+    }
+
+    /// 订阅行的左滑和长按菜单：左滑是「删除」；长按依次是「编辑」「我已取消」「图标不对」「删除」，没有的项不出现。
+    ///
+    /// 删除只弹确认，由页面负责；「我已取消」只有订阅中、试用中的有，见 `UserSubscriptionQuickCancel`。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案使用的语言环境。
+    ///   - iconName: 这一行的订阅名，用来找它显示的 App 图标。
+    ///   - onEdit: 点了「编辑」；为 `nil` 时不出现。
+    ///   - onMarkCancelled: 点了「我已取消」；为 `nil` 时不出现。
+    ///   - onDelete: 点了「删除」，由页面弹出确认。
+    func subscriptionRowActions(
+        locale: Locale,
+        iconName: String,
+        onEdit: (() -> Void)?,
+        onMarkCancelled: (() -> Void)?,
+        onDelete: @escaping () -> Void
+    ) -> some View {
         swipeActions(edge: .trailing, allowsFullSwipe: false) {
             // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
             UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
                 .tint(Color(.ledgerRed))
         }
         .contextMenu {
+            if let onEdit {
+                Button(action: onEdit) {
+                    Label(AccountLocalization.string("subscription.detail.edit", locale: locale), systemImage: "pencil")
+                }
+            }
+            if let onMarkCancelled {
+                Button(action: onMarkCancelled) {
+                    Label(AccountLocalization.string("subscription.action.mark_cancelled", locale: locale), systemImage: "checkmark.circle")
+                }
+            }
             SubscriptionWrongIconButton(name: iconName)
             UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
         }

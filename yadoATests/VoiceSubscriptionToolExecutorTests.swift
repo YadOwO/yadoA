@@ -286,6 +286,29 @@ struct VoiceSubscriptionToolExecutorTests {
         #expect(rule.nextDueDay == 20261031)
     }
 
+    @Test("AI 改了价格：记一条价格变化，从下一次扣费起算；撤销后价格变化也去掉")
+    func updateAmountRecordsPriceChange() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        _ = try makeAccount(balance: 1000, in: container)
+        let executor = makeExecutor(container)
+        let created = try #require(SavedOutput(executor.execute(createCall(nextChargeDate: "2026-10-31")).result.output))
+        let initial = try #require(try fetchSubscription(created.subscriptionID, in: container))
+        #expect(initial.priceHistory.isEmpty)
+
+        let execution = executor.execute(updateCall(created.subscriptionID, patch: VoiceSubscriptionPatch(amount: "78")))
+
+        let updated = try #require(try fetchSubscription(created.subscriptionID, in: container))
+        let expected: [UserSubscriptionPriceChange] = [
+            UserSubscriptionPriceChange(effectiveDay: 20261031, previousAmount: 68, amount: 78, currencyCode: "CNY"),
+        ]
+        #expect(updated.priceHistory == expected)
+
+        _ = try executor.revert(execution.changes)
+        let reverted = try #require(try fetchSubscription(created.subscriptionID, in: container))
+        #expect(reverted.amount == 68)
+        #expect(reverted.priceHistory.isEmpty)
+    }
+
     @Test("状态来自更新版本的订阅不能修改，不存在的订阅返回 not_found")
     func updateRejectsUnknownAndMissing() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
