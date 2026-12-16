@@ -433,6 +433,34 @@ struct SubscriptionTicketCard: View {
     }
 }
 
+/// 订阅页、详情页共用的分节标题：衬线标题加手绘重线，右侧可附笔数或小计；与首页、分类管理一致。
+struct SubscriptionSectionHeader: View {
+    /// 标题。
+    let title: String
+
+    /// 右侧的小字；没有时为 `nil`。
+    let trailing: String?
+
+    /// 重线的笔迹种子。
+    let seed: UInt64
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(.headline, design: .serif))
+                .foregroundStyle(Color.primary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if let trailing {
+                Text(trailing)
+                    .font(.system(.subheadline, design: .serif).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .ledgerHeadingRule(seed: seed)
+    }
+}
+
 /// 自然月实际扣费三态汇总框（概览与月历共用）：手绘墨线外框、总额大字、已扣 / 今天扣 / 待扣分段条与三列明细。
 struct SubscriptionMonthThreeStateCard<HeaderAccessory: View>: View {
     @Environment(\.locale) private var locale

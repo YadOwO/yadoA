@@ -59,6 +59,9 @@ struct UserSubscriptionLedgerCandidate: Identifiable, Equatable, Sendable {
     /// 最近一笔的支出分类；打开自动记账时预选它。
     let categoryKey: String?
 
+    /// 规律里最早的一笔的记账日；加成订阅时预填为开始订阅的日子。
+    var firstChargeDay: Int? = nil
+
     var id: String { key }
 }
 
@@ -202,7 +205,8 @@ enum UserSubscriptionLedgerDetector {
             .filter { seenDays.insert($0.day).inserted }
         guard items.count >= 2 else { return nil }
 
-        for frequency in UserSubscriptionSchedule.cycles {
+        // 只试常用的四种周期：每两个月、每半年这些在账本里样本太少，容易认错
+        for frequency in UserSubscriptionSchedule.commonCycles {
             let periodic = trailingRun(items, frequency: frequency)
             guard periodic.count >= minimumOccurrences(frequency),
                   let priced = priceRun(periodic),
@@ -223,7 +227,8 @@ enum UserSubscriptionLedgerDetector {
                 lastChargeDay: last.day,
                 nextChargeDay: nextChargeDay,
                 accountID: last.accountID,
-                categoryKey: last.categoryKey
+                categoryKey: last.categoryKey,
+                firstChargeDay: priced.run.first?.day
             )
         }
         return nil
@@ -243,9 +248,9 @@ enum UserSubscriptionLedgerDetector {
         switch frequency {
         case .daily: 0
         case .weekly, .biweekly: 1
-        case .monthly: 4
-        case .quarterly: 6
-        case .yearly: 10
+        case .monthly, .bimonthly: 4
+        case .quarterly, .semiannually: 6
+        case .yearly, .biennially, .triennially: 10
         }
     }
 
@@ -254,9 +259,9 @@ enum UserSubscriptionLedgerDetector {
         switch frequency {
         case .daily: 1
         case .weekly, .biweekly: 3
-        case .monthly: 10
-        case .quarterly: 20
-        case .yearly: 30
+        case .monthly, .bimonthly: 10
+        case .quarterly, .semiannually: 20
+        case .yearly, .biennially, .triennially: 30
         }
     }
 

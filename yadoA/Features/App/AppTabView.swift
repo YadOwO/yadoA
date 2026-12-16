@@ -72,12 +72,15 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 统一收支详情入口。
     case transactionDetail(UUID)
 
+    /// 打开一个订阅：首页明细最上面「明天扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
+    case subscription(UUID)
+
     /// 记一笔页面底部有保存栏，两栏时右栏是它就收起语音麦克风。
     var hasOwnBottomBar: Bool {
         switch self {
         case .expenseEntry, .repeatEntry:
             true
-        case .search, .transactionDetail:
+        case .search, .transactionDetail, .subscription:
             false
         }
     }
@@ -148,6 +151,11 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 订阅页面：每月合计、按分类的饼图和全部订阅。
     case subscriptions
 
+    /// 一条订阅的详情：从订阅页、周期记账「来自订阅」那行或订阅提醒点进来，推在它们上面。
+    ///
+    /// `expandsCancelGuide` 为 `true` 时「怎么退订」一打开就展开（点了试用提醒上的「去取消」）。
+    case subscriptionDetail(UUID, expandsCancelGuide: Bool = false)
+
     /// 云端同步页面。
     case sync
 
@@ -198,8 +206,9 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         switch self {
         case .feedback, .aiProcessingConsent:
             true
-        case .bills, .billReport, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
-             .aiModelTier, .aiTraceConsent, .checkIn, .settings, .accountSecurity, .moreProducts, .developer:
+        case .bills, .billReport, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
+             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiTraceConsent, .checkIn, .settings,
+             .accountSecurity, .moreProducts, .developer:
             false
         }
     }
@@ -220,6 +229,8 @@ enum ProfileRoute: Hashable, TabSplitRoute {
             RecurringRuleListView()
         case .subscriptions:
             UserSubscriptionListView()
+        case let .subscriptionDetail(subscriptionID, expandsCancelGuide):
+            UserSubscriptionDetailView(subscriptionID: subscriptionID, expandsCancelGuide: expandsCancelGuide)
         case .sync:
             SyncSettingsView()
         case .dataLinks:
@@ -266,6 +277,9 @@ enum ProfileRoute: Hashable, TabSplitRoute {
 struct AppTabView: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var modelContext
+    /// 通知点进来要打开的页面（目前是订阅提醒对应的订阅详情）；看到后切到「我的」打开并清空。
+    @State private var notificationRouter = AppNotificationRouter.shared
     /// 判断圣诞季用的「今天」；回到前台和跨过午夜时刷新，季节到了或过了不用重启 App。
     @State private var christmasCheckDate = Date.now
     /// 开发页手动指定的圣诞装饰显示与否（`ChristmasSeason.DebugOverride`）；没存表示按日期。
@@ -402,6 +416,26 @@ struct AppTabView: View {
             guard isCompleted else { return }
             selectedTab = startPage.tab
         }
+        // 点了订阅提醒：冷启动时代理比这里先收到，出现时也看一次
+        .onChange(of: notificationRouter.pendingSubscription, initial: true) { _, request in
+            guard let request else { return }
+            notificationRouter.pendingSubscription = nil
+            openSubscriptionFromNotification(request)
+        }
+    }
+
+    /// 点订阅提醒进来：切到「我的」，打开订阅页再推入这条订阅的详情；订阅已经删了就停在订阅页。
+    ///
+    /// 盖在最上面的聊天页先收起，不然详情被它挡住。两栏时右栏换成订阅页、详情推在它上面。
+    ///
+    /// - Parameter request: 打开请求。
+    private func openSubscriptionFromNotification(_ request: UserSubscriptionOpenRequest) {
+        voice.isChatPresented = false
+        let exists = (try? modelContext.userSubscription(id: request.subscriptionID)) != nil
+        selectedTab = .profile
+        profilePath = exists
+            ? [.subscriptions, .subscriptionDetail(request.subscriptionID, expandsCancelGuide: request.expandsCancelGuide)]
+            : [.subscriptions]
     }
 
     /// 当前 Tab 往下进了页面时收起语音卡片；对话段不结束，内容仍在聊天页。
@@ -434,6 +468,9 @@ struct AppTabView: View {
             }
         case let .transactionDetail(transactionID):
             BookkeepingTransactionDetailView(transactionID: transactionID)
+        case let .subscription(subscriptionID):
+            // 首页「今天/明天扣费」那行点开的订阅详情
+            UserSubscriptionDetailView(subscriptionID: subscriptionID)
         }
     }
 
@@ -509,6 +546,12 @@ struct AppTabView: View {
             .environment(\.profileRootReturn, ProfileRootReturnAction { toast in
                 profilePath = []
                 profileToast = toast
+            })
+            // 订阅页、周期记账「来自订阅」那行点开订阅：详情推在当前页面上面，两栏时在右栏里往下推
+            .environment(\.subscriptionDetailOpen, UserSubscriptionDetailOpenAction { subscriptionID in
+                let route = ProfileRoute.subscriptionDetail(subscriptionID)
+                guard profilePath.last != route else { return }
+                profilePath.append(route)
             })
         }
     }

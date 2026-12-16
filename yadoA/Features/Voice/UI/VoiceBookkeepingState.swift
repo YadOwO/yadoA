@@ -50,6 +50,9 @@ final class VoiceBookkeepingState {
     /// 是否从卡片打开了订阅列表；由根导航以弹层展示，不离开当前页面，会话卡片保留在下面。
     var isSubscriptionsPresented = false
 
+    /// 从卡片点开的那条订阅：订阅弹层打开时直接推入它的详情；关掉弹层后清空。
+    var subscriptionSheetDetailID: UUID?
+
     /// 带着这句话去手动记账时预填的备注；由根导航以弹层展示。
     var manualEntryNote: VoiceManualEntryNote?
 
@@ -266,6 +269,14 @@ final class VoiceBookkeepingState {
         } else {
             openChat(sending: draft)
         }
+    }
+
+    /// 卡片上点了一条订阅：打开订阅弹层，并直接推入它的详情。
+    ///
+    /// - Parameter subscriptionID: 订阅 UUID。
+    func openSubscription(_ subscriptionID: UUID) {
+        subscriptionSheetDetailID = subscriptionID
+        isSubscriptionsPresented = true
     }
 
     /// 卡片上打开的订阅列表关掉后调用（弹层的 `onDismiss`）：有等着发的话，打开聊天页发出去。

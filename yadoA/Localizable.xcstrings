@@ -27233,6 +27233,102 @@
         }
       }
     },
+    "home.subscription_charge.hint" : {
+      "comment" : "读屏：点首页扣费那一行打开订阅",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟訂閱"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.several" : {
+      "comment" : "首页扣费那一行同一天有几个订阅：%1$@ 为第一个订阅名，%2$lld 为个数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and others (%2$lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 等 %2$lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 等 %2$lld 個"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.today" : {
+      "comment" : "首页明细最上面一行：有订阅今天扣费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣款"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.tomorrow" : {
+      "comment" : "首页明细最上面一行：有订阅明天扣费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣款"
+          }
+        }
+      }
+    },
     "home.summary.expense" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31105,19 +31201,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upcoming charges lined up card by card, a calendar to see each day, and as many subscriptions as you like."
+            "value" : "A calendar of charges day by day, and as many subscriptions as you like."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近期扣费一张张排好，月历上按天看；订阅想记多少记多少。"
+            "value" : "月历上按天看哪天扣了哪几笔；订阅想记多少记多少。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近期扣款一張張排好，月曆上按天看；訂閱想記多少記多少。"
+            "value" : "月曆上按天看哪天扣了哪幾筆；訂閱想記多少記多少。"
           }
         }
       }
@@ -31129,19 +31225,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See when the next charge comes and how much"
+            "value" : "See each day's charges on a calendar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一笔哪天扣、扣多少，一眼看到"
+            "value" : "月历按天看扣费，哪天扣了哪几笔一目了然"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一筆哪天扣、扣多少，一眼看到"
+            "value" : "月曆按天看扣款，哪天扣了哪幾筆一目瞭然"
           }
         }
       }
@@ -31153,19 +31249,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A calendar of charges by day, with this month's total"
+            "value" : "Flip back to last month or ahead to next"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月历按天看扣费，这个月扣了多少一清二楚"
+            "value" : "前后翻月，回看上个月、提前看下个月"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月曆按天看扣款，這個月扣了多少一清二楚"
+            "value" : "前後翻月，回看上個月、提前看下個月"
           }
         }
       }
@@ -31201,19 +31297,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subscription overview and calendar"
+            "value" : "Subscription Calendar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订阅概览与日历"
+            "value" : "订阅日历"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "訂閱總覽與月曆"
+            "value" : "訂閱月曆"
           }
         }
       }
@@ -36318,6 +36414,54 @@
         }
       }
     },
+    "recurring.frequency.biennially" : {
+      "comment" : "周期：每两年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 2 Years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每两年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每兩年"
+          }
+        }
+      }
+    },
+    "recurring.frequency.bimonthly" : {
+      "comment" : "周期：每两个月扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 2 Months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每两个月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每兩個月"
+          }
+        }
+      }
+    },
     "recurring.frequency.biweekly" : {
       "comment" : "周期记账频率",
       "extractionState" : "manual",
@@ -36410,6 +36554,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每季"
+          }
+        }
+      }
+    },
+    "recurring.frequency.semiannually" : {
+      "comment" : "周期：每半年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 6 Months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每半年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每半年"
+          }
+        }
+      }
+    },
+    "recurring.frequency.triennially" : {
+      "comment" : "周期：每三年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 3 Years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每三年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每三年"
           }
         }
       }
@@ -38402,6 +38594,30 @@
         }
       }
     },
+    "subscription.action.mark_cancelled" : {
+      "comment" : "订阅：标成已取消的按钮（详情页、长按菜单）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I've Cancelled"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已取消"
+          }
+        }
+      }
+    },
     "subscription.action.wrong_icon" : {
       "comment" : "订阅行长按菜单：显示的 App 图标和这个订阅对不上时点它，本机换回分类图标并告诉服务端",
       "extractionState" : "manual",
@@ -38422,6 +38638,2046 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖示不對"
+          }
+        }
+      }
+    },
+    "subscription.edit.frequency.more" : {
+      "comment" : "订阅编辑页扣费周期最后一项：点开选每两个月、每半年、每两年、每三年",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        }
+      }
+    },
+    "subscription.ended.collapsed" : {
+      "comment" : "读屏：「已结束」一组已收起",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
+          }
+        }
+      }
+    },
+    "subscription.ended.count" : {
+      "comment" : "订阅概览底部收起来的一组：已结束的订阅个数，%lld 为个数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ended"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已结束 %lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已結束 %lld 個"
+          }
+        }
+      }
+    },
+    "subscription.ended.expanded" : {
+      "comment" : "读屏：「已结束」一组已展开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展開"
+          }
+        }
+      }
+    },
+    "subscription.ended.saved" : {
+      "comment" : "订阅概览「已结束」一组标题的后半句，%@ 为取消后省下的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ saved since cancelling"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消后已省下 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消後已省下 %@"
+          }
+        }
+      }
+    },
+    "subscription.detail.about" : {
+      "comment" : "订阅详情：推算出来的金额，%@ 为金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "約 %@"
+          }
+        }
+      }
+    },
+    "subscription.detail.bookkeeping.off" : {
+      "comment" : "订阅详情：没开自动记账",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒開"
+          }
+        }
+      }
+    },
+    "subscription.detail.cancelled.toast" : {
+      "comment" : "订阅：点了我已取消后的轻提示，%@ 为能用到的日子",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked as cancelled. Access until %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记为已取消，能用到 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已記為已取消，可用到 %@"
+          }
+        }
+      }
+    },
+    "subscription.detail.cancelled.toast_plain" : {
+      "comment" : "订阅：点了我已取消后的轻提示（没有可用日期）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked as cancelled."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记为已取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已記為已取消"
+          }
+        }
+      }
+    },
+    "subscription.detail.cancelled.undo" : {
+      "comment" : "订阅：我已取消轻提示上的撤销按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges" : {
+      "comment" : "订阅详情：扣费记录分节标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charges"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扣费记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扣款紀錄"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.collapse" : {
+      "comment" : "订阅详情：扣费记录收起",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Less"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收合"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.empty" : {
+      "comment" : "订阅详情：还没有扣费记录",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No charges yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有扣过费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有扣過款"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.empty_trial" : {
+      "comment" : "订阅详情：试用中没有扣费记录",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charges start after the trial ends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用结束后才开始扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試用結束後才開始扣款"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.estimated" : {
+      "comment" : "订阅详情：按排期推算的一笔扣费的小标签",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Est."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推算"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.estimated_footer" : {
+      "comment" : "订阅详情：扣费记录是推算的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic recording is off, so these are estimated from the billing cycle, from the start date to today, using the old price before any price change. Turn on automatic recording to list the actual charges."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没开自动记账，按扣费周期从开始那天推算到今天，涨价前按旧价算。打开自动记账后，这里换成真正记下的每一笔。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒開自動記帳，按扣款週期從開始那天推算到今天，漲價前按舊價算。開啟自動記帳後，這裡會換成實際記下的每一筆。"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.partly_estimated_footer" : {
+      "comment" : "订阅详情：部分扣费是推算的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charges before automatic recording was turned on are estimated from the billing cycle."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开自动记账以前的几期是按扣费周期推算的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟自動記帳以前的幾期是按扣款週期推算的。"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.show_all" : {
+      "comment" : "订阅详情：展开全部扣费记录，%lld 为笔数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All (%lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看全部 %lld 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看全部 %lld 筆"
+          }
+        }
+      }
+    },
+    "subscription.detail.charges.truncated" : {
+      "comment" : "订阅详情：扣费记录太多只列最近的",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Showing the latest 600 charges."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只列出最近 600 笔。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只列出最近 600 筆。"
+          }
+        }
+      }
+    },
+    "subscription.detail.converted" : {
+      "comment" : "订阅详情：外币价格折成主货币，%@ 为金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %@ at today's rate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "约 %@ · 按今天的汇率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "約 %@ · 按今天的匯率"
+          }
+        }
+      }
+    },
+    "subscription.detail.duration" : {
+      "comment" : "订阅详情：订了多久（还在订）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已订"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已訂"
+          }
+        }
+      }
+    },
+    "subscription.detail.duration.ended" : {
+      "comment" : "订阅详情：订了多久（已取消）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribed For"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂了"
+          }
+        }
+      }
+    },
+    "subscription.detail.duration.since" : {
+      "comment" : "订阅详情：开始日，%@ 为日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
+          }
+        }
+      }
+    },
+    "subscription.detail.duration.today" : {
+      "comment" : "订阅详情：今天才开始订",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天開始"
+          }
+        }
+      }
+    },
+    "subscription.detail.edit" : {
+      "comment" : "订阅：打开编辑页的按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯"
+          }
+        }
+      }
+    },
+    "subscription.detail.mark_cancelled.note" : {
+      "comment" : "订阅详情：我已取消按钮下的说明，%@ 为扣费渠道",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap this after you've cancelled in %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在%@里退订好了再点。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在%@裡取消好了再點。"
+          }
+        }
+      }
+    },
+    "subscription.detail.mark_cancelled.note_bookkeeping" : {
+      "comment" : "订阅详情：我已取消说明的后半句（开着自动记账）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Automatic recording stops after today."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动记账今天以后不再记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動記帳今天以後不再記。"
+          }
+        }
+      }
+    },
+    "subscription.detail.missing.message" : {
+      "comment" : "订阅详情：订阅已被删除的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It may have been deleted on another screen or device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它可能在别的页面或设备上被删掉了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它可能在別的頁面或裝置上被刪除了。"
+          }
+        }
+      }
+    },
+    "subscription.detail.missing.title" : {
+      "comment" : "订阅详情：订阅已被删除",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription Deleted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条订阅已删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這筆訂閱已刪除"
+          }
+        }
+      }
+    },
+    "subscription.detail.paid" : {
+      "comment" : "订阅详情：累计已付",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid So Far"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "累计已付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "累計已付"
+          }
+        }
+      }
+    },
+    "subscription.detail.paid.in_trial" : {
+      "comment" : "订阅详情：还在试用，没付过",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still in trial"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还在试用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還在試用"
+          }
+        }
+      }
+    },
+    "subscription.detail.paid.since_recording" : {
+      "comment" : "订阅详情：没填开始日，从记录这条订阅算起",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since added"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录以来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記錄以來"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.delete" : {
+      "comment" : "订阅详情：删除一条价格变化",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.delete.confirm" : {
+      "comment" : "订阅详情：确认删除价格变化的按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Record"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除紀錄"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.delete.message" : {
+      "comment" : "订阅详情：删除价格变化的后果",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this record is removed. The current price stays the same."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只删这条记录，现在的价格不变。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只刪除這筆紀錄，目前的價格不變。"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.delete.title" : {
+      "comment" : "订阅详情：删除价格变化的确认标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete This Price Change?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除这条价格变化？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除這筆價格變化？"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.footer" : {
+      "comment" : "订阅详情：价格变化的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved when you change the price, starting from the next charge. Swipe left or touch and hold to delete a wrong one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改价格时自动记下，从下一次扣费起算。记错的左滑或长按删掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改價格時自動記下，從下一次扣款起算。記錯的左滑或長按刪除。"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.since" : {
+      "comment" : "订阅详情：价格变化从哪天起，%@ 为日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.title" : {
+      "comment" : "订阅详情：价格变化分节标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price Changes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格变化"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "價格變化"
+          }
+        }
+      }
+    },
+    "subscription.detail.price.upcoming" : {
+      "comment" : "订阅详情：还没到生效日的价格变化",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即将生效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即將生效"
+          }
+        }
+      }
+    },
+    "subscription.detail.start_day.ask" : {
+      "comment" : "订阅详情：没填开始日时的提问",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When did you start?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从哪天开始订的？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從哪天開始訂的？"
+          }
+        }
+      }
+    },
+    "subscription.detail.start_day.clear" : {
+      "comment" : "订阅：清掉开始日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Start Date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不记开始日"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不記開始日"
+          }
+        }
+      }
+    },
+    "subscription.detail.start_day.footer" : {
+      "comment" : "订阅详情：选开始日时的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Totals count from this day. An approximate date is fine."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "累计已付和订了多久从这天算起；记不清就选个大概。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "累計已付和訂了多久從這天算起；記不清就選個大概。"
+          }
+        }
+      }
+    },
+    "subscription.detail.start_day.hint" : {
+      "comment" : "订阅详情：填开始日的无障碍提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding a start date makes the totals more accurate."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填了开始日，累计已付和订了多久会更准。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填了開始日，累計已付和訂了多久會更準。"
+          }
+        }
+      }
+    },
+    "subscription.detail.start_day.title" : {
+      "comment" : "订阅详情：选开始日的弹层标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从哪天开始订的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從哪天開始訂的"
+          }
+        }
+      }
+    },
+    "subscription.detail.status.cancelled" : {
+      "comment" : "订阅详情：已取消，%@ 为能用到的日子",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled · access until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消 · 能用到 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消 · 可用到 %@"
+          }
+        }
+      }
+    },
+    "subscription.detail.status.due_in_days" : {
+      "comment" : "订阅详情：几天后扣费，%1$lld 为天数（2 天以上），%2$@ 为日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews in %1$lld days · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 天后扣费 · %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 天後扣款 · %2$@"
+          }
+        }
+      }
+    },
+    "subscription.detail.status.due_today" : {
+      "comment" : "订阅详情：今天扣费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣款"
+          }
+        }
+      }
+    },
+    "subscription.detail.status.due_tomorrow" : {
+      "comment" : "订阅详情：明天扣费，%@ 为日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews tomorrow · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣费 · %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣款 · %@"
+          }
+        }
+      }
+    },
+    "subscription.detail.status.trial" : {
+      "comment" : "订阅详情：试用还剩几天，%1$lld 为天数（2 天以上），%2$@ 为开始扣费的日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trial ends in %1$lld days · charges from %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用还剩 %1$lld 天 · %2$@开始扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試用還剩 %1$lld 天 · %2$@開始扣款"
+          }
+        }
+      }
+    },
+    "subscription.detail.status.trial_last_day" : {
+      "comment" : "订阅详情：试用明天结束，%@ 为开始扣费的日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trial ends tomorrow · charges from %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试用明天结束 · %@开始扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試用明天結束 · %@開始扣款"
+          }
+        }
+      }
+    },
+    "subscription.detail.title" : {
+      "comment" : "订阅详情页标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "订阅详情"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訂閱詳情"
+          }
+        }
+      }
+    },
+    "subscription.edit.price_change_note" : {
+      "comment" : "订阅编辑页：改了价格的说明，%@ 为新价格起算的日子",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The new price applies from %@ and will be saved in price changes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新价格从 %@ 起算，会记进价格变化。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新價格從 %@ 起算，會記進價格變化。"
+          }
+        }
+      }
+    },
+    "subscription.edit.start_day" : {
+      "comment" : "订阅：开始订阅的日子",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始訂閱"
+          }
+        }
+      }
+    },
+    "subscription.edit.start_day.add" : {
+      "comment" : "订阅编辑页：填开始日的按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填一下"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填一下"
+          }
+        }
+      }
+    },
+    "subscription.edit.trial.reminder_footer_app_store" : {
+      "comment" : "订阅编辑页：App Store 试用自动设了提前 2 天提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store trials must be cancelled at least 24 hours before they end, so you'll be reminded 2 days ahead."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 的试用要在结束前至少 24 小时取消，已设好提前 2 天提醒你。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 的試用要在結束前至少 24 小時取消，已設好提前 2 天提醒你。"
+          }
+        }
+      }
+    },
+    "subscription.guide.alipay.note" : {
+      "comment" : "怎么退订：支付宝的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This only stops Alipay from paying. Also turn off auto-renewal in the service's own app. Menu names change between versions; if you can't find it, search for automatic deductions in Alipay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付宝里关的是扣款授权，会员本身最好也在它自己的 App 里关掉自动续费。菜单名会随版本变，找不到就在支付宝里搜「自动扣款」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付寶裡關的是扣款授權，會員本身最好也在它自己的 App 裡關掉自動續訂。選單名稱會隨版本改變，找不到就在支付寶裡搜尋「自動扣款」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.alipay.open" : {
+      "comment" : "怎么退订：打开支付宝",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Alipay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开支付宝"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開支付寶"
+          }
+        }
+      }
+    },
+    "subscription.guide.alipay.step1" : {
+      "comment" : "怎么退订：支付宝第 1 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Alipay and tap Me at the bottom right."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开支付宝，点右下角「我的」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開支付寶，點右下角「我的」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.alipay.step2" : {
+      "comment" : "怎么退订：支付宝第 2 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap Settings at the top right, then Payment Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点右上角的设置，进「支付设置」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點右上角的設定，進「支付設置」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.alipay.step3" : {
+      "comment" : "怎么退订：支付宝第 3 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Automatic Deductions (password-free payments), choose this service and turn it off."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到「免密支付/自动扣款」，点进这一项，关闭服务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到「免密支付/自動扣款」，點進這一項，關閉服務。"
+          }
+        }
+      }
+    },
+    "subscription.guide.app_store.note" : {
+      "comment" : "怎么退订：App Store 的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store trials must be cancelled at least 24 hours before they end, or you may be charged. After cancelling, you can usually keep using what you've paid for until it ends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 的试用要在结束前至少 24 小时取消，不然可能已经扣费；取消后，已付的这一期通常还能用到期。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store 的試用要在結束前至少 24 小時取消，不然可能已經扣款；取消後，已付的這一期通常還能用到期。"
+          }
+        }
+      }
+    },
+    "subscription.guide.app_store.step1" : {
+      "comment" : "怎么退订：App Store 第 1 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the button below to open your App Store subscriptions, or go to Settings, tap your name, then Subscriptions."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点下面的按钮，打开 App Store 的订阅管理；也可以在「设置」里点你的名字，再点「订阅」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點下面的按鈕，打開 App Store 的訂閱管理；也可以在「設定」裡點你的名字，再點「訂閱項目」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.app_store.step2" : {
+      "comment" : "怎么退订：App Store 第 2 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose it and tap Cancel Subscription."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选中它，点「取消订阅」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取它，點「取消訂閱」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.card.note" : {
+      "comment" : "怎么退订：官网信用卡的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After cancelling, you can usually keep using what you've paid for until it ends. You can also ask your bank to stop payments to this merchant."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消后，已付的这一期通常还能用到期。不放心的话，也可以请银行停止这家商户的扣款。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消後，已付的這一期通常還能用到期。不放心的話，也可以請銀行停止這家商店的扣款。"
+          }
+        }
+      }
+    },
+    "subscription.guide.card.open" : {
+      "comment" : "怎么退订：打开官网，%@ 为网址",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开官网 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開官網 %@"
+          }
+        }
+      }
+    },
+    "subscription.guide.card.step1" : {
+      "comment" : "怎么退订：官网信用卡第 1 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to the service's website or app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录它的官网或 App。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入它的官網或 App。"
+          }
+        }
+      }
+    },
+    "subscription.guide.card.step2" : {
+      "comment" : "怎么退订：官网信用卡第 2 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off auto-renewal in the account, membership or billing settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在账户、会员或账单设置里关掉自动续费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在帳戶、會員或帳單設定裡關掉自動續訂。"
+          }
+        }
+      }
+    },
+    "subscription.guide.collapsed" : {
+      "comment" : "怎么退订：收起状态（无障碍）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收合"
+          }
+        }
+      }
+    },
+    "subscription.guide.done_hint" : {
+      "comment" : "怎么退订：退订好了回来点我已取消",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you're done, come back and tap I've Cancelled below."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退订好了，回来点下面的「我已取消」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消好了，回來點下面的「我已取消」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.expanded" : {
+      "comment" : "怎么退订：展开状态（无障碍）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展開"
+          }
+        }
+      }
+    },
+    "subscription.guide.google_play.note" : {
+      "comment" : "怎么退订：Google Play 的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Android phone at hand? Use the button below and sign in to the same Google account on the web. Deleting the app doesn't cancel the subscription."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手边没有安卓手机的话，点下面的按钮在网页上登录同一个 Google 账号取消。卸载 App 不会取消订阅。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手邊沒有 Android 手機的話，點下面的按鈕在網頁上登入同一個 Google 帳號取消。刪除 App 不會取消訂閱。"
+          }
+        }
+      }
+    },
+    "subscription.guide.google_play.open" : {
+      "comment" : "怎么退订：打开 Google Play 订阅网页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Google Play Subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Google Play 订阅网页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開 Google Play 訂閱網頁"
+          }
+        }
+      }
+    },
+    "subscription.guide.google_play.step1" : {
+      "comment" : "怎么退订：Google Play 第 1 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your Android phone, open Google Play, tap your profile picture, then Payments & subscriptions → Subscriptions."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在安卓手机上打开 Google Play，点右上角头像，进「付款和订阅」→「订阅」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Android 手機上打開 Google Play，點右上角的大頭貼，進「付款和訂閱」→「訂閱」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.google_play.step2" : {
+      "comment" : "怎么退订：Google Play 第 2 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose it and tap Cancel subscription."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选中它，点「取消订阅」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取它，點「取消訂閱」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.hint" : {
+      "comment" : "怎么退订：无障碍提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows where to turn off auto-renewal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看看在哪里关掉自动续费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看看在哪裡關掉自動續訂。"
+          }
+        }
+      }
+    },
+    "subscription.guide.other.note" : {
+      "comment" : "怎么退订：其他渠道的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After cancelling, you can usually keep using what you've paid for until it ends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消后，已付的这一期通常还能用到期。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消後，已付的這一期通常還能用到期。"
+          }
+        }
+      }
+    },
+    "subscription.guide.other.step1" : {
+      "comment" : "怎么退订：其他渠道第 1 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go back to where you signed up (an app, a website or your carrier) and look for auto-renewal or membership settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到当初开通的地方（App、网站或运营商），找「自动续费」或「会员管理」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到當初開通的地方（App、網站或電信業者），找「自動續訂」或「會員管理」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.other.step2" : {
+      "comment" : "怎么退订：其他渠道第 2 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off auto-renewal and keep a screenshot for your records."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关掉自动续费，留个截图备查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關掉自動續訂，留個截圖備查。"
+          }
+        }
+      }
+    },
+    "subscription.guide.title" : {
+      "comment" : "怎么退订：标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "怎么退订"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "怎麼退訂"
+          }
+        }
+      }
+    },
+    "subscription.guide.wechat.note" : {
+      "comment" : "怎么退订：微信支付的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Older WeChat versions put it elsewhere. If you can't find it, open Bills at the top right of Wallet, find this payment and tap Manage Deduction Service."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧版微信的入口不一样，找不到就在「钱包」右上角的「账单」里找到这一笔，点「管理扣费服务」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舊版微信的入口不一樣，找不到就在「錢包」右上角的「帳單」裡找到這一筆，點「管理扣費服務」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.wechat.open" : {
+      "comment" : "怎么退订：打开微信",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open WeChat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开微信"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開微信"
+          }
+        }
+      }
+    },
+    "subscription.guide.wechat.step1" : {
+      "comment" : "怎么退订：微信第 1 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open WeChat and go to Me → Services → Wallet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开微信，点「我」→「服务」→「钱包」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開微信，點「我」→「服務」→「錢包」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.wechat.step2" : {
+      "comment" : "怎么退订：微信第 2 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Payment Settings → Auto-Renewal."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进「支付设置」→「自动续费」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進「支付設置」→「自動續費」。"
+          }
+        }
+      }
+    },
+    "subscription.guide.wechat.step3" : {
+      "comment" : "怎么退订：微信第 3 步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find this service and turn off the deduction."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到它，关闭扣费服务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到它，關閉扣費服務。"
           }
         }
       }
@@ -41137,6 +43393,54 @@
         }
       }
     },
+    "subscription.reminder.action.cancel" : {
+      "comment" : "试用提醒通知上的按钮：打开详情看怎么退订",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去取消"
+          }
+        }
+      }
+    },
+    "subscription.reminder.action.keep" : {
+      "comment" : "试用提醒通知上的按钮：留着，只是收起通知",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep It"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留着"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留著"
+          }
+        }
+      }
+    },
     "subscription.reminder.denied.message" : {
       "comment" : "打开扣费提醒时通知权限被拒绝",
       "extractionState" : "manual",
@@ -41233,6 +43537,30 @@
         }
       }
     },
+    "subscription.reminder.notification.trial_body_app_store" : {
+      "comment" : "App Store 试用即将结束的通知正文：%1$@ 名称，%2$@ 日期，%3$@ 金额",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %1$@ trial ends on %2$@, then it charges %3$@. App Store trials must be cancelled at least 24 hours before they end."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」的试用将在 %2$@ 结束，之后扣费 %3$@。App Store 的试用要在结束前至少 24 小时取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」的試用將在 %2$@ 結束，之後扣款 %3$@。App Store 的試用要在結束前至少 24 小時取消。"
+          }
+        }
+      }
+    },
     "subscription.reminder.notification.trial_title" : {
       "comment" : "试用结束提醒通知标题",
       "extractionState" : "manual",
@@ -41253,6 +43581,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "試用即將結束"
+          }
+        }
+      }
+    },
+    "subscription.reminder.option.0" : {
+      "comment" : "扣费提醒选项：扣费当天提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the Day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當天"
           }
         }
       }
@@ -41373,6 +43725,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提前 %ld 天"
+          }
+        }
+      }
+    },
+    "subscription.reminder.settings.default" : {
+      "comment" : "提醒设置：新订阅默认怎么提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新订阅默认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新訂閱預設"
+          }
+        }
+      }
+    },
+    "subscription.reminder.settings.entry" : {
+      "comment" : "编辑页提醒菜单里打开提醒设置",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reminder Time & Default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒时间和默认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒時間和預設"
+          }
+        }
+      }
+    },
+    "subscription.reminder.settings.footer" : {
+      "comment" : "提醒设置的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The time applies to all subscription reminders. The default applies only to subscriptions you add yourself from now on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "几点提醒对所有订阅都生效；默认提醒只用在以后手动新加的订阅上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幾點提醒對所有訂閱都生效；預設提醒只用在以後手動新增的訂閱上。"
+          }
+        }
+      }
+    },
+    "subscription.reminder.settings.time" : {
+      "comment" : "提醒设置：几点提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "几点提醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幾點提醒"
+          }
+        }
+      }
+    },
+    "subscription.reminder.settings.title" : {
+      "comment" : "提醒设置的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription Reminders"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒設定"
           }
         }
       }
@@ -41732,19 +44204,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yearly, quarterly and weekly prices are averaged per month. Trials and cancelled subscriptions aren't counted."
+            "value" : "Non-monthly prices are averaged per month. Trials and cancelled subscriptions aren't counted."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年付、季付、周付按月平均折算；试用中和已取消的不算。"
+            "value" : "不是按月扣的按月平均折算；试用中和已取消的不算。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年繳、季繳、週繳按月平均換算；試用中和已取消的不算。"
+            "value" : "不是按月扣的按月平均換算；試用中和已取消的不算。"
           }
         }
       }

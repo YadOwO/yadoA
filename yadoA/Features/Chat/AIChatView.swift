@@ -113,6 +113,9 @@ private enum AIChatRoute: Hashable {
 
     /// 订阅列表；订阅在列表里查看和编辑。
     case subscriptions
+
+    /// 一条订阅的详情：点结果卡片上的订阅，或在本页打开的订阅列表、周期记账里点开订阅。
+    case subscription(UUID)
 }
 
 /// 和 AI 的对话页：只有一条连续的记录，上下文按时间自动分段。
@@ -191,9 +194,16 @@ struct AIChatView: View {
                         RecurringRuleListView()
                     case .subscriptions:
                         UserSubscriptionListView()
+                    case let .subscription(id):
+                        UserSubscriptionDetailView(subscriptionID: id)
                     }
                 }
         }
+        // 本页打开的订阅列表、周期记账里点订阅：详情推在本页的导航路径上
+        .environment(\.subscriptionDetailOpen, UserSubscriptionDetailOpenAction { id in
+            guard path.last != .subscription(id) else { return }
+            path.append(.subscription(id))
+        })
         .task {
             history?.loadLatest()
             refreshLedgerState()
@@ -482,7 +492,7 @@ struct AIChatView: View {
         case .created, .updated, .deleted: .transaction(targetID)
         case .account: .account(targetID)
         case .recurring: .recurringRules
-        case .subscription: .subscriptions
+        case .subscription: .subscription(targetID)
         }
         path.append(route)
     }

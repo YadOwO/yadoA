@@ -74,7 +74,7 @@ struct VoiceBookkeepingDock: View {
                     onOpenChat: { voice.openChat(isSignedIn: authStore.isAuthenticated) },
                     onCreateAccount: { voice.accountCreationTurn = $0 },
                     onOpenRecurringRules: { voice.isRecurringRulesPresented = true },
-                    onOpenSubscriptions: { voice.isSubscriptionsPresented = true },
+                    onOpenSubscription: { voice.openSubscription($0) },
                     onOpenMembership: { voice.isMembershipPresented = true },
                     onTouchingChange: { voice.isTouchingCard = $0 },
                     isShowingDetail: voice.presentedTransaction != nil || voice.presentedAccount != nil
@@ -463,12 +463,13 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 }
             }
             .sheet(isPresented: $voice.isSubscriptionsPresented, onDismiss: {
+                voice.subscriptionSheetDetailID = nil
                 // 在订阅列表里点了「截图导入」：弹层关好后再盖上聊天页，把截图发出去
                 voice.sendPendingChatDraft()
             }) {
-                // 列表右侧已有新建按钮，关闭放在左侧
-                closableSheet(close: { voice.isSubscriptionsPresented = false }) {
-                    UserSubscriptionListView()
+                // 根页面是订阅列表，点开的那条推在上面；返回就是全部订阅
+                UserSubscriptionSheetStack(initialDetailID: voice.subscriptionSheetDetailID) {
+                    voice.isSubscriptionsPresented = false
                 }
             }
             .sheet(item: $voice.manualEntryNote) { item in

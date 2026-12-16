@@ -10,7 +10,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 账户页汇总卡点进去的资产分析。
     case assetAnalysis
 
-    /// 订阅页完整版：「概览 | 日历」两种视角、不限个数。免费版是基础版列表，最多 3 个。
+    /// 订阅页的日历和不限个数。概览人人都有，免费版最多 3 个；非会员点「日历」或记满后点「+」时演示。
     case subscriptions
 
     /// 周期记账不限条数（免费版 3 条）。

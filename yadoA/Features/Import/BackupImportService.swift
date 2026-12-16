@@ -821,7 +821,7 @@ extension BackupSubscription {
     /// 校验并转换为尚未插入 context 的订阅；恢复备份和应用同步记录共用。
     ///
     /// 频率、分类、渠道、状态只要求非空：新版本加的值原样保留，旧版本按「其他」或「只展示不计算」处理。
-    /// 不要求它管理的周期记账规则存在。
+    /// 不要求它管理的周期记账规则存在。开始日无效时当作没填，价格变化只留合法的几条，都不让整条订阅失败。
     ///
     /// - Returns: 已校验的订阅。
     /// - Throws: 名称、金额、日期或提醒天数不合法时抛出 `BackupImportError.invalidContent`。
@@ -855,9 +855,11 @@ extension BackupSubscription {
             note: note,
             recurringRuleID: recurringRuleID,
             createdAt: createdAt,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            startDay: startDay.flatMap { TransactionDay.isValid($0) ? $0 : nil }
         )
         subscription.setForeignAmount(foreign?.validated)
+        subscription.priceHistory = priceHistory
         return subscription
     }
 }

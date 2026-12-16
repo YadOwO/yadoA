@@ -171,21 +171,14 @@ struct AssetAnalysisFeatureDemo: View {
 
 // MARK: - 订阅页、周期记账
 
-/// 订阅页完整版的演示：顶部「概览 | 日历」，概览是近期扣费的扇形卡叠，“手指”点两下「下一笔」往后翻；
-/// 再点「日历」换成本月月历，依次点两个有扣费的日子；最后点回「概览」，循环。
+/// 订阅页日历的演示：顶部「概览 | 日历」停在日历，下面是本月月历，“手指”依次点两个有扣费的日子，再点回今天，循环。
 ///
-/// 卡叠和月历叠在一起只换透明度，高度按高的那块定，切换时弹层不跟着变高变矮。免费版上限写在要点里。
+/// 概览人人都有，演示只讲会员才有的月历；免费版上限写在要点里。
 struct SubscriptionsFeatureDemo: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// 当前视角。
-    @State private var mode: UserSubscriptionPageMode = .overview
-
-    /// 卡叠正对的那一张。
-    @State private var upcomingIndex = 0
 
     /// 月历选中的日子 `YYYYMMDD`；为 nil 时选今天。
     @State private var selectedDay: Int?
@@ -198,66 +191,40 @@ struct SubscriptionsFeatureDemo: View {
             VStack(spacing: 12) {
                 LedgerSwitch(
                     label: text("subscription.mode.accessibility"),
-                    selection: $mode,
+                    selection: .constant(UserSubscriptionPageMode.calendar),
                     options: UserSubscriptionPageMode.allCases.map {
                         .init(value: $0, title: text($0.titleKey), identifier: modeTarget($0))
                     }
                 )
                 .frame(maxWidth: .infinity)
 
-                ZStack(alignment: .top) {
-                    if !sample.upcoming.isEmpty {
-                        UserSubscriptionUpcomingFanView(
-                            items: sample.upcoming,
-                            selectedIndex: $upcomingIndex,
-                            onOpenSubscription: { _ in }
-                        )
-                        .opacity(mode == .overview ? 1 : 0)
-                    }
-                    UserSubscriptionCalendarGridView(
-                        presentation: sample.month,
-                        selectedTransactionDay: selectedDay ?? sample.month.defaultSelectedTransactionDay(today: sample.today),
-                        onSelectDay: { _ in }
-                    )
-                    .opacity(mode == .calendar ? 1 : 0)
-                }
-                .animation(.easeInOut(duration: 0.25), value: mode)
+                UserSubscriptionCalendarGridView(
+                    presentation: sample.month,
+                    selectedTransactionDay: selectedDay ?? sample.month.defaultSelectedTransactionDay(today: sample.today),
+                    onSelectDay: { _ in }
+                )
             }
         }
         .task { await play(sample) }
     }
 
-    /// 一轮：卡叠往后翻两张 → 点「日历」→ 点两个有扣费的日子 → 点回「概览」，循环。
-    /// 翻回第一张、清掉选中日都趁那一块看不见的时候做。
+    /// 一轮：依次点两个有扣费的日子，再点回今天，循环。
     private func play(_ sample: MembershipFeatureSamples.SubscriptionPageSample) async {
         guard !reduceMotion else { return }
-        let flips = max(0, min(2, sample.upcoming.count - 1))
+        let todayCell = sample.month.days.first { $0.isToday }
         while await featureDemoPause(1.2) {
-            for index in 0 ..< flips {
-                tap.press("subscription-upcoming-next")
-                guard await featureDemoPause(0.15) else { return }
-                withAnimation(.snappy(duration: 0.25)) { upcomingIndex = index + 1 }
-                guard await featureDemoPause(1.4) else { return }
-            }
-
-            tap.press(modeTarget(.calendar))
-            guard await featureDemoPause(0.15) else { return }
-            mode = .calendar
-            guard await featureDemoPause(0.4) else { return }
-            upcomingIndex = 0
-            guard await featureDemoPause(0.8) else { return }
             for cell in sample.tappedDays {
                 tap.press("subscription-calendar-day-\(cell.day)")
                 guard await featureDemoPause(0.15) else { return }
                 selectedDay = cell.transactionDay
                 guard await featureDemoPause(1.5) else { return }
             }
-
-            tap.press(modeTarget(.overview))
-            guard await featureDemoPause(0.15) else { return }
-            mode = .overview
-            guard await featureDemoPause(0.4) else { return }
+            if let todayCell {
+                tap.press("subscription-calendar-day-\(todayCell.day)")
+                guard await featureDemoPause(0.15) else { return }
+            }
             selectedDay = nil
+            guard await featureDemoPause(0.6) else { return }
         }
     }
 
@@ -659,13 +626,10 @@ enum MembershipFeatureSamples {
 
     // MARK: 订阅
 
-    /// 订阅页演示用的一份示例：近期扣费卡叠和本月月历，都是拿示例订阅跑一遍订阅页真实的排期和展示逻辑得到的。
+    /// 订阅页演示用的一份示例：本月月历，是拿示例订阅跑一遍订阅页真实的排期和展示逻辑得到的。
     struct SubscriptionPageSample {
         /// 今天的 `YYYYMMDD`。
         let today: Int
-
-        /// 概览顶部的近期扣费卡叠，按扣费日从近到远。
-        let upcoming: [UserSubscriptionUpcomingItem]
 
         /// 今天所在自然月的月历。
         let month: UserSubscriptionCalendarMonthPresentation
@@ -678,7 +642,7 @@ enum MembershipFeatureSamples {
 
     /// 四个按月扣费的示例订阅（比免费版上限多一个）：视频会员 6 天前扣过，其余三个在接下来十来天里扣。
     ///
-    /// 只给演示用，不写进账本。扣费日从今天往前后推，所以不管今天是几号，本月月历上每个订阅都正好有一笔，卡叠也总有四五张。
+    /// 只给演示用，不写进账本。扣费日从今天往前后推，所以不管今天是几号，本月月历上每个订阅都正好有一笔。
     ///
     /// - Parameters:
     ///   - now: 现在；测试时传固定日期。
@@ -721,13 +685,6 @@ enum MembershipFeatureSamples {
         }
         return SubscriptionPageSample(
             today: today,
-            upcoming: UserSubscriptionListPresentation.upcomingItems(
-                subscriptions: subscriptions,
-                today: today,
-                ledgerCurrencyCode: currencyCode,
-                locale: locale,
-                calendar: calendar
-            ),
             month: UserSubscriptionCalendarPresentation.monthPresentation(
                 subscriptions: subscriptions,
                 existingRuleIDs: [],

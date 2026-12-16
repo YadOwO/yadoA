@@ -1,27 +1,11 @@
 import Foundation
 
-/// 订阅页给谁看哪一版：会员看「概览 | 日历」完整版，非会员看基础版列表。
-enum UserSubscriptionPageStyle: Equatable, Sendable {
-    /// 基础版：顶部每月合计和分类饼图，下面按下次扣费排列全部订阅；免费版最多记 3 个。
-    case basic
-
-    /// 完整版：顶部切换概览与日历，有近期扣费卡叠、本月实扣和月历；只给会员。
-    case full
-
-    /// 按会员身份选一版。
-    ///
-    /// - Parameter isMember: 是否是会员；没注入会员状态时为 `nil`，和订阅上限一样不做限制，按完整版显示（预览、单元测试）。
-    init(isMember: Bool?) {
-        self = (isMember ?? true) ? .full : .basic
-    }
-}
-
 /// 订阅页顶部的视图模式：概览或月历。
 enum UserSubscriptionPageMode: String, CaseIterable, Hashable, Sendable {
-    /// 概览：近期扣费扇形卡叠、本月三态汇总、全部订阅票据与常年分类构成。
+    /// 概览：人人都有。近期扣费扇形卡叠、本月三态汇总、全部订阅票据、常年分类构成和收起来的「已结束」。
     case overview
 
-    /// 日历：按自然月查看每天的扣费排期与当月全部扣费明细。
+    /// 日历：按自然月查看每天的扣费排期与当月全部扣费明细；只给会员。
     case calendar
 
     /// 模式名称的本地化键。
@@ -131,7 +115,7 @@ struct UserSubscriptionUpcomingItem: Identifiable, Equatable {
     /// 稳定标识（订阅 UUID 加扣费业务日）。
     let id: String
 
-    /// 对应的订阅 UUID，点击卡片可直接打开编辑页。
+    /// 对应的订阅 UUID，点击卡片打开它的详情页。
     let subscriptionID: UUID
 
     /// 订阅名称。
@@ -209,6 +193,24 @@ struct UserSubscriptionMonthSummaryPresentation: Equatable {
     let pendingCount: Int
 }
 
+/// 概览底部收起来的「已结束」一组：取消后过了能用的日子的订阅，和取消后一共省下的钱。
+struct UserSubscriptionEndedGroup: Equatable {
+    /// 已结束的订阅行，顺序与列表一致。
+    let rows: [UserSubscriptionRowPresentation]
+
+    /// 取消后已省下的钱（主货币）；为 0 时标题不写这半句。
+    let savedAmount: Decimal
+}
+
+/// 概览里的订阅票据：主列表和底部「已结束」一组。
+struct UserSubscriptionOverviewSections: Equatable {
+    /// 主列表：订阅中、试用中、还能用的已取消，以及来自更新版本的。
+    let current: [UserSubscriptionRowPresentation]
+
+    /// 已结束的一组；没有已结束的订阅时为 `nil`。
+    let ended: UserSubscriptionEndedGroup?
+}
+
 /// 订阅页底部的常年折算合计和按分类饼图数据。
 struct UserSubscriptionSummary: Equatable {
     /// 平均每月的花费：只算订阅中的，年付、季付、周付都折到每个月。
@@ -234,6 +236,94 @@ enum UserSubscriptionListPresentation {
 
     /// 票据上直接写出「X 天后」的天数上限。
     private static let countdownBadgeMaxDays = 14
+
+    /// 概览顶部卡叠最少要几个在扣费（订阅中、试用中）的订阅才画：少于这个数时下面的票据一眼看得全，卡叠只是重复一遍。
+    static let upcomingFanMinimumSubscriptions = 4
+
+    /// 概览顶部要不要画近期扣费卡叠：在扣费的订阅至少 4 个时才画。
+    ///
+    /// - Parameters:
+    ///   - subscriptions: 全部订阅。
+    ///   - today: 今天的 `YYYYMMDD`。
+    /// - Returns: 是否画卡叠。
+    static func showsUpcomingFan(subscriptions: [UserSubscription], today: Int) -> Bool {
+        subscriptions.filter { $0.phase(today: today).upcomingChargeDay != nil }.count >= upcomingFanMinimumSubscriptions
+    }
+
+    /// 把列表行分成概览主列表和底部「已结束」一组。
+    ///
+    /// 已取消并且过了能用的日子的（已到期）收进「已结束」；还能用的已取消订阅照旧留在主列表，写「可用至 …」。
+    ///
+    /// - Parameters:
+    ///   - rows: `rows(...)` 排好序的全部列表行。
+    ///   - subscriptions: 全部订阅。
+    ///   - today: 今天的 `YYYYMMDD`。
+    ///   - ledgerCurrencyCode: 账本币种，省下的钱按它算。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币。
+    ///   - calendar: 把添加时间换成业务日用的日历。
+    /// - Returns: 主列表和「已结束」一组。
+    static func overviewSections(
+        rows: [UserSubscriptionRowPresentation],
+        subscriptions: [UserSubscription],
+        today: Int,
+        ledgerCurrencyCode: String,
+        latestRate: (String) -> Decimal? = { _ in nil },
+        calendar: Calendar
+    ) -> UserSubscriptionOverviewSections {
+        let ended = subscriptions.filter { $0.phase(today: today) == .expired }
+        guard !ended.isEmpty else { return UserSubscriptionOverviewSections(current: rows, ended: nil) }
+        let endedIDs = Set(ended.map(\.id))
+        let totalSaved = ended.reduce(Decimal.zero) { total, subscription in
+            total + savedAmount(
+                for: subscription,
+                today: today,
+                ledgerCurrencyCode: ledgerCurrencyCode,
+                latestRate: latestRate,
+                calendar: calendar
+            )
+        }
+        return UserSubscriptionOverviewSections(
+            current: rows.filter { !endedIDs.contains($0.id) },
+            ended: UserSubscriptionEndedGroup(
+                rows: rows.filter { endedIDs.contains($0.id) },
+                savedAmount: totalSaved
+            )
+        )
+    }
+
+    /// 一个已结束的订阅取消后省下的钱：从 `max(还能用到哪天, 添加那天)` 之后的第一期起，到今天为止（含今天）本该扣的次数，
+    /// 乘以最后的价格，按主货币算（外币订阅按今天的汇率，和合计一样）。
+    ///
+    /// 用添加那天兜底：取消以后才记进来的订阅，只算记进来以后省下的。
+    ///
+    /// - Parameters:
+    ///   - subscription: 订阅；不是已结束（已到期）的、周期不认识的为 0。
+    ///   - today: 今天的 `YYYYMMDD`。
+    ///   - ledgerCurrencyCode: 账本币种。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币。
+    ///   - calendar: 把添加时间换成业务日用的日历。
+    /// - Returns: 省下的钱，不取整，展示时再按币种格式化。
+    static func savedAmount(
+        for subscription: UserSubscription,
+        today: Int,
+        ledgerCurrencyCode: String,
+        latestRate: (String) -> Decimal? = { _ in nil },
+        calendar: Calendar
+    ) -> Decimal {
+        guard subscription.phase(today: today) == .expired,
+              let accessEndDay = subscription.accessEndDay,
+              let frequency = subscription.frequency
+        else { return 0 }
+        let createdDay = TransactionDay.encode(subscription.createdAt, calendar: calendar)
+        let count = UserSubscriptionSchedule.chargeCount(
+            after: max(accessEndDay, createdDay),
+            through: today,
+            anchorDay: subscription.anchorDay,
+            frequency: frequency
+        )
+        guard count > 0 else { return 0 }
+        return subscription.ledgerAmount(mainCurrencyCode: ledgerCurrencyCode, latestRate: latestRate) * Decimal(count)
+    }
 
     /// 生成穿孔票据列表行：订阅中、试用中的按下一次扣费从近到远，其次是已取消的，已到期的放最后。
     ///

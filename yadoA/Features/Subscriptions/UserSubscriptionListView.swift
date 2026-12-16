@@ -3,11 +3,11 @@ import SwiftUI
 
 /// “我的 › 订阅”。
 ///
-/// 会员看完整版：顶部切换「概览 | 日历」两种视角，概览看近期扣费扇形卡叠、本月三态汇总、全部订阅穿孔票据和常年分类构成，日历按自然月查看每日扣费排期与整月流水。
-/// 非会员看基础版（`UserSubscriptionBasicListView`）：每月合计、分类饼图和全部订阅的列表，最多记 3 个；右上角「日历」点开先看完整版的会员功能演示。
-/// 两版共用顶栏、新增、编辑页、删除确认和免费版上限，只有列表内容不同。
+/// 顶部切换「概览 | 日历」两种视角。概览人人都有：近期扣费扇形卡叠（在扣费的订阅多于 3 个时才有）、本月三态汇总、
+/// 全部订阅穿孔票据、常年分类构成，最底下是收起来的「已结束」一组。日历按自然月查看每日扣费排期与整月流水，只给会员：
+/// 非会员点「日历」先看订阅页的会员功能演示，切换停在概览。免费版最多记 3 个（已取消的不算）。
 ///
-/// 两个帮着添加的入口两版都有：「+」里的「截图导入」把截图交给 AI 对话；账本里找到疑似订阅时，最上面写一行，点开是候选清单。
+/// 两个帮着添加的入口人人都有：「+」里的「截图导入」把截图交给 AI 对话；账本里找到疑似订阅时，最上面写一行，点开是候选清单。
 struct UserSubscriptionListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.locale) private var locale
@@ -35,11 +35,23 @@ struct UserSubscriptionListView: View {
     /// 正在打开的新建或编辑页。
     @State private var editSeed: UserSubscriptionEditSeed?
 
-    /// 会员：非会员看基础版，最多记 3 个订阅（已取消的不算），到上限时点「新增」先打开会员功能演示。没注入时不限，按完整版显示。
+    /// 点订阅打开详情：外层（「我的」、AI 对话、订阅弹层）给的动作，往它们的导航路径里加一页。
+    @Environment(\.subscriptionDetailOpen) private var openSubscriptionDetail
+
+    /// 外层没给打开动作时，在当前导航栈里推入的详情。
+    @State private var pushedSubscriptionID: UUID?
+
+    /// 页顶的轻提示：长按「我已取消」后带撤销。
+    @State private var toast: AppToast?
+
+    /// 会员：非会员最多记 3 个订阅（已取消的不算），到上限时点「新增」先打开会员功能演示；日历只给会员。没注入时不限（预览、测试）。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
-    /// 是否打开订阅页的会员功能演示（基础版点右上角「日历」，或免费版记满后点「+」时）。
+    /// 是否打开订阅页的会员功能演示（非会员点「日历」，或免费版记满后点「+」时）。
     @State private var isPresentingFeaturePreview = false
+
+    /// 概览底部「已结束」一组是否展开；默认收起。
+    @State private var isEndedGroupExpanded = false
 
     /// 等待确认删除的订阅候选。
     @State private var deletionCandidate: DeletionCandidate?
@@ -77,7 +89,7 @@ struct UserSubscriptionListView: View {
     /// 是否打开「刚找到的图标」清单。
     @State private var isIconFindingsPresented = false
 
-    /// 删除确认框所需的最小信息，概览票据、月历票据与基础版列表共用。
+    /// 删除确认框所需的最小信息，概览票据与月历票据共用。
     private struct DeletionCandidate: Equatable {
         let id: UUID
         let hasAutoBookkeeping: Bool
@@ -117,7 +129,6 @@ struct UserSubscriptionListView: View {
             locale: locale,
             calendar: calendar
         )
-        let pageStyle = UserSubscriptionPageStyle(isMember: membership?.isMember)
         // 按名字新查到图标的订阅，顶部说一声；离线模式下不显示图标，也不提
         let iconFindings: [SubscriptionIconFinding] = (privacyAgreement?.allowsNetwork ?? true)
             ? SubscriptionIconFinding.make(
@@ -129,28 +140,9 @@ struct UserSubscriptionListView: View {
         Group {
             if rows.isEmpty {
                 emptyState
-            } else if pageStyle == .basic {
-                UserSubscriptionBasicListView(
-                    rows: rows,
-                    summary: UserSubscriptionListPresentation.summary(
-                        subscriptions: subscriptions,
-                        today: today,
-                        ledgerCurrencyCode: ledgerCurrencyCode,
-                        latestRate: latestRate,
-                        locale: locale
-                    ),
-                    isAtFreeLimit: isAtFreeLimit,
-                    ledgerFindingCount: ledgerCandidates.count,
-                    onOpenLedgerFindings: openLedgerCandidates,
-                    iconFindings: iconFindings,
-                    onOpenIconFindings: { openIconFindings(iconFindings) },
-                    onOpen: { openEditor(for: $0) },
-                    onDelete: { row in
-                        requestDelete(DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping))
-                    }
-                )
             } else {
-                switch pageMode {
+                // 非会员没有日历：会员到期时正停在日历上也回到概览
+                switch canUseCalendar ? pageMode : .overview {
                 case .overview:
                     overviewList(
                         rows: rows,
@@ -170,26 +162,15 @@ struct UserSubscriptionListView: View {
                 }
             }
         }
-        .paperTopBar(isEnabled: !rows.isEmpty && pageStyle == .full) {
+        .paperTopBar(isEnabled: !rows.isEmpty) {
             modeSwitchBar
         }
+        .appToast($toast)
+        .subscriptionDetailFallbackDestination($pushedSubscriptionID)
         .paperPage()
         .navigationTitle(text("subscription.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !rows.isEmpty && pageStyle == .basic {
-                ToolbarItem(placement: .topBarTrailing) {
-                    // 概览和日历只给会员：和图表页的分类统计一样，工具栏按钮要同时给标题和图标（iPhone Duo 竖排），
-                    // 不放自定义的会员标识；点开是订阅页的会员功能演示
-                    Button {
-                        isPresentingFeaturePreview = true
-                    } label: {
-                        Label(text("subscription.mode.calendar"), systemImage: "calendar")
-                    }
-                    .accessibilityHint(text("membership.locked.hint"))
-                    .accessibilityIdentifier("subscription-member-page-entry")
-                }
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 if canImportScreenshots, !isAtFreeLimit {
                     // 「+」点开是手动添加和截图导入两项；记满了直接打开会员功能演示，和原来一样
@@ -307,15 +288,18 @@ struct UserSubscriptionListView: View {
     // MARK: - 顶部模式切换
 
     /// 固定在导航栏下方的手绘衬线单选切换（概览 | 日历），与分类管理、图表页风格一致。
+    ///
+    /// 日历只给会员：非会员点「日历」打开订阅页的会员功能演示，切换停在概览（不换页、不震）。
     private var modeSwitchBar: some View {
         LedgerSwitch(
             label: text("subscription.mode.accessibility"),
-            selection: $pageMode,
+            selection: pageModeSelection,
             options: UserSubscriptionPageMode.allCases.map { mode in
                 .init(
                     value: mode,
                     title: text(mode.titleKey),
-                    identifier: "subscription-mode-\(mode.rawValue)"
+                    identifier: "subscription-mode-\(mode.rawValue)",
+                    accessibilityHint: mode == .calendar && !canUseCalendar ? text("membership.locked.hint") : nil
                 )
             }
         )
@@ -323,11 +307,30 @@ struct UserSubscriptionListView: View {
         .padding(.bottom, 4)
     }
 
+    /// 切换选中的视角：非会员看到的总是概览，点「日历」打开会员功能演示。
+    private var pageModeSelection: Binding<UserSubscriptionPageMode> {
+        Binding(
+            get: { canUseCalendar ? pageMode : .overview },
+            set: { mode in
+                if mode == .calendar, !canUseCalendar {
+                    isPresentingFeaturePreview = true
+                } else {
+                    pageMode = mode
+                }
+            }
+        )
+    }
+
+    /// 能不能看日历：会员，或没注入会员状态时（预览、单元测试）。
+    private var canUseCalendar: Bool {
+        membership?.isMember ?? true
+    }
+
     // MARK: - 免费版上限
 
     /// 免费版是否已经记满：不是会员、并且算进上限的订阅已有 3 个。已有的照常显示和提醒，只是不能再新增。
     ///
-    /// 记满时基础版列表最上面贴上限提示，点「+」先打开会员功能演示。
+    /// 记满时概览最上面贴上限提示，点「+」先打开会员功能演示。
     private var isAtFreeLimit: Bool {
         guard let membership else { return false }
         return !MembershipLimits.canAddSubscription(
@@ -338,7 +341,10 @@ struct UserSubscriptionListView: View {
 
     // MARK: - 概览模式
 
-    /// 概览视图：即将扣费扇形卡叠 + 本月三态实扣卡 + 全部订阅穿孔票据 + 常年总账分类饼图。
+    /// 概览视图：提示 → 即将扣费扇形卡叠 → 本月三态实扣卡 → 全部订阅穿孔票据 → 常年总账分类饼图 → 收起来的「已结束」。
+    ///
+    /// 为了新用户一眼看得清，几块只在有用时出现：在扣费的订阅不到 4 个时不画卡叠（下面的票据就看得全，卡叠只是重复），
+    /// 本月没有扣费时不画本月实扣（全是 0），取消后过了能用的日子的订阅收进最底下的「已结束」。
     private func overviewList(
         rows: [UserSubscriptionRowPresentation],
         iconFindings: [SubscriptionIconFinding],
@@ -346,14 +352,16 @@ struct UserSubscriptionListView: View {
         currentMonth: HomeMonth,
         latestRate: (String) -> Decimal?
     ) -> some View {
-        let upcoming = UserSubscriptionListPresentation.upcomingItems(
-            subscriptions: subscriptions,
-            today: today,
-            ledgerCurrencyCode: ledgerCurrencyCode,
-            latestRate: latestRate,
-            locale: locale,
-            calendar: calendar
-        )
+        let upcoming = UserSubscriptionListPresentation.showsUpcomingFan(subscriptions: subscriptions, today: today)
+            ? UserSubscriptionListPresentation.upcomingItems(
+                subscriptions: subscriptions,
+                today: today,
+                ledgerCurrencyCode: ledgerCurrencyCode,
+                latestRate: latestRate,
+                locale: locale,
+                calendar: calendar
+            )
+            : []
         let currentMonthSummary = UserSubscriptionListPresentation.monthSummary(
             subscriptions: subscriptions,
             month: currentMonth,
@@ -370,8 +378,15 @@ struct UserSubscriptionListView: View {
             latestRate: latestRate,
             locale: locale
         )
+        let sections = UserSubscriptionListPresentation.overviewSections(
+            rows: rows,
+            subscriptions: subscriptions,
+            today: today,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            latestRate: latestRate,
+            calendar: calendar
+        )
 
-        // 完整版只给会员，不会到免费版上限，上限提示只在基础版列表里
         return List {
             if !ledgerCandidates.isEmpty {
                 Section {
@@ -391,12 +406,22 @@ struct UserSubscriptionListView: View {
                 }
             }
 
+            // 免费版记满时贴上限提示，点开是会员功能演示；已有的照常显示和提醒
+            if isAtFreeLimit {
+                Section {
+                    MembershipLimitCard(kind: .subscriptions)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 6, trailing: 2))
+                }
+            }
+
             if !upcoming.isEmpty {
                 Section {
                     UserSubscriptionUpcomingFanView(
                         items: upcoming,
                         selectedIndex: $selectedUpcomingIndex,
-                        onOpenSubscription: { openEditor(for: $0) }
+                        onOpenSubscription: { openDetail(for: $0) }
                     )
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -404,49 +429,53 @@ struct UserSubscriptionListView: View {
                 }
             }
 
-            Section {
-                SubscriptionMonthThreeStateCard(
-                    summary: currentMonthSummary,
-                    title: AccountLocalization.formatted(
-                        "subscription.month.overview_title",
-                        value: currentMonthSummary.shortMonthTitle,
-                        locale: locale
-                    ),
-                    seed: 29
-                ) {
-                    Text(
-                        String(
-                            format: text("subscription.month.count"),
-                            locale: locale,
-                            currentMonthSummary.totalCount
+            if currentMonthSummary.totalCount > 0 {
+                Section {
+                    SubscriptionMonthThreeStateCard(
+                        summary: currentMonthSummary,
+                        title: AccountLocalization.formatted(
+                            "subscription.month.overview_title",
+                            value: currentMonthSummary.shortMonthTitle,
+                            locale: locale
+                        ),
+                        seed: 29
+                    ) {
+                        Text(
+                            String(
+                                format: text("subscription.month.count"),
+                                locale: locale,
+                                currentMonthSummary.totalCount
+                            )
                         )
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 10, trailing: 2))
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 10, trailing: 2))
             }
 
-            Section {
-                ForEach(rows) { row in
-                    overviewTicketRow(row)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+            if !sections.current.isEmpty {
+                Section {
+                    ForEach(sections.current) { row in
+                        overviewTicketRow(row)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+                    }
+                } header: {
+                    sectionHeader(
+                        title: text("subscription.section.all"),
+                        trailing: String(format: text("subscription.section.count"), locale: locale, sections.current.count),
+                        seed: 611
+                    )
                 }
-            } header: {
-                sectionHeader(
-                    title: text("subscription.section.all"),
-                    trailing: String(format: text("subscription.section.count"), locale: locale, rows.count),
-                    seed: 611
-                )
             }
 
             if let annualSummary {
                 Section {
-                    UserSubscriptionSummaryView(summary: annualSummary, boxesSingleCategory: true)
+                    UserSubscriptionSummaryView(summary: annualSummary)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 10, leading: 2, bottom: 8, trailing: 2))
@@ -460,6 +489,24 @@ struct UserSubscriptionListView: View {
                     Text(text("subscription.summary.footer"))
                 }
             }
+
+            if let ended = sections.ended {
+                Section {
+                    endedGroupHeader(ended)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
+                    if isEndedGroupExpanded {
+                        ForEach(ended.rows) { row in
+                            overviewTicketRow(row)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+                                .transition(.opacity)
+                        }
+                    }
+                }
+            }
         }
         .listStyle(.insetGrouped)
         .contentMargins(.top, 4, for: .scrollContent)
@@ -471,11 +518,45 @@ struct UserSubscriptionListView: View {
         }
     }
 
-    /// 概览里的一张订阅穿孔票据：点开编辑，左滑或长按删除。
+    /// 「已结束」一组的标题行：「已结束 N 个 · 取消后已省下 ¥xxx」，点一下展开或收起；省下 0 时不写后半句。
+    private func endedGroupHeader(_ group: UserSubscriptionEndedGroup) -> some View {
+        let countText = String(format: text("subscription.ended.count"), locale: locale, group.rows.count)
+        let title = group.savedAmount > 0
+            ? countText + " · " + AccountLocalization.formatted(
+                "subscription.ended.saved",
+                value: group.savedAmount.formattedCurrency(locale: locale, currencyCode: ledgerCurrencyCode),
+                locale: locale
+            )
+            : countText
+        return Button {
+            // 只是展开收起一组，不震；减弱动态效果时也只是行淡入淡出
+            withAnimation(.easeOut(duration: 0.2)) {
+                isEndedGroupExpanded.toggle()
+            }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: isEndedGroupExpanded ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(text(isEndedGroupExpanded ? "subscription.ended.expanded" : "subscription.ended.collapsed"))
+        .accessibilityIdentifier("subscription-ended-toggle")
+    }
+
+    /// 概览里的一张订阅穿孔票据：点开详情，左滑删除，长按可以编辑、标成已取消或删除。
     private func overviewTicketRow(_ row: UserSubscriptionRowPresentation) -> some View {
         let candidate = DeletionCandidate(id: row.id, hasAutoBookkeeping: row.hasAutoBookkeeping)
         return Button {
-            openEditor(for: row.id)
+            openDetail(for: row.id)
         } label: {
             SubscriptionTicketCard(
                 seed: row.id.handDrawnSeed,
@@ -490,7 +571,12 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .subscriptionDeleteActions(locale: locale, iconName: row.title) {
+        .subscriptionRowActions(
+            locale: locale,
+            iconName: row.title,
+            onEdit: { openEditor(for: row.id) },
+            onMarkCancelled: markCancelledAction(for: row.id)
+        ) {
             requestDelete(candidate)
         }
         .accessibilityIdentifier("subscription-row-\(row.id.uuidString)")
@@ -650,7 +736,7 @@ struct UserSubscriptionListView: View {
         .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
     }
 
-    /// 月历里的一笔单次扣费穿孔票据：点开所属订阅编辑页，左滑或长按删除该订阅。
+    /// 月历里的一笔单次扣费穿孔票据：点开所属订阅的详情，左滑删除，长按可以编辑、标成已取消或删除该订阅。
     private func occurrenceTicketRow(
         _ occurrence: UserSubscriptionOccurrencePresentation,
         identifierPrefix: String
@@ -660,7 +746,7 @@ struct UserSubscriptionListView: View {
             hasAutoBookkeeping: occurrence.hasAutoBookkeeping
         )
         return Button {
-            openEditor(for: occurrence.subscriptionID)
+            openDetail(for: occurrence.subscriptionID)
         } label: {
             SubscriptionTicketCard(
                 seed: occurrence.id.handDrawnSeed,
@@ -674,7 +760,12 @@ struct UserSubscriptionListView: View {
             )
         }
         .buttonStyle(.plain)
-        .subscriptionDeleteActions(locale: locale, iconName: occurrence.title) {
+        .subscriptionRowActions(
+            locale: locale,
+            iconName: occurrence.title,
+            onEdit: { openEditor(for: occurrence.subscriptionID) },
+            onMarkCancelled: markCancelledAction(for: occurrence.subscriptionID)
+        ) {
             requestDelete(candidate)
         }
         .accessibilityIdentifier("\(identifierPrefix)-\(occurrence.id)")
@@ -682,20 +773,9 @@ struct UserSubscriptionListView: View {
 
     // MARK: - 通用分节标题与状态转换
 
-    /// 与首页、分类管理一致的衬线分节标题加手绘重线，右侧可附笔数或当日小计。
+    /// 与首页、分类管理一致的衬线分节标题加手绘重线，右侧可附笔数或当日小计；和详情页共用 `SubscriptionSectionHeader`。
     private func sectionHeader(title: String, trailing: String?, seed: UInt64) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.system(.headline, design: .serif))
-                .foregroundStyle(Color.primary)
-            Spacer(minLength: 8)
-            if let trailing {
-                Text(trailing)
-                    .font(.system(.subheadline, design: .serif).monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .ledgerHeadingRule(seed: seed)
+        SubscriptionSectionHeader(title: title, trailing: trailing, seed: seed)
     }
 
     /// 把概览行的状态标记转换为穿孔票据的视觉表现。
@@ -733,6 +813,44 @@ struct UserSubscriptionListView: View {
     private func switchCalendarMonth(to month: HomeMonth) {
         selectedMonthValue = month.value
         selectedCalendarDay = nil
+    }
+
+    /// 打开指定订阅的详情：有外层给的动作就交给它（推在「我的」或 AI 对话的路径上），否则在当前导航栈里推入。
+    private func openDetail(for id: UUID) {
+        if let openSubscriptionDetail {
+            openSubscriptionDetail(id)
+        } else {
+            pushedSubscriptionID = id
+        }
+    }
+
+    /// 长按菜单里的「我已取消」：只有订阅中、试用中的有。
+    ///
+    /// - Parameter id: 订阅 UUID。
+    /// - Returns: 点了要做的事；不能取消时为 `nil`，菜单里不出现这一项。
+    private func markCancelledAction(for id: UUID) -> (() -> Void)? {
+        let today = TransactionDay.encode(.now, calendar: calendar)
+        guard let subscription = subscriptions.first(where: { $0.id == id }),
+              UserSubscriptionQuickCancel.isAvailable(for: subscription, today: today)
+        else { return nil }
+        return { markCancelled(id) }
+    }
+
+    /// 「我已取消」：标成已取消，页顶弹一条带撤销的提示。
+    private func markCancelled(_ id: UUID) {
+        do {
+            toast = try UserSubscriptionQuickCancel.perform(
+                subscriptionID: id,
+                container: modelContext.container,
+                locale: locale,
+                calendar: calendar
+            ) {
+                isOperationFailed = true
+            }
+        } catch {
+            AppHaptics.play(.error)
+            isOperationFailed = true
+        }
     }
 
     /// 打开指定订阅的编辑页。
@@ -949,7 +1067,7 @@ enum UserSubscriptionDeleteDialog {
 }
 
 extension View {
-    /// 订阅行的删除入口：左滑或长按出现「删除」，确认框由页面负责。完整版的概览、月历票据和基础版列表共用。
+    /// 订阅行的删除入口：左滑或长按出现「删除」，确认框由页面负责。概览和月历的票据共用。
     ///
     /// 长按菜单里还有「图标不对」，只在这一行显示着真实 App 图标时出现，见 `SubscriptionWrongIconButton`。
     ///
@@ -958,12 +1076,42 @@ extension View {
     ///   - iconName: 这一行的订阅名，用来找它显示的 App 图标。
     ///   - onDelete: 点了「删除」，由页面弹出确认。
     func subscriptionDeleteActions(locale: Locale, iconName: String, onDelete: @escaping () -> Void) -> some View {
+        subscriptionRowActions(locale: locale, iconName: iconName, onEdit: nil, onMarkCancelled: nil, onDelete: onDelete)
+    }
+
+    /// 订阅行的左滑和长按菜单：左滑是「删除」；长按依次是「编辑」「我已取消」「图标不对」「删除」，没有的项不出现。
+    ///
+    /// 删除只弹确认，由页面负责；「我已取消」只有订阅中、试用中的有，见 `UserSubscriptionQuickCancel`。
+    ///
+    /// - Parameters:
+    ///   - locale: 文案使用的语言环境。
+    ///   - iconName: 这一行的订阅名，用来找它显示的 App 图标。
+    ///   - onEdit: 点了「编辑」；为 `nil` 时不出现。
+    ///   - onMarkCancelled: 点了「我已取消」；为 `nil` 时不出现。
+    ///   - onDelete: 点了「删除」，由页面弹出确认。
+    func subscriptionRowActions(
+        locale: Locale,
+        iconName: String,
+        onEdit: (() -> Void)?,
+        onMarkCancelled: (() -> Void)?,
+        onDelete: @escaping () -> Void
+    ) -> some View {
         swipeActions(edge: .trailing, allowsFullSwipe: false) {
             // 不用 destructive 角色：它会让行先消失，而这里还要等确认，取消后行又会闪回来
             UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
                 .tint(Color(.ledgerRed))
         }
         .contextMenu {
+            if let onEdit {
+                Button(action: onEdit) {
+                    Label(AccountLocalization.string("subscription.detail.edit", locale: locale), systemImage: "pencil")
+                }
+            }
+            if let onMarkCancelled {
+                Button(action: onMarkCancelled) {
+                    Label(AccountLocalization.string("subscription.action.mark_cancelled", locale: locale), systemImage: "checkmark.circle")
+                }
+            }
             SubscriptionWrongIconButton(name: iconName)
             UserSubscriptionDeleteDialog.deleteButton(locale: locale, action: onDelete)
         }
@@ -971,9 +1119,9 @@ extension View {
 }
 
 /// 订阅的常年折算合计：两个以上分类有花费时画环形饼图（与图表页、资产分析共用 `ShareDonutBreakdown`），
-/// 圆心写每月约、下面一行每年约；只有一类时并排写每月约和每年约两列数字。
+/// 圆心写每月约、下面一行每年约；只有一类时并排写每月约和每年约两列数字，外面套手绘框。
 ///
-/// 完整版放在概览底部，基础版放在列表顶部。
+/// 放在概览底部。
 struct UserSubscriptionSummaryView: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
@@ -982,9 +1130,6 @@ struct UserSubscriptionSummaryView: View {
 
     /// 合计和饼图数据。
     let summary: UserSubscriptionSummary
-
-    /// 只有一类时两列数字外面是否套手绘框：完整版套框，和上面的票据、汇总框一致；基础版直接写在纸上。
-    var boxesSingleCategory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1004,13 +1149,12 @@ struct UserSubscriptionSummaryView: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("subscription-summary-yearly")
-            } else if boxesSingleCategory {
+            } else {
+                // 只有一类时两列数字套手绘框，和上面的票据、汇总框一致
                 totals
                     .padding(.horizontal, 18)
                     .padding(.vertical, 16)
                     .ledgerFormBorder(seed: 623)
-            } else {
-                totals
             }
         }
     }

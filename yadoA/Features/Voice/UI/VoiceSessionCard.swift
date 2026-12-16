@@ -42,8 +42,8 @@ struct VoiceSessionCard: View {
     /// 打开周期记账列表，查看语音改过的规则。
     var onOpenRecurringRules: () -> Void = {}
 
-    /// 打开订阅列表，查看语音改过的订阅。
-    var onOpenSubscriptions: () -> Void = {}
+    /// 打开语音改过的那条订阅：订阅弹层里推入它的详情。
+    var onOpenSubscription: (UUID) -> Void = { _ in }
 
     /// 打开会员页：新建订阅或周期记账被免费版上限拦下时，这一轮下面给出入口。
     var onOpenMembership: () -> Void = {}
@@ -222,7 +222,7 @@ struct VoiceSessionCard: View {
                         onSelectOption: onSelectOption,
                         onCreateAccount: onCreateAccount,
                         onOpenRecurringRules: onOpenRecurringRules,
-                        onOpenSubscriptions: onOpenSubscriptions,
+                        onOpenSubscription: onOpenSubscription,
                         onOpenMembership: onOpenMembership,
                         isShowingDetail: isShowingDetail
                     )
@@ -283,8 +283,8 @@ private struct VoiceSessionTurnView: View {
     /// 打开周期记账列表。
     let onOpenRecurringRules: () -> Void
 
-    /// 打开订阅列表。
-    let onOpenSubscriptions: () -> Void
+    /// 打开一条订阅的详情。
+    let onOpenSubscription: (UUID) -> Void
 
     /// 打开会员页。
     let onOpenMembership: () -> Void
@@ -444,7 +444,7 @@ private struct VoiceSessionTurnView: View {
         return actions
     }
 
-    /// 打开纸条上一行的详情：流水和账户以弹层打开详情，周期记账打开列表；点过一次就不再提示可以点。
+    /// 打开纸条上一行的详情：流水和账户以弹层打开详情，周期记账打开列表，订阅打开它的详情；点过一次就不再提示可以点。
     ///
     /// 卡片外的点击会关闭会话，所以详情都以弹层盖在当前页面上，关掉后卡片还在，可以接着说。
     /// - Parameter row: 被点的一行。
@@ -455,7 +455,7 @@ private struct VoiceSessionTurnView: View {
         case let .transaction(change): onOpenTransaction(change)
         case let .account(accountID): onOpenAccount(accountID)
         case .recurringRules: onOpenRecurringRules()
-        case .subscriptions: onOpenSubscriptions()
+        case let .subscription(subscriptionID): onOpenSubscription(subscriptionID)
         }
     }
 

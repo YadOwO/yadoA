@@ -16,7 +16,7 @@ struct UserSubscriptionUpcomingFanView: View {
     /// 当前聚焦的卡片下标。
     @Binding var selectedIndex: Int
 
-    /// 点击当前聚焦卡片时打开对应订阅编辑页。
+    /// 点击当前聚焦卡片时打开对应订阅的详情页。
     let onOpenSubscription: (UUID) -> Void
 
     /// 容器当前可用宽度，供窄屏等比缩放舞台。

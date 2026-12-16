@@ -223,8 +223,11 @@ struct RecurringRuleListView: View {
     /// 是否打开周期记账不限条数的会员功能演示（免费版建满后点「+」时）。
     @State private var isPresentingFeaturePreview = false
 
-    /// 正在打开的订阅编辑页：订阅建的规则点开后改的是订阅。
-    @State private var subscriptionSeed: UserSubscriptionEditSeed?
+    /// 点「来自订阅」的规则打开订阅详情：外层（「我的」、AI 对话）给的动作，往它们的导航路径里加一页。
+    @Environment(\.subscriptionDetailOpen) private var openSubscriptionDetail
+
+    /// 外层没给打开动作时（例如卡片上的周期记账弹层）在当前导航栈里推入的订阅详情。
+    @State private var pushedSubscriptionID: UUID?
 
     /// 等待确认删除的规则。
     @State private var deletionCandidate: RecurringRuleRowPresentation?
@@ -280,11 +283,7 @@ struct RecurringRuleListView: View {
                 RecurringRuleEditView(seed: seed, container: modelContext.container, calendar: calendar)
             }
         }
-        .sheet(item: $subscriptionSeed) { seed in
-            NavigationStack {
-                UserSubscriptionEditView(seed: seed, calendar: calendar, locale: locale)
-            }
-        }
+        .subscriptionDetailFallbackDestination($pushedSubscriptionID)
         .alert(
             text("recurring.delete.title"),
             isPresented: $isDeleteConfirmationPresented,
@@ -342,16 +341,14 @@ struct RecurringRuleListView: View {
         )
     }
 
-    /// 一条规则：点开编辑，左滑暂停或删除，长按有同样的操作；订阅建的规则点开的是那条订阅。
+    /// 一条规则：点开编辑，左滑暂停或删除，长按有同样的操作；订阅建的规则点开的是那条订阅的详情。
     private func rowView(_ row: RecurringRuleRowPresentation) -> some View {
         Button {
-            if let subscriptionID = row.subscriptionID,
-               let subscription = subscriptions.first(where: { $0.id == subscriptionID }) {
-                do {
-                    subscriptionSeed = try .edit(subscription, context: modelContext)
-                } catch {
-                    AppHaptics.play(.error)
-                    isOperationFailed = true
+            if let subscriptionID = row.subscriptionID {
+                if let openSubscriptionDetail {
+                    openSubscriptionDetail(subscriptionID)
+                } else {
+                    pushedSubscriptionID = subscriptionID
                 }
                 return
             }
