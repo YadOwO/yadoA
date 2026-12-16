@@ -97,6 +97,21 @@ struct VoiceSubscriptionToolExecutorTests {
         #expect(try subscriptionCount(in: container) == 0)
     }
 
+    @Test("新建：「更多」里的周期（每半年、每两年……）也能建，排期按它算")
+    func createWithMoreCycle() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let executor = makeExecutor(container)
+
+        let execution = executor.execute(createCall(frequency: .semiannually, nextChargeDate: "2026-10-28"))
+
+        let saved = try #require(SavedOutput(execution.result.output))
+        let subscription = try #require(try fetchSubscription(saved.subscriptionID, in: container))
+        #expect(subscription.frequencyRawValue == "semiannually")
+        #expect(subscription.frequency == .semiannually)
+        #expect(!subscription.isFromNewerVersion)
+        #expect(subscription.phase(today: 20261029) == .active(nextChargeDay: 20270428))
+    }
+
     // MARK: - 免费版上限
 
     @Test("免费版已有 3 个订阅时新建第 4 个被拦下、什么都不写；已取消的不算，取消一个后又能新建")

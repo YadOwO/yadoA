@@ -27233,6 +27233,102 @@
         }
       }
     },
+    "home.subscription_charge.hint" : {
+      "comment" : "读屏：点首页扣费那一行打开订阅",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟訂閱"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.several" : {
+      "comment" : "首页扣费那一行同一天有几个订阅：%1$@ 为第一个订阅名，%2$lld 为个数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and others (%2$lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 等 %2$lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 等 %2$lld 個"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.today" : {
+      "comment" : "首页明细最上面一行：有订阅今天扣费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天扣款"
+          }
+        }
+      }
+    },
+    "home.subscription_charge.tomorrow" : {
+      "comment" : "首页明细最上面一行：有订阅明天扣费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Due tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天扣款"
+          }
+        }
+      }
+    },
     "home.summary.expense" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31105,19 +31201,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Upcoming charges lined up card by card, a calendar to see each day, and as many subscriptions as you like."
+            "value" : "A calendar of charges day by day, and as many subscriptions as you like."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近期扣费一张张排好，月历上按天看；订阅想记多少记多少。"
+            "value" : "月历上按天看哪天扣了哪几笔；订阅想记多少记多少。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近期扣款一張張排好，月曆上按天看；訂閱想記多少記多少。"
+            "value" : "月曆上按天看哪天扣了哪幾筆；訂閱想記多少記多少。"
           }
         }
       }
@@ -31129,19 +31225,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See when the next charge comes and how much"
+            "value" : "See each day's charges on a calendar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一笔哪天扣、扣多少，一眼看到"
+            "value" : "月历按天看扣费，哪天扣了哪几笔一目了然"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一筆哪天扣、扣多少，一眼看到"
+            "value" : "月曆按天看扣款，哪天扣了哪幾筆一目瞭然"
           }
         }
       }
@@ -31153,19 +31249,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A calendar of charges by day, with this month's total"
+            "value" : "Flip back to last month or ahead to next"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月历按天看扣费，这个月扣了多少一清二楚"
+            "value" : "前后翻月，回看上个月、提前看下个月"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "月曆按天看扣款，這個月扣了多少一清二楚"
+            "value" : "前後翻月，回看上個月、提前看下個月"
           }
         }
       }
@@ -31201,19 +31297,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subscription overview and calendar"
+            "value" : "Subscription Calendar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "订阅概览与日历"
+            "value" : "订阅日历"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "訂閱總覽與月曆"
+            "value" : "訂閱月曆"
           }
         }
       }
@@ -36318,6 +36414,54 @@
         }
       }
     },
+    "recurring.frequency.biennially" : {
+      "comment" : "周期：每两年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 2 Years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每两年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每兩年"
+          }
+        }
+      }
+    },
+    "recurring.frequency.bimonthly" : {
+      "comment" : "周期：每两个月扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 2 Months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每两个月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每兩個月"
+          }
+        }
+      }
+    },
     "recurring.frequency.biweekly" : {
       "comment" : "周期记账频率",
       "extractionState" : "manual",
@@ -36410,6 +36554,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每季"
+          }
+        }
+      }
+    },
+    "recurring.frequency.semiannually" : {
+      "comment" : "周期：每半年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 6 Months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每半年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每半年"
+          }
+        }
+      }
+    },
+    "recurring.frequency.triennially" : {
+      "comment" : "周期：每三年扣一次（订阅可选）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every 3 Years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每三年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每三年"
           }
         }
       }
@@ -38446,6 +38638,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖示不對"
+          }
+        }
+      }
+    },
+    "subscription.edit.frequency.more" : {
+      "comment" : "订阅编辑页扣费周期最后一项：点开选每两个月、每半年、每两年、每三年",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多"
+          }
+        }
+      }
+    },
+    "subscription.ended.collapsed" : {
+      "comment" : "读屏：「已结束」一组已收起",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
+          }
+        }
+      }
+    },
+    "subscription.ended.count" : {
+      "comment" : "订阅概览底部收起来的一组：已结束的订阅个数，%lld 为个数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ended"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已结束 %lld 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已結束 %lld 個"
+          }
+        }
+      }
+    },
+    "subscription.ended.expanded" : {
+      "comment" : "读屏：「已结束」一组已展开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展開"
+          }
+        }
+      }
+    },
+    "subscription.ended.saved" : {
+      "comment" : "订阅概览「已结束」一组标题的后半句，%@ 为取消后省下的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ saved since cancelling"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消后已省下 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消後已省下 %@"
           }
         }
       }
@@ -43892,19 +44204,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yearly, quarterly and weekly prices are averaged per month. Trials and cancelled subscriptions aren't counted."
+            "value" : "Non-monthly prices are averaged per month. Trials and cancelled subscriptions aren't counted."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年付、季付、周付按月平均折算；试用中和已取消的不算。"
+            "value" : "不是按月扣的按月平均折算；试用中和已取消的不算。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "年繳、季繳、週繳按月平均換算；試用中和已取消的不算。"
+            "value" : "不是按月扣的按月平均換算；試用中和已取消的不算。"
           }
         }
       }

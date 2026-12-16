@@ -71,6 +71,12 @@ private struct HomeQueryContent: View {
     /// 判断流水所在账户是否还能修改，以及删除确认里显示账户名称。
     @Query private var accounts: [Account]
 
+    /// 订阅：今天或明天要扣费的，在明细最上面写一行。
+    @Query private var subscriptions: [UserSubscription]
+
+    /// 周期记账：看订阅的自动记账是不是已经把今天这一期记进账本。
+    @Query private var recurringRules: [RecurringRule]
+
     /// 当前已提交的月份；首次出现时按数据选定。放在这一层而不是按月重建的子视图里，iPhone Duo 开合时不丢。
     @State private var selectedMonth: HomeMonth?
 
@@ -277,6 +283,8 @@ private struct HomeQueryContent: View {
                     rowMarks: rowMarks,
                     scrollRequest: scrollRequest,
                     bottomClearance: addButtonClearance,
+                    subscriptionCharge: subscriptionCharge(in: activeMonth),
+                    areAmountsVisible: areAmountsVisible,
                     rowActions: HomeRowActions(
                         editableTransactionIDs: editableTransactionIDs,
                         onEdit: { transactionID, field in
@@ -312,6 +320,25 @@ private struct HomeQueryContent: View {
 // MARK: - 流水快捷操作
 
 extension HomeQueryContent {
+    /// 明细最上面「今天扣费 / 明天扣费」那一行；只在看的是本月时写，订阅都在本机算，离线也有。
+    ///
+    /// - Parameter month: 正在看的月份。
+    /// - Returns: 要写的那一行；不是本月、或今天明天都没有要扣的时为 `nil`。
+    private func subscriptionCharge(in month: HomeMonth) -> HomeSubscriptionCharge? {
+        let now = Date.now
+        guard !subscriptions.isEmpty,
+              month == HomeMonth.containing(now, calendar: environmentCalendar, locale: locale)
+        else { return nil }
+        let mainCurrencyCode = ledgerCurrencyCode
+        return HomeSubscriptionCharge.make(
+            subscriptions: subscriptions,
+            rules: recurringRules,
+            today: TransactionDay.encode(now, calendar: environmentCalendar),
+            ledgerCurrencyCode: mainCurrencyCode,
+            latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
+        )
+    }
+
     /// 首页首次出现时展示的月份；只读当前月和前后最近的各一条，不扫描整个账本。
     private func initialMonth() -> HomeMonth {
         HomeOverviewPresentation.initialMonth(in: modelContext, calendar: environmentCalendar)

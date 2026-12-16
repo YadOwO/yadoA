@@ -47,7 +47,7 @@ final class SubscriptionIconStore {
         }
     }
 
-    /// App 里共用的一份：订阅概览、基础版列表、扇形卡叠都读它。
+    /// App 里共用的一份：订阅概览票据、扇形卡叠、编辑页都读它。
     static let shared = SubscriptionIconStore()
 
     /// 本机记录所用的 `UserDefaults` 键。
