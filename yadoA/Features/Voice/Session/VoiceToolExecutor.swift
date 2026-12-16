@@ -357,6 +357,10 @@ extension RecurringFrequency {
         case .monthly: self = .monthly
         case .quarterly: self = .quarterly
         case .yearly: self = .yearly
+        case .bimonthly: self = .bimonthly
+        case .semiannually: self = .semiannually
+        case .biennially: self = .biennially
+        case .triennially: self = .triennially
         }
     }
 }
@@ -371,6 +375,10 @@ extension VoiceRecurringFrequency {
         case .monthly: self = .monthly
         case .quarterly: self = .quarterly
         case .yearly: self = .yearly
+        case .bimonthly: self = .bimonthly
+        case .semiannually: self = .semiannually
+        case .biennially: self = .biennially
+        case .triennially: self = .triennially
         }
     }
 }

@@ -10,6 +10,8 @@ import SwiftUI
 
 @main
 struct yadoAApp: App {
+    /// 启动时接上通知中心的代理：订阅提醒点了打开详情、App 在前台时也弹横幅，见 `AppNotificationDelegate`。
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     /// 仅由 UI 自动化参数显式启用的隔离内存容器；生产启动不会创建它。
     private let uiTestingDataContainer: AccountDataContainer?
     /// 隐私政策同意状态：中国大陆地区同意之前不联网，不同意进入离线模式；其他地区不受限制。
@@ -276,6 +278,12 @@ struct yadoAApp: App {
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 Task { await membership.refresh() }
+                // 控制中心按钮的动作万一在小组件进程里执行，要去的地方记在 App Group 里，这里取走
+                WidgetLaunchRouter.shared.collectHandoff()
+            }
+            // 点小组件打开 App：挂在最外层，冷启动、应用锁还没解开时也先收下，根导航出现后再跳
+            .onOpenURL { url in
+                WidgetLaunchRouter.shared.receive(url: url)
             }
             // 允许联网后问一次是不是 TestFlight 包，决定显示不显示每句话的耗时（`VoiceTimingFeature.isSummaryVisible`）
             .task(id: privacyAgreement.allowsNetwork) {

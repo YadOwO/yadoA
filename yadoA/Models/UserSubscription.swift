@@ -146,8 +146,17 @@ enum UserSubscriptionPhase: Equatable, Sendable {
 
 /// 订阅的排期和金额折算；日期只处理 `YYYYMMDD` 整数，排期规则与周期记账一致。
 enum UserSubscriptionSchedule {
-    /// 订阅可选的扣费周期；同步来的其他频率照样能算。
-    static let cycles: [RecurringFrequency] = [.weekly, .monthly, .quarterly, .yearly]
+    /// 编辑页直接摆出来的常用周期。
+    static let commonCycles: [RecurringFrequency] = [.weekly, .monthly, .quarterly, .yearly]
+
+    /// 收在编辑页「更多」里的周期：每两个月、每半年、每两年、每三年。
+    ///
+    /// 旧版本不认识这几个值：同步、备份过去的只展示不计算（见 `UserSubscription.isFromNewerVersion`），
+    /// 语音里只对声明了 `subscription_cycles` 的客户端开放。
+    static let moreCycles: [RecurringFrequency] = [.bimonthly, .semiannually, .biennially, .triennially]
+
+    /// 订阅可选的全部扣费周期；同步来的其他频率照样能算。
+    static let cycles: [RecurringFrequency] = commonCycles + moreCycles
 
     /// 不早于某天的第一次扣费。
     ///
@@ -183,20 +192,24 @@ enum UserSubscriptionSchedule {
         return days
     }
 
-    /// 把每期金额折算成一年的花费；周按 52 周、两周按 26 期、天按 365 天算。
+    /// 把每期金额折算成一年的花费；周按 52 周、两周按 26 期、天按 365 天算，两年、三年的按年平摊。
     ///
     /// - Parameters:
     ///   - amount: 每期金额。
     ///   - frequency: 扣费周期。
-    /// - Returns: 一年的花费。
+    /// - Returns: 一年的花费，不取整，展示时再按币种格式化。
     static func yearlyAmount(_ amount: Decimal, frequency: RecurringFrequency) -> Decimal {
         switch frequency {
         case .daily: amount * 365
         case .weekly: amount * 52
         case .biweekly: amount * 26
         case .monthly: amount * 12
+        case .bimonthly: amount * 6
         case .quarterly: amount * 4
+        case .semiannually: amount * 2
         case .yearly: amount
+        case .biennially: amount / 2
+        case .triennially: amount / 3
         }
     }
 
@@ -284,6 +297,50 @@ enum UserSubscriptionSchedule {
         return backwardDays.reversed() + forwardDays
     }
 
+    /// 数排期往前、往后推算时最多走几步，防止异常数据（例如很早以前的每周订阅）算太久。
+    private static let maxScheduleSteps = 10_000
+
+    /// 某天之后（不含这一天）到某天为止（含这一天）按排期会扣几次；算「取消后已省下」用。
+    ///
+    /// 排期起始日可能晚于开始那天（例如取消时把能用到的日子往前改了），先往回推到开始那天之后的第一期，再往后数。
+    ///
+    /// - Parameters:
+    ///   - startDay: 从这一天之后算起，这一天本身不算。
+    ///   - endDay: 算到这一天，含这一天。
+    ///   - anchorDay: 排期起始的扣费日。
+    ///   - frequency: 扣费周期。
+    /// - Returns: 扣费次数；`endDay` 不晚于 `startDay` 时为 0。
+    static func chargeCount(after startDay: Int, through endDay: Int, anchorDay: Int, frequency: RecurringFrequency) -> Int {
+        guard endDay > startDay else { return 0 }
+        var current = anchorDay
+        var steps = 0
+        // 起始日晚于开始那天：往回推到开始那天之后的第一期
+        while current > startDay, steps < maxScheduleSteps,
+              let previous = RecurringSchedule.day(before: current, frequency: frequency, anchorDay: anchorDay),
+              previous < current, previous > startDay {
+            current = previous
+            steps += 1
+        }
+        // 起始日不晚于开始那天：往后推到开始那天之后的第一期
+        while current <= startDay {
+            guard steps < maxScheduleSteps,
+                  let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
+                  next > current
+            else { return 0 }
+            current = next
+            steps += 1
+        }
+        var count = 0
+        while current <= endDay, count < maxScheduleSteps {
+            count += 1
+            guard let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
+                  next > current
+            else { break }
+            current = next
+        }
+        return count
+    }
+
     /// 两个 `YYYYMMDD` 业务日之间相差的天数（`endDay - startDay`）。
     ///
     /// - Parameters:
@@ -302,8 +359,16 @@ enum UserSubscriptionSchedule {
 
 /// 扣费提醒可选的提前天数。
 enum UserSubscriptionReminderOption {
-    /// 编辑页可选的提前天数；不提醒存为 `nil`。
-    static let daysBefore: [Int] = [1, 3, 7]
+    /// 编辑页可选的提前天数：当天（0）、提前 1、3、7 天；不提醒存为 `nil`。
+    static let daysBefore: [Int] = [0, 1, 3, 7]
+
+    /// 改成「试用中」时自动设上的提醒提前几天：App Store 的试用要在结束前至少 24 小时取消，提前 2 天；其余提前 1 天。
+    ///
+    /// - Parameter channel: 扣费渠道。
+    /// - Returns: 提前几天。
+    static func trialAutoDaysBefore(channel: UserSubscriptionChannel) -> Int {
+        channel == .appStore ? 2 : 1
+    }
 
     /// 同步或备份里允许的提前天数范围，比编辑页宽一些，给以后加选项留余地。
     static let validRange = 0 ... 30
@@ -362,6 +427,14 @@ final class UserSubscription {
 
     /// 自动记账时由订阅管理的周期记账规则；为空表示不自动记账。规则可能已被删掉，读取时要判空。
     var recurringRuleID: UUID?
+
+    /// 从哪天开始订的 `YYYYMMDD`；没填时为空，累计已付按记账以来（`createdAt`）推算。V6 新增。
+    var startDay: Int?
+
+    /// 价格变化记录，内容是 `[UserSubscriptionPriceChange]` 的 JSON；没变过价时为空。V6 新增。
+    ///
+    /// 只存这一列 JSON，不建子表：条数很少，同步、备份时跟着订阅一起走。读写用 `priceHistory`。
+    var priceHistoryData: Data?
 
     /// 创建时间。
     var createdAt: Date
@@ -446,7 +519,9 @@ final class UserSubscription {
         note: String?,
         recurringRuleID: UUID?,
         createdAt: Date,
-        updatedAt: Date
+        updatedAt: Date,
+        startDay: Int? = nil,
+        priceHistoryData: Data? = nil
     ) {
         self.id = id
         self.name = name
@@ -462,6 +537,8 @@ final class UserSubscription {
         self.recurringRuleID = recurringRuleID
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.startDay = startDay
+        self.priceHistoryData = priceHistoryData
     }
 
     /// 用已校验的值覆盖除稳定标识外的全部持久化字段；恢复备份和应用同步记录时使用。
@@ -482,6 +559,8 @@ final class UserSubscription {
         originalAmount = other.originalAmount
         originalCurrencyCode = other.originalCurrencyCode
         exchangeRate = other.exchangeRate
+        startDay = other.startDay
+        priceHistoryData = other.priceHistoryData
     }
 
     /// 订阅在某一天的实际状态。
@@ -579,4 +658,30 @@ struct UserSubscriptionInput: Equatable, Sendable {
 
     /// 关掉自动记账时是否同时删掉原来那条周期记账；`false` 时它留下来变成普通的周期记账。
     let deletesRuleWhenUnlinking: Bool
+
+    /// 开始订阅的日子怎么改：编辑页和从账本加入时给新值（可以清空），AI 修改时沿用原值。
+    var startDay: UserSubscriptionOptionalEdit<Int> = .keep
+
+    /// 新建时带上的价格变化，例如账本里找到的「10月3日起从 ¥15 涨到 ¥18」；修改已有订阅时不用，价格变化由仓库自动记。
+    var initialPriceHistory: [UserSubscriptionPriceChange] = []
+}
+
+/// 订阅里一个选填项这次怎么改：沿用原值，或者换成新值（新值可以是空，表示清掉）。
+enum UserSubscriptionOptionalEdit<Value: Equatable & Sendable>: Equatable, Sendable {
+    /// 沿用原值；新建时就是空。
+    case keep
+
+    /// 换成新值；为 `nil` 表示清掉。
+    case set(Value?)
+
+    /// 改完以后的值。
+    ///
+    /// - Parameter current: 原值；新建时为 `nil`。
+    /// - Returns: 沿用时是原值，否则是新值。
+    func resolved(current: Value?) -> Value? {
+        switch self {
+        case .keep: current
+        case let .set(value): value
+        }
+    }
 }

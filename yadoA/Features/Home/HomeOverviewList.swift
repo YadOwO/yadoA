@@ -28,6 +28,16 @@ struct HomeOverviewList: View {
     /// 悬浮记账按钮占用的底部高度，用于列表末尾留白和上拉提示避让。
     let bottomClearance: CGFloat
 
+    /// 明细最上面那一句订阅提示（扣费或账本里像订阅），见 `StartPageSubscriptionHint`；
+    /// 不是本月、记账页不是启动页或没有要写的时为 `nil`。
+    var subscriptionHint: StartPageSubscriptionHint?
+
+    /// 首页现在是否显示金额（汇总框的眼睛）；藏着时订阅那一行不写金额。
+    var areAmountsVisible = false
+
+    /// 点了「账本里像订阅」那一句：打开候选清单。
+    var onOpenLedgerFindings: () -> Void = {}
+
     /// 流水行的左滑和长按操作。
     let rowActions: HomeRowActions
 
@@ -42,14 +52,33 @@ struct HomeOverviewList: View {
                         // 空状态不走 List：分组列表自带的边距和末尾留白会让内容高出可视区，产生多余的滚动。
                         // 内容刚好不超过可视高度，只保留边界回弹用于切换月份。
                         ScrollView {
-                            HomeEmptyState(isLedgerEmpty: monthNavigator.availableMonths.isEmpty)
-                                .frame(
-                                    maxWidth: .infinity,
-                                    minHeight: max(0, containerGeometry.size.height - 2)
-                                )
+                            // 扣费那一行按正常布局排在空状态上方，大字号时也不会盖住空状态；
+                            // 内容放得下时总高仍等于可视高度，不多出滚动
+                            VStack(spacing: 0) {
+                                if let subscriptionHint {
+                                    subscriptionHintRow(subscriptionHint)
+                                        .padding(.horizontal, 22)
+                                }
+                                HomeEmptyState(isLedgerEmpty: monthNavigator.availableMonths.isEmpty)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                            .frame(
+                                maxWidth: .infinity,
+                                minHeight: max(0, containerGeometry.size.height - 2)
+                            )
                         }
                     } else {
                         List {
+                            // 订阅扣费或账本里像订阅的支出：一行墨色小字，不垫卡片
+                            if let subscriptionHint {
+                                Section {
+                                    subscriptionHintRow(subscriptionHint)
+                                        .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2))
+                                        .listRowBackground(Color.clear)
+                                        .listRowSeparator(.hidden)
+                                }
+                            }
+
                             ForEach(monthPresentation.dayGroups) { day in
                                 Section {
                                     ForEach(day.rows) { row in
@@ -160,6 +189,17 @@ struct HomeOverviewList: View {
         .onDisappear {
             interaction = HomeMonthScrollInteraction()
         }
+    }
+
+    /// 明细最上面那一句订阅提示；扣费那句点开 `HomeRoute.subscription`。
+    private func subscriptionHintRow(_ hint: StartPageSubscriptionHint) -> some View {
+        StartPageSubscriptionHintRow(
+            hint: hint,
+            isAmountVisible: areAmountsVisible,
+            identifierPrefix: "home",
+            chargeRoute: { HomeRoute.subscription($0) },
+            onOpenLedgerFindings: onOpenLedgerFindings
+        )
     }
 
     /// 定位请求在当前月份明细（含删除残影）里落到的行：候选流水中排得最靠上、已经出现的一笔；都还没出现时为 `nil`。

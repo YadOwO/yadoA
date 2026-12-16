@@ -64,6 +64,7 @@ struct UserSubscriptionLedgerCandidatesView: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
     @Query private var accounts: [Account]
 
     /// 疑似订阅，按下一次扣费从近到远。
@@ -166,7 +167,9 @@ struct UserSubscriptionLedgerCandidatesView: View {
         }
         AppHaptics.play(.tap)
         let account = accounts.first { $0.id == candidate.accountID }
-        let seed = UserSubscriptionEditSeed.prefilled(UserSubscriptionLedgerScan.draft(for: candidate, account: account))
+        let seed = UserSubscriptionEditSeed.prefilled(
+            UserSubscriptionLedgerScan.draft(for: candidate, account: account, ledgerCurrencyCode: ledgerCurrencyCode)
+        )
         pendingAddition = PendingAddition(candidate: candidate, subscriptionID: seed.id)
         editSeed = seed
     }

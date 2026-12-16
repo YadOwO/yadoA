@@ -209,6 +209,14 @@ struct ProfileView: View {
                         }
                     }
 
+                    #if DEBUG
+                    if DeveloperTools.isEnabled {
+                        ProfileSettingsSection(nil, seed: "profile.section.developer") {
+                            developerEntry
+                        }
+                    }
+                    #endif
+
                     brandFooter
                 }
                 .buttonStyle(.plain)
@@ -472,15 +480,6 @@ struct ProfileView: View {
                     profileIdentity
                 }
             }
-            #if DEBUG
-            // 开发入口不能放进修改资料按钮里，否则点击会被外层按钮吃掉；这里叠在同一位置，对齐头像右上角
-            .overlay(alignment: .top) {
-                if DeveloperTools.isEnabled {
-                    developerEntry
-                        .frame(width: Self.avatarSize, height: Self.avatarSize, alignment: .topTrailing)
-                }
-            }
-            #endif
 
             // 副标题说明数据存放位置：开启同步后提示已同步到云端，否则提示只在本机
             Text(text(isSyncOn ? "profile.sync_on" : "profile.local_data"))
@@ -710,18 +709,16 @@ struct ProfileView: View {
     private static let avatarSize: CGFloat = 96
 
     #if DEBUG
-    /// 头像右上角的「开发」页面入口，是否显示见 `DeveloperTools.isEnabled`。
+    /// 页面底部单独一组里的「开发」页面入口，是否显示见 `DeveloperTools.isEnabled`。
     private var developerEntry: some View {
-        TabRouteLink(value: ProfileRoute.developer, marksSelection: false) {
-            headerBadge(systemImage: "hammer")
+        TabRouteLink(value: ProfileRoute.developer, selectionOutset: -4) {
+            ProfileSettingsRow(titleKey: "developer.title", symbol: "hammer")
         }
-        .offset(x: 4, y: -4)
-        .accessibilityLabel(text("developer.title"))
         .accessibilityIdentifier("profile-developer")
     }
     #endif
 
-    /// 页头头像上的圆形小徽章：「开发」入口和编辑铅笔角标共用的样式。
+    /// 页头头像上的圆形小徽章，编辑铅笔角标用。
     ///
     /// - Parameter systemImage: 徽章里的 SF Symbol 名称。
     /// - Returns: 32pt 圆底、细描边的图标。

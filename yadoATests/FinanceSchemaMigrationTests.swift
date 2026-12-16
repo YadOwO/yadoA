@@ -364,8 +364,9 @@ struct FinanceSchemaMigrationTests {
                     deactivatedAt: timestamp
                 )
             )
+            // V6 起订阅改了字段，V3 旧库要用冻结的副本写入
             context.insert(
-                UserSubscription(
+                FinanceSchemaV3.UserSubscription(
                     id: subscriptionID,
                     name: "iCloud+",
                     amount: 6,
@@ -537,22 +538,105 @@ struct FinanceSchemaMigrationTests {
         #expect(rereadTransfer.transferInAmount(amount) == 17)
     }
 
+    /// 防止给订阅加开始日和价格变化后，已经是 V5 的库打不开，或老订阅迁移后变了样。
+    ///
+    /// 先用 `FinanceSchemaV5.schema` 建文件库，写入一条外币订阅（冻结的 V3 副本）后关掉；
+    /// 再用 `AccountDataContainer.fileBacked(storeURL:)` 重开：记录数和关键字段不变，两个新字段都是空；
+    /// 新字段可以写入并读回。
+    @Test("V5 库迁到 V6 后老订阅没有开始日和价格变化，新字段可以写入")
+    func migratesV5StoreToV6WithEmptySubscriptionHistory() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let storeURL = directory.appending(path: "accounts.store")
+
+        let subscriptionID = UUID()
+        let timestamp = Date(timeIntervalSince1970: 1_797_500_000)
+        let rate = try #require(Decimal(string: "7.16"))
+
+        do {
+            let configuration = ModelConfiguration(
+                "FinanceSchemaV9",
+                schema: FinanceSchemaV5.schema,
+                url: storeURL,
+                cloudKitDatabase: .none
+            )
+            let legacy = try ModelContainer(
+                for: FinanceSchemaV5.schema,
+                configurations: [configuration]
+            )
+            let context = ModelContext(legacy)
+            let subscription = FinanceSchemaV3.UserSubscription(
+                id: subscriptionID,
+                name: "ChatGPT Plus",
+                amount: 143,
+                frequencyRawValue: RecurringFrequency.monthly.rawValue,
+                anchorDay: 20261220,
+                categoryRawValue: UserSubscriptionCategory.ai.rawValue,
+                channelRawValue: UserSubscriptionChannel.card.rawValue,
+                statusRawValue: UserSubscriptionStatus.active.rawValue,
+                accessEndDay: nil,
+                reminderDaysBefore: 3,
+                note: "工作用",
+                recurringRuleID: nil,
+                createdAt: timestamp,
+                updatedAt: timestamp
+            )
+            subscription.originalAmount = 20
+            subscription.originalCurrencyCode = "USD"
+            subscription.exchangeRate = rate
+            context.insert(subscription)
+            try context.save()
+        }
+
+        let reopened = try AccountDataContainer.fileBacked(storeURL: storeURL)
+        let context = ModelContext(reopened.modelContainer)
+
+        #expect(try context.fetchCount(FetchDescriptor<UserSubscription>()) == 1)
+        let subscription = try #require(try context.fetch(FetchDescriptor<UserSubscription>()).first)
+        #expect(subscription.id == subscriptionID)
+        #expect(subscription.name == "ChatGPT Plus")
+        #expect(subscription.amount == 143)
+        #expect(subscription.anchorDay == 20261220)
+        #expect(subscription.reminderDaysBefore == 3)
+        #expect(subscription.note == "工作用")
+        #expect(subscription.foreignAmount == ForeignAmount(amount: 20, currencyCode: "USD", rate: rate))
+        #expect(subscription.createdAt == timestamp)
+        // V6 新增的两个字段迁移后都是空
+        #expect(subscription.startDay == nil)
+        #expect(subscription.priceHistoryData == nil)
+        #expect(subscription.priceHistory.isEmpty)
+
+        // 迁移后新字段可以正常写入并读回
+        let change = UserSubscriptionPriceChange(effectiveDay: 20261220, previousAmount: 20, amount: 22, currencyCode: "USD")
+        subscription.startDay = 20250320
+        subscription.priceHistory = [change]
+        try context.save()
+        let verify = ModelContext(reopened.modelContainer)
+        let reread = try #require(try verify.fetch(FetchDescriptor<UserSubscription>()).first)
+        #expect(reread.startDay == 20250320)
+        let expected: [UserSubscriptionPriceChange] = [change]
+        #expect(reread.priceHistory == expected)
+    }
+
     /// 防止新增版本时忘记同步更新当前 schema，或迁移计划与容器各自指向不同版本。
     ///
-    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V5（13.0.0）五个版本、四步迁移，
-    /// V5 包含全部 8 个顶层模型；带迁移计划的内存容器也必须能正常创建。
-    @Test("当前 schema 指向迁移计划里的最新版本 13.0.0")
+    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V6（14.0.0）六个版本、五步迁移，
+    /// V6 包含全部 8 个顶层模型；带迁移计划的内存容器也必须能正常创建。
+    @Test("当前 schema 指向迁移计划里的最新版本 14.0.0")
     func currentSchemaIsLatestVersionedSchema() throws {
         #expect(FinanceSchemaV1.versionIdentifier == Schema.Version(9, 0, 0))
         #expect(FinanceSchemaV2.versionIdentifier == Schema.Version(10, 0, 0))
         #expect(FinanceSchemaV3.versionIdentifier == Schema.Version(11, 0, 0))
         #expect(FinanceSchemaV4.versionIdentifier == Schema.Version(12, 0, 0))
         #expect(FinanceSchemaV5.versionIdentifier == Schema.Version(13, 0, 0))
+        #expect(FinanceSchemaV6.versionIdentifier == Schema.Version(14, 0, 0))
 
         let latest = try #require(FinanceMigrationPlan.schemas.last)
-        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV5.self))
-        #expect(FinanceMigrationPlan.schemas.count == 5)
-        #expect(FinanceMigrationPlan.stages.count == 4)
+        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV6.self))
+        #expect(FinanceMigrationPlan.schemas.count == 6)
+        #expect(FinanceMigrationPlan.stages.count == 5)
         #expect(
             Set(AccountDataContainer.schema.entities.map(\.name)) == [
                 "Account",

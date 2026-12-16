@@ -37,7 +37,7 @@ struct MembershipFeaturePreviewTests {
         }
     }
 
-    @Test("订阅页演示：不管今天几号，本月月历上四个示例订阅各有一笔，卡叠比免费版上限多，“手指”点的是本月有扣费、不是今天的两天")
+    @Test("订阅页演示：不管今天几号，本月月历上四个示例订阅各有一笔，比免费版上限多，“手指”点的是本月有扣费、不是今天的两天")
     func subscriptionPageSampleWorksEveryDay() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
@@ -50,8 +50,7 @@ struct MembershipFeaturePreviewTests {
             #expect(sample.month.days.contains { $0.transactionDay == sample.today }, "\(sample.today)")
             #expect(sample.month.occurrences.count == 4, "\(sample.today)")
             #expect(Set(sample.month.occurrences.map(\.subscriptionID)).count == 4, "\(sample.today)")
-            #expect(sample.upcoming.count > MembershipLimits.freeSubscriptions, "\(sample.today)")
-            #expect(sample.upcoming.allSatisfy { $0.chargeDay > sample.today }, "\(sample.today)")
+            #expect(sample.month.occurrences.count > MembershipLimits.freeSubscriptions, "\(sample.today)")
             #expect(sample.tappedDays.count == 2, "\(sample.today)")
             #expect(sample.tappedDays.allSatisfy { !$0.occurrences.isEmpty && !$0.isToday }, "\(sample.today)")
         }

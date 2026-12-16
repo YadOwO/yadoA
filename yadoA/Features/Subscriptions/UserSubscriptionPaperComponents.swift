@@ -208,9 +208,12 @@ enum SubscriptionTicketVisualStatus: Equatable {
 }
 
 /// 概览「全部订阅」和月历「选中日 / 当月明细」共用的横版穿孔手账票据。
+///
+/// 刚新增的订阅（`isNewlyAdded`）和首页新记一笔一样：整张短暂标成账本红，图标位置写出一笔对勾，随后褪回原样。
 struct SubscriptionTicketCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 笔迹种子。
     let seed: UInt64
@@ -239,8 +242,27 @@ struct SubscriptionTicketCard: View {
     /// 是否为已取消或已到期（整张票面变淡）。
     var isInactive = false
 
+    /// 是不是刚新增、要标红写对勾的订阅；变成 `true` 时从头播放一次。
+    var isNewlyAdded = false
+
     /// 右侧金额副券宽度。
     private let stubWidth: CGFloat = 108
+
+    /// 新增提示里图标位置那笔对勾的书写进度。
+    @State private var tickProgress: CGFloat = 0
+
+    /// 新增提示是否已经褪回原样。
+    @State private var hasSettled = false
+
+    /// 当前是否处于「刚加上」的标红状态。
+    private var isAddedMarked: Bool {
+        isNewlyAdded && !hasSettled
+    }
+
+    /// 标题和主货币金额的颜色：刚加上时、今天扣的用账本红。
+    private var emphasisColor: Color {
+        isAddedMarked || status.highlightsToday ? Color(.ledgerRed) : Color.primary
+    }
 
     var body: some View {
         Group {
@@ -254,13 +276,39 @@ struct SubscriptionTicketCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
+        .task(id: isNewlyAdded) {
+            await playAddedMark()
+        }
+    }
+
+    /// 刚加上的提示，节奏和首页新记一笔一致：等列表把这一行插好 → 写出对勾 → 停一会 → 褪回原样。
+    ///
+    /// 颜色渐变不涉及位移，减弱动态效果时同样保留，只是对勾直接写完、褪色更短。
+    private func playAddedMark() async {
+        hasSettled = false
+        tickProgress = 0
+        guard isNewlyAdded else { return }
+        do {
+            try await Task.sleep(for: .milliseconds(300))
+            if reduceMotion {
+                tickProgress = 1
+            } else {
+                withAnimation(.easeInOut(duration: 0.4)) { tickProgress = 1 }
+            }
+            try await Task.sleep(for: .milliseconds(1100))
+            withAnimation(.easeInOut(duration: reduceMotion ? 0.6 : 1.2)) {
+                hasSettled = true
+            }
+        } catch {
+            // 行被回收时直接结束，状态随视图一起丢弃
+        }
     }
 
     /// 常规字号下的左右穿孔票据布局。
     private var standardTicketLayout: some View {
         let shape = HandDrawnTicket(stubWidth: stubWidth, seed: seed)
-        let borderColor = status.highlightsToday
-            ? Color(.ledgerRed).opacity(0.55)
+        let borderColor = isAddedMarked || status.highlightsToday
+            ? Color(.ledgerRed).opacity(isAddedMarked ? 0.75 : 0.55)
             : Color.primary.opacity(0.3)
 
         return HStack(spacing: 0) {
@@ -271,7 +319,7 @@ struct SubscriptionTicketCard: View {
                     HStack(spacing: 6) {
                         Text(title)
                             .font(.body.weight(.medium))
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(isAddedMarked ? Color(.ledgerRed) : Color.primary)
                             .lineLimit(1)
 
                         if hasAutoBookkeeping {
@@ -312,7 +360,7 @@ struct SubscriptionTicketCard: View {
             VStack(alignment: .trailing, spacing: 3) {
                 Text(primaryAmountText)
                     .font(.system(.body, design: .serif, weight: .medium).monospacedDigit())
-                    .foregroundStyle(status.highlightsToday ? Color(.ledgerRed) : Color.primary)
+                    .foregroundStyle(emphasisColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
 
@@ -333,7 +381,11 @@ struct SubscriptionTicketCard: View {
             // 和其他手绘框一样直接画在纸上，不铺白底
             shape.stroke(
                 borderColor,
-                style: StrokeStyle(lineWidth: status.highlightsToday ? 1.35 : 1.1, lineCap: .round, lineJoin: .round)
+                style: StrokeStyle(
+                    lineWidth: isAddedMarked || status.highlightsToday ? 1.35 : 1.1,
+                    lineCap: .round,
+                    lineJoin: .round
+                )
             )
         }
     }
@@ -344,7 +396,7 @@ struct SubscriptionTicketCard: View {
             HStack(spacing: 8) {
                 Text(title)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(isAddedMarked ? Color(.ledgerRed) : Color.primary)
                 statusPillView
             }
             Text(subtitle)
@@ -353,7 +405,7 @@ struct SubscriptionTicketCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(primaryAmountText)
                     .font(.system(.title3, design: .serif, weight: .medium).monospacedDigit())
-                    .foregroundStyle(status.highlightsToday ? Color(.ledgerRed) : Color.primary)
+                    .foregroundStyle(emphasisColor)
                 if let secondaryAmountText {
                     Text(verbatim: secondaryAmountText)
                         .font(.system(.subheadline, design: .serif).monospacedDigit())
@@ -366,20 +418,32 @@ struct SubscriptionTicketCard: View {
         .background {
             HandDrawnBox(cornerRadius: 16, seed: seed)
                 .stroke(
-                    status.highlightsToday ? Color(.ledgerRed).opacity(0.6) : Color.primary.opacity(0.3),
+                    isAddedMarked || status.highlightsToday ? Color(.ledgerRed).opacity(0.6) : Color.primary.opacity(0.3),
                     style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round)
                 )
         }
     }
 
     /// 查到服务的真实 App 图标时显示图标，否则是与周期记账、分类排行一致的手绘墨点底分类图标。
+    ///
+    /// 刚加上时图标让位给一笔账本红对勾，垫在淡红墨点上；褪色时再交还给图标。
     private var iconBadge: some View {
-        SubscriptionServiceIcon(name: title, size: 36) {
-            Image(systemName: symbolName)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.accentColor)
+        ZStack {
+            SubscriptionServiceIcon(name: title, size: 36) {
+                Image(systemName: symbolName)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 36, height: 36)
+                    .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: seed))
+            }
+            .opacity(isAddedMarked ? 0 : 1)
+
+            HandDrawnTick(progress: tickProgress)
+                .frame(width: 22)
                 .frame(width: 36, height: 36)
-                .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: seed))
+                .background(Color(.ledgerRed).opacity(0.12), in: HandDrawnBlob(seed: seed))
+                .opacity(isAddedMarked ? 1 : 0)
+                .accessibilityHidden(true)
         }
     }
 
@@ -430,6 +494,34 @@ struct SubscriptionTicketCard: View {
             parts.append(AccountLocalization.string("subscription.row.auto_bookkeeping", locale: locale))
         }
         return parts.joined(separator: "，")
+    }
+}
+
+/// 订阅页、详情页共用的分节标题：衬线标题加手绘重线，右侧可附笔数或小计；与首页、分类管理一致。
+struct SubscriptionSectionHeader: View {
+    /// 标题。
+    let title: String
+
+    /// 右侧的小字；没有时为 `nil`。
+    let trailing: String?
+
+    /// 重线的笔迹种子。
+    let seed: UInt64
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(.headline, design: .serif))
+                .foregroundStyle(Color.primary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            if let trailing {
+                Text(trailing)
+                    .font(.system(.subheadline, design: .serif).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .ledgerHeadingRule(seed: seed)
     }
 }
 

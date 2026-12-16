@@ -63,6 +63,54 @@ struct LedgerCurrencyChangeTests {
         #expect(try BookkeepingCurrency.current(in: context, defaults: defaults) == "USD")
     }
 
+    @Test("订阅的价格变化：按旧账本币种记的只换符号、不换算，其他币种的不动；没有价格变化的订阅不写回")
+    func changeRelabelsSubscriptionPriceHistory() throws {
+        let ledger = try makeLedger()
+        let defaults = LedgerTestDefaults.make(currency: "CNY", name: "changePriceHistory")
+        let withHistoryID = UUID()
+        let withoutHistoryID = UUID()
+        let seedContext = ledger.container.makeManualSaveContext()
+        for id in [withHistoryID, withoutHistoryID] {
+            seedContext.insert(
+                UserSubscription(
+                    id: id,
+                    name: "爱奇艺 VIP",
+                    amount: 25,
+                    frequencyRawValue: RecurringFrequency.monthly.rawValue,
+                    anchorDay: 20261227,
+                    categoryRawValue: UserSubscriptionCategory.media.rawValue,
+                    channelRawValue: UserSubscriptionChannel.appStore.rawValue,
+                    statusRawValue: UserSubscriptionStatus.active.rawValue,
+                    accessEndDay: nil,
+                    reminderDaysBefore: nil,
+                    note: nil,
+                    recurringRuleID: nil,
+                    createdAt: Date(timeIntervalSince1970: 1_000),
+                    updatedAt: Date(timeIntervalSince1970: 1_000)
+                )
+            )
+        }
+        let original: [UserSubscriptionPriceChange] = [
+            UserSubscriptionPriceChange(effectiveDay: 20260601, previousAmount: 19, amount: 25, currencyCode: "CNY"),
+            UserSubscriptionPriceChange(effectiveDay: 20261001, previousAmount: 10, amount: 12, currencyCode: "EUR"),
+        ]
+        let withHistory = try #require(try seedContext.userSubscription(id: withHistoryID))
+        withHistory.priceHistory = original
+        try seedContext.save()
+
+        try LocalLedgerCurrencyRepository(container: ledger.container, defaults: defaults).change(to: "USD")
+
+        let readContext = ledger.container.makeManualSaveContext()
+        let changed = try #require(try readContext.userSubscription(id: withHistoryID))
+        let expected: [UserSubscriptionPriceChange] = [
+            UserSubscriptionPriceChange(effectiveDay: 20260601, previousAmount: 19, amount: 25, currencyCode: "USD"),
+            UserSubscriptionPriceChange(effectiveDay: 20261001, previousAmount: 10, amount: 12, currencyCode: "EUR"),
+        ]
+        #expect(changed.priceHistory == expected)
+        let untouched = try #require(try readContext.userSubscription(id: withoutHistoryID))
+        #expect(untouched.priceHistoryData == nil)
+    }
+
     @Test("换币种后可以继续用新币种记账")
     func entriesAfterChangeUseNewCurrency() throws {
         let ledger = try makeLedger()

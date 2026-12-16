@@ -1,5 +1,3 @@
-import CoreHaptics
-import QuartzCore
 import SwiftUI
 
 /// App 图标上的 A，会员卡右侧的大 A、欢迎页和会员印（`MembershipSeal`）都用它；红勾用现成的 `HandDrawnTick`。
@@ -147,77 +145,5 @@ struct MembershipMarkSilhouette: View {
         }
         .aspectRatio(MembershipMarkGeometry.markViewBox.width / MembershipMarkGeometry.markViewBox.height, contentMode: .fit)
         .accessibilityHidden(true)
-    }
-}
-
-/// 会员页的触感，用 Core Haptics：卡片翻起一下轻的，红勾落下一下重的，权益格的小勾依次轻点。
-///
-/// 设备不支持 Core Haptics 时退回系统触感。受设置里的触感开关控制（见 `AppHaptics`）。
-final class MembershipHaptics {
-    /// 设备是否支持 Core Haptics。
-    private let supportsCoreHaptics = CHHapticEngine.capabilitiesForHardware().supportsHaptics
-
-    /// 触感引擎，会员页出现时创建，消失时停止。
-    private var engine: CHHapticEngine?
-
-    /// 创建并启动引擎；设置里关了触感或设备不支持时不创建。
-    func start() {
-        guard supportsCoreHaptics, engine == nil, AppHaptics.isEnabled() else { return }
-        do {
-            let engine = try CHHapticEngine()
-            engine.isAutoShutdownEnabled = true
-            engine.resetHandler = { @Sendable [weak self] in
-                Task { @MainActor in
-                    try? self?.engine?.start()
-                }
-            }
-            try engine.start()
-            self.engine = engine
-        } catch {
-            engine = nil
-        }
-    }
-
-    /// 停止引擎并释放。
-    func stop() {
-        engine?.stop()
-        engine = nil
-    }
-
-    /// 轻的一下：卡片翻起、权益格的小勾、切换档位。
-    func light() {
-        guard engine != nil else {
-            AppHaptics.play(.selection)
-            return
-        }
-        play(intensity: 0.35, sharpness: 0.5)
-    }
-
-    /// 重的一下：红勾写完落定、开通成功。
-    func heavy() {
-        guard engine != nil else {
-            AppHaptics.play(.success)
-            return
-        }
-        play(intensity: 0.9, sharpness: 0.35)
-    }
-
-    /// 立即播放一下；引擎不可用或播放失败时静默跳过。
-    private func play(intensity: Float, sharpness: Float) {
-        guard let engine else { return }
-        let event = CHHapticEvent(
-            eventType: .hapticTransient,
-            parameters: [
-                CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
-                CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
-            ],
-            relativeTime: 0
-        )
-        do {
-            let pattern = try CHHapticPattern(events: [event], parameterCurves: [])
-            try engine.makePlayer(with: pattern).start(atTime: CHHapticTimeImmediate)
-        } catch {
-            // 触感只是点缀
-        }
     }
 }

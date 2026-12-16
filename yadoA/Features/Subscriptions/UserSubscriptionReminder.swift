@@ -2,19 +2,35 @@ import Foundation
 import SwiftData
 import UserNotifications
 
-/// 订阅扣费提醒的排期规则：在扣费日前几天的上午提醒，试用中的在试用结束前提醒。
+/// 订阅扣费提醒的排期规则：在扣费日当天或前几天的设定时刻提醒（默认上午 9 点），试用中的在试用结束前提醒。
 enum UserSubscriptionReminder {
     /// 订阅提醒通知标识的前缀；重排时按它找出全部旧提醒，不碰每日记账提醒。
-    static let identifierPrefix = "subscription.reminder."
+    nonisolated static let identifierPrefix = "subscription.reminder."
 
-    /// 提醒在当天几点发出。
-    static let fireHour = 9
+    /// 默认在当天几点发出：上午 9 点，存成从 0 点起的分钟数。
+    static let defaultFireMinutes = 9 * 60
 
     /// 每条订阅最多排几次扣费：只排下一次的话，一个月没打开 App，第二个月就收不到了。
     static let chargesPerSubscription = 2
 
-    /// 一次最多排多少条，给每日记账提醒（14 条）留出系统 64 条的余量。
+    /// 一次最多排多少条：系统一个 App 最多 64 条待发通知，每日记账提醒占 14 条（`BookkeepingReminder.scheduledDays`），
+    /// 这里留 40 条，合计 54 条，还有余量。
     static let maxScheduled = 40
+
+    /// 通知 `userInfo` 里放订阅 UUID 的键；点通知时据此打开这条订阅的详情。
+    nonisolated static let subscriptionIDKey = "subscriptionID"
+
+    /// 试用快结束的提醒用的通知类别：带「留着」「去取消」两个按钮。
+    nonisolated static let trialCategoryIdentifier = "subscription.reminder.trial"
+
+    /// 「留着」按钮：只是收起通知，不打开 App。
+    nonisolated static let keepActionIdentifier = "subscription.reminder.keep"
+
+    /// 「去取消」按钮：打开这条订阅的详情，「怎么退订」展开。
+    nonisolated static let cancelActionIdentifier = "subscription.reminder.cancel"
+
+    /// 通知分组标识的前缀；实际分组标识是它后面接 `.` 和订阅 UUID（小写），让每条订阅的提醒各自归成一组。
+    nonisolated static let threadIdentifier = "subscription.reminder"
 
     /// 排好的一条提醒。
     struct Plan: Equatable {
@@ -36,6 +52,9 @@ enum UserSubscriptionReminder {
         /// 这一天是不是试用结束日。
         let isTrialEnd: Bool
 
+        /// 是不是从 App Store 扣费：试用的提醒正文要说至少提前 24 小时取消。
+        var isAppStore = false
+
         /// 发出提醒的时刻。
         let fireDate: Date
 
@@ -54,9 +73,18 @@ enum UserSubscriptionReminder {
     ///   - subscriptions: 全部订阅。
     ///   - now: 当前时刻。
     ///   - calendar: 用户当前日历。
+    ///   - fireMinutes: 当天几点提醒，从 0 点起的分钟数；默认上午 9 点。
     /// - Returns: 按提醒时刻排好的提醒，最多 `maxScheduled` 条。
-    static func plans(for subscriptions: [UserSubscription], now: Date, calendar: Calendar) -> [Plan] {
+    static func plans(
+        for subscriptions: [UserSubscription],
+        now: Date,
+        calendar: Calendar,
+        fireMinutes: Int = defaultFireMinutes
+    ) -> [Plan] {
         let today = TransactionDay.encode(now, calendar: calendar)
+        let minutes = UserSubscriptionReminderPreferences.clampedMinutes(fireMinutes)
+        let fireHour = minutes / 60
+        let fireMinute = minutes % 60
         var plans: [Plan] = []
         for subscription in subscriptions {
             guard let daysBefore = subscription.reminderDaysBefore,
@@ -73,12 +101,12 @@ enum UserSubscriptionReminder {
             for chargeDay in chargeDays {
                 guard let chargeDate = TransactionDay.date(from: chargeDay, calendar: calendar),
                       let fireDay = calendar.date(byAdding: .day, value: -daysBefore, to: chargeDate),
-                      let fireDate = calendar.date(bySettingHour: fireHour, minute: 0, second: 0, of: fireDay),
+                      let fireDate = calendar.date(bySettingHour: fireHour, minute: fireMinute, second: 0, of: fireDay),
                       fireDate > now
                 else { continue }
                 var components = calendar.dateComponents([.year, .month, .day], from: fireDay)
                 components.hour = fireHour
-                components.minute = 0
+                components.minute = fireMinute
                 var isTrialEnd = false
                 if case .trial = phase, chargeDay == first {
                     isTrialEnd = true
@@ -92,6 +120,7 @@ enum UserSubscriptionReminder {
                         currencyCode: subscription.foreignAmount?.currencyCode,
                         chargeDay: chargeDay,
                         isTrialEnd: isTrialEnd,
+                        isAppStore: subscription.channel == .appStore,
                         fireDate: fireDate,
                         fireComponents: components
                     )
@@ -105,9 +134,78 @@ enum UserSubscriptionReminder {
     }
 }
 
-/// 与系统通知中心打交道的部分：重排订阅的扣费提醒。权限请求复用 `BookkeepingReminderScheduler`。
+/// 订阅提醒的两个全局设置：每天几点提醒、新加的订阅默认怎么提醒。存在本机，不同步、不进备份，清空数据时也不清。
+///
+/// 放在编辑页提醒菜单的最后一项「提醒时间和默认」里，不另开设置页。
+enum UserSubscriptionReminderPreferences {
+    /// 提醒时刻的存储键，值是从 0 点起的分钟数；没设过时是上午 9 点。
+    static let minutesKey = "subscription.reminder.minutes"
+
+    /// 新订阅默认提醒的存储键，值是提前几天；没设过或存的是 `noneValue` 时不提醒。
+    static let defaultDaysBeforeKey = "subscription.reminder.defaultDaysBefore"
+
+    /// 「不提醒」存成的值；`@AppStorage` 不好存可选值，用 -1 表示。
+    static let noneValue = -1
+
+    /// 提醒时刻，从 0 点起的分钟数。
+    ///
+    /// - Parameter defaults: 存储；测试传入隔离的实例。
+    /// - Returns: 0 到 1439 之间的分钟数。
+    static func fireMinutes(in defaults: UserDefaults = .standard) -> Int {
+        clampedMinutes(defaults.object(forKey: minutesKey) as? Int ?? UserSubscriptionReminder.defaultFireMinutes)
+    }
+
+    /// 新订阅默认提前几天提醒。
+    ///
+    /// - Parameter defaults: 存储；测试传入隔离的实例。
+    /// - Returns: 提前几天；不提醒时为 `nil`。
+    static func defaultDaysBefore(in defaults: UserDefaults = .standard) -> Int? {
+        daysBefore(fromStored: defaults.object(forKey: defaultDaysBeforeKey) as? Int ?? noneValue)
+    }
+
+    /// 存储值换成提前几天：超出允许范围的当作不提醒。
+    ///
+    /// - Parameter stored: 存的值。
+    /// - Returns: 提前几天；不提醒时为 `nil`。
+    static func daysBefore(fromStored stored: Int) -> Int? {
+        UserSubscriptionReminderOption.validRange.contains(stored) ? stored : nil
+    }
+
+    /// 把分钟数限制在一天之内。
+    ///
+    /// - Parameter minutes: 从 0 点起的分钟数。
+    /// - Returns: 0 到 1439 之间的分钟数。
+    static func clampedMinutes(_ minutes: Int) -> Int {
+        min(max(minutes, 0), 24 * 60 - 1)
+    }
+}
+
+/// 与系统通知中心打交道的部分：重排订阅的扣费提醒、登记试用提醒的按钮。权限请求复用 `BookkeepingReminderScheduler`。
 @MainActor
 enum UserSubscriptionReminderScheduler {
+    /// 登记订阅提醒用到的通知类别：试用快结束的带「留着」「去取消」两个按钮。App 启动时调用一次。
+    ///
+    /// - Parameter locale: 按钮文字使用的语言环境。
+    static func registerCategories(locale: Locale) {
+        let keep = UNNotificationAction(
+            identifier: UserSubscriptionReminder.keepActionIdentifier,
+            title: AccountLocalization.string("subscription.reminder.action.keep", locale: locale),
+            options: []
+        )
+        let cancel = UNNotificationAction(
+            identifier: UserSubscriptionReminder.cancelActionIdentifier,
+            title: AccountLocalization.string("subscription.reminder.action.cancel", locale: locale),
+            options: [.foreground]
+        )
+        let trial = UNNotificationCategory(
+            identifier: UserSubscriptionReminder.trialCategoryIdentifier,
+            actions: [keep, cancel],
+            intentIdentifiers: [],
+            options: []
+        )
+        UNUserNotificationCenter.current().setNotificationCategories([trial])
+    }
+
     /// 按当前订阅重排扣费提醒：先清掉已排好的订阅提醒，有权限时重新排。
     ///
     /// App 回到前台、进入后台和保存、删除订阅后都调用，所以同步来的改动、恢复备份和清空数据也会跟上。
@@ -135,7 +233,14 @@ enum UserSubscriptionReminderScheduler {
         let subscriptions = (try? context.fetch(FetchDescriptor<UserSubscription>())) ?? []
         // 金额按账本币种写，不换算；读不到时退回默认币种
         let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
-        let plans = UserSubscriptionReminder.plans(for: subscriptions, now: now, calendar: calendar)
+        let plans = UserSubscriptionReminder.plans(
+            for: subscriptions,
+            now: now,
+            calendar: calendar,
+            fireMinutes: UserSubscriptionReminderPreferences.fireMinutes()
+        )
+        // 按钮文字跟着当前语言，每次重排时重新登记
+        registerCategories(locale: locale)
         for plan in plans {
             let content = UNMutableNotificationContent()
             content.title = AccountLocalization.string(
@@ -144,6 +249,12 @@ enum UserSubscriptionReminderScheduler {
             )
             content.body = body(for: plan, currencyCode: currencyCode, locale: locale, calendar: calendar)
             content.sound = .default
+            // 点通知打开这条订阅的详情；试用快结束的带「留着」「去取消」
+            content.userInfo = [UserSubscriptionReminder.subscriptionIDKey: plan.subscriptionID.uuidString.lowercased()]
+            content.threadIdentifier = "\(UserSubscriptionReminder.threadIdentifier).\(plan.subscriptionID.uuidString.lowercased())"
+            if plan.isTrialEnd {
+                content.categoryIdentifier = UserSubscriptionReminder.trialCategoryIdentifier
+            }
             try? await center.add(
                 UNNotificationRequest(
                     identifier: plan.identifier,
@@ -163,9 +274,11 @@ enum UserSubscriptionReminderScheduler {
     ) -> String {
         let day = TransactionDay.date(from: plan.chargeDay, calendar: calendar, locale: locale)
             .map { BookkeepingDateFormatting.shortDate($0, locale: locale, calendar: calendar) } ?? ""
-        let key = plan.isTrialEnd
-            ? "subscription.reminder.notification.trial_body"
-            : "subscription.reminder.notification.body"
+        let key = switch (plan.isTrialEnd, plan.isAppStore) {
+        case (true, true): "subscription.reminder.notification.trial_body_app_store"
+        case (true, false): "subscription.reminder.notification.trial_body"
+        case (false, _): "subscription.reminder.notification.body"
+        }
         return String(
             format: AccountLocalization.string(key, locale: locale),
             locale: locale,

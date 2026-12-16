@@ -276,6 +276,110 @@ struct VoiceToolExecutorTests {
         #expect(invalid.result.output == .failure(.invalidInput))
     }
 
+    @Test("关键词读音相同也能查到；条件都对不上时返回最接近的几笔并标为近似")
+    func searchFallsBackToClosestEntries() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let account = try makeAccount(balance: 1000, in: container)
+        let repository = LocalExpenseRepository(container: container)
+        try repository.save(DiningExpenseDraft(
+            accountID: account, amountText: "28", transactionDay: 20261018, note: "瑞幸咖啡"
+        ))
+        try repository.save(DiningExpenseDraft(
+            accountID: account, expenseCategoryKey: "transportation", amountText: "35",
+            transactionDay: 20261019, note: "打车"
+        ))
+        let executor = makeExecutor(container)
+
+        // 语音把「瑞幸」听成「瑞星」：读音一样，严格查询也能查到
+        let homophone = executor.execute(.searchTransactions(id: "c1", input: VoiceSearchTransactionsInput(
+            filter: VoiceTransactionFilter(dateFrom: "2026-10-01", dateTo: "2026-10-31", keyword: "瑞星"), limit: 10
+        )))
+        guard case let .searchResult(total, items) = homophone.result.output else {
+            Issue.record("应返回查询结果")
+            return
+        }
+        #expect(total == 1)
+        #expect(items.first?.note == "瑞幸咖啡")
+
+        // 模型猜错了日期：严格查询一笔都没有，金额和关键词对得上的那笔作为最接近的返回
+        let wrongDay = executor.execute(.searchTransactions(id: "c2", input: VoiceSearchTransactionsInput(
+            filter: VoiceTransactionFilter(
+                dateFrom: "2026-10-20", dateTo: "2026-10-20", amountMin: "28", amountMax: "28", keyword: "瑞星"
+            ),
+            limit: 10
+        )))
+        guard case let .approximateSearchResult(closest) = wrongDay.result.output else {
+            Issue.record("应返回近似结果")
+            return
+        }
+        #expect(closest.map(\.note) == ["瑞幸咖啡"])
+
+        // 日期差得远时只要金额对上也算；咖啡那笔金额不对，不列出来
+        let amountOnly = executor.execute(.searchTransactions(id: "c3", input: VoiceSearchTransactionsInput(
+            filter: VoiceTransactionFilter(dateFrom: "2026-10-25", dateTo: "2026-10-25", amountMin: "35", amountMax: "35"),
+            limit: 10
+        )))
+        guard case let .approximateSearchResult(byAmount) = amountOnly.result.output else {
+            Issue.record("应返回近似结果")
+            return
+        }
+        #expect(byAmount.map(\.note) == ["打车"])
+
+        // 什么都对不上时照旧返回空结果，不硬凑
+        let unrelated = executor.execute(.searchTransactions(id: "c4", input: VoiceSearchTransactionsInput(
+            filter: VoiceTransactionFilter(keyword: "房租"), limit: 10
+        )))
+        #expect(unrelated.result.output == .searchResult(total: 0, items: []))
+
+        // 汇总不退而求其次，只算完全符合的
+        let summary = executor.execute(.summarizeTransactions(id: "c5", input: VoiceSummarizeTransactionsInput(
+            filter: VoiceTransactionFilter(dateFrom: "2026-10-20", dateTo: "2026-10-20", keyword: "瑞星")
+        )))
+        #expect(summary.result.output == .summary(count: 0, expenseTotal: "0", incomeTotal: "0"))
+    }
+
+    @Test("语音识别的提示词带上写过两次以上的短备注，写得多的在前")
+    func recognitionPhrasesIncludeFrequentNotes() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let account = try makeAccount(balance: 1000, in: container)
+        let repository = LocalExpenseRepository(container: container)
+        let notes = ["滴滴", "瑞幸", "瑞幸", "滴滴", "瑞幸", "便利店", "28", "28", "中午和同事一起吃的牛肉面", "中午和同事一起吃的牛肉面"]
+        for note in notes {
+            try repository.save(DiningExpenseDraft(
+                accountID: account, amountText: "10", transactionDay: 20261020, note: note
+            ))
+        }
+
+        let context = ModelContext(container)
+        // 只写过一次的、纯数字的、太长的都不算
+        let expectedNotes: [String] = ["瑞幸", "滴滴"]
+        #expect(VoiceSessionContext.frequentNotes(in: context) == expectedNotes)
+        let phrases = VoiceSessionContext.recognitionPhrases(container: container, locale: locale)
+        #expect(phrases.contains("现金"))
+        #expect(Array(phrases.suffix(2)) == expectedNotes)
+        #expect(Set(phrases).count == phrases.count)
+    }
+
+    @Test("关键词按读音匹配只比连续的整字，单个字不按读音比")
+    func keywordMatchesBySound() throws {
+        let homophone = try #require(VoiceKeywordMatcher("瑞星"))
+        #expect(homophone.matches("瑞幸咖啡"))
+        #expect(homophone.matches("今天瑞幸"))
+        // 转写或备注里商家名后紧跟标点、数字时也按读音对上
+        let ruixing = try #require(VoiceKeywordMatcher("瑞幸"))
+        #expect(ruixing.matches("瑞星，咖啡"))
+        #expect(ruixing.matches("瑞星2杯"))
+        #expect(ruixing.matches("瑞星。"))
+        // 拼音字母串包含但不是整字对上：「西安」xi an 不算「香蕉」xiang jiao
+        #expect(try #require(VoiceKeywordMatcher("西安")).matches("香蕉") == false)
+        // 单个字读音撞的太多，只按原文
+        #expect(try #require(VoiceKeywordMatcher("书")).matches("叔叔") == false)
+        #expect(try #require(VoiceKeywordMatcher("书")).matches("买书"))
+        // 英文照旧不分大小写包含
+        #expect(try #require(VoiceKeywordMatcher(" kfc ")).matches("KFC 午饭"))
+        #expect(VoiceKeywordMatcher("  ") == nil)
+    }
+
     @Test("记账日与金额的格式转换")
     func formatConversions() {
         #expect(VoiceToolExecutor.transactionDay(from: "2026-10-20") == 20261020)

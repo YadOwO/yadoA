@@ -42,11 +42,14 @@ struct VoiceSessionCard: View {
     /// 打开周期记账列表，查看语音改过的规则。
     var onOpenRecurringRules: () -> Void = {}
 
-    /// 打开订阅列表，查看语音改过的订阅。
-    var onOpenSubscriptions: () -> Void = {}
+    /// 打开语音改过的那条订阅：订阅弹层里推入它的详情。
+    var onOpenSubscription: (UUID) -> Void = { _ in }
 
     /// 打开会员页：新建订阅或周期记账被免费版上限拦下时，这一轮下面给出入口。
     var onOpenMembership: () -> Void = {}
+
+    /// 打开每日签到：点数不足、今天还没签到时，这一轮下面给出入口。
+    var onCheckIn: () -> Void = {}
 
     /// 用户开始或停止碰卡片时回调：手指按着（点、拖动、长按选字）或内容还在惯性滚动算在碰；碰着时卡片不因闲置收起。
     var onTouchingChange: (Bool) -> Void = { _ in }
@@ -222,8 +225,9 @@ struct VoiceSessionCard: View {
                         onSelectOption: onSelectOption,
                         onCreateAccount: onCreateAccount,
                         onOpenRecurringRules: onOpenRecurringRules,
-                        onOpenSubscriptions: onOpenSubscriptions,
+                        onOpenSubscription: onOpenSubscription,
                         onOpenMembership: onOpenMembership,
+                        onCheckIn: onCheckIn,
                         isShowingDetail: isShowingDetail
                     )
                     .id(turn.id)
@@ -283,11 +287,14 @@ private struct VoiceSessionTurnView: View {
     /// 打开周期记账列表。
     let onOpenRecurringRules: () -> Void
 
-    /// 打开订阅列表。
-    let onOpenSubscriptions: () -> Void
+    /// 打开一条订阅的详情。
+    let onOpenSubscription: (UUID) -> Void
 
     /// 打开会员页。
     let onOpenMembership: () -> Void
+
+    /// 打开每日签到。
+    let onCheckIn: () -> Void
 
     /// 卡片上是否正盖着流水、账户详情或周期记账列表；关掉时重新检查结果行的目标还在不在。
     let isShowingDetail: Bool
@@ -371,7 +378,8 @@ private struct VoiceSessionTurnView: View {
                 onSignIn: onSignIn,
                 onSwitchModelTier: onSwitchModelTier,
                 onCreateAccount: { onCreateAccount(turn) },
-                onOpenMembership: onOpenMembership
+                onOpenMembership: onOpenMembership,
+                onCheckIn: onCheckIn
             )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -430,10 +438,10 @@ private struct VoiceSessionTurnView: View {
         }
     }
 
-    /// 纸条上能做的事：点行打开详情，就地确认账户。撤销用卡片底部的按钮，纸条上不再放一份。
+    /// 纸条上能做的事：点行打开详情，就地确认账户、新建建议的分类。撤销用卡片底部的按钮，纸条上不再放一份。
     private var slipActions: AIChatResultActions {
         var actions = AIChatResultActions(open: { open($0) })
-        // 已撤销或正在处理下一句时不能就地改账户，点待确认改为打开详情
+        // 已撤销或正在处理下一句时不能就地改账户、建分类，点待确认改为打开详情
         guard !turn.isUndone, !session.isProcessing else { return actions }
         let turnID = turn.id
         actions.confirmAccount = { [session, tapHint] change, accountID in
@@ -441,10 +449,14 @@ private struct VoiceSessionTurnView: View {
             return session.confirmInferredAccount(turnID: turnID, changeID: change.id, accountID: accountID)
         }
         actions.accountOptions = { [session] in session.currentContext().accounts }
+        actions.createSuggestedCategory = { [session, tapHint] change in
+            tapHint.markLearned()
+            return session.createSuggestedCategory(turnID: turnID, changeID: change.id)
+        }
         return actions
     }
 
-    /// 打开纸条上一行的详情：流水和账户以弹层打开详情，周期记账打开列表；点过一次就不再提示可以点。
+    /// 打开纸条上一行的详情：流水和账户以弹层打开详情，周期记账打开列表，订阅打开它的详情；点过一次就不再提示可以点。
     ///
     /// 卡片外的点击会关闭会话，所以详情都以弹层盖在当前页面上，关掉后卡片还在，可以接着说。
     /// - Parameter row: 被点的一行。
@@ -455,7 +467,7 @@ private struct VoiceSessionTurnView: View {
         case let .transaction(change): onOpenTransaction(change)
         case let .account(accountID): onOpenAccount(accountID)
         case .recurringRules: onOpenRecurringRules()
-        case .subscriptions: onOpenSubscriptions()
+        case let .subscription(subscriptionID): onOpenSubscription(subscriptionID)
         }
     }
 
@@ -498,6 +510,9 @@ struct VoiceTurnActions: View {
     /// 打开会员页：这一轮新建订阅或周期记账被免费版上限拦下时给出入口；为 nil 时不给。
     var onOpenMembership: (() -> Void)?
 
+    /// 打开每日签到：点数不足、今天还没签到时给出入口，签到领的点数马上能接着用；为 nil 时不给。
+    var onCheckIn: (() -> Void)?
+
     /// 是否在这里放撤销按钮；聊天页的撤销在结果纸条上，这里不再重复。
     ///
     /// 撤销后的「已撤销」两边都由结果纸条的标题来写，这里不再放。
@@ -515,8 +530,13 @@ struct VoiceTurnActions: View {
         let isUndoable = showsUndo && session.undoableTurn?.id == turn.id
         let requiresSignIn = isLatest && turn.failure?.requiresSignIn == true
         let offersManualEntry = isLatest && turn.offersManualEntry
-        // 点数不够所用档位、但够更便宜的档位时，给出换模型的入口；换好后余额够说一句，入口随之消失
-        let offersTierSwitch = isLatest && turn.failure == .insufficientPoints
+        // 点数不足的最近一轮：要拿到商品列表才知道账号有没有新人包，有就在按钮上面多写一句引导（不弹窗、不加按钮）
+        let isInsufficientPointsLatest = isLatest && turn.failure == .insufficientPoints
+        // 点数不足、今天还没签到：给一个去签到的入口，签到领的点数是免费的，比换模型、买点数都先想到；签完入口随之消失
+        let offersCheckIn = isInsufficientPointsLatest && aiPoints?.shouldOfferCheckIn == true && onCheckIn != nil
+        // 点数不够所用档位、但够更便宜的档位时，给出换模型的入口；换好后余额够说一句，入口随之消失。
+        // 有签到入口时先不给，免得一行按钮太挤；签完还不够再出现
+        let offersTierSwitch = isInsufficientPointsLatest && !offersCheckIn
             && aiPoints?.canAffordCheaperTier(for: modelScope) == true
         let offersRetry = isLatest && !session.isProcessing && turn.failure != nil && !requiresSignIn && onRetry != nil
         let offersAccountCreation = isLatest && turn.requiresAccount
@@ -524,8 +544,7 @@ struct VoiceTurnActions: View {
         let offersMembership = turn.requiresMembership && turn.outcome != .processing && !turn.isUndone
             && membership?.isMember == false && onOpenMembership != nil
         let showsButtons = isUndoable || offersManualEntry || requiresSignIn || offersAccountCreation || offersMembership
-        // 点数不足的最近一轮：要拿到商品列表才知道账号有没有新人包，有就在按钮上面多写一句引导（不弹窗、不加按钮）
-        let isInsufficientPointsLatest = isLatest && turn.failure == .insufficientPoints
+            || offersCheckIn
         let offersStarterHint = isInsufficientPointsLatest && shop?.starterOffer != nil
         // 什么都不显示时不放容器，免得多占一段间距
         if showsButtons || isInsufficientPointsLatest {
@@ -541,6 +560,12 @@ struct VoiceTurnActions: View {
                 if showsButtons {
                     HStack(spacing: 12) {
                         Spacer(minLength: 0)
+                        if offersCheckIn, let onCheckIn {
+                            Button(text("voice.turn.checkIn"), action: onCheckIn)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .accessibilityIdentifier("voice-check-in")
+                        }
                         if offersMembership, let onOpenMembership {
                             Button(text("voice.turn.openMembership"), action: onOpenMembership)
                                 .buttonStyle(.bordered)
@@ -596,9 +621,11 @@ struct VoiceTurnActions: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             // 没打开过点数页的用户商品列表还没加载过，这里补一次；已经加载过的 refreshIfNeeded 自己会跳过。
+            // 签到状态也重新拉一次：今天签没签过可能是在别的设备上改的，跨过零点也要换成新的一天。
             // 轮次从处理中变成点数不足失败时轮次 ID 不变，所以条件也放进 id，成立时才重新触发
             .task(id: isInsufficientPointsLatest ? turn.id : nil) {
                 guard isInsufficientPointsLatest else { return }
+                await aiPoints?.refreshCheckInStatus()
                 await shop?.refreshIfNeeded()
             }
         }

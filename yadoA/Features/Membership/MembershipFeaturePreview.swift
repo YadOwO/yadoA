@@ -10,7 +10,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 账户页汇总卡点进去的资产分析。
     case assetAnalysis
 
-    /// 订阅页完整版：「概览 | 日历」两种视角、不限个数。免费版是基础版列表，最多 3 个。
+    /// 订阅页的日历和不限个数。概览人人都有，免费版最多 3 个；非会员点「日历」或记满后点「+」时演示。
     case subscriptions
 
     /// 周期记账不限条数（免费版 3 条）。
@@ -50,7 +50,8 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
 }
 
 extension View {
-    /// 非会员点到会员功能时，用弹层打开这个功能的演示；底部「开通会员」在同一个弹层里换成会员页，不叠两层。
+    /// 非会员点到会员功能时，用弹层打开这个功能的演示；底部「开通会员」在演示上面全屏打开会员页。
+    /// 会员页点关闭回到演示；开通后看完仪式点「收下」，演示和会员页一起收起，回到原来的页面。
     ///
     /// 已经是会员的入口直接进功能，不要挂它。「我的」页会员卡、AI 回复里的「开通会员」本来就是去开通的，仍然直接用 `membershipSheet(isPresented:)`。
     ///
@@ -67,7 +68,7 @@ extension View {
 
 /// 会员功能演示页：顶上「会员功能」小标、标题和一句话说明，中间是真组件加示例数据的演示，下面几条要点，底部固定「开通会员」。
 ///
-/// 弹层高度按内容定（内容太高时到满屏为止，可以滚）；点「开通会员」后同一个弹层换成会员页并升到满屏。
+/// 弹层高度按内容定（内容太高时到满屏为止，可以滚）；点「开通会员」后在上面全屏打开会员页。
 /// 演示区右上角写「示例」，免得以为是自己的账；演示不能点、不震动，读屏只念一句「示例演示」，内容靠标题和要点讲清楚。
 struct MembershipFeaturePreviewSheet: View {
     @Environment(MembershipStore.self) private var store: MembershipStore?
@@ -78,8 +79,11 @@ struct MembershipFeaturePreviewSheet: View {
     /// 要演示的功能。
     let feature: MembershipFeature
 
-    /// 是否已经换成会员页。
+    /// 是否打开会员页。
     @State private var showsMembership = false
+
+    /// 是否已经开通并在仪式里点了「收下」。
+    @State private var didAcceptWelcome = false
 
     /// 可滚动部分（标题、演示、要点）的内容高度；还没量到时为 nil。
     @State private var contentHeight: CGFloat?
@@ -97,23 +101,24 @@ struct MembershipFeaturePreviewSheet: View {
     private static let estimatedHeight: CGFloat = 680
 
     var body: some View {
-        ZStack {
-            if showsMembership {
-                MembershipSheet()
-                    .transition(.opacity)
-            } else {
-                preview
-                    .transition(.opacity)
+        preview
+            .presentationDetents(detents)
+            .presentationDragIndicator(.visible)
+            // 开通后点「收下」：关掉演示，盖在上面的会员页跟着一起往下收，回到原来的页面，那一页的会员印接着盖下来
+            .membershipSheet(isPresented: $showsMembership) {
+                didAcceptWelcome = true
+                dismiss()
             }
-        }
-        .animation(.easeInOut(duration: 0.3), value: showsMembership)
-        .presentationDetents(detents)
-        .presentationDragIndicator(.visible)
+            .onChange(of: showsMembership) { _, isShown in
+                // 兜底：系统只收起了会员页、演示还留着时，再把演示也关掉
+                if !isShown, didAcceptWelcome {
+                    dismiss()
+                }
+            }
     }
 
-    /// 演示页的弹层高度：顶栏 + 内容 + 底部按钮 + 安全区；换成会员页后满屏。
+    /// 演示页的弹层高度：顶栏 + 内容 + 底部按钮 + 安全区。
     private var detents: Set<PresentationDetent> {
-        guard !showsMembership else { return [.large] }
         guard let contentHeight else { return [.height(Self.estimatedHeight)] }
         return [.height((Self.topBarHeight + contentHeight + footerHeight + bottomInset).rounded(.up))]
     }

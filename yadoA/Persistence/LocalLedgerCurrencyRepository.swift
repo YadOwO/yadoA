@@ -14,7 +14,7 @@ enum LedgerCurrencyRepositoryError: Error, Equatable {
 ///
 /// 外币记录例外，因为它们的原币才是用户真正填的数：原币正好是新币种的变回普通记录（主货币金额换成原币金额）；
 /// 其余的原币不动，主货币金额按新币种的最新汇率重算（本机没有汇率时只换符号），账户余额跟着差额调整。
-/// 周期记账规则和订阅同样处理。
+/// 周期记账规则和订阅同样处理。订阅价格变化里按旧账本币种记的条目（普通订阅的涨价、降价）只换符号、不换算，其他币种的条目不动。
 ///
 /// 外币账户的余额按它自己的币种记，不跟着变：币种正好是新币种的变回普通账户，其余仍是外币账户；
 /// 它们上面的收支照上面的规则重算主货币金额，但余额不动（余额只按原币增减）。
@@ -67,6 +67,8 @@ final class LocalLedgerCurrencyRepository {
         }
         let context = container.makeManualSaveContext()
         do {
+            // 旧的账本币种要在改账户之前读：它取最早账户的币种，改完就读不到了；订阅价格变化里记的普通订阅价格靠它认出来
+            let previousCode = try BookkeepingCurrency.current(in: context, defaults: defaults)
             let accounts = try context.fetch(FetchDescriptor<Account>())
             // 先记下哪些是外币账户：改完币种后，币种等于新币种的外币账户就不再算外币账户了
             let foreignAccountIDs = Set(accounts.filter(\.isForeignCurrency).map(\.id))
@@ -103,6 +105,23 @@ final class LocalLedgerCurrencyRepository {
                 rule.setForeignAmount(updated)
             }
             for subscription in try context.fetch(FetchDescriptor<UserSubscription>()) {
+                // 价格变化里按旧账本币种记的普通订阅价格，只换符号、不换算，和流水一样；没有要换的就不写回
+                if previousCode != code {
+                    let history = subscription.priceHistory
+                    let relabeled = history.map { change in
+                        change.currencyCode == previousCode
+                            ? UserSubscriptionPriceChange(
+                                effectiveDay: change.effectiveDay,
+                                previousAmount: change.previousAmount,
+                                amount: change.amount,
+                                currencyCode: code
+                            )
+                            : change
+                    }
+                    if relabeled != history {
+                        subscription.priceHistory = relabeled
+                    }
+                }
                 guard let foreign = subscription.foreignAmount else { continue }
                 let (amount, updated) = reconverted(foreign, to: code)
                 subscription.amount = amount ?? subscription.amount

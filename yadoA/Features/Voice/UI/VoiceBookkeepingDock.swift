@@ -74,8 +74,9 @@ struct VoiceBookkeepingDock: View {
                     onOpenChat: { voice.openChat(isSignedIn: authStore.isAuthenticated) },
                     onCreateAccount: { voice.accountCreationTurn = $0 },
                     onOpenRecurringRules: { voice.isRecurringRulesPresented = true },
-                    onOpenSubscriptions: { voice.isSubscriptionsPresented = true },
+                    onOpenSubscription: { voice.openSubscription($0) },
                     onOpenMembership: { voice.isMembershipPresented = true },
+                    onCheckIn: { voice.isCheckInPresented = true },
                     onTouchingChange: { voice.isTouchingCard = $0 },
                     isShowingDetail: voice.presentedTransaction != nil || voice.presentedAccount != nil
                         || voice.isRecurringRulesPresented || voice.isSubscriptionsPresented
@@ -144,11 +145,11 @@ struct VoiceBookkeepingDock: View {
                 // 附属栏计入列表的底部安全区，列表不用再额外留白
                 onButtonHeightChange(0)
             }
-            // 账户、分类可能在别的页面改过，每次回到一级页面重新读一次
-            voice.contextualStrings = VoiceSessionContext.make(
+            // 账户、分类、订阅和常写的备注可能在别的页面改过，每次回到一级页面重新读一次
+            voice.contextualStrings = VoiceSessionContext.recognitionPhrases(
                 container: modelContext.container,
                 locale: locale
-            ).contextualStrings
+            )
             input.prepareRecognizer(locale: locale, contextualStrings: voice.contextualStrings)
         }
         // 未登录时查一次剩余的免费试用次数（离上次不久就不查）；刚退出登录时立即查
@@ -463,12 +464,13 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 }
             }
             .sheet(isPresented: $voice.isSubscriptionsPresented, onDismiss: {
+                voice.subscriptionSheetDetailID = nil
                 // 在订阅列表里点了「截图导入」：弹层关好后再盖上聊天页，把截图发出去
                 voice.sendPendingChatDraft()
             }) {
-                // 列表右侧已有新建按钮，关闭放在左侧
-                closableSheet(close: { voice.isSubscriptionsPresented = false }) {
-                    UserSubscriptionListView()
+                // 根页面是订阅列表，点开的那条推在上面；返回就是全部订阅
+                UserSubscriptionSheetStack(initialDetailID: voice.subscriptionSheetDetailID) {
+                    voice.isSubscriptionsPresented = false
                 }
             }
             .sheet(item: $voice.manualEntryNote) { item in
@@ -490,6 +492,12 @@ private struct VoiceBookkeepingHost: ViewModifier {
             }
             // 卡片上新建被免费版上限拦下时打开；聊天页盖在上面时由聊天页自己弹
             .membershipSheet(isPresented: $voice.isMembershipPresented)
+            // 点数不足时卡片上的「签到领点数」：不切到「我的」，就地弹出签到页，签完关掉还在原来的页面
+            .sheet(isPresented: $voice.isCheckInPresented) {
+                closableSheet(close: { voice.isCheckInPresented = false }) {
+                    CheckInView()
+                }
+            }
             // 聊天页盖在上面时，这些提示由聊天页自己弹，这里弹不出来
             .voiceInputAlerts(
                 voice.input,

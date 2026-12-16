@@ -59,6 +59,9 @@ struct UserSubscriptionLedgerCandidate: Identifiable, Equatable, Sendable {
     /// 最近一笔的支出分类；打开自动记账时预选它。
     let categoryKey: String?
 
+    /// 规律里最早的一笔的记账日；加成订阅时预填为开始订阅的日子。
+    var firstChargeDay: Int? = nil
+
     var id: String { key }
 }
 
@@ -202,7 +205,8 @@ enum UserSubscriptionLedgerDetector {
             .filter { seenDays.insert($0.day).inserted }
         guard items.count >= 2 else { return nil }
 
-        for frequency in UserSubscriptionSchedule.cycles {
+        // 只试常用的四种周期：每两个月、每半年这些在账本里样本太少，容易认错
+        for frequency in UserSubscriptionSchedule.commonCycles {
             let periodic = trailingRun(items, frequency: frequency)
             guard periodic.count >= minimumOccurrences(frequency),
                   let priced = priceRun(periodic),
@@ -223,7 +227,8 @@ enum UserSubscriptionLedgerDetector {
                 lastChargeDay: last.day,
                 nextChargeDay: nextChargeDay,
                 accountID: last.accountID,
-                categoryKey: last.categoryKey
+                categoryKey: last.categoryKey,
+                firstChargeDay: priced.run.first?.day
             )
         }
         return nil
@@ -243,9 +248,9 @@ enum UserSubscriptionLedgerDetector {
         switch frequency {
         case .daily: 0
         case .weekly, .biweekly: 1
-        case .monthly: 4
-        case .quarterly: 6
-        case .yearly: 10
+        case .monthly, .bimonthly: 4
+        case .quarterly, .semiannually: 6
+        case .yearly, .biennially, .triennially: 10
         }
     }
 
@@ -254,9 +259,9 @@ enum UserSubscriptionLedgerDetector {
         switch frequency {
         case .daily: 1
         case .weekly, .biweekly: 3
-        case .monthly: 10
-        case .quarterly: 20
-        case .yearly: 30
+        case .monthly, .bimonthly: 10
+        case .quarterly, .semiannually: 20
+        case .yearly, .biennially, .triennially: 30
         }
     }
 
@@ -427,6 +432,44 @@ struct UserSubscriptionLedgerDismissals {
         var stored = defaults.stringArray(forKey: Self.storageKey) ?? []
         guard !stored.contains(key) else { return }
         stored.append(key)
+        defaults.set(Array(stored.suffix(Self.limit)), forKey: Self.storageKey)
+    }
+}
+
+/// 在候选清单里看过的疑似订阅，存在本机：启动页「账本里像订阅」那一句只在有没看过的时才写，免得天天催。
+///
+/// 和「不是」一样只是这台设备上的提示偏好，不同步、不进备份；清空数据后留着也无妨。
+struct UserSubscriptionLedgerSeenKeys {
+    /// 存在 UserDefaults 里的键。
+    static let storageKey = "subscription.ledgerSuggestions.seenKeys"
+
+    /// 最多记多少个，超过时丢掉最早的。
+    static let limit = UserSubscriptionLedgerDismissals.limit
+
+    /// 读写用的存储；测试传入隔离的实例。
+    let defaults: UserDefaults
+
+    /// 创建存储。
+    ///
+    /// - Parameter defaults: 读写用的存储，默认是标准的 UserDefaults。
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    /// 看过的备注键。
+    var keys: Set<String> {
+        Set(defaults.stringArray(forKey: Self.storageKey) ?? [])
+    }
+
+    /// 记下这几个在清单里看过了。
+    ///
+    /// - Parameter keys: 候选的备注键，按清单里的顺序。
+    func markSeen(_ keys: [String]) {
+        var stored = defaults.stringArray(forKey: Self.storageKey) ?? []
+        var existing = Set(stored)
+        let added = keys.filter { existing.insert($0).inserted }
+        guard !added.isEmpty else { return }
+        stored.append(contentsOf: added)
         defaults.set(Array(stored.suffix(Self.limit)), forKey: Self.storageKey)
     }
 }

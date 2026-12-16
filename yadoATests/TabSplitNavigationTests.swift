@@ -582,7 +582,8 @@ struct TabSplitNavigationTests {
         let allProfileRoutes: [ProfileRoute] = [
             .bills, .billReport(.month(HomeMonth(year: 2026, month: 11)!)), .billReport(.year(2026)),
             .billCategoryEntries(entryType: .expense, categoryID: "expense.dining", period: .month, anchorDay: 20261101),
-            .categories, .recurringRules, .subscriptions, .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
+            .categories, .recurringRules, .subscriptions, .subscriptionDetail(Self.transactionID),
+            .subscriptionDetail(Self.transactionID, expandsCancelGuide: true), .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
             .aiModelTier, .aiTraceConsent, .aiProcessingConsent, .checkIn, .settings, .accountSecurity, .feedback,
             .moreProducts, .developer
         ]

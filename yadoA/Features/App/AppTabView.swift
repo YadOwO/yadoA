@@ -72,12 +72,15 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 统一收支详情入口。
     case transactionDetail(UUID)
 
+    /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
+    case subscription(UUID)
+
     /// 记一笔页面底部有保存栏，两栏时右栏是它就收起语音麦克风。
     var hasOwnBottomBar: Bool {
         switch self {
         case .expenseEntry, .repeatEntry:
             true
-        case .search, .transactionDetail:
+        case .search, .transactionDetail, .subscription:
             false
         }
     }
@@ -118,6 +121,9 @@ enum AccountsRoute: Hashable, TabSplitRoute {
     /// 芽豆有物的物品估值详情：从账户页「芽豆有物」那一行或资产分析的排行进入；只有已授权数据联动、有估值时才有入口。
     case itemValuation
 
+    /// 打开一个订阅：账户页是启动页时，汇总下面「明天扣费」「3 天后扣费」那一行点进来。
+    case subscription(UUID)
+
     /// 账户的二级页面都没有自己的底栏，两栏时语音麦克风常显。
     var hasOwnBottomBar: Bool {
         false
@@ -147,6 +153,11 @@ enum ProfileRoute: Hashable, TabSplitRoute {
 
     /// 订阅页面：每月合计、按分类的饼图和全部订阅。
     case subscriptions
+
+    /// 一条订阅的详情：从订阅页、周期记账「来自订阅」那行或订阅提醒点进来，推在它们上面。
+    ///
+    /// `expandsCancelGuide` 为 `true` 时「怎么退订」一打开就展开（点了试用提醒上的「去取消」）。
+    case subscriptionDetail(UUID, expandsCancelGuide: Bool = false)
 
     /// 云端同步页面。
     case sync
@@ -198,8 +209,9 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         switch self {
         case .feedback, .aiProcessingConsent:
             true
-        case .bills, .billReport, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
-             .aiModelTier, .aiTraceConsent, .checkIn, .settings, .accountSecurity, .moreProducts, .developer:
+        case .bills, .billReport, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
+             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiTraceConsent, .checkIn, .settings,
+             .accountSecurity, .moreProducts, .developer:
             false
         }
     }
@@ -220,6 +232,8 @@ enum ProfileRoute: Hashable, TabSplitRoute {
             RecurringRuleListView()
         case .subscriptions:
             UserSubscriptionListView()
+        case let .subscriptionDetail(subscriptionID, expandsCancelGuide):
+            UserSubscriptionDetailView(subscriptionID: subscriptionID, expandsCancelGuide: expandsCancelGuide)
         case .sync:
             SyncSettingsView()
         case .dataLinks:
@@ -266,6 +280,9 @@ enum ProfileRoute: Hashable, TabSplitRoute {
 struct AppTabView: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.modelContext) private var modelContext
+    /// 通知点进来要打开的页面（目前是订阅提醒对应的订阅详情）；看到后切到「我的」打开并清空。
+    @State private var notificationRouter = AppNotificationRouter.shared
     /// 判断圣诞季用的「今天」；回到前台和跨过午夜时刷新，季节到了或过了不用重启 App。
     @State private var christmasCheckDate = Date.now
     /// 开发页手动指定的圣诞装饰显示与否（`ChristmasSeason.DebugOverride`）；没存表示按日期。
@@ -274,6 +291,10 @@ struct AppTabView: View {
     @Environment(AuthStore.self) private var authStore
     /// 意见反馈的未读回复数，显示在「我的」Tab 的角标上；预览中没有注入时为 nil。
     @Environment(FeedbackStore.self) private var feedback: FeedbackStore?
+    /// 当前账号的签到状态：今天还没签时「我的」Tab 上显示一个小圆点；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 已经在「我的」页看过签到气泡的那一天（服务端日期 `YYYY-MM-DD`）；这一天 Tab 上不再显示签到圆点。
+    @AppStorage(ProfileTabBadge.checkInSeenDateKey) private var checkInDotSeenDate = ""
     /// 隐私政策同意状态；离线模式下不显示语音入口，也不刷新未读数。预览中没有注入时为 nil，按允许联网处理。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     /// 用户选择的启动页面；对应 Tab 排在底部导航第一位，修改后立即重建并重排。
@@ -294,6 +315,8 @@ struct AppTabView: View {
     @State private var balanceHistory = BalanceHistoryStore()
     /// 记账、账户、“我的”是否展开成两栏；由当前显示的两栏容器按可用宽度回报，几个 Tab 宽度相同，共用一个值。
     @State private var isSplitExpanded = false
+    /// 从小组件、控制中心按钮打开 App 时要去的地方。
+    @State private var widgetRouter = WidgetLaunchRouter.shared
 
     /// 冷启动落在哪个 Tab：用户选的启动页面；Debug 构建截 App Store 宣传图时按截图场景指定。
     private static var launchTab: AppTab {
@@ -317,6 +340,15 @@ struct AppTabView: View {
         privacyAgreement?.allowsNetwork ?? true
     }
 
+    /// 「我的」Tab 现在该显示的角标。
+    private var profileTabBadge: ProfileTabBadge {
+        ProfileTabBadge.resolve(
+            unreadFeedbackCount: feedback?.unreadCount ?? 0,
+            checkInStatus: isNetworkAllowed && authStore.isAuthenticated ? aiPoints?.checkInStatus : nil,
+            checkInSeenDate: checkInDotSeenDate
+        )
+    }
+
     /// 当前 Tab 的一级页面是否露在外面；语音入口和会话卡片只在一级页面出现。
     ///
     /// 各一级页面进入二级页面都走路径导航：单栏时路径为空即停在一级页面；两栏时左栏一直是一级页面，
@@ -334,7 +366,40 @@ struct AppTabView: View {
         }
     }
 
-    var body: some View {
+    /// 「我的」Tab 上要显示的角标文字；其他 Tab 不显示角标。
+    ///
+    /// - Parameter tab: 要取角标的 Tab。
+    /// - Returns: 交给 `.badge(_:)` 的文字；不显示时为 nil。
+    private func tabBadge(for tab: AppTab) -> Text? {
+        tab == .profile ? profileTabBadge.label : nil
+    }
+
+    /// 「我的」页根页面正露在外面、能看到签到气泡时，当前签到状态的服务端日期；否则为 nil。
+    ///
+    /// 要求当前选中「我的」Tab，且 `ProfileView` 根页面可见：单栏时路径为空，两栏时左栏一直是根页面；
+    /// 同时允许联网、已经登录（签到气泡只在这时出现）。停在「我的」二级页面或从通知直接打开订阅详情时为 nil，不算看过。
+    private var profileCheckInDateOnScreen: String? {
+        guard selectedTab == .profile,
+              profilePath.isEmpty || isSplitExpanded,
+              isNetworkAllowed,
+              authStore.isAuthenticated
+        else { return nil }
+        return aiPoints?.checkInStatus?.date
+    }
+
+    /// 刷新意见反馈未读数和签到状态的时机。
+    private var feedbackUnreadTrigger: FeedbackUnreadTrigger {
+        FeedbackUnreadTrigger(
+            userID: authStore.userID,
+            isActive: scenePhase == .active,
+            isNetworkAllowed: isNetworkAllowed
+        )
+    }
+
+    /// 底部导航本身：各 Tab 的页面、角标、麦克风附属栏，以及按启动页面重排时整体重建的 `.id`。
+    ///
+    /// 语音弹层等挂在 `body` 里、这里的 `.id` 外面，重排 Tab 时不会重建。
+    private var tabView: some View {
         TabView(selection: $selectedTab) {
             ForEach(AppTab.ordered(startingWith: startPage.tab), id: \.self) { tab in
                 Tab(value: tab) {
@@ -342,8 +407,8 @@ struct AppTabView: View {
                 } label: {
                     Label(tab.title(locale: locale), systemImage: tab.symbolName)
                 }
-                // 意见反馈有未读回复时在「我的」上显示条数，为 0 时不显示角标
-                .badge(tab == .profile ? feedback?.unreadCount ?? 0 : 0)
+                // 「我的」上的角标：意见反馈未读条数优先，没有时今天还没签到就显示一个小圆点
+                .badge(tabBadge(for: tab))
             }
         }
         .tabBarMinimizeOnScrollDownIfAvailable()
@@ -352,6 +417,10 @@ struct AppTabView: View {
         // 系统 Tab Bar 原地重排时图标与标题会错位，顺序变化时整体重建；
         // 各导航路径保存在本视图，重建后仍然保留。
         .id(startPage)
+    }
+
+    var body: some View {
+        tabView
         // 会话、计时与弹层挂在 .id 外面，重排 Tab 时不会重建
         .voiceBookkeepingHost(voice)
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它
@@ -365,15 +434,15 @@ struct AppTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             christmasCheckDate = .now
+            // 跨过零点后服务端的「今天」也换了，重新看今天签没签
+            Task { await aiPoints?.refreshCheckInStatus() }
         }
-        // App 启动、回到前台、换账号或退出登录时刷新意见反馈的未读数；退出登录时清零
-        .task(id: FeedbackUnreadTrigger(
-            userID: authStore.userID,
-            isActive: scenePhase == .active,
-            isNetworkAllowed: isNetworkAllowed
-        )) {
-            guard scenePhase == .active else { return }
-            await feedback?.refreshUnread()
+        // App 启动、回到前台、换账号或退出登录时刷新意见反馈未读数和签到状态
+        .modifier(ProfileBadgeRefreshModifier(trigger: feedbackUnreadTrigger, feedback: feedback, aiPoints: aiPoints))
+        // 到了「我的」根页面就看到签到气泡了，记下这一天，之后 Tab 上不再催；第二天没签再出现
+        .onChange(of: profileCheckInDateOnScreen, initial: true) { _, date in
+            guard let date else { return }
+            checkInDotSeenDate = date
         }
         // 当前 Tab 往下进页面时收起会话卡片；只按导航路径变深判断，切到停在二级页面的 Tab 不算
         .onChange(of: homePath.count) { oldDepth, newDepth in
@@ -402,6 +471,93 @@ struct AppTabView: View {
             guard isCompleted else { return }
             selectedTab = startPage.tab
         }
+        // 点了订阅提醒：冷启动时代理比这里先收到，出现时也看一次
+        .onChange(of: notificationRouter.pendingSubscription, initial: true) { _, request in
+            guard let request else { return }
+            notificationRouter.pendingSubscription = nil
+            openSubscriptionFromNotification(request)
+        }
+        // 点了小组件或控制中心按钮：冷启动时跳转先存着，根导航出现时（initial）取走
+        .onChange(of: widgetRouter.pending, initial: true) { _, link in
+            guard link != nil, let link = widgetRouter.takePending() else { return }
+            openFromWidget(link)
+        }
+    }
+
+    /// 点订阅提醒进来：切到「我的」，打开订阅页再推入这条订阅的详情；订阅已经删了就停在订阅页。
+    ///
+    /// 盖在最上面的聊天页先收起，不然详情被它挡住。两栏时右栏换成订阅页、详情推在它上面。
+    ///
+    /// - Parameter request: 打开请求。
+    private func openSubscriptionFromNotification(_ request: UserSubscriptionOpenRequest) {
+        voice.isChatPresented = false
+        let exists = (try? modelContext.userSubscription(id: request.subscriptionID)) != nil
+        selectedTab = .profile
+        profilePath = exists
+            ? [.subscriptions, .subscriptionDetail(request.subscriptionID, expandsCancelGuide: request.expandsCancelGuide)]
+            : [.subscriptions]
+    }
+
+    /// 记账页上是不是开着记一笔表单（单栏时推进去的，或两栏时的右栏）；开着时小组件不替换它，免得填到一半的内容没了。
+    private var isEditingHomeEntry: Bool {
+        homePath.contains { $0.hasOwnBottomBar }
+    }
+
+    /// 按小组件、控制中心按钮的意思打开记账页。
+    ///
+    /// 都先切到记账页。记一笔表单开着时只切过去，不动表单；其他二级页面在单栏时收回一级页面（两栏时一级页面一直在左栏）。
+    /// - Parameter link: 要去的地方。
+    private func openFromWidget(_ link: WidgetLink) {
+        selectedTab = .home
+        switch link {
+        case .home:
+            guard !isEditingHomeEntry else { return }
+            returnHomeToRoot()
+        case .voice:
+            guard !isEditingHomeEntry else { return }
+            returnHomeToRoot()
+            // 离线模式没有语音入口，停在记账页即可
+            guard isNetworkAllowed else { return }
+            // 小组件不能录音，App 也是按住说话：等麦克风出现后让它跳一下、浮出「按住说话」的提示
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                VoiceEntryBeacon.shared.pulse()
+                VoiceEntryBeacon.shared.showHint()
+            }
+        case let .newEntry(categoryKey):
+            guard !isEditingHomeEntry else { return }
+            homePath = TabSplitPath.opening(newEntryRoute(categoryKey: categoryKey))
+        case let .entry(transactionID):
+            guard !isEditingHomeEntry else { return }
+            returnHomeToRoot()
+            // 小票由记账页弹出，等它可见时取走
+            widgetRouter.pendingQuickEdit = transactionID
+        }
+    }
+
+    /// 单栏时把记账页收回一级页面；两栏时一级页面一直在左栏，右栏不用动。
+    private func returnHomeToRoot() {
+        if !isSplitExpanded {
+            homePath = []
+        }
+    }
+
+    /// 记一笔的路由：带着还存在的支出分类时分类已选好、直接输金额，否则和右上角「＋」一样。
+    ///
+    /// - Parameter categoryKey: 小组件上点的分类；分类可能已经被删了。
+    private func newEntryRoute(categoryKey: String?) -> HomeRoute {
+        let catalog = BookkeepingCategoryCatalog(
+            categories: (try? modelContext.fetch(FetchDescriptor<BookkeepingCategory>())) ?? []
+        )
+        guard let categoryKey,
+              catalog.items(for: .expense).contains(where: { $0.key == categoryKey })
+        else { return .expenseEntry }
+        let draft = DiningExpenseDraft(
+            entryType: .expense,
+            expenseCategoryKey: categoryKey,
+            transactionDay: TransactionDay.encode(.now, calendar: .current)
+        )
+        return .repeatEntry(draft)
     }
 
     /// 当前 Tab 往下进了页面时收起语音卡片；对话段不结束，内容仍在聊天页。
@@ -434,6 +590,9 @@ struct AppTabView: View {
             }
         case let .transactionDetail(transactionID):
             BookkeepingTransactionDetailView(transactionID: transactionID)
+        case let .subscription(subscriptionID):
+            // 首页「今天/明天/几天后扣费」那行点开的订阅详情
+            UserSubscriptionDetailView(subscriptionID: subscriptionID)
         }
     }
 
@@ -486,6 +645,9 @@ struct AppTabView: View {
                     AssetAnalysisView()
                 case .itemValuation:
                     ItemValuationDetailView()
+                case let .subscription(subscriptionID):
+                    // 账户页是启动页时，汇总下面「几天后扣费」那行点开的订阅详情
+                    UserSubscriptionDetailView(subscriptionID: subscriptionID)
                 }
             }
         case .profile:
@@ -509,6 +671,12 @@ struct AppTabView: View {
             .environment(\.profileRootReturn, ProfileRootReturnAction { toast in
                 profilePath = []
                 profileToast = toast
+            })
+            // 订阅页、周期记账「来自订阅」那行点开订阅：详情推在当前页面上面，两栏时在右栏里往下推
+            .environment(\.subscriptionDetailOpen, UserSubscriptionDetailOpenAction { subscriptionID in
+                let route = ProfileRoute.subscriptionDetail(subscriptionID)
+                guard profilePath.last != route else { return }
+                profilePath.append(route)
             })
         }
     }
@@ -582,7 +750,56 @@ private struct HomeExpenseEntryPage: View {
     }
 }
 
-/// 触发刷新意见反馈未读数的条件：账号变化、App 回到前台，或同意隐私政策后允许联网。
+/// 「我的」Tab 上的角标：意见反馈有未读回复时显示条数；没有未读、今天还没签到、今天也还没去过「我的」页时显示一个小圆点。
+///
+/// 圆点只是轻轻提醒一下：去过「我的」页（看到了签到气泡）当天就不再出现，不签也不会一直挂着；第二天还没签再出现。
+/// 未读条数比签到要紧，两个同时有时只显示条数，进了「我的」页签到气泡照样在。
+enum ProfileTabBadge: Equatable {
+    /// 不显示角标。
+    case none
+
+    /// 意见反馈的未读回复条数。
+    case count(Int)
+
+    /// 今天还没签到的小圆点。
+    case checkInDot
+
+    /// 记录「哪一天已经在“我的”页看过签到气泡」的本机偏好键。
+    static let checkInSeenDateKey = "checkIn.tabDotSeenDate"
+
+    /// 按未读条数和签到状态决定角标。
+    ///
+    /// - Parameters:
+    ///   - unreadFeedbackCount: 意见反馈未读回复数。
+    ///   - checkInStatus: 当前账号的签到状态；未登录、离线或还没拿到时为 nil，不显示圆点。
+    ///   - checkInSeenDate: 已在「我的」页看过签到气泡的那一天（服务端日期），没看过时为空字符串。
+    /// - Returns: 要显示的角标。
+    static func resolve(unreadFeedbackCount: Int, checkInStatus: AICheckInStatus?, checkInSeenDate: String) -> ProfileTabBadge {
+        if unreadFeedbackCount > 0 {
+            return .count(unreadFeedbackCount)
+        }
+        if let checkInStatus, !checkInStatus.checkedIn, checkInStatus.date != checkInSeenDate {
+            return .checkInDot
+        }
+        return .none
+    }
+
+    /// 交给 `.badge(_:)` 的文字；不显示时为 nil。
+    ///
+    /// 圆点用一个空格：系统 Tab Bar 把它画成不带数字的红点；不用空字符串，免得被当成没有角标。
+    var label: Text? {
+        switch self {
+        case .none:
+            nil
+        case let .count(count):
+            Text(count, format: .number)
+        case .checkInDot:
+            Text(verbatim: " ")
+        }
+    }
+}
+
+/// 意见反馈未读数和签到状态的刷新时机：App 启动、回到前台、换账号或退出登录、同意隐私政策后。
 private struct FeedbackUnreadTrigger: Equatable {
     /// 当前登录账号；退出登录时为 nil。
     let userID: String?
@@ -592,6 +809,34 @@ private struct FeedbackUnreadTrigger: Equatable {
 
     /// 是否允许联网；同意隐私政策后变为 true，立即重新刷新一次。
     let isNetworkAllowed: Bool
+}
+
+/// 按 `FeedbackUnreadTrigger` 的时机刷新「我的」Tab 角标用到的数据：意见反馈未读数和签到状态。
+///
+/// 从 `AppTabView.body` 拆出来，缩短修饰符链；只在 App 处于前台时刷新。
+private struct ProfileBadgeRefreshModifier: ViewModifier {
+    /// 刷新时机；变化时重新执行两个任务。
+    let trigger: FeedbackUnreadTrigger
+
+    /// 意见反馈的未读数；预览中没有注入时为 nil。
+    let feedback: FeedbackStore?
+
+    /// 签到状态；预览中没有注入时为 nil。
+    let aiPoints: AIPointsStore?
+
+    func body(content: Content) -> some View {
+        content
+            // App 启动、回到前台、换账号或退出登录时刷新意见反馈的未读数；退出登录时清零
+            .task(id: trigger) {
+                guard trigger.isActive else { return }
+                await feedback?.refreshUnread()
+            }
+            // 同样的时机刷新签到状态，决定「我的」上要不要显示签到圆点；未登录时 store 自己清空状态
+            .task(id: trigger) {
+                guard trigger.isActive else { return }
+                await aiPoints?.refreshCheckInStatus()
+            }
+    }
 }
 
 #Preview {

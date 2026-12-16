@@ -1,27 +1,11 @@
 import Foundation
 
-/// 订阅页给谁看哪一版：会员看「概览 | 日历」完整版，非会员看基础版列表。
-enum UserSubscriptionPageStyle: Equatable, Sendable {
-    /// 基础版：顶部每月合计和分类饼图，下面按下次扣费排列全部订阅；免费版最多记 3 个。
-    case basic
-
-    /// 完整版：顶部切换概览与日历，有近期扣费卡叠、本月实扣和月历；只给会员。
-    case full
-
-    /// 按会员身份选一版。
-    ///
-    /// - Parameter isMember: 是否是会员；没注入会员状态时为 `nil`，和订阅上限一样不做限制，按完整版显示（预览、单元测试）。
-    init(isMember: Bool?) {
-        self = (isMember ?? true) ? .full : .basic
-    }
-}
-
 /// 订阅页顶部的视图模式：概览或月历。
 enum UserSubscriptionPageMode: String, CaseIterable, Hashable, Sendable {
-    /// 概览：近期扣费扇形卡叠、本月三态汇总、全部订阅票据与常年分类构成。
+    /// 概览：人人都有。近期扣费扇形卡叠、本月三态汇总、全部订阅票据、常年分类构成和收起来的「已结束」。
     case overview
 
-    /// 日历：按自然月查看每天的扣费排期与当月全部扣费明细。
+    /// 日历：按自然月查看每天的扣费排期与当月全部扣费明细；只给会员。
     case calendar
 
     /// 模式名称的本地化键。
@@ -131,7 +115,7 @@ struct UserSubscriptionUpcomingItem: Identifiable, Equatable {
     /// 稳定标识（订阅 UUID 加扣费业务日）。
     let id: String
 
-    /// 对应的订阅 UUID，点击卡片可直接打开编辑页。
+    /// 对应的订阅 UUID，点击卡片打开它的详情页。
     let subscriptionID: UUID
 
     /// 订阅名称。
@@ -160,6 +144,27 @@ struct UserSubscriptionUpcomingItem: Identifiable, Equatable {
 
     /// 主货币与可选原币金额。
     let amount: UserSubscriptionTicketAmount
+}
+
+/// 卡叠当前看着的那张卡片：记卡片本身，加订阅、删订阅、改扣费日以后还能找回来（见 `upcomingIndex(for:in:)`）。
+struct UserSubscriptionUpcomingSelection: Equatable {
+    /// 卡片标识（订阅 UUID 加扣费业务日）。
+    let itemID: String
+
+    /// 卡片对应的订阅；这张卡片没了时先找同一个订阅的其他卡片。
+    let subscriptionID: UUID
+
+    /// 卡片的扣费业务日 `YYYYMMDD`；订阅也没了时找这天及以后最近的一张。
+    let chargeDay: Int
+
+    /// 记下一张卡片。
+    ///
+    /// - Parameter item: 选中的卡片。
+    init(item: UserSubscriptionUpcomingItem) {
+        itemID = item.id
+        subscriptionID = item.subscriptionID
+        chargeDay = item.chargeDay
+    }
 }
 
 /// 时间刻度尺上的一个日历日刻度（围绕当前选中卡片的扣费日左右展开）。
@@ -209,6 +214,24 @@ struct UserSubscriptionMonthSummaryPresentation: Equatable {
     let pendingCount: Int
 }
 
+/// 概览底部收起来的「已结束」一组：取消后过了能用的日子的订阅，和取消后一共省下的钱。
+struct UserSubscriptionEndedGroup: Equatable {
+    /// 已结束的订阅行，顺序与列表一致。
+    let rows: [UserSubscriptionRowPresentation]
+
+    /// 取消后已省下的钱（主货币）；为 0 时标题不写这半句。
+    let savedAmount: Decimal
+}
+
+/// 概览里的订阅票据：主列表和底部「已结束」一组。
+struct UserSubscriptionOverviewSections: Equatable {
+    /// 主列表：订阅中、试用中、还能用的已取消，以及来自更新版本的。
+    let current: [UserSubscriptionRowPresentation]
+
+    /// 已结束的一组；没有已结束的订阅时为 `nil`。
+    let ended: UserSubscriptionEndedGroup?
+}
+
 /// 订阅页底部的常年折算合计和按分类饼图数据。
 struct UserSubscriptionSummary: Equatable {
     /// 平均每月的花费：只算订阅中的，年付、季付、周付都折到每个月。
@@ -229,11 +252,99 @@ enum UserSubscriptionListPresentation {
     /// 近期卡叠向前收集的天数窗口；窗口外若有更远的下次扣费也会保底纳入。
     private static let upcomingWindowDays = 35
 
-    /// 近期卡叠最多展示的扣费张数。
+    /// 近期卡叠里周付这类重复几期最多凑到的张数；每个订阅的下一期不受它限制，总会在卡叠里。
     private static let maxUpcomingItems = 12
 
     /// 票据上直接写出「X 天后」的天数上限。
     private static let countdownBadgeMaxDays = 14
+
+    /// 概览顶部卡叠最少要几个在扣费（订阅中、试用中）的订阅才画：少于这个数时下面的票据一眼看得全，卡叠只是重复一遍。
+    static let upcomingFanMinimumSubscriptions = 4
+
+    /// 概览顶部要不要画近期扣费卡叠：在扣费的订阅至少 4 个时才画。
+    ///
+    /// - Parameters:
+    ///   - subscriptions: 全部订阅。
+    ///   - today: 今天的 `YYYYMMDD`。
+    /// - Returns: 是否画卡叠。
+    static func showsUpcomingFan(subscriptions: [UserSubscription], today: Int) -> Bool {
+        subscriptions.filter { $0.phase(today: today).upcomingChargeDay != nil }.count >= upcomingFanMinimumSubscriptions
+    }
+
+    /// 把列表行分成概览主列表和底部「已结束」一组。
+    ///
+    /// 已取消并且过了能用的日子的（已到期）收进「已结束」；还能用的已取消订阅照旧留在主列表，写「可用至 …」。
+    ///
+    /// - Parameters:
+    ///   - rows: `rows(...)` 排好序的全部列表行。
+    ///   - subscriptions: 全部订阅。
+    ///   - today: 今天的 `YYYYMMDD`。
+    ///   - ledgerCurrencyCode: 账本币种，省下的钱按它算。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币。
+    ///   - calendar: 把添加时间换成业务日用的日历。
+    /// - Returns: 主列表和「已结束」一组。
+    static func overviewSections(
+        rows: [UserSubscriptionRowPresentation],
+        subscriptions: [UserSubscription],
+        today: Int,
+        ledgerCurrencyCode: String,
+        latestRate: (String) -> Decimal? = { _ in nil },
+        calendar: Calendar
+    ) -> UserSubscriptionOverviewSections {
+        let ended = subscriptions.filter { $0.phase(today: today) == .expired }
+        guard !ended.isEmpty else { return UserSubscriptionOverviewSections(current: rows, ended: nil) }
+        let endedIDs = Set(ended.map(\.id))
+        let totalSaved = ended.reduce(Decimal.zero) { total, subscription in
+            total + savedAmount(
+                for: subscription,
+                today: today,
+                ledgerCurrencyCode: ledgerCurrencyCode,
+                latestRate: latestRate,
+                calendar: calendar
+            )
+        }
+        return UserSubscriptionOverviewSections(
+            current: rows.filter { !endedIDs.contains($0.id) },
+            ended: UserSubscriptionEndedGroup(
+                rows: rows.filter { endedIDs.contains($0.id) },
+                savedAmount: totalSaved
+            )
+        )
+    }
+
+    /// 一个已结束的订阅取消后省下的钱：从 `max(还能用到哪天, 添加那天)` 之后的第一期起，到今天为止（含今天）本该扣的次数，
+    /// 乘以最后的价格，按主货币算（外币订阅按今天的汇率，和合计一样）。
+    ///
+    /// 用添加那天兜底：取消以后才记进来的订阅，只算记进来以后省下的。
+    ///
+    /// - Parameters:
+    ///   - subscription: 订阅；不是已结束（已到期）的、周期不认识的为 0。
+    ///   - today: 今天的 `YYYYMMDD`。
+    ///   - ledgerCurrencyCode: 账本币种。
+    ///   - latestRate: 查最新汇率：传入原币代码，返回 1 原币折合多少主货币。
+    ///   - calendar: 把添加时间换成业务日用的日历。
+    /// - Returns: 省下的钱，不取整，展示时再按币种格式化。
+    static func savedAmount(
+        for subscription: UserSubscription,
+        today: Int,
+        ledgerCurrencyCode: String,
+        latestRate: (String) -> Decimal? = { _ in nil },
+        calendar: Calendar
+    ) -> Decimal {
+        guard subscription.phase(today: today) == .expired,
+              let accessEndDay = subscription.accessEndDay,
+              let frequency = subscription.frequency
+        else { return 0 }
+        let createdDay = TransactionDay.encode(subscription.createdAt, calendar: calendar)
+        let count = UserSubscriptionSchedule.chargeCount(
+            after: max(accessEndDay, createdDay),
+            through: today,
+            anchorDay: subscription.anchorDay,
+            frequency: frequency
+        )
+        guard count > 0 else { return 0 }
+        return subscription.ledgerAmount(mainCurrencyCode: ledgerCurrencyCode, latestRate: latestRate) * Decimal(count)
+    }
 
     /// 生成穿孔票据列表行：订阅中、试用中的按下一次扣费从近到远，其次是已取消的，已到期的放最后。
     ///
@@ -289,8 +400,9 @@ enum UserSubscriptionListPresentation {
 
     /// 生成概览顶部的「即将扣费」扇形卡叠数据，按扣费日从近到远排列。
     ///
-    /// 收集未来 35 天内的全部扣费（周付会列出近期多期），并保证每条在扣或试用订阅至少放入它的下一次扣费，
-    /// 最多保留最近 12 笔；只有已取消或已到期订阅时返回空数组。
+    /// 收集未来 35 天内的全部扣费（周付会列出近期多期）。每条在扣或试用订阅的下一次扣费总在卡叠里，再远也不会被挤掉，
+    /// 刚加的订阅因此一定看得到；之后的几期只用来把卡叠凑到 12 张，超出时先去掉最远的。
+    /// 同一天扣的几张按添加先后排，后加的排在后面，已有的不挪位置。只有已取消或已到期订阅时返回空数组。
     ///
     /// - Parameters:
     ///   - subscriptions: 全部订阅。
@@ -328,6 +440,8 @@ enum UserSubscriptionListPresentation {
             let subscription: UserSubscription
             let chargeDay: Int
             let isTrialFirstCharge: Bool
+            /// 是不是这个订阅的下一次扣费（不是之后的重复几期）。
+            let isNextCharge: Bool
         }
 
         var rawItems: [RawUpcoming] = []
@@ -351,20 +465,33 @@ enum UserSubscriptionListPresentation {
                         RawUpcoming(
                             subscription: subscription,
                             chargeDay: day,
-                            isTrialFirstCharge: isTrial && offset == 0
+                            isTrialFirstCharge: isTrial && offset == 0,
+                            isNextCharge: offset == 0
                         )
                     )
                 }
             }
         }
 
+        // 卡叠是一条时间线：按扣费日从近到远；同一天的先加的在前，新加的排到同一天最后
         rawItems.sort { lhs, rhs in
             if lhs.chargeDay != rhs.chargeDay { return lhs.chargeDay < rhs.chargeDay }
-            if lhs.subscription.name != rhs.subscription.name { return lhs.subscription.name < rhs.subscription.name }
+            if lhs.subscription.createdAt != rhs.subscription.createdAt {
+                return lhs.subscription.createdAt < rhs.subscription.createdAt
+            }
             return lhs.subscription.id.uuidString < rhs.subscription.id.uuidString
         }
 
-        return rawItems.prefix(maxUpcomingItems).map { entry in
+        // 每个订阅的下一期都留着；重复的几期从近到远补，补到 12 张为止
+        var repeatSlots = max(0, maxUpcomingItems - rawItems.filter(\.isNextCharge).count)
+        let keptItems = rawItems.filter { entry in
+            if entry.isNextCharge { return true }
+            guard repeatSlots > 0 else { return false }
+            repeatSlots -= 1
+            return true
+        }
+
+        return keptItems.map { entry in
             let daysUntil = max(0, UserSubscriptionSchedule.daysBetween(from: today, to: entry.chargeDay, calendar: gregorian))
             let countdownTitle: String
             if daysUntil == 0 {
@@ -448,6 +575,85 @@ enum UserSubscriptionListPresentation {
                 targetItemIndex: firstIndexByDay[encoded]
             )
         }
+    }
+
+    /// 卡叠当前选中的是第几张：按记下的那张卡片找，而不是按原来的位置，前面插进或删掉卡片时不会悄悄换成别的。
+    ///
+    /// 找的顺序：同一张卡片 → 同一个订阅里离原来那天最近的一张（改了扣费日时跟着它走；前后一样近时取晚的）
+    /// → 原来那天及以后最近的一张 → 最后一张。
+    /// 还没选过时是第一张。
+    ///
+    /// - Parameters:
+    ///   - selection: 记下的选中卡片；还没选过时为 `nil`。
+    ///   - items: 当前的近期扣费卡片。
+    /// - Returns: 选中卡片的下标；没有卡片时为 0。
+    static func upcomingIndex(
+        for selection: UserSubscriptionUpcomingSelection?,
+        in items: [UserSubscriptionUpcomingItem]
+    ) -> Int {
+        guard let selection, !items.isEmpty else { return 0 }
+        if let exact = items.firstIndex(where: { $0.id == selection.itemID }) {
+            return exact
+        }
+        // 同一个订阅按真实相差天数找最近的一张：改早扣费日后不会跳到下一期，原来那张被裁掉时也不会偏向更早的
+        let sameSubscription = items.indices
+            .filter { items[$0].subscriptionID == selection.subscriptionID }
+            .map { (index: $0, distance: calendarDayDistance(from: selection.chargeDay, to: items[$0].chargeDay)) }
+        let closest = sameSubscription.min { lhs, rhs in
+            if lhs.distance != rhs.distance { return lhs.distance < rhs.distance }
+            return items[lhs.index].chargeDay > items[rhs.index].chargeDay
+        }
+        if let closest {
+            return closest.index
+        }
+        return items.firstIndex { $0.chargeDay >= selection.chargeDay } ?? items.count - 1
+    }
+
+    /// 算相差天数用的固定 UTC 公历，不受设备时区和夏令时影响。
+    private static let dayDistanceCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return calendar
+    }()
+
+    /// 两个 `YYYYMMDD` 业务日之间相差多少个日历日（取绝对值）。
+    ///
+    /// 不能直接拿整数相减：跨月、跨年时差值不是真实天数（例如 12 月 31 日到 1 月 1 日差 8870）。
+    ///
+    /// - Parameters:
+    ///   - from: 起始业务日 `YYYYMMDD`。
+    ///   - to: 结束业务日 `YYYYMMDD`。
+    /// - Returns: 相差的天数；任一日期无法解析时为 `Int.max`，排在最后。
+    private static func calendarDayDistance(from: Int, to: Int) -> Int {
+        guard let fromDate = TransactionDay.date(from: from, calendar: dayDistanceCalendar),
+              let toDate = TransactionDay.date(from: to, calendar: dayDistanceCalendar),
+              let days = dayDistanceCalendar.dateComponents([.day], from: fromDate, to: toDate).day
+        else { return Int.max }
+        return abs(days)
+    }
+
+    /// 新卡插进卡叠之前，卡叠先滑到哪一张：插进去以后紧挨在它后面的那张；插在最后时是原来的最后一张。
+    ///
+    /// 先滑到这里再让开、插进去，滑动的方向就说明了新卡比刚才看着的那张早还是晚。
+    ///
+    /// - Parameters:
+    ///   - lead: 要插进去的新卡（同一次加了好几张时是最早的那张）。
+    ///   - items: 插进去以后的全部卡片。
+    ///   - previousItems: 插进去之前卡叠里的卡片。
+    /// - Returns: 在 `previousItems` 里的下标；原来没有卡片时为 `nil`。
+    static func upcomingInsertionSpot(
+        for lead: UserSubscriptionUpcomingItem,
+        in items: [UserSubscriptionUpcomingItem],
+        previousItems: [UserSubscriptionUpcomingItem]
+    ) -> Int? {
+        guard !previousItems.isEmpty else { return nil }
+        let previousIDs = Set(previousItems.map(\.id))
+        if let leadIndex = items.firstIndex(where: { $0.id == lead.id }),
+           let following = items[(leadIndex + 1)...].first(where: { previousIDs.contains($0.id) }),
+           let spot = previousItems.firstIndex(where: { $0.id == following.id }) {
+            return spot
+        }
+        return previousItems.count - 1
     }
 
     /// 计算某个自然月的实际扣费三态汇总（已扣 / 今天扣 / 待扣）。

@@ -275,7 +275,7 @@ struct AIChatPresentationTests {
         #expect(VoiceChangeOpenTarget.resolve(AIChatChangeSnapshot(change: removedAccount), in: changes) == nil)
         #expect(VoiceChangeOpenTarget.resolve(AIChatChangeSnapshot(change: rule), in: changes) == .recurringRules)
         #expect(VoiceChangeOpenTarget.resolve(AIChatChangeSnapshot(change: removedRule), in: changes) == nil)
-        #expect(VoiceChangeOpenTarget.resolve(AIChatChangeSnapshot(change: subscription), in: changes) == .subscriptions)
+        #expect(VoiceChangeOpenTarget.resolve(AIChatChangeSnapshot(change: subscription), in: changes) == .subscription(subscriptionID))
         #expect(VoiceChangeOpenTarget.resolve(AIChatChangeSnapshot(change: removedSubscription), in: changes) == nil)
     }
 

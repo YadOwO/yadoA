@@ -113,6 +113,9 @@ private enum AIChatRoute: Hashable {
 
     /// 订阅列表；订阅在列表里查看和编辑。
     case subscriptions
+
+    /// 一条订阅的详情：点结果卡片上的订阅，或在本页打开的订阅列表、周期记账里点开订阅。
+    case subscription(UUID)
 }
 
 /// 和 AI 的对话页：只有一条连续的记录，上下文按时间自动分段。
@@ -142,6 +145,9 @@ struct AIChatView: View {
 
     /// 是否打开会员页：新建订阅或周期记账被免费版上限拦下时，从那一轮下面的入口打开。
     @State private var isMembershipPresented = false
+
+    /// 是否打开每日签到：点数不足、今天还没签到时，从那一轮下面的入口打开。
+    @State private var isCheckInPresented = false
 
     /// 因为没有账户没能记上、正在为它新建账户的一轮；建好后接着处理这句话。
     @State private var accountCreationTurn: VoiceSession.Turn?
@@ -191,9 +197,16 @@ struct AIChatView: View {
                         RecurringRuleListView()
                     case .subscriptions:
                         UserSubscriptionListView()
+                    case let .subscription(id):
+                        UserSubscriptionDetailView(subscriptionID: id)
                     }
                 }
         }
+        // 本页打开的订阅列表、周期记账里点订阅：详情推在本页的导航路径上
+        .environment(\.subscriptionDetailOpen, UserSubscriptionDetailOpenAction { id in
+            guard path.last != .subscription(id) else { return }
+            path.append(.subscription(id))
+        })
         .task {
             history?.loadLatest()
             refreshLedgerState()
@@ -235,6 +248,17 @@ struct AIChatView: View {
         }
         // 聊天页是全屏盖住的，根导航的会员页弹层盖不上来，由这里弹
         .membershipSheet(isPresented: $isMembershipPresented)
+        // 签到页同理由这里弹；签完关掉回到对话，可以点「重新发送」
+        .sheet(isPresented: $isCheckInPresented) {
+            NavigationStack {
+                CheckInView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(text("common.close"), systemImage: "xmark") { isCheckInPresented = false }
+                        }
+                    }
+            }
+        }
         .voiceInputAlerts(
             input,
             guestTrialLimit: voice.guestTrial.limit,
@@ -459,7 +483,7 @@ struct AIChatView: View {
         AIChatStatus.resolve(isListening: false, processingTurn: row.liveTurn).text(locale: locale)
     }
 
-    /// 这一轮的纸条上能做的事：详情都能看，撤销和就地确认账户只有当前对话段才有。
+    /// 这一轮的纸条上能做的事：详情都能看，撤销、就地确认账户和新建建议的分类只有当前对话段才有。
     private func resultActions(for row: AIChatRow) -> AIChatResultActions {
         var actions = AIChatResultActions(open: { open($0) })
         guard let turn = row.liveTurn, let session, !turn.isUndone else { return actions }
@@ -471,6 +495,9 @@ struct AIChatView: View {
                 session.confirmInferredAccount(turnID: turn.id, changeID: change.id, accountID: accountID)
             }
             actions.accountOptions = { session.currentContext().accounts }
+            actions.createSuggestedCategory = { change in
+                session.createSuggestedCategory(turnID: turn.id, changeID: change.id)
+            }
         }
         return actions
     }
@@ -482,7 +509,7 @@ struct AIChatView: View {
         case .created, .updated, .deleted: .transaction(targetID)
         case .account: .account(targetID)
         case .recurring: .recurringRules
-        case .subscription: .subscriptions
+        case .subscription: .subscription(targetID)
         }
         path.append(route)
     }
@@ -516,6 +543,7 @@ struct AIChatView: View {
             onCreateAccount: { accountCreationTurn = turn },
             onRetry: { voice.resend(turn) },
             onOpenMembership: { isMembershipPresented = true },
+            onCheckIn: { isCheckInPresented = true },
             showsUndo: false,
             modelScope: .chat
         )
