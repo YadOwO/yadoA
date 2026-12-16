@@ -15128,19 +15128,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voice entry: say it, and it's recorded"
+            "value" : "Voice entry: free points on your first sign-in, enough for dozens of sentences"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "语音记账：说一句话，自动记好"
+            "value" : "语音记账：首次登录送点数，够说几十句"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "語音記帳：說一句話，自動記好"
+            "value" : "語音記帳：首次登入送點數，夠說幾十句"
           }
         }
       }
@@ -31645,102 +31645,6 @@
         }
       }
     },
-    "onboarding.account.ask.firstTime" : {
-      "comment" : "首次引导：第一次用芽豆系列",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I'm New"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第一次用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第一次用"
-          }
-        }
-      }
-    },
-    "onboarding.account.ask.message" : {
-      "comment" : "首次引导说明芽豆系列共用账号",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yado apps share one account. If you've used one, sign in with the same account here."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比如芽豆有物。芽豆系列共用一个账号，用过的话登录同一个就行。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比如芽豆有物。芽豆系列共用一個帳號，用過的話登入同一個就行。"
-          }
-        }
-      }
-    },
-    "onboarding.account.ask.title" : {
-      "comment" : "首次引导询问是否用过芽豆系列",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Used another Yado app before?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用过芽豆系列的其他 App 吗？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用過芽豆系列的其他 App 嗎？"
-          }
-        }
-      }
-    },
-    "onboarding.account.ask.used" : {
-      "comment" : "首次引导：用过芽豆系列，去登录",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yes, Sign In"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用过，登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用過，登入"
-          }
-        }
-      }
-    },
     "onboarding.account.localContinue" : {
       "comment" : "首次引导登录或同步没成功时继续的按钮",
       "extractionState" : "manual",
@@ -31761,30 +31665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先在本機用"
-          }
-        }
-      }
-    },
-    "onboarding.account.offline" : {
-      "comment" : "首次引导登录没成功时的一行小字",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't connect. Using this phone for now."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没连上，先在本机用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒連上，先在本機用"
           }
         }
       }
@@ -32540,19 +32420,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "By default, entries, accounts and charts are stored only on this phone and work fully offline."
+            "value" : "By default, your entries and accounts stay only on this phone. You can record entries and view charts offline."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记账、账户、图表默认都只存在这台手机上，离线也能完整使用。"
+            "value" : "账目和账户默认都只存在这台手机上，不联网也能记账、看图表。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記帳、帳戶、圖表預設都只存在這支手機上，離線也能完整使用。"
+            "value" : "帳目和帳戶預設都只存在這支手機上，不連網也能記帳、看圖表。"
           }
         }
       }
@@ -32577,6 +32457,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不用登入，不用連網"
+          }
+        }
+      }
+    },
+    "onboarding.privacy.signIn" : {
+      "comment" : "首次引导本地承诺页底部：给已有芽豆账号的人的登录入口",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Have a Yado account? Sign In"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有芽豆账号？登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有芽豆帳號？登入"
           }
         }
       }
@@ -32845,126 +32749,6 @@
         }
       }
     },
-    "onboarding.startPage.accounts.subtitle" : {
-      "comment" : "首次引导启动页面选项：账户",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See my money first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先看我的钱"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先看我的錢"
-          }
-        }
-      }
-    },
-    "onboarding.startPage.home.subtitle" : {
-      "comment" : "首次引导启动页面选项：记账",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先记一笔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先記一筆"
-          }
-        }
-      }
-    },
-    "onboarding.startPage.note" : {
-      "comment" : "首次引导 Tab 栏预览下方的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The tab bar follows your choice"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底部导航会按你的选择排好"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底部導覽列會按你的選擇排好"
-          }
-        }
-      }
-    },
-    "onboarding.startPage.title" : {
-      "comment" : "首次引导询问启动页面",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Which page should open first?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开 App，先看哪一页？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 App，先看哪一頁？"
-          }
-        }
-      }
-    },
-    "onboarding.summary.account.firstTime" : {
-      "comment" : "首次引导上方小字：第一次用芽豆",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New to Yado"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第一次用芽豆"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第一次用芽豆"
-          }
-        }
-      }
-    },
     "onboarding.summary.account.signedIn" : {
       "comment" : "首次引导小结：已登录账号；%@ 为昵称",
       "extractionState" : "manual",
@@ -33081,30 +32865,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "帳戶：先不建立"
-          }
-        }
-      }
-    },
-    "onboarding.summary.startPage" : {
-      "comment" : "首次引导小结：启动页面；%@ 为页面名称",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opens to: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开先看：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟先看：%@"
           }
         }
       }
