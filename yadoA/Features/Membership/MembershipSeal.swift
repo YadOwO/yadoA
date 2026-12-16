@@ -178,17 +178,22 @@ struct MembershipSeal: View {
             return
         }
         try? await Task.sleep(for: delay)
+        // 等待期间会员页又打开时任务会被取消，交给放开后重启的任务来盖
+        guard !Task.isCancelled else { return }
         withAnimation(.spring(duration: 0.38, bounce: 0.35)) {
             isPressed = true
         }
         if waitedForMembershipPage {
             // 印面碰到纸的那一刻（回弹之前）轻震
             try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
             AppHaptics.play(.commit)
             try? await Task.sleep(for: .milliseconds(340))
+            guard !Task.isCancelled else { return }
         } else {
             // 印落稳了帽子再落，和汇总框上的彩灯差不多同时挂好
             try? await Task.sleep(for: .milliseconds(460))
+            guard !Task.isCancelled else { return }
         }
         isHatOn = true
     }
