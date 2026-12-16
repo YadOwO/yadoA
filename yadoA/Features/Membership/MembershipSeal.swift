@@ -177,7 +177,8 @@ struct MembershipSeal: View {
             if waitedForMembershipPage { AppHaptics.play(.commit) }
             return
         }
-        try? await Task.sleep(for: delay)
+        // 等待期间会员页打开会取消这次任务，这时不能落印，留给放开后的那次
+        do { try await Task.sleep(for: delay) } catch { return }
         withAnimation(.spring(duration: 0.38, bounce: 0.35)) {
             isPressed = true
         }
