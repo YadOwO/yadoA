@@ -30,10 +30,10 @@ enum TabSplitLayout {
     /// 内屏竖着拿时按「一部大 iPhone」显示单栏，横过来宽度足够才展开；分屏多任务压到半屏时尺寸类别回到 compact，同样是单栏。
     static let minimumExpandedWidth: CGFloat = 700
 
-    /// 左栏的最小宽度，与常见 iPhone 竖屏一致。
+    /// 左栏的最小宽度，与最窄的 iPhone 竖屏一致。
     ///
-    /// iPad 上系统按最小宽度给左栏；再窄的话一级页面会挤，「我的」页头的签到气泡也放不下。
-    static let sidebarMinimumWidth: CGFloat = 375
+    /// iPad 上系统不理会这里的最小、理想和固定宽度，左栏总是系统默认的约 320pt（2026-12 在 iPadOS 27 模拟器上试过）。
+    static let sidebarMinimumWidth: CGFloat = 320
 
     /// 左栏的理想宽度，与常见 iPhone 竖屏的宽度一致，一级页面按原有版式排布。
     static let sidebarIdealWidth: CGFloat = 375
@@ -624,6 +624,8 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
 
     /// 分栏视图本体。
     ///
+    /// 两栏的导航容器底色都设成纸色（`containerBackground(_:for: .navigation)`）：iPad 上从别的 Tab 切过来时，
+    /// 两栏的内容从顶部 Tab Bar 下方才开始，上面一截露出导航容器默认的白底，各页面自己的纸色底盖不到那里。
     /// - Parameter isExpanded: 是否展开成两栏。
     private func splitView(isExpanded: Bool) -> some View {
         NavigationSplitView(
@@ -644,16 +646,19 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
                     max: TabSplitLayout.sidebarMaximumWidth
                 )
                 .toolbar(removing: .sidebarToggle)
+                .containerBackground(Color(.paperBackground), for: .navigation)
                 // 收成一栏时左栏真的露出来，才可能是用户返回到了一级页面
                 .onAppear { sidebarAppeared(isExpanded: isExpanded) }
                 .onDisappear { sidebarDisappeared(isExpanded: isExpanded) }
         } detail: {
             NavigationStack(path: tailPath) {
                 detailRoot(isExpanded: isExpanded)
+                    .containerBackground(Color(.paperBackground), for: .navigation)
                     .navigationDestination(for: Route.self) { route in
                         destination(route)
                             // 右栏里推入的页面不是根页面，关掉自己要用 dismiss
                             .environment(\.tabDetailClose, nil)
+                            .containerBackground(Color(.paperBackground), for: .navigation)
                     }
             }
             // 右栏的页面同样按 iPhone 的版式排布

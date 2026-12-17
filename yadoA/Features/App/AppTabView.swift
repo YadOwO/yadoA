@@ -415,6 +415,8 @@ struct AppTabView: View {
             }
         }
         .tabBarMinimizeOnScrollDownIfAvailable()
+        // 各 Tab 后面垫一层纸色：iPad 上 Tab Bar 在顶部，切换 Tab 时内容没铺到顶的那一截不露出白底
+        .background(Color(.paperBackground).ignoresSafeArea())
         // 麦克风在四个一级页面常显，进入二级页面时收起；离线模式（没同意隐私政策）下不显示
         .voiceMicAccessoryIfAvailable(isEnabled: isAtTabRoot && isNetworkAllowed, voice: voice)
         // 系统 Tab Bar 原地重排时图标与标题会错位，顺序变化时整体重建；
