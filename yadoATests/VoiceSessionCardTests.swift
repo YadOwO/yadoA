@@ -259,7 +259,7 @@ private final class CardSpeechRecognizer: VoiceSpeechRecognizing {
     var transcript = ""
 
     /// 松手后等待最终结果的任务。
-    private var stopContinuation: CheckedContinuation<String, Never>?
+    private var stopContinuation: CheckedContinuation<String, Error>?
 
     func prepare(locale: Locale, contextualStrings: [String]) {}
 
@@ -269,9 +269,9 @@ private final class CardSpeechRecognizer: VoiceSpeechRecognizing {
 
     func stopCapture() {}
 
-    func stop() async -> String {
+    func stop() async throws -> String {
         state = .finishing
-        return await withCheckedContinuation { stopContinuation = $0 }
+        return try await withCheckedThrowingContinuation { stopContinuation = $0 }
     }
 
     func cancel() {

@@ -279,6 +279,73 @@ struct VoiceInputControllerTests {
         #expect(fixture.recognizer.preparedStrings.isEmpty)
     }
 
+    @Test("按住等待期间权限失效时，不开始收音，松手弹出权限提示")
+    func permissionRevokedDuringHoldDelayShowsPermissionAlert() async {
+        var currentPermission: VoiceSpeechPermission = .granted
+        let recognizer = FakeSpeechRecognizer()
+        let controller = VoiceInputController(
+            recognizer: recognizer,
+            permission: { currentPermission },
+            holdDelay: .milliseconds(50)
+        )
+
+        controller.pressBegan(locale: Fixture.locale, contextualStrings: { [] })
+        currentPermission = .denied
+        try? await Task.sleep(for: .milliseconds(120))
+        await settle()
+
+        #expect(recognizer.startCount == 0)
+        #expect(!controller.isRecording)
+
+        controller.pressEnded(onText: { _ in })
+        await settle()
+
+        #expect(controller.alert == .permissionDenied)
+        #expect(controller.transientHint == nil)
+    }
+
+    @Test("启动收音时识别器抛出权限错误，松手弹出权限提示")
+    func startPermissionErrorShowsPermissionAlert() async {
+        let fixture = Fixture()
+        fixture.recognizer.startError = VoiceSpeechError.speechRecognitionDenied
+
+        fixture.press()
+        await waitUntil { fixture.recognizer.startCount == 1 }
+        fixture.controller.pressEnded(onText: { _ in })
+        await settle()
+
+        #expect(fixture.controller.alert == .permissionDenied)
+        #expect(!fixture.controller.isFinishing)
+    }
+
+    @Test("收尾时识别器抛出权限错误，不再静默结束而是弹出权限提示")
+    func stopPermissionErrorShowsPermissionAlert() async {
+        let fixture = Fixture()
+        var received: [String] = []
+
+        await fixture.pressAndRelease { received.append($0) }
+        fixture.recognizer.finishStop(throwing: VoiceSpeechError.microphoneDenied)
+        await settle()
+
+        #expect(received.isEmpty)
+        #expect(fixture.controller.alert == .permissionDenied)
+        #expect(!fixture.controller.isFinishing)
+    }
+
+    @Test("收尾时识别服务运行期失败，不再静默结束而是弹出识别不可用提示")
+    func stopRecognitionFailureShowsRecognitionFailedAlert() async {
+        let fixture = Fixture()
+        var received: [String] = []
+
+        await fixture.pressAndRelease { received.append($0) }
+        fixture.recognizer.finishStop(throwing: VoiceSpeechError.recognitionFailed)
+        await settle()
+
+        #expect(received.isEmpty)
+        #expect(fixture.controller.alert == .recognitionFailed)
+        #expect(!fixture.controller.isFinishing)
+    }
+
     // MARK: - 辅助
 
     /// 一次测试使用的假识别器与交互逻辑；权限默认视为已授权，默认不等按住时长。
@@ -343,11 +410,14 @@ private final class FakeSpeechRecognizer: VoiceSpeechRecognizing {
     /// 是否让启动挂起，直到测试调用 `finishStart()`，用于模拟模型加载较慢。
     var holdsStart = false
 
+    /// 启动时模拟抛出的错误；为 nil 时正常进入收音。
+    var startError: Error?
+
     /// 麦克风是否还在采集。
     private(set) var isCapturing = false
 
     private var startContinuation: CheckedContinuation<Void, Never>?
-    private var stopContinuation: CheckedContinuation<String, Never>?
+    private var stopContinuation: CheckedContinuation<String, Error>?
 
     /// 是否有松手后还在等待最终文字的收尾。
     var hasPendingStop: Bool { stopContinuation != nil }
@@ -362,6 +432,9 @@ private final class FakeSpeechRecognizer: VoiceSpeechRecognizing {
     func start(locale: Locale, contextualStrings: [String]) async throws {
         guard state == .idle else { return }
         startCount += 1
+        if let startError {
+            throw startError
+        }
         state = .starting
         isCapturing = true
         if holdsStart {
@@ -378,10 +451,10 @@ private final class FakeSpeechRecognizer: VoiceSpeechRecognizing {
         isCapturing = false
     }
 
-    func stop() async -> String {
+    func stop() async throws -> String {
         guard state == .recording else { return "" }
         state = .finishing
-        return await withCheckedContinuation { continuation in
+        return try await withCheckedThrowingContinuation { continuation in
             stopContinuation = continuation
         }
     }
@@ -402,6 +475,13 @@ private final class FakeSpeechRecognizer: VoiceSpeechRecognizing {
     func finishStop(with text: String) {
         state = .idle
         stopContinuation?.resume(returning: text)
+        stopContinuation = nil
+    }
+
+    /// 以错误结束挂起的收尾，模拟识别运行期失败或权限失效。
+    func finishStop(throwing error: Error) {
+        state = .idle
+        stopContinuation?.resume(throwing: error)
         stopContinuation = nil
     }
 }

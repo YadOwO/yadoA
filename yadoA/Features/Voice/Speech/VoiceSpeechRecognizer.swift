@@ -5,7 +5,7 @@ import OSLog
 import Speech
 
 /// 语音识别所需权限的状态。
-enum VoiceSpeechPermission: Equatable {
+nonisolated enum VoiceSpeechPermission: Equatable, Sendable {
     /// 麦克风和语音识别都已授权。
     case granted
 
@@ -38,7 +38,10 @@ protocol VoiceSpeechRecognizing: AnyObject {
     func stopCapture()
 
     /// 停止收音并等待最终文字。
-    func stop() async -> String
+    ///
+    /// - Returns: 去掉首尾空白的转写文字；没识别到或被取消时为空字符串。
+    /// - Throws: 识别期间权限失效或识别服务失败且没有识别出文字时抛出错误。
+    func stop() async throws -> String
 
     /// 丢弃本次识别。
     func cancel()
@@ -105,17 +108,53 @@ final class VoiceSpeechRecognizer: VoiceSpeechRecognizing {
     /// 也让被取消的启动、收尾在异步返回后不再改动状态。
     private var generation = 0
 
-    /// 当前权限状态，不会弹出系统授权框。
+    /// 当前权限状态，不会弹出系统授权框；只有麦克风与语音识别两项均明确授权时才为 `.granted`。
     static var permission: VoiceSpeechPermission {
-        let microphone = AVAudioApplication.shared.recordPermission
-        let speech = SFSpeechRecognizer.authorizationStatus()
+        permissionStatus(
+            microphone: AVAudioApplication.shared.recordPermission,
+            speech: SFSpeechRecognizer.authorizationStatus()
+        )
+    }
+
+    /// 根据麦克风与语音识别两项系统状态汇总权限结果；两项都明确授权才返回 `.granted`。
+    ///
+    /// - Parameters:
+    ///   - microphone: 麦克风录音权限状态。
+    ///   - speech: 语音识别授权状态。
+    /// - Returns: 汇总后的权限状态。
+    nonisolated static func permissionStatus(
+        microphone: AVAudioApplication.recordPermission,
+        speech: SFSpeechRecognizerAuthorizationStatus
+    ) -> VoiceSpeechPermission {
+        if microphone == .granted && speech == .authorized {
+            return .granted
+        }
         if microphone == .denied || speech == .denied || speech == .restricted {
             return .denied
         }
         if microphone == .undetermined || speech == .notDetermined {
             return .notDetermined
         }
-        return .granted
+        return .denied
+    }
+
+    /// 每次使用麦克风与语音识别前强制校验权限，未明确授权时直接抛出对应错误。
+    ///
+    /// - Parameters:
+    ///   - microphone: 麦克风录音权限状态，默认实时读取系统状态。
+    ///   - speech: 语音识别授权状态，默认实时读取系统状态。
+    /// - Throws: 未获得麦克风权限时抛出 `VoiceSpeechError.microphoneDenied`，
+    ///   未获得语音识别权限时抛出 `VoiceSpeechError.speechRecognitionDenied`。
+    nonisolated static func validatePermission(
+        microphone: AVAudioApplication.recordPermission = AVAudioApplication.shared.recordPermission,
+        speech: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus()
+    ) throws {
+        guard microphone == .granted else {
+            throw VoiceSpeechError.microphoneDenied
+        }
+        guard speech == .authorized else {
+            throw VoiceSpeechError.speechRecognitionDenied
+        }
     }
 
     /// 依次请求麦克风与语音识别权限。
@@ -135,7 +174,7 @@ final class VoiceSpeechRecognizer: VoiceSpeechRecognizing {
     ///   - locale: 识别语言。
     ///   - contextualStrings: 需要优先识别的专有名词。
     func prepare(locale: Locale, contextualStrings: [String]) {
-        guard #available(iOS 26, *) else { return }
+        guard #available(iOS 26, *), Self.permission == .granted else { return }
         let key = PreparationKey(locale: locale, contextualStrings: contextualStrings)
         lastPreparationKey = key
         guard preparation?.key != key else { return }
@@ -172,6 +211,8 @@ final class VoiceSpeechRecognizer: VoiceSpeechRecognizing {
     /// - Throws: `VoiceSpeechError`、音频会话错误，或启动期间被取消时的 `CancellationError`；失败时状态回到空闲。
     func start(locale: Locale, contextualStrings: [String]) async throws {
         guard state == .idle else { return }
+        // 每次启动收音前都实时校验麦克风与语音识别权限，避免任何入口绕过或权限失效时静默空录
+        try Self.validatePermission()
         state = .starting
         transcript = ""
         generation += 1
@@ -239,19 +280,31 @@ final class VoiceSpeechRecognizer: VoiceSpeechRecognizing {
 
     /// 松手：停止收音并等待最终文字。
     ///
-    /// - Returns: 去掉首尾空白的转写文字；没识别到或收尾期间被取消时为空。
-    func stop() async -> String {
+    /// - Returns: 去掉首尾空白的转写文字；没识别到且没有出错、或收尾期间被取消时为空。
+    /// - Throws: 识别期间权限失效或识别服务失败且没有识别出任何文字时抛出错误。
+    func stop() async throws -> String {
         guard state == .recording, let backend else { return "" }
         state = .finishing
         let stopGeneration = generation
         await capture?.close()
-        let text = await backend.finish()
-        // 收尾期间被取消：cancel() 已经复位，丢弃结果
-        guard generation == stopGeneration else { return "" }
-        timing?.log("final result")
-        let result = text.isEmpty ? transcript : text
-        reset()
-        return result.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let text = try await backend.finish()
+            // 收尾期间被取消：cancel() 已经复位，丢弃结果
+            guard generation == stopGeneration else { return "" }
+            timing?.log("final result")
+            let result = text.isEmpty ? transcript : text
+            reset()
+            return result.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            guard generation == stopGeneration else { return "" }
+            if !transcript.isEmpty {
+                let result = transcript
+                reset()
+                return result.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            reset()
+            throw error
+        }
     }
 
     /// 上滑取消或离开页面：丢弃本次识别，启动中、收尾中也立即失效。

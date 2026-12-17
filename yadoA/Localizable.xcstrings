@@ -47726,6 +47726,52 @@
         }
       }
     },
+    "voice.error.recognitionFailed.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Speech Recognition and Dictation in Settings, then try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查系统设置中的语音识别权限与听写开关后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查系統設定中的語音辨識權限與聽寫開關後重試。"
+          }
+        }
+      }
+    },
+    "voice.error.recognitionFailed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speech Recognition Unavailable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音识别暂时不可用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音辨識暫時無法使用"
+          }
+        }
+      }
+    },
     "voice.error.unsupported" : {
       "extractionState" : "manual",
       "localizations" : {
