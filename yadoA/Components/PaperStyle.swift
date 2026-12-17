@@ -5,13 +5,9 @@ extension View {
     ///
     /// 纸色与应用图标的底色一致：浅色外观是暖白的纸，深色外观是墨底。
     /// 卡片和列表行继续使用系统分组色，保证与原生控件的层级关系不变。
-    ///
-    /// 顶部的滚动边缘效果统一用软边：iPad 上系统默认是硬边，会在顶部 Tab Bar 后面垫一条系统底色（浅色外观是一条白条），
-    /// 和纸色接不上；iPhone 上默认本来就是软边，不受影响。
     func paperPage() -> some View {
         scrollContentBackground(.hidden)
             .background(Color(.paperBackground).ignoresSafeArea())
-            .modifier(PaperSoftTopEdge())
     }
 
     /// 把一栏内容固定在滚动内容顶部，内容从它下方滑过并在边缘柔和淡出。
@@ -92,17 +88,6 @@ private struct PaperTopBar<Bar: View>: ViewModifier {
                     }
                 }
             }
-        }
-    }
-}
-
-/// 页面里的滚动视图顶部一律用软边的滚动边缘效果；iOS 26 以前没有这个效果，原样返回。
-private struct PaperSoftTopEdge: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.scrollEdgeEffectStyle(.soft, for: .top)
-        } else {
-            content
         }
     }
 }
