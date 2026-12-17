@@ -360,6 +360,40 @@ struct VoiceToolExecutorTests {
         #expect(Set(phrases).count == phrases.count)
     }
 
+    @Test("语音识别词里的账户和分类与发给模型的 contextualStrings 同名同序")
+    func recognitionPhrasesMatchContextualStrings() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let context = ModelContext(container)
+        // 启用的、停用的、币种和账本不同（不能记账）的各一个
+        let accounts: [(name: String, currencyCode: String, isActive: Bool)] = [
+            ("现金", "CNY", true),
+            ("旧钱包", "CNY", false),
+            ("美元钱包", "USD", true),
+        ]
+        for item in accounts {
+            context.insert(Account(
+                id: UUID(), typeRawValue: AccountType.cash.rawValue, templateID: nil, name: item.name,
+                note: nil, lastFourDigits: nil, balance: 100, currencyCode: item.currencyCode,
+                createdAt: .now, updatedAt: .now, deactivatedAt: item.isActive ? nil : .now
+            ))
+        }
+        try context.save()
+
+        let contextualStrings = VoiceSessionContext.make(container: container, locale: locale).contextualStrings
+        #expect(contextualStrings.contains("现金"))
+        #expect(!contextualStrings.contains("旧钱包"))
+        #expect(!contextualStrings.contains("美元钱包"))
+
+        // 没有订阅和常写备注时，识别词就是去重后的 contextualStrings
+        var seen = Set<String>()
+        let deduplicated: [String] = contextualStrings
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        let expected: [String] = Array(deduplicated.prefix(VoiceSessionContext.maxRecognitionPhrases))
+        let phrases = VoiceSessionContext.recognitionPhrases(container: container, locale: locale)
+        #expect(phrases == expected)
+    }
+
     @Test("语音识别词：账本保存后缓存失效，新备注和新订阅名下一次就能读到")
     func recognitionPhrasesCacheInvalidatesAfterSave() throws {
         let container = try AccountDataContainer.inMemory().modelContainer

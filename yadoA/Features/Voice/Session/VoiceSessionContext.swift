@@ -44,14 +44,19 @@ struct VoiceSessionContext: Equatable {
         // 「不关联账户」单独放在启用账户之后，本机还没建时也发送，用户说「不关联账户」「别动余额」时 AI 才能选它；
         // 启用账户先截断一次，给它留一个名额，启用账户满额时它也不会被总上限截掉
         let ownAccounts = accounts.filter { !$0.isUnlinked }
-        let activeOptions = ownAccounts.filter(\.isActive).compactMap {
-            option(for: $0, name: names[$0.id], lastUsedDate: usedDates[$0.id], ledgerCurrencyCode: currencyCode)
+        let activeOptions = activeOptionAccounts(accounts, names: names).compactMap { entry in
+            option(
+                for: entry.account,
+                name: names[entry.account.id],
+                lastUsedDate: usedDates[entry.account.id],
+                ledgerCurrencyCode: currencyCode
+            )
         }
         let inactiveOptions = ownAccounts.filter { !$0.isActive }.compactMap {
             option(for: $0, name: names[$0.id], lastUsedDate: usedDates[$0.id], ledgerCurrencyCode: currencyCode)
         }
         let accountOptions = (
-            Array(activeOptions.prefix(VoiceSessionLimits.maxAccounts - 1))
+            activeOptions
                 + [unlinkedOption(locale: locale)]
                 + inactiveOptions
         )
@@ -170,9 +175,10 @@ struct VoiceSessionContext: Equatable {
     }
 
     /// 识别用的账户名和分类名，和 `contextualStrings` 同名同序：
-    /// 启用且能按账本币种记账的账户（最多 `maxAccounts - 1` 个）后接「不关联账户」，再接分类（最多 `maxCategories` 个）。
+    /// 占启用账户名额（最多 `maxAccounts - 1` 个）里能按账本币种记账的账户后接「不关联账户」，再接分类（最多 `maxCategories` 个）。
     ///
-    /// 和 `make(container:locale:)` 共用账户显示名、分类名和上限规则，只是不查最近流水、不算余额和汇率。
+    /// 和 `make(container:locale:)` 共用 `activeOptionAccounts(_:names:)` 挑启用账户，账户显示名、分类名和上限规则都一样，
+    /// 只是不查最近流水、不算余额和汇率。
     ///
     /// - Parameters:
     ///   - context: 读取账户、分类用的上下文。
@@ -184,22 +190,36 @@ struct VoiceSessionContext: Equatable {
         let accounts = AccountDisplayOrder(preference: preference)
             .sorted((try? context.fetch(FetchDescriptor<Account>())) ?? [])
         let names = Account.displayNames(for: accounts, locale: locale)
-        var accountNames: [String] = []
-        var activeOptionCount = 0
-        for account in accounts where !account.isUnlinked && account.isActive {
-            guard activeOptionCount < VoiceSessionLimits.maxAccounts - 1 else { break }
-            guard let identity = optionIdentity(for: account, name: names[account.id]) else { continue }
-            activeOptionCount += 1
-            if account.acceptsBookkeepingEntries(ledgerCurrencyCode: currencyCode) {
-                accountNames.append(identity.name)
-            }
-        }
-        accountNames.append(unlinkedOption(locale: locale).name)
+        let accountNames: [String] = activeOptionAccounts(accounts, names: names)
+            .filter { $0.account.acceptsBookkeepingEntries(ledgerCurrencyCode: currencyCode) }
+            .map { $0.identity.name }
+            + [unlinkedOption(locale: locale).name]
         let catalog = VoiceToolExecutor.catalog(in: context)
         let categoryNames = categoryOptions(catalog: catalog, locale: locale)
             .prefix(VoiceSessionLimits.maxCategories)
             .map(\.name)
         return accountNames + categoryNames
+    }
+
+    /// 占语音账户选项名额的启用账户：`make(container:locale:)` 和识别词共用这一条规则，两边的账户才会同名同序。
+    ///
+    /// 按传入顺序挑，跳过「不关联账户」、停用账户和名称或类型为空的损坏数据，最多 `maxAccounts - 1` 个，
+    /// 给随后的「不关联账户」留一个名额。
+    /// - Parameters:
+    ///   - accounts: 已按账户显示顺序排好的全部账户。
+    ///   - names: 账户显示名称（`Account.displayNames`）。
+    /// - Returns: 挑中的账户和它截断后的名称、类型原始值。
+    private static func activeOptionAccounts(
+        _ accounts: [Account],
+        names: [UUID: String]
+    ) -> [(account: Account, identity: (name: String, type: String))] {
+        var result: [(account: Account, identity: (name: String, type: String))] = []
+        for account in accounts where !account.isUnlinked && account.isActive {
+            guard result.count < VoiceSessionLimits.maxAccounts - 1 else { break }
+            guard let identity = optionIdentity(for: account, name: names[account.id]) else { continue }
+            result.append((account, identity))
+        }
+        return result
     }
 
     /// 分类选项：未删除的预置和自定义分类，名称按上限截断；空名称的不发。
