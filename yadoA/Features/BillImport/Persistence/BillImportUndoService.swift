@@ -15,6 +15,15 @@ nonisolated struct BillImportUndoInfo: Codable, Equatable, Sendable {
     }
 }
 
+/// 撤销上次导入的结果：删掉了几笔、几笔还在账本里但删不了。
+nonisolated struct BillImportUndoResult: Equatable, Sendable {
+    /// 实际删掉的笔数。
+    var removed: Int
+
+    /// 找到了但按正常路径删不了、留在账本里的笔数（导入后改到停用账户、币种不同等）。
+    var skipped: Int
+}
+
 /// 撤销上次导入时的错误。
 enum BillImportUndoError: Error, Equatable {
     /// 没有可撤销的导入：从没导入过、已经撤销过或已过 7 天。
@@ -127,9 +136,9 @@ final class BillImportUndoService {
     /// 读 ID 放在后台线程，删除和保存在主线程上一次做完。导入后被改到已停用账户上、
     /// 或币种已经和账本不同的那几笔按正常路径删不了，跳过、留在账本里。
     ///
-    /// - Returns: 实际删掉了几笔；这批账都已经不在时为 0。
+    /// - Returns: 实际删掉了几笔、几笔删不了；这批账都已经不在时两者都为 0。
     /// - Throws: 没有可撤销的导入抛 `.nothingToUndo`；删除或保存失败抛 `.undoFailed`，此时账本不变、记录保留。
-    func undo() async throws -> Int {
+    func undo() async throws -> BillImportUndoResult {
         guard availableInfo() != nil else {
             notifyChange()
             throw BillImportUndoError.nothingToUndo
@@ -144,22 +153,24 @@ final class BillImportUndoService {
             discard()
             throw BillImportUndoError.nothingToUndo
         }
-        let removed = try deleteTransactions(withIDs: Set(ids))
+        let result = try deleteTransactions(withIDs: Set(ids))
         discard()
-        return removed
+        return result
     }
 
     /// 在一个 context 里删掉 ID 在集合里的收支，撤回它们对余额的影响，一次保存。
     ///
     /// - Parameter ids: 要删的流水 ID。
-    /// - Returns: 删掉了几笔。
+    /// - Returns: 删掉了几笔，以及还在账本里但删不了、被跳过的几笔。
     /// - Throws: 读取或保存失败时抛 `.undoFailed`，本 context 的修改全部回滚。
-    func deleteTransactions(withIDs ids: Set<UUID>) throws -> Int {
+    func deleteTransactions(withIDs ids: Set<UUID>) throws -> BillImportUndoResult {
         let context = container.makeManualSaveContext()
         var removed = 0
+        var found = 0
         do {
             let targets = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
                 .filter { ids.contains($0.id) }
+            found = targets.count
             BackupBatching.forEachChunk(of: targets) { chunk in
                 for transaction in chunk {
                     // 每一笔要么整笔删掉并撤回余额，要么一点不动：按正常路径删不了的（改到了停用账户、币种不同）跳过
@@ -178,7 +189,7 @@ final class BillImportUndoService {
             context.rollback()
             throw BillImportUndoError.undoFailed
         }
-        return removed
+        return BillImportUndoResult(removed: removed, skipped: found - removed)
     }
 
     /// 删掉记录；尽力而为。退出登录从本机清除、撤销用完后调用。

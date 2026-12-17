@@ -30,6 +30,38 @@ struct BillImportSamplerTests {
         #expect(request.previous == nil)
     }
 
+    @Test("认格式的请求按编码后字节数缩到上限以内：至少留 5 行，第一行不动；本来就小的原样返回")
+    func recipeRequestFitsBodyLimit() throws {
+        let longCell = String(repeating: "账", count: 80)
+        let rows: [[String]] = (0..<30).map { _ in Array(repeating: longCell, count: 40) }
+        let request = BillImportRecipeRequest(
+            fileName: "宽表.csv",
+            rows: rows,
+            columnValues: [],
+            categories: [],
+            ledgerCurrency: "CNY",
+            locale: "zh-Hans",
+            previous: nil
+        )
+
+        let fitted = BillImportSampler.fittedToBodyLimit(request)
+        let size = try JSONEncoder().encode(fitted).count
+        #expect(size <= 110_000)
+        #expect(fitted.rows.count >= 5)
+        #expect(fitted.rows.first == rows.first)
+
+        let small = BillImportRecipeRequest(
+            fileName: "小表.csv",
+            rows: [["日期", "金额"], ["2024-01-01", "12.00"]],
+            columnValues: [],
+            categories: [],
+            ledgerCurrency: "CNY",
+            locale: "zh-Hans",
+            previous: nil
+        )
+        #expect(BillImportSampler.fittedToBodyLimit(small) == small)
+    }
+
     @Test("像分类的列：不重复取值 2…60 个、大多数不是数字也不是日期，取值按出现次数排")
     func valueColumns() {
         var rows: [[String]] = [["日期", "金额", "分类", "备注", "状态"]]

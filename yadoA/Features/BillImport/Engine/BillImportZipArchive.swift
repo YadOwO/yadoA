@@ -69,10 +69,10 @@ nonisolated struct BillImportZipArchive {
         if directoryOffset == 0xFFFF_FFFF || directorySize == 0xFFFF_FFFF,
            endRecord >= 20,
            (try? reader.u32(endRecord - 20)) == 0x0706_4B50 {
-            let zip64Record = Int(clamping: try reader.u64(endRecord - 20 + 8))
+            let zip64Record = try Self.position(try reader.u64(endRecord - 20 + 8), within: bytes.count)
             guard (try? reader.u32(zip64Record)) == 0x0606_4B50 else { throw BillImportReadError.unreadable }
-            directorySize = Int(clamping: try reader.u64(zip64Record + 40))
-            directoryOffset = Int(clamping: try reader.u64(zip64Record + 48))
+            directorySize = try Self.position(try reader.u64(zip64Record + 40), within: bytes.count)
+            directoryOffset = try Self.position(try reader.u64(zip64Record + 48), within: bytes.count)
         }
         // 前面拼了别的数据（自解压包等）时目录的实际位置要往后挪
         if (try? reader.u32(directoryOffset)) != 0x0201_4B50,
@@ -116,11 +116,11 @@ nonisolated struct BillImportZipArchive {
                         field += 8
                     }
                     if compressedSize == 0xFFFF_FFFF, field + 8 <= dataStart + size {
-                        compressedSize = Int(clamping: try reader.u64(field))
+                        compressedSize = try Self.position(try reader.u64(field), within: bytes.count)
                         field += 8
                     }
                     if localHeaderOffset == 0xFFFF_FFFF, field + 8 <= dataStart + size {
-                        localHeaderOffset = Int(clamping: try reader.u64(field))
+                        localHeaderOffset = try Self.position(try reader.u64(field), within: bytes.count)
                     }
                 } else if id == 0x9901, size >= 7 {
                     aes = AESInfo(
@@ -169,7 +169,7 @@ nonisolated struct BillImportZipArchive {
         let nameLength = Int(try reader.u16(header + 26))
         let extraLength = Int(try reader.u16(header + 28))
         let start = header + 30 + nameLength + extraLength
-        guard entry.compressedSize >= 0, start + entry.compressedSize <= bytes.count else {
+        guard entry.compressedSize >= 0, entry.compressedSize <= bytes.count - start else {
             throw BillImportReadError.unreadable
         }
         guard entry.uncompressedSize <= Self.maxEntryBytes else { throw BillImportReadError.tooLarge }
@@ -264,6 +264,21 @@ nonisolated struct BillImportZipArchive {
         return output
     }
 
+    /// 把 ZIP64 里读出的偏移或大小转成 `Int`，超过整份文件长度的一律算损坏。
+    ///
+    /// 损坏或构造的文件可能写成 `0xFFFFFFFFFFFFFFFF`，直接夹到 `Int.max` 后再做加法会溢出崩溃；
+    /// 先限制在文件长度以内，后面的偏移运算就不会溢出。
+    ///
+    /// - Parameters:
+    ///   - value: 从 zip 里读出的 64 位偏移或大小。
+    ///   - count: 整份 zip 的字节数。
+    /// - Returns: 不超过 `count` 的值。
+    /// - Throws: 超过文件长度时抛 `BillImportReadError.unreadable`。
+    private static func position(_ value: UInt64, within count: Int) throws -> Int {
+        guard value <= UInt64(count) else { throw BillImportReadError.unreadable }
+        return Int(value)
+    }
+
     /// 从文件尾往前找中央目录结尾记录（`PK\x05\x06`），最多往前找 64 KB 注释。
     private static func endOfCentralDirectory(in bytes: [UInt8]) -> Int? {
         guard bytes.count >= 22 else { return nil }
@@ -303,12 +318,12 @@ private nonisolated struct ZipBytes {
     }
 
     func u16(_ offset: Int) throws -> UInt16 {
-        guard offset >= 0, offset + 2 <= bytes.count else { throw BillImportReadError.unreadable }
+        guard offset >= 0, offset <= bytes.count - 2 else { throw BillImportReadError.unreadable }
         return UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8)
     }
 
     func u32(_ offset: Int) throws -> UInt32 {
-        guard offset >= 0, offset + 4 <= bytes.count else { throw BillImportReadError.unreadable }
+        guard offset >= 0, offset <= bytes.count - 4 else { throw BillImportReadError.unreadable }
         var value: UInt32 = 0
         for index in (0..<4).reversed() {
             value = (value << 8) | UInt32(bytes[offset + index])
@@ -317,7 +332,7 @@ private nonisolated struct ZipBytes {
     }
 
     func u64(_ offset: Int) throws -> UInt64 {
-        guard offset >= 0, offset + 8 <= bytes.count else { throw BillImportReadError.unreadable }
+        guard offset >= 0, offset <= bytes.count - 8 else { throw BillImportReadError.unreadable }
         var value: UInt64 = 0
         for index in (0..<8).reversed() {
             value = (value << 8) | UInt64(bytes[offset + index])

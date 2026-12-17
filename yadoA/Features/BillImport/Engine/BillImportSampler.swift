@@ -58,6 +58,39 @@ nonisolated enum BillImportSampler {
         )
     }
 
+    /// 把认格式的请求按编码后的字节数缩到上限以内。
+    ///
+    /// 服务端这个接口的 `bodyLimit` 是 128 KB，样本按字数截断，宽表或汉字多的长备注编码后仍可能超过，
+    /// 超了服务端回 413，用户只会看到「AI 暂时用不了」。这里留出余量，按顺序缩：
+    /// 先去掉补救时失败行的末尾几条，再去掉像分类的列的末尾几列，最后从末尾去掉样本行（至少留 5 行）。
+    /// 都缩完还超就照样返回剩下的。
+    ///
+    /// - Parameters:
+    ///   - request: 组好的请求（首次或补救）。
+    ///   - maxBytes: 编码后最多多少字节，默认 110,000，给 128 KB 上限留出请求头以外的余量。
+    /// - Returns: 编码后不超过 `maxBytes` 的请求；编码失败时原样返回。
+    static func fittedToBodyLimit(_ request: BillImportRecipeRequest, maxBytes: Int = 110_000) -> BillImportRecipeRequest {
+        // 和 `BillImportAPI.makeRequest` 用同一种编码器
+        let encoder = JSONEncoder()
+        guard var size = try? encoder.encode(request).count else { return request }
+        var fitted = request
+        while size > maxBytes {
+            if var previous = fitted.previous, !previous.failedRows.isEmpty {
+                previous.failedRows.removeLast()
+                fitted.previous = previous
+            } else if !fitted.columnValues.isEmpty {
+                fitted.columnValues.removeLast()
+            } else if fitted.rows.count > 5 {
+                fitted.rows.removeLast()
+            } else {
+                break
+            }
+            guard let encoded = try? encoder.encode(fitted).count else { return request }
+            size = encoded
+        }
+        return fitted
+    }
+
     /// 整份表里「像分类」的列：不重复取值在 2…60 个、大多数格不是数字也不是日期；最多 12 列，按列号排。
     ///
     /// 每列只记不重复的取值，超过 60 个就不再看这一列；数字、日期按不重复取值判断再按出现次数加权，10 万行也快。
