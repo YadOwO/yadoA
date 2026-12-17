@@ -47749,6 +47749,30 @@
         }
       }
     },
+    "voice.failure.aiPaused" : {
+      "comment" : "会话卡片和聊天页上，管理员暂停了 AI（AI 正在升级）、这句话没能处理时的提示；和 yado_ai 暂停时回给旧版 App 的是同一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI is being upgraded. Please try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 正在升级中，请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 正在升級中，請稍後再試。"
+          }
+        }
+      }
+    },
     "voice.failure.capacityExhausted" : {
       "extractionState" : "manual",
       "localizations" : {

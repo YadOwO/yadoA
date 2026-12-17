@@ -572,19 +572,40 @@ struct VoiceSessionContractTests {
         #expect(urlRequest.value(forHTTPHeaderField: AppVersion.headerName) == AppVersion.current)
     }
 
-    @Test("错误状态码映射：429 区分每分钟与每天，402 点数不足，409 轮次失效，503 区分全站总量用完")
+    @Test("AI 暂停时的回复按失败处理；普通回复、别的 reason 照常解码，不符合契约的按契约错误")
+    func decodesAIPausedReplyAsFailure() throws {
+        let paused = Data(#"{"status":"reply","text":"AI 正在升级中，请稍后再试。","reason":"ai_paused"}"#.utf8)
+        #expect(throws: VoiceSessionAPIError.aiPaused) {
+            try VoiceSessionAPI.decodeResponse(paused)
+        }
+        let reply = Data(#"{"status":"reply","text":"已记 1 笔"}"#.utf8)
+        #expect(try VoiceSessionAPI.decodeResponse(reply) == .reply(text: "已记 1 笔"))
+        let otherReason = Data(#"{"status":"reply","text":"已记 1 笔","reason":"something_new"}"#.utf8)
+        #expect(try VoiceSessionAPI.decodeResponse(otherReason) == .reply(text: "已记 1 笔"))
+        // 只有 reply 才认这个 reason
+        let ask = Data(#"{"status":"ask","question":"打车花了多少钱？","options":[],"reason":"ai_paused"}"#.utf8)
+        #expect(try VoiceSessionAPI.decodeResponse(ask) == .ask(question: "打车花了多少钱？", options: []))
+        #expect(throws: VoiceSessionAPIError.invalidContract) {
+            try VoiceSessionAPI.decodeResponse(Data("not json".utf8))
+        }
+    }
+
+    @Test("错误状态码映射：429 区分每分钟与每天，402 点数不足，409 轮次失效，503 区分全站总量用完和 AI 暂停")
     func mapsErrorStatusCodes() {
         let daily = Data(#"{"code":"TOO_MANY_REQUESTS","message":"x","details":{"rule":"per_day"}}"#.utf8)
         let minute = Data(#"{"code":"TOO_MANY_REQUESTS","message":"x","details":{"rule":"per_minute"}}"#.utf8)
         let concurrent = Data(#"{"code":"TOO_MANY_REQUESTS","message":"x","details":{"rule":"concurrent"}}"#.utf8)
         let capacityExhausted = Data(#"{"code":"AI_CAPACITY_EXHAUSTED","message":"x"}"#.utf8)
         let notConfigured = Data(#"{"code":"AI_NOT_CONFIGURED","message":"x"}"#.utf8)
+        let aiPaused = Data(#"{"code":"AI_PAUSED","message":"x"}"#.utf8)
         #expect(VoiceSessionAPI.error(statusCode: 429, body: daily) == .rateLimited(isDaily: true))
         #expect(VoiceSessionAPI.error(statusCode: 429, body: minute) == .rateLimited(isDaily: false))
         // 并发超限沿用普通限流的映射，只有 per_day 才当作每日用完
         #expect(VoiceSessionAPI.error(statusCode: 429, body: concurrent) == .rateLimited(isDaily: false))
         #expect(VoiceSessionAPI.error(statusCode: 413, body: Data()) == .sessionTooLong)
         #expect(VoiceSessionAPI.error(statusCode: 503, body: capacityExhausted) == .capacityExhausted)
+        #expect(VoiceSessionAPI.error(statusCode: 503, body: aiPaused) == .aiPaused)
+        #expect(VoiceSessionAPI.error(statusCode: 502, body: aiPaused) == .serviceUnavailable)
         #expect(VoiceSessionAPI.error(statusCode: 503, body: notConfigured) == .serviceUnavailable)
         #expect(VoiceSessionAPI.error(statusCode: 503, body: Data()) == .serviceUnavailable)
         #expect(VoiceSessionAPI.error(statusCode: 502, body: Data()) == .serviceUnavailable)

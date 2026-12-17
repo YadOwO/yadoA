@@ -23,6 +23,9 @@ enum VoiceSessionFailure: Equatable {
     /// AI 今天有点忙（全站总量已用完），稍后再试。
     case capacityExhausted
 
+    /// AI 正在升级中（管理员暂停了 AI），稍后再试。
+    case aiPaused
+
     /// 本轮已失效（例如处理时间过长），需要重说一遍。
     case turnInvalid
 
@@ -924,6 +927,7 @@ final class VoiceSession {
         case .sessionTooLong: .sessionTooLong
         case .insufficientPoints: .insufficientPoints
         case .capacityExhausted: .capacityExhausted
+        case .aiPaused: .aiPaused
         case .turnInvalid: .turnInvalid
         case .network: .network
         case .upgradeRequired: .upgradeRequired

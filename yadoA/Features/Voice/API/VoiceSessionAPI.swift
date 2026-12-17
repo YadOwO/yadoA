@@ -23,6 +23,9 @@ enum VoiceSessionAPIError: Error, Equatable {
     /// AI 服务今天的总量已用完，服务端没有调用模型。
     case capacityExhausted
 
+    /// 管理员暂停了 AI（AI 正在升级中），服务端没有调用模型、没有扣点，稍后再试。
+    case aiPaused
+
     /// 计费轮次不合法（超时、超过请求次数上限或与首次请求不一致），本轮需要结束后重说。
     case turnInvalid
 
@@ -112,6 +115,12 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
 
     /// 结算后余额的响应头，与 yado_ai `shared/billing/headers.ts` 一致；只在实际扣点模式下返回。
     static let pointsBalanceHeader = "X-AI-Points-Balance"
+
+    /// 管理员暂停了 AI 时的错误码，与 yado_ai `shared/errors.ts` 一致。
+    static let aiPausedCode = "AI_PAUSED"
+
+    /// 管理员暂停了 AI 时，语音会话回复里 `reason` 的取值，与 yado_ai 语音会话的响应契约一致。
+    static let aiPausedReason = "ai_paused"
 
     /// 创建客户端。
     ///
@@ -208,11 +217,28 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
             }
             throw error
         }
-        do {
-            return try JSONDecoder().decode(VoiceSessionTurnResponse.self, from: data)
-        } catch {
+        return try Self.decodeResponse(data)
+    }
+
+    /// 解码 200 响应。
+    ///
+    /// 管理员暂停了 AI 时，服务端不调模型、不扣点，回一条带 `reason: "ai_paused"` 的普通回复（旧版 App 照常把它当回复显示）。
+    /// 这里改按 `aiPaused` 失败处理：提示用 App 自己的文案，这句话不留在会话上下文里，恢复后可以重说，
+    /// 模型以后也不会把这句没处理的话当成还要补记的内容。
+    ///
+    /// - Parameter data: 响应体。
+    /// - Returns: 工具调用、追问或回复。
+    /// - Throws: `VoiceSessionAPIError`：AI 暂停时为 `aiPaused`，不符合契约时为 `invalidContract`。
+    static func decodeResponse(_ data: Data) throws -> VoiceSessionTurnResponse {
+        let decoder = JSONDecoder()
+        guard let response = try? decoder.decode(VoiceSessionTurnResponse.self, from: data) else {
             throw VoiceSessionAPIError.invalidContract
         }
+        if case .reply = response,
+           (try? decoder.decode(VoiceSessionReplyReason.self, from: data))?.reason == aiPausedReason {
+            throw VoiceSessionAPIError.aiPaused
+        }
+        return response
     }
 
     /// 取这次请求的身份：已登录用 access token；未登录且接上了免费试用时改用试用身份。
@@ -348,15 +374,25 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
             let errorBody = try? JSONDecoder().decode(VoiceSessionErrorBody.self, from: body)
             return .rateLimited(isDaily: errorBody?.details?.rule == "per_day")
         case 503:
-            // 只有全站总量用完是单独的提示；AI_NOT_CONFIGURED、BILLING_UNAVAILABLE 等其他 503 仍是服务不可用
-            let errorBody = try? JSONDecoder().decode(VoiceSessionErrorBody.self, from: body)
-            return errorBody?.code == "AI_CAPACITY_EXHAUSTED" ? .capacityExhausted : .serviceUnavailable
+            // 全站总量用完、管理员暂停了 AI 各有单独的提示；AI_NOT_CONFIGURED、BILLING_UNAVAILABLE 等其他 503 仍是服务不可用。
+            // 暂停时语音会话平常回 200 的普通回复（见 decodeResponse），只有请求进来后才暂停时才会是这个 503
+            let code = (try? JSONDecoder().decode(VoiceSessionErrorBody.self, from: body))?.code
+            if code == "AI_CAPACITY_EXHAUSTED" {
+                return .capacityExhausted
+            }
+            return code == aiPausedCode ? .aiPaused : .serviceUnavailable
         case 502:
             return .serviceUnavailable
         default:
             return .invalidContract
         }
     }
+}
+
+/// 服务端回复里标明「没调模型、直接回这句」的原因；平常没有，AI 暂停时为 `ai_paused`。
+private nonisolated struct VoiceSessionReplyReason: Decodable {
+    /// 原因。
+    let reason: String?
 }
 
 /// 服务端统一错误响应中需要读取的部分。
