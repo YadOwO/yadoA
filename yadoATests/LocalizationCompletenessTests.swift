@@ -45,6 +45,31 @@ struct LocalizationCompletenessTests {
         #expect(missing.isEmpty, "\(catalog) 里缺语言的文案：\(missing.sorted())")
     }
 
+    @Test("订阅名称输入框占位用中性示例，三种语言都不拿 ChatGPT 举例")
+    func subscriptionNamePlaceholderIsNeutral() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appending(path: "yadoA/Localizable.xcstrings")
+        let data = try Data(contentsOf: url)
+        let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try #require(root["strings"] as? [String: Any])
+        let entry = try #require(strings["subscription.edit.name.placeholder"] as? [String: Any])
+        let localizations = try #require(entry["localizations"] as? [String: Any])
+
+        var values: [String: String] = [:]
+        for language in Self.requiredLanguages {
+            let localization = try #require(localizations[language] as? [String: Any])
+            let unit = try #require(localization["stringUnit"] as? [String: Any])
+            values[language] = try #require(unit["value"] as? String)
+        }
+        #expect(values["en"] == "Name, e.g. Netflix")
+        #expect(values["zh-Hans"] == "名称，例如 爱奇艺 VIP 会员")
+        #expect(values["zh-Hant"] == "名稱，例如 Netflix 會員")
+        let containsChatGPT = values.values.contains { $0.localizedCaseInsensitiveContains("chatgpt") }
+        #expect(!containsChatGPT)
+    }
+
     /// 条目是否需要三种语言：标了不翻译、在豁免名单里，或去掉占位符后没有文字（例如 `%@, %@`）的不需要。
     private static func needsTranslation(key: String, entry: [String: Any]) -> Bool {
         if entry["shouldTranslate"] as? Bool == false || exemptKeys.contains(key) {
