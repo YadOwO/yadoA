@@ -624,8 +624,8 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
 
     /// 分栏视图本体。
     ///
-    /// 两栏的导航容器底色都设成纸色（`containerBackground(_:for: .navigation)`）：iPad 上从别的 Tab 切过来时，
-    /// 两栏的内容从顶部 Tab Bar 下方才开始，上面一截露出导航容器默认的白底，各页面自己的纸色底盖不到那里。
+    /// 已知问题：iPad 上从别的 Tab 切到用分栏的 Tab 后，状态栏和顶部 Tab Bar 那一截是纯白，直接启动在这个 Tab 上则是纸色。
+    /// 试过页面软边滚动效果、两栏 `containerBackground(_:for: .navigation)`、TabView 后面垫纸色、隐藏或改色 Tab Bar 背景，都不管用（2026-12-17）。
     /// - Parameter isExpanded: 是否展开成两栏。
     private func splitView(isExpanded: Bool) -> some View {
         NavigationSplitView(
@@ -646,19 +646,16 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
                     max: TabSplitLayout.sidebarMaximumWidth
                 )
                 .toolbar(removing: .sidebarToggle)
-                .containerBackground(Color(.paperBackground), for: .navigation)
                 // 收成一栏时左栏真的露出来，才可能是用户返回到了一级页面
                 .onAppear { sidebarAppeared(isExpanded: isExpanded) }
                 .onDisappear { sidebarDisappeared(isExpanded: isExpanded) }
         } detail: {
             NavigationStack(path: tailPath) {
                 detailRoot(isExpanded: isExpanded)
-                    .containerBackground(Color(.paperBackground), for: .navigation)
                     .navigationDestination(for: Route.self) { route in
                         destination(route)
                             // 右栏里推入的页面不是根页面，关掉自己要用 dismiss
                             .environment(\.tabDetailClose, nil)
-                            .containerBackground(Color(.paperBackground), for: .navigation)
                     }
             }
             // 右栏的页面同样按 iPhone 的版式排布
