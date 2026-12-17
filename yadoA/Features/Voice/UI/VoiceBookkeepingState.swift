@@ -381,6 +381,15 @@ enum VoiceMicPlacement {
         }
         return false
     }
+
+    /// 是否把整个语音区域（麦克风、打字入口、会话卡片和提示）放在内容区右下角。
+    ///
+    /// 只在 iPad 上启用：Tab Bar 在顶部，底部空着，双手拿着 iPad 时右手拇指正好按到右下角。
+    /// 这时各一级页面不再各挂一份语音区域，改由 `AppTabView` 给每个 Tab 的整块内容挂一份（`voiceCornerDock(isShown:)`），
+    /// 两栏时也不会压在左栏的列表上。和上面一样按设备而不是尺寸类别判断，旋转或调整窗口大小时位置不变。
+    static var usesCornerDock: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad
+    }
 }
 
 /// 别的页面准备好、要发进聊天页的一句话：文字和已存到本机的图片，例如订阅页「截图导入」。

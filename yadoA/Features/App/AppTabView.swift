@@ -405,6 +405,8 @@ struct AppTabView: View {
             ForEach(AppTab.ordered(startingWith: startPage.tab), id: \.self) { tab in
                 Tab(value: tab) {
                     content(for: tab)
+                        // iPad 上麦克风在整个 Tab 的右下角，两栏时横跨左右两栏；iPhone 上由各一级页面自己挂
+                        .voiceCornerDock(isShown: tab == selectedTab && isAtTabRoot)
                 } label: {
                     Label(tab.title(locale: locale), systemImage: tab.symbolName)
                 }

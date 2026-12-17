@@ -38,7 +38,7 @@
 ## iPhone Duo（折叠屏 iPhone）
 
 - iPhone Duo 是 iPhone，`userInterfaceIdiom` 是 `.phone`，走 iPhone 的设置（竖屏锁定、麦克风放 Tab Bar 附属栏）。
-- 本节讲宽屏的规则（两栏、限宽、工具栏按钮、少写死尺寸、尺寸变化时保留状态）同样适用于 iPad：iPad 旋转、调整窗口大小，和 Duo 开合是一回事。iPad 上 `userInterfaceIdiom` 是 `.pad`，但除了麦克风放哪（`VoiceMicPlacement`，iPad 的 Tab Bar 在顶部，用悬浮按钮）以外，布局不按设备判断。
+- 本节讲宽屏的规则（两栏、限宽、工具栏按钮、少写死尺寸、尺寸变化时保留状态）同样适用于 iPad：iPad 旋转、调整窗口大小，和 Duo 开合是一回事。iPad 上 `userInterfaceIdiom` 是 `.pad`，但除了麦克风放哪（`VoiceMicPlacement.usesCornerDock`：iPad 的 Tab Bar 在顶部，语音区域整个挂在每个 Tab 内容区的右下角，两栏时横跨两栏，见 `voiceCornerDock(isShown:)`）以外，布局不按设备判断。
 - 用 Xcode 27.1 及以上出包，App 在 Duo 上自动铺满全屏：
   - 外屏比普通 iPhone 更宽更矮，宽度是 compact；系统会把导航栏、工具栏和 Tab Bar 放到屏幕侧边竖排。
   - 内屏的宽高都是 regular，而且不管 App 的竖屏锁定，横着展开时 App 会被拉成横宽的样子。
@@ -50,7 +50,7 @@
   - 导航路径仍是唯一状态：路径第一项显示在右栏，后面的项在右栏里继续往下推，拆分规则在 `TabSplitPath`。新增路由要实现 `TabSplitRoute.hasOwnBottomBar`：页面自带贴底操作栏时为 `true`，两栏时右栏是它就收起麦克风。
   - 一级页面上的入口用 `TabRouteLink(value:)`，两栏时换掉右栏；不要直接写 `NavigationLink(value:)`，否则宽屏时会越叠越深。二级页面里的入口照常用 `NavigationLink(value:)`。
   - 右栏根页面要关掉自己（例如删除、保存后）时，先取环境里的 `tabDetailClose`，取不到再用 `dismiss()`：两栏展开时 `dismiss()` 对右栏根页面没有效果。
-- 单栏页面在宽屏上用 `readableContentWidth(sideMargin:)`（`Components/ReadableContentWidth.swift`）把滚动内容限制在约 620pt 居中，背景照样铺满；表单页沿用 `.frame(maxWidth: 620)`。
+- 单栏页面在宽屏上用 `readableContentWidth(sideMargin:)`（`Components/ReadableContentWidth.swift`）把滚动内容限制在约 620pt 居中，背景照样铺满；分组列表（`List`）用 `readableListWidth()`，不要给列表用前者（iPad 上列表内容会整体偏左）；表单页沿用 `.frame(maxWidth: 620)`。
 - 工具栏按钮一律同时给标题和 SF Symbol（`Label(标题, systemImage:)`），只有文字或自定义视图的按钮系统不会竖排；只负责关闭弹层的按钮放 `.cancellationAction`、用 `xmark`。键盘上方（`.keyboard`）的按钮不受影响。
 - 少写死尺寸；确实要固定尺寸的动画舞台，空间不够时整体等比缩小。
 - Duo 专用的新 API（`ReservedRegion`、`ArrangementView`、工具栏竖排相关的修饰符等）是 iOS 27.0 / 27.1 才有的，按下一节要求加 `#available`。

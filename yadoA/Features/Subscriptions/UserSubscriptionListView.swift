@@ -577,7 +577,7 @@ struct UserSubscriptionListView: View {
             }
             .listStyle(.insetGrouped)
             .contentMargins(.top, 4, for: .scrollContent)
-            .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
+            .readableListWidth()
             // 只记「往下翻过没有」，越过这条线才更新，不随每一帧滚动重画
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top > 24
@@ -814,7 +814,7 @@ struct UserSubscriptionListView: View {
         }
         .listStyle(.insetGrouped)
         .contentMargins(.top, 4, for: .scrollContent)
-        .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
+        .readableListWidth()
     }
 
     /// 月历里的一笔单次扣费穿孔票据：点开所属订阅的详情，左滑删除，长按可以编辑、标成已取消或删除该订阅。

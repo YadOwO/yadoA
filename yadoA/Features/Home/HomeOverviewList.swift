@@ -161,7 +161,7 @@ struct HomeOverviewList: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selectedMonth)
                 // 宽屏单栏时明细居中排成阅读宽度；只改左右外边距，不影响上下边界的拉动换月。
                 // 挂在按月份重建的那一层外面，换月时量好的宽度不丢，新列表首帧就是居中的
-                .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
+                .readableListWidth()
             }
         }
         .overlay(alignment: interaction.pull?.direction == .earlier ? .bottom : .top) {

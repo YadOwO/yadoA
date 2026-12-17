@@ -156,22 +156,28 @@ struct MembershipSheet: View {
             let scale: CGFloat = proxy.size.height < 700 ? 0.84 : proxy.size.height < 780 ? 0.92 : 1
             VStack(spacing: 0) {
                 topBar(store: store)
-                hero(scale: scale)
-                    .layoutPriority(-1)
-                titles(scale: scale)
-                MembershipPerkCarousel(
-                    perks: MembershipPerk.groups(monthlyPoints: store.monthlyPoints).flatMap(\.perks),
-                    isSignedIn: authStore.isAuthenticated,
-                    autoplays: intro.autoplays,
-                    scale: scale,
-                    onUserChange: { haptics.light() }
-                )
-                .padding(.top, 20 * scale)
-                .rise(intro.isIn, by: 12, delay: 0.52)
-                Spacer(minLength: 10)
-                    .layoutPriority(-2)
-                footer(store: store)
-                    .rise(intro.isIn, by: 16, delay: 0.7)
+                VStack(spacing: 0) {
+                    hero(scale: scale)
+                        .layoutPriority(-1)
+                    titles(scale: scale)
+                    MembershipPerkCarousel(
+                        perks: MembershipPerk.groups(monthlyPoints: store.monthlyPoints).flatMap(\.perks),
+                        isSignedIn: authStore.isAuthenticated,
+                        autoplays: intro.autoplays,
+                        scale: scale,
+                        onUserChange: { haptics.light() }
+                    )
+                    .padding(.top, 20 * scale)
+                    .rise(intro.isIn, by: 12, delay: 0.52)
+                    Spacer(minLength: 10)
+                        .layoutPriority(-2)
+                    footer(store: store)
+                        .rise(intro.isIn, by: 16, delay: 0.7)
+                }
+                // iPad 竖屏这类很高的屏幕上不拉满整个高度，免得 A 和价格之间空出一大片，整体在顶栏下方居中；
+                // iPhone 的内容区都比这矮，不受影响
+                .frame(maxHeight: Self.maxContentHeight)
+                .frame(maxHeight: .infinity)
             }
             // 这一页不滚动，随动态字体放大的文字封顶，免得大字号把关闭按钮和底部链接挤出屏幕
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -179,6 +185,9 @@ struct MembershipSheet: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
     }
+
+    /// 顶栏以下内容的最大高度，比最高的 iPhone 内容区略高。
+    private static let maxContentHeight: CGFloat = 880
 
     /// 顶栏：左边关闭，右边恢复购买。
     private func topBar(store: MembershipStore) -> some View {

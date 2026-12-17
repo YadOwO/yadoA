@@ -30,8 +30,10 @@ enum TabSplitLayout {
     /// 内屏竖着拿时按「一部大 iPhone」显示单栏，横过来宽度足够才展开；分屏多任务压到半屏时尺寸类别回到 compact，同样是单栏。
     static let minimumExpandedWidth: CGFloat = 700
 
-    /// 左栏的最小宽度，与最窄的 iPhone 竖屏一致。
-    static let sidebarMinimumWidth: CGFloat = 320
+    /// 左栏的最小宽度，与常见 iPhone 竖屏一致。
+    ///
+    /// iPad 上系统按最小宽度给左栏；再窄的话一级页面会挤，「我的」页头的签到气泡也放不下。
+    static let sidebarMinimumWidth: CGFloat = 375
 
     /// 左栏的理想宽度，与常见 iPhone 竖屏的宽度一致，一级页面按原有版式排布。
     static let sidebarIdealWidth: CGFloat = 375
