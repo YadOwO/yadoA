@@ -280,6 +280,80 @@ struct SubscriptionIconStoreTests {
         #expect(store.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == newIcon)
     }
 
+    /// 服务端给同一个图标、带着管理员看过的时刻的响应。
+    private static func reviewedResponse(reviewedAt: String) -> Data {
+        Data(#"{"icons":[{"name":"Netflix","status":"found","iconUrl":"\#(iconURLString)","appName":"Netflix","website":null,"reviewedAt":"\#(reviewedAt)"}]}"#.utf8)
+    }
+
+    @Test("清掉「不对」的规则：同一个图标、管理员在说不对之后看过才清；没记时刻的旧记录看过就清")
+    func rejectionClearedOnlyByLaterReview() throws {
+        let url = try #require(URL(string: Self.iconURLString))
+        let other = try #require(URL(string: "https://is1-ssl.mzstatic.com/image/thumb/b/AppIcon.png/128x128bb.png"))
+        let rejected = SubscriptionIconStore.Entry(iconURL: url, checkedAt: Self.now, rejectedIconURL: url, rejectedAt: Self.now)
+        let legacy = SubscriptionIconStore.Entry(iconURL: url, checkedAt: Self.now, rejectedIconURL: url)
+        let notRejected = SubscriptionIconStore.Entry(iconURL: url, checkedAt: Self.now)
+        let later = Self.now.addingTimeInterval(60)
+        let earlier = Self.now.addingTimeInterval(-60)
+
+        #expect(SubscriptionIconStore.isRejectionCleared(rejected, iconURL: url, reviewedAt: later))
+        #expect(!SubscriptionIconStore.isRejectionCleared(rejected, iconURL: url, reviewedAt: earlier))
+        #expect(!SubscriptionIconStore.isRejectionCleared(rejected, iconURL: url, reviewedAt: nil))
+        #expect(!SubscriptionIconStore.isRejectionCleared(rejected, iconURL: other, reviewedAt: later))
+        #expect(!SubscriptionIconStore.isRejectionCleared(rejected, iconURL: nil, reviewedAt: later))
+        #expect(SubscriptionIconStore.isRejectionCleared(legacy, iconURL: url, reviewedAt: earlier))
+        #expect(!SubscriptionIconStore.isRejectionCleared(notRejected, iconURL: url, reviewedAt: later))
+        #expect(!SubscriptionIconStore.isRejectionCleared(nil, iconURL: url, reviewedAt: later))
+    }
+
+    @Test("说过不对之后管理员认定没错：再问时同一个图标恢复显示并提一句；看在说不对之前的照样不显示")
+    func refreshClearsRejectionAfterReview() async throws {
+        let lookupEndpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)
+        let reportEndpoint = StubURLProtocol.register(statusCode: 503)
+        // Self.now 是 2027-01-15T08:00:00Z：一个早于说不对，一个晚于
+        let reviewedBefore = StubURLProtocol.register(statusCode: 200, body: Self.reviewedResponse(reviewedAt: "2027-01-01T00:00:00.000Z"))
+        let reviewedAfter = StubURLProtocol.register(statusCode: 200, body: Self.reviewedResponse(reviewedAt: "2027-01-16T00:00:00.000Z"))
+        let defaults = try Self.makeDefaults()
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: lookupEndpoint), now: Self.now)
+        await store.reportWrongIcon(name: "Netflix", region: Self.region, api: Self.makeAPI(endpoint: reportEndpoint), now: Self.now)
+
+        await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: reviewedBefore), now: Self.now.addingTimeInterval(Self.day))
+        #expect(store.iconURL(forName: "Netflix", region: Self.region) == nil)
+
+        let twoDaysLater = Self.now.addingTimeInterval(2 * Self.day)
+        await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: reviewedAfter), now: twoDaysLater)
+        #expect(store.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == Self.iconURLString)
+        let key = SubscriptionIconStore.cacheKey(name: "Netflix", region: Self.region)
+        #expect(store.entries[key]?.rejectedIconURL == nil)
+        #expect(store.entries[key]?.rejectedAt == nil)
+        #expect(store.findsToAnnounce(names: ["Netflix"], region: Self.region, now: twoDaysLater).map(\.name) == ["Netflix"])
+        let reloaded = SubscriptionIconStore(defaults: defaults, catalog: try Self.makeCatalog())
+        #expect(reloaded.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == Self.iconURLString)
+    }
+
+    @Test("旧版本说过不对、没记时刻的记录：管理员看过就恢复显示")
+    func refreshClearsLegacyRejectionAfterReview() async throws {
+        let defaults = try Self.makeDefaults()
+        let key = SubscriptionIconStore.cacheKey(name: "Netflix", region: Self.region)
+        let legacy = #"{"\#(key)":{"iconURL":"\#(Self.iconURLString)","rejectedIconURL":"\#(Self.iconURLString)","checkedAt":0}}"#
+        defaults.set(Data(legacy.utf8), forKey: SubscriptionIconStore.storageKey)
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Self.reviewedResponse(reviewedAt: "2026-12-17T03:32:54.717Z"))
+        let store = SubscriptionIconStore(defaults: defaults, session: StubURLProtocol.makeSession(), catalog: try Self.makeCatalog())
+        #expect(store.iconURL(forName: "Netflix", region: Self.region) == nil)
+
+        await store.refresh(names: ["Netflix"], region: Self.region, api: Self.makeAPI(endpoint: endpoint), now: Self.now)
+
+        #expect(store.iconURL(forName: "Netflix", region: Self.region)?.absoluteString == Self.iconURLString)
+    }
+
+    @Test("服务端时刻带不带毫秒都认，格式不对当作没人看过")
+    func parsesReviewedTimestamps() {
+        let withMilliseconds = SubscriptionIconAPI.parseTimestamp("2026-12-17T03:32:54.717Z")?.timeIntervalSince1970 ?? 0
+        #expect(abs(withMilliseconds - 1_797_478_374.717) < 0.001)
+        #expect(SubscriptionIconAPI.parseTimestamp("2026-12-17T03:32:54Z") == Date(timeIntervalSince1970: 1_797_478_374))
+        #expect(SubscriptionIconAPI.parseTimestamp("昨天") == nil)
+    }
+
     @Test("查询还没回来时点了「图标不对」：结果回来后照样不显示")
     func refreshKeepsRejectionMadeWhileWaiting() async throws {
         let lookupEndpoint = StubURLProtocol.register(statusCode: 200, body: Self.mixedResponse)

@@ -12,7 +12,8 @@ import UIKit
 ///   服务端对没找到的名字会记几天，这期间再问不调模型），
 ///   服务端说「稍后再试」的不记、下次打开订阅页再问。
 /// - 用户在长按菜单里点「图标不对」：本机马上换回分类图标并告诉服务端（服务端攒够几个人的报错会停用这个叫法）；
-///   1 天后再问，服务端给的还是同一个图标就继续不显示，换了别的才显示。
+///   1 天后再问，服务端给的还是同一个图标就继续不显示，换了别的才显示；
+///   管理员在说不对之后看过这个图标、认定没错（服务端给的 `reviewedAt` 晚于说不对的时刻）的，清掉「不对」照常显示。
 /// - 按名字新查到（或换了）图标的订阅记进「刚找到的图标」，订阅页顶部说一声，点开可以逐个说不对，
 ///   见 `SubscriptionIconFindingRow`。点开过或过了 3 天就不再提。
 /// - 图片走 `URLSession` 的默认缓存（Apple 图片 CDN 和 yado_ai 给的缓存期都很长），解码后的图片留在内存里。
@@ -28,6 +29,10 @@ final class SubscriptionIconStore {
 
         /// 用户说过「图标不对」的图标地址；服务端再给同一个地址时也不显示。旧记录里没有这一项，读出来为 `nil`。
         var rejectedIconURL: URL? = nil
+
+        /// 用户说「图标不对」的时刻：管理员在这之后看过同一个图标时清掉「不对」。
+        /// 加这一项之前说的不对没有记时刻，读出来为 `nil`，管理员看过一次就清掉。
+        var rejectedAt: Date? = nil
 
         /// 图标所属服务的官方名（App Store 上的 App 名或官网服务名）；旧记录、没找到时为 `nil`。
         var appName: String? = nil
@@ -258,6 +263,8 @@ final class SubscriptionIconStore {
         // 按发出的顺序记，「刚找到」的顺序和订阅列表一致
         var orderedKeys: [String] = []
         var sentNames: [String: String] = [:]
+        // 管理员最近一次认定图标没错的时刻，用来清掉之前说的「不对」；不存进本机记录
+        var reviewedTimes: [String: Date] = [:]
         for batch in pending.chunked(into: SubscriptionIconAPI.maxNamesPerRequest) {
             guard let icons = try? await api.lookup(names: batch, region: region) else { break }
             for icon in icons {
@@ -275,6 +282,7 @@ final class SubscriptionIconStore {
                         appName: icon.appName,
                         website: icon.website
                     )
+                    reviewedTimes[key] = icon.reviewedDate
                 case .notFound:
                     results[key] = Entry(iconURL: nil, checkedAt: now)
                 case .retryLater, .unknown:
@@ -287,11 +295,17 @@ final class SubscriptionIconStore {
         var finds = recentFinds
         for key in orderedKeys {
             guard let result = results[key] else { continue }
-            // 用户说过不对的地址一直记着：服务端还给同一个就继续不显示
+            // 用户说过不对的地址一直记着：服务端还给同一个就继续不显示，除非管理员在那之后看过、认定没错
+            let isRejectionCleared = Self.isRejectionCleared(
+                entries[key],
+                iconURL: result.iconURL,
+                reviewedAt: reviewedTimes[key]
+            )
             let entry = Entry(
                 iconURL: result.iconURL,
                 checkedAt: result.checkedAt,
-                rejectedIconURL: entries[key]?.rejectedIconURL,
+                rejectedIconURL: isRejectionCleared ? nil : entries[key]?.rejectedIconURL,
+                rejectedAt: isRejectionCleared ? nil : entries[key]?.rejectedAt,
                 appName: result.appName,
                 website: result.website
             )
@@ -356,6 +370,7 @@ final class SubscriptionIconStore {
             iconURL: url,
             checkedAt: now,
             rejectedIconURL: url,
+            rejectedAt: now,
             appName: source?.appName,
             website: source?.website
         )
@@ -433,6 +448,21 @@ final class SubscriptionIconStore {
         guard let entry else { return true }
         let interval = entry.visibleIconURL == nil ? notFoundRecheckInterval : foundRecheckInterval
         return now.timeIntervalSince(entry.checkedAt) >= interval
+    }
+
+    /// 服务端这次给的图标能不能清掉之前说的「不对」：给的就是说过不对的那个地址，且管理员在说不对之后看过、认定没错。
+    ///
+    /// 给的是别的地址时不用清（本来就会显示）；没说过不对、管理员没看过、看在说不对之前的都不清。
+    /// 没记说不对时刻的旧记录，管理员看过就清。
+    ///
+    /// - Parameters:
+    ///   - entry: 本机原来的记录。
+    ///   - iconURL: 服务端这次给的图标地址（记录形式）。
+    ///   - reviewedAt: 服务端给的管理员最近一次认定图标没错的时刻。
+    /// - Returns: 该清掉时为 `true`。
+    nonisolated static func isRejectionCleared(_ entry: Entry?, iconURL: URL?, reviewedAt: Date?) -> Bool {
+        guard let rejected = entry?.rejectedIconURL, let iconURL, iconURL == rejected, let reviewedAt else { return false }
+        return reviewedAt > (entry?.rejectedAt ?? .distantPast)
     }
 
     /// 从全部订阅名里挑出要发给服务端的：去空白、按归一化后的名字去重、只留该查的。
@@ -590,6 +620,33 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         let appName: String?
         /// 图标取自官网时的官网（如「cursor.com」）；来自 App Store 或旧版服务端时为 `nil`。
         let website: String?
+        /// 管理员最近一次认定这个图标没错的时刻（ISO 8601）；没人看过、没找到或旧版服务端时为 `nil`。
+        let reviewedAt: String?
+
+        /// `reviewedAt` 解析成时刻；格式不对时为 `nil`（当作没人看过）。
+        var reviewedDate: Date? {
+            reviewedAt.flatMap(SubscriptionIconAPI.parseTimestamp)
+        }
+    }
+
+    /// 服务端时刻的格式：带毫秒的 UTC ISO 8601（如 `2026-12-17T03:32:54.717Z`）。
+    ///
+    /// `ISO8601DateFormatter` 可以跨线程共用。
+    nonisolated(unsafe) private static let fractionalTimestampFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    /// 不带毫秒的 ISO 8601，兜底用。
+    nonisolated(unsafe) private static let plainTimestampFormatter = ISO8601DateFormatter()
+
+    /// 解析服务端给的 ISO 8601 时刻，带不带毫秒都认。
+    ///
+    /// - Parameter value: 时刻字符串。
+    /// - Returns: 时刻；格式不对时为 `nil`。
+    static func parseTimestamp(_ value: String) -> Date? {
+        fractionalTimestampFormatter.date(from: value) ?? plainTimestampFormatter.date(from: value)
     }
 
     /// 查询失败的原因；调用方一律静默忽略。
