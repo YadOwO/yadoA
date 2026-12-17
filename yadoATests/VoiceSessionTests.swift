@@ -150,6 +150,22 @@ struct VoiceSessionTests {
         #expect(fixture.session.events.isEmpty)
     }
 
+    @Test("AI 暂停时本轮失败，提示 AI 正在升级中，这句话不留在上下文里，不改动数据")
+    func aiPausedFailsTurn() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.failure(.aiPaused)]
+
+        await fixture.session.send("午饭 28")
+
+        let turn = try #require(fixture.session.latestTurn)
+        #expect(turn.outcome == .failed(.aiPaused))
+        #expect(turn.failure?.message(locale: Locale(identifier: "zh-Hans")) == "AI 正在升级中，请稍后再试。")
+        #expect(turn.failure?.message(locale: Locale(identifier: "en")) == "AI is being upgraded. Please try again later.")
+        #expect(!turn.isInContext)
+        #expect(fixture.session.events.isEmpty)
+        #expect(try fixture.balance() == 100)
+    }
+
     @Test("未登录的免费试用已用完时本轮失败，提示登录，这句话不留在上下文里")
     func guestTrialExhaustedFailsTurn() async throws {
         let fixture = try Fixture()

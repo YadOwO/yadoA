@@ -332,6 +332,7 @@ extension VoiceSessionFailure {
         case .sessionTooLong: "voice.failure.sessionTooLong"
         case .insufficientPoints: "voice.failure.insufficientPoints"
         case .capacityExhausted: "voice.failure.capacityExhausted"
+        case .aiPaused: "voice.failure.aiPaused"
         case .turnInvalid: "voice.failure.turnInvalid"
         case .serviceUnavailable: "voice.failure.serviceUnavailable"
         case .network: "voice.failure.network"
