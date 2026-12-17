@@ -35,3 +35,6 @@ docs/promo/raw/
 docs/promo/out/
 docs/promo/public/clips/
 docs/promo/public/sfx/
+
+# iPad 截图巡检：模拟器截图，用 docs/ipad/survey.sh 重新生成
+docs/ipad/raw/
