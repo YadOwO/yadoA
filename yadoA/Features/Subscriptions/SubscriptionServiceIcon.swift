@@ -625,28 +625,8 @@ nonisolated struct SubscriptionIconAPI: Sendable {
 
         /// `reviewedAt` 解析成时刻；格式不对时为 `nil`（当作没人看过）。
         var reviewedDate: Date? {
-            reviewedAt.flatMap(SubscriptionIconAPI.parseTimestamp)
+            reviewedAt.flatMap(AIBillingTimestamp.parse)
         }
-    }
-
-    /// 服务端时刻的格式：带毫秒的 UTC ISO 8601（如 `2026-12-17T03:32:54.717Z`）。
-    ///
-    /// `ISO8601DateFormatter` 可以跨线程共用。
-    nonisolated(unsafe) private static let fractionalTimestampFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    /// 不带毫秒的 ISO 8601，兜底用。
-    nonisolated(unsafe) private static let plainTimestampFormatter = ISO8601DateFormatter()
-
-    /// 解析服务端给的 ISO 8601 时刻，带不带毫秒都认。
-    ///
-    /// - Parameter value: 时刻字符串。
-    /// - Returns: 时刻；格式不对时为 `nil`。
-    static func parseTimestamp(_ value: String) -> Date? {
-        fractionalTimestampFormatter.date(from: value) ?? plainTimestampFormatter.date(from: value)
     }
 
     /// 查询失败的原因；调用方一律静默忽略。

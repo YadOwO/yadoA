@@ -348,10 +348,10 @@ struct SubscriptionIconStoreTests {
 
     @Test("服务端时刻带不带毫秒都认，格式不对当作没人看过")
     func parsesReviewedTimestamps() {
-        let withMilliseconds = SubscriptionIconAPI.parseTimestamp("2026-12-17T03:32:54.717Z")?.timeIntervalSince1970 ?? 0
+        let withMilliseconds = AIBillingTimestamp.parse("2026-12-17T03:32:54.717Z")?.timeIntervalSince1970 ?? 0
         #expect(abs(withMilliseconds - 1_797_478_374.717) < 0.001)
-        #expect(SubscriptionIconAPI.parseTimestamp("2026-12-17T03:32:54Z") == Date(timeIntervalSince1970: 1_797_478_374))
-        #expect(SubscriptionIconAPI.parseTimestamp("昨天") == nil)
+        #expect(AIBillingTimestamp.parse("2026-12-17T03:32:54Z") == Date(timeIntervalSince1970: 1_797_478_374))
+        #expect(AIBillingTimestamp.parse("昨天") == nil)
     }
 
     @Test("查询还没回来时点了「图标不对」：结果回来后照样不显示")
