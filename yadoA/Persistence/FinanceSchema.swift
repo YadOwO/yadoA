@@ -515,12 +515,103 @@ enum FinanceSchemaV5: VersionedSchema {
 /// 本地财务库第六版：订阅加开始日（`UserSubscription.startDay`）和价格变化（`UserSubscription.priceHistoryData`），
 /// 供详情页算累计已付、列出涨价记录。
 ///
-/// 两个都是可空字段，从 V5 轻量迁移即可，老订阅都没填开始日、没有价格变化。它是当前最新版本，`models` 直接引用顶层模型。
+/// 两个都是可空字段，从 V5 轻量迁移即可，老订阅都没填开始日、没有价格变化。
+/// V7 改了订阅（加试用结束日），订阅冻结成本枚举里的嵌套类 `FinanceSchemaV6.UserSubscription`；其余直接引用顶层模型。
 enum FinanceSchemaV6: VersionedSchema {
     /// 版本号，比 V5 的 13.0.0 大。
     static let versionIdentifier = Schema.Version(14, 0, 0)
 
-    /// 本版本包含的全部顶层模型，与 V5 是同样的 8 个。
+    /// 本版本包含的全部顶层模型，与 V5 是同样的 8 个；订阅是冻结的副本。
+    static var models: [any PersistentModel.Type] {
+        [
+            Account.self,
+            AccountTransaction.self,
+            BookkeepingPreference.self,
+            BookkeepingCategory.self,
+            RecurringRule.self,
+            SyncLedgerEntry.self,
+            AIChatTurnRecord.self,
+            FinanceSchemaV6.UserSubscription.self,
+        ]
+    }
+
+    /// 本版本的 Schema 实例，供容器配置和迁移测试建库使用。
+    static var schema: Schema {
+        Schema(versionedSchema: Self.self)
+    }
+
+    /// V6 的订阅，只用于迁移和迁移测试建旧库，禁止修改字段。
+    ///
+    /// 照抄 V7 改动前顶层 `UserSubscription` 的存储属性和初始化方法：有外币三个字段、开始日和价格变化，没有试用结束日。
+    @Model
+    final class UserSubscription {
+        @Attribute(.unique) var id: UUID
+        var name: String
+        var amount: Decimal
+        var originalAmount: Decimal?
+        var originalCurrencyCode: String?
+        var exchangeRate: Decimal?
+        var frequencyRawValue: String
+        var anchorDay: Int
+        var categoryRawValue: String
+        var channelRawValue: String
+        var statusRawValue: String
+        var accessEndDay: Int?
+        var reminderDaysBefore: Int?
+        var note: String?
+        var recurringRuleID: UUID?
+        var startDay: Int?
+        var priceHistoryData: Data?
+        var createdAt: Date
+        var updatedAt: Date
+
+        init(
+            id: UUID,
+            name: String,
+            amount: Decimal,
+            frequencyRawValue: String,
+            anchorDay: Int,
+            categoryRawValue: String,
+            channelRawValue: String,
+            statusRawValue: String,
+            accessEndDay: Int?,
+            reminderDaysBefore: Int?,
+            note: String?,
+            recurringRuleID: UUID?,
+            createdAt: Date,
+            updatedAt: Date,
+            startDay: Int? = nil,
+            priceHistoryData: Data? = nil
+        ) {
+            self.id = id
+            self.name = name
+            self.amount = amount
+            self.frequencyRawValue = frequencyRawValue
+            self.anchorDay = anchorDay
+            self.categoryRawValue = categoryRawValue
+            self.channelRawValue = channelRawValue
+            self.statusRawValue = statusRawValue
+            self.accessEndDay = accessEndDay
+            self.reminderDaysBefore = reminderDaysBefore
+            self.note = note
+            self.recurringRuleID = recurringRuleID
+            self.createdAt = createdAt
+            self.updatedAt = updatedAt
+            self.startDay = startDay
+            self.priceHistoryData = priceHistoryData
+        }
+    }
+}
+
+/// 本地财务库第七版：订阅加试用结束日（`UserSubscription.trialEndDay`），
+/// 记下曾经是试用的订阅哪天结束试用，算累计已付时跳过试用期，不再把试用开始那天当成一次推算扣费。
+///
+/// 只加一个可空字段，从 V6 轻量迁移即可，老订阅没有试用结束日，仍按原样推算。它是当前最新版本，`models` 直接引用顶层模型。
+enum FinanceSchemaV7: VersionedSchema {
+    /// 版本号，比 V6 的 14.0.0 大。
+    static let versionIdentifier = Schema.Version(15, 0, 0)
+
+    /// 本版本包含的全部顶层模型，与 V6 是同样的 8 个。
     static var models: [any PersistentModel.Type] {
         [
             Account.self,
@@ -554,6 +645,7 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             FinanceSchemaV4.self,
             FinanceSchemaV5.self,
             FinanceSchemaV6.self,
+            FinanceSchemaV7.self,
         ]
     }
 
@@ -570,6 +662,8 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: FinanceSchemaV4.self, toVersion: FinanceSchemaV5.self),
             // V6 只给订阅加两个可空字段，轻量迁移
             .lightweight(fromVersion: FinanceSchemaV5.self, toVersion: FinanceSchemaV6.self),
+            // V7 只给订阅加一个可空字段（试用结束日），轻量迁移
+            .lightweight(fromVersion: FinanceSchemaV6.self, toVersion: FinanceSchemaV7.self),
         ]
     }
 }

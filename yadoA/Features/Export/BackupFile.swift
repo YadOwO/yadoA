@@ -593,6 +593,9 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
     /// 价格变化，按生效日从早到晚；没有时为空，编码时省略。V6（App 1.3）新增，旧版本读不到也不写回。
     let priceHistory: [UserSubscriptionPriceChange]
 
+    /// 试用结束日 `YYYYMMDD`；没试用过时为 `nil`，编码时省略。V7（App 1.4）新增，旧版本读不到也不写回。
+    let trialEndDay: Int?
+
     /// 从持久化订阅生成值快照。
     init(_ subscription: UserSubscription) {
         id = subscription.id
@@ -612,6 +615,7 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         foreign = subscription.foreignAmount.map(BackupForeignAmount.init)
         startDay = subscription.startDay
         priceHistory = subscription.priceHistory
+        trialEndDay = subscription.trialEndDay
     }
 
     /// 编码订阅快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
@@ -640,6 +644,10 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         if !priceHistory.isEmpty {
             try container.encode(priceHistory, forKey: .priceHistory)
         }
+        // 试用结束日同理：没有时省略，没用到的订阅内容哈希不变
+        if let trialEndDay {
+            try container.encode(trialEndDay, forKey: .trialEndDay)
+        }
     }
 
     /// 从备份 JSON 解码订阅快照；身份字段严格解码，其余字段缺省时使用安全默认值，由校验拦下。
@@ -666,6 +674,8 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         startDay = (try? container.decodeIfPresent(Int.self, forKey: .startDay)) ?? nil
         priceHistory = ((try? container.decodeIfPresent([UserSubscriptionPriceChangeEntry].self, forKey: .priceHistory)) ?? nil)?
             .compactMap(\.change) ?? []
+        // 读不出来时当作没有，不让整条订阅失败
+        trialEndDay = (try? container.decodeIfPresent(Int.self, forKey: .trialEndDay)) ?? nil
     }
 
     /// 稳定 JSON 键名。
@@ -689,6 +699,7 @@ nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
         case exchangeRate
         case startDay
         case priceHistory
+        case trialEndDay
     }
 }
 

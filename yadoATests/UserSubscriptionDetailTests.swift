@@ -368,6 +368,121 @@ struct UserSubscriptionDetailTests {
         #expect(days == expectedDays)
     }
 
+    @Test("试用结束日之前不推算扣费：试用中转已取消、试用结束后改成订阅中，都不再把试用开始那天算成一期")
+    func trialEndDaySkipsTrialPeriod() throws {
+        // 按月扣、试用一个月：开始日是试用开始那天，扣费日（试用结束日）正好是开始日的下一个月
+        let trialEnded = Self.subscription(
+            amount: 30,
+            status: .cancelled,
+            anchorDay: 20261218,
+            accessEndDay: 20261217,
+            startDay: 20261118
+        )
+        trialEnded.trialEndDay = 20261218
+        let cancelledSummary = UserSubscriptionChargeHistory.summary(
+            for: trialEnded,
+            postedCharges: [],
+            hasAutoBookkeeping: false,
+            today: 20261220,
+            ledgerCurrencyCode: "CNY",
+            latestRate: { _ in nil },
+            calendar: calendar
+        )
+        #expect(cancelledSummary.records.isEmpty)
+        #expect(cancelledSummary.total == 0)
+
+        // 试用结束后改成订阅中：只从试用结束那天开始算
+        let converted = Self.subscription(amount: 30, status: .active, anchorDay: 20261218, startDay: 20261118)
+        converted.trialEndDay = 20261218
+        let activeSummary = UserSubscriptionChargeHistory.summary(
+            for: converted,
+            postedCharges: [],
+            hasAutoBookkeeping: false,
+            today: 20261220,
+            ledgerCurrencyCode: "CNY",
+            latestRate: { _ in nil },
+            calendar: calendar
+        )
+        let activeDays = activeSummary.records.map(\.day)
+        let expectedActiveDays: [Int] = [20261218]
+        #expect(activeDays == expectedActiveDays)
+        #expect(activeSummary.total == 30)
+
+        // 老数据没有试用结束日：保持原来的推算，试用开始那天仍会出现
+        let legacy = Self.subscription(
+            amount: 30,
+            status: .cancelled,
+            anchorDay: 20261218,
+            accessEndDay: 20261217,
+            startDay: 20261118
+        )
+        let legacySummary = UserSubscriptionChargeHistory.summary(
+            for: legacy,
+            postedCharges: [],
+            hasAutoBookkeeping: false,
+            today: 20261220,
+            ledgerCurrencyCode: "CNY",
+            latestRate: { _ in nil },
+            calendar: calendar
+        )
+        let legacyDays = legacySummary.records.map(\.day)
+        let expectedLegacyDays: [Int] = [20261118]
+        #expect(legacyDays == expectedLegacyDays)
+
+        // 排期本身：试用结束日之前的日期跳过，之后照常；无效的试用结束日当作没有
+        let scheduled = UserSubscriptionChargeHistory.scheduledDays(
+            anchorDay: 20261218,
+            frequency: .monthly,
+            status: .cancelled,
+            from: 20261118,
+            through: 20270118,
+            trialEndDay: 20261218
+        )
+        let expectedScheduled: [Int] = [20261218, 20270118]
+        #expect(scheduled == expectedScheduled)
+        let invalidTrialEnd = UserSubscriptionChargeHistory.scheduledDays(
+            anchorDay: 20261218,
+            frequency: .monthly,
+            status: .cancelled,
+            from: 20261118,
+            through: 20270118,
+            trialEndDay: 20261399
+        )
+        let expectedWithoutTrialEnd: [Int] = [20261118, 20261218, 20270118]
+        #expect(invalidTrialEnd == expectedWithoutTrialEnd)
+    }
+
+    @Test("仓库：试用中的订阅保存时记下试用结束日，改扣费日跟着更新，之后转订阅中或取消都保留；没试用过的为空")
+    func repositoryRecordsTrialEndDay() throws {
+        let fixture = try Fixture()
+        let trialID = UUID()
+        try fixture.save(id: trialID, status: .trial, chargeDay: 20261218, today: 20261215)
+        #expect(try fixture.subscription(trialID).trialEndDay == 20261218)
+
+        // 试用中改了扣费日（试用结束日）：跟着改成新的日子
+        try fixture.save(id: trialID, status: .trial, chargeDay: 20261220, today: 20261216)
+        #expect(try fixture.subscription(trialID).trialEndDay == 20261220)
+
+        // 之后改成订阅中：保留原来的试用结束日
+        try fixture.save(id: trialID, status: .active, chargeDay: 20261220, today: 20261221)
+        #expect(try fixture.subscription(trialID).trialEndDay == 20261220)
+
+        // 老订阅当时是试用中、没有试用结束日，改成已取消时补记上
+        let legacyID = UUID()
+        try fixture.save(id: legacyID, status: .active, chargeDay: 20261218, today: 20261118)
+        let context = ModelContext(fixture.container)
+        let stored = try #require(try context.userSubscription(id: legacyID))
+        stored.statusRawValue = UserSubscriptionStatus.trial.rawValue
+        try context.save()
+        try fixture.repository.markCancelled(id: legacyID, today: 20261215, calendar: calendar)
+        #expect(try fixture.subscription(legacyID).trialEndDay == 20261218)
+
+        // 新建就是订阅中的没有试用结束日
+        let activeID = UUID()
+        try fixture.save(id: activeID, chargeDay: 20261227, today: 20261215)
+        #expect(try fixture.subscription(activeID).trialEndDay == nil)
+    }
+
     @Test("订了多久：已取消的算到能用的最后一天，不截到今天；累计已付的结束日仍截到今天；其余都是今天")
     func durationEndDayIsNotClampedToToday() {
         let today = 20261215
@@ -636,6 +751,38 @@ struct UserSubscriptionDetailTests {
         let plainObject = try #require(try JSONSerialization.jsonObject(with: plain.payload) as? [String: Any])
         #expect(plainObject["startDay"] == nil)
         #expect(plainObject["priceHistory"] == nil)
+    }
+
+    @Test("试用结束日跟着备份、同步走；没用到的订阅内容里没有这一项，哈希不变；写错了当作没有")
+    func trialEndDayRoundTripsAndIsOmittedWhenEmpty() throws {
+        let fixture = try Fixture()
+        let trialID = UUID()
+        try fixture.save(id: trialID, status: .trial, chargeDay: 20261218, today: 20261215)
+        let source = try fixture.subscription(trialID)
+
+        let record = try #require(try SyncPayloadCoder.record(for: source))
+        let object = try #require(try JSONSerialization.jsonObject(with: record.payload) as? [String: Any])
+        #expect(object["trialEndDay"] as? Int == 20261218)
+
+        let decoded = try BackupFileEncoding.makeDecoder().decode(BackupSubscription.self, from: record.payload)
+        let restored = try decoded.validatedSubscription()
+        #expect(restored.trialEndDay == 20261218)
+
+        let activeID = UUID()
+        try fixture.save(id: activeID, chargeDay: 20261227, today: 20261215)
+        let plain = try #require(try SyncPayloadCoder.record(for: try fixture.subscription(activeID)))
+        let plainObject = try #require(try JSONSerialization.jsonObject(with: plain.payload) as? [String: Any])
+        #expect(plainObject["trialEndDay"] == nil)
+
+        let payload = Data("""
+        {"id":"7C1C3D9E-8B5A-4E7F-9D3A-2B1C0A9F8E7D","name":"iCloud+","amount":"6","frequency":"monthly",
+         "anchorDay":20261210,"category":"cloud","channel":"appStore","status":"trial","accessEndDay":null,
+         "reminderDaysBefore":null,"note":null,"recurringRuleID":null,
+         "createdAt":"2026-11-01T00:00:00.000Z","updatedAt":"2026-11-01T00:00:00.000Z","trialEndDay":20261399}
+        """.utf8)
+        let badDate = try BackupFileEncoding.makeDecoder().decode(BackupSubscription.self, from: payload)
+        let badSubscription = try badDate.validatedSubscription()
+        #expect(badSubscription.trialEndDay == nil)
     }
 
     @Test("旧版本推来的订阅没有新字段时读成空；开始日写错了当作没填，不让整条失败")

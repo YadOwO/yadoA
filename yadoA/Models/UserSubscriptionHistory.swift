@@ -324,6 +324,7 @@ enum UserSubscriptionChargeHistory {
     ///
     /// 和月历一样从 `anchorDay` 往前、往后推：订阅中、已取消的，起始日之前按同一周期往回推；
     /// 试用中的 `anchorDay` 是试用结束日，那天之前是试用期，不算扣费。
+    /// 曾经是试用的订阅带着 `trialEndDay`：这一天之前的日子（试用期）一律跳过。
     ///
     /// - Parameters:
     ///   - anchorDay: 排期起始的扣费日。
@@ -332,6 +333,7 @@ enum UserSubscriptionChargeHistory {
     ///   - from: 最早算到哪天（含）。
     ///   - through: 最晚算到哪天（含）。
     ///   - limit: 最多几期，超过时保留最近的。
+    ///   - trialEndDay: 试用结束日 `YYYYMMDD`；没试用过或老数据为空。
     /// - Returns: 扣费日。
     static func scheduledDays(
         anchorDay: Int,
@@ -339,16 +341,20 @@ enum UserSubscriptionChargeHistory {
         status: UserSubscriptionStatus,
         from: Int,
         through: Int,
-        limit: Int = maxRecords
+        limit: Int = maxRecords,
+        trialEndDay: Int? = nil
     ) -> [Int] {
         guard from <= through, TransactionDay.isValid(anchorDay), limit > 0 else { return [] }
+        // 无效的试用结束日当作没有，别把全部排期都跳过去
+        let trialBound = trialEndDay.flatMap { TransactionDay.isValid($0) ? $0 : nil }
+        let lowerBound = max(from, trialBound ?? Int.min)
         var days: [Int] = []
         if status != .trial {
             var backward: [Int] = []
             var cursor = anchorDay
             while let previous = RecurringSchedule.day(before: cursor, frequency: frequency, anchorDay: anchorDay),
                   previous < cursor,
-                  previous >= from {
+                  previous >= lowerBound {
                 if previous <= through {
                     backward.append(previous)
                     if backward.count >= limit { break }
@@ -357,7 +363,7 @@ enum UserSubscriptionChargeHistory {
             }
             days = backward.reversed()
         }
-        let start = status == .trial ? max(from, anchorDay) : from
+        let start = max(status == .trial ? max(from, anchorDay) : from, trialBound ?? Int.min)
         var current = RecurringSchedule.firstDay(
             onOrAfter: max(start, anchorDay),
             from: anchorDay,
@@ -459,7 +465,8 @@ enum UserSubscriptionChargeHistory {
                 status: status,
                 from: fromDay,
                 through: estimateEnd,
-                limit: maxRecords + 1
+                limit: maxRecords + 1,
+                trialEndDay: subscription.trialEndDay
             )
             isTruncated = days.count > maxRecords
             let history = subscription.priceHistory

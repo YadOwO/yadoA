@@ -436,6 +436,12 @@ final class UserSubscription {
     /// 只存这一列 JSON，不建子表：条数很少，同步、备份时跟着订阅一起走。读写用 `priceHistory`。
     var priceHistoryData: Data?
 
+    /// 试用结束日 `YYYYMMDD`；没试用过时为空。V7 新增。
+    ///
+    /// 试用中的订阅保存时记下（就是当时的 `anchorDay`），之后改成订阅中或已取消也保留：
+    /// 算累计已付时跳过这一天之前的排期，免得把试用期当成推算的扣费。老订阅没有这一项，按原样推算。
+    var trialEndDay: Int?
+
     /// 创建时间。
     var createdAt: Date
 
@@ -521,7 +527,8 @@ final class UserSubscription {
         createdAt: Date,
         updatedAt: Date,
         startDay: Int? = nil,
-        priceHistoryData: Data? = nil
+        priceHistoryData: Data? = nil,
+        trialEndDay: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -539,6 +546,7 @@ final class UserSubscription {
         self.updatedAt = updatedAt
         self.startDay = startDay
         self.priceHistoryData = priceHistoryData
+        self.trialEndDay = trialEndDay
     }
 
     /// 用已校验的值覆盖除稳定标识外的全部持久化字段；恢复备份和应用同步记录时使用。
@@ -561,6 +569,7 @@ final class UserSubscription {
         exchangeRate = other.exchangeRate
         startDay = other.startDay
         priceHistoryData = other.priceHistoryData
+        trialEndDay = other.trialEndDay
     }
 
     /// 订阅在某一天的实际状态。

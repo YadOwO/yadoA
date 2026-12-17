@@ -620,11 +620,98 @@ struct FinanceSchemaMigrationTests {
         #expect(reread.priceHistory == expected)
     }
 
+    /// 防止给订阅加试用结束日后，已经是 V6 的库打不开，或老订阅迁移后变了样。
+    ///
+    /// 先用 `FinanceSchemaV6.schema` 建文件库，写入一条有开始日和价格变化、状态是试用的订阅（冻结的 V6 副本）后关掉；
+    /// 再用 `AccountDataContainer.fileBacked(storeURL:)` 重开：记录数和关键字段不变，试用结束日为空；
+    /// 试用结束日可以写入并读回。
+    @Test("V6 库迁到 V7 后老订阅没有试用结束日，原有字段不变，新字段可以写入")
+    func migratesV6StoreToV7WithEmptyTrialEndDay() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let storeURL = directory.appending(path: "accounts.store")
+
+        let subscriptionID = UUID()
+        let timestamp = Date(timeIntervalSince1970: 1_797_500_000)
+        let history = try #require(
+            UserSubscriptionPriceHistory.encode([
+                UserSubscriptionPriceChange(effectiveDay: 20261218, previousAmount: 15, amount: 18, currencyCode: "CNY"),
+            ])
+        )
+
+        do {
+            let configuration = ModelConfiguration(
+                "FinanceSchemaV9",
+                schema: FinanceSchemaV6.schema,
+                url: storeURL,
+                cloudKitDatabase: .none
+            )
+            let legacy = try ModelContainer(
+                for: FinanceSchemaV6.schema,
+                configurations: [configuration]
+            )
+            let context = ModelContext(legacy)
+            let subscription = FinanceSchemaV6.UserSubscription(
+                id: subscriptionID,
+                name: "iCloud+",
+                amount: 18,
+                frequencyRawValue: RecurringFrequency.monthly.rawValue,
+                anchorDay: 20261218,
+                categoryRawValue: UserSubscriptionCategory.cloud.rawValue,
+                channelRawValue: UserSubscriptionChannel.appStore.rawValue,
+                statusRawValue: UserSubscriptionStatus.trial.rawValue,
+                accessEndDay: nil,
+                reminderDaysBefore: 2,
+                note: "家庭共享",
+                recurringRuleID: nil,
+                createdAt: timestamp,
+                updatedAt: timestamp,
+                startDay: 20261118,
+                priceHistoryData: history
+            )
+            subscription.originalAmount = 3
+            subscription.originalCurrencyCode = "USD"
+            subscription.exchangeRate = 7
+            context.insert(subscription)
+            try context.save()
+        }
+
+        let reopened = try AccountDataContainer.fileBacked(storeURL: storeURL)
+        let context = ModelContext(reopened.modelContainer)
+
+        #expect(try context.fetchCount(FetchDescriptor<UserSubscription>()) == 1)
+        let subscription = try #require(try context.fetch(FetchDescriptor<UserSubscription>()).first)
+        #expect(subscription.id == subscriptionID)
+        #expect(subscription.name == "iCloud+")
+        #expect(subscription.amount == 18)
+        #expect(subscription.anchorDay == 20261218)
+        #expect(subscription.status == .trial)
+        #expect(subscription.reminderDaysBefore == 2)
+        #expect(subscription.note == "家庭共享")
+        #expect(subscription.foreignAmount == ForeignAmount(amount: 3, currencyCode: "USD", rate: 7))
+        #expect(subscription.startDay == 20261118)
+        #expect(subscription.priceHistoryData == history)
+        #expect(subscription.priceHistory.count == 1)
+        #expect(subscription.createdAt == timestamp)
+        // V7 新增的试用结束日迁移后是空
+        #expect(subscription.trialEndDay == nil)
+
+        // 迁移后新字段可以正常写入并读回
+        subscription.trialEndDay = 20261218
+        try context.save()
+        let verify = ModelContext(reopened.modelContainer)
+        let reread = try #require(try verify.fetch(FetchDescriptor<UserSubscription>()).first)
+        #expect(reread.trialEndDay == 20261218)
+        #expect(reread.startDay == 20261118)
+    }
+
     /// 防止新增版本时忘记同步更新当前 schema，或迁移计划与容器各自指向不同版本。
     ///
-    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V6（14.0.0）六个版本、五步迁移，
-    /// V6 包含全部 8 个顶层模型；带迁移计划的内存容器也必须能正常创建。
-    @Test("当前 schema 指向迁移计划里的最新版本 14.0.0")
+    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V7（15.0.0）七个版本、六步迁移，
+    /// V7 包含全部 8 个顶层模型；带迁移计划的内存容器也必须能正常创建。
+    @Test("当前 schema 指向迁移计划里的最新版本 15.0.0")
     func currentSchemaIsLatestVersionedSchema() throws {
         #expect(FinanceSchemaV1.versionIdentifier == Schema.Version(9, 0, 0))
         #expect(FinanceSchemaV2.versionIdentifier == Schema.Version(10, 0, 0))
@@ -632,11 +719,12 @@ struct FinanceSchemaMigrationTests {
         #expect(FinanceSchemaV4.versionIdentifier == Schema.Version(12, 0, 0))
         #expect(FinanceSchemaV5.versionIdentifier == Schema.Version(13, 0, 0))
         #expect(FinanceSchemaV6.versionIdentifier == Schema.Version(14, 0, 0))
+        #expect(FinanceSchemaV7.versionIdentifier == Schema.Version(15, 0, 0))
 
         let latest = try #require(FinanceMigrationPlan.schemas.last)
-        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV6.self))
-        #expect(FinanceMigrationPlan.schemas.count == 6)
-        #expect(FinanceMigrationPlan.stages.count == 5)
+        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV7.self))
+        #expect(FinanceMigrationPlan.schemas.count == 7)
+        #expect(FinanceMigrationPlan.stages.count == 6)
         #expect(
             Set(AccountDataContainer.schema.entities.map(\.name)) == [
                 "Account",
