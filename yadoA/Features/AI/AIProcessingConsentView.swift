@@ -99,8 +99,9 @@ struct AIProcessingConsentDetails: View {
 
 /// 首次使用 AI 记账前弹出的“AI 记账说明”：讲清哪些内容会发出去，用户同意后才发请求。
 ///
-/// 点“同意并继续”先把同意写进 `AIPointsStore`，再通知语音状态；点“暂不使用”或向下滑关掉都等同于不同意。
+/// 点“同意并继续”先把同意写进 `AIPointsStore`，再通知调用方；点“暂不使用”或向下滑关掉都等同于不同意。
 /// 弹层只继承挂载点外面的环境，读不到根导航环境里的语音状态，所以语音状态显式传入。
+/// 导入账单这类不经过语音状态的入口用 `init(guestTrial:onAccept:onDecline:)`，自己处理同意或不同意。
 struct AIProcessingConsentSheet: View {
     @Environment(\.locale) private var locale
     /// 当前账号的 AI 点数；预览中没有注入时为 nil。
@@ -108,8 +109,41 @@ struct AIProcessingConsentSheet: View {
     /// 全局登录状态；未登录时多写一句免费试用的次数。预览中没有注入时为 nil，按已登录处理。
     @Environment(AuthStore.self) private var authStore: AuthStore?
 
-    /// 与麦克风、会话卡片共享的语音状态。
-    let voice: VoiceBookkeepingState
+    /// 未登录时的免费试用：写试用次数和处理地点。不支持未登录试用的入口（导入账单）为 nil。
+    private let guestTrial: GuestAITrialStore?
+
+    /// 点了“同意并继续”，同意已写进 `AIPointsStore`。
+    private let onAccept: () -> Void
+
+    /// 点了“暂不使用”。
+    private let onDecline: () -> Void
+
+    /// 语音记账、AI 对话用：同意或不同意交给与麦克风、会话卡片共享的语音状态。
+    ///
+    /// - Parameter voice: 语音状态。
+    init(voice: VoiceBookkeepingState) {
+        self.init(
+            guestTrial: voice.guestTrial,
+            onAccept: { voice.acceptAIConsent() },
+            onDecline: { voice.declineAIConsent() }
+        )
+    }
+
+    /// 其他要把内容发给 AI 的入口用：调用方自己处理同意或不同意。
+    ///
+    /// - Parameters:
+    ///   - guestTrial: 未登录时的免费试用；入口只给登录用户用时传 nil。
+    ///   - onAccept: 点了“同意并继续”（同意已写进 `AIPointsStore`）。
+    ///   - onDecline: 点了“暂不使用”。
+    init(
+        guestTrial: GuestAITrialStore? = nil,
+        onAccept: @escaping () -> Void,
+        onDecline: @escaping () -> Void
+    ) {
+        self.guestTrial = guestTrial
+        self.onAccept = onAccept
+        self.onDecline = onDecline
+    }
 
     /// 是否是未登录试用时弹出的说明。
     private var isGuest: Bool {
@@ -130,15 +164,15 @@ struct AIProcessingConsentSheet: View {
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if isGuest {
+                if isGuest, let guestTrial {
                     // 未登录：先说清只能免费试几次，之后要登录芽豆账号
-                    Text(String(format: text("ai.consent.guestTrial"), locale: locale, voice.guestTrial.limit))
+                    Text(String(format: text("ai.consent.guestTrial"), locale: locale, guestTrial.limit))
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("ai-consent-guest-trial")
                 }
-                AIProcessingConsentDetails(serverRegion: isGuest ? voice.guestTrial.region : nil)
+                AIProcessingConsentDetails(serverRegion: isGuest ? guestTrial?.region : nil)
                 Text(text("ai.consent.footnote"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -152,7 +186,7 @@ struct AIProcessingConsentSheet: View {
             VStack(spacing: 8) {
                 Button {
                     points?.setAIProcessingConsented(true)
-                    voice.acceptAIConsent()
+                    onAccept()
                 } label: {
                     Text(text("ai.consent.agree"))
                 }
@@ -160,7 +194,7 @@ struct AIProcessingConsentSheet: View {
                 .accessibilityIdentifier("ai-consent-agree")
 
                 Button {
-                    voice.declineAIConsent()
+                    onDecline()
                 } label: {
                     Text(text("ai.consent.decline"))
                         .foregroundStyle(.secondary)

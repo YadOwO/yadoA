@@ -586,6 +586,7 @@ struct AccountDeletionSheet: View {
         dataLinks?.forgetCurrentUser()
         if choice == .eraseFromDevice, outcome == .completed {
             DataUndoService(container: modelContext.container).discardSnapshot()
+            BillImportUndoService(container: modelContext.container).discard()
             UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
         }
         await authStore.signOut()

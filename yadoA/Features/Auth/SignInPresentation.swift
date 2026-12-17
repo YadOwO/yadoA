@@ -12,6 +12,9 @@ enum SignInReason: Equatable {
     /// 未登录时点「我的」页的签到气泡或「每日签到」入口。
     case checkIn
 
+    /// 导入其他 App 的账单时，不认识的格式要 AI 认、或想让 AI 按商家定分类。
+    case billImport
+
     /// 登录页上的说明文案键。
     var messageLocalizationKey: String {
         switch self {
@@ -21,6 +24,8 @@ enum SignInReason: Equatable {
             "feedback.signIn.message"
         case .checkIn:
             "checkIn.signIn.message"
+        case .billImport:
+            "bill_import.signIn.reason"
         }
     }
 
@@ -33,6 +38,8 @@ enum SignInReason: Equatable {
             "feedback.signIn.title"
         case .checkIn:
             "checkIn.signIn.title"
+        case .billImport:
+            "bill_import.signIn.title"
         }
     }
 }

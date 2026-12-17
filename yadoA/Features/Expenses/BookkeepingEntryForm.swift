@@ -1021,8 +1021,8 @@ extension BookkeepingEntryForm where Accessory == EmptyView {
     }
 }
 
-/// 票据页面复用的收支分类选择面板。
-private struct BookkeepingCategorySelectionView: View {
+/// 票据页面复用的收支分类选择面板；导入账单的分类对应页也用它换分类（收支方向固定，不显示切换）。
+struct BookkeepingCategorySelectionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -1047,8 +1047,11 @@ private struct BookkeepingCategorySelectionView: View {
     /// 用户点击分类后的回调。
     let onSelect: (BookkeepingCategoryItem) -> Void
 
+    /// 是否在顶部显示收支切换；方向已经定死的地方（导入账单换分类）传 `false`。
+    var showsEntryTypeSwitch = true
+
     /// 根据可用宽度自动调整列数，兼顾普通字号和辅助功能字号。
-    private let columns = [
+    private static let columns = [
         GridItem(.adaptive(minimum: 76, maximum: 112), spacing: 16)
     ]
 
@@ -1056,19 +1059,21 @@ private struct BookkeepingCategorySelectionView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    LedgerSwitch(
-                        label: AccountLocalization.string("bookkeeping.entry.type", locale: locale),
-                        selection: Binding(
-                            get: { entryType },
-                            set: onSelectEntryType
-                        ),
-                        options: BookkeepingEntryType.ledgerSwitchOptions(
-                            identifier: "bookkeeping-category-entry-type",
-                            locale: locale
+                    if showsEntryTypeSwitch {
+                        LedgerSwitch(
+                            label: AccountLocalization.string("bookkeeping.entry.type", locale: locale),
+                            selection: Binding(
+                                get: { entryType },
+                                set: onSelectEntryType
+                            ),
+                            options: BookkeepingEntryType.ledgerSwitchOptions(
+                                identifier: "bookkeeping-category-entry-type",
+                                locale: locale
+                            )
                         )
-                    )
+                    }
 
-                    LazyVGrid(columns: columns, spacing: 22) {
+                    LazyVGrid(columns: Self.columns, spacing: 22) {
                         ForEach(categories) { category in
                             categoryButton(category)
                         }
