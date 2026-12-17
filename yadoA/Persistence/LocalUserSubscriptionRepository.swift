@@ -114,6 +114,10 @@ final class LocalUserSubscriptionRepository {
         } else if existing?.trialEndDay == nil, previousStatus == .trial {
             subscription.trialEndDay = previousAnchorDay
         }
+        // 扣费日选在试用结束日之前，说明试用提前结束了：试用结束日收紧到这次的扣费日，免得第一期扣费被当成试用期跳过
+        if input.status != .trial, let trialEnd = subscription.trialEndDay, anchorDay < trialEnd {
+            subscription.trialEndDay = anchorDay
+        }
         subscription.updatedAt = now
         if let previousPrice {
             // 已取消的不记价格变化（和编辑页 priceChangeNote 一致），否则会多一条永远不会生效的「即将生效」

@@ -499,6 +499,24 @@ struct UserSubscriptionDetailTests {
         #expect(try fixture.subscription(activeID).trialEndDay == nil)
     }
 
+    @Test("试用中改成订阅中、扣费日选在试用结束日之前：试用结束日收紧到扣费日，月历照样显示这笔扣费")
+    func repositoryClampsTrialEndDayToEarlierChargeDay() throws {
+        let fixture = try Fixture()
+        let earlyID = UUID()
+        try fixture.save(id: earlyID, status: .trial, chargeDay: 20261218, today: 20261210)
+        try fixture.save(id: earlyID, status: .active, chargeDay: 20261215, today: 20261210)
+        let early = try fixture.subscription(earlyID)
+        #expect(early.trialEndDay == 20261215)
+        let decemberDays: [Int] = early.chargeDays(inYear: 2026, month: 12, today: 20261216)
+        #expect(decemberDays.contains(20261215))
+
+        // 扣费日在试用结束日之后：试用结束日不动
+        let lateID = UUID()
+        try fixture.save(id: lateID, status: .trial, chargeDay: 20261218, today: 20261210)
+        try fixture.save(id: lateID, status: .active, chargeDay: 20261220, today: 20261210)
+        #expect(try fixture.subscription(lateID).trialEndDay == 20261218)
+    }
+
     @Test("订了多久：已取消的算到能用的最后一天，不截到今天；累计已付的结束日仍截到今天；其余都是今天")
     func durationEndDayIsNotClampedToToday() {
         let today = 20261215
