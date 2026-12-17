@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import OSLog
 import Speech
 
 /// 一套端上语音识别实现：接收麦克风音频，持续给出转写文字。
@@ -19,8 +20,9 @@ nonisolated protocol VoiceSpeechBackend: AnyObject, Sendable {
 
     /// 音频结束，等待识别出最终文字。
     ///
-    /// - Returns: 最终转写文字；没识别到时为空字符串。
-    @concurrent func finish() async -> String
+    /// - Returns: 最终转写文字；没识别到且没有出错时为空字符串。
+    /// - Throws: 识别期间权限失效或识别服务失败且没有识别出文字时抛出错误。
+    @concurrent func finish() async throws -> String
 
     /// 放弃本次识别。
     func cancel()
@@ -33,12 +35,17 @@ nonisolated final class LegacySpeechBackend: VoiceSpeechBackend, @unchecked Send
     /// 松手后等待最终结果的最长时长，超时则使用最近一次的中间结果。
     private static let finishTimeout: TimeInterval = 2
 
+    /// 识别运行期日志，只记录错误域和错误码，不记录识别文字。
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "yadoA", category: "VoiceSpeech")
+
     private let recognizer: SFSpeechRecognizer
     private let request = SFSpeechAudioBufferRecognitionRequest()
     private let lock = NSLock()
     private var task: SFSpeechRecognitionTask?
     private var latestText = ""
     private var isFinished = false
+    private var isCancelled = false
+    private var failureError: Error?
     private var finishContinuation: CheckedContinuation<String, Never>?
 
     /// 创建识别实现；该语言没有可用的识别器时返回 `nil`。
@@ -67,7 +74,16 @@ nonisolated final class LegacySpeechBackend: VoiceSpeechBackend, @unchecked Send
                     self.complete()
                 }
             }
-            if error != nil {
+            if let error {
+                let nsError = error as NSError
+                Self.logger.error(
+                    "LegacySpeechBackend failed: domain=\(nsError.domain, privacy: .public), code=\(nsError.code, privacy: .public)"
+                )
+                self.lock.withLock {
+                    if !self.isCancelled, self.failureError == nil {
+                        self.failureError = error
+                    }
+                }
                 self.complete()
             }
         }
@@ -78,12 +94,12 @@ nonisolated final class LegacySpeechBackend: VoiceSpeechBackend, @unchecked Send
         request.append(buffer)
     }
 
-    @concurrent func finish() async -> String {
+    @concurrent func finish() async throws -> String {
         request.endAudio()
         DispatchQueue.global().asyncAfter(deadline: .now() + Self.finishTimeout) { [weak self] in
             self?.complete()
         }
-        return await withCheckedContinuation { continuation in
+        let text = await withCheckedContinuation { continuation in
             let finishedText: String? = lock.withLock {
                 if isFinished { return latestText }
                 finishContinuation = continuation
@@ -93,10 +109,22 @@ nonisolated final class LegacySpeechBackend: VoiceSpeechBackend, @unchecked Send
                 continuation.resume(returning: finishedText)
             }
         }
+        if !text.isEmpty {
+            return text
+        }
+        let (error, cancelled): (Error?, Bool) = lock.withLock { (failureError, isCancelled) }
+        if !cancelled, let error, let classified = VoiceSpeechError.classifyRuntimeError(error) {
+            throw classified
+        }
+        return text
     }
 
     func cancel() {
-        lock.withLock { task }?.cancel()
+        let task: SFSpeechRecognitionTask? = lock.withLock {
+            isCancelled = true
+            return self.task
+        }
+        task?.cancel()
         complete()
     }
 
@@ -118,6 +146,9 @@ nonisolated final class LegacySpeechBackend: VoiceSpeechBackend, @unchecked Send
 /// 识别模型由系统按语言下载；未安装时由 `VoiceSpeechRecognizer` 先改用 `LegacySpeechBackend`，并在后台下载。
 @available(iOS 26, *)
 nonisolated final class AnalyzerSpeechBackend: VoiceSpeechBackend, @unchecked Sendable {
+    /// 识别运行期日志，只记录阶段与错误码，不记录识别文字。
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "yadoA", category: "VoiceSpeech")
+
     private let transcriber: SpeechTranscriber
     private let analyzer: SpeechAnalyzer
     private let contextualStrings: [String]
@@ -128,6 +159,8 @@ nonisolated final class AnalyzerSpeechBackend: VoiceSpeechBackend, @unchecked Se
     private var converter: AVAudioConverter?
     private var finalizedText = ""
     private var volatileText = ""
+    private var isCancelled = false
+    private var failureError: Error?
 
     /// 加载模型的任务；预热和开始识别可能同时调用 `prepare()`，共用同一次加载。
     private var prepareTask: Task<Void, Never>?
@@ -209,6 +242,9 @@ nonisolated final class AnalyzerSpeechBackend: VoiceSpeechBackend, @unchecked Se
     /// 实际的加载工作，只由 `prepare()` 调用一次。
     @concurrent private func loadModel() async {
         let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
+        if format == nil {
+            Self.logger.error("AnalyzerSpeechBackend bestAvailableAudioFormat returned nil")
+        }
         lock.withLock { analyzerFormat = format }
         if !contextualStrings.isEmpty {
             let context = AnalysisContext()
@@ -216,8 +252,15 @@ nonisolated final class AnalyzerSpeechBackend: VoiceSpeechBackend, @unchecked Se
             // 专有名词只是提高识别率，设置失败不影响识别
             try? await analyzer.setContext(context)
         }
-        // 预加载失败不影响识别，只是第一段文字出来得晚一些
-        try? await analyzer.prepareToAnalyze(in: format)
+        // 预加载失败不影响识别，只是第一段文字出来得晚一些；记日志便于排查模型异常
+        do {
+            try await analyzer.prepareToAnalyze(in: format)
+        } catch {
+            let nsError = error as NSError
+            Self.logger.error(
+                "AnalyzerSpeechBackend prepareToAnalyze failed: domain=\(nsError.domain, privacy: .public), code=\(nsError.code, privacy: .public)"
+            )
+        }
     }
 
     @concurrent func start(onPartial: @escaping @Sendable (String) -> Void) async throws {
@@ -243,7 +286,17 @@ nonisolated final class AnalyzerSpeechBackend: VoiceSpeechBackend, @unchecked Se
                     onPartial(combined)
                 }
             } catch {
-                // 识别中断时保留已有文字，由 finish 交出
+                // 识别中断时保留已有文字；如果没有文字则在 finish 中抛出，不再静默吞掉
+                guard let self, !Task.isCancelled else { return }
+                let nsError = error as NSError
+                Self.logger.error(
+                    "AnalyzerSpeechBackend results failed: domain=\(nsError.domain, privacy: .public), code=\(nsError.code, privacy: .public)"
+                )
+                self.lock.withLock {
+                    if !self.isCancelled, self.failureError == nil {
+                        self.failureError = error
+                    }
+                }
             }
         }
         lock.withLock { resultsTask = task }
@@ -258,16 +311,40 @@ nonisolated final class AnalyzerSpeechBackend: VoiceSpeechBackend, @unchecked Se
         continuation.yield(AnalyzerInput(buffer: converted))
     }
 
-    @concurrent func finish() async -> String {
+    @concurrent func finish() async throws -> String {
         let (continuation, task) = lock.withLock { (inputContinuation, resultsTask) }
         continuation?.finish()
-        try? await analyzer.finalizeAndFinishThroughEndOfInput()
+        do {
+            try await analyzer.finalizeAndFinishThroughEndOfInput()
+        } catch {
+            let nsError = error as NSError
+            Self.logger.error(
+                "AnalyzerSpeechBackend finalize failed: domain=\(nsError.domain, privacy: .public), code=\(nsError.code, privacy: .public)"
+            )
+            lock.withLock {
+                if !isCancelled, failureError == nil {
+                    failureError = error
+                }
+            }
+        }
         await task?.value
-        return lock.withLock { finalizedText + volatileText }
+        let (text, error, cancelled): (String, Error?, Bool) = lock.withLock {
+            (finalizedText + volatileText, failureError, isCancelled)
+        }
+        if !text.isEmpty {
+            return text
+        }
+        if !cancelled, let error, let classified = VoiceSpeechError.classifyRuntimeError(error) {
+            throw classified
+        }
+        return text
     }
 
     func cancel() {
-        let (continuation, task) = lock.withLock { (inputContinuation, resultsTask) }
+        let (continuation, task) = lock.withLock { () -> (AsyncStream<AnalyzerInput>.Continuation?, Task<Void, Never>?) in
+            isCancelled = true
+            return (inputContinuation, resultsTask)
+        }
         continuation?.finish()
         task?.cancel()
         let analyzer = analyzer
@@ -321,13 +398,27 @@ nonisolated final class VoiceAudioCapture: @unchecked Sendable {
     /// 每次采集都新建一个实例，关闭后不会再打开。
     private var isClosed = false
 
+    /// 每次真正打开麦克风前实时校验权限，防止绕过上层检查或在权限变更后继续激活音频会话。
+    private let isMicrophoneAuthorized: @Sendable () -> Bool
+
+    /// 创建麦克风采集器。
+    ///
+    /// - Parameter isMicrophoneAuthorized: 读取麦克风录音权限是否已授权，默认实时查询系统状态；测试时可替换。
+    init(
+        isMicrophoneAuthorized: @escaping @Sendable () -> Bool = {
+            AVAudioApplication.shared.recordPermission == .granted
+        }
+    ) {
+        self.isMicrophoneAuthorized = isMicrophoneAuthorized
+    }
+
     /// 激活音频会话并开始采集，持续把音频交给中转；在后台队列执行，不阻塞调用方所在线程。
     ///
-    /// 已经调用过关闭时不做任何事，既不激活音频会话也不打开麦克风。
+    /// 已经调用过关闭时不做任何事，既不激活音频会话也不打开麦克风；未获得麦克风权限时直接抛错，不激活音频会话。
     ///
     /// - Parameter relay: 接收音频的中转；识别实现还没就绪时由它暂存。
     /// - Returns: 是否真的打开了麦克风；打开前已关闭时为 false。
-    /// - Throws: 音频会话配置失败（例如正在通话）、没有可用的麦克风输入或引擎启动失败时抛出错误。
+    /// - Throws: 未获得麦克风权限时抛出 `VoiceSpeechError.microphoneDenied`；音频会话配置失败（例如正在通话）、没有可用的麦克风输入或引擎启动失败时抛出错误。
     @discardableResult
     func open(feeding relay: VoiceAudioRelay) async throws -> Bool {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
@@ -335,6 +426,10 @@ nonisolated final class VoiceAudioCapture: @unchecked Sendable {
                 // 在队列上检查：此后才置位的关闭，它的停止排在本次打开之后，仍能关掉麦克风
                 guard !self.lock.withLock({ self.isClosed }) else {
                     continuation.resume(returning: false)
+                    return
+                }
+                guard self.isMicrophoneAuthorized() else {
+                    continuation.resume(throwing: VoiceSpeechError.microphoneDenied)
                     return
                 }
                 do {
@@ -524,7 +619,7 @@ nonisolated final class VoiceAudioRelay: @unchecked Sendable {
     }
 }
 
-/// 语音识别无法开始的原因。
+/// 语音识别无法开始或中途失败的原因。
 nonisolated enum VoiceSpeechError: Error, Equatable {
     /// 没有麦克风权限。
     case microphoneDenied
@@ -537,4 +632,59 @@ nonisolated enum VoiceSpeechError: Error, Equatable {
 
     /// 麦克风暂时不可用（例如正在通话）。
     case microphoneUnavailable
+
+    /// 语音识别运行期失败（例如系统听写被关闭或识别服务异常）。
+    case recognitionFailed
+
+    /// 识别运行期错误里表示「用户没说话」或「主动取消」的 `kAFAssistantErrorDomain` 错误码。
+    ///
+    /// - `1110`：未检测到语音（No speech detected）。
+    /// - `216` / `301`：识别请求被取消。
+    private static let ignorableAssistantErrorCodes: Set<Int> = [1110, 216, 301]
+
+    /// 把识别后端运行期收到的错误归类为面向用户的错误；属于正常无语音或主动取消时返回 `nil`。
+    ///
+    /// 优先复查麦克风与语音识别权限：只要任意一项当前未授权，就归类为对应权限错误以引导去系统设置开启。
+    ///
+    /// - Parameters:
+    ///   - error: 识别后端捕获到的原始错误。
+    ///   - microphone: 当前麦克风权限状态，默认实时读取系统状态。
+    ///   - speech: 当前语音识别授权状态，默认实时读取系统状态。
+    /// - Returns: 需要抛给界面的错误；正常无语音或取消时为 `nil`。
+    static func classifyRuntimeError(
+        _ error: Error,
+        microphone: AVAudioApplication.recordPermission = AVAudioApplication.shared.recordPermission,
+        speech: SFSpeechRecognizerAuthorizationStatus = SFSpeechRecognizer.authorizationStatus()
+    ) -> VoiceSpeechError? {
+        if let speechError = error as? VoiceSpeechError {
+            return speechError
+        }
+        if error is CancellationError {
+            return nil
+        }
+        if microphone != .granted {
+            return .microphoneDenied
+        }
+        if speech != .authorized {
+            return .speechRecognitionDenied
+        }
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain, nsError.code == NSUserCancelledError {
+            return nil
+        }
+        if nsError.domain == "kAFAssistantErrorDomain", ignorableAssistantErrorCodes.contains(nsError.code) {
+            return nil
+        }
+        if nsError.domain == NSOSStatusErrorDomain {
+            let unavailableCodes: Set<Int> = [
+                AVAudioSession.ErrorCode.cannotStartRecording.rawValue,
+                AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue,
+                AVAudioSession.ErrorCode.insufficientPriority.rawValue,
+            ]
+            if unavailableCodes.contains(nsError.code) {
+                return .microphoneUnavailable
+            }
+        }
+        return .recognitionFailed
+    }
 }

@@ -15,8 +15,8 @@ enum UserSubscriptionRepositoryError: Error, Equatable {
 /// 订阅和它的规则在同一次保存里提交：改了订阅，规则跟着改；任一步不合法时什么都不改。
 @MainActor
 final class LocalUserSubscriptionRepository {
-    /// 名称最多几个字符。
-    static let nameLengthLimit = 40
+    /// 名称最多几个字符；后台识别算法也读它，所以标成 `nonisolated`。
+    nonisolated static let nameLengthLimit = 40
 
     /// 应用或测试持有的完整本地财务容器；每次命令创建新鲜 context。
     private let container: ModelContainer
@@ -108,6 +108,16 @@ final class LocalUserSubscriptionRepository {
         subscription.reminderDaysBefore = input.reminderDaysBefore
         subscription.note = Self.normalizedNote(input.note)
         subscription.startDay = input.startDay.resolved(current: existing?.startDay)
+        // 试用结束日：试用中就是这次的扣费日（试用结束那天）；之后改成订阅中或已取消时沿用，老订阅当时是试用中也补记上
+        if input.status == .trial {
+            subscription.trialEndDay = anchorDay
+        } else if existing?.trialEndDay == nil, previousStatus == .trial {
+            subscription.trialEndDay = previousAnchorDay
+        }
+        // 扣费日选在试用结束日之前，说明试用提前结束了：试用结束日收紧到这次的扣费日，免得第一期扣费被当成试用期跳过
+        if input.status != .trial, let trialEnd = subscription.trialEndDay, anchorDay < trialEnd {
+            subscription.trialEndDay = anchorDay
+        }
         subscription.updatedAt = now
         if let previousPrice {
             // 已取消的不记价格变化（和编辑页 priceChangeNote 一致），否则会多一条永远不会生效的「即将生效」
@@ -235,6 +245,10 @@ final class LocalUserSubscriptionRepository {
         }
         let revert = try revertPoint(subscriptionID: id, ruleIDs: [subscription.recurringRuleID].compactMap { $0 })
         let chargeDay = subscription.displayedChargeDay(today: today)
+        // 就是试用中转成已取消：记下试用结束日（扣费日），老订阅当时是试用中也补上
+        if subscription.status == .trial, subscription.trialEndDay == nil {
+            subscription.trialEndDay = subscription.anchorDay
+        }
         subscription.statusRawValue = UserSubscriptionStatus.cancelled.rawValue
         subscription.accessEndDay = UserSubscriptionSchedule.defaultAccessEndDay(beforeChargeDay: chargeDay, calendar: calendar)
         subscription.reminderDaysBefore = nil
@@ -458,6 +472,9 @@ struct UserSubscriptionSnapshot: Equatable, Sendable {
     /// 价格变化记录的 JSON。
     let priceHistoryData: Data?
 
+    /// 试用结束日；没试用过时为空。
+    let trialEndDay: Int?
+
     /// 拷贝订阅当前的全部字段。
     init(subscription: UserSubscription) {
         id = subscription.id
@@ -477,6 +494,7 @@ struct UserSubscriptionSnapshot: Equatable, Sendable {
         foreign = subscription.foreignAmount
         startDay = subscription.startDay
         priceHistoryData = subscription.priceHistoryData
+        trialEndDay = subscription.trialEndDay
     }
 
     /// 按快照生成尚未插入 context 的订阅。
@@ -486,7 +504,7 @@ struct UserSubscriptionSnapshot: Equatable, Sendable {
             categoryRawValue: categoryRawValue, channelRawValue: channelRawValue, statusRawValue: statusRawValue,
             accessEndDay: accessEndDay, reminderDaysBefore: reminderDaysBefore, note: note,
             recurringRuleID: recurringRuleID, createdAt: createdAt, updatedAt: updatedAt,
-            startDay: startDay, priceHistoryData: priceHistoryData
+            startDay: startDay, priceHistoryData: priceHistoryData, trialEndDay: trialEndDay
         )
         subscription.setForeignAmount(foreign)
         return subscription

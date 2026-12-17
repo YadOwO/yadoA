@@ -115,6 +115,51 @@ struct AppTabViewTests {
         #expect(ProfileTabBadge.checkInDot.label != nil)
     }
 
+    @MainActor
+    @Test("签到圆点看过日期按账号分别记：换账号同一天仍会提醒，换回来的账号不受影响")
+    func checkInSeenDateIsStoredPerUser() throws {
+        let suiteName = "AppTabViewTests.checkInSeen.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let notCheckedIn = AICheckInStatus(date: "2026-12-16", checkedIn: false, checkIn: nil, minPoints: 1, maxPoints: 20)
+        let aliceKey = ProfileTabBadge.checkInSeenDateKey(for: "alice")
+        let bobKey = ProfileTabBadge.checkInSeenDateKey(for: "bob")
+        #expect(aliceKey != bobKey)
+        #expect(ProfileTabBadge.checkInSeenDate(for: "alice", defaults: defaults) == "")
+
+        // alice 今天在「我的」页看过签到气泡
+        ProfileTabBadge.markCheckInSeen("2026-12-16", for: "alice", defaults: defaults)
+        let aliceSeen = ProfileTabBadge.checkInSeenDate(for: "alice", defaults: defaults)
+        #expect(aliceSeen == "2026-12-16")
+        #expect(ProfileTabBadge.resolve(unreadFeedbackCount: 0, checkInStatus: notCheckedIn, checkInSeenDate: aliceSeen) == ProfileTabBadge.none)
+
+        // 换成 bob：bob 没看过，同一天仍显示圆点
+        let bobSeen = ProfileTabBadge.checkInSeenDate(for: "bob", defaults: defaults)
+        #expect(bobSeen == "")
+        #expect(ProfileTabBadge.resolve(unreadFeedbackCount: 0, checkInStatus: notCheckedIn, checkInSeenDate: bobSeen) == .checkInDot)
+
+        // bob 自己也看过了，alice 的记录还在
+        ProfileTabBadge.markCheckInSeen("2026-12-16", for: "bob", defaults: defaults)
+        let bobSeenAfter = ProfileTabBadge.checkInSeenDate(for: "bob", defaults: defaults)
+        let aliceSeenAfter = ProfileTabBadge.checkInSeenDate(for: "alice", defaults: defaults)
+        #expect(bobSeenAfter == "2026-12-16")
+        #expect(aliceSeenAfter == "2026-12-16")
+
+        // 两套服务器上的老账号用户 ID 相同：按“地区:用户 ID”分开记，一边看过不影响另一边
+        let mainlandAccount = ServerRegion.mainland.accountKey(for: "alice")
+        let globalAccount = ServerRegion.global.accountKey(for: "alice")
+        let mainlandKey = ProfileTabBadge.checkInSeenDateKey(for: mainlandAccount)
+        let globalKey = ProfileTabBadge.checkInSeenDateKey(for: globalAccount)
+        #expect(mainlandKey != globalKey)
+        ProfileTabBadge.markCheckInSeen("2026-12-16", for: mainlandAccount, defaults: defaults)
+        let mainlandSeen = ProfileTabBadge.checkInSeenDate(for: mainlandAccount, defaults: defaults)
+        let globalSeen = ProfileTabBadge.checkInSeenDate(for: globalAccount, defaults: defaults)
+        #expect(mainlandSeen == "2026-12-16")
+        #expect(globalSeen == "")
+    }
+
     @Test("签到领点数按钮的文案三种语言齐全")
     func checkInButtonLocalization() {
         #expect(AccountLocalization.string("voice.turn.checkIn", locale: Locale(identifier: "en")) == "Check In")

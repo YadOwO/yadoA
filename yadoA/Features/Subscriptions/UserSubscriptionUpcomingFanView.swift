@@ -41,6 +41,9 @@ struct UserSubscriptionUpcomingFanView: View {
     /// 落定后那笔对勾的书写进度。
     @State private var markTickProgress: CGFloat = 0
 
+    /// 已经放下来的那张新卡：订阅页设好 `droppingItemID` 后，那张卡先停在上方、透明，卡叠自己用弹簧把它放下来。
+    @State private var landedDropID: String?
+
     /// 舞台基准设计宽度与单张竖票尺寸。
     private static let stageDesignWidth: CGFloat = 316
     private static let cardSize = CGSize(width: 186, height: 222)
@@ -95,6 +98,9 @@ struct UserSubscriptionUpcomingFanView: View {
         }
         .task(id: markedItemID) {
             await writeMarkTick()
+        }
+        .task(id: droppingItemID) {
+            await dropIn()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("subscription-upcoming-fan")
@@ -213,6 +219,7 @@ struct UserSubscriptionUpcomingFanView: View {
                     x: CGFloat(relative) * 38,
                     y: CGFloat(abs(relative)) * 8
                 )
+                .modifier(UpcomingCardDropModifier(progress: dropProgress(for: item)))
                 .zIndex(Double(10 - abs(relative)))
                 .transition(cardTransition(for: item))
                 .accessibilityHidden(!isCenter)
@@ -224,6 +231,9 @@ struct UserSubscriptionUpcomingFanView: View {
         .frame(maxWidth: .infinity)
         .frame(height: (Self.cardSize.height + 20) * scale)
         .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: clampedIndex)
+        // 卡叠在列表的一行里，订阅页传进来的新卡片列表会被列表直接套上、不带动画；
+        // 插新卡时页码常常不变（新卡正好排在原来那张的位置），上面那条不触发，旁边的卡会一帧跳开。这里按卡片列表自己带动画
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: items.map(\.id))
     }
 
     /// 单张竖版穿孔手账票据。
@@ -514,10 +524,28 @@ struct UserSubscriptionUpcomingFanView: View {
         }
     }
 
-    /// 卡片进出卡叠的过渡：正落进来的新卡（且没开减弱动态效果）从上面落下，其余淡入淡出。
+    /// 新卡落下的进度：正落进来、还没放下的那张是 0（上方、倾斜、透明），其余都是 1。
+    private func dropProgress(for item: UserSubscriptionUpcomingItem) -> Double {
+        item.id == droppingItemID && landedDropID != item.id && !reduceMotion ? 0 : 1
+    }
+
+    /// 把正落进来的新卡放下来：等它先在上方画出来一帧、旁边的卡开始让位，再用弹簧落到正中。
+    ///
+    /// 不用插入过渡（`.transition`）：卡叠在列表的一行里，订阅页传进来的变化会被列表直接套上，过渡不按设计播，
+    /// 新卡只会在原地淡入、最后一下弹正。由卡叠自己的状态驱动，和对勾一样每一帧都画得出来。
+    private func dropIn() async {
+        guard let id = droppingItemID, !reduceMotion else { return }
+        try? await Task.sleep(for: .milliseconds(70))
+        guard !Task.isCancelled else { return }
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+            landedDropID = id
+        }
+    }
+
+    /// 卡片进出卡叠的过渡：正落进来的新卡由 `dropProgress(for:)` 自己出现，其余淡入淡出。
     private func cardTransition(for item: UserSubscriptionUpcomingItem) -> AnyTransition {
         if item.id == droppingItemID && !reduceMotion {
-            return Self.dropTransition
+            return AnyTransition.identity
         } else {
             return AnyTransition.opacity
         }
@@ -537,23 +565,12 @@ struct UserSubscriptionUpcomingFanView: View {
         var id: String { item.id }
     }
 
-    /// 新卡从上面落进卡叠：从上方 60pt、稍微向左倾、略大、透明处，带一点回弹落到正中；淡入比位移快，落到一半时已经看清。
-    ///
-    /// 动画自带：旁边的卡片先开始让位，新卡晚 0.07 秒落下。
-    private static let dropTransition = AnyTransition.asymmetric(
-        insertion: .modifier(
-            active: UpcomingCardDropModifier(progress: 0),
-            identity: UpcomingCardDropModifier(progress: 1)
-        )
-        .animation(.spring(response: 0.5, dampingFraction: 0.7).delay(0.07)),
-        removal: .opacity
-    )
-
-    /// 新卡落下时间：从开始插入到第一次落到正中，约 0.33 秒；订阅页按它在落定时轻震。
+    /// 新卡落下时间：从开始插入到第一次落到正中，约 0.33 秒（旁边的卡先让位，新卡晚 0.07 秒落下）；订阅页按它在落定时轻震。
     static let dropLandingDelay: Duration = .milliseconds(330)
 }
 
-/// 新卡落进卡叠的过程：`progress` 从 0（上方、倾斜、透明）到 1（落在正中）。弹簧回弹时会略超过 1，正好往下压一点再弹回。
+/// 新卡落进卡叠的过程：`progress` 从 0（上方 60pt、稍微向左倾、略大、透明）到 1（落在正中）。
+/// 淡入比位移快，落到一半时已经看清；弹簧回弹时会略超过 1，正好往下压一点再弹回。
 private struct UpcomingCardDropModifier: ViewModifier, Animatable {
     var progress: Double
 

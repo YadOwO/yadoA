@@ -97,8 +97,9 @@ struct AIProcessingConsentDetails: View {
     }
 }
 
-/// 首次使用 AI 记账前弹出的“AI 记账说明”：讲清哪些内容会发出去，用户同意后才发请求。
+/// 首次使用 AI 记账前弹出的小卡：一两句话说清会发出什么、发给谁，用户同意后才发请求。
 ///
+/// 贴底的小弹层，高度随内容；四段完整说明放在「详细说明」后面，点开是同一份 `AIProcessingConsentDetails`。
 /// 点“同意并继续”先把同意写进 `AIPointsStore`，再通知语音状态；点“暂不使用”或向下滑关掉都等同于不同意。
 /// 弹层只继承挂载点外面的环境，读不到根导航环境里的语音状态，所以语音状态显式传入。
 struct AIProcessingConsentSheet: View {
@@ -107,79 +108,121 @@ struct AIProcessingConsentSheet: View {
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
     /// 全局登录状态；未登录时多写一句免费试用的次数。预览中没有注入时为 nil，按已登录处理。
     @Environment(AuthStore.self) private var authStore: AuthStore?
+    /// 登录时定下的服务器地区（`ServerRegion` 的原始值）；未登录时没存，回到默认。
+    @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
 
     /// 与麦克风、会话卡片共享的语音状态。
     let voice: VoiceBookkeepingState
+
+    /// 完整说明是否打开着。
+    @State private var isDetailsPresented = false
 
     /// 是否是未登录试用时弹出的说明。
     private var isGuest: Bool {
         authStore?.isAuthenticated == false
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                // 页首落款：告诉用户是谁在请求同意
-                BrandLockup()
-                    .padding(.bottom, 4)
-                Text(text("ai.consent.title"))
-                    .font(.system(.title, design: .serif, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(text("ai.consent.intro"))
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if isGuest {
-                    // 未登录：先说清只能免费试几次，之后要登录芽豆账号
-                    Text(String(format: text("ai.consent.guestTrial"), locale: locale, voice.guestTrial.limit))
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("ai-consent-guest-trial")
-                }
-                AIProcessingConsentDetails(serverRegion: isGuest ? voice.guestTrial.region : nil)
-                Text(text("ai.consent.footnote"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 32)
-            .padding(.bottom, 24)
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                Button {
-                    points?.setAIProcessingConsented(true)
-                    voice.acceptAIConsent()
-                } label: {
-                    Text(text("ai.consent.agree"))
-                }
-                .buttonStyle(OnboardingPrimaryButtonStyle())
-                .accessibilityIdentifier("ai-consent-agree")
+    /// 这次按哪套服务器说「发给谁」：未登录试用时用试用所在的地区，登录了用登录时定下的。
+    private var serverRegion: ServerRegion {
+        isGuest ? voice.guestTrial.region : ServerRegion.stored(rawValue: storedServerRegion)
+    }
 
-                Button {
-                    voice.declineAIConsent()
-                } label: {
-                    Text(text("ai.consent.decline"))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("ai-consent-decline")
+    /// 小卡正文：发出什么、发给谁（按服务器地区）、只用来记这一笔。
+    private var message: String {
+        String(
+            format: text("ai.consent.prompt.message"),
+            locale: locale,
+            text(serverRegion.aiConsentPromptRecipientLocalizationKey)
+        )
+    }
+
+    var body: some View {
+        LightConsentPrompt(
+            title: text("ai.consent.prompt.title"),
+            message: Text(message),
+            agreeTitle: text("ai.consent.agree"),
+            declineTitle: text("ai.consent.decline"),
+            agreeIdentifier: "ai-consent-agree",
+            declineIdentifier: "ai-consent-decline",
+            onAgree: {
+                points?.setAIProcessingConsented(true)
+                voice.acceptAIConsent()
+            },
+            onDecline: {
+                voice.declineAIConsent()
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 8)
-            .padding(.top, 8)
-            .background(Color(.paperBackground))
+        ) {
+            if isGuest {
+                // 未登录：先说清只能免费试几次，之后要登录芽豆账号
+                Text(String(format: text("ai.consent.guestTrial"), locale: locale, voice.guestTrial.limit))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ai-consent-guest-trial")
+            }
+            Button {
+                isDetailsPresented = true
+            } label: {
+                Text(text("ai.consent.prompt.details"))
+                    .underline()
+                    .foregroundStyle(.primary)
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-consent-details")
         }
-        .paperPage()
-        .presentationDetents([.large])
+        .lightConsentSheet()
+        .sheet(isPresented: $isDetailsPresented) {
+            AIProcessingConsentDetailsSheet(serverRegion: isGuest ? voice.guestTrial.region : nil)
+        }
         // 让弹层自成容器：按钮保留各自的标识，不被弹层这一层的标识盖掉
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ai-consent-sheet")
+    }
+
+    /// 按应用当前语言解析 String Catalog 文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
+    }
+}
+
+/// 从首次使用的小卡里点「详细说明」打开的完整说明：四段说明加一句怎么撤回，右上角关掉回到小卡。
+private struct AIProcessingConsentDetailsSheet: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+
+    /// 指定按哪套服务器写“发给谁”，见 `AIProcessingConsentDetails.serverRegion`。
+    let serverRegion: ServerRegion?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    AIProcessingConsentDetails(serverRegion: serverRegion)
+                    Text(text("ai.consent.footnote"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
+            }
+            .paperPage()
+            .navigationTitle(text("ai.consent.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Label(text("common.close"), systemImage: "xmark")
+                    }
+                    .accessibilityIdentifier("ai-consent-details-close")
+                }
+            }
+        }
     }
 
     /// 按应用当前语言解析 String Catalog 文案。

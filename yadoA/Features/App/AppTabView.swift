@@ -293,8 +293,9 @@ struct AppTabView: View {
     @Environment(FeedbackStore.self) private var feedback: FeedbackStore?
     /// 当前账号的签到状态：今天还没签时「我的」Tab 上显示一个小圆点；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
-    /// 已经在「我的」页看过签到气泡的那一天（服务端日期 `YYYY-MM-DD`）；这一天 Tab 上不再显示签到圆点。
-    @AppStorage(ProfileTabBadge.checkInSeenDateKey) private var checkInDotSeenDate = ""
+    /// 当前账号已经在「我的」页看过签到气泡的那一天（服务端日期 `YYYY-MM-DD`）；这一天 Tab 上不再显示签到圆点。
+    /// 按账号分别记在本机，换账号后读那个账号自己的记录。
+    @State private var checkInDotSeenDate = ""
     /// 隐私政策同意状态；离线模式下不显示语音入口，也不刷新未读数。预览中没有注入时为 nil，按允许联网处理。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     /// 用户选择的启动页面；对应 Tab 排在底部导航第一位，修改后立即重建并重排。
@@ -439,9 +440,14 @@ struct AppTabView: View {
         }
         // App 启动、回到前台、换账号或退出登录时刷新意见反馈未读数和签到状态
         .modifier(ProfileBadgeRefreshModifier(trigger: feedbackUnreadTrigger, feedback: feedback, aiPoints: aiPoints))
+        // 换账号或退出登录时读那个账号自己的记录；退出登录时清空
+        .onChange(of: authStore.userID, initial: true) { _, userID in
+            checkInDotSeenDate = userID.map { ProfileTabBadge.checkInSeenDate(for: ServerRegion.current.accountKey(for: $0)) } ?? ""
+        }
         // 到了「我的」根页面就看到签到气泡了，记下这一天，之后 Tab 上不再催；第二天没签再出现
         .onChange(of: profileCheckInDateOnScreen, initial: true) { _, date in
-            guard let date else { return }
+            guard let date, let userID = authStore.userID else { return }
+            ProfileTabBadge.markCheckInSeen(date, for: ServerRegion.current.accountKey(for: userID))
             checkInDotSeenDate = date
         }
         // 当前 Tab 往下进页面时收起会话卡片；只按导航路径变深判断，切到停在二级页面的 Tab 不算
@@ -764,8 +770,38 @@ enum ProfileTabBadge: Equatable {
     /// 今天还没签到的小圆点。
     case checkInDot
 
-    /// 记录「哪一天已经在“我的”页看过签到气泡」的本机偏好键。
-    static let checkInSeenDateKey = "checkIn.tabDotSeenDate"
+    /// 「哪一天已经在“我的”页看过签到气泡」的本机偏好键前缀；后面接账号键“服务器地区:用户 ID”，每个账号分开记。
+    ///
+    /// 两套服务器上的老账号用户 ID 相同，只接用户 ID 会让一边看过的日期压掉另一边的圆点，所以带上地区。
+    static let checkInSeenDateKeyPrefix = "checkIn.tabDotSeenDate."
+
+    /// 某个账号记录签到圆点看过日期的本机偏好键。
+    ///
+    /// - Parameter accountKey: 带服务器地区的账号键“服务器地区:用户 ID”，用 `ServerRegion.accountKey(for:)` 生成。
+    /// - Returns: 这个账号专用的 `UserDefaults` 键。
+    static func checkInSeenDateKey(for accountKey: String) -> String {
+        "\(checkInSeenDateKeyPrefix)\(accountKey)"
+    }
+
+    /// 某个账号已经在「我的」页看过签到气泡的那一天（服务端日期 `YYYY-MM-DD`）。
+    ///
+    /// - Parameters:
+    ///   - accountKey: 带服务器地区的账号键“服务器地区:用户 ID”，用 `ServerRegion.accountKey(for:)` 生成。
+    ///   - defaults: 读写偏好的存储，默认是标准的 `UserDefaults`。
+    /// - Returns: 看过的日期；没看过时为空字符串。
+    static func checkInSeenDate(for accountKey: String, defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: checkInSeenDateKey(for: accountKey)) ?? ""
+    }
+
+    /// 记下某个账号已在「我的」页看过这一天的签到气泡；只影响这个账号。
+    ///
+    /// - Parameters:
+    ///   - date: 服务端的签到日期 `YYYY-MM-DD`。
+    ///   - accountKey: 带服务器地区的账号键“服务器地区:用户 ID”，用 `ServerRegion.accountKey(for:)` 生成。
+    ///   - defaults: 读写偏好的存储，默认是标准的 `UserDefaults`。
+    static func markCheckInSeen(_ date: String, for accountKey: String, defaults: UserDefaults = .standard) {
+        defaults.set(date, forKey: checkInSeenDateKey(for: accountKey))
+    }
 
     /// 按未读条数和签到状态决定角标。
     ///

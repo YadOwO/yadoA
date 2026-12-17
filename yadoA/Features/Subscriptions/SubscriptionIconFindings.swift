@@ -400,7 +400,7 @@ final class SubscriptionIconFindingsSession {
     func reportRejections(api: SubscriptionIconAPI) async {
         let names = findings.filter { rejections[$0.key] != nil }.map(\.name)
         for name in names {
-            try? await api.report(name: name)
+            try? await api.report(name: name, region: region)
         }
     }
 }

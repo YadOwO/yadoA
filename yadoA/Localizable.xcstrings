@@ -11702,30 +11702,6 @@
         }
       }
     },
-    "ai.consent.intro" : {
-      "comment" : "“AI 记账说明”弹层的引言",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Before you use AI bookkeeping, here is what gets sent and where it goes."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 AI 记账前，请先了解哪些内容会发出去。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 AI 記帳前，請先了解哪些內容會傳出去。"
-          }
-        }
-      }
-    },
     "ai.consent.purpose.body" : {
       "comment" : "“AI 记账说明”第四段正文：用途、服务端和本机保存时间，与隐私政策一致",
       "extractionState" : "manual",
@@ -11794,6 +11770,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用途和保存時間"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.title" : {
+      "comment" : "首次使用 AI 记账时小卡的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let AI log it for you?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让 AI 帮你记账？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓 AI 幫你記帳？"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.message" : {
+      "comment" : "首次使用 AI 记账时小卡的正文；%@ 是按服务器地区写的「发给谁」（ai.consent.prompt.recipient.*）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you say, type or send as a picture goes to AI along with the related accounts, categories and transactions, %@. It’s used only for this entry, and the {app} servers don’t keep it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的话、打的字和发的图，会连同相关的账户、分类和收支一起发给 AI 处理，%@。只用来记这一笔，芽豆的服务器处理完不保存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你說的話、打的字和傳的圖，會連同相關的帳戶、分類和收支一起傳給 AI 處理，%@。只用來記這一筆，芽豆的伺服器處理完不保存。"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.recipient.mainland" : {
+      "comment" : "首次使用 AI 记账小卡正文里的半句「发给谁」，广州服务器（中国大陆）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "handled by third-party model providers in mainland China"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "处理方是中国境内的第三方模型服务商"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "處理方是中國境內的第三方模型服務商"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.recipient.global" : {
+      "comment" : "首次使用 AI 记账小卡正文里的半句「发给谁」，美国服务器（中国大陆以外）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "passed through the {app} servers in the United States to third-party AI providers, which may process it in the US or other countries or regions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经芽豆在美国的服务器转给第三方 AI 服务商，可能在美国或其他国家和地区处理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "經芽豆在美國的伺服器轉給第三方 AI 服務商，可能在美國或其他國家和地區處理"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.details" : {
+      "comment" : "首次使用 AI 记账小卡上的链接，点开完整的「AI 记账说明」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "详细说明"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細說明"
           }
         }
       }
@@ -23185,30 +23281,6 @@
         }
       }
     },
-    "dataLink.consent.cancel.title" : {
-      "comment" : "授权弹层第三段小标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "How to cancel"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "怎么取消"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "怎麼取消"
-          }
-        }
-      }
-    },
     "dataLink.consent.decline" : {
       "comment" : "授权弹层的暂不按钮",
       "extractionState" : "manual",
@@ -23257,122 +23329,26 @@
         }
       }
     },
-    "dataLink.consent.intro" : {
-      "comment" : "授权弹层的简介",
+    "dataLink.consent.message" : {
+      "comment" : "芽豆有物授权小卡的正文：读什么、不读什么、估值存在哪",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Once authorized, {app} reads the total purchase price of your items in yado Items through yado’s servers, turns it into a valuation shown in Accounts, and counts it in net worth by default."
+            "value" : "Only the total purchase price and item count from yado Items are read and turned into a valuation in your net worth — never names, photos or other details. The valuation stays on this device: it isn’t added to your ledger, synced, or sent to AI."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授权后，{app}会通过芽豆的服务器，读取你在芽豆有物里的物品购入价合计，折算成估值显示在账户页，默认计入净资产。"
+            "value" : "只读芽豆有物里物品的购入价合计和件数，折算成估值算进净资产；不读名称、照片等明细。估值只存在这台手机上，不进账本、不同步，也不发给 AI。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授權後，{app}會透過芽豆的伺服器，讀取你在芽豆有物裡的物品購入價合計，折算成估值顯示在帳戶頁，預設計入淨資產。"
-          }
-        }
-      }
-    },
-    "dataLink.consent.notRead.body" : {
-      "comment" : "授权弹层第二段正文",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Item names, photos, categories, notes and any other details are never read. The valuation is kept only on this device — it isn’t added to your ledger, exports, backups or cloud sync, and it isn’t sent to AI."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不会读取物品的名称、照片、分类、备注等任何明细。估值只保存在这台设备上，不会进入账本、导出、备份或云端同步，也不会发给 AI。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不會讀取物品的名稱、照片、分類、備註等任何明細。估值只保存在這台裝置上，不會進入帳本、匯出、備份或雲端同步，也不會傳給 AI。"
-          }
-        }
-      }
-    },
-    "dataLink.consent.notRead.title" : {
-      "comment" : "授权弹层第二段小标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What it doesn’t read"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不会读什么"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不會讀什麼"
-          }
-        }
-      }
-    },
-    "dataLink.consent.read.body" : {
-      "comment" : "授权弹层第一段正文",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The combined purchase price of your in-service and retired items in yado Items, and how many items do and don’t have a price."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你在芽豆有物里「在用」和「退役」物品的购入价合计，以及填了价格、没填价格的物品件数。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你在芽豆有物裡「在用」和「退役」物品的購入價合計，以及填了價格、沒填價格的物品件數。"
-          }
-        }
-      }
-    },
-    "dataLink.consent.read.title" : {
-      "comment" : "授权弹层第一段小标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What it reads"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会读什么"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會讀什麼"
+            "value" : "只讀芽豆有物裡物品的購入價合計和件數，折算成估值算進淨資產；不讀名稱、照片等明細。估值只存在這台裝置上，不進帳本、不同步，也不傳給 AI。"
           }
         }
       }
@@ -33807,409 +33783,121 @@
       }
     },
     "privacy.agreement.agree" : {
-      "comment" : "隐私政策同意卡底部的主按钮",
+      "comment" : "「要联网吗」小卡的主按钮：同意协议并联网",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agree"
+            "value" : "Agree and Go Online"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同意"
+            "value" : "同意并联网"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同意"
+            "value" : "同意並連網"
           }
         }
       }
     },
     "privacy.agreement.decline" : {
-      "comment" : "隐私政策同意卡底部的次要按钮；不同意后进入离线模式",
+      "comment" : "「要联网吗」小卡的次按钮：不联网，直接进入离线记账",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disagree"
+            "value" : "Stay Offline"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不同意"
+            "value" : "先不联网"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不同意"
-          }
-        }
-      }
-    },
-    "privacy.agreement.decline.alert.cancel" : {
-      "comment" : "点「不同意」后确认弹窗里的返回按钮；回到同意卡",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Go Back"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回"
-          }
-        }
-      }
-    },
-    "privacy.agreement.decline.alert.confirm" : {
-      "comment" : "点「不同意」后确认弹窗里的确认按钮；确认后进入离线模式",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disagree Anyway"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仍不同意"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仍不同意"
-          }
-        }
-      }
-    },
-    "privacy.agreement.decline.alert.message" : {
-      "comment" : "点「不同意」后确认弹窗的说明：只能用基础的本地记账，哪些功能不能用，以及之后在哪里重新同意",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without agreeing, {app} can only offer basic offline bookkeeping. Entries, accounts and charts still work and stay on this phone, but sign-in, cloud sync, AI bookkeeping and feedback are unavailable.\n\nYou can review and agree any time from the Profile tab."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不同意的话，{app}只能提供基础的离线记账服务：记账、账户和图表照常可用，数据只存在这台手机上；登录、云同步、AI 记账和意见反馈都不能用。\n\n之后可以随时在「我的」页查看并同意。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不同意的話，{app}只能提供基本的離線記帳服務：記帳、帳戶和圖表照常可用，資料只存在這支手機上；登入、雲端同步、AI 記帳和意見回饋都不能用。\n\n之後可以隨時在「我的」頁查看並同意。"
-          }
-        }
-      }
-    },
-    "privacy.agreement.decline.alert.title" : {
-      "comment" : "点「不同意」后确认弹窗的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basic Features Only"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只能使用基础服务"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只能使用基本服務"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.ai.body" : {
-      "comment" : "同意卡上 AI 记账一项的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Say a sentence or send a picture, and AI logs it for you"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "说一句话或发张图，由 AI 帮你记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "說一句話或傳張圖，由 AI 幫你記"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.ai.title" : {
-      "comment" : "同意卡上 AI 记账一项的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI bookkeeping"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 记账"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 記帳"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.feedback.body" : {
-      "comment" : "同意卡上意见反馈一项的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leave us a message and read our replies"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "给我们留言，查看回复"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "給我們留言，查看回覆"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.feedback.title" : {
-      "comment" : "同意卡上意见反馈一项的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Feedback"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "意见反馈"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "意見回饋"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.signIn.body" : {
-      "comment" : "同意卡上登录一项的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in with your Yado account, and it knows you on a new phone too"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用芽豆账号登录，换手机也认得你"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用芽豆帳號登入，換手機也認得你"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.signIn.title" : {
-      "comment" : "同意卡上登录一项的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign in"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.sync.body" : {
-      "comment" : "同意卡上云同步一项的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When turned on, your ledger is synced to the cloud"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开启后把账本同步到云端"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟後把帳本同步到雲端"
-          }
-        }
-      }
-    },
-    "privacy.agreement.feature.sync.title" : {
-      "comment" : "同意卡上云同步一项的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloud sync"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "云同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "雲端同步"
+            "value" : "先不連網"
           }
         }
       }
     },
     "privacy.agreement.intro" : {
-      "comment" : "同意卡的引言",
+      "comment" : "「要联网吗」小卡的正文：哪些不联网也能用，哪些要联网",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bookkeeping, accounts and charts live only on this phone and need no network. The features below go online, and send data only when you use them:"
+            "value" : "Entries, accounts and charts stay on this phone and work without the internet. Sign-in, cloud sync, AI bookkeeping and feedback need to go online."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记账、账户和图表都只存在这台手机上，不用联网。下面这些功能要联网，只在你使用时才发出数据："
+            "value" : "记账、账户和图表都存在这台手机上，不联网也能用。登录、云同步、AI 记账和意见反馈要联网。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記帳、帳戶和圖表都只存在這支手機上，不用連網。下面這些功能要連網，只在你使用時才傳出資料："
+            "value" : "記帳、帳戶和圖表都存在這支手機上，不連網也能用。登入、雲端同步、AI 記帳和意見回饋要連網。"
           }
         }
       }
     },
     "privacy.agreement.links" : {
-      "comment" : "同意卡上的协议说明，两个 Markdown 链接地址不能改（yadoa-legal://terms 和 yadoa-legal://privacy）",
+      "comment" : "「要联网吗」小卡上的协议小字，两个 Markdown 链接地址不能改（yadoa-legal://terms 和 yadoa-legal://privacy）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Please read the [Terms of Service](yadoa-legal://terms) and the [Privacy Policy](yadoa-legal://privacy). The app goes online only after you tap Agree. If you tap Disagree, you can still keep books offline, but sign-in, sync, AI and feedback are unavailable."
+            "value" : "By going online, you agree to the [Terms of Service](yadoa-legal://terms) and the [Privacy Policy](yadoa-legal://privacy). If you stay offline, you can go online later from the Profile tab."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请阅读[《用户协议》](yadoa-legal://terms)和[《隐私政策》](yadoa-legal://privacy)。点「同意」后才会联网；点「不同意」也能离线记账，但登录、同步、AI 和反馈都不能用。"
+            "value" : "联网即表示你已阅读并同意[《用户协议》](yadoa-legal://terms)和[《隐私政策》](yadoa-legal://privacy)。先不联网的话，以后可以在「我的」里打开。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請閱讀[《使用者條款》](yadoa-legal://terms)和[《隱私權政策》](yadoa-legal://privacy)。點「同意」後才會連網；點「不同意」也能離線記帳，但登入、同步、AI 和意見回饋都不能用。"
+            "value" : "連網即表示你已閱讀並同意[《使用者條款》](yadoa-legal://terms)和[《隱私權政策》](yadoa-legal://privacy)。先不連網的話，之後可以在「我的」裡開啟。"
           }
         }
       }
     },
     "privacy.agreement.title" : {
-      "comment" : "隐私政策同意卡的标题",
+      "comment" : "中国大陆首次启动「要联网吗」小卡的标题",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Before you use {app}"
+            "value" : "Go online?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用{app}前"
+            "value" : "要联网吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用{app}前"
+            "value" : "要連網嗎？"
           }
         }
       }
@@ -35192,25 +34880,25 @@
       }
     },
     "profile.offline.agree" : {
-      "comment" : "「我的」页离线说明下的按钮，点后重新弹出同意卡",
+      "comment" : "「我的」页离线说明下的按钮，点后重新弹出「要联网吗」小卡",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Review and Agree to Privacy Policy"
+            "value" : "Go Online"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看并同意隐私政策"
+            "value" : "开启联网"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看並同意隱私權政策"
+            "value" : "開啟連網"
           }
         }
       }
@@ -42428,7 +42116,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Name, e.g. ChatGPT Plus"
+            "value" : "Name, e.g. Netflix"
           }
         },
         "zh-Hans" : {
@@ -42440,7 +42128,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "名稱，例如 ChatGPT Plus"
+            "value" : "名稱，例如 Netflix 會員"
           }
         }
       }
@@ -47726,6 +47414,52 @@
         }
       }
     },
+    "voice.error.recognitionFailed.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Speech Recognition and Dictation in Settings, then try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查系统设置中的语音识别权限与听写开关后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查系統設定中的語音辨識權限與聽寫開關後重試。"
+          }
+        }
+      }
+    },
+    "voice.error.recognitionFailed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speech Recognition Unavailable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语音识别暂时不可用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音辨識暫時無法使用"
+          }
+        }
+      }
+    },
     "voice.error.unsupported" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47745,6 +47479,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前語言暫不支援語音辨識。"
+          }
+        }
+      }
+    },
+    "voice.failure.aiPaused" : {
+      "comment" : "会话卡片和聊天页上，管理员暂停了 AI（AI 正在升级）、这句话没能处理时的提示；和 yado_ai 暂停时回给旧版 App 的是同一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI is being upgraded. Please try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 正在升级中，请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 正在升級中，請稍後再試。"
           }
         }
       }

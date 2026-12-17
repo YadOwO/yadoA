@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>同意提示改轻 · 联网小卡 + AI 记账小卡</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+body { --paper: #F2EFE7; --surface: #FBF9F3; --label: #000; --accent: #17181A; --onaccent: #F2EFE7; --l2: rgba(60,60,67,.6); --l3: rgba(60,60,67,.3); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+.serif { font-family: "NY", "PingFang SC", serif; }
+h1 { font-size: 22px; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.7; max-width: 1100px; opacity: .85; }
+.row { display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 64px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 3px; line-height: 1.55; opacity: .75; }
+.label .rec { color: #b8402a; }
+
+.phone { width: 393px; height: 852px; border-radius: 54px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); }
+.status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; }
+
+/* 现在：全屏卡 */
+.full { padding: 28px 24px 0; display: flex; flex-direction: column; gap: 18px; }
+.brand { font-size: 15px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.brand i { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: inline-block; }
+.full h2 { font-size: 28px; }
+.full .intro { font-size: 15px; color: var(--l2); line-height: 1.5; }
+.feat { display: flex; gap: 14px; }
+.feat .ic { width: 28px; text-align: center; color: var(--l2); font-size: 20px; }
+.feat b { display: block; font-size: 17px; font-weight: 600; }
+.feat span { font-size: 15px; color: var(--l2); }
+.full .links { font-size: 13px; color: var(--l2); line-height: 1.5; }
+.links u { color: var(--label); text-decoration: none; }
+.bottom { position: absolute; left: 24px; right: 24px; bottom: 34px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.primary { width: 100%; height: 50px; border-radius: 25px; background: var(--accent); color: var(--onaccent); display: grid; place-items: center; font-size: 17px; font-weight: 500; }
+.ghost { height: 44px; display: grid; place-items: center; font-size: 15px; color: var(--l2); }
+
+/* 提议：引导第一页 + 居中小卡 */
+.onb { padding: 140px 32px 0; text-align: center; }
+.onb .art { width: 180px; height: 180px; border-radius: 50%; margin: 0 auto 36px; background: color-mix(in srgb, var(--label) 6%, transparent); }
+.onb h2 { font-size: 30px; margin-bottom: 12px; }
+.onb p { font-size: 16px; color: var(--l2); line-height: 1.5; }
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.28); }
+.card { position: absolute; left: 28px; right: 28px; top: 50%; transform: translateY(-50%); background: var(--surface); border-radius: 26px; padding: 26px 22px 14px; box-shadow: 0 16px 50px rgba(0,0,0,.22); }
+.card h3 { font-size: 21px; margin-bottom: 10px; }
+.card { background: var(--paper); border: 1.2px solid rgba(0,0,0,.4); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--paper); border-radius: 34px 34px 0 0; padding: 12px 24px 34px; box-shadow: 0 -8px 30px rgba(0,0,0,.15); }
+.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--l3); margin: 0 auto 18px; }
+.sheet h3 { font-size: 21px; margin-bottom: 10px; }
+.sheet .body { font-size: 15px; line-height: 1.6; }
+.sheet .links { font-size: 12.5px; color: var(--l2); margin: 12px 0 18px; }
+.sheet .links u { color: var(--label); text-decoration: underline; }
+.sheet .primary { height: 48px; border-radius: 24px; }
+.sheet .ghost { width: 100%; font-size: 16px; color: var(--label); }
+.card .body { font-size: 15px; line-height: 1.6; color: var(--label); }
+.card .body em { font-style: normal; color: var(--l2); }
+.card .links { font-size: 12.5px; color: var(--l2); line-height: 1.55; margin: 12px 0 18px; }
+.card .primary { height: 48px; border-radius: 24px; }
+.card .ghost { width: 100%; font-size: 16px; color: var(--label); }
+</style></head>
+<body>
+<h1>同意提示改轻 · 联网小卡 + AI 记账小卡</h1>
+<p class="lead">问题：现在是一整页「使用芽豆账本前」+「同意 / 不同意」，点不同意还要再弹一次「只能使用基础服务 / 仍不同意」，读起来像「不同意就不让用」。<br>
+改法：不再整页拦着。首页压暗，上面浮一张纸，只问一件事——要不要联网；选完再放引导。两个按钮都是正常大小，「先不联网」点了直接进，不再二次确认。合规要的三样都还在：首次启动先问、能看到两份协议、能拒绝且拒绝后照样能用。</p>
+<div class="row">
+  <div class="col">
+    <div class="label">现在：整页同意卡<small>标题像门槛；「不同意」是灰色小字；点了还要再确认一次「仍不同意」。</small></div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="full">
+        <div class="brand"><i></i>芽豆账本</div>
+        <h2 class="serif">使用芽豆账本前</h2>
+        <div class="intro">记账、账户和图表都只存在这台手机上，不用联网。下面这些功能要联网，只在你使用时才发出数据：</div>
+        <div class="feat"><div class="ic">◯</div><div><b>登录</b><span>用芽豆账号登录，换手机也认得你</span></div></div>
+        <div class="feat"><div class="ic">☁︎</div><div><b>云同步</b><span>开启后把账本同步到云端</span></div></div>
+        <div class="feat"><div class="ic">✦</div><div><b>AI 记账</b><span>说一句话或发张图，由 AI 帮你记</span></div></div>
+        <div class="feat"><div class="ic">✉︎</div><div><b>意见反馈</b><span>给我们留言，查看回复</span></div></div>
+        <div class="links">请阅读<u>《用户协议》</u>和<u>《隐私政策》</u>。点「同意」后才会联网；点「不同意」也能离线记账，但登录、同步、AI 和反馈都不能用。</div>
+      </div>
+      <div class="bottom"><div class="primary">同意</div><div class="ghost">不同意</div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="label"><span class="rec">提议：</span>首页上面浮一张小卡<small>只问「要不要联网」；两个选择分量一样；选完直接看引导。「我的」页有「开启联网」。</small></div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="onb">
+        <div class="art"></div>
+        <h2 class="serif">（首页）</h2>
+        <p>压暗在后面</p>
+      </div>
+      <div class="dim"></div>
+      <div class="card">
+        <h3 class="serif">要联网吗？</h3>
+        <div class="body">记账、账户和图表都存在这台手机上，不联网也能用。登录、云同步、AI 记账和意见反馈要联网。</div>
+        <div class="links">联网即表示你已阅读并同意<u>《用户协议》</u>和<u>《隐私政策》</u>。先不联网的话，以后可以在「我的」里打开。</div>
+        <div class="primary">同意并联网</div>
+        <div class="ghost">先不联网</div>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="label"><span class="rec">AI 记账：</span>贴底小弹层<small>原来大半屏四段长文；现在两句话说清发什么、发给谁，四段原文放进「详细说明」。按钮同样分量。芽豆有物授权同一个样子。</small></div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="onb"><div class="art"></div><h2 class="serif">（按住麦克风时）</h2></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <h3 class="serif">让 AI 帮你记账？</h3>
+        <div class="body">你说的话、打的字和发的图，会连同相关的账户、分类和收支一起发给 AI 处理，处理方是中国境内的第三方模型服务商。只用来记这一笔，芽豆的服务器处理完不保存。</div>
+        <div class="links"><u>详细说明</u></div>
+        <div class="primary">同意并继续</div>
+        <div class="ghost">暂不使用</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

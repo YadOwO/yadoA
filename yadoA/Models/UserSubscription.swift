@@ -94,7 +94,7 @@ enum UserSubscriptionChannel: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// 用户选的订阅状态；rawValue 持久化并参与同步，只能新增不能改名。
-enum UserSubscriptionStatus: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum UserSubscriptionStatus: String, CaseIterable, Identifiable, Sendable {
     /// 订阅中，按周期扣费。
     case active
 
@@ -145,7 +145,7 @@ enum UserSubscriptionPhase: Equatable, Sendable {
 }
 
 /// 订阅的排期和金额折算；日期只处理 `YYYYMMDD` 整数，排期规则与周期记账一致。
-enum UserSubscriptionSchedule {
+nonisolated enum UserSubscriptionSchedule {
     /// 编辑页直接摆出来的常用周期。
     static let commonCycles: [RecurringFrequency] = [.weekly, .monthly, .quarterly, .yearly]
 
@@ -250,6 +250,7 @@ enum UserSubscriptionSchedule {
     ///   - frequency: 扣费周期。
     ///   - status: 订阅状态。
     ///   - today: 今天的 `YYYYMMDD`。
+    ///   - trialEndDay: 试用结束日 `YYYYMMDD`；这天之前是试用期，不算扣费；没试用过为空。
     /// - Returns: 落在该自然月内的全部扣费日 `YYYYMMDD`，升序且不重复。
     static func chargeDaysInMonth(
         year: Int,
@@ -257,9 +258,12 @@ enum UserSubscriptionSchedule {
         anchorDay: Int,
         frequency: RecurringFrequency,
         status: UserSubscriptionStatus,
-        today: Int
+        today: Int,
+        trialEndDay: Int? = nil
     ) -> [Int] {
         guard year >= 1, (1...12).contains(month), status != .cancelled else { return [] }
+        // 试用结束日之前是试用期，不算扣费；无效的试用结束日当作没有
+        let trialBound = trialEndDay.flatMap { TransactionDay.isValid($0) ? $0 : nil }
         let monthStart = year * 10_000 + month * 100 + 1
         let monthEnd = year * 10_000 + month * 100 + 31
 
@@ -271,7 +275,7 @@ enum UserSubscriptionSchedule {
             anchorDay: anchorDay
         )
         while current <= monthEnd {
-            if current >= monthStart {
+            if current >= monthStart, current >= (trialBound ?? Int.min) {
                 forwardDays.append(current)
             }
             guard let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
@@ -289,7 +293,7 @@ enum UserSubscriptionSchedule {
         while let previous = RecurringSchedule.day(before: cursor, frequency: frequency, anchorDay: anchorDay),
               previous < cursor,
               previous >= monthStart {
-            if previous <= monthEnd, previous < today {
+            if previous <= monthEnd, previous < today, previous >= (trialBound ?? Int.min) {
                 backwardDays.append(previous)
             }
             cursor = previous
@@ -436,6 +440,12 @@ final class UserSubscription {
     /// 只存这一列 JSON，不建子表：条数很少，同步、备份时跟着订阅一起走。读写用 `priceHistory`。
     var priceHistoryData: Data?
 
+    /// 试用结束日 `YYYYMMDD`；没试用过时为空。V7 新增。
+    ///
+    /// 试用中的订阅保存时记下（就是当时的 `anchorDay`），之后改成订阅中或已取消也保留：
+    /// 算累计已付时跳过这一天之前的排期，免得把试用期当成推算的扣费。老订阅没有这一项，按原样推算。
+    var trialEndDay: Int?
+
     /// 创建时间。
     var createdAt: Date
 
@@ -521,7 +531,8 @@ final class UserSubscription {
         createdAt: Date,
         updatedAt: Date,
         startDay: Int? = nil,
-        priceHistoryData: Data? = nil
+        priceHistoryData: Data? = nil,
+        trialEndDay: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -539,6 +550,7 @@ final class UserSubscription {
         self.updatedAt = updatedAt
         self.startDay = startDay
         self.priceHistoryData = priceHistoryData
+        self.trialEndDay = trialEndDay
     }
 
     /// 用已校验的值覆盖除稳定标识外的全部持久化字段；恢复备份和应用同步记录时使用。
@@ -561,6 +573,7 @@ final class UserSubscription {
         exchangeRate = other.exchangeRate
         startDay = other.startDay
         priceHistoryData = other.priceHistoryData
+        trialEndDay = other.trialEndDay
     }
 
     /// 订阅在某一天的实际状态。
@@ -601,7 +614,8 @@ final class UserSubscription {
             anchorDay: anchorDay,
             frequency: frequency,
             status: status,
-            today: today
+            today: today,
+            trialEndDay: trialEndDay
         )
     }
 }

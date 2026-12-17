@@ -256,7 +256,7 @@ final class PromoSpeechRecognizer: VoiceSpeechRecognizing {
         audioLevel = 0
     }
 
-    func stop() async -> String {
+    func stop() async throws -> String {
         streaming?.cancel()
         streaming = nil
         state = .finishing

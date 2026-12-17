@@ -39,7 +39,8 @@ enum UserSubscriptionLedgerScan {
     /// 找出疑似订阅，边读边让出主线程：启动页用它，滚动、点按不会被一次读完两年流水卡住。
     ///
     /// 用一个临时 context 按页读（每页 `pageSize` 笔，按 `id` 排序保证不重不漏），每读完一页让出一次主线程，
-    /// 读完再交给识别算法；读出的流水对象随临时 context 一起释放，不留在界面的 context 里。
+    /// 读出的是值类型 `UserSubscriptionLedgerExpense`，随临时 context 一起释放，不留在界面的 context 里；
+    /// 流水都读成值类型后，识别算法（`UserSubscriptionLedgerDetector`）放到后台线程跑，主线程只等结果。
     /// `@Model` 类型随工程默认隔离在 MainActor 上，读流水只能在主线程，做法和 `BalanceHistoryStore` 一样。
     ///
     /// - Parameters:
@@ -77,14 +78,18 @@ enum UserSubscriptionLedgerScan {
         }
         // 流水对象读字段要靠它所在的 context，取完之前不能让 context 提前释放
         withExtendedLifetime(context) {}
-        await Task.yield()
         if Task.isCancelled { return nil }
-        return UserSubscriptionLedgerDetector.candidates(
-            expenses: expenses,
-            existingNames: existingNames,
-            dismissedKeys: dismissedKeys,
-            today: today
-        )
+        // 识别算法只算值类型，放到后台线程，不占主线程
+        let found = await Task.detached(priority: .utility) {
+            UserSubscriptionLedgerDetector.candidates(
+                expenses: expenses,
+                existingNames: existingNames,
+                dismissedKeys: dismissedKeys,
+                today: today
+            )
+        }.value
+        guard !Task.isCancelled else { return nil }
+        return found
     }
 
     /// 已有订阅的名称和没结束的周期记账备注：和它们对得上的支出不再当成疑似订阅。
