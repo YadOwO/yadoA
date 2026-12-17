@@ -219,6 +219,14 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         case .mainland: "ai.consent.recipient.body.mainland"
         }
     }
+
+    /// 首次使用 AI 的小卡上，接在正文后面说「发给谁」的那半句的本地化文案键；完整的说法见 `aiConsentRecipientLocalizationKey`。
+    var aiConsentPromptRecipientLocalizationKey: String {
+        switch self {
+        case .global: "ai.consent.prompt.recipient.global"
+        case .mainland: "ai.consent.prompt.recipient.mainland"
+        }
+    }
 }
 
 /// 登录时读 App Store 地区的结果。
