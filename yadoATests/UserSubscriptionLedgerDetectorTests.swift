@@ -44,6 +44,27 @@ struct UserSubscriptionLedgerDetectorTests {
 
     // MARK: - 归组
 
+    @Test("识别算法可以放到后台线程跑，结果和主线程一样")
+    func detectorRunsOffMainActor() async {
+        let expenses = [
+            Self.expense(20260915, 68, "Netflix"),
+            Self.expense(20261015, 68, "netflix会员"),
+            Self.expense(20261116, 68, "Netflix"),
+            Self.expense(20261215, 68, "Netflix 12月"),
+        ]
+        let expected = Self.detect(expenses, today: 20261218)
+        let background = await Task.detached(priority: .utility) {
+            UserSubscriptionLedgerDetector.candidates(
+                expenses: expenses,
+                existingNames: [],
+                dismissedKeys: [],
+                today: 20261218
+            )
+        }.value
+        #expect(background == expected)
+        #expect(!background.isEmpty)
+    }
+
     @Test("备注去掉大小写、全角、日期写法和「会员」这类词后归成一堆")
     func normalizedKey() {
         #expect(UserSubscriptionLedgerDetector.normalizedKey("Netflix 会员") == "netflix")

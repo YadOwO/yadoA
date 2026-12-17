@@ -1,7 +1,7 @@
 import Foundation
 
 /// 账本里的一笔支出，只留识别订阅要用的几项；识别算法不碰 SwiftData，方便单元测试。
-struct UserSubscriptionLedgerExpense: Equatable, Sendable {
+nonisolated struct UserSubscriptionLedgerExpense: Equatable, Sendable {
     /// 记账日 `YYYYMMDD`。
     let day: Int
 
@@ -22,7 +22,7 @@ struct UserSubscriptionLedgerExpense: Equatable, Sendable {
 }
 
 /// 账本里找出来的一个疑似订阅：同一个备注、金额差不多、隔得很规律、最近还在扣。
-struct UserSubscriptionLedgerCandidate: Identifiable, Equatable, Sendable {
+nonisolated struct UserSubscriptionLedgerCandidate: Identifiable, Equatable, Sendable {
     /// 归组用的备注键；用户点「不是」时记下它，以后不再提。
     let key: String
 
@@ -69,7 +69,7 @@ struct UserSubscriptionLedgerCandidate: Identifiable, Equatable, Sendable {
 ///
 /// 做法就像翻账本找「每期都冒出来的那一笔」：按备注分堆，堆里间隔有规律（约每周、每月、每季、每年）、
 /// 金额基本一样、最近一期没断的，算疑似订阅。规则见 `docs/rules/subscription-rules.md`「从账本里找」。
-enum UserSubscriptionLedgerDetector {
+nonisolated enum UserSubscriptionLedgerDetector {
     /// 往前看多少天：按年扣的要看到前年同一期。
     static let lookbackDays = 800
 

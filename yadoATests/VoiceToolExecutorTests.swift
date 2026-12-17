@@ -360,6 +360,47 @@ struct VoiceToolExecutorTests {
         #expect(Set(phrases).count == phrases.count)
     }
 
+    @Test("语音识别词：账本保存后缓存失效，新备注和新订阅名下一次就能读到")
+    func recognitionPhrasesCacheInvalidatesAfterSave() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let account = try makeAccount(balance: 1000, in: container)
+        let repository = LocalExpenseRepository(container: container)
+        for day in [20261020, 20261021] {
+            try repository.save(DiningExpenseDraft(accountID: account, amountText: "10", transactionDay: day, note: "瑞幸"))
+        }
+        let first = VoiceSessionContext.recognitionPhrases(container: container, locale: locale)
+        #expect(first.contains("瑞幸"))
+
+        // 再写两条新备注：保存后缓存失效，下一次重新读账本
+        for day in [20261022, 20261023] {
+            try repository.save(DiningExpenseDraft(accountID: account, amountText: "12", transactionDay: day, note: "滴滴"))
+        }
+        let second = VoiceSessionContext.recognitionPhrases(container: container, locale: locale)
+        #expect(second.contains("滴滴"))
+
+        // 新建一条订阅：订阅名也进识别词
+        try LocalUserSubscriptionRepository(container: container).save(
+            UserSubscriptionInput(
+                id: UUID(),
+                name: "爱奇艺 VIP",
+                amount: 25,
+                frequency: .monthly,
+                chargeDay: 20261227,
+                category: .media,
+                channel: .appStore,
+                status: .active,
+                accessEndDay: nil,
+                reminderDaysBefore: nil,
+                note: "",
+                bookkeeping: nil,
+                deletesRuleWhenUnlinking: false
+            ),
+            today: 20261216
+        )
+        let third = VoiceSessionContext.recognitionPhrases(container: container, locale: locale)
+        #expect(third.contains("爱奇艺 VIP"))
+    }
+
     @Test("关键词按读音匹配只比连续的整字，单个字不按读音比")
     func keywordMatchesBySound() throws {
         let homophone = try #require(VoiceKeywordMatcher("瑞星"))

@@ -56,17 +56,8 @@ struct VoiceSessionContext: Equatable {
                 + inactiveOptions
         )
         .prefix(VoiceSessionLimits.maxAccounts)
-        let categoryOptions = BookkeepingEntryType.allCases.flatMap { direction in
-            catalog.items(for: direction).map { item in
-                VoiceCategoryOption(
-                    id: item.key,
-                    name: String(item.title(locale: locale).prefix(VoiceSessionLimits.maxOptionNameLength)),
-                    type: VoiceEntryType(direction)
-                )
-            }
-        }
-        .filter { !$0.name.isEmpty }
-        .prefix(VoiceSessionLimits.maxCategories)
+        let categoryOptions = Self.categoryOptions(catalog: catalog, locale: locale)
+            .prefix(VoiceSessionLimits.maxCategories)
 
         let defaultAccountID = BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts)
         return VoiceSessionContext(
@@ -111,22 +102,136 @@ struct VoiceSessionContext: Equatable {
     /// 提供给语音识别优先认出的词：启用账户、分类、订阅名称和最近常写的备注（多是商家，例如「瑞幸」「滴滴」），
     /// 去掉重复后最多 `maxRecognitionPhrases` 个，排在前面的先保留。
     ///
+    /// 只读识别用得着的账户名、分类名、订阅名和常写备注，不搭完整的会话上下文（不查最近记账日期、不算余额）；
+    /// 结果按容器和语言缓存，账本保存（`ModelContext.didSave`）后再失效重读，回到一级页面不用每次都读账本。
+    ///
     /// 系统语音识别不认识这些词时常转成同音字，模型再照着去记账、查账就会出错。
     ///
     /// - Parameters:
     ///   - container: 应用持有的本地财务容器。
     ///   - locale: 分类名称使用的语言环境。
     static func recognitionPhrases(container: ModelContainer, locale: Locale) -> [String] {
+        observeRecognitionCacheSavesIfNeeded()
+        if let cache = recognitionCache,
+           cache.container === container,
+           cache.localeIdentifier == locale.identifier {
+            return cache.phrases
+        }
         let context = container.makeManualSaveContext()
         let subscriptionNames = ((try? context.fetch(FetchDescriptor<UserSubscription>())) ?? []).map(\.name)
-        let candidates = make(container: container, locale: locale).contextualStrings
+        let candidates = recognitionNames(in: context, locale: locale)
             + subscriptionNames
             + frequentNotes(in: context)
         var seen = Set<String>()
         let phrases = candidates
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && seen.insert($0).inserted }
-        return Array(phrases.prefix(maxRecognitionPhrases))
+        let result = Array(phrases.prefix(maxRecognitionPhrases))
+        recognitionCache = RecognitionPhraseCache(
+            container: container,
+            localeIdentifier: locale.identifier,
+            phrases: result
+        )
+        return result
+    }
+
+    /// 识别词缓存的一项：哪份账本、哪种语言、算出来的词。
+    private struct RecognitionPhraseCache {
+        /// 算的是哪个本地财务容器。
+        let container: ModelContainer
+
+        /// 用的语言环境标识，换语言后重新取账户、分类、不关联账户的名称。
+        let localeIdentifier: String
+
+        /// 排好序、去重后的识别词。
+        let phrases: [String]
+    }
+
+    /// 上次算好的识别词；只留一份，账本保存后清空。
+    private static var recognitionCache: RecognitionPhraseCache?
+
+    /// 本地数据保存通知的监听；第一次用到时注册。
+    private static var recognitionSaveObserver: (any NSObjectProtocol)?
+
+    /// 账本保存后让识别词缓存失效；同步监听，保存完立刻再取时不会拿到旧词。
+    private static func observeRecognitionCacheSavesIfNeeded() {
+        guard recognitionSaveObserver == nil else { return }
+        recognitionSaveObserver = NotificationCenter.default.addObserver(
+            forName: ModelContext.didSave,
+            object: nil,
+            queue: nil
+        ) { _ in
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { recognitionCache = nil }
+            } else {
+                Task { @MainActor in recognitionCache = nil }
+            }
+        }
+    }
+
+    /// 识别用的账户名和分类名，和 `contextualStrings` 同名同序：
+    /// 启用且能按账本币种记账的账户（最多 `maxAccounts - 1` 个）后接「不关联账户」，再接分类（最多 `maxCategories` 个）。
+    ///
+    /// 和 `make(container:locale:)` 共用账户显示名、分类名和上限规则，只是不查最近流水、不算余额和汇率。
+    ///
+    /// - Parameters:
+    ///   - context: 读取账户、分类用的上下文。
+    ///   - locale: 分类名称和「不关联账户」使用的语言环境。
+    /// - Returns: 账户名在前、分类名在后。
+    private static func recognitionNames(in context: ModelContext, locale: Locale) -> [String] {
+        let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
+        let preference = try? context.canonicalBookkeepingPreference()
+        let accounts = AccountDisplayOrder(preference: preference)
+            .sorted((try? context.fetch(FetchDescriptor<Account>())) ?? [])
+        let names = Account.displayNames(for: accounts, locale: locale)
+        var accountNames: [String] = []
+        var activeOptionCount = 0
+        for account in accounts where !account.isUnlinked && account.isActive {
+            guard activeOptionCount < VoiceSessionLimits.maxAccounts - 1 else { break }
+            guard let identity = optionIdentity(for: account, name: names[account.id]) else { continue }
+            activeOptionCount += 1
+            if account.acceptsBookkeepingEntries(ledgerCurrencyCode: currencyCode) {
+                accountNames.append(identity.name)
+            }
+        }
+        accountNames.append(unlinkedOption(locale: locale).name)
+        let catalog = VoiceToolExecutor.catalog(in: context)
+        let categoryNames = categoryOptions(catalog: catalog, locale: locale)
+            .prefix(VoiceSessionLimits.maxCategories)
+            .map(\.name)
+        return accountNames + categoryNames
+    }
+
+    /// 分类选项：未删除的预置和自定义分类，名称按上限截断；空名称的不发。
+    ///
+    /// - Parameters:
+    ///   - catalog: 当前分类目录。
+    ///   - locale: 分类名称使用的语言环境。
+    /// - Returns: 按方向和展示顺序排列的分类选项。
+    private static func categoryOptions(catalog: BookkeepingCategoryCatalog, locale: Locale) -> [VoiceCategoryOption] {
+        BookkeepingEntryType.allCases.flatMap { direction in
+            catalog.items(for: direction).map { item in
+                VoiceCategoryOption(
+                    id: item.key,
+                    name: String(item.title(locale: locale).prefix(VoiceSessionLimits.maxOptionNameLength)),
+                    type: VoiceEntryType(direction)
+                )
+            }
+        }
+        .filter { !$0.name.isEmpty }
+    }
+
+    /// 账户在语音选项和识别词里的名称与类型原始值，都按契约上限截断；名称或类型为空（损坏数据）时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - account: 本地账户。
+    ///   - name: 显示名称（`Account.displayNames`）；为空时用存的名称。
+    /// - Returns: 截断后的名称和类型原始值。
+    private static func optionIdentity(for account: Account, name: String?) -> (name: String, type: String)? {
+        let optionName = String((name ?? account.name).prefix(VoiceSessionLimits.maxOptionNameLength))
+        let type = String(account.typeRawValue.prefix(VoiceSessionLimits.maxAccountTypeLength))
+        guard !optionName.isEmpty, !type.isEmpty else { return nil }
+        return (optionName, type)
     }
 
     /// 最近常写的备注：只看最近 `recentEntryScanLimit` 条流水里写过至少两次的短备注，写得多的在前，一样多的最近写的在前。
@@ -182,9 +287,9 @@ struct VoiceSessionContext: Equatable {
         lastUsedDate: String?,
         ledgerCurrencyCode: String
     ) -> VoiceAccountOption? {
-        let optionName = String((name ?? account.name).prefix(VoiceSessionLimits.maxOptionNameLength))
-        let type = String(account.typeRawValue.prefix(VoiceSessionLimits.maxAccountTypeLength))
-        guard !optionName.isEmpty, !type.isEmpty else { return nil }
+        guard let identity = optionIdentity(for: account, name: name) else { return nil }
+        let optionName = identity.name
+        let type = identity.type
         // 外币账户：余额按它自己的币种发，另附按今天汇率折成账本币种的金额，服务端合计时用
         let foreignCode = account.isForeignCurrency ? account.balanceCurrencyCode : nil
         let converted = foreignCode.flatMap { code in

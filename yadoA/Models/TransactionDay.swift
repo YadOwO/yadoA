@@ -1,7 +1,10 @@
 import Foundation
+import os
 
 /// 账户流水公历 `YYYYMMDD` 业务日的统一转换边界。
-enum TransactionDay {
+///
+/// 纯值计算，标成 `nonisolated`，后台跑的识别算法等非主线程代码也能用。
+nonisolated enum TransactionDay {
     /// 校验历史年份时复用的 UTC 公历，避免每次校验重新创建日历。
     private static let utcGregorianCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -21,18 +24,20 @@ enum TransactionDay {
         locale: Locale? = nil
     ) -> Calendar {
         let key = GregorianCalendarKey(timeZone: source.timeZone, locale: locale ?? source.locale)
-        if let cached = gregorianCalendars[key] {
-            return cached
+        return gregorianCalendars.withLock { calendars in
+            if let cached = calendars[key] {
+                return cached
+            }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = key.locale
+            calendar.timeZone = key.timeZone
+            // 时区、语言只有寥寥几种；万一频繁变化也不让缓存无限增长
+            if calendars.count >= 16 {
+                calendars.removeAll()
+            }
+            calendars[key] = calendar
+            return calendar
         }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = key.locale
-        calendar.timeZone = key.timeZone
-        // 时区、语言只有寥寥几种；万一频繁变化也不让缓存无限增长
-        if gregorianCalendars.count >= 16 {
-            gregorianCalendars.removeAll()
-        }
-        gregorianCalendars[key] = calendar
-        return calendar
     }
 
     /// `gregorianCalendar(basedOn:locale:)` 的缓存键：决定结果的时区和语言环境。
@@ -44,8 +49,10 @@ enum TransactionDay {
         let locale: Locale?
     }
 
-    /// 已建好的公历，按时区和语言环境缓存；只在主线程（工程默认隔离）读写。
-    private static var gregorianCalendars: [GregorianCalendarKey: Calendar] = [:]
+    /// 已建好的公历，按时区和语言环境缓存。
+    ///
+    /// 这个类型是 `nonisolated`，可能在主线程和后台同时读取，因此用锁保护。
+    private static let gregorianCalendars = OSAllocatedUnfairLock<[GregorianCalendarKey: Calendar]>(initialState: [:])
 
     /// 把日期转换为当前时区下的 `YYYYMMDD` 整数。
     static func encode(_ date: Date, calendar source: Calendar) -> Int {
@@ -103,7 +110,7 @@ enum TransactionDay {
     ///
     /// 流水数量远多于不同业务日的数量，批量投影通过它把日历计算从“每笔流水一次”
     /// 降为“每个业务日一次”，解析语义与 `TransactionDay.date(from:calendar:locale:)` 完全一致。
-    struct DateCache {
+    nonisolated struct DateCache {
         /// 解析业务日使用的日历。
         private let calendar: Calendar
 
