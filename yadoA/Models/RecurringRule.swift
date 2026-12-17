@@ -3,7 +3,7 @@ import Foundation
 import SwiftData
 
 /// 周期记账的重复频率；rawValue 持久化并参与同步，只能新增不能改名。
-enum RecurringFrequency: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum RecurringFrequency: String, CaseIterable, Identifiable, Sendable {
     /// 每天。
     case daily
 
@@ -62,7 +62,7 @@ enum RecurringFrequency: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// 周期记账的排期计算；只处理 `YYYYMMDD` 整数，不受设备时区影响。
-enum RecurringSchedule {
+nonisolated enum RecurringSchedule {
     /// 只用来做日期运算的 UTC 公历。
     private static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)

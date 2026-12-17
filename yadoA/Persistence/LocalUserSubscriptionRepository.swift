@@ -15,8 +15,8 @@ enum UserSubscriptionRepositoryError: Error, Equatable {
 /// 订阅和它的规则在同一次保存里提交：改了订阅，规则跟着改；任一步不合法时什么都不改。
 @MainActor
 final class LocalUserSubscriptionRepository {
-    /// 名称最多几个字符。
-    static let nameLengthLimit = 40
+    /// 名称最多几个字符；后台识别算法也读它，所以标成 `nonisolated`。
+    nonisolated static let nameLengthLimit = 40
 
     /// 应用或测试持有的完整本地财务容器；每次命令创建新鲜 context。
     private let container: ModelContainer

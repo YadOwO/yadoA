@@ -94,7 +94,7 @@ enum UserSubscriptionChannel: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// 用户选的订阅状态；rawValue 持久化并参与同步，只能新增不能改名。
-enum UserSubscriptionStatus: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum UserSubscriptionStatus: String, CaseIterable, Identifiable, Sendable {
     /// 订阅中，按周期扣费。
     case active
 
@@ -145,7 +145,7 @@ enum UserSubscriptionPhase: Equatable, Sendable {
 }
 
 /// 订阅的排期和金额折算；日期只处理 `YYYYMMDD` 整数，排期规则与周期记账一致。
-enum UserSubscriptionSchedule {
+nonisolated enum UserSubscriptionSchedule {
     /// 编辑页直接摆出来的常用周期。
     static let commonCycles: [RecurringFrequency] = [.weekly, .monthly, .quarterly, .yearly]
 
