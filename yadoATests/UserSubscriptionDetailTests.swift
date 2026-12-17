@@ -452,6 +452,22 @@ struct UserSubscriptionDetailTests {
         #expect(invalidTrialEnd == expectedWithoutTrialEnd)
     }
 
+    @Test("月历和本月实扣：试用结束后转订阅中，试用期所在月份不再回推出扣费；没有试用结束日时照旧回推")
+    func monthChargeDaysSkipTrialPeriod() {
+        let converted = Self.subscription(amount: 30, status: .active, anchorDay: 20261218, startDay: 20261118)
+        converted.trialEndDay = 20261218
+        let novemberDays = converted.chargeDays(inYear: 2026, month: 11, today: 20261220)
+        #expect(novemberDays.isEmpty)
+        let decemberDays = converted.chargeDays(inYear: 2026, month: 12, today: 20261220)
+        #expect(decemberDays.contains(20261218))
+
+        // 老数据没有试用结束日：仍按原规则往回推出 11 月 18 日
+        let legacy = Self.subscription(amount: 30, status: .active, anchorDay: 20261218, startDay: 20261118)
+        let legacyNovemberDays = legacy.chargeDays(inYear: 2026, month: 11, today: 20261220)
+        let expectedLegacyNovemberDays: [Int] = [20261118]
+        #expect(legacyNovemberDays == expectedLegacyNovemberDays)
+    }
+
     @Test("仓库：试用中的订阅保存时记下试用结束日，改扣费日跟着更新，之后转订阅中或取消都保留；没试用过的为空")
     func repositoryRecordsTrialEndDay() throws {
         let fixture = try Fixture()

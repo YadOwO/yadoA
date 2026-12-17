@@ -250,6 +250,7 @@ enum UserSubscriptionSchedule {
     ///   - frequency: 扣费周期。
     ///   - status: 订阅状态。
     ///   - today: 今天的 `YYYYMMDD`。
+    ///   - trialEndDay: 试用结束日 `YYYYMMDD`；这天之前是试用期，不算扣费；没试用过为空。
     /// - Returns: 落在该自然月内的全部扣费日 `YYYYMMDD`，升序且不重复。
     static func chargeDaysInMonth(
         year: Int,
@@ -257,9 +258,12 @@ enum UserSubscriptionSchedule {
         anchorDay: Int,
         frequency: RecurringFrequency,
         status: UserSubscriptionStatus,
-        today: Int
+        today: Int,
+        trialEndDay: Int? = nil
     ) -> [Int] {
         guard year >= 1, (1...12).contains(month), status != .cancelled else { return [] }
+        // 试用结束日之前是试用期，不算扣费；无效的试用结束日当作没有
+        let trialBound = trialEndDay.flatMap { TransactionDay.isValid($0) ? $0 : nil }
         let monthStart = year * 10_000 + month * 100 + 1
         let monthEnd = year * 10_000 + month * 100 + 31
 
@@ -271,7 +275,7 @@ enum UserSubscriptionSchedule {
             anchorDay: anchorDay
         )
         while current <= monthEnd {
-            if current >= monthStart {
+            if current >= monthStart, current >= (trialBound ?? Int.min) {
                 forwardDays.append(current)
             }
             guard let next = RecurringSchedule.day(after: current, frequency: frequency, anchorDay: anchorDay),
@@ -289,7 +293,7 @@ enum UserSubscriptionSchedule {
         while let previous = RecurringSchedule.day(before: cursor, frequency: frequency, anchorDay: anchorDay),
               previous < cursor,
               previous >= monthStart {
-            if previous <= monthEnd, previous < today {
+            if previous <= monthEnd, previous < today, previous >= (trialBound ?? Int.min) {
                 backwardDays.append(previous)
             }
             cursor = previous
@@ -610,7 +614,8 @@ final class UserSubscription {
             anchorDay: anchorDay,
             frequency: frequency,
             status: status,
-            today: today
+            today: today,
+            trialEndDay: trialEndDay
         )
     }
 }
