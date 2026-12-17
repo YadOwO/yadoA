@@ -345,7 +345,7 @@ final class SubscriptionIconStore {
         now: Date = .now
     ) async {
         guard rejectIcon(name: name, region: region, now: now) != nil else { return }
-        try? await api.report(name: name.trimmingCharacters(in: .whitespacesAndNewlines))
+        try? await api.report(name: name.trimmingCharacters(in: .whitespacesAndNewlines), region: region)
     }
 
     /// 只在本机说不对：马上换回分类图标，不告诉服务端。「刚找到的图标」清单里用，关上清单时再统一报告，中途可以撤销。
@@ -666,6 +666,8 @@ nonisolated struct SubscriptionIconAPI: Sendable {
     /// 报错请求体。
     private struct ReportBody: Encodable {
         let name: String
+        /// 查图标时用的地区：名字不在服务端的库里时，服务端记进「没找到」给管理员看要用。
+        let region: String
     }
 
     /// 响应体。
@@ -737,10 +739,12 @@ nonisolated struct SubscriptionIconAPI: Sendable {
 
     /// 报告某个订阅显示的图标不对。
     ///
-    /// - Parameter name: 订阅名。
+    /// - Parameters:
+    ///   - name: 订阅名。
+    ///   - region: 查图标时用的地区代码。
     /// - Throws: `Failure`。
-    func report(name: String) async throws {
-        _ = try await post(path: "v1/yadoa/subscription-icons/report", body: ReportBody(name: name))
+    func report(name: String, region: String) async throws {
+        _ = try await post(path: "v1/yadoa/subscription-icons/report", body: ReportBody(name: name, region: region))
     }
 
     /// 下载图标库名单。

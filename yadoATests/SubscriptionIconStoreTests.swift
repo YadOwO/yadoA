@@ -251,7 +251,7 @@ struct SubscriptionIconStoreTests {
         #expect(request.url?.path() == "/v1/yadoa/subscription-icons/report")
         let bodyData = try #require(request.httpBody)
         let sent = try JSONDecoder().decode([String: String].self, from: bodyData)
-        #expect(sent == ["name": "Netflix"])
+        #expect(sent == ["name": "Netflix", "region": Self.region])
 
         // 已经不显示了：再点也不会再报
         await store.reportWrongIcon(name: "Netflix", region: Self.region, api: Self.makeAPI(endpoint: failingEndpoint), now: Self.now)
@@ -555,7 +555,7 @@ struct SubscriptionIconStoreTests {
         let requests = StubURLProtocol.recordedRequests(for: reportEndpoint)
         #expect(requests.count == 1)
         let sent = try JSONDecoder().decode([String: String].self, from: try #require(requests.first?.httpBody))
-        #expect(sent == ["name": "Netflix"])
+        #expect(sent == ["name": "Netflix", "region": Self.region])
     }
 
     @Test("带去意见反馈的草稿：写明订阅名和现在用的是哪个图标")
