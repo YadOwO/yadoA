@@ -146,6 +146,18 @@ struct AppTabViewTests {
         let aliceSeenAfter = ProfileTabBadge.checkInSeenDate(for: "alice", defaults: defaults)
         #expect(bobSeenAfter == "2026-12-16")
         #expect(aliceSeenAfter == "2026-12-16")
+
+        // 两套服务器上的老账号用户 ID 相同：按“地区:用户 ID”分开记，一边看过不影响另一边
+        let mainlandAccount = ServerRegion.mainland.accountKey(for: "alice")
+        let globalAccount = ServerRegion.global.accountKey(for: "alice")
+        let mainlandKey = ProfileTabBadge.checkInSeenDateKey(for: mainlandAccount)
+        let globalKey = ProfileTabBadge.checkInSeenDateKey(for: globalAccount)
+        #expect(mainlandKey != globalKey)
+        ProfileTabBadge.markCheckInSeen("2026-12-16", for: mainlandAccount, defaults: defaults)
+        let mainlandSeen = ProfileTabBadge.checkInSeenDate(for: mainlandAccount, defaults: defaults)
+        let globalSeen = ProfileTabBadge.checkInSeenDate(for: globalAccount, defaults: defaults)
+        #expect(mainlandSeen == "2026-12-16")
+        #expect(globalSeen == "")
     }
 
     @Test("签到领点数按钮的文案三种语言齐全")
