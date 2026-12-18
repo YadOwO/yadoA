@@ -11973,19 +11973,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your iPhone converts speech to text. The recording itself is never sent to {app} or the model provider."
+            "value" : "Your device converts speech to text. The recording itself is never sent to {app} or the model provider."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "语音由 iPhone 系统转成文字，录音本身不会发给芽豆或模型供应商。"
+            "value" : "语音由系统在本机转成文字，录音本身不会发给芽豆或模型供应商。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "語音由 iPhone 系統轉成文字，錄音本身不會傳給芽豆或模型供應商。"
+            "value" : "語音由系統在本機轉成文字，錄音本身不會傳給芽豆或模型供應商。"
           }
         }
       }
@@ -15720,19 +15720,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your books are only stored on this iPhone. Export a backup to keep them safe."
+            "value" : "Your books are only stored on this device. Export a backup to keep them safe."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的账本只存在这台手机上，建议导出一份备份"
+            "value" : "你的账本只存在这台设备上，建议导出一份备份"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的帳本只存在這支手機上，建議匯出一份備份"
+            "value" : "你的帳本只存在這台裝置上，建議匯出一份備份"
           }
         }
       }
@@ -23000,19 +23000,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This currency's rate isn't on your phone yet. Enter how much this is in %@."
+            "value" : "This currency's rate isn't on this device yet. Enter how much this is in %@."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "手机上还没有这个币种的汇率，填这笔折合多少%@。"
+            "value" : "这台设备上还没有这个币种的汇率，填这笔折合多少%@。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "手機上還沒有這個幣別的匯率，請填這筆換算成多少%@。"
+            "value" : "這台裝置上還沒有這個幣別的匯率，請填這筆換算成多少%@。"
           }
         }
       }
@@ -23342,7 +23342,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只读芽豆有物里物品的购入价合计和件数，折算成估值算进净资产；不读名称、照片等明细。估值只存在这台手机上，不进账本、不同步，也不发给 AI。"
+            "value" : "只读芽豆有物里物品的购入价合计和件数，折算成估值算进净资产；不读名称、照片等明细。估值只存在这台设备上，不进账本、不同步，也不发给 AI。"
           }
         },
         "zh-Hant" : {
@@ -24383,13 +24383,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青和彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改手机日期就能看两种样子。"
+            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青和彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改设备日期就能看两种样子。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁彙總框掛積雪、冬青和彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改手機日期就能看兩種樣子。"
+            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁彙總框掛積雪、冬青和彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改裝置日期就能看兩種樣子。"
           }
         }
       }
@@ -24765,13 +24765,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跟随手机"
+            "value" : "跟随设备"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跟隨手機"
+            "value" : "跟隨裝置"
           }
         }
       }
@@ -32025,7 +32025,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continue on This Phone"
+            "value" : "Continue on This Device"
           }
         },
         "zh-Hans" : {
@@ -32337,19 +32337,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ledger stays on this phone"
+            "value" : "Ledger stays on this device"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "账本只存在这台手机上"
+            "value" : "账本只存在这台设备上"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "帳本只存在這支手機上"
+            "value" : "帳本只存在這台裝置上"
           }
         }
       }
@@ -32745,19 +32745,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "By default, your entries and accounts stay only on this phone. You can record entries and view charts offline."
+            "value" : "By default, your entries and accounts stay only on this device. You can record entries and view charts offline."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "账目和账户默认都只存在这台手机上，不联网也能记账、看图表。"
+            "value" : "账目和账户默认都只存在这台设备上，不联网也能记账、看图表。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "帳目和帳戶預設都只存在這支手機上，不連網也能記帳、看圖表。"
+            "value" : "帳目和帳戶預設都只存在這台裝置上，不連網也能記帳、看圖表。"
           }
         }
       }
@@ -32865,19 +32865,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your ledger lives on this phone."
+            "value" : "Your ledger lives on this device."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的账本，只存在这台手机上。"
+            "value" : "你的账本，只存在这台设备上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的帳本，只存在這支手機上。"
+            "value" : "你的帳本，只存在這台裝置上。"
           }
         }
       }
@@ -33297,7 +33297,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ledger: on this phone only"
+            "value" : "Ledger: on this device only"
           }
         },
         "zh-Hans" : {
@@ -33345,7 +33345,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your ledger stays on this phone for now. You can turn on sync later in Settings."
+            "value" : "Your ledger stays on this device for now. You can turn on sync later in Settings."
           }
         },
         "zh-Hans" : {
@@ -33417,7 +33417,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep on This Phone"
+            "value" : "Keep on This Device"
           }
         },
         "zh-Hans" : {
@@ -33441,7 +33441,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your ledger is uploaded to Yado's servers over an encrypted connection, so it's there on a new phone or any of your devices. It's used only for sync. Leave it off and it stays only on this phone."
+            "value" : "Your ledger is uploaded to Yado's servers over an encrypted connection, so it's there on a new phone or any of your devices. It's used only for sync. Leave it off and it stays only on this device."
           }
         },
         "zh-Hans" : {
@@ -33489,19 +33489,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing in the cloud yet. Start here on this phone."
+            "value" : "Nothing in the cloud yet. Start here on this device."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "云端还没有账本，就从这台手机开始记。"
+            "value" : "云端还没有账本，就从这台设备开始记。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "雲端還沒有帳本，就從這支手機開始記。"
+            "value" : "雲端還沒有帳本，就從這台裝置開始記。"
           }
         }
       }
@@ -33837,19 +33837,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entries, accounts and charts stay on this phone and work without the internet. Sign-in, cloud sync, AI bookkeeping and feedback need to go online."
+            "value" : "Entries, accounts and charts stay on this device and work without the internet. Sign-in, cloud sync, AI bookkeeping and feedback need to go online."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记账、账户和图表都存在这台手机上，不联网也能用。登录、云同步、AI 记账和意见反馈要联网。"
+            "value" : "记账、账户和图表都存在这台设备上，不联网也能用。登录、云同步、AI 记账和意见反馈要联网。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記帳、帳戶和圖表都存在這支手機上，不連網也能用。登入、雲端同步、AI 記帳和意見回饋要連網。"
+            "value" : "記帳、帳戶和圖表都存在這台裝置上，不連網也能用。登入、雲端同步、AI 記帳和意見回饋要連網。"
           }
         }
       }
@@ -42764,19 +42764,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From the last two years of expenses: same note, about the same price each time, a regular schedule, and still being charged. Worked out on your iPhone without going online."
+            "value" : "From the last two years of expenses: same note, about the same price each time, a regular schedule, and still being charged. Worked out on this device without going online."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从最近两年的支出里，按备注找出每期金额差不多、隔得很规律、最近还在扣的。只在手机上算，不联网。"
+            "value" : "从最近两年的支出里，按备注找出每期金额差不多、隔得很规律、最近还在扣的。只在本机算，不联网。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "從最近兩年的支出裡，依備註找出每期金額差不多、間隔很規律、最近還在扣款的。只在手機上計算，不連網。"
+            "value" : "從最近兩年的支出裡，依備註找出每期金額差不多、間隔很規律、最近還在扣款的。只在本機計算，不連網。"
           }
         }
       }
@@ -45044,7 +45044,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your ledger travels to Yado's servers over an encrypted connection and is used only to sync between your devices, never analyzed or used for anything else. With sync off, everything on this phone keeps working."
+            "value" : "Your ledger travels to Yado's servers over an encrypted connection and is used only to sync between your devices, never analyzed or used for anything else. With sync off, everything on this device keeps working."
           }
         },
         "zh-Hans" : {
@@ -45159,19 +45159,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While sync is off, changes stay only on this phone. Turn on sync to keep this device and the cloud up to date."
+            "value" : "While sync is off, changes stay only on this device. Turn on sync to keep this device and the cloud up to date."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同步关闭期间，账本的改动只保存在这台手机上。开启后，本机和云端的数据会保持一致。"
+            "value" : "同步关闭期间，账本的改动只保存在这台设备上。开启后，本机和云端的数据会保持一致。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同步關閉期間，帳本的改動只儲存在這支手機上。開啟後，本機和雲端的資料會保持一致。"
+            "value" : "同步關閉期間，帳本的改動只儲存在這台裝置上。開啟後，本機和雲端的資料會保持一致。"
           }
         }
       }
@@ -45320,19 +45320,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While you're signed out, changes stay only on this phone. Sign in to sync your accounts and transactions, so they're there on a new phone or your other devices."
+            "value" : "While you're signed out, changes stay only on this device. Sign in to sync your accounts and transactions, so they're there on a new phone or your other devices."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未登录时，账本的改动只保存在这台手机上。登录后可以把账户和流水同步到云端，换手机或在多台设备上都能用。"
+            "value" : "未登录时，账本的改动只保存在这台设备上。登录后可以把账户和流水同步到云端，换手机或在多台设备上都能用。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未登入時，帳本的改動只儲存在這支手機上。登入後可以把帳戶和收支紀錄同步到雲端，換手機或在多台裝置上都能用。"
+            "value" : "未登入時，帳本的改動只儲存在這台裝置上。登入後可以把帳戶和收支紀錄同步到雲端，換手機或在多台裝置上都能用。"
           }
         }
       }
@@ -50666,13 +50666,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请简单说说打不开之前发生了什么（例如刚更新了 App、手机存储空间满了）：\n\n\n—— 以下信息请保留 ——\nApp 版本：%1$@\n系统版本：%2$@\n错误编号：%3$@"
+            "value" : "请简单说说打不开之前发生了什么（例如刚更新了 App、设备存储空间满了）：\n\n\n—— 以下信息请保留 ——\nApp 版本：%1$@\n系统版本：%2$@\n错误编号：%3$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請簡單說說打不開之前發生了什麼（例如剛更新了 App、手機儲存空間滿了）：\n\n\n—— 以下資訊請保留 ——\nApp 版本：%1$@\n系統版本：%2$@\n錯誤代碼：%3$@"
+            "value" : "請簡單說說打不開之前發生了什麼（例如剛更新了 App、裝置儲存空間滿了）：\n\n\n—— 以下資訊請保留 ——\nApp 版本：%1$@\n系統版本：%2$@\n錯誤代碼：%3$@"
           }
         }
       }

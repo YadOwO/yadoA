@@ -297,6 +297,8 @@ struct SettingsView: View {
             .padding(.top, 12)
             .padding(.bottom, 32)
         }
+        // 两栏右栏、iPad 横屏这类宽容器里居中排成一栏，设置项的标题和取值不会隔得太远
+        .readableContentWidth()
         .paperPage()
         .navigationTitle(text("settings.title"))
         .navigationBarTitleDisplayMode(.inline)

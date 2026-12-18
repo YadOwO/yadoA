@@ -31,6 +31,8 @@ enum TabSplitLayout {
     static let minimumExpandedWidth: CGFloat = 700
 
     /// 左栏的最小宽度，与最窄的 iPhone 竖屏一致。
+    ///
+    /// iPad 上系统不理会这里的最小、理想和固定宽度，左栏总是系统默认的约 320pt（2026-12 在 iPadOS 27 模拟器上试过）。
     static let sidebarMinimumWidth: CGFloat = 320
 
     /// 左栏的理想宽度，与常见 iPhone 竖屏的宽度一致，一级页面按原有版式排布。
@@ -622,6 +624,8 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
 
     /// 分栏视图本体。
     ///
+    /// 已知问题：iPad 上从别的 Tab 切到用分栏的 Tab 后，状态栏和顶部 Tab Bar 那一截是纯白，直接启动在这个 Tab 上则是纸色。
+    /// 试过页面软边滚动效果、两栏 `containerBackground(_:for: .navigation)`、TabView 后面垫纸色、隐藏或改色 Tab Bar 背景，都不管用（2026-12-17）。
     /// - Parameter isExpanded: 是否展开成两栏。
     private func splitView(isExpanded: Bool) -> some View {
         NavigationSplitView(

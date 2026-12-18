@@ -85,6 +85,9 @@ struct OnboardingView: View {
             }
             .frame(maxHeight: .infinity)
         }
+        // iPad 上整张纸的内容排成约 620pt 一栏居中，底部按钮不横跨整屏；纸色底仍铺满
+        .frame(maxWidth: ReadableContentWidth.maxContentWidth)
+        .frame(maxWidth: .infinity)
         .background(Color(.paperBackground).ignoresSafeArea())
     }
 

@@ -113,6 +113,9 @@ struct AIChatComposer: View {
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 8)
+        // 和消息列表同宽居中；渐隐的纸色底仍铺满整个宽度
+        .frame(maxWidth: ReadableContentWidth.maxContentWidth)
+        .frame(maxWidth: .infinity)
         .background {
             LinearGradient(
                 stops: [.init(color: Color(.paperBackground).opacity(0), location: 0), .init(color: Color(.paperBackground), location: 0.3)],
