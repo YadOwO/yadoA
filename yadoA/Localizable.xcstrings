@@ -36835,6 +36835,30 @@
         }
       }
     },
+    "reminder.notifications_off" : {
+      "comment" : "每日提醒开着但系统通知被关掉时，开关下面的提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off in Settings, so the daily reminder won't arrive."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统通知已关闭，收不到每日提醒。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統通知已關閉，收不到每日提醒。"
+          }
+        }
+      }
+    },
     "reminder.time" : {
       "comment" : "设置页的提醒时间",
       "extractionState" : "manual",
@@ -43454,6 +43478,30 @@
         }
       }
     },
+    "subscription.reminder.notifications_off" : {
+      "comment" : "订阅设了扣费提醒但系统通知被关掉时，提醒那一行下面的提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off in Settings, so charge reminders won't arrive."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统通知已关闭，收不到扣费提醒。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統通知已關閉，收不到扣款提醒。"
+          }
+        }
+      }
+    },
     "subscription.reminder.option.0" : {
       "comment" : "扣费提醒选项：扣费当天提醒",
       "extractionState" : "manual",
@@ -46140,6 +46188,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上圖片"
+          }
+        }
+      }
+    },
+    "voice.chat.camera.denied.message" : {
+      "comment" : "对话里点拍照时相机权限被拒绝的弹窗说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow {app} to use the camera in Settings to take a photo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统设置中允许{app}使用相机，才能拍照添加图片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在系統設定中允許{app}使用相機，才能拍照加入圖片。"
+          }
+        }
+      }
+    },
+    "voice.chat.camera.denied.title" : {
+      "comment" : "对话里点拍照时相机权限被拒绝的弹窗标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera Access Needed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要相机权限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要相機權限"
           }
         }
       }

@@ -227,8 +227,7 @@ enum UserSubscriptionReminderScheduler {
             .filter { $0.hasPrefix(UserSubscriptionReminder.identifierPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: stale)
 
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        guard await SystemPermission.isNotificationAllowed() else { return }
         let context = container.makeManualSaveContext()
         let subscriptions = (try? context.fetch(FetchDescriptor<UserSubscription>())) ?? []
         // 金额按账本币种写，不换算；读不到时退回默认币种
