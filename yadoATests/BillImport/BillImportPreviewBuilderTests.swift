@@ -334,6 +334,43 @@ struct BillImportNewCategoryTests {
         #expect(names == expectedNames)
     }
 
+    @Test("对照表和定分类接口给的分类已被删掉：预览不再归到它，和导入时换成其他的结果一致")
+    func deletedTargetsAreNotUsed() {
+        // 账本里的支出分类没有 dining 和 shopping（已删除），只剩 other 和一个自定义分类
+        let existing = [
+            BillImportCategoryOption(key: "other", name: "其他", kind: .expense),
+            BillImportCategoryOption(key: "custom.driving", name: "学车", kind: .expense),
+        ]
+        let preview = build(
+            candidates([("餐饮", 1), ("数码", 1), ("学车", 1)]),
+            categoryMap: [.init(source: "餐饮", kind: .expense, target: "dining", uncertain: false)],
+            categorized: [BillImportCategorizeResult(name: "数码", kind: .expense, target: "shopping", uncertain: false)],
+            existing: existing
+        )
+
+        // 对照表的目标已删：按名字新建
+        let dining = group(preview, "餐饮")
+        #expect(dining?.target == "other")
+        #expect(dining?.createsNew == true)
+        #expect(dining?.newCategoryName == "餐饮")
+        // 定分类接口的目标已删：同样按名字新建
+        let digital = group(preview, "数码")
+        #expect(digital?.target == "other")
+        #expect(digital?.newCategoryName == "数码")
+        // 目标还在的不受影响，本来就没对上的仍复用同名分类
+        #expect(group(preview, "学车")?.target == "custom.driving")
+        #expect(preview.entries.allSatisfy { $0.categoryKey != "dining" && $0.categoryKey != "shopping" })
+
+        // 账本里 dining 还在时，对照表照常生效
+        let kept = build(
+            candidates([("餐饮", 1)]),
+            categoryMap: [.init(source: "餐饮", kind: .expense, target: "dining", uncertain: false)],
+            existing: existing + [BillImportCategoryOption(key: "dining", name: "餐饮", kind: .expense)]
+        )
+        #expect(group(kept, "餐饮")?.target == "dining")
+        #expect(group(kept, "餐饮")?.createsNew == false)
+    }
+
     @Test("没有分类列（按商家定分类）的文件不新建分类，对不上的放其他")
     func merchantFilesNeverCreateCategories() {
         let preview = build(candidates([("瑞幸咖啡", 2), ("美团", 1)]), categoryColumn: nil)

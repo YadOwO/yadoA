@@ -213,7 +213,9 @@ nonisolated enum BillImportXLSReader {
             var units: [UInt16] = []
             units.reserveCapacity(length)
             while true {
-                while boundaryIndex < boundaries.count, boundaries[boundaryIndex] <= position {
+                // 只跳过已经读过的边界：position 正好落在边界上（字符串头部恰好在上一段末尾结束）时不能跳，
+                // 下面要先把新段开头的编码字节读掉，再读字符
+                while boundaryIndex < boundaries.count, boundaries[boundaryIndex] < position {
                     boundaryIndex += 1
                 }
                 let segmentEnd = boundaryIndex < boundaries.count ? boundaries[boundaryIndex] : combined.count
@@ -231,7 +233,7 @@ nonisolated enum BillImportXLSReader {
                     remaining -= take
                 }
                 if remaining == 0 { break }
-                // 这一段读完了字还没完：必须正好在段边界上，下一个字节是新的编码字节
+                // 这一段读完了字还没完（含头部恰好在段末结束、一个字都没读）：必须正好在段边界上，下一个字节是新的编码字节
                 guard boundaryIndex < boundaries.count, position == segmentEnd, position < combined.count else {
                     throw BillImportReadError.unreadable
                 }

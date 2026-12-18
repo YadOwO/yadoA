@@ -297,6 +297,8 @@ private nonisolated struct CategoryResolver {
     private let locale: Locale
     /// 账本里现有分类的比较键 → 分类 key；同名取第一个，和分类页查重一致。
     private let existingKeys: [String: String]
+    /// 账本里还能用的分类，写成「收支:分类 key」；为空表示没读到现有分类，不检查对照表和定分类接口给的分类是否已删除。
+    private let availableKeys: Set<String>
 
     init(
         recipe: BillImportRecipe,
@@ -317,6 +319,7 @@ private nonisolated struct CategoryResolver {
             if existingKeys[key] == nil { existingKeys[key] = option.key }
         }
         self.existingKeys = existingKeys
+        availableKeys = Set(existingCategories.map { "\($0.kind.rawValue):\($0.key)" })
 
         var mappings: [NameKey: BillImportRecipe.CategoryMapping] = [:]
         for mapping in recipe.categoryMap {
@@ -352,6 +355,12 @@ private nonisolated struct CategoryResolver {
         } else if !source.isEmpty,
                   let result = categorized[NameKey(name: BillImportSampler.itemName(source), kind: kind)] {
             automatic = Resolution(target: result.target, isUncertain: result.uncertain, isFallback: false)
+        }
+        // 给出的分类已经被删掉：导入时会被换成「其他」，预览先当没对上，走下面的同名复用、新建和兜底
+        if let target = automatic?.target,
+           !availableKeys.isEmpty,
+           !availableKeys.contains("\(kind.rawValue):\(target)") {
+            automatic = nil
         }
 
         // 都没对上：有分类列、名字合格的，账本里有同名的直接用，没有就要新建

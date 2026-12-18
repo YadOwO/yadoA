@@ -11553,19 +11553,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The text from what you say, anything you type, and any images you send, plus the account names, categories, and related transactions that help AI pick the right account and category."
+            "value" : "The text from what you say, anything you type, and any images you send, plus the account names, categories, and related transactions that help AI pick the right account and category. When you import a bill, the first few dozen rows of the file, merchant names and your category names are sent too."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你说的话转成的文字、打的字、发的图片，以及为了让 AI 选对账户和分类而附带的账户名、分类和相关收支明细。"
+            "value" : "你说的话转成的文字、打的字、发的图片，以及为了让 AI 选对账户和分类而附带的账户名、分类和相关收支明细。导入账单时，还会发出账单文件的开头几十行、商家名和你的分类名。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你說的話轉成的文字、打的字、傳的圖片，以及為了讓 AI 選對帳戶和分類而附帶的帳戶名稱、分類和相關收支明細。"
+            "value" : "你說的話轉成的文字、打的字、傳的圖片，以及為了讓 AI 選對帳戶和分類而附帶的帳戶名稱、分類和相關收支明細。匯入帳單時，還會傳出帳單檔案的開頭幾十行、商家名稱和你的分類名稱。"
           }
         }
       }

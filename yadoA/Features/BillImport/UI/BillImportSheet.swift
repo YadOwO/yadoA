@@ -40,10 +40,10 @@ struct BillImportSheet: View {
     /// 是否问「放弃这次导入？」。
     @State private var isCloseConfirmationPresented = false
 
-    /// 文件选择器允许的类型：CSV、Excel、压缩包；经聊天工具转发后类型可能丢失，按扩展名再补几种。
+    /// 文件选择器允许的类型：CSV、Excel、网页表格（.html / .htm）、XML 表格、压缩包；经聊天工具转发后类型可能丢失，按扩展名再补几种。
     static let fileTypes: [UTType] = {
-        var types: [UTType] = [.commaSeparatedText, .tabSeparatedText, .plainText, .spreadsheet, .zip]
-        for fileExtension in ["csv", "xlsx", "xls", "zip"] {
+        var types: [UTType] = [.commaSeparatedText, .tabSeparatedText, .plainText, .spreadsheet, .zip, .html, .xml]
+        for fileExtension in ["csv", "xlsx", "xls", "zip", "htm"] {
             if let type = UTType(filenameExtension: fileExtension), !types.contains(type) {
                 types.append(type)
             }

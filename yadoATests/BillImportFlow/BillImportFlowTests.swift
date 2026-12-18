@@ -284,6 +284,35 @@ struct BillImportFlowTests {
         #expect(ai.categorizeRequests.isEmpty)
     }
 
+    @Test("先不同意、再手动补救并同意：补救后分类问了 AI，预览上不再留着「没同意」的说明")
+    func manualRevisionClearsStaleConsentNotice() async {
+        let engine = FakeBillImportEngine()
+        engine.match = Self.match(.wechat, needsMerchantCategories: true)
+        engine.items = Self.items(count: 3)
+        engine.conversionFor = { recipe in
+            recipe.firstDataRow == 1
+                ? Self.conversion(candidates: 3, failures: 2)
+                : Self.conversion(candidates: 5, failures: 0)
+        }
+        let ai = FakeBillImportAI()
+        ai.recipeResults = [.success(Self.recipe(firstDataRow: 2))]
+        let flow = makeFlow(engine: engine, ai: ai, ledger: FakeBillImportLedger(), isAIConsented: false)
+
+        await flow.selectFile(fileURL)?.value
+        await flow.declineConsent()?.value
+        #expect(flow.phase == .preview)
+        #expect(flow.notice == .consentDeclined)
+
+        // 补救要先同意说明；同意后补救成功，补问分类
+        #expect(flow.reviseFailures() == nil)
+        #expect(flow.consentRequest == .revision)
+        await flow.acceptConsent()?.value
+
+        #expect(flow.revisionOutcome == .improved(recovered: 2))
+        #expect(ai.categorizeRequests.count == 1)
+        #expect(flow.notice == nil)
+    }
+
     @Test("带密码的压缩包：先要密码，输错再要一次，输对后接着认")
     func asksForPasswordUntilCorrect() async {
         let engine = FakeBillImportEngine()

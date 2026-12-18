@@ -15,7 +15,8 @@ nonisolated enum BillImportTextEncoding {
 
     /// 把文件字节解成文字。
     ///
-    /// 依次试：UTF-8 BOM、UTF-16 LE/BE BOM、合法 UTF-8、GB18030、Big5、Windows-1252，最后按 Latin-1 兜底（任何字节都能解）。
+    /// 依次试：UTF-8 BOM、UTF-16 LE/BE BOM、文件自己声明的编码、合法 UTF-8；然后 GB18030 和 Big5 都试，两种都能解出时取汉字更多的那种
+    /// （一样多取 GB18030）；再试 Windows-1252，最后按 Latin-1 兜底（任何字节都能解）。
     ///
     /// - Parameter data: 文件字节。
     /// - Returns: 解出的文字，已去掉 BOM；UTF-16 BOM 后的内容解不出时为 nil。
@@ -34,12 +35,35 @@ nonisolated enum BillImportTextEncoding {
         if let declared = declaredEncoding(in: data), let text = String(data: data, encoding: declared) {
             return text
         }
-        for encoding in [String.Encoding.utf8, gb18030, big5, .windowsCP1252] {
-            if let text = String(data: data, encoding: encoding) {
-                return text
-            }
+        if let text = String(data: data, encoding: .utf8) {
+            return text
+        }
+        // GB18030 几乎能无错解开常见的 Big5 字节，不能先试到谁就用谁：两种都解得开时比汉字数
+        let gbText = String(data: data, encoding: gb18030)
+        let big5Text = String(data: data, encoding: big5)
+        if let gbText, let big5Text {
+            return hanCount(big5Text) > hanCount(gbText) ? big5Text : gbText
+        }
+        if let text = gbText ?? big5Text {
+            return text
+        }
+        if let text = String(data: data, encoding: .windowsCP1252) {
+            return text
         }
         return String(data: data, encoding: .isoLatin1)
+    }
+
+    /// 文字里常用汉字（U+4E00…U+9FFF）的个数，用来在 GB18030 和 Big5 的解码结果里挑对的那个。
+    ///
+    /// Big5 的字节按 GB18030 解会变成假名、制表符和私用区字符，汉字少；解对了汉字更多。
+    /// 数一样多时 `decode` 取 GB18030，支付宝这类 GBK 文件不受影响。
+    ///
+    /// - Parameter text: 解出的文字。
+    /// - Returns: 汉字个数。
+    private static func hanCount(_ text: String) -> Int {
+        text.unicodeScalars.reduce(0) { count, scalar in
+            (0x4E00 ... 0x9FFF).contains(scalar.value) ? count + 1 : count
+        }
     }
 }
 

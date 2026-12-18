@@ -48,6 +48,21 @@ struct BillImportCSVTests {
         #expect(table.rows == expected)
     }
 
+    @Test("Big5 字节（台湾老 App 导出，无 BOM、无编码声明）按 Big5 解，不被当成 GB18030")
+    func big5() throws {
+        let text = "交易時間,金額,備註\n2026-01-01,100,的確\n"
+        let data = try #require(text.data(using: BillImportTextEncoding.big5))
+        #expect(String(data: data, encoding: .utf8) == nil)
+        #expect(BillImportTextEncoding.decode(data) == text)
+    }
+
+    @Test("简体 GB18030 字节仍按 GB18030 解（汉字数一样或更多时不改成 Big5）")
+    func gb18030StaysGB18030() throws {
+        let text = "交易时间,金额,备注：午饭\n2026-01-01,100,日期\n"
+        let data = try #require(text.data(using: BillImportTextEncoding.gb18030))
+        #expect(BillImportTextEncoding.decode(data) == text)
+    }
+
     @Test("制表符分隔")
     func tabDelimited() throws {
         let rows = try BillImportCSVParser.parse("日期\t金额\t备注\n2024-01-01\t12.00\t午饭\n")

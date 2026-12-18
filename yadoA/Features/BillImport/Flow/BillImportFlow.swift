@@ -676,6 +676,8 @@ final class BillImportFlow: Identifiable {
             let items = await pendingCategorizeItems(conversion: revisedConversion, recipe: revisedRecipe)
             guard !Task.isCancelled else { return }
             if !items.isEmpty, context.isSignedIn(), isAIConsented {
+                // 之前「暂不使用」或自动补救失败留下的提示已经过时；这次分类再失败会重新设上
+                notice = nil
                 await categorize(items)
                 guard !Task.isCancelled else { return }
             }
