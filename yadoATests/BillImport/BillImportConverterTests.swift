@@ -291,4 +291,47 @@ struct BillImportConverterTests {
         #expect(BillImportValueParser.parseSignedAmount("12 abc") == nil)
         #expect(BillImportValueParser.parseSignedAmount("USD 35.99") == Support.decimal("35.99"))
     }
+
+    @Test("没写年份的日期读不出，不猜成 2003 年；只有时间的格子也不当日期")
+    func yearlessDates() {
+        #expect(BillImportValueParser.parseDate("03-05 12:01", order: .ymd) == nil)
+        #expect(BillImportValueParser.parseDate("03-05 12:01:30", order: .mdy) == nil)
+        #expect(BillImportValueParser.parseDate("3月5日 12时01分", order: .ymd) == nil)
+        #expect(BillImportValueParser.parseDate("Mar 5 12:01", order: .mdy) == nil)
+        #expect(BillImportValueParser.parseDate("12:01:30", order: .ymd) == nil)
+        // 写了年份的照常读
+        #expect(BillImportValueParser.parseDate("24/03/05 12:01", order: .ymd)?.day == 20_240_305)
+        #expect(BillImportValueParser.parseDate("2024年3月5日 上午10点05分", order: .ymd)?.minuteOfDay == 10 * 60 + 5)
+        #expect(BillImportValueParser.parseDate("5 Mar 2024 12:01", order: .dmy)?.day == 20_240_305)
+        #expect(BillImportValueParser.parseDate("20240305 12:01", order: .ymd)?.day == 20_240_305)
+    }
+
+    @Test("同一天只写一次日期：对照表说沿用时，空日期格沿用上面的日期；合计行和日期格有字的不沿用")
+    func fillDownDates() {
+        let table = BillImportTable(fileName: "a.csv", rows: [
+            ["日期", "金额", "备注"],
+            ["2024-03-05", "-10", "早饭"],
+            ["", "-20", "午饭"],
+            ["", "-30", "晚饭"],
+            ["小计", "-60", ""],
+            ["2024-03-06", "-5", "公交"],
+            ["？？", "-7", "坏日期"],
+            ["", "-8", "地铁"],
+        ])
+        var recipe = Support.recipe(noteColumns: [2])
+        recipe.date.fillDown = true
+        let conversion = BillImportConverter.convert(table, recipe: recipe, ledgerCurrency: "CNY", today: 20_240_331)
+        expectBalanced(conversion)
+        #expect(conversion.dataRowCount == 7)
+        #expect(conversion.candidates.map(\.day) == [20_240_305, 20_240_305, 20_240_305, 20_240_306, 20_240_306])
+        #expect(conversion.candidates.map(\.minuteOfDay).allSatisfy { $0 == nil })
+        #expect(conversion.failures.map(\.sourceRow) == [4, 6])
+
+        // 不沿用时，空日期格照旧算没认出
+        recipe.date.fillDown = nil
+        let plain = BillImportConverter.convert(table, recipe: recipe, ledgerCurrency: "CNY", today: 20_240_331)
+        expectBalanced(plain)
+        #expect(plain.candidates.count == 2)
+        #expect(plain.failures.count == 5)
+    }
 }

@@ -13,7 +13,12 @@ nonisolated struct BillImportTable: Equatable, Sendable {
     var fileName: String
 
     /// 全部行，含开头的说明行、表头和结尾的说明行。
+    ///
+    /// 工作簿里有好几张表头相同的表时，合成一张：第 0 列是工作表名（表头行写「工作表」），原来的列往后挪一列。
     var rows: [[String]]
+
+    /// 有内容、但表头和第一张表不一样、没合进来的工作表名（如「转账」「汇总」），预览里告诉用户没导。
+    var ignoredSheets: [String] = []
 
     /// 最宽一行的格数。
     var columnCount: Int { rows.map(\.count).max() ?? 0 }
@@ -104,6 +109,8 @@ nonisolated struct BillImportRecipe: Codable, Equatable, Sendable {
         var order: DateOrder
         /// 时间单独一列时的列号。
         var timeColumn: Int?
+        /// 同一天只在第一笔写日期、后面几笔日期格空着时为 true：空着的沿用上面最近一行的日期。
+        var fillDown: Bool?
     }
 
     /// 日期怎么读。分隔符、年月日字样、时间部分由手机宽松解析，这里只定顺序。
@@ -375,8 +382,19 @@ nonisolated struct BillImportReconciliation: Equatable, Sendable {
 /// 定好分类、可以写进账本的一笔。
 nonisolated struct BillImportEntry: Equatable, Sendable {
     var candidate: BillImportCandidate
-    /// 我们的分类 key；对不上时是「其他」。
+    /// 我们的分类 key；对不上时是「其他」。要新建分类的这笔也是「其他」，真正的分类以 `newCategoryName` 为准。
     var categoryKey: String
+    /// 要新建（或已有同名就直接用）的分类名；不为 nil 时写入账本按它找或建分类，`categoryKey` 不再用。
+    var newCategoryName: String? = nil
+}
+
+/// 这次导入要新建的一个分类。
+nonisolated struct BillImportNewCategory: Equatable, Sendable {
+    /// 分类名（已去掉首尾空白，不超过 `BillImportLimits.newCategoryNameLength` 个字）。
+    var name: String
+    var kind: BillImportKind
+    /// 会放进这个分类的笔数。
+    var count: Int
 }
 
 /// 分类对应页的一行：对方的一个分类（或一个商家）对应我们的哪个分类。
@@ -394,6 +412,11 @@ nonisolated struct BillImportCategoryGroup: Equatable, Sendable, Identifiable {
     var isUncertain: Bool
     /// 对不上、放进了「其他」。
     var isFallback: Bool
+    /// 对不上时可以按对方的名字新建的分类名；只有文件自带分类列、名字合格、账本里没有同名分类、没被 30 个的上限挡掉时才有。
+    /// 用户改成已有分类后仍保留，页面据此给「新建『X』」的选项。
+    var newCategoryName: String? = nil
+    /// 这一组现在会新建分类（`newCategoryName` 不为 nil，且用户没改成别的分类）。
+    var createsNew = false
 }
 
 /// 预览最上面那行核对结果。

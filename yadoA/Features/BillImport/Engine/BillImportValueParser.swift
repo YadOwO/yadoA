@@ -27,7 +27,14 @@ nonisolated enum BillImportValueParser {
         var isAfternoon: Bool?
         /// 夹着日期以外的文字（如「导出时间：[2024-02-01 10:00:00]」），这种格子不当日期读。
         var hasOtherText = false
+        /// 第一段紧跟着「:」「时」「点」的数字是第几段，也就是时间从哪段开始；没有时间为 nil。
+        ///
+        /// 用来认出没写年份的日期：「03-05 12:01」时间前只有两段，不能当成 2003 年 5 月 12 日。
+        var timeStartGroup: Int?
     }
+
+    /// 紧跟在数字后面、说明这段数字是小时的记号。
+    private static let hourMarkers: Set<Unicode.Scalar> = [":", "：", "时", "時", "点", "點"]
 
     /// 日期格子里允许出现的记号和中文字：分隔符、年月日时分秒、上午下午、星期几。
     private static let dateScalars: Set<Unicode.Scalar> = Set(
@@ -81,7 +88,11 @@ nonisolated enum BillImportValueParser {
                 digits += 1
                 continue
             }
+            let endsDigits = digits > 0
             flushDigits()
+            if endsDigits, fields.timeStartGroup == nil, hourMarkers.contains(scalar) {
+                fields.timeStartGroup = fields.groups.count - 1
+            }
             if (scalar.value >= 0x41 && scalar.value <= 0x5A) || (scalar.value >= 0x61 && scalar.value <= 0x7A) {
                 letters.unicodeScalars.append(scalar)
                 continue
@@ -125,8 +136,15 @@ nonisolated enum BillImportValueParser {
         var groups = fields.groups
         guard !groups.isEmpty, !fields.hasOtherText else { return nil }
 
+        // 时间前面的段数：没写年份（「03-05 12:01」「3月5日 12时」「Mar 5 12:01」）读不出是哪一年，不猜
+        let isPacked = groups[0].digits == 8 || groups[0].digits == 12 || groups[0].digits == 14
+        if !isPacked, let timeStart = fields.timeStartGroup {
+            let needed = fields.monthName == nil ? 3 : 2
+            guard timeStart >= needed else { return nil }
+        }
+
         // 连写：20240305、202403051201、20240305120102
-        if groups[0].digits == 8 || groups[0].digits == 12 || groups[0].digits == 14 {
+        if isPacked {
             let packed = groups[0]
             var parts: [DigitGroup] = []
             let text = String(packed.value)

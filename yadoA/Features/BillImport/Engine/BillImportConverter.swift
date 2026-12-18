@@ -59,14 +59,24 @@ nonisolated enum BillImportConverter {
         }
 
         conversion.candidates.reserveCapacity(rows.count - start)
+        let fillsDown = recipe.date.fillDown == true
+        // 同一天只在第一笔写日期时，上面最近一行读出的日期
+        var carriedDate: BillImportValueParser.ParsedDate?
         for rowIndex in start..<rows.count {
             let cells = rows[rowIndex]
             guard rowIndex != recipe.headerRow, cells.contains(where: { !$0.isEmpty }) else { continue }
-            let date = evaluator.date(in: cells)
+            var date = evaluator.date(in: cells)
             if date == nil {
                 // 分页重复的表头不算数据
                 if let headerCells, cells == headerCells { continue }
-                if rowIndex > lastDateRow, !evaluator.hasReadableAmount(cells) { continue }
+                if fillsDown, let carriedDate, evaluator.canCarryDate(cells) {
+                    // 沿用的只是哪一天；几点几分没写就不猜
+                    date = BillImportValueParser.ParsedDate(day: carriedDate.day, minuteOfDay: nil)
+                } else if rowIndex > lastDateRow, !evaluator.hasReadableAmount(cells) {
+                    continue
+                }
+            } else {
+                carriedDate = date
             }
 
             conversion.dataRowCount += 1
@@ -169,6 +179,20 @@ private nonisolated struct RowEvaluator {
         guard !text.isEmpty else { return nil }
         return BillImportValueParser.parseDate(text, order: dateOrder, timeZone: timeZone)
     }
+
+    /// 日期格空着的这一行能不能沿用上面的日期：要有读得出的金额，而且不是合计、小计这类汇总行。
+    func canCarryDate(_ cells: [String]) -> Bool {
+        guard BillImportCellText.trimmed(cell(cells, recipe.date.column)).isEmpty, hasReadableAmount(cells) else {
+            return false
+        }
+        return !cells.contains { text in
+            let lowered = text.lowercased()
+            return Self.summaryMarkers.contains { lowered.contains($0) }
+        }
+    }
+
+    /// 汇总行的字样：出现在任何一格里就不沿用日期（这一行照常算没认出，或由跳过规则跳过）。
+    private static let summaryMarkers = ["合计", "小计", "总计", "總計", "合計", "小計", "本页", "本頁", "total"]
 
     /// 这一行的金额格能不能读出数字（判断结尾说明行用）。
     func hasReadableAmount(_ cells: [String]) -> Bool {
