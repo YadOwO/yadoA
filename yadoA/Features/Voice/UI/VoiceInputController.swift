@@ -17,6 +17,9 @@ enum VoiceInputAlert: Identifiable, Equatable {
     /// 麦克风暂时不可用。
     case microphoneUnavailable
 
+    /// 语音识别运行期失败（例如系统听写被关闭或识别服务异常）。
+    case recognitionFailed
+
     /// 稳定标识。
     var id: Self { self }
 }
@@ -193,6 +196,11 @@ final class VoiceInputController {
                 }
                 // 任务还没开始执行就被取消时，识别器仍是空闲，cancel() 停不住它，必须在入口拦下
                 guard generation == inputGeneration, !Task.isCancelled else { return }
+                // 真正打开麦克风前再校验一次权限，避免按住等待期间权限状态失效仍进入收音
+                guard self.permission() == .granted else {
+                    startError = VoiceSpeechError.microphoneDenied
+                    return
+                }
                 isHoldConfirmed = true
                 // 先震动再启动识别，震动不受之后激活录音会话的影响
                 if isHapticEnabled {
@@ -246,10 +254,15 @@ final class VoiceInputController {
                 }
             }
         case .record where !wasHoldConfirmed:
-            // 没按满时长就松手：还没开始收音，取消等待，只提示要按住说话
+            // 没按满时长就松手：还没开始收音，取消等待；若启动前权限校验已失败则直接抛出权限提示，否则只提示要按住说话
             startTask?.cancel()
             startTask = nil
-            transientHint = AccountLocalization.string(shortPressHintKey, locale: locale)
+            if let startError {
+                self.startError = nil
+                alert = Self.alert(for: startError)
+            } else {
+                transientHint = AccountLocalization.string(shortPressHintKey, locale: locale)
+            }
         case .record where isCancelled:
             // 上滑取消：立即作废并关麦，启动还没完成也不等
             AppHaptics.play(.dismiss)
@@ -275,12 +288,17 @@ final class VoiceInputController {
                     alert = Self.alert(for: startError)
                     return
                 }
-                let text = await recognizer.stop()
-                guard generation == inputGeneration else { return }
-                // 没识别到话时静默结束
-                if !text.isEmpty {
-                    speechFinalizeDuration = ContinuousClock.now - releasedAt
-                    onText(text)
+                do {
+                    let text = try await recognizer.stop()
+                    guard generation == inputGeneration else { return }
+                    // 没识别到话时静默结束
+                    if !text.isEmpty {
+                        speechFinalizeDuration = ContinuousClock.now - releasedAt
+                        onText(text)
+                    }
+                } catch {
+                    guard generation == inputGeneration else { return }
+                    alert = Self.alert(for: error)
                 }
             }
         case nil:
@@ -342,6 +360,7 @@ final class VoiceInputController {
         switch error as? VoiceSpeechError {
         case .microphoneDenied, .speechRecognitionDenied: .permissionDenied
         case .unsupported: .unsupported
+        case .recognitionFailed: .recognitionFailed
         case .microphoneUnavailable, nil: .microphoneUnavailable
         }
     }

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Speech
 import Testing
 @testable import yadoA
 
@@ -79,6 +80,82 @@ struct VoiceAudioCaptureTests {
 
         #expect(!isOpened)
     }
+
+    @Test("未获得麦克风权限时，打开麦克风直接抛出权限错误")
+    func openWithoutMicrophonePermissionThrows() async {
+        let capture = VoiceAudioCapture(isMicrophoneAuthorized: { false })
+
+        await #expect(throws: VoiceSpeechError.microphoneDenied) {
+            try await capture.open(feeding: VoiceAudioRelay())
+        }
+    }
+}
+
+/// 每次使用麦克风与语音识别前的权限校验，以及识别运行期错误的归类。
+@Suite("语音识别权限校验与错误归类")
+struct VoiceSpeechPermissionAndErrorTests {
+    @Test("只有麦克风和语音识别两项都授权时才视为已授权")
+    func permissionStatusRequiresBothGranted() {
+        #expect(VoiceSpeechRecognizer.permissionStatus(microphone: .granted, speech: .authorized) == .granted)
+        #expect(VoiceSpeechRecognizer.permissionStatus(microphone: .denied, speech: .authorized) == .denied)
+        #expect(VoiceSpeechRecognizer.permissionStatus(microphone: .granted, speech: .denied) == .denied)
+        #expect(VoiceSpeechRecognizer.permissionStatus(microphone: .granted, speech: .restricted) == .denied)
+        #expect(VoiceSpeechRecognizer.permissionStatus(microphone: .undetermined, speech: .authorized) == .notDetermined)
+        #expect(VoiceSpeechRecognizer.permissionStatus(microphone: .granted, speech: .notDetermined) == .notDetermined)
+    }
+
+    @Test("校验权限时，缺少麦克风或语音识别权限会抛出对应错误")
+    func validatePermissionThrowsSpecificDeniedError() throws {
+        try VoiceSpeechRecognizer.validatePermission(microphone: .granted, speech: .authorized)
+
+        #expect(throws: VoiceSpeechError.microphoneDenied) {
+            try VoiceSpeechRecognizer.validatePermission(microphone: .denied, speech: .authorized)
+        }
+        #expect(throws: VoiceSpeechError.microphoneDenied) {
+            try VoiceSpeechRecognizer.validatePermission(microphone: .undetermined, speech: .authorized)
+        }
+        #expect(throws: VoiceSpeechError.speechRecognitionDenied) {
+            try VoiceSpeechRecognizer.validatePermission(microphone: .granted, speech: .denied)
+        }
+        #expect(throws: VoiceSpeechError.speechRecognitionDenied) {
+            try VoiceSpeechRecognizer.validatePermission(microphone: .granted, speech: .notDetermined)
+        }
+    }
+
+    @Test("运行期错误优先反映权限失效，忽略正常无语音与主动取消，其余归类为识别失败")
+    func classifiesRuntimeErrors() {
+        let genericError = NSError(domain: "kAFAssistantErrorDomain", code: 1101)
+        #expect(
+            VoiceSpeechError.classifyRuntimeError(genericError, microphone: .denied, speech: .authorized)
+                == .microphoneDenied
+        )
+        #expect(
+            VoiceSpeechError.classifyRuntimeError(genericError, microphone: .granted, speech: .denied)
+                == .speechRecognitionDenied
+        )
+        #expect(
+            VoiceSpeechError.classifyRuntimeError(genericError, microphone: .granted, speech: .authorized)
+                == .recognitionFailed
+        )
+
+        let noSpeech = NSError(domain: "kAFAssistantErrorDomain", code: 1110)
+        let cancelled = NSError(domain: "kAFAssistantErrorDomain", code: 216)
+        let userCancelled = NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError)
+        let micUnavailable = NSError(
+            domain: NSOSStatusErrorDomain,
+            code: AVAudioSession.ErrorCode.cannotStartRecording.rawValue
+        )
+        #expect(VoiceSpeechError.classifyRuntimeError(noSpeech, microphone: .granted, speech: .authorized) == nil)
+        #expect(VoiceSpeechError.classifyRuntimeError(cancelled, microphone: .granted, speech: .authorized) == nil)
+        #expect(VoiceSpeechError.classifyRuntimeError(userCancelled, microphone: .granted, speech: .authorized) == nil)
+        #expect(
+            VoiceSpeechError.classifyRuntimeError(CancellationError(), microphone: .granted, speech: .authorized) == nil
+        )
+        #expect(
+            VoiceSpeechError.classifyRuntimeError(micUnavailable, microphone: .granted, speech: .authorized)
+                == .microphoneUnavailable
+        )
+    }
 }
 
 /// 只记录收到的音频帧数的假识别实现。
@@ -97,7 +174,7 @@ private nonisolated final class RecordingSpeechBackend: VoiceSpeechBackend, @unc
         lock.withLock { frames.append(buffer.frameLength) }
     }
 
-    @concurrent func finish() async -> String { "" }
+    @concurrent func finish() async throws -> String { "" }
 
     func cancel() {}
 }

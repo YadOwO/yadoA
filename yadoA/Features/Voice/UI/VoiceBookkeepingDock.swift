@@ -727,6 +727,7 @@ private struct VoiceInputAlertModifier: ViewModifier {
         case .permissionDenied: text("voice.permission.title")
         case .unsupported: text("voice.error.unsupported")
         case .microphoneUnavailable: text("voice.error.microphoneUnavailable")
+        case .recognitionFailed: text("voice.error.recognitionFailed.title")
         }
     }
 
@@ -734,6 +735,7 @@ private struct VoiceInputAlertModifier: ViewModifier {
         switch alert {
         case .guestTrialExhausted: text("voice.guestTrial.exhausted.message")
         case .permissionDenied: text("voice.permission.message")
+        case .recognitionFailed: text("voice.error.recognitionFailed.message")
         case .unsupported, .microphoneUnavailable: nil
         }
     }
@@ -745,7 +747,7 @@ private struct VoiceInputAlertModifier: ViewModifier {
             Button(text("voice.guestTrial.exhausted.signIn"), action: onSignIn)
             Button(text("voice.guestTrial.exhausted.manualEntry"), action: onManualEntry)
             Button(text("common.cancel"), role: .cancel) {}
-        case .permissionDenied:
+        case .permissionDenied, .recognitionFailed:
             Button(text("voice.permission.settings")) {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)

@@ -1,13 +1,13 @@
 import Foundation
 import Observation
 
-/// 隐私政策同意状态：中国大陆地区首次启动时要用户先同意，同意之前 App 不发任何网络请求。
+/// 隐私政策同意状态：中国大陆地区首次启动时先问「要联网吗」，同意之前 App 不发任何网络请求。
 ///
 /// 对系统地区是中国大陆的用户生效（港澳台和其他地区不弹同意卡，联网不受限制）；
 /// 系统地区不是中国大陆、但登录在广州服务器上的账号（App Store 地区是中国大陆，见 `ServerRegion`）也要同意，
 /// 从登录后的下一次启动起生效，在联网之前弹卡，和系统地区是中国大陆的用户走同一套流程（见 `requireAgreementForMainlandAccount()`）。
 /// 同意的是哪一版政策存在 UserDefaults 里，政策有大改时把 `currentVersion` 加 1，同意过旧版本的用户会再看到同意卡；
-/// 点「不同意」只记一个标记，App 进入完全离线的本地记账模式，之后启动不再弹卡，可以从「我的」页重新查看并同意。
+/// 点「先不联网」只记一个标记，App 进入完全离线的本地记账模式，之后启动不再弹卡，可以从「我的」页打开联网。
 @Observable
 final class PrivacyAgreementStore {
     /// 当前隐私政策的版本号；政策有大改时加 1，已同意的版本低于它时视为没同意，会再弹一次同意卡。
@@ -55,7 +55,7 @@ final class PrivacyAgreementStore {
     /// 用户是否点过「不同意」。
     private(set) var isDeclined: Bool
 
-    /// 离线模式下用户点了「查看并同意隐私政策」，同意卡正在重新展示。
+    /// 离线模式下用户在「我的」页点了「开启联网」，同意卡正在重新展示。
     private(set) var isReviewPresented = false
 
     /// 当前是否需要先同意隐私政策：创建时按系统地区定下，启动时登录在广州的账号再由 `requireAgreementForMainlandAccount()` 打开。
