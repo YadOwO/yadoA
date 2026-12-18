@@ -185,6 +185,15 @@ struct SettingsView: View {
 
                     ProfileSettingsRowDivider()
 
+                    // 从其他 App 导入是往现有账本里加，和整份替换的「从备份恢复」分开放
+                    BillImportEntryView(container: modelContext.container)
+                        .labelStyle(ProfileExportLabelStyle())
+
+                    BillImportUndoEntryView(container: modelContext.container) { ProfileSettingsRowDivider() }
+                        .labelStyle(ProfileExportLabelStyle())
+
+                    ProfileSettingsRowDivider()
+
                     // 清除会清空本机全部记账数据：排在分组最后、用红色，和导入导出区分开
                     DataResetEntryView(container: modelContext.container)
                         .labelStyle(ProfileExportLabelStyle(color: .red))
@@ -616,8 +625,9 @@ struct SettingsView: View {
             return
         }
         if choice == .eraseFromDevice {
-            // 从本机清除是为了不在这台设备上留下数据：撤销快照和最近搜索词也一并删除
+            // 从本机清除是为了不在这台设备上留下数据：撤销快照、上次导入的记录和最近搜索词也一并删除
             DataUndoService(container: modelContext.container).discardSnapshot()
+            BillImportUndoService(container: modelContext.container).discard()
             UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
         }
         // 必须在 signOut 之前、userID 还在时清掉这个账号的联动缓存
