@@ -170,7 +170,10 @@ nonisolated enum BillImportSampler {
         var hints: [MappingKey: String] = [:]
         var order: [MappingKey] = []
         for candidate in conversion.candidates {
-            guard let name = usesCategory ? candidate.sourceCategory : candidate.merchant, !name.isEmpty else { continue }
+            // 没有分类列时，类型规则归了组的（如微信红包）按组名查内置对应，不按商家问
+            guard let name = usesCategory ? candidate.sourceCategory : candidate.sourceCategory ?? candidate.merchant,
+                  !name.isEmpty
+            else { continue }
             let key = MappingKey(name: name, kind: candidate.kind)
             if let count = counts[key] {
                 counts[key] = count + 1

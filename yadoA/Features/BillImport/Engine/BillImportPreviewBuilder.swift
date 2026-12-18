@@ -334,9 +334,9 @@ private nonisolated struct CategoryResolver {
         self.categorized = results
     }
 
-    /// 这笔归在哪一组：有分类列时是对方的分类名，没有时是商家名；都没有为空字符串。
+    /// 这笔归在哪一组：有分类列时是对方的分类名，没有时是类型规则给的组名、再是商家名；都没有为空字符串。
     func groupSource(of candidate: BillImportCandidate) -> String {
-        (usesCategoryColumn ? candidate.sourceCategory : candidate.merchant) ?? ""
+        (usesCategoryColumn ? candidate.sourceCategory : candidate.sourceCategory ?? candidate.merchant) ?? ""
     }
 
     /// 定一组的分类。

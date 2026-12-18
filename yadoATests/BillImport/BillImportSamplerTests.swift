@@ -151,7 +151,7 @@ struct BillImportSamplerTests {
             expenseValue: "支出"
         )
         #expect(lines.contains(amountLine))
-        let categoryLine = BillImportRecipeLine.category(BillImportColumnRef(index: 1, header: "交易分类"), count: 5)
+        let categoryLine = BillImportRecipeLine.category(BillImportColumnRef(index: 1, header: "交易分类"), count: 6)
         #expect(lines.contains(categoryLine))
         let leadingLine = BillImportRecipeLine.leadingRows(count: headerRow)
         #expect(lines.contains(leadingLine))

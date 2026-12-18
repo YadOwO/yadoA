@@ -2,11 +2,8 @@ import Foundation
 
 // 微信、支付宝导出账单的内置对照表。
 //
-// 注意：这两家的格式是按公开资料写的，手上没有真实导出文件。拿到真实导出文件后核对：
-// - 表头的确切文字（有没有空格、括号是全角还是半角、列的先后）；
-// - 收/支列的取值（支付宝「不计收支」、微信「/」）；
-// - 交易状态、当前状态里表示关闭、退款的写法；
-// - 说明行里合计的写法（「收入：N笔 X元」），以及合计里含不含关闭的交易。
+// 2026-12 拿真实导出文件核对过：微信 .xlsx 里全额退款的收入行（交易类型「转账-退款」、当前状态「已全额退款」、
+// 交易对方「/」）算在开头的收入合计里；新版支付宝的退款行收/支写「不计收支」，结尾没有说明行。
 // 表头都按文字找列号，不写死位置；比较时去空白、全半角括号都认。
 
 nonisolated extension BillImportBuiltInFormat {
@@ -44,20 +41,19 @@ nonisolated extension BillImportBuiltInFormat {
     /// 微信支付账单：表头含「交易时间」「交易类型」「交易对方」「商品」「收/支」「金额(元)」「支付方式」「当前状态」「交易单号」。
     ///
     /// 没有分类列，按交易对方问 AI 定分类；中性交易（零钱提现、充值、零钱通、信用卡还款、理财通）跳过。
+    /// 全额退款的不跳过：原来那笔支出和退回来的那笔收入都照记，文件开头的收入、支出合计也是这么算的，两笔一抵正好是 0。
+    /// 「交易类型」补分类和备注：退款、红包按类型归组用内置对应，转账、收款把类型写进备注（问 AI 时也带上）。
     static func wechatRecipe(header: BillImportHeaderColumns, headerRow: Int) -> BillImportRecipe? {
         guard let time = header.column("交易时间"),
               let type = header.column("交易类型"),
               let direction = header.column("收/支"),
               let amount = header.amountColumn,
-              let status = header.column("当前状态"),
+              header.column("当前状态") != nil,
               let counterparty = header.column("交易对方")
         else { return nil }
 
         let neutralTypes = ["零钱提现", "零钱充值", "零钱通", "信用卡还款", "理财通"]
-        var skipRules = ["已全额退款", "对方已退还"].map {
-            BillImportRecipe.SkipRule(column: status, contains: $0, reason: .closed)
-        }
-        skipRules += neutralTypes.map {
+        let skipRules = neutralTypes.map {
             BillImportRecipe.SkipRule(column: type, contains: $0, reason: .notIncomeOrExpense)
         }
 
@@ -73,10 +69,35 @@ nonisolated extension BillImportBuiltInFormat {
             currencyColumn: nil,
             externalIdColumn: header.column("交易单号"),
             skipRules: skipRules,
-            categoryMap: [],
-            recognized: true
+            categoryMap: wechatTypeCategoryMap,
+            recognized: true,
+            typeRules: .init(column: type, rules: wechatTypeRules)
         )
     }
+
+    /// 微信「交易类型」：按顺序找第一条（「微信红包-退款」先归退款）。
+    /// 商户消费、扫二维码付款这类不写进备注，免得每笔都多一截。
+    static let wechatTypeRules: [BillImportRecipe.TypeRule] = [
+        .init(contains: "退款", group: wechatRefundGroup),
+        .init(contains: "红包", group: wechatRedPacketGroup),
+        .init(contains: "转账", group: nil),
+        .init(contains: "收款", group: nil),
+        .init(contains: "亲属卡", group: nil),
+    ]
+
+    /// 微信退款归的组名。
+    static let wechatRefundGroup = "退款"
+
+    /// 微信红包归的组名。
+    static let wechatRedPacketGroup = "红包"
+
+    /// 微信按类型归的组对应到我们的分类：退款收入记「退款」，红包发出去记人情、收到记礼金。
+    static let wechatTypeCategoryMap: [BillImportRecipe.CategoryMapping] = [
+        .init(source: wechatRefundGroup, kind: .expense, target: "other", uncertain: true),
+        .init(source: wechatRefundGroup, kind: .income, target: "refund", uncertain: false),
+        .init(source: wechatRedPacketGroup, kind: .expense, target: "socialGifts", uncertain: false),
+        .init(source: wechatRedPacketGroup, kind: .income, target: "gifts", uncertain: false),
+    ]
 
     // MARK: - 支付宝
 

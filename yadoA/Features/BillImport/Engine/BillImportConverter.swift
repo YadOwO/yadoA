@@ -7,13 +7,23 @@ nonisolated enum BillImportConverter {
     /// 最早的业务日：早于它的算 `tooOldDate`。
     static let earliestDay = 19_900_101
 
+    /// `YYYYMMDD` 的下一天；不是真实日期时原样返回。
+    static func day(after day: Int) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        guard let date = TransactionDay.date(from: day, calendar: calendar),
+              let next = calendar.date(byAdding: .day, value: 1, to: date)
+        else { return day }
+        return TransactionDay.encode(next, calendar: calendar)
+    }
+
     /// 照对照表转换整份表。
     ///
     /// - Parameters:
     ///   - table: 读出来的表。
     ///   - recipe: 对照表（内置或 AI 写的）。
     ///   - ledgerCurrency: 账本币种代码，币种不同的行算没认出。
-    ///   - today: 今天的业务日，晚于它的算 `futureDate`。
+    ///   - today: 今天的业务日，晚于它的下一天才算 `futureDate`（导出方时区可能比这边早一天）。
     /// - Returns: 转换结果。
     static func convert(
         _ table: BillImportTable,
@@ -138,6 +148,9 @@ private nonisolated struct RowEvaluator {
     let ledgerCurrency: String
     let today: Int
     let timeZone: TimeZone
+    /// 最晚能收的业务日：今天的下一天。账单按导出方的时区记日期（微信、支付宝是北京时间），
+    /// 时区比这边早的地方已经过了零点（美西上午 8 点后北京已是第二天），当天的账不能算成「晚于今天」。
+    let latestDay: Int
 
     /// 收/支列各种取值去空白后的集合。
     private let directionExpense: Set<String>
@@ -160,6 +173,7 @@ private nonisolated struct RowEvaluator {
         self.ledgerCurrency = ledgerCurrency.uppercased()
         self.today = today
         self.timeZone = timeZone
+        latestDay = BillImportConverter.day(after: today)
         directionExpense = Set((recipe.direction?.expense ?? []).map(BillImportNormalize.compact))
         directionIncome = Set((recipe.direction?.income ?? []).map(BillImportNormalize.compact))
         directionSkip = Set((recipe.direction?.skip ?? []).map(BillImportNormalize.compact))
@@ -225,7 +239,7 @@ private nonisolated struct RowEvaluator {
         }
 
         guard let date else { return .failure(.badDate) }
-        guard date.day <= today else { return .failure(.futureDate) }
+        guard date.day <= latestDay else { return .failure(.futureDate) }
         guard date.day >= BillImportConverter.earliestDay else { return .failure(.tooOldDate) }
         var minuteOfDay = date.minuteOfDay
         if let timeColumn = recipe.date.timeColumn, timeColumn != recipe.date.column,
@@ -271,15 +285,16 @@ private nonisolated struct RowEvaluator {
         guard Self.fits(amount, fractionDigits: fractionDigits) else { return .failure(.badAmount) }
 
         let merchant = optionalText(cell(cells, recipe.merchantColumn))
+        let type = typeMatch(cells)
         return .candidate(BillImportCandidate(
             sourceRow: row,
             day: date.day,
             minuteOfDay: minuteOfDay,
             kind: kind,
             amount: amount,
-            sourceCategory: optionalText(cell(cells, recipe.categoryColumn)),
+            sourceCategory: optionalText(cell(cells, recipe.categoryColumn)) ?? type?.group,
             merchant: merchant,
-            note: note(merchant: merchant, cells: cells),
+            note: note(merchant: merchant, type: type?.text, cells: cells),
             externalID: optionalText(cell(cells, recipe.externalIdColumn))
         ))
     }
@@ -351,10 +366,18 @@ private nonisolated struct RowEvaluator {
         return BillImportNormalize.isPlaceholder(trimmed) ? nil : trimmed
     }
 
-    /// 备注：商家加备注列，去掉占位和重复，用「 · 」连起来，截到上限。
-    private func note(merchant: String?, cells: [String]) -> String {
+    /// 类型列对上的第一条规则：类型原文和组名。
+    private func typeMatch(_ cells: [String]) -> (text: String, group: String?)? {
+        guard let typeRules = recipe.typeRules, let text = optionalText(cell(cells, typeRules.column)) else { return nil }
+        guard let rule = typeRules.rules.first(where: { !$0.contains.isEmpty && text.contains($0.contains) }) else { return nil }
+        return (text, rule.group)
+    }
+
+    /// 备注：商家、类型（对上类型规则时）加备注列，去掉占位和重复，用「 · 」连起来，截到上限。
+    private func note(merchant: String?, type: String?, cells: [String]) -> String {
         var parts: [String] = []
         if let merchant { parts.append(merchant) }
+        if let type, !parts.contains(type) { parts.append(type) }
         for column in recipe.noteColumns where column != recipe.merchantColumn {
             if let text = optionalText(cell(cells, column)), !parts.contains(text) {
                 parts.append(text)

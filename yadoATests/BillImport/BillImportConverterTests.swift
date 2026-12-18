@@ -165,20 +165,30 @@ struct BillImportConverterTests {
         #expect(conversion.candidates.first?.minuteOfDay == 14 * 60 + 30)
     }
 
-    @Test("晚于今天、早于 1990 年的日期算没认出")
+    @Test("晚于明天、早于 1990 年的日期算没认出；明天的收（导出方时区可能早一天）")
     func dateBounds() {
         let table = BillImportTable(fileName: "a.csv", rows: [
             ["日期", "金额"],
             ["2024-03-10", "-1"],
             ["2024-03-11", "-1"],
+            ["2024-03-12", "-1"],
             ["1989-12-31", "-1"],
         ])
         let conversion = BillImportConverter.convert(table, recipe: Support.recipe(), ledgerCurrency: "CNY", today: 20_240_310)
         expectBalanced(conversion)
-        #expect(conversion.candidates.count == 1)
+        #expect(conversion.candidates.count == 2)
         let reasons: [BillImportFailureReason] = conversion.failures.map(\.reason)
         let expectedReasons: [BillImportFailureReason] = [.futureDate, .tooOldDate]
         #expect(reasons == expectedReasons)
+    }
+
+    @Test("下一天跨月、跨年、闰年")
+    func dayAfter() {
+        #expect(BillImportConverter.day(after: 20_240_310) == 20_240_311)
+        #expect(BillImportConverter.day(after: 20_240_131) == 20_240_201)
+        #expect(BillImportConverter.day(after: 20_240_228) == 20_240_229)
+        #expect(BillImportConverter.day(after: 20_230_228) == 20_230_301)
+        #expect(BillImportConverter.day(after: 20_241_231) == 20_250_101)
     }
 
     @Test("币种列和账本不同算外币；没有币种列时看金额格子里明写的币种")

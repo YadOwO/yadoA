@@ -101,6 +101,9 @@ nonisolated struct BillImportRecipe: Codable, Equatable, Sendable {
     /// 看不看得出这是账单；false 时其他字段不可信。
     var recognized: Bool
 
+    /// 按「交易类型」这类列补分类和备注，只有内置的微信对照表用；AI 写的对照表没有。
+    var typeRules: TypeRules?
+
     /// 日期列。
     nonisolated struct DateRule: Codable, Equatable, Sendable {
         /// 日期所在列；日期和时间在同一格也用这列。
@@ -164,6 +167,21 @@ nonisolated struct BillImportRecipe: Codable, Equatable, Sendable {
         var reason: BillImportSkipReason
     }
 
+    /// 没有分类列的账单（如微信）里，类型列含某段文字的行：类型原文写进备注；给了组名的还按组名查 `categoryMap`，
+    /// 不再按商家分组问 AI（例如「微信红包（单发）」归「红包」、「转账-退款」归「退款」）。都不含的照旧按商家分。
+    nonisolated struct TypeRules: Codable, Equatable, Sendable {
+        /// 类型所在列。
+        var column: Int
+        /// 按顺序找第一条对上的。
+        var rules: [TypeRule]
+    }
+
+    /// 类型列含 `contains` 的行归到 `group`；`group` 为 nil 时只把类型写进备注。
+    nonisolated struct TypeRule: Codable, Equatable, Sendable {
+        var contains: String
+        var group: String?
+    }
+
     /// 对方的一个分类对应我们的一个分类。
     nonisolated struct CategoryMapping: Codable, Equatable, Sendable {
         /// 对方的分类名，和表里那格去空白后一致。
@@ -181,7 +199,7 @@ nonisolated struct BillImportRecipe: Codable, Equatable, Sendable {
 nonisolated enum BillImportSkipReason: String, Codable, Equatable, Hashable, Sendable {
     /// 不计收支：转账、理财、还款、充值提现。
     case notIncomeOrExpense
-    /// 交易关闭、失败、全额退款。
+    /// 交易关闭、失败。
     case closed
     /// 账本里已经有同一笔（查重时加，AI 不会给）。
     case duplicate
@@ -204,7 +222,7 @@ nonisolated struct BillImportCandidate: Equatable, Sendable {
     var kind: BillImportKind
     /// 金额，正数，按原文件照抄的精确十进制。
     var amount: Decimal
-    /// 对方的分类名（去空白）；没有分类列为 nil。
+    /// 对方的分类名（去空白）；没有分类列时是类型规则给的组名（如「红包」），都没有为 nil。
     var sourceCategory: String?
     /// 商家、交易对方（去空白）。
     var merchant: String?
