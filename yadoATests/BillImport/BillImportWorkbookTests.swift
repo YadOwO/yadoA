@@ -279,6 +279,17 @@ struct BillImportWorkbookTests {
         #expect(table.rows == expected)
     }
 
+    @Test("HTML：开头是 XML 声明、<table> 在 2 KB 之后，靠前面的 <html> 也认成网页表格")
+    func htmlWithXMLDeclarationAndLongHead() throws {
+        let style = String(repeating: "td { color: red; }\n", count: 200)
+        let html = "<?xml version=\"1.0\"?>\n<html><head><style>\(style)</style></head><body>"
+            + "<table><tr><td>日期</td><td>金额</td></tr><tr><td>2024-03-05</td><td>-1</td></tr></table></body></html>"
+        #expect(BillImportHTMLTableReader.looksLikeHTML(html))
+        let table = try BillImportFileReader.read(data: Data(html.utf8), fileName: "bank.xls", password: nil)
+        let expected: [[String]] = [["日期", "金额"], ["2024-03-05", "-1"]]
+        #expect(table.rows == expected)
+    }
+
     // MARK: - SpreadsheetML
 
     @Test("SpreadsheetML：Index、MergeDown、DateTime、两张表合并")

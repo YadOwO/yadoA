@@ -10,7 +10,9 @@ nonisolated enum BillImportHTMLTableReader {
     /// 一格最多占几列。
     private static let maxSpan = 512
 
-    /// 文字像不像网页表格：去掉空白后以 `<html`、`<!doctype html`、`<table` 开头，或前 2 KB 里有 `<table`（不分大小写）。
+    /// 文字像不像网页表格：去掉空白后以 `<html`、`<!doctype html`、`<table` 开头，或前 2 KB 里有 `<table` 或 `<html`（不分大小写）。
+    ///
+    /// 认前 2 KB 里的 `<html`，是为了开头带 `<?xml ...?>`、`<!-- saved from url=... -->` 或 `<head>` 很长、`<table` 在 2 KB 之后的网页。
     static func looksLikeHTML(_ text: String) -> Bool {
         var head = Array(text.utf8.prefix(probeLength + 64))
         // 去掉开头的空白和 BOM
@@ -23,7 +25,7 @@ nonisolated enum BillImportHTMLTableReader {
         if lowered.hasPrefix("<html") || lowered.hasPrefix("<!doctype html") || lowered.hasPrefix("<table") {
             return true
         }
-        return lowered.contains("<table")
+        return lowered.contains("<table") || lowered.contains("<html")
     }
 
     /// 解析网页，取行数最多的表。

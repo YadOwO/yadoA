@@ -454,7 +454,8 @@ private nonisolated final class SheetParserDelegate: NSObject, XMLParserDelegate
         case "row":
             row = []
             nextColumn = 0
-            if let number = attributeDict["r"].flatMap({ Int($0) }), number >= 1 {
+            if let number = attributeDict["r"].flatMap({ Int($0) }),
+               (1...BillImportMergedCells.maxIndexValue).contains(number) {
                 currentRowNumber = number - 1
             } else {
                 currentRowNumber = lastRowNumber + 1

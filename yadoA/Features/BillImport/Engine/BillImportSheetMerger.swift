@@ -149,6 +149,9 @@ nonisolated enum BillImportMergedCells {
     /// 所有合并区域加起来最多覆盖多少格，超过的区域不处理（有的表把整列合并）。
     static let maxCoveredCells = 100_000
 
+    /// 文件里写的行号、列号、合并跨度等整数的上限（1 起算）：超过的当作乱写的，防止后面加减时整数溢出崩溃。
+    static let maxIndexValue = 10_000_000
+
     /// 往稀疏表里放一格（不够长的行补 ""）；清理后是空的不放。
     static func setCell(_ grid: inout [Int: [String]], row: Int, column: Int, text: String) {
         guard row >= 0, column >= 0, column < BillImportXLSXReader.maxColumns else { return }
@@ -231,7 +234,7 @@ nonisolated enum BillImportMergedCells {
             } else if byte >= 48, byte <= 57 {
                 hasDigit = true
                 row = row * 10 + Int(byte) - 48
-                if row > 10_000_000 { return nil }
+                if row > maxIndexValue { return nil }
             } else {
                 return nil
             }

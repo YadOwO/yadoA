@@ -141,7 +141,8 @@ nonisolated enum BillImportSpreadsheetMLReader {
                 sawTable = true
             case "Row":
                 guard inTable else { return }
-                if let index = BillImportXLSXReader.attribute("Index", in: attributeDict).flatMap({ Int($0) }), index >= 1 {
+                if let index = BillImportXLSXReader.attribute("Index", in: attributeDict).flatMap({ Int($0) }),
+                   (1...BillImportMergedCells.maxIndexValue).contains(index) {
                     rowNumber = index - 1
                 } else {
                     rowNumber += 1
@@ -149,13 +150,21 @@ nonisolated enum BillImportSpreadsheetMLReader {
                 columnNumber = 0
             case "Cell":
                 guard inTable else { return }
-                if let index = BillImportXLSXReader.attribute("Index", in: attributeDict).flatMap({ Int($0) }), index >= 1 {
+                if let index = BillImportXLSXReader.attribute("Index", in: attributeDict).flatMap({ Int($0) }),
+                   (1...BillImportMergedCells.maxIndexValue).contains(index) {
                     columnNumber = index - 1
                 }
                 cellRow = max(rowNumber, 0)
                 cellColumn = columnNumber
-                mergeAcross = max(BillImportXLSXReader.attribute("MergeAcross", in: attributeDict).flatMap { Int($0) } ?? 0, 0)
-                mergeDown = max(BillImportXLSXReader.attribute("MergeDown", in: attributeDict).flatMap { Int($0) } ?? 0, 0)
+                // 跨度来自文件，钳到上限，后面 cellRow + mergeDown 这类加法才不会溢出
+                mergeAcross = min(
+                    max(BillImportXLSXReader.attribute("MergeAcross", in: attributeDict).flatMap { Int($0) } ?? 0, 0),
+                    BillImportMergedCells.maxIndexValue
+                )
+                mergeDown = min(
+                    max(BillImportXLSXReader.attribute("MergeDown", in: attributeDict).flatMap { Int($0) } ?? 0, 0),
+                    BillImportMergedCells.maxIndexValue
+                )
                 cellOpen = true
                 cellText = ""
                 dataType = ""

@@ -181,10 +181,11 @@ nonisolated enum BillImportXLSReader {
 
         // 每条字符串至少 3 个字节，声明的条数比字节数还多就是乱写的
         let declared = Int(LE.u32(combined, 4))
-        guard declared <= combined.count else { throw BillImportReadError.unreadable }
+        guard declared <= (combined.count - 8) / 3 else { throw BillImportReadError.unreadable }
 
         var strings: [String] = []
-        strings.reserveCapacity(declared)
+        // 预分配设上限：声明的条数来自文件，不能直接拿来申请内存
+        strings.reserveCapacity(min(declared, 65_536))
         var position = 8
         var boundaryIndex = 0
 

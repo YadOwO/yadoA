@@ -183,7 +183,9 @@ struct BillImportLedgerStoreTests {
         #expect(catalog.items(for: .income).last?.key == lottery.key)
 
         let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
-        #expect(transactions.filter { $0.categoryRawValue == driving.key }.map(\.note).sorted() == ["报名费", "练车"])
+        let drivingNotes: [String] = transactions.filter { $0.categoryRawValue == driving.key }.compactMap { $0.note }.sorted()
+        let expectedNotes: [String] = ["报名费", "练车"]
+        #expect(drivingNotes == expectedNotes)
         #expect(transactions.first { $0.note == "中奖" }?.categoryRawValue == lottery.key)
     }
 
