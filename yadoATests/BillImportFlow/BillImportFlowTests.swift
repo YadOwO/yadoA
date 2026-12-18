@@ -313,6 +313,37 @@ struct BillImportFlowTests {
         #expect(flow.notice == nil)
     }
 
+    @Test("自动补救失败留下「AI 暂时用不了」，手动补救成功且没有要补问的名字：预览上的说明清掉")
+    func manualRevisionClearsStaleUnavailableNoticeWithoutNewItems() async {
+        let engine = FakeBillImportEngine()
+        engine.items = Self.items(count: 3)
+        engine.conversionFor = { recipe in
+            recipe.firstDataRow == 1
+                ? Self.conversion(candidates: 6, failures: 4)
+                : Self.conversion(candidates: 8, failures: 2)
+        }
+        let ai = FakeBillImportAI()
+        // 第一次认格式成功，自动补救失败，手动补救改好
+        ai.recipeResults = [
+            .success(Self.recipe(firstDataRow: 1)),
+            .failure(.unavailable),
+            .success(Self.recipe(firstDataRow: 2)),
+        ]
+        let flow = makeFlow(engine: engine, ai: ai, ledger: FakeBillImportLedger())
+
+        await flow.selectFile(fileURL)?.value
+        #expect(flow.phase == .preview)
+        #expect(flow.notice == .aiUnavailable)
+        // 初次分类已经把名字都问完
+        #expect(ai.categorizeRequests.count == 1)
+
+        await flow.reviseFailures()?.value
+
+        #expect(flow.revisionOutcome == .improved(recovered: 2))
+        #expect(ai.categorizeRequests.count == 1)
+        #expect(flow.notice == nil)
+    }
+
     @Test("带密码的压缩包：先要密码，输错再要一次，输对后接着认")
     func asksForPasswordUntilCorrect() async {
         let engine = FakeBillImportEngine()

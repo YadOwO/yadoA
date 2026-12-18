@@ -675,7 +675,11 @@ final class BillImportFlow: Identifiable {
             revisionOutcome = .improved(recovered: recovered)
             let items = await pendingCategorizeItems(conversion: revisedConversion, recipe: revisedRecipe)
             guard !Task.isCancelled else { return }
-            if !items.isEmpty, context.isSignedIn(), isAIConsented {
+            if items.isEmpty {
+                // 待分类的名字为空，说明名字都已经问成功过（askedCategoryNames 只在成功时才记），
+                // 此时还留着的提示（例如自动补救失败留下的 .aiUnavailable）已经过时
+                notice = nil
+            } else if context.isSignedIn(), isAIConsented {
                 // 之前「暂不使用」或自动补救失败留下的提示已经过时；这次分类再失败会重新设上
                 notice = nil
                 await categorize(items)
