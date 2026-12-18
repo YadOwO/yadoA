@@ -228,7 +228,8 @@ run_one() { # $1 标签  $2 udid  $3 方向
   prepare_sim "$udid"
 
   echo "› 跑 $label（$orientation）"
-  if ! run_xcodebuild env TEST_RUNNER_IPAD_SURVEY=1 TEST_RUNNER_IPAD_ORIENTATION="$orientation" \
+  local rc=0
+  run_xcodebuild env TEST_RUNNER_IPAD_SURVEY=1 TEST_RUNNER_IPAD_ORIENTATION="$orientation" \
       xcodebuild test-without-building -xctestrun "$xctestrun" \
       -destination "platform=iOS Simulator,id=$udid" \
       -parallel-testing-enabled NO \
@@ -236,11 +237,18 @@ run_one() { # $1 标签  $2 udid  $3 方向
       -default-test-execution-time-allowance 180 \
       -maximum-test-execution-time-allowance 240 \
       -only-testing:"yadoAUITests/IPadSurveyUITests" \
-      -resultBundlePath "$result" >"$log" 2>&1; then
+      -resultBundlePath "$result" >"$log" 2>&1 || rc=$?
+  if (( rc != 0 )); then
     echo "  ⚠️ $label 有测试失败或超时，继续导出已产生的附件（见 $log）"
   fi
 
   export_attachments "$result" "$export" "$outdir" "$notes"
+
+  # 看门狗因磁盘空间不足中止了 xcodebuild：保留已导出的截图后直接退出，EXIT trap 负责停看门狗、关模拟器
+  if (( rc == 2 )) || [[ -f "$WATCHDOG_TRIPPED" ]]; then
+    echo "❌ 磁盘可用空间不足，已停止巡检。" >&2
+    exit 1
+  fi
 }
 
 for spec in "ipad13:$udid_13" "ipadmini:$udid_mini"; do

@@ -30,6 +30,18 @@ struct VoiceBookkeepingDock: View {
     /// 是否靠右下角排（iPad），而不是在底部居中。
     private let isCornerDock = VoiceMicPlacement.usesCornerDock
 
+    /// 语音区域内各列的水平对齐：iPad 右下角排时靠右，否则居中。
+    private var stackAlignment: HorizontalAlignment { isCornerDock ? .trailing : .center }
+
+    /// 会话卡片的最大宽度：iPad 上保持手机上的宽度，其他情况不限宽。
+    private var cardMaxWidth: CGFloat? { isCornerDock ? Self.cornerCardMaxWidth : nil }
+
+    /// 语音区域左右的留白：iPad 右下角排时用专门的边距，否则为 16。
+    private var horizontalInset: CGFloat { isCornerDock ? Self.cornerHorizontalInset : 16 }
+
+    /// 语音区域在铺满的内容区里的对齐：iPad 贴右下角，否则贴底居中。
+    private var dockFrameAlignment: Alignment { isCornerDock ? .bottomTrailing : .bottom }
+
     private var session: VoiceSession? { voice.session }
     private var input: VoiceInputController { voice.input }
 
@@ -54,7 +66,7 @@ struct VoiceBookkeepingDock: View {
 
     /// 语音区域本体：一次性提示、会话卡片、悬浮麦克风和打字入口。
     private var dock: some View {
-        VStack(alignment: isCornerDock ? .trailing : .center, spacing: 10) {
+        VStack(alignment: stackAlignment, spacing: 10) {
             // 提示参与布局；短按时没有卡片和悬浮按钮，也要保留完整高度，避免空栈上的 overlay 落入附属栏。
             transientHint
 
@@ -86,12 +98,12 @@ struct VoiceBookkeepingDock: View {
                         || voice.isRecurringRulesPresented || voice.isSubscriptionsPresented
                 )
                 // iPad 上卡片保持手机上的宽度，不横跨整块内容区
-                .frame(maxWidth: isCornerDock ? Self.cornerCardMaxWidth : nil)
+                .frame(maxWidth: cardMaxWidth)
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
             if !isMicInAccessory {
-                VStack(alignment: isCornerDock ? .trailing : .center, spacing: 8) {
+                VStack(alignment: stackAlignment, spacing: 8) {
                     // 麦克风上方轮换示例说法；卡片或一次性提示出现时只隐藏不移除，列表底部留白不跟着跳
                     floatingSpeakingPrompt
                     HStack(spacing: AIChatEntryButton.floatingSpacing) {
@@ -120,9 +132,9 @@ struct VoiceBookkeepingDock: View {
         }
         // 附属栏不在内容区的安全区里，按实际重叠量抬到附属栏上方
         .padding(.bottom, isMicInAccessory ? Self.accessorySpacing + accessoryOverlap : 0)
-        .padding(.horizontal, isCornerDock ? Self.cornerHorizontalInset : 16)
+        .padding(.horizontal, horizontalInset)
         // 铺满页面内容区，卡片外的空白处才能接住点击；空白处本身不参与命中，卡片不显示时不影响列表
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isCornerDock ? .bottomTrailing : .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: dockFrameAlignment)
         // 量的是铺满后的外框，不受上面抬高的影响，不会来回触发
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.frame(in: .global).maxY
@@ -307,10 +319,13 @@ private struct VoiceCornerDockModifier: ViewModifier {
     /// 麦克风（含上下留白）的高度。
     @State private var micClearance: CGFloat = 0
 
+    /// 底部安全区要留出的高度：显示语音区域时为麦克风高度，否则为 0。
+    private var insetHeight: CGFloat { isShown ? micClearance : 0 }
+
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear.frame(height: isShown ? micClearance : 0)
+                Color.clear.frame(height: insetHeight)
             }
             // 挂在留白外面：语音区域按原本的安全区贴着底边摆放
             .overlay {
