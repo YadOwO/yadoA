@@ -9,10 +9,21 @@ nonisolated struct BillImportUndoInfo: Codable, Equatable, Sendable {
     /// 这次导入了几笔。
     let count: Int
 
+    /// 这次新建了几个分类；没新建（或旧记录没有这一项）为 nil。
+    var categoryCount: Int? = nil
+
     /// 过了这个时间就不能再撤销。
     var expiresAt: Date {
         importedAt.addingTimeInterval(TimeInterval(BillImportLimits.undoRetentionDays) * 24 * 60 * 60)
     }
+}
+
+/// 这次导入新建的一个分类，撤销时没人用了就删掉。
+nonisolated struct BillImportCreatedCategory: Codable, Equatable, Sendable {
+    /// 分类 key（`custom.<uuid>`）。
+    var key: String
+    /// 在支出还是收入里。
+    var kind: BillImportKind
 }
 
 /// 撤销上次导入时的错误。
@@ -32,8 +43,9 @@ extension Notification.Name {
 /// 记下上一次导入了哪些流水，7 天内可以把它们删掉。
 ///
 /// 只保留最后一次导入：新的导入覆盖旧记录。记录是两个小文件，放在 Application Support 下、不进系统 iCloud 备份：
-/// 摘要（时间、笔数）和这批流水的 ID。撤销只删这些 ID 里还在的流水，之后手记的账不受影响；
-/// 删除走和手动删一笔一样的路径（撤回余额影响、同步登记删除）。
+/// 摘要（时间、笔数）和这批流水的 ID，新建过分类时再多一个分类文件（旧记录没有它，当作没新建）。
+/// 撤销只删这些 ID 里还在的流水，之后手记的账不受影响；删除走和手动删一笔一样的路径（撤回余额影响、同步登记删除）。
+/// 新建的分类在流水删完后，没有任何账还在用的也走正常的删分类路径删掉（同步登记墓碑）。
 @MainActor
 final class BillImportUndoService {
     /// 应用或测试持有的完整本地财务容器。
@@ -82,8 +94,9 @@ final class BillImportUndoService {
     /// - Parameters:
     ///   - ids: 这次导入的流水 ID。
     ///   - info: 摘要。
+    ///   - createdCategories: 这次导入新建的分类；没有为空。
     /// - Throws: 建目录、编码或写盘失败时抛出。
-    func record(_ ids: [UUID], info: BillImportUndoInfo) throws {
+    func record(_ ids: [UUID], info: BillImportUndoInfo, createdCategories: [BillImportCreatedCategory] = []) throws {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         // 记录只对这台设备有意义，不进系统的 iCloud 备份
         var directoryURL = directory
@@ -92,10 +105,14 @@ final class BillImportUndoService {
         try? directoryURL.setResourceValues(values)
 
         try? fileManager.removeItem(at: infoURL)
+        try? fileManager.removeItem(at: categoriesURL)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try autoreleasepool {
             try encoder.encode(ids).write(to: idsURL, options: .atomic)
+        }
+        if !createdCategories.isEmpty {
+            try encoder.encode(createdCategories).write(to: categoriesURL, options: .atomic)
         }
         try encoder.encode(info).write(to: infoURL, options: .atomic)
         notifyChange()
@@ -144,7 +161,9 @@ final class BillImportUndoService {
             discard()
             throw BillImportUndoError.nothingToUndo
         }
+        let createdCategories = readCreatedCategories()
         let removed = try deleteTransactions(withIDs: Set(ids))
+        deleteUnusedCategories(createdCategories)
         discard()
         return removed
     }
@@ -181,6 +200,37 @@ final class BillImportUndoService {
         return removed
     }
 
+    /// 删掉这次导入新建的分类里还在、又没有任何账在用的；走正常的删分类路径（同步登记墓碑）。
+    ///
+    /// 删分类失败不影响已经删掉的流水：这个分类就留着，用户可以在分类管理里自己删。
+    ///
+    /// - Parameter categories: 这次导入新建的分类。
+    /// - Returns: 删掉了几个。
+    @discardableResult
+    func deleteUnusedCategories(_ categories: [BillImportCreatedCategory]) -> Int {
+        guard !categories.isEmpty else { return 0 }
+        let repository = LocalCategoryRepository(container: container)
+        var removed = 0
+        for category in categories {
+            let direction = BillImportLedgerStore.entryType(of: category.kind)
+            do {
+                let impact = try repository.deletionImpact(key: category.key, direction: direction)
+                guard impact.transactionCount == 0 else { continue }
+                // 没有流水可迁，目标只是形式；分类已经不在时 delete 抛错，跳过
+                try repository.delete(
+                    key: category.key,
+                    direction: direction,
+                    transactions: .migrate(to: BookkeepingCategoryKey.other),
+                    now: now()
+                )
+                removed += 1
+            } catch {
+                continue
+            }
+        }
+        return removed
+    }
+
     /// 删掉记录；尽力而为。退出登录从本机清除、撤销用完后调用。
     func discard() {
         removeFiles()
@@ -195,10 +245,20 @@ final class BillImportUndoService {
     /// 这批流水 ID 的文件。
     private var idsURL: URL { directory.appending(path: "last-import-ids.json") }
 
-    /// 删掉两个文件。
+    /// 新建的分类的文件；没新建过分类（或旧记录）时不存在。
+    private var categoriesURL: URL { directory.appending(path: "last-import-categories.json") }
+
+    /// 删掉记录文件。
     private func removeFiles() {
         try? fileManager.removeItem(at: infoURL)
         try? fileManager.removeItem(at: idsURL)
+        try? fileManager.removeItem(at: categoriesURL)
+    }
+
+    /// 读出这次导入新建的分类；没有文件或读不出为空。
+    private func readCreatedCategories() -> [BillImportCreatedCategory] {
+        guard let data = try? Data(contentsOf: categoriesURL) else { return [] }
+        return (try? JSONDecoder().decode([BillImportCreatedCategory].self, from: data)) ?? []
     }
 
     /// 读出这批流水 ID；读不到或坏了为 nil。可以在后台线程调用。

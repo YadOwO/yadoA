@@ -28,6 +28,9 @@ final class BillImportFlow: Identifiable {
     /// 预览要用的全部数字；还没算出来时为 nil。
     private(set) var preview: BillImportPreview?
 
+    /// 文件里有内容、但表头和第一张表不一样没导的工作表名；预览页写一句告诉用户。
+    private(set) var ignoredSheets: [String] = []
+
     /// 预览页上的一句说明（没用上 AI 的原因）。
     private(set) var notice: BillImportNotice?
 
@@ -94,6 +97,9 @@ final class BillImportFlow: Identifiable {
 
     /// 账本的分类，发给 AI；第一次用到时读。
     @ObservationIgnored private var categoryOptions: [BillImportCategoryOption]?
+
+    /// 账本的全部分类（不限个数），判断新建的分类是不是已有同名的；第一次汇总时读。
+    @ObservationIgnored private var allCategoryOptions: [BillImportCategoryOption]?
 
     /// 用户在分类页改的，键是 `BillImportCategoryGroup.id`。
     @ObservationIgnored private var overrides: [String: String] = [:]
@@ -261,6 +267,16 @@ final class BillImportFlow: Identifiable {
         return startPreviewRebuild()
     }
 
+    /// 把一组改回自动：去掉用户改的，能新建分类的组回到「新建『X』」，其余回到 AI 或对照表定的分类，然后重新汇总。
+    ///
+    /// - Parameter groupID: `BillImportCategoryGroup.id`。
+    /// - Returns: 重新汇总的任务；不在预览页或这一组本来就没改过时为 nil。
+    @discardableResult
+    func resetCategory(for groupID: String) -> Task<Void, Never>? {
+        guard phase == .preview, overrides.removeValue(forKey: groupID) != nil else { return nil }
+        return startPreviewRebuild()
+    }
+
     /// 切换「开始记账日之后的也导入」，然后重新汇总。
     ///
     /// - Parameter value: 是否也导入。
@@ -355,11 +371,13 @@ final class BillImportFlow: Identifiable {
         fileURL = nil
         password = nil
         table = nil
+        ignoredSheets = []
         builtIn = nil
         recipe = nil
         conversion = nil
         reconciliation = nil
         categorized = []
+        allCategoryOptions = nil
         askedCategoryNames = []
         categorizeBatchesUsed = 0
         overrides = [:]
@@ -398,6 +416,7 @@ final class BillImportFlow: Identifiable {
             let table = try await engine.read(fileURL, password: password)
             guard !Task.isCancelled else { return }
             self.table = table
+            ignoredSheets = table.ignoredSheets
             progress?.rowCount = table.rows.count
             progress?.columnCount = table.columnCount
             progress?.read = .done
@@ -602,6 +621,7 @@ final class BillImportFlow: Identifiable {
         previewGeneration += 1
         let generation = previewGeneration
         isRebuildingPreview = true
+        let existingCategories = loadedAllCategoryOptions()
         let input = BillImportPreviewInput(
             conversion: conversion,
             reconciliation: reconciliation,
@@ -610,7 +630,9 @@ final class BillImportFlow: Identifiable {
             overrides: overrides,
             includesAfterStart: includesAfterStart,
             declaredTotals: builtIn?.declaredTotals,
-            fallbackKeys: Self.fallbackKeys
+            fallbackKeys: Self.fallbackKeys,
+            existingCategories: existingCategories,
+            locale: context.locale
         )
         let built = await engine.preview(input)
         guard generation == previewGeneration else { return }
@@ -712,7 +734,15 @@ final class BillImportFlow: Identifiable {
         return options
     }
 
-    /// 两个方向「其他」的 key：对不上的都放这里，不偷偷新建分类。
+    /// 账本的全部分类；第一次用时读，读不出来时当作没有（预览里同名的会显示成新建，写入时仍按同名找到已有的）。
+    private func loadedAllCategoryOptions() -> [BillImportCategoryOption] {
+        if let allCategoryOptions { return allCategoryOptions }
+        let options = (try? ledger.allCategoryOptions(locale: context.locale)) ?? []
+        allCategoryOptions = options
+        return options
+    }
+
+    /// 两个方向「其他」的 key：对不上又不能新建分类的都放这里。
     static let fallbackKeys: [BillImportKind: String] = [
         .expense: BookkeepingCategoryKey.other,
         .income: BookkeepingCategoryKey.other,

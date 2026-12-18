@@ -62,6 +62,10 @@ nonisolated struct BillImportPreviewInput: Sendable {
     var declaredTotals: BillImportDeclaredTotals?
     /// 两个方向「其他」的 key。
     var fallbackKeys: [BillImportKind: String]
+    /// 账本里现有的全部分类，判断新建的分类是不是已有同名的。
+    var existingCategories: [BillImportCategoryOption] = []
+    /// 比较分类名用的语言。
+    var locale: Locale = .current
 }
 
 /// 生产用的引擎：直接调 `Engine/` 里的纯计算函数，耗时的放到后台线程，主线程只等结果。
@@ -138,7 +142,9 @@ struct BillImportLiveEngine: BillImportEngine {
                 overrides: input.overrides,
                 includesAfterStart: input.includesAfterStart,
                 declaredTotals: input.declaredTotals,
-                fallbackKeys: input.fallbackKeys
+                fallbackKeys: input.fallbackKeys,
+                existingCategories: input.existingCategories,
+                locale: input.locale
             )
         }.value
     }

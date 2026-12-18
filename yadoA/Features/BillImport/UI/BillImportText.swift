@@ -51,6 +51,12 @@ struct BillImportText {
         items.joined(separator: string("bill_import.list.separator"))
     }
 
+    /// 几个名字排成一串，最多列 3 个，再多的在后面写「等」。
+    func nameList(_ names: [String]) -> String {
+        let shown = list(Array(names.prefix(3)))
+        return names.count > 3 ? format("bill_import.list.etc", shown) : shown
+    }
+
     // MARK: - 文件和格式
 
     /// 内置格式的名字，例如「支付宝账单」。
@@ -107,6 +113,16 @@ struct BillImportText {
             let key = kind == .expense ? "bill_import.check.mismatch.expense" : "bill_import.check.mismatch.income"
             return format(key, money(difference), money(declared), money(converted))
         }
+    }
+
+    /// 预览里「会新建 N 个分类：宠物、学车、彩票」那一行。
+    func newCategoriesLine(_ categories: [BillImportNewCategory]) -> String {
+        format("bill_import.preview.newCategories", count(categories.count), nameList(categories.map(\.name)))
+    }
+
+    /// 预览里「文件里还有 N 张表没导：转账、汇总」那一行。
+    func ignoredSheetsLine(_ names: [String]) -> String {
+        format("bill_import.preview.ignoredSheets", count(names.count), nameList(names))
     }
 
     /// 没认出的原因。

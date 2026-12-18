@@ -98,6 +98,15 @@ struct BillImportDonePage: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
+                if let categoryCount = info.categoryCount, categoryCount > 0 {
+                    Text(text.format("bill_import.done.categories", text.count(categoryCount)))
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 6)
+                        .accessibilityIdentifier("bill-import-done-categories")
+                }
                 Text(text.format("bill_import.done.undo", text.count(BillImportLimits.undoRetentionDays)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)

@@ -80,7 +80,7 @@ struct BillImportEntryView: View {
         return BillImportFlow(
             engine: BillImportLiveEngine(),
             ai: api,
-            ledger: BillImportLedgerStore(container: container),
+            ledger: BillImportLedgerStore(container: container, locale: locale),
             context: BillImportFlowContext(
                 ledgerCurrency: ledgerCurrencyCode,
                 locale: locale,
@@ -252,12 +252,15 @@ struct BillImportUndoEntryView<Divider: View>: View {
 
     /// 确认提示正文：哪天导入的几笔会被删掉，之后自己记的不受影响。
     private func confirmationMessage(for info: BillImportUndoInfo) -> String {
-        String(
+        let message = String(
             format: text("bill_import.undo.confirm.message"),
             locale: locale,
             shortDate(info.importedAt),
             info.count.formatted(.number.locale(locale))
         )
+        // 这次导入新建过分类：多说一句没人用的会一起删
+        guard let categoryCount = info.categoryCount, categoryCount > 0 else { return message }
+        return message + "\n" + text("bill_import.undo.confirm.categories")
     }
 
     /// 完成提示正文：删掉了几笔；这批账都已经不在时另说一句。

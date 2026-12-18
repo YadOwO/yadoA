@@ -149,6 +149,129 @@ struct BillImportLedgerStoreTests {
         #expect(fixture.undo.availableInfo() == nil)
     }
 
+    // MARK: - 新建分类
+
+    @Test("新分类和流水同一次保存：按名字新建、排在末尾、同名只建一个，撤销记录里带上新建了几个")
+    func createsNewCategoriesWithEntries() throws {
+        let fixture = try makeFixture()
+        let entries = [
+            Self.newCategoryEntry(row: 1, kind: .expense, name: "学车", note: "报名费"),
+            Self.newCategoryEntry(row: 2, kind: .expense, name: "学车", note: "练车"),
+            Self.newCategoryEntry(row: 3, kind: .income, name: "彩票", note: "中奖"),
+        ]
+
+        let info = try fixture.store().writeEntries(entries)
+
+        #expect(info.count == 3)
+        #expect(info.categoryCount == 2)
+        let context = fixture.container.modelContainer.makeManualSaveContext()
+        let rows = try context.fetch(FetchDescriptor<BookkeepingCategory>())
+        let created = rows.filter { BookkeepingCategoryKey.isCustom($0.key) }
+        #expect(created.count == 2)
+        let driving = try #require(created.first { $0.customName == "学车" })
+        let lottery = try #require(created.first { $0.customName == "彩票" })
+        #expect(driving.directionRawValue == BookkeepingEntryType.expense.rawValue)
+        #expect(lottery.directionRawValue == BookkeepingEntryType.income.rawValue)
+        #expect(!driving.symbolName.isEmpty)
+        #expect(!driving.isTombstoned)
+        let catalog = BookkeepingCategoryCatalog(categories: rows)
+        #expect(catalog.items(for: .expense).last?.key == driving.key)
+        #expect(catalog.items(for: .income).last?.key == lottery.key)
+
+        let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
+        #expect(transactions.filter { $0.categoryRawValue == driving.key }.map(\.note).sorted() == ["报名费", "练车"])
+        #expect(transactions.first { $0.note == "中奖" }?.categoryRawValue == lottery.key)
+    }
+
+    @Test("账本里已有同名分类（包括不同大小写）直接用，不再建")
+    func reusesExistingCategoryByName() throws {
+        let fixture = try makeFixture()
+        let key = try LocalCategoryRepository(container: fixture.container.modelContainer).create(
+            name: "Driving", symbolName: "car", direction: .expense, locale: Locale(identifier: "zh-Hans")
+        )
+
+        let info = try fixture.store().writeEntries([
+            Self.newCategoryEntry(row: 1, kind: .expense, name: "driving", note: "报名费"),
+        ])
+
+        #expect(info.categoryCount == nil)
+        let context = fixture.container.modelContainer.makeManualSaveContext()
+        let created = try context.fetch(FetchDescriptor<BookkeepingCategory>()).filter { BookkeepingCategoryKey.isCustom($0.key) }
+        #expect(created.count == 1)
+        let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
+        #expect(transactions.first { $0.note == "报名费" }?.categoryRawValue == key)
+    }
+
+    @Test("保存失败整次不算：新分类也不会留下")
+    func failedSaveLeavesNoNewCategories() throws {
+        let fixture = try makeFixture()
+        struct SaveFailure: Error {}
+        let store = BillImportLedgerStore(
+            container: fixture.container.modelContainer,
+            undoService: fixture.undo,
+            defaults: LedgerTestDefaults.cny,
+            beforeSave: { throw SaveFailure() },
+            now: { [importedAt] in importedAt },
+            locale: Locale(identifier: "zh-Hans")
+        )
+
+        #expect(throws: BillImportWriteError.saveFailed) {
+            try store.writeEntries([Self.newCategoryEntry(row: 1, kind: .expense, name: "学车", note: "报名费")])
+        }
+
+        let context = fixture.container.modelContainer.makeManualSaveContext()
+        let created = try context.fetch(FetchDescriptor<BookkeepingCategory>()).filter { BookkeepingCategoryKey.isCustom($0.key) }
+        #expect(created.isEmpty)
+        #expect(try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor()).count == 1)
+        #expect(fixture.undo.availableInfo() == nil)
+    }
+
+    @Test("撤销：新建的分类里没有账在用的删掉，之后有账在用的留着")
+    func undoRemovesOnlyUnusedCreatedCategories() async throws {
+        let fixture = try makeFixture()
+        _ = try fixture.store().writeEntries([
+            Self.newCategoryEntry(row: 1, kind: .expense, name: "学车", note: "报名费"),
+            Self.newCategoryEntry(row: 2, kind: .expense, name: "彩票", note: "买彩票"),
+        ])
+        let context = fixture.container.modelContainer.makeManualSaveContext()
+        let rows = try context.fetch(FetchDescriptor<BookkeepingCategory>())
+        let drivingKey = try #require(rows.first { $0.customName == "学车" }?.key)
+        let lotteryKey = try #require(rows.first { $0.customName == "彩票" }?.key)
+
+        // 导入之后自己又往「学车」记了一笔
+        try LocalExpenseRepository(container: fixture.container.modelContainer).save(
+            DiningExpenseDraft(
+                id: UUID(),
+                accountID: fixture.cashID,
+                entryType: .expense,
+                expenseCategoryKey: drivingKey,
+                amountText: "2",
+                transactionDay: 20_241_231
+            ),
+            savedAt: importedAt.addingTimeInterval(60)
+        )
+
+        let removed = try await fixture.undo.undo()
+
+        #expect(removed == 2)
+        let after = try fixture.container.modelContainer.makeManualSaveContext().fetch(FetchDescriptor<BookkeepingCategory>())
+        #expect(after.first { $0.key == drivingKey }?.isTombstoned == false)
+        #expect(after.first { $0.key == lotteryKey }?.isTombstoned == true)
+        #expect(fixture.undo.availableInfo() == nil)
+    }
+
+    @Test("旧的撤销摘要没有 categoryCount 也能读")
+    func oldUndoInfoDecodes() throws {
+        let json = Data(#"{"importedAt":"2024-12-17T02:13:20Z","count":3}"#.utf8)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let info = try decoder.decode(BillImportUndoInfo.self, from: json)
+
+        #expect(info.count == 3)
+        #expect(info.categoryCount == nil)
+    }
+
     // MARK: - 夹具
 
     /// 可以往前拨的时间源。
@@ -170,7 +293,8 @@ struct BillImportLedgerStoreTests {
                 container: container.modelContainer,
                 undoService: undo,
                 defaults: LedgerTestDefaults.cny,
-                now: { [importedAt] in importedAt }
+                now: { [importedAt] in importedAt },
+                locale: Locale(identifier: "zh-Hans")
             )
         }
     }
@@ -224,6 +348,15 @@ struct BillImportLedgerStoreTests {
                 categoryKey: "custom.\(UUID().uuidString.lowercased())"
             ),
         ]
+    }
+
+    /// 一笔要新建（或已有同名就用）分类的账。
+    static func newCategoryEntry(row: Int, kind: BillImportKind, name: String, note: String) -> BillImportEntry {
+        BillImportEntry(
+            candidate: candidate(row: row, day: 20_241_230, kind: kind, amount: 10, note: note),
+            categoryKey: BookkeepingCategoryKey.other,
+            newCategoryName: name
+        )
     }
 
     /// 一笔转出来的账。

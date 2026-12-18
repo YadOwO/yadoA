@@ -453,6 +453,8 @@ nonisolated struct BillImportPreview: Equatable, Sendable {
     /// 数据行数。
     var dataRowCount: Int
     var check: BillImportCheck
+    /// 导入时会新建的分类，笔数多的在前。
+    var newCategories: [BillImportNewCategory] = []
 }
 
 // MARK: - 对照表的白话说明
@@ -523,4 +525,8 @@ nonisolated enum BillImportLimits {
     static let liveEntryMaxLagDays = 2
     /// 撤销保留几天。
     static let undoRetentionDays = 7
+    /// 一次导入最多新建几个分类，超过的按笔数留多的，其余放「其他」。
+    static let maxNewCategories = 30
+    /// 新建分类的名字最长几个字；和 `LocalCategoryRepository.nameLengthLimit` 一致（引擎不能碰主线程的仓库，测试里核对两边相等）。
+    static let newCategoryNameLength = 10
 }

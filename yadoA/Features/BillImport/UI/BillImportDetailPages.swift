@@ -5,7 +5,8 @@ import SwiftUI
 
 /// 分类对应页：左边是原来 App 的分类（或商家），右边是我们的分类；待确认的在前面，点一行换分类。
 ///
-/// 默认只对到已有的分类，对不上的放「其他」，不偷偷新建分类。
+/// 文件自带分类列时，对不上的分类默认按原来的名字新建（标「新」），点一下可以改成已有的分类，改了还能改回新建；
+/// 没有分类列的文件（按商家定分类）和名字不合格的，对不上的放「其他」。
 struct BillImportCategoriesPage: View {
     @Environment(\.locale) private var locale
     /// 账本的分类：名字、图标和换分类的面板。
@@ -84,7 +85,50 @@ struct BillImportCategoriesPage: View {
         let item = catalog.resolvedItem(direction: BillImportLedgerStore.entryType(of: group.kind), key: group.target)
         let source = group.source.isEmpty ? text.string("bill_import.categories.unnamed") : group.source
         let countKey = group.kind == .income ? "bill_import.categories.count.income" : "bill_import.count.entries"
-        return Button {
+        // 要新建的分类还不在账本里：显示它的名字和按名字挑的图标
+        let newName = group.createsNew ? group.newCategoryName : nil
+        let targetTitle = newName ?? item.title(locale: locale)
+        let targetSymbol = newName.map { VoiceToolExecutor.suggestedCategorySymbol(for: $0, locale: locale) } ?? item.symbolName
+        return VStack(spacing: 0) {
+            groupButton(
+                group,
+                source: source,
+                countKey: countKey,
+                targetTitle: targetTitle,
+                targetSymbol: targetSymbol,
+                seedKey: newName ?? item.key
+            )
+            // 用户把「新建」改成了已有的分类：这里能改回来
+            if let name = group.newCategoryName, !group.createsNew {
+                Button {
+                    AppHaptics.play(.selection)
+                    flow.resetCategory(for: group.id)
+                } label: {
+                    Text(text.format("bill_import.categories.createNew", name))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("bill-import-category-create-new-\(group.id)")
+            }
+        }
+    }
+
+    /// 一组那一行的按钮：点开换分类的面板。
+    private func groupButton(
+        _ group: BillImportCategoryGroup,
+        source: String,
+        countKey: String,
+        targetTitle: String,
+        targetSymbol: String,
+        seedKey: String
+    ) -> some View {
+        Button {
             editingGroup = group
         } label: {
             HStack(spacing: 8) {
@@ -102,9 +146,13 @@ struct BillImportCategoriesPage: View {
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(item.title(locale: locale))
+                    Text(targetTitle)
                         .lineLimit(1)
-                    if group.isUncertain {
+                    if group.createsNew {
+                        Text(text.string("bill_import.categories.new"))
+                            .font(.caption2)
+                            .foregroundStyle(Color(.ledgerRed))
+                    } else if group.isUncertain {
                         Text(text.string("bill_import.categories.pending"))
                             .font(.caption2)
                             .foregroundStyle(Color(.ledgerRed))
@@ -114,7 +162,7 @@ struct BillImportCategoriesPage: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                BillImportBlobIcon(systemName: item.symbolName, seed: item.key.handDrawnSeed, size: 28)
+                BillImportBlobIcon(systemName: targetSymbol, seed: seedKey.handDrawnSeed, size: 28)
                 LedgerChevron()
             }
             .padding(.horizontal, 14)
@@ -136,7 +184,7 @@ struct BillImportCategoriesPage: View {
         return BookkeepingCategorySelectionView(
             entryType: entryType,
             categories: catalog.items(for: entryType),
-            selectedKey: group.target,
+            selectedKey: group.createsNew ? nil : group.target,
             titleKey: "\(entryType.rawValue).category.selection.title",
             accessibilityPrefix: "bill-import-category-selection",
             onSelectEntryType: { _ in },

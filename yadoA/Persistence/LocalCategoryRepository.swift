@@ -119,6 +119,39 @@ final class LocalCategoryRepository {
         now: Date = .now
     ) throws -> String {
         let context = container.makeManualSaveContext()
+        let key = try insertCustom(
+            name: name,
+            symbolName: symbolName,
+            direction: direction,
+            locale: locale,
+            now: now,
+            in: context
+        )
+        try context.saveOrRollback(beforeSave: beforeSave)
+        return key
+    }
+
+    /// 在给定 context 里新增一个自定义分类，排在同方向列表末尾，**不保存**：由调用方和自己的其他修改一起保存
+    /// （例如导入账单时新建的分类和流水同一次保存，失败整次回滚）。名称、图标的规则和 `create` 一样。
+    ///
+    /// - Parameters:
+    ///   - name: 用户输入的名称，会去掉首尾空白。
+    ///   - symbolName: 选中的图标。
+    ///   - direction: 收支方向。
+    ///   - locale: 判断是否与预置分类重名时使用的语言环境。
+    ///   - now: 注入的修改时间。
+    ///   - context: 调用方的 context；会在里面补齐缺失的预置分类行。
+    /// - Returns: 新分类的 key。
+    /// - Throws: 名称、图标不合法或读取失败时抛出错误。
+    @discardableResult
+    func insertCustom(
+        name: String,
+        symbolName: String,
+        direction: BookkeepingEntryType,
+        locale: Locale = .current,
+        now: Date = .now,
+        in context: ModelContext
+    ) throws -> String {
         _ = try insertMissingPresets(in: context)
         let rows = try categories(direction: direction, in: context)
         let cleanedName = Self.cleanedName(name)
@@ -147,7 +180,6 @@ final class LocalCategoryRepository {
                 updatedAt: now
             )
         )
-        try context.saveOrRollback(beforeSave: beforeSave)
         return key
     }
 

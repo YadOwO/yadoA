@@ -348,6 +348,54 @@ struct BillImportFlowTests {
         #expect(engine.lastPreviewInput?.fallbackKeys[.expense] == BookkeepingCategoryKey.other)
     }
 
+    @Test("改回新建：去掉用户改的那一项再重新汇总；没改过的不动")
+    func resetCategoryRemovesOverride() async {
+        let engine = FakeBillImportEngine()
+        engine.match = Self.match(.alipay, needsMerchantCategories: false)
+        engine.conversionFor = { _ in Self.conversion(candidates: 2, failures: 0) }
+        let flow = makeFlow(engine: engine, ai: FakeBillImportAI(), ledger: FakeBillImportLedger())
+        await flow.selectFile(fileURL)?.value
+
+        #expect(flow.resetCategory(for: "expense:学车") == nil)
+
+        await flow.setCategory("dining", for: "expense:学车")?.value
+        #expect(engine.lastPreviewInput?.overrides["expense:学车"] == "dining")
+
+        await flow.resetCategory(for: "expense:学车")?.value
+        #expect(engine.lastPreviewInput?.overrides.isEmpty == true)
+    }
+
+    @Test("汇总时带上账本的全部分类和界面语言，用来判断新建的分类是不是已有同名的")
+    func previewInputCarriesExistingCategories() async {
+        let engine = FakeBillImportEngine()
+        engine.match = Self.match(.alipay, needsMerchantCategories: false)
+        engine.conversionFor = { _ in Self.conversion(candidates: 2, failures: 0) }
+        let flow = makeFlow(engine: engine, ai: FakeBillImportAI(), ledger: FakeBillImportLedger())
+
+        await flow.selectFile(fileURL)?.value
+
+        #expect(engine.lastPreviewInput?.existingCategories.contains { $0.key == "dining" } == true)
+        #expect(engine.lastPreviewInput?.locale == Locale(identifier: "zh-Hans"))
+    }
+
+    @Test("文件里没导的工作表名传到流程里，换文件后清掉")
+    func ignoredSheetsReachFlow() async {
+        let engine = FakeBillImportEngine()
+        engine.match = Self.match(.alipay, needsMerchantCategories: false)
+        engine.conversionFor = { _ in Self.conversion(candidates: 2, failures: 0) }
+        engine.table.ignoredSheets = ["转账", "汇总"]
+        let flow = makeFlow(engine: engine, ai: FakeBillImportAI(), ledger: FakeBillImportLedger())
+        #expect(flow.ignoredSheets.isEmpty)
+
+        await flow.selectFile(fileURL)?.value
+
+        #expect(flow.phase == .preview)
+        #expect(flow.ignoredSheets == ["转账", "汇总"])
+
+        flow.chooseAnotherFile()
+        #expect(flow.ignoredSheets.isEmpty)
+    }
+
     @Test("写进账本失败：回到预览并给出失败原因，没有写入")
     func importFailureReturnsToPreview() async {
         let engine = FakeBillImportEngine()

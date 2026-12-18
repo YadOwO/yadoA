@@ -17827,6 +17827,30 @@
         }
       }
     },
+    "bill_import.categories.createNew" : {
+      "comment" : "%@ 要新建的分类名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create “%@” instead"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改回新建「%@」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改回新增「%@」"
+          }
+        }
+      }
+    },
     "bill_import.categories.fallback" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17856,19 +17880,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anything without a match goes to “Other”; no new categories are created."
+            "value" : "Marked “New” are created on import; anything without a match goes to “Other”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "对不上的默认放进「其他」，不会新建分类。"
+            "value" : "标「新」的会在导入时新建分类，对不上的放进「其他」。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "對不上的預設放進「其他」，不會新增分類。"
+            "value" : "標「新」的會在匯入時新增分類，對不上的放進「其他」。"
           }
         }
       }
@@ -17915,6 +17939,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已對好"
+          }
+        }
+      }
+    },
+    "bill_import.categories.new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新"
           }
         }
       }
@@ -18243,6 +18290,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "帳單_2024.csv"
+          }
+        }
+      }
+    },
+    "bill_import.done.categories" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New categories created: %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建了 %@ 个分类。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增了 %@ 個分類。"
           }
         }
       }
@@ -19504,6 +19574,30 @@
         }
       }
     },
+    "bill_import.list.etc" : {
+      "comment" : "名字列表超过 3 个时的结尾：%@ 是前 3 个名字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, and more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@等"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@等"
+          }
+        }
+      }
+    },
     "bill_import.list.separator" : {
       "comment" : "几样东西之间的分隔",
       "extractionState" : "manual",
@@ -20172,6 +20266,30 @@
         }
       }
     },
+    "bill_import.preview.ignoredSheets" : {
+      "comment" : "%1$@ 张数，%2$@ 工作表名列表",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sheets not imported (%1$@): %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件里还有 %1$@ 张表没导：%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案裡還有 %1$@ 張表沒匯入：%2$@"
+          }
+        }
+      }
+    },
     "bill_import.preview.import" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20214,6 +20332,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收入"
+          }
+        }
+      }
+    },
+    "bill_import.preview.newCategories" : {
+      "comment" : "%1$@ 个数，%2$@ 名字列表",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New categories to create (%1$@): %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会新建 %1$@ 个分类：%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會新增 %1$@ 個分類：%2$@"
           }
         }
       }
@@ -21372,6 +21514,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還原匯入"
+          }
+        }
+      }
+    },
+    "bill_import.undo.confirm.categories" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories created by this import are removed too, unless other entries use them."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这次新建的分类，没有别的账在用的也会一起删掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這次新增的分類，沒有其他帳在用的也會一起刪掉。"
           }
         }
       }

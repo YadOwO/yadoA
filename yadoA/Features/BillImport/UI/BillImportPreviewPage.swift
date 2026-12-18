@@ -51,6 +51,12 @@ struct BillImportPreviewPage: View {
                 details(preview)
                     .padding(.top, 12)
 
+                if !flow.ignoredSheets.isEmpty {
+                    BillImportFootnote(text: text.ignoredSheetsLine(flow.ignoredSheets))
+                        .padding(.top, 10)
+                        .accessibilityIdentifier("bill-import-preview-ignored-sheets")
+                }
+
                 if !preview.entries.isEmpty {
                     BillImportSectionHeader(text: text.string("bill_import.preview.recent"))
                         .padding(.top, 12)
@@ -215,6 +221,26 @@ struct BillImportPreviewPage: View {
                 .accessibilityIdentifier("bill-import-preview-categories")
             }
 
+            if !preview.newCategories.isEmpty {
+                NavigationLink(value: BillImportRoute.categories) {
+                    HStack(spacing: 10) {
+                        Text(text.newCategoriesLine(preview.newCategories))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        LedgerChevron()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("bill-import-preview-new-categories")
+            }
+
             if skippedCount > 0 || hiddenAfterStartCount(preview) > 0 {
                 NavigationLink(value: BillImportRoute.skipped) {
                     BillImportLinkRow(title: text.string("bill_import.preview.skipped")) {
@@ -315,10 +341,13 @@ struct BillImportPreviewPage: View {
             direction: BillImportLedgerStore.entryType(of: candidate.kind),
             key: entry.categoryKey
         )
-        let categoryTitle = item.title(locale: locale)
+        // 要新建的分类还不在账本里：显示它的名字和按名字挑的图标
+        let categoryTitle = entry.newCategoryName ?? item.title(locale: locale)
+        let symbolName = entry.newCategoryName.map { VoiceToolExecutor.suggestedCategorySymbol(for: $0, locale: locale) }
+            ?? item.symbolName
         let title = candidate.note.isEmpty ? categoryTitle : candidate.note
         return HStack(spacing: 12) {
-            BillImportBlobIcon(systemName: item.symbolName, seed: item.key.handDrawnSeed)
+            BillImportBlobIcon(systemName: symbolName, seed: (entry.newCategoryName ?? item.key).handDrawnSeed)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.body.weight(.medium))
