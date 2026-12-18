@@ -151,7 +151,7 @@ Yado Asset - Voice Bookkeeping
 | --- | --- |
 | 「不投广告」「没有广告」「无广告」这类保证 | 已从引导页和隐私政策删掉（yado_run `85c9824`、yadoA `8e3835c`，后者是 2026-11-17 的提交），维护者要求相关的全部下掉。隐私政策现在写的是「以后如果加入广告，会先更新本政策」。上架页文字里一个字都不提广告 |
 | 「端到端加密」 | 云同步传输中走 HTTPS 加密，服务器上加密保存，但密钥在服务器、服务器自己能解开，不是端到端加密（[app-store-privacy-labels.md](../rules/app-store-privacy-labels.md) 第一节） |
-| iPad、横屏 | 1.0 只支持 iPhone 竖屏（仓库根目录 `AGENTS.md`） |
+| iPad、横屏 | iPhone 只支持竖屏；iPad 版正在适配，发布前不写 iPad（仓库根目录 `AGENTS.md`） |
 | 「最」「第一」「唯一」「首个」「国家级」「顶级」「100%」这类绝对化用语 | 中国《广告法》禁止；中文文案里连「最近」这样带「最」字的词也不用，省得被机器筛到 |
 | 单独写「免费」 | App 有内购和会员。要说基础功能时写「基础记账不登录也能用」「不需要会员」。「免费」只用在点数上（「签到免费领点数」），不能用来形容 App、功能或版本，也不写「免费版」；订阅和周期记账的上限写成「未开通会员时至多 3 个」 |
 | 把会员功能写成人人可用 | 分类统计、资产分析、外币记账、不限个数的订阅管理和周期记账要标「（会员）」（英文 Yado Asset Plus）。会员功能以会员计划 [2026-12-08-001-feat-membership-plan.md](../plans/2026-12-08-001-feat-membership-plan.md) 第五节为准，不写以后才做的功能 |
@@ -248,8 +248,8 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 · 锁住的功能会先用示例数据演示，再由你决定是否订阅。
 · 付款：确认购买后，费用记入你的 Apple 账户。订阅会自动续期，除非在当期结束前至少 24 小时关闭自动续期；续期费用在当期结束前 24 小时内扣取。可在 App Store 的账户设置里管理和取消订阅。
 
-用户协议（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
-隐私政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
+用户协议（EULA）：https://my.yadoapp.top/zh/legal/yadoa/terms/
+隐私政策：https://my.yadoapp.top/zh/legal/yadoa/privacy/
 ```
 字数：1571 / 4000
 
@@ -340,8 +340,8 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 • Locked features show a demo with sample data before you decide to subscribe.
 • Payment is charged to your Apple Account at purchase confirmation. The subscription renews automatically unless auto-renew is turned off at least 24 hours before the current period ends, and renewal is charged within 24 hours before then. Manage or cancel in your App Store account settings.
 
-Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
-Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
+Terms of Use (EULA): https://my.yadoapp.top/legal/yadoa/terms/
+Privacy Policy: https://my.yadoapp.top/legal/yadoa/privacy/
 ```
 字数：3972 / 4000
 
@@ -437,8 +437,8 @@ money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring
 · 鎖住的功能會先用範例資料示範，再由你決定是否訂閱。
 · 付款：確認購買後，費用會從你的 Apple 帳號扣款。訂閱會自動續期，除非在目前期間結束前至少 24 小時關閉自動續期；續期費用會在期間結束前 24 小時內扣款。可在 App Store 的帳號設定裡管理和取消訂閱。
 
-使用者條款（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
-隱私權政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
+使用者條款（EULA）：https://my.yadoapp.top/zh/legal/yadoa/terms/
+隱私權政策：https://my.yadoapp.top/zh/legal/yadoa/privacy/
 ```
 字数：1589 / 4000
 
@@ -523,8 +523,8 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 • Locked features show a demo with sample data before you decide to subscribe.
 • Payment is charged to your Apple Account at purchase confirmation. The subscription renews automatically unless auto-renew is turned off at least 24 hours before the current period ends, and renewal is charged within 24 hours before then. Manage or cancel in your App Store account settings.
 
-Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
-Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
+Terms of Use (EULA): https://my.yadoapp.top/legal/yadoa/terms/
+Privacy Policy: https://my.yadoapp.top/legal/yadoa/privacy/
 ```
 字数：3972 / 4000
 
@@ -545,7 +545,7 @@ money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring
 | 次分类 | 效率（Productivity） | 建议。最终由维护者定 |
 | 内容版权（是否包含第三方内容） | 否 | App 里显示的都是用户自己记的账和自己的 AI 对话；界面、图标和文字是自己做的，系统图标来自 Apple 的 SF Symbols；三个开源组件（Logto Swift SDK、JOSESwift、KeychainAccess）只管登录和保存凭证，不展示内容；AI 的回复是按用户自己的账本现场生成的，不是别人的版权内容 |
 | 版权 | `2026 <运营者名称>` | 名称留占位，由维护者填；填的名称要和开发者账号的主体、隐私政策里写的运营者一致 |
-| 技术支持网址 | zh-Hans：`https://my.yado1225.top/zh/works/yadoa/`<br>en-US：`https://my.yado1225.top/works/yadoa/` | 官网的芽豆账本产品页 |
+| 技术支持网址 | zh-Hans：`https://my.yadoapp.top/zh/works/yadoa/`<br>en-US：`https://my.yadoapp.top/works/yadoa/` | 统一备案域名支持页（同时提供 `/yadoa/`、`/en/yadoa/` 入口；旧域名 `my.yado1225.top` 保留给已发布版本） |
 | 营销网址 | 同上两个地址 | |
 | 隐私政策网址 | 见 [app-store-privacy-labels.md](../rules/app-store-privacy-labels.md) 第二节 | 那里按语言分别写了地址，这里不重复抄 |
 
@@ -565,7 +565,7 @@ money,spending,ledger,income,receipt,scanner,finance,bill,subscription,recurring
 | --- | --- | --- |
 | 家长控制 / Parental Controls | 否 | App 里没有家长控制或监护人设置 |
 | 年龄验证 / Age Assurance | 否 | 不做年龄验证，也没有用苹果的年龄范围接口 |
-| 不受限制的网页访问 / Unrestricted Web Access | 否 | App 只用 Safari 视图打开自己官网的法律页面（`Features/Legal/LegalDocument.swift` 的 `baseURL` 是 `https://my.yado1225.top`），登录页是自家 Logto 的登录页，没有给用户开放浏览别的网站的入口 |
+| 不受限制的网页访问 / Unrestricted Web Access | 否 | App 只用 Safari 视图打开自己备案域名的法律页面（`Features/Legal/LegalDocument.swift` 的 `baseURL` 是 `https://my.yadoapp.top`），登录页是自家 Logto 的登录页，没有给用户开放浏览别的网站的入口 |
 | 用户生成内容 / User-Generated Content | 否 | 账本只有自己看；AI 对话也不会给别人看 |
 | 社交媒体 / Social Media | 否 | 没有信息流、关注、点赞这类功能 |
 | 消息与聊天 / Messaging and Chat | 否 | AI 对话是人和 AI 之间的，不是用户之间的交流；意见反馈是用户和开发者一对一，用户之间看不到彼此 |
@@ -780,10 +780,10 @@ print("禁用词检查：" + ("未发现" if not hits else "；".join(f"{lang} {
 
 # 描述必须带用户协议（EULA）和隐私政策链接（审核指南 3.1.2），每行一个、放在最后
 LINKS = {
-    "zh-Hans": ["https://my.yado1225.top/zh/legal/yadoa/terms/", "https://my.yado1225.top/zh/legal/yadoa/privacy/"],
-    "zh-Hant": ["https://my.yado1225.top/zh/legal/yadoa/terms/", "https://my.yado1225.top/zh/legal/yadoa/privacy/"],
-    "en-US": ["https://my.yado1225.top/legal/yadoa/terms/", "https://my.yado1225.top/legal/yadoa/privacy/"],
-    "en-GB": ["https://my.yado1225.top/legal/yadoa/terms/", "https://my.yado1225.top/legal/yadoa/privacy/"],
+    "zh-Hans": ["https://my.yadoapp.top/zh/legal/yadoa/terms/", "https://my.yadoapp.top/zh/legal/yadoa/privacy/"],
+    "zh-Hant": ["https://my.yadoapp.top/zh/legal/yadoa/terms/", "https://my.yadoapp.top/zh/legal/yadoa/privacy/"],
+    "en-US": ["https://my.yadoapp.top/legal/yadoa/terms/", "https://my.yadoapp.top/legal/yadoa/privacy/"],
+    "en-GB": ["https://my.yadoapp.top/legal/yadoa/terms/", "https://my.yadoapp.top/legal/yadoa/privacy/"],
 }
 for lang, name, body in fields:
     if name == "description":

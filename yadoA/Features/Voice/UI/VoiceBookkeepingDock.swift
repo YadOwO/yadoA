@@ -8,6 +8,7 @@ import UIKit
 /// 这里只负责按住说话；打字和发图片走麦克风右侧的键盘入口 `AIChatEntryButton`，进聊天页（见 `AIChatView`）。四个一级页面各挂一份，共用根导航持有的同一个会话，切换 Tab 时卡片跟过去；
 /// 记账顺利完成、没有要用户确认的内容时卡片立即收起，原处浮出一条轻提示；其他情况下卡片在当前页面往下进入二级页面、点关闭或闲置一会儿后收起（结果不用再操作时约 10 秒，还在等用户时约 2 分钟），对话段继续；切到停在二级页面的 Tab 时卡片随页面收起，回来还在。创建会话、计时、播报和弹层只需要一份，由 `voiceBookkeepingHost(_:)` 挂在根导航上。
 /// 麦克风放进 Tab Bar 附属栏时（见 `VoiceMicPlacement`），这里只显示卡片和提示，麦克风由 `VoiceMicAccessory` 显示。
+/// iPad 上整个区域靠右下角排（`VoiceMicPlacement.usesCornerDock`）：麦克风在最右边，打字入口在它左边，卡片限宽。
 struct VoiceBookkeepingDock: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(SignInPresentation.self) private var signInPresentation
@@ -25,6 +26,21 @@ struct VoiceBookkeepingDock: View {
 
     /// 麦克风是否放在 Tab Bar 附属栏里，而不是悬浮在这里。
     private let isMicInAccessory = VoiceMicPlacement.usesTabBarAccessory
+
+    /// 是否靠右下角排（iPad），而不是在底部居中。
+    private let isCornerDock = VoiceMicPlacement.usesCornerDock
+
+    /// 语音区域内各列的水平对齐：iPad 右下角排时靠右，否则居中。
+    private var stackAlignment: HorizontalAlignment { isCornerDock ? .trailing : .center }
+
+    /// 会话卡片的最大宽度：iPad 上保持手机上的宽度，其他情况不限宽。
+    private var cardMaxWidth: CGFloat? { isCornerDock ? Self.cornerCardMaxWidth : nil }
+
+    /// 语音区域左右的留白：iPad 右下角排时用专门的边距，否则为 16。
+    private var horizontalInset: CGFloat { isCornerDock ? Self.cornerHorizontalInset : 16 }
+
+    /// 语音区域在铺满的内容区里的对齐：iPad 贴右下角，否则贴底居中。
+    private var dockFrameAlignment: Alignment { isCornerDock ? .bottomTrailing : .bottom }
 
     private var session: VoiceSession? { voice.session }
     private var input: VoiceInputController { voice.input }
@@ -50,7 +66,7 @@ struct VoiceBookkeepingDock: View {
 
     /// 语音区域本体：一次性提示、会话卡片、悬浮麦克风和打字入口。
     private var dock: some View {
-        VStack(spacing: 10) {
+        VStack(alignment: stackAlignment, spacing: 10) {
             // 提示参与布局；短按时没有卡片和悬浮按钮，也要保留完整高度，避免空栈上的 overlay 落入附属栏。
             transientHint
 
@@ -81,29 +97,29 @@ struct VoiceBookkeepingDock: View {
                     isShowingDetail: voice.presentedTransaction != nil || voice.presentedAccount != nil
                         || voice.isRecurringRulesPresented || voice.isSubscriptionsPresented
                 )
+                // iPad 上卡片保持手机上的宽度，不横跨整块内容区
+                .frame(maxWidth: cardMaxWidth)
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
 
             if !isMicInAccessory {
-                VStack(spacing: 8) {
+                VStack(alignment: stackAlignment, spacing: 8) {
                     // 麦克风上方轮换示例说法；卡片或一次性提示出现时只隐藏不移除，列表底部留白不跟着跳
                     floatingSpeakingPrompt
                     HStack(spacing: AIChatEntryButton.floatingSpacing) {
-                        // 与右侧打字入口的可点宽度等宽的占位，让麦克风保持居中；不接收触摸，点到这里仍是下面的列表
-                        Color.clear
-                            .frame(width: AIChatEntryButton.floatingHitWidth, height: AIChatEntryButton.floatingSize)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                        VoiceMicButton(
-                            controller: input,
-                            isProcessing: voice.isProcessing,
-                            onPressBegan: { voice.beginPress(isSignedIn: authStore.isAuthenticated, locale: locale) },
-                            onText: { voice.send($0) },
-                            onAccessibilityToggle: {
-                                voice.toggleRecording(isSignedIn: authStore.isAuthenticated, locale: locale)
-                            }
-                        )
-                        AIChatEntryButton(voice: voice, style: .floating)
+                        if isCornerDock {
+                            // 右下角：麦克风贴着右边，右手拇指按得到；打字入口在它左边
+                            AIChatEntryButton(voice: voice, style: .floating)
+                            micButton
+                        } else {
+                            // 与右侧打字入口的可点宽度等宽的占位，让麦克风保持居中；不接收触摸，点到这里仍是下面的列表
+                            Color.clear
+                                .frame(width: AIChatEntryButton.floatingHitWidth, height: AIChatEntryButton.floatingSize)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                            micButton
+                            AIChatEntryButton(voice: voice, style: .floating)
+                        }
                     }
                 }
                 .padding(.vertical, 12)
@@ -116,9 +132,9 @@ struct VoiceBookkeepingDock: View {
         }
         // 附属栏不在内容区的安全区里，按实际重叠量抬到附属栏上方
         .padding(.bottom, isMicInAccessory ? Self.accessorySpacing + accessoryOverlap : 0)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, horizontalInset)
         // 铺满页面内容区，卡片外的空白处才能接住点击；空白处本身不参与命中，卡片不显示时不影响列表
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: dockFrameAlignment)
         // 量的是铺满后的外框，不受上面抬高的影响，不会来回触发
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.frame(in: .global).maxY
@@ -182,6 +198,25 @@ struct VoiceBookkeepingDock: View {
 
     /// 麦克风在附属栏里时，卡片和提示与附属栏顶边的间距。
     private static let accessorySpacing: CGFloat = 10
+
+    /// 靠右下角排时离右边的距离；比手机上宽一些，避开窗口右下角调整大小的把手。
+    private static let cornerHorizontalInset: CGFloat = 24
+
+    /// 靠右下角排时会话卡片的最大宽度，与大屏 iPhone 上的卡片差不多宽。
+    private static let cornerCardMaxWidth: CGFloat = 400
+
+    /// 按住说话的麦克风按钮。
+    private var micButton: some View {
+        VoiceMicButton(
+            controller: input,
+            isProcessing: voice.isProcessing,
+            onPressBegan: { voice.beginPress(isSignedIn: authStore.isAuthenticated, locale: locale) },
+            onText: { voice.send($0) },
+            onAccessibilityToggle: {
+                voice.toggleRecording(isSignedIn: authStore.isAuthenticated, locale: locale)
+            }
+        )
+    }
 
     /// 短按或刚授权时的一次性提示：作为语音区域首项，完整排在卡片或麦克风上方。
     @ViewBuilder
@@ -249,19 +284,56 @@ struct VoiceBookkeepingDock: View {
 }
 
 /// 给没有自己留白逻辑的一级页面挂上语音区域：悬浮麦克风的高度计入底部安全区，滚动内容末尾能滚到麦克风上方。
+///
+/// iPad 上语音区域改挂在整个 Tab 上（`VoiceCornerDockModifier`），这里原样返回。
 private struct VoiceBookkeepingDockModifier: ViewModifier {
     /// 悬浮麦克风（含上下留白）的高度；麦克风在附属栏里时为 0。
     @State private var micClearance: CGFloat = 0
 
     func body(content: Content) -> some View {
+        if VoiceMicPlacement.usesCornerDock {
+            content
+        } else {
+            content
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    Color.clear.frame(height: micClearance)
+                }
+                // 挂在留白外面：卡片和麦克风按原本的安全区贴着 Tab Bar 摆放
+                .overlay(alignment: .bottom) {
+                    VoiceBookkeepingDock { height in
+                        micClearance = height
+                    }
+                }
+        }
+    }
+}
+
+/// iPad 上给一个 Tab 的整块内容挂上右下角的语音区域（见 `VoiceMicPlacement.usesCornerDock`）。
+///
+/// 两栏时横跨左右两栏，麦克风落在右下角，不压左栏的列表；麦克风的高度计入两栏的底部安全区，
+/// 列表和二级页面滚到底时都能露出最后一行。键盘弹出时语音区域留在原处、被键盘盖住，不跟着抬到键盘上方。
+private struct VoiceCornerDockModifier: ViewModifier {
+    /// 是否显示；只在一级页面露在外面时显示，规则同 Tab Bar 附属栏。
+    let isShown: Bool
+
+    /// 麦克风（含上下留白）的高度。
+    @State private var micClearance: CGFloat = 0
+
+    /// 底部安全区要留出的高度：显示语音区域时为麦克风高度，否则为 0。
+    private var insetHeight: CGFloat { isShown ? micClearance : 0 }
+
+    func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear.frame(height: micClearance)
+                Color.clear.frame(height: insetHeight)
             }
-            // 挂在留白外面：卡片和麦克风按原本的安全区贴着 Tab Bar 摆放
-            .overlay(alignment: .bottom) {
-                VoiceBookkeepingDock { height in
-                    micClearance = height
+            // 挂在留白外面：语音区域按原本的安全区贴着底边摆放
+            .overlay {
+                if isShown {
+                    VoiceBookkeepingDock { height in
+                        micClearance = height
+                    }
+                    .ignoresSafeArea(.keyboard)
                 }
             }
     }
@@ -273,6 +345,18 @@ extension View {
     /// 记账页的明细有自己的底部留白，直接使用 `VoiceBookkeepingDock`；其他一级页面用这个修饰符。
     func voiceBookkeepingDock() -> some View {
         modifier(VoiceBookkeepingDockModifier())
+    }
+
+    /// iPad 上给一个 Tab 的整块内容挂上右下角的语音区域；其他设备原样返回，语音区域仍由各一级页面自己挂。
+    ///
+    /// - Parameter isShown: 是否显示；当前 Tab 的一级页面露在外面时为 true。
+    @ViewBuilder
+    func voiceCornerDock(isShown: Bool) -> some View {
+        if VoiceMicPlacement.usesCornerDock {
+            modifier(VoiceCornerDockModifier(isShown: isShown))
+        } else {
+            self
+        }
     }
 
     /// 在根导航上挂上语音记账只需要一份的部分，并把语音状态放进环境。

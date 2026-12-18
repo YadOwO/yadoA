@@ -374,6 +374,8 @@ struct AIChatView: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: input.isRecording)
             }
             .scrollDismissesKeyboard(.interactively)
+            // iPad 上消息排成约 620pt 一栏居中，气泡和图表卡片不横跨整屏
+            .readableContentWidth()
             .defaultScrollAnchor(.bottom, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .defaultScrollAnchor(.bottom, for: .sizeChanges)

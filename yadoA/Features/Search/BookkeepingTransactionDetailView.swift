@@ -242,6 +242,8 @@ private struct BookkeepingTransactionDetailQueryContent: View {
             }
         }
         .listStyle(.insetGrouped)
+        // 宽容器里收据卡片不横跨整栏
+        .readableListWidth()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bookkeeping-detail-content")
     }

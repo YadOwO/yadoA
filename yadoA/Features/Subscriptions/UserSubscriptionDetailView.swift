@@ -224,7 +224,7 @@ private struct UserSubscriptionDetailContent: View {
         }
         .listStyle(.insetGrouped)
         .contentMargins(.top, 4, for: .scrollContent)
-        .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
+        .readableListWidth()
         .paperPage()
         // 取消、撤销、改了价格后，整页的行跟着淡入淡出
         .animation(.easeOut(duration: 0.2), value: subscription.statusRawValue)

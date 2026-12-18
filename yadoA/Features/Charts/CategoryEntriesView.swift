@@ -98,7 +98,7 @@ struct CategoryEntriesView: View {
         .listSectionSpacing(22)
         .contentMargins(.top, 8, for: .scrollContent)
         // 图表 Tab 始终单栏，宽屏时和图表页一样居中排成阅读宽度
-        .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
+        .readableListWidth()
         .accessibilityIdentifier("category-entries-list")
         .overlay {
             if entries.dayGroups.isEmpty {

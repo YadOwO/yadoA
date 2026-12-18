@@ -8,14 +8,14 @@ enum ReadableContentWidth {
     /// 内容一栏的最大宽度，含页面自己的左右留白。
     static let maxContentWidth: CGFloat = 620
 
-    /// 分组列表在普通宽度下的左右边距；宽屏时列表的边距由这里改写，需要把这段留白补回去，与 ScrollView 页面对齐。
+    /// 分组列表在普通宽度下的左右边距。列表现在改用 `readableListWidth()`，这个值只留给需要按外边距算列表宽度的场合。
     static let listSideMargin: CGFloat = 20
 
     /// 容器宽度对应的左右外边距。
     ///
     /// - Parameters:
     ///   - containerWidth: 滚动容器的宽度。
-    ///   - sideMargin: 内容自己不带、要由外边距补上的左右留白；自己已经加了 20pt 内边距的 ScrollView 传 0，分组列表传 `listSideMargin`。
+    ///   - sideMargin: 内容自己不带、要由外边距补上的左右留白；自己已经加了 20pt 内边距的 ScrollView 传 0。
     /// - Returns: 容器宽于 `maxContentWidth` 时的左右外边距；不宽于它时为 `nil`，保持系统默认的边距。
     static func horizontalMargin(containerWidth: CGFloat, sideMargin: CGFloat) -> CGFloat? {
         guard containerWidth > maxContentWidth else { return nil }
@@ -28,10 +28,20 @@ extension View {
     ///
     /// 用 `contentMargins(_:_:for: .scrollContent)` 而不是给容器加 frame：滚动条贴在屏幕边上，纸色底和滚动手势铺满整个宽度；
     /// 不够宽时不改写任何边距，列表保持系统默认的样子。外边距改变时不会重建滚动视图，滚动位置保留。
-    /// - Parameter sideMargin: 内容自己不带、要由外边距补上的左右留白；分组列表传 `ReadableContentWidth.listSideMargin`，
-    ///   自己已经加了 20pt 内边距的 ScrollView 用默认的 0。
+    /// 只用于 ScrollView；分组列表（`List`）用 `readableListWidth()`。
+    /// - Parameter sideMargin: 内容自己不带、要由外边距补上的左右留白；自己已经加了 20pt 内边距的 ScrollView 用默认的 0。
     func readableContentWidth(sideMargin: CGFloat = 0) -> some View {
         modifier(ReadableContentWidthModifier(sideMargin: sideMargin))
+    }
+
+    /// 给分组列表（`List`）限定阅读宽度：宽屏时把整个列表收窄到约 620pt 一栏居中，纸色底仍由外层的 `paperPage()` 铺满。
+    ///
+    /// 列表不用上面的内容外边距：iPad 上列表在首帧之后才拿到左右外边距，横向的滚动位置没跟着调整，
+    /// 内容整体偏到左边、右边空出两份边距。直接收窄列表本身没有这个问题，代价是滚动条落在这一栏的边上。
+    /// 普通 iPhone 宽度、两栏里的左栏都不超过这个宽度，不受影响。挂在 `paperPage()` 里面。
+    func readableListWidth() -> some View {
+        frame(maxWidth: ReadableContentWidth.maxContentWidth)
+            .frame(maxWidth: .infinity)
     }
 }
 

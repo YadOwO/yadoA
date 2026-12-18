@@ -423,7 +423,7 @@ struct AccountListView: View {
             // 下拉刷新联动列表和物品估值；5 分钟内不重复拉由 store 负责
             .refreshable { await refreshItemValuation() }
             // 宽屏单栏时居中排成阅读宽度
-            .readableContentWidth(sideMargin: ReadableContentWidth.listSideMargin)
+            .readableListWidth()
             .onChange(of: voiceMark) { _, mark in
                 guard let mark, let first = accounts.first(where: { mark.accountIDs.contains($0.id) }) else { return }
                 // 会话卡片压在列表下半部分，把账户滚到偏上的位置；列表一屏放得下时不会移动

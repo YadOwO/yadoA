@@ -14,15 +14,15 @@ struct LegalDocumentTests {
     @Test("中文界面（含繁体）打开中文版，其他语言打开英文版；路径与网站、App Store Connect 填写的一致")
     func urlFollowsAppLanguage() {
         #expect(LegalDocument.privacy.url(locale: simplifiedChinese).absoluteString
-            == "https://my.yado1225.top/zh/legal/yadoa/privacy/")
+            == "https://my.yadoapp.top/zh/legal/yadoa/privacy/")
         #expect(LegalDocument.terms.url(locale: english).absoluteString
-            == "https://my.yado1225.top/legal/yadoa/terms/")
+            == "https://my.yadoapp.top/legal/yadoa/terms/")
         #expect(LegalDocument.sharing.url(locale: Locale(identifier: "zh-Hans-CN")).absoluteString
-            == "https://my.yado1225.top/zh/legal/yadoa/sharing/")
+            == "https://my.yadoapp.top/zh/legal/yadoa/sharing/")
         #expect(LegalDocument.terms.url(locale: traditionalChinese).absoluteString
-            == "https://my.yado1225.top/zh/legal/yadoa/terms/")
+            == "https://my.yadoapp.top/zh/legal/yadoa/terms/")
         #expect(LegalDocument.sharing.url(locale: Locale(identifier: "ja")).absoluteString
-            == "https://my.yado1225.top/legal/yadoa/sharing/")
+            == "https://my.yadoapp.top/legal/yadoa/sharing/")
     }
 
     @Test("同意文案的链接地址能认回对应文档，其他地址不认")
@@ -30,7 +30,7 @@ struct LegalDocumentTests {
         for document in LegalDocument.allCases {
             #expect(LegalDocument(linkURL: document.linkURL) == document)
         }
-        #expect(LegalDocument(linkURL: URL(string: "https://my.yado1225.top/legal/yadoa/privacy/")!) == nil)
+        #expect(LegalDocument(linkURL: URL(string: "https://my.yadoapp.top/legal/yadoa/privacy/")!) == nil)
         #expect(LegalDocument(linkURL: URL(string: "yadoa-legal://unknown")!) == nil)
     }
 

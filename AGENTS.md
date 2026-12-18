@@ -30,11 +30,15 @@
 - 随环境变化的值只放在 `AuthConfig` 的 `dev` / `prod` 两套取值里，业务代码读 `AuthConfig.xxx`，不要在别处写死地址或自己按环境分支。
 - 开发机上不跑后端：dev 的服务都在 Mac mini 上，App 里没有"改连本机服务"的开关，不要再加。
 - 新增构建配置必须带 `ENV_DEV` 或 `ENV_PROD` 标志，否则编译失败。
-- 1.0 起只支持 iPhone、只用竖屏：App 和测试 target 的 `TARGETED_DEVICE_FAMILY` 都是 `1`，`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone` 只有 `UIInterfaceOrientationPortrait`，也不设 `_iPad` 的方向。不要把设备族改回 `1,2`，不要恢复横屏。原因是 App 带着 iPad 支持发布以后，后续版本就不能再去掉。在 iPad 上 App 以 iPhone 兼容窗口运行，此时 `userInterfaceIdiom` 仍是 `.phone`。要做 iPad 版或横屏，先和维护者确认。iPhone Duo 内屏不受这条竖屏锁定约束，见下一节，这不算"恢复横屏"。
+- 支持 iPhone 和 iPad：App、两个测试 target 和小组件的 `TARGETED_DEVICE_FAMILY` 都是 `1,2`。iPad 支持一旦随版本发布，后续版本就不能再去掉。
+- iPhone 只用竖屏：`INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone` 只有 `UIInterfaceOrientationPortrait`，不要恢复横屏。iPhone Duo 内屏不受这条竖屏锁定约束，见下一节，这不算"恢复横屏"。
+- iPad 四个方向都开（`_iPad` 写全四个），也不设 `UIRequiresFullScreen`：iPadOS 26 起窗口能随意拉伸，锁方向、锁全屏都不再管用。
+- 只开一个窗口：`yadoA-Info.plist` 里 `UIApplicationSupportsMultipleScenes` 是 `false`，工程里不要再设 `INFOPLIST_KEY_UIApplicationSceneManifest_Generation`（设成 YES 会生成多窗口的声明，盖掉这条）。两个窗口各有一份页面状态，同时改同一本账容易出错；要开多窗口先和维护者确认。
 
 ## iPhone Duo（折叠屏 iPhone）
 
-- iPhone Duo 是 iPhone，`userInterfaceIdiom` 是 `.phone`，设备族保持 `1`，不需要也不要为它加 iPad 支持。
+- iPhone Duo 是 iPhone，`userInterfaceIdiom` 是 `.phone`，走 iPhone 的设置（竖屏锁定、麦克风放 Tab Bar 附属栏）。
+- 本节讲宽屏的规则（两栏、限宽、工具栏按钮、少写死尺寸、尺寸变化时保留状态）同样适用于 iPad：iPad 旋转、调整窗口大小，和 Duo 开合是一回事。iPad 上 `userInterfaceIdiom` 是 `.pad`，但除了麦克风放哪（`VoiceMicPlacement.usesCornerDock`：iPad 的 Tab Bar 在顶部，语音区域整个挂在每个 Tab 内容区的右下角，两栏时横跨两栏，见 `voiceCornerDock(isShown:)`）以外，布局不按设备判断。
 - 用 Xcode 27.1 及以上出包，App 在 Duo 上自动铺满全屏：
   - 外屏比普通 iPhone 更宽更矮，宽度是 compact；系统会把导航栏、工具栏和 Tab Bar 放到屏幕侧边竖排。
   - 内屏的宽高都是 regular，而且不管 App 的竖屏锁定，横着展开时 App 会被拉成横宽的样子。
@@ -46,11 +50,11 @@
   - 导航路径仍是唯一状态：路径第一项显示在右栏，后面的项在右栏里继续往下推，拆分规则在 `TabSplitPath`。新增路由要实现 `TabSplitRoute.hasOwnBottomBar`：页面自带贴底操作栏时为 `true`，两栏时右栏是它就收起麦克风。
   - 一级页面上的入口用 `TabRouteLink(value:)`，两栏时换掉右栏；不要直接写 `NavigationLink(value:)`，否则宽屏时会越叠越深。二级页面里的入口照常用 `NavigationLink(value:)`。
   - 右栏根页面要关掉自己（例如删除、保存后）时，先取环境里的 `tabDetailClose`，取不到再用 `dismiss()`：两栏展开时 `dismiss()` 对右栏根页面没有效果。
-- 单栏页面在宽屏上用 `readableContentWidth(sideMargin:)`（`Components/ReadableContentWidth.swift`）把滚动内容限制在约 620pt 居中，背景照样铺满；表单页沿用 `.frame(maxWidth: 620)`。
+- 单栏页面在宽屏上用 `readableContentWidth(sideMargin:)`（`Components/ReadableContentWidth.swift`）把滚动内容限制在约 620pt 居中，背景照样铺满；分组列表（`List`）用 `readableListWidth()`，不要给列表用前者（iPad 上列表内容会整体偏左）；表单页沿用 `.frame(maxWidth: 620)`。
 - 工具栏按钮一律同时给标题和 SF Symbol（`Label(标题, systemImage:)`），只有文字或自定义视图的按钮系统不会竖排；只负责关闭弹层的按钮放 `.cancellationAction`、用 `xmark`。键盘上方（`.keyboard`）的按钮不受影响。
 - 少写死尺寸；确实要固定尺寸的动画舞台，空间不够时整体等比缩小。
 - Duo 专用的新 API（`ReservedRegion`、`ArrangementView`、工具栏竖排相关的修饰符等）是 iOS 27.0 / 27.1 才有的，按下一节要求加 `#available`。
-- 改到布局时，用 Xcode 设备中心里的 iPhone Duo 模拟器看合上、打开、半折、旋转和左右分屏几种状态。
+- 改到布局时，用 Xcode 设备中心里的 iPhone Duo 模拟器看合上、打开、半折、旋转和左右分屏几种状态；iPad 模拟器看横竖屏和窗口拉窄。
 
 ## 系统版本兼容
 
@@ -70,6 +74,19 @@
 - 所有面向用户的文案必须支持本地化，使用 iOS 原生本地化资源，不直接硬编码仅适用于单一语言的文案。
 - 新增面向用户的文案要同时提供 en、zh-Hans、zh-Hant 三种；繁体用台湾通行的说法（帳戶、記帳、資料、設定、登入等），不要只做逐字转换。`LocalizationCompletenessTests` 会检查三种语言是否齐全。
 - 所有界面必须同时适配浅色和深色外观；优先使用系统语义色或在 Asset Catalog 中配置的动态颜色，避免写死只适用于单一外观的颜色值。
+
+## 系统权限（通知、麦克风、语音识别、相机、面容 ID 等）
+
+- 不缓存权限状态：用户随时能在系统设置里关掉，每次用之前都现查（`authorizationStatus` 这类查询很便宜）。统一入口在 `Support/SystemPermission.swift`，新增权限往这里加。
+- 三种状态分开处理：
+  - 没问过：在用户点到这个功能的那一刻请求，不在启动或引导页提前要。
+  - 拒绝过或受限：系统不会再弹窗，不能静默失败；弹窗说明原因，给「去设置」（`SystemPermission.openAppSettings()`）。
+  - 已允许：照常用。
+- 真正碰硬件（打开麦克风、相机）的最底层再查一次，防止上层漏查（参考 `VoiceAudioCapture.open`）。
+- 后台才生效的功能（每日提醒、订阅扣费提醒）：App 里的开关不跟着系统改，保留用户的选择；页面出现和回到前台时现查（`refreshesNotificationPermission(into:)`），开关开着但系统关了，就在开关下面放 `SystemPermissionOffNotice`；重排通知前也要查。
+- 先查权限再打开界面：例如拍照先确认相机权限再弹取景器，否则拒绝时只看到一片黑。
+- 用系统自带、不需要权限的组件时不要多要权限：相册用 `PhotosPicker`（在系统进程里选图，不用相册权限）；面容 ID 用 `.deviceOwnerAuthentication`，失败或不允许时系统自动退回设备密码。
+- 新增权限要在 `yadoA-Info.plist` 写用途说明，并同步 `InfoPlist.xcstrings` 三种语言。
 
 ## 小组件
 

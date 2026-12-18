@@ -56,6 +56,9 @@ struct AIChatComposer: View {
     /// 是否打开相机。
     @State private var isCameraPresented = false
 
+    /// 相机权限被拒绝或受限时，说明原因并给「去设置」。
+    @State private var isCameraDeniedPresented = false
+
     /// 是否正在读取和压缩图片。
     @State private var isPreparingImages = false
 
@@ -113,6 +116,9 @@ struct AIChatComposer: View {
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 8)
+        // 和消息列表同宽居中；渐隐的纸色底仍铺满整个宽度
+        .frame(maxWidth: ReadableContentWidth.maxContentWidth)
+        .frame(maxWidth: .infinity)
         .background {
             LinearGradient(
                 stops: [.init(color: Color(.paperBackground).opacity(0), location: 0), .init(color: Color(.paperBackground), location: 0.3)],
@@ -145,6 +151,25 @@ struct AIChatComposer: View {
                 Task { await addImages([data]) }
             }
             .ignoresSafeArea()
+        }
+        .alert(localized("voice.chat.camera.denied.title"), isPresented: $isCameraDeniedPresented) {
+            Button(localized("reminder.denied.settings")) {
+                SystemPermission.openAppSettings()
+            }
+            Button(localized("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(localized("voice.chat.camera.denied.message"))
+        }
+    }
+
+    /// 拍照前现查相机权限：没问过的弹系统窗，拒绝过的提示去设置；不提前打开取景器，否则拒绝时只看到一片黑。
+    private func openCamera() {
+        Task {
+            if await SystemPermission.requestCameraAccess() {
+                isCameraPresented = true
+            } else {
+                isCameraDeniedPresented = true
+            }
         }
     }
 
@@ -271,7 +296,7 @@ struct AIChatComposer: View {
             }
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 attachOption("voice.chat.attach.camera", symbol: "camera") {
-                    isCameraPresented = true
+                    openCamera()
                 }
             }
             attachOption("voice.chat.attach.paste", symbol: "doc.on.clipboard") {

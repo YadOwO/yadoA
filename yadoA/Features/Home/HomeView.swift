@@ -160,9 +160,12 @@ private struct HomeQueryContent: View {
         // 会话卡片浮在明细之上。iPhone 的 iOS 26.1 起麦克风在 Tab Bar 附属栏里，卡片出现在附属栏上方；
         // 其他情况麦克风悬浮在这里且不带整条底栏，居中放置以避开右侧的金额列，卡片出现在它上方。
         // 明细自己按麦克风高度留白，不用 `voiceBookkeepingDock()` 的安全区留白。
+        // iPad 上语音区域挂在整个 Tab 的右下角（`voiceCornerDock(isShown:)`），这里不挂，明细也不再自己留白。
         .overlay(alignment: .bottom) {
-            VoiceBookkeepingDock { height in
-                addButtonClearance = height
+            if !VoiceMicPlacement.usesCornerDock {
+                VoiceBookkeepingDock { height in
+                    addButtonClearance = height
+                }
             }
         }
         .toolbar {
@@ -304,7 +307,7 @@ private struct HomeQueryContent: View {
                     selectedMonth: activeMonth,
                     rowMarks: rowMarks,
                     scrollRequest: scrollRequest,
-                    bottomClearance: addButtonClearance,
+                    bottomClearance: VoiceMicPlacement.usesCornerDock ? 0 : addButtonClearance,
                     subscriptionHint: subscriptionHint(in: activeMonth),
                     areAmountsVisible: areAmountsVisible,
                     onOpenLedgerFindings: openLedgerFindings,
