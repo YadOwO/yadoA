@@ -30,12 +30,52 @@ nonisolated enum BillImportTextEncoding {
         if bytes.count >= 2, bytes[0] == 0xFE, bytes[1] == 0xFF {
             return String(data: data.dropFirst(2), encoding: .utf16BigEndian)
         }
+        // HTML 或 XML 自己声明了编码（`<meta charset=gbk>`、`<?xml encoding="gb2312"?>`）就照它解，解不出再往下试
+        if let declared = declaredEncoding(in: data), let text = String(data: data, encoding: declared) {
+            return text
+        }
         for encoding in [String.Encoding.utf8, gb18030, big5, .windowsCP1252] {
             if let text = String(data: data, encoding: encoding) {
                 return text
             }
         }
         return String(data: data, encoding: .isoLatin1)
+    }
+}
+
+extension BillImportTextEncoding {
+    /// 看文件开头 2 KB 里 HTML 的 `<meta charset=…>` / `content="…; charset=…"`，或 XML 声明里的 `encoding="…"`。
+    ///
+    /// 只有开头出现 `<meta` 或 `<?xml` 才找，普通 CSV 不受影响。只认中文账单常见的几种：GBK 系、Big5、UTF-8、Windows-1252 / Latin-1。
+    ///
+    /// - Parameter data: 文件字节。
+    /// - Returns: 声明的编码；没有声明或不认识为 nil。
+    static func declaredEncoding(in data: Data) -> String.Encoding? {
+        guard let head = String(data: data.prefix(2048), encoding: .isoLatin1)?.lowercased(),
+              head.contains("<meta") || head.contains("<?xml")
+        else { return nil }
+        for key in ["charset=", "encoding="] {
+            guard let range = head.range(of: key) else { continue }
+            var name = ""
+            for character in head[range.upperBound...] {
+                if name.isEmpty, character == "\"" || character == "'" || character == " " { continue }
+                guard character.isASCII, character.isLetter || character.isNumber || character == "-" || character == "_" else { break }
+                name.append(character)
+            }
+            switch name {
+            case "gbk", "gb2312", "gb18030", "gb_2312-80", "x-gbk":
+                return gb18030
+            case "big5", "big5-hkscs":
+                return big5
+            case "utf-8", "utf8":
+                return .utf8
+            case "iso-8859-1", "latin1", "windows-1252":
+                return .windowsCP1252
+            default:
+                continue
+            }
+        }
+        return nil
     }
 }
 

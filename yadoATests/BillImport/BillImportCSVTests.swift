@@ -100,7 +100,8 @@ struct BillImportCSVTests {
             try BillImportFileReader.read(data: Data("\n\n,,\n".utf8), fileName: "blank.csv", password: nil)
         }
         let xls = Data([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0])
-        #expect(throws: BillImportReadError.unsupportedType) {
+        // 只有文件头的 OLE 文件：认得是老 Excel 外壳，但被截断读不出
+        #expect(throws: BillImportReadError.unreadable) {
             try BillImportFileReader.read(data: xls, fileName: "old.xls", password: nil)
         }
         #expect(throws: BillImportReadError.unsupportedType) {

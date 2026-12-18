@@ -1,6 +1,6 @@
 import Foundation
 
-/// 读 xlsx 的第一张表：共享字符串（含富文本）、日期样式、`date1904`，表格本身用 `XMLParser` 流式解析。
+/// 读 xlsx：每张可见工作表读成一张文字表。共享字符串（含富文本）、日期样式、`date1904`、合并单元格，表格本身用 `XMLParser` 流式解析。
 nonisolated enum BillImportXLSXReader {
     /// 一行最多读多少列，再往右的格不要（有的表把格式刷到 XFD 列）。
     static let maxColumns = 512
@@ -11,19 +11,22 @@ nonisolated enum BillImportXLSXReader {
             && archive.entries.contains { $0.name.hasPrefix("xl/") }
     }
 
-    /// 读出第一张可见的表。
+    /// 读出每张可见的表；合并单元格的值抄到整个区域。
     ///
     /// - Parameters:
     ///   - archive: xlsx 的 zip。
     ///   - password: 条目加密时用（xlsx 本身一般不加密）。
-    ///   - maxRows: 最多多少行（整行全空的不算）。
-    /// - Returns: 全部非空行，每格已清理。
+    ///   - maxRows: 所有表加起来最多多少行（整行全空的不算）。
+    /// - Returns: 按工作簿顺序的可见工作表（没有可见表时是第一张隐藏表），每格已清理。
     /// - Throws: `BillImportReadError`。
-    static func read(_ archive: BillImportZipArchive, password: String?, maxRows: Int = BillImportLimits.maxRows) throws -> [[String]] {
+    static func read(
+        _ archive: BillImportZipArchive,
+        password: String?,
+        maxRows: Int = BillImportLimits.maxRows
+    ) throws -> [(name: String, rows: [[String]])] {
         let workbook = try parseWorkbook(archive, password: password)
-        guard let worksheet = Self.sheetEntry(in: archive, workbook: workbook, password: password) else {
-            throw BillImportReadError.unreadable
-        }
+        let worksheets = Self.sheetEntries(in: archive, workbook: workbook, password: password)
+        guard !worksheets.isEmpty else { throw BillImportReadError.unreadable }
 
         var sharedStrings: [String] = []
         if let entry = archive.entry(named: "xl/sharedStrings.xml") {
@@ -34,22 +37,45 @@ nonisolated enum BillImportXLSXReader {
             styles = try parseStyles(archive.contents(of: entry, password: password))
         }
 
-        let sheetBytes = try archive.contents(of: worksheet, password: password)
-        let delegate = SheetParserDelegate(
-            sharedStrings: sharedStrings,
-            styles: styles,
-            date1904: workbook.date1904,
-            maxRows: maxRows
-        )
-        let parser = XMLParser(data: Data(sheetBytes))
-        parser.shouldResolveExternalEntities = false
-        parser.delegate = delegate
-        let succeeded = parser.parse()
-        if delegate.exceededRows {
-            throw BillImportReadError.tooLarge
+        var result: [(name: String, rows: [[String]])] = []
+        var totalRows = 0
+        var failed = false
+        for worksheet in worksheets {
+            let sheetBytes = try archive.contents(of: worksheet.entry, password: password)
+            let delegate = SheetParserDelegate(
+                sharedStrings: sharedStrings,
+                styles: styles,
+                date1904: workbook.date1904,
+                maxRows: maxRows
+            )
+            let parser = XMLParser(data: Data(sheetBytes))
+            parser.shouldResolveExternalEntities = false
+            parser.delegate = delegate
+            let succeeded = parser.parse()
+            if delegate.exceededRows {
+                throw BillImportReadError.tooLarge
+            }
+            guard succeeded || !delegate.rows.isEmpty else {
+                failed = true
+                continue
+            }
+
+            var rows = delegate.rows
+            if !delegate.mergeRanges.isEmpty {
+                // 空行已经丢了，按原来的行号放回稀疏表再抄合并单元格的值
+                var grid: [Int: [String]] = [:]
+                for (index, row) in rows.enumerated() {
+                    grid[delegate.rowNumbers[index]] = row
+                }
+                BillImportMergedCells.fill(&grid, ranges: delegate.mergeRanges)
+                rows = BillImportMergedCells.compact(grid)
+            }
+            totalRows += rows.count
+            guard totalRows <= maxRows else { throw BillImportReadError.tooLarge }
+            result.append((worksheet.name, rows))
         }
-        guard succeeded || !delegate.rows.isEmpty else { throw BillImportReadError.unreadable }
-        return delegate.rows
+        if result.isEmpty, failed { throw BillImportReadError.unreadable }
+        return result
     }
 
     // MARK: - 工作簿
@@ -64,6 +90,8 @@ nonisolated enum BillImportXLSXReader {
 
     /// 工作簿里的一张表。
     nonisolated struct Sheet: Sendable {
+        /// 工作表名。
+        var name: String
         /// 在 `workbook.xml.rels` 里的关系 ID。
         var relationID: String
         /// 是否隐藏。
@@ -85,7 +113,8 @@ nonisolated enum BillImportXLSXReader {
             case "sheet":
                 guard let relationID = BillImportXLSXReader.attribute("id", in: attributes) else { return }
                 let state = BillImportXLSXReader.attribute("state", in: attributes) ?? "visible"
-                workbook.sheets.append(Sheet(relationID: relationID, hidden: state != "visible"))
+                let name = BillImportXLSXReader.attribute("name", in: attributes) ?? ""
+                workbook.sheets.append(Sheet(name: name, relationID: relationID, hidden: state != "visible"))
             default:
                 break
             }
@@ -93,12 +122,12 @@ nonisolated enum BillImportXLSXReader {
         return workbook
     }
 
-    /// 找第一张可见表对应的条目；对不上关系时退回 `xl/worksheets/` 下的第一个文件。
-    private static func sheetEntry(
+    /// 找每张可见表对应的条目（按工作簿顺序）；一张都对不上时退回第一张隐藏表，再退回 `xl/worksheets/` 下的第一个文件。
+    private static func sheetEntries(
         in archive: BillImportZipArchive,
         workbook: Workbook,
         password: String?
-    ) -> BillImportZipArchive.Entry? {
+    ) -> [(name: String, entry: BillImportZipArchive.Entry)] {
         var targets: [String: String] = [:]
         if let entry = archive.entry(named: "xl/_rels/workbook.xml.rels"),
            let bytes = try? archive.contents(of: entry, password: password) {
@@ -111,16 +140,24 @@ nonisolated enum BillImportXLSXReader {
             }
         }
 
-        let ordered = workbook.sheets.filter { !$0.hidden } + workbook.sheets.filter { $0.hidden }
-        for sheet in ordered {
-            guard let target = targets[sheet.relationID] else { continue }
-            if let entry = archive.entry(named: resolvedPath(target)) {
-                return entry
-            }
+        func resolve(_ sheet: Sheet) -> (name: String, entry: BillImportZipArchive.Entry)? {
+            guard let target = targets[sheet.relationID],
+                  let entry = archive.entry(named: resolvedPath(target))
+            else { return nil }
+            return (sheet.name, entry)
         }
-        return archive.entries
-            .filter { $0.name.hasPrefix("xl/worksheets/") && $0.name.hasSuffix(".xml") && !$0.name.contains("_rels") }
-            .min { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+
+        let visible = workbook.sheets.filter { !$0.hidden }.compactMap { resolve($0) }
+        if !visible.isEmpty { return visible }
+        if let hidden = workbook.sheets.filter({ $0.hidden }).compactMap({ resolve($0) }).first {
+            return [hidden]
+        }
+        if let entry = archive.entries
+            .filter({ $0.name.hasPrefix("xl/worksheets/") && $0.name.hasSuffix(".xml") && !$0.name.contains("_rels") })
+            .min(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) {
+            return [("Sheet1", entry)]
+        }
+        return []
     }
 
     /// 关系里的 Target 换成 zip 里的路径：`/xl/...` 去掉开头斜杠，相对路径接在 `xl/` 后面。
@@ -237,9 +274,13 @@ nonisolated enum BillImportXLSXReader {
 
     /// 日期、时间样式的数字格写成文字：日期 `yyyy-MM-dd HH:mm:ss`（没有时刻的只写日期），不到一天的时间格写 `HH:mm:ss`。
     static func displayDate(_ raw: String, style: CellStyle, date1904: Bool) -> String {
-        guard let serial = Double(raw), let value = BillImportDateMath.excelSerial(serial, date1904: date1904) else {
-            return raw
-        }
+        guard let serial = Double(raw) else { return raw }
+        return displayDate(serial: serial, style: style, date1904: date1904) ?? raw
+    }
+
+    /// 同上，直接给序列号（xls 读出来的就是数）；序列号超出范围时为 nil。
+    static func displayDate(serial: Double, style: CellStyle, date1904: Bool) -> String? {
+        guard let value = BillImportDateMath.excelSerial(serial, date1904: date1904) else { return nil }
         if style == .time, serial < 1 {
             return value.timeText
         }
@@ -375,8 +416,13 @@ private nonisolated final class SheetParserDelegate: NSObject, XMLParserDelegate
     private let maxRows: Int
 
     private(set) var rows: [[String]] = []
+    /// 和 `rows` 一一对应的行号（0 起），合并单元格要按行号找。
+    private(set) var rowNumbers: [Int] = []
+    private(set) var mergeRanges: [BillImportMergeRange] = []
     private(set) var exceededRows = false
 
+    private var currentRowNumber = 0
+    private var lastRowNumber = -1
     private var row: [String] = []
     private var nextColumn = 0
     private var cellColumn = 0
@@ -408,6 +454,17 @@ private nonisolated final class SheetParserDelegate: NSObject, XMLParserDelegate
         case "row":
             row = []
             nextColumn = 0
+            if let number = attributeDict["r"].flatMap({ Int($0) }), number >= 1 {
+                currentRowNumber = number - 1
+            } else {
+                currentRowNumber = lastRowNumber + 1
+            }
+            lastRowNumber = currentRowNumber
+        case "mergeCell":
+            if mergeRanges.count < 100_000,
+               let range = attributeDict["ref"].flatMap({ BillImportMergedCells.range(fromReference: $0) }) {
+                mergeRanges.append(range)
+            }
         case "c":
             cellColumn = attributeDict["r"].flatMap { BillImportXLSXReader.columnIndex(fromReference: $0) } ?? nextColumn
             cellType = attributeDict["t"] ?? ""
@@ -506,6 +563,7 @@ private nonisolated final class SheetParserDelegate: NSObject, XMLParserDelegate
             return
         }
         rows.append(row)
+        rowNumbers.append(currentRowNumber)
         row = []
     }
 }
