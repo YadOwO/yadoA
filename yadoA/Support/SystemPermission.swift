@@ -53,6 +53,25 @@ enum SystemPermission {
         }
     }
 
+    /// 提示里点「去设置」时调用：从没问过通知权限时就地弹系统窗，拒绝过的才打开系统设置。
+    ///
+    /// 订阅会经同步和备份带到新手机，新手机上的 App 可能从没要过通知权限；
+    /// 这时系统设置里还没有本 App 的通知开关，直接去设置也打不开，所以先请求一次。
+    ///
+    /// - Returns: 现在能不能发通知；拒绝过时为 `false`，同时已打开系统设置。
+    static func requestNotificationAccessOrOpenSettings() async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        if status == .notDetermined {
+            return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        }
+        if isNotificationAllowed(status) {
+            return true
+        }
+        openAppSettings()
+        return false
+    }
+
     /// 打开系统设置里本 App 的那一页。
     static func openAppSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
@@ -69,6 +88,9 @@ struct SystemPermissionOffNotice: View {
     /// 已本地化的说明，例如「系统通知已关闭，收不到每日提醒。」
     let message: String
 
+    /// 能不能发通知的状态；点「去设置」时就地请求权限，结果写回这里，提示随之消失。
+    @Binding var isAllowed: Bool
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "bell.slash")
@@ -81,14 +103,16 @@ struct SystemPermissionOffNotice: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(AccountLocalization.string("reminder.denied.settings", locale: locale)) {
-                SystemPermission.openAppSettings()
+                Task { isAllowed = await SystemPermission.requestNotificationAccessOrOpenSettings() }
             }
             .font(.footnote.weight(.medium))
             .buttonStyle(.borderless)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { SystemPermission.openAppSettings() }
+        .accessibilityAction {
+            Task { isAllowed = await SystemPermission.requestNotificationAccessOrOpenSettings() }
+        }
     }
 }
 

@@ -464,7 +464,7 @@ struct SettingsView: View {
 
         // 开关开着但系统通知被关了：开关保持用户的选择，到系统里打开通知后提醒自动恢复
         if isReminderEnabled, !isNotificationAllowed {
-            SystemPermissionOffNotice(message: text("reminder.notifications_off"))
+            SystemPermissionOffNotice(message: text("reminder.notifications_off"), isAllowed: $isNotificationAllowed)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
                 .accessibilityIdentifier("settings-reminder-notifications-off")

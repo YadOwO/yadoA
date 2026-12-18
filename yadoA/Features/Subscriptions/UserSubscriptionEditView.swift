@@ -1129,7 +1129,10 @@ struct UserSubscriptionEditView: View {
                         reminderRow
                         // 已经设着的提醒，系统通知后来被关了：保留设置，提示去设置里打开
                         if reminderDaysBefore != nil, !isNotificationAllowed {
-                            SystemPermissionOffNotice(message: text("subscription.reminder.notifications_off"))
+                            SystemPermissionOffNotice(
+                                message: text("subscription.reminder.notifications_off"),
+                                isAllowed: $isNotificationAllowed
+                            )
                                 .ledgerCardRow()
                                 .accessibilityIdentifier("subscription-edit-reminder-notifications-off")
                         }
