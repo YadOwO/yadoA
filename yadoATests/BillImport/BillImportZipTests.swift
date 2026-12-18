@@ -118,6 +118,24 @@ struct BillImportZipTests {
         }
     }
 
+    @Test("ZIP64 定位记录里的偏移写成 0xFFFFFFFFFFFFFFFF：报打不开，不崩溃")
+    func zip64OverflowingOffset() {
+        // ZIP64 定位记录（20 字节）：签名、磁盘号、ZIP64 目录结尾的偏移（全 FF）、磁盘总数
+        var bytes: [UInt8] = [0x50, 0x4B, 0x06, 0x07]
+        bytes += [0, 0, 0, 0]
+        bytes += [UInt8](repeating: 0xFF, count: 8)
+        bytes += [1, 0, 0, 0]
+        // 目录结尾（22 字节）：目录大小和偏移都写成 0xFFFFFFFF，要去读 ZIP64
+        bytes += [0x50, 0x4B, 0x05, 0x06]
+        bytes += [0, 0, 0, 0, 0, 0, 0, 0]
+        bytes += [0xFF, 0xFF, 0xFF, 0xFF]
+        bytes += [0xFF, 0xFF, 0xFF, 0xFF]
+        bytes += [0, 0]
+        #expect(throws: BillImportReadError.unreadable) {
+            _ = try BillImportZipArchive(bytes: bytes)
+        }
+    }
+
     // MARK: - 已知向量
 
     @Test("CRC-32 已知向量")

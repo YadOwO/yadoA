@@ -21,30 +21,33 @@ struct BillImportLedgerStoreTests {
         #expect(info.importedAt == importedAt)
         let context = fixture.container.modelContainer.makeManualSaveContext()
         let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
-        #expect(transactions.count == 3)
-        #expect(transactions.allSatisfy { $0.accountID == Account.unlinkedID })
-        #expect(transactions.allSatisfy { $0.currencyCode == "CNY" })
+        // 夹具里还有一笔手记在现金账户上的支出
+        #expect(transactions.count == 4)
+        let imported = transactions.filter { $0.accountID == Account.unlinkedID }
+        #expect(imported.count == 3)
+        #expect(imported.allSatisfy { $0.currencyCode == "CNY" })
         #expect(try context.account(id: Account.unlinkedID) != nil)
 
+        // 导入没动现金余额：仍是夹具手记那笔之后的 9
         let cash = try #require(try context.account(id: fixture.cashID))
-        #expect(cash.balance == 10)
+        #expect(cash.balance == 9)
 
         // 分类被删掉（这里是不存在的自定义分类）的放进「其他」
-        let other = transactions.first { $0.note == "找不到的分类" }
+        let other = imported.first { $0.note == "找不到的分类" }
         #expect(other?.categoryRawValue == BookkeepingCategoryKey.other)
-        let lunch = transactions.first { $0.note == "午饭" }
+        let lunch = imported.first { $0.note == "午饭" }
         #expect(lunch?.categoryRawValue == ExpenseCategory.dining.rawValue)
         #expect(lunch?.amount == Decimal(string: "28.5"))
         #expect(lunch?.transactionDay == 20_241_231)
 
         // 从新到旧每笔早 1 毫秒：同一天里的先后和文件一致
-        let refund = transactions.first { $0.note == "退货退款" }
+        let refund = imported.first { $0.note == "退货退款" }
         let lunchSavedAt = try #require(lunch?.savedAt)
         let refundSavedAt = try #require(refund?.savedAt)
         #expect(lunchSavedAt > refundSavedAt)
 
         let ledgerIDs = Set(try context.fetch(FetchDescriptor<SyncLedgerEntry>()).map(\.recordID))
-        #expect(transactions.allSatisfy { ledgerIDs.contains($0.id) })
+        #expect(imported.allSatisfy { ledgerIDs.contains($0.id) })
     }
 
     @Test("写入后记下撤销记录；读账本已有收支能读到这几笔")
@@ -110,9 +113,10 @@ struct BillImportLedgerStoreTests {
             savedAt: importedAt.addingTimeInterval(60)
         )
 
-        let removed = try await fixture.undo.undo()
+        let result = try await fixture.undo.undo()
 
-        #expect(removed == 3)
+        #expect(result.removed == 3)
+        #expect(result.skipped == 0)
         let context = fixture.container.modelContainer.makeManualSaveContext()
         let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
         #expect(transactions.count == 2)
@@ -251,9 +255,9 @@ struct BillImportLedgerStoreTests {
             savedAt: importedAt.addingTimeInterval(60)
         )
 
-        let removed = try await fixture.undo.undo()
+        let result = try await fixture.undo.undo()
 
-        #expect(removed == 2)
+        #expect(result.removed == 2)
         let after = try fixture.container.modelContainer.makeManualSaveContext().fetch(FetchDescriptor<BookkeepingCategory>())
         #expect(after.first { $0.key == drivingKey }?.isTombstoned == false)
         #expect(after.first { $0.key == lotteryKey }?.isTombstoned == true)

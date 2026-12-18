@@ -76,7 +76,9 @@ struct BillImportAPI: BillImportAIClient {
     }
 
     func recipe(_ request: BillImportRecipeRequest) async throws -> BillImportRecipe {
-        let data = try await post(path: Self.recipePath, body: request)
+        // 首次和补救的请求都在这里按服务端 128 KB 的上限缩一遍
+        let body = BillImportSampler.fittedToBodyLimit(request)
+        let data = try await post(path: Self.recipePath, body: body)
         guard let recipe = try? JSONDecoder().decode(BillImportRecipe.self, from: data) else {
             throw BillImportAIError.unavailable
         }

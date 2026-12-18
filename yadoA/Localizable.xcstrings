@@ -21681,6 +21681,30 @@
         }
       }
     },
+    "bill_import.undo.success.partial" : {
+      "comment" : "撤销上次导入完成：删掉了几笔，还有几笔导入后改过、删不了",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed %1$@ imported entries. %2$@ couldn't be removed because they were changed afterward—delete them in your ledger."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删掉了导入的 %1$@ 笔账，还有 %2$@ 笔导入后改过、没法删除，请到账本里手动删。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪掉了匯入的 %1$@ 筆帳，還有 %2$@ 筆匯入後改過、無法刪除，請到帳本裡手動刪除。"
+          }
+        }
+      }
+    },
     "bill_import.undo.title" : {
       "comment" : "设置 › 数据：撤销上次导入其他 App 账单",
       "extractionState" : "manual",

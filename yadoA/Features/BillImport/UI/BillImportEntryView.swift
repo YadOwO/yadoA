@@ -125,8 +125,8 @@ struct BillImportUndoEntryView<Divider: View>: View {
     /// 正在撤销，在图标位置转圈。
     @State private var isUndoing = false
 
-    /// 刚撤销完删掉了几笔，用于完成提示。
-    @State private var removedCount: Int?
+    /// 刚撤销完的结果（删掉几笔、跳过几笔），用于完成提示。
+    @State private var undoResult: BillImportUndoResult?
 
     /// 撤销失败的原因。
     @State private var failure: BillImportUndoError?
@@ -189,12 +189,12 @@ struct BillImportUndoEntryView<Divider: View>: View {
         }
         .alert(
             text("profile.undo.success.title"),
-            isPresented: isPresented($removedCount),
-            presenting: removedCount
+            isPresented: isPresented($undoResult),
+            presenting: undoResult
         ) { _ in
             Button(text("common.done")) {}
-        } message: { count in
-            Text(successMessage(removed: count))
+        } message: { result in
+            Text(successMessage(for: result))
         }
         .alert(
             text("profile.undo.error.title"),
@@ -216,15 +216,15 @@ struct BillImportUndoEntryView<Divider: View>: View {
     private func undo() async {
         isUndoing = true
         defer { isUndoing = false }
-        var removed = 0
+        var result = BillImportUndoResult(removed: 0, skipped: 0)
         do {
             let didRun = try await DataOperationActivity.shared.run {
-                removed = try await service.undo()
+                result = try await service.undo()
             }
             // 恢复、清除或其他撤销正在进行（入口已禁用，正常走不到）：什么都不做
             guard didRun else { return }
             AppHaptics.play(.restore)
-            removedCount = removed
+            undoResult = result
         } catch {
             AppHaptics.play(.error)
             failure = error as? BillImportUndoError ?? .undoFailed
@@ -263,13 +263,21 @@ struct BillImportUndoEntryView<Divider: View>: View {
         return message + "\n" + text("bill_import.undo.confirm.categories")
     }
 
-    /// 完成提示正文：删掉了几笔；这批账都已经不在时另说一句。
-    private func successMessage(removed: Int) -> String {
-        guard removed > 0 else { return text("bill_import.undo.success.gone") }
+    /// 完成提示正文：删掉了几笔；有删不了的另说还剩几笔要手动删；这批账都已经不在时另说一句。
+    private func successMessage(for result: BillImportUndoResult) -> String {
+        if result.skipped > 0 {
+            return String(
+                format: text("bill_import.undo.success.partial"),
+                locale: locale,
+                result.removed.formatted(.number.locale(locale)),
+                result.skipped.formatted(.number.locale(locale))
+            )
+        }
+        guard result.removed > 0 else { return text("bill_import.undo.success.gone") }
         return String(
             format: text("bill_import.undo.success.message"),
             locale: locale,
-            removed.formatted(.number.locale(locale))
+            result.removed.formatted(.number.locale(locale))
         )
     }
 
