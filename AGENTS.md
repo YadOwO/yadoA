@@ -75,6 +75,19 @@
 - 新增面向用户的文案要同时提供 en、zh-Hans、zh-Hant 三种；繁体用台湾通行的说法（帳戶、記帳、資料、設定、登入等），不要只做逐字转换。`LocalizationCompletenessTests` 会检查三种语言是否齐全。
 - 所有界面必须同时适配浅色和深色外观；优先使用系统语义色或在 Asset Catalog 中配置的动态颜色，避免写死只适用于单一外观的颜色值。
 
+## 系统权限（通知、麦克风、语音识别、相机、面容 ID 等）
+
+- 不缓存权限状态：用户随时能在系统设置里关掉，每次用之前都现查（`authorizationStatus` 这类查询很便宜）。统一入口在 `Support/SystemPermission.swift`，新增权限往这里加。
+- 三种状态分开处理：
+  - 没问过：在用户点到这个功能的那一刻请求，不在启动或引导页提前要。
+  - 拒绝过或受限：系统不会再弹窗，不能静默失败；弹窗说明原因，给「去设置」（`SystemPermission.openAppSettings()`）。
+  - 已允许：照常用。
+- 真正碰硬件（打开麦克风、相机）的最底层再查一次，防止上层漏查（参考 `VoiceAudioCapture.open`）。
+- 后台才生效的功能（每日提醒、订阅扣费提醒）：App 里的开关不跟着系统改，保留用户的选择；页面出现和回到前台时现查（`refreshesNotificationPermission(into:)`），开关开着但系统关了，就在开关下面放 `SystemPermissionOffNotice`；重排通知前也要查。
+- 先查权限再打开界面：例如拍照先确认相机权限再弹取景器，否则拒绝时只看到一片黑。
+- 用系统自带、不需要权限的组件时不要多要权限：相册用 `PhotosPicker`（在系统进程里选图，不用相册权限）；面容 ID 用 `.deviceOwnerAuthentication`，失败或不允许时系统自动退回设备密码。
+- 新增权限要在 `yadoA-Info.plist` 写用途说明，并同步 `InfoPlist.xcstrings` 三种语言。
+
 ## 小组件
 
 - 小组件扩展是 target `yadoAWidgets`（文件夹 `yadoAWidgets/`），App 打包时嵌进去。包名在 App 后面加 `.widgets`：dev `top.yado1225.yadoA.dev.widgets`，线上 `top.yado1225.yadoA.widgets`。

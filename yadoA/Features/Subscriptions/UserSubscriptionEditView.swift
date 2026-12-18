@@ -169,6 +169,9 @@ struct UserSubscriptionEditView: View {
     /// 打开提醒时通知权限被拒绝。
     @State private var isReminderDeniedPresented = false
 
+    /// 系统里是否允许发通知；页面出现和回到前台时现查。设了提醒但这里为 false 时，在提醒那一行下面提示去设置。
+    @State private var isNotificationAllowed = true
+
     /// 最近一次保存或删除是否失败。
     @State private var isOperationFailed = false
 
@@ -493,7 +496,9 @@ struct UserSubscriptionEditView: View {
         .onChange(of: reminderDaysBefore) { oldValue, newValue in
             guard oldValue == nil, newValue != nil else { return }
             Task {
-                if await !BookkeepingReminderScheduler.requestAuthorization() {
+                let isAllowed = await BookkeepingReminderScheduler.requestAuthorization()
+                isNotificationAllowed = isAllowed
+                if !isAllowed {
                     reminderDaysBefore = nil
                     // 自动设的提醒被拒就算了，不弹提示；用户自己选的才提示去设置里打开
                     if isReminderAutoSet {
@@ -528,11 +533,10 @@ struct UserSubscriptionEditView: View {
         } message: {
             Text(text(wasLinked ? "subscription.delete.message.linked" : "subscription.delete.message"))
         }
+        .refreshesNotificationPermission(into: $isNotificationAllowed)
         .alert(text("reminder.denied.title"), isPresented: $isReminderDeniedPresented) {
             Button(text("reminder.denied.settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
+                SystemPermission.openAppSettings()
             }
             Button(text("common.cancel"), role: .cancel) {}
         } message: {
@@ -1123,6 +1127,15 @@ struct UserSubscriptionEditView: View {
                     }
                     if status != .cancelled {
                         reminderRow
+                        // 已经设着的提醒，系统通知后来被关了：保留设置，提示去设置里打开
+                        if reminderDaysBefore != nil, !isNotificationAllowed {
+                            SystemPermissionOffNotice(
+                                message: text("subscription.reminder.notifications_off"),
+                                isAllowed: $isNotificationAllowed
+                            )
+                                .ledgerCardRow()
+                                .accessibilityIdentifier("subscription-edit-reminder-notifications-off")
+                        }
                     }
                     startDayRow
                     bookkeepingRows

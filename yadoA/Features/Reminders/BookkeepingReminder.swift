@@ -89,8 +89,7 @@ enum BookkeepingReminderScheduler {
             withIdentifiers: (0 ..< BookkeepingReminder.scheduledDays).map(BookkeepingReminder.identifier(at:))
         )
         guard defaults.bool(forKey: BookkeepingReminder.isEnabledKey) else { return }
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
+        guard await SystemPermission.isNotificationAllowed() else { return }
 
         let storedMinutes = defaults.object(forKey: BookkeepingReminder.minutesKey) as? Int
         let fires = BookkeepingReminder.fireComponents(

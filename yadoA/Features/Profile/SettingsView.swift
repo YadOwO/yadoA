@@ -53,6 +53,8 @@ struct SettingsView: View {
     @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
     /// 打开提醒时发现通知权限被拒绝。
     @State private var isReminderDeniedPresented = false
+    /// 系统里是否允许发通知；页面出现和回到前台时现查。提醒开着但这里为 false 时，在开关下面提示去设置。
+    @State private var isNotificationAllowed = true
     /// 打开应用锁时发现设备没设置密码，提示先去系统设置里设置。
     @State private var isAppLockPasscodeRequiredPresented = false
     /// 默认账户选择沿用现有独立弹层流程。
@@ -408,9 +410,7 @@ struct SettingsView: View {
         }
         .alert(text("reminder.denied.title"), isPresented: $isReminderDeniedPresented) {
             Button(text("reminder.denied.settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
+                SystemPermission.openAppSettings()
             }
             Button(text("common.cancel"), role: .cancel) {}
         } message: {
@@ -419,14 +419,13 @@ struct SettingsView: View {
         .alert(text("settings.app_lock.passcode_required.title"), isPresented: $isAppLockPasscodeRequiredPresented) {
             // 「去设置」文案是通用的，复用提醒权限被拒时的同一个键
             Button(text("reminder.denied.settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
+                SystemPermission.openAppSettings()
             }
             Button(text("common.cancel"), role: .cancel) {}
         } message: {
             Text(text("settings.app_lock.passcode_required.message"))
         }
+        .refreshesNotificationPermission(into: $isNotificationAllowed)
         .onChange(of: reminderMinutes) { _, _ in
             Task { await rescheduleReminders() }
         }
@@ -472,6 +471,14 @@ struct SettingsView: View {
         .padding(.vertical, 14)
         .accessibilityIdentifier("settings-reminder")
 
+        // 开关开着但系统通知被关了：开关保持用户的选择，到系统里打开通知后提醒自动恢复
+        if isReminderEnabled, !isNotificationAllowed {
+            SystemPermissionOffNotice(message: text("reminder.notifications_off"), isAllowed: $isNotificationAllowed)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
+                .accessibilityIdentifier("settings-reminder-notifications-off")
+        }
+
         if isReminderEnabled {
             ProfileSettingsRowDivider()
 
@@ -511,9 +518,14 @@ struct SettingsView: View {
     /// - Parameter isEnabled: 用户想要的开关状态。
     private func setReminderEnabled(_ isEnabled: Bool) {
         Task {
-            if isEnabled, await !BookkeepingReminderScheduler.requestAuthorization() {
-                isReminderDeniedPresented = true
-                return
+            if isEnabled {
+                // 每次打开都现问：没问过的弹系统窗，拒绝过的直接提示去设置
+                guard await BookkeepingReminderScheduler.requestAuthorization() else {
+                    isNotificationAllowed = false
+                    isReminderDeniedPresented = true
+                    return
+                }
+                isNotificationAllowed = true
             }
             isReminderEnabled = isEnabled
             await rescheduleReminders()
