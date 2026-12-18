@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 #if DEBUG
 import os
 #endif
@@ -615,6 +616,16 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
                     }
                 }
         }
+        // 铺在 TabHostingController 内部，覆盖 NavigationSplitView 上方的状态栏及懒加载切换时露出的安全区；
+        // 同时在 UISplitViewController 挂上后轻推一次顶部安全区重算，消除 iPad 首次切换 Tab 后的 64pt 错位
+        .background {
+            Color(.paperBackground)
+                .ignoresSafeArea()
+            TabSplitTopInsetRefresh()
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         // 切到别的 Tab：左栏、右栏随之消失都不算返回取消
         .onDisappear {
             backTracker.tracker.containerDisappeared()
@@ -624,8 +635,6 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
 
     /// 分栏视图本体。
     ///
-    /// 已知问题：iPad 上从别的 Tab 切到用分栏的 Tab 后，状态栏和顶部 Tab Bar 那一截是纯白，直接启动在这个 Tab 上则是纸色。
-    /// 试过页面软边滚动效果、两栏 `containerBackground(_:for: .navigation)`、TabView 后面垫纸色、隐藏或改色 Tab Bar 背景，都不管用（2026-12-17）。
     /// - Parameter isExpanded: 是否展开成两栏。
     private func splitView(isExpanded: Bool) -> some View {
         NavigationSplitView(
@@ -876,5 +885,84 @@ struct TabDetailPlaceholder<Illustration: View>: View {
         // 先声明为容器，标识才落在整个占位上
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tab-detail-placeholder")
+    }
+}
+
+// MARK: - iPad 顶部安全区重算
+
+/// 解决 iPad 顶部悬浮 Tab Bar 下首次切到分栏 Tab 时顶部安全区多算一次 Tab Bar 高度（64pt）的问题。
+///
+/// 非首屏 Tab 懒加载时，`UITabBarController` 会在 `UISplitViewController` 挂入 `TabHostingController.children` 之前
+/// 计算顶部安全区，把顶部悬浮 Tab Bar 的高度也算进去；分栏控制器挂上后又未触发重算，导致整块分栏下移且上方露白。
+/// 必须用 `UIViewRepresentable` 沿响应链查找宿主控制器，不能用 `UIViewControllerRepresentable`：
+/// 往 `TabHostingController.children` 插入额外子控制器会干扰系统识别 `UISplitViewController`。
+private struct TabSplitTopInsetRefresh: UIViewRepresentable {
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ uiView: ProbeView, context: Context) {}
+
+    /// 零尺寸占位视图：挂载到窗口并完成布局后，按需轻推宿主 `TabHostingController` 的 `additionalSafeAreaInsets` 触发重算。
+    final class ProbeView: UIView {
+        /// 当前 Tab 是否已经完成一次安全区重算触发；触发过即不再重复，避免循环布局。
+        private var didRefresh = false
+
+        /// 是否已有异步检查排队，合并同帧内多次 `layoutSubviews`。
+        private var isScheduled = false
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            scheduleRefreshIfNeeded()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            scheduleRefreshIfNeeded()
+        }
+
+        /// 排到下一轮主线程事件循环再检查，确保 `UISplitViewController` 已完成挂载。
+        private func scheduleRefreshIfNeeded() {
+            guard !didRefresh, !isScheduled, window != nil else { return }
+            isScheduled = true
+            Task { @MainActor [weak self] in
+                self?.isScheduled = false
+                self?.refreshIfNeeded()
+            }
+        }
+
+        /// 仅在顶部悬浮 Tab Bar 把宿主安全区顶高（高于窗口自身顶部安全区）且分栏控制器已挂上时，轻推一次顶部额外安全区以触发 UIKit 重算。
+        ///
+        /// iPhone、iPhone Duo 及 iPad 窄分屏（底栏模式）下两者顶部安全区相等，直接跳过。
+        private func refreshIfNeeded() {
+            guard !didRefresh,
+                  let window,
+                  let tabHost = findTabHostingController(),
+                  tabHost.children.contains(where: { $0 is UISplitViewController }),
+                  tabHost.view.safeAreaInsets.top > window.safeAreaInsets.top + 1
+            else { return }
+            didRefresh = true
+            let original = tabHost.additionalSafeAreaInsets.top
+            tabHost.additionalSafeAreaInsets.top = original + 0.5
+            tabHost.additionalSafeAreaInsets.top = original
+        }
+
+        /// 沿响应链向上找到直接挂在 `UITabBarController` 下的宿主控制器（`TabHostingController`）。
+        ///
+        /// - Returns: 当前 Tab 的宿主控制器；不在 `UITabBarController` 内时返回 `nil`。
+        private func findTabHostingController() -> UIViewController? {
+            var responder: UIResponder? = next
+            while let current = responder {
+                if let controller = current as? UIViewController,
+                   controller.parent is UITabBarController {
+                    return controller
+                }
+                responder = current.next
+            }
+            return nil
+        }
     }
 }
