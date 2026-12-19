@@ -2,9 +2,8 @@ import SwiftUI
 
 /// 芽豆账本的法律文档：用户协议、隐私政策、第三方信息共享清单。
 ///
-/// 正文源文件放在 yado_run（`src/content/legal/yadoa/`），通过统一备案域名 `my.yadoapp.top`（中国内地服务器）对外提供；
-/// App 只负责按当前语言拼出地址并在 App 内打开，改条款只需重新部署网站，不用发版。
-/// 路径同时填在 App Store Connect 里，网站那边约定不改路径（旧域名 `my.yado1225.top` 保留给已发布版本使用）。
+/// 正文放在 yado_run 网站上（`src/content/legal/yadoa/`），App 只负责按当前语言拼出地址并在 App 内打开；
+/// 改条款只需重新部署网站，不用发版。路径同时填在 App Store Connect 里，网站那边约定不改路径。
 enum LegalDocument: String, CaseIterable, Identifiable {
     /// 用户协议。
     case terms
@@ -13,8 +12,8 @@ enum LegalDocument: String, CaseIterable, Identifiable {
     /// 第三方信息共享清单：AI 服务商、云服务和 SDK 的完整列表，换服务商时只改这一页。
     case sharing
 
-    /// 网站根地址（App ICP 备案域名）。
-    static let baseURL = URL(string: "https://my.yadoapp.top")!
+    /// 网站根地址。
+    static let baseURL = URL(string: "https://my.yado1225.top")!
 
     /// 登录页同意文案里的链接 scheme；点击时由 `LegalDocument(linkURL:)` 认出是哪份文档，不会真的交给系统打开。
     static let linkScheme = "yadoa-legal"
