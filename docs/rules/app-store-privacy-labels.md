@@ -8,7 +8,7 @@
 | --- | --- |
 | `yadoA/PrivacyInfo.xcprivacy` | 隐私清单：收集的数据类型、required-reason API |
 | App Store Connect › App 隐私 | 隐私标签，按本文第二节填写 |
-| yado_run `src/content/legal/yadoa/` | 隐私政策、第三方信息共享清单（`https://my.yadoapp.top/zh/legal/yadoa/privacy/`，旧域名 `my.yado1225.top` 保留给已发布版本） |
+| yado_run `src/content/legal/yadoa/` | 隐私政策、第三方信息共享清单（`https://my.yado1225.top/zh/legal/yadoa/privacy/`） |
 
 **什么时候要改：** 新增一种上传到服务器的数据、新接一个 AI 服务商或 SDK、用到新的 required-reason API（文件时间戳、开机时间、磁盘空间、键盘列表、UserDefaults）。
 
@@ -80,8 +80,8 @@
 
 **隐私政策网址**（App 信息页，按语言分别填）：
 
-- 简体中文：`https://my.yadoapp.top/zh/legal/yadoa/privacy/`
-- 英文：`https://my.yadoapp.top/legal/yadoa/privacy/`
+- 简体中文：`https://my.yado1225.top/zh/legal/yadoa/privacy/`
+- 英文：`https://my.yado1225.top/legal/yadoa/privacy/`
 
 **许可协议（EULA）：** 保留 Apple 标准 EULA 即可，不用自定义。我们的用户协议在 App 内（登录页、设置 › 关于）和网站上提供，里面已包含 Apple 要求的最低条款。
 

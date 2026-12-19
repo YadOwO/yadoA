@@ -16,10 +16,10 @@ struct SeriesCatalogTests {
     {"version":1,"products":[
       {"code":"yadoa","name":{"en":"yado Assets","zh":"芽豆账本"},"tagline":{"en":"A ledger that listens.","zh":"会听话的账本。"},
        "status":"coming-soon","accent":"#F0674C","iconURL":null,"appStoreId":null,
-       "pageURL":{"en":"https://my.yadoapp.top/works/yadoa/","zh":"https://my.yadoapp.top/zh/works/yadoa/"}},
+       "pageURL":{"en":"https://my.yado1225.top/works/yadoa/","zh":"https://my.yado1225.top/zh/works/yadoa/"}},
       {"code":"yadoi","name":{"en":"yado Items","zh":"芽豆有物"},"tagline":{"en":"What you own.","zh":"记录你拥有的东西。"},
-       "status":"now-showing","accent":"#B9D9F0","iconURL":"https://my.yadoapp.top/series/yadoi.png","appStoreId":"1234567890",
-       "pageURL":{"en":"https://my.yadoapp.top/works/yadoi/","zh":"https://my.yadoapp.top/zh/works/yadoi/"}},
+       "status":"now-showing","accent":"#B9D9F0","iconURL":"https://my.yado1225.top/series/yadoi.png","appStoreId":"1234567890",
+       "pageURL":{"en":"https://my.yado1225.top/works/yadoi/","zh":"https://my.yado1225.top/zh/works/yadoi/"}},
       {"code":"yadox","name":{"en":"yado X","zh":"芽豆某某"},"tagline":null,
        "status":"coming-soon","accent":"#88E0CD","iconURL":null,"appStoreId":null,"pageURL":null}
     ]}
@@ -37,7 +37,7 @@ struct SeriesCatalogTests {
 
     @Test("目录地址在法律文档同一个网站上，路径与 yado_run 约定的一致")
     func endpointMatchesWebsite() {
-        #expect(SeriesCatalog.endpoint.absoluteString == "https://my.yadoapp.top/api/series.json")
+        #expect(SeriesCatalog.endpoint.absoluteString == "https://my.yado1225.top/api/series.json")
     }
 
     @Test("目录解码：字段齐全，可空字段为 null 时得到 nil，展示时去掉本 App 自己")
@@ -49,7 +49,7 @@ struct SeriesCatalogTests {
         let items = try #require(catalog.otherProducts.first)
         #expect(items.status == .available)
         #expect(items.accent == "#B9D9F0")
-        #expect(items.iconURL?.absoluteString == "https://my.yadoapp.top/series/yadoi.png")
+        #expect(items.iconURL?.absoluteString == "https://my.yado1225.top/series/yadoi.png")
         #expect(items.appStoreId == "1234567890")
 
         let upcoming = catalog.otherProducts[1]
@@ -86,8 +86,8 @@ struct SeriesCatalogTests {
         #expect(items.name.value(locale: Locale(identifier: "zh-Hant-TW")) == "芽豆有物")
         #expect(items.name.value(locale: english) == "yado Items")
         #expect(items.name.value(locale: Locale(identifier: "ja")) == "yado Items")
-        #expect(items.pageURL?.value(locale: simplifiedChinese).absoluteString == "https://my.yadoapp.top/zh/works/yadoi/")
-        #expect(items.pageURL?.value(locale: english).absoluteString == "https://my.yadoapp.top/works/yadoi/")
+        #expect(items.pageURL?.value(locale: simplifiedChinese).absoluteString == "https://my.yado1225.top/zh/works/yadoi/")
+        #expect(items.pageURL?.value(locale: english).absoluteString == "https://my.yado1225.top/works/yadoi/")
     }
 
     @Test("只有已上架且 ID 是纯数字时才有 App Store 地址")
