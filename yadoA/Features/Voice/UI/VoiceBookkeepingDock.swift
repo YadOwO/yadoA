@@ -269,9 +269,6 @@ struct VoiceBookkeepingDock: View {
     }
 }
 
-/// 给没有自己留白逻辑的一级页面挂上语音区域：悬浮麦克风的高度计入底部安全区，滚动内容末尾能滚到麦克风上方。
-///
-/// iPad 上语音区域改挂在整个 Tab 上（`VoiceCornerDockModifier`），这里原样返回。
 fileprivate extension View {
     /// 语音区域上方的提示小胶囊：淡墨小字、玻璃底、不接点击，淡入淡出。试用次数和一次性提示共用这一套样式。
     func voiceHintCapsuleStyle() -> some View {
@@ -287,6 +284,9 @@ fileprivate extension View {
     }
 }
 
+/// 给没有自己留白逻辑的一级页面挂上语音区域：悬浮麦克风的高度计入底部安全区，滚动内容末尾能滚到麦克风上方。
+///
+/// iPad 上语音区域改挂在整个 Tab 上（`VoiceCornerDockModifier`），这里原样返回。
 private struct VoiceBookkeepingDockModifier: ViewModifier {
     /// 悬浮麦克风（含上下留白）的高度；麦克风在附属栏里时为 0。
     @State private var micClearance: CGFloat = 0
