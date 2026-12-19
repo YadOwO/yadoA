@@ -223,11 +223,9 @@ struct yadoAApp: App {
     private static func makeAppLock() -> AppLockController {
         // 系统验证界面上的原因说明每次现读语言偏好，用户在 App 内切换语言后立即生效
         let localizedReason: () -> String = {
-            let language = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
-                .flatMap(AppLanguage.init(rawValue:)) ?? .system
-            return AccountLocalization.string(
+            AccountLocalization.string(
                 "app_lock.reason",
-                locale: language.resolvedLocale(systemLocale: .current)
+                locale: AppLanguage.stored().resolvedLocale(systemLocale: .current)
             )
         }
         #if DEBUG

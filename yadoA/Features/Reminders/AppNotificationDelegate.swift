@@ -64,8 +64,6 @@ final class AppNotificationDelegate: NSObject, UNUserNotificationCenterDelegate 
     /// App 里选的语言，按钮文字按它写；和应用锁的原因说明同样的取法。
     @MainActor
     static var appLocale: Locale {
-        let language = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
-            .flatMap(AppLanguage.init(rawValue:)) ?? .system
-        return language.resolvedLocale(systemLocale: .current)
+        AppLanguage.stored().resolvedLocale(systemLocale: .current)
     }
 }
