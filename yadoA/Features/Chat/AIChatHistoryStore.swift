@@ -238,7 +238,7 @@ extension AIChatTurnSnapshot {
             resultText: turn.resultText(locale: locale),
             isFailed: turn.failure != nil,
             isUndone: turn.isUndone,
-            changes: turn.changes.map(AIChatChangeSnapshot.init(change:)),
+            changes: turn.changes.map { AIChatChangeSnapshot(change: $0) },
             insight: turn.insights.count == 1 ? turn.insights.first : nil
         )
     }

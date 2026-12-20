@@ -18,7 +18,7 @@ struct ChartOverviewPresentationTests {
         )
         let chart = ChartOverviewPresentation(
             period: period,
-            anchorDate: try #require(date(year: 2026, month: 8, day: 19)),
+            anchorDate: try #require(date(year: 2026, month: 8, day: 19)) as Date,
             transactions: [
                 shopping, entertainment,
                 try dining(amount: "10.10", transactionDay: 20260819),
@@ -45,7 +45,7 @@ struct ChartOverviewPresentationTests {
         let chart = ChartOverviewPresentation(
             period: period,
             entryType: .income,
-            anchorDate: try #require(date(year: 2026, month: 8, day: 19)),
+            anchorDate: try #require(date(year: 2026, month: 8, day: 19)) as Date,
             transactions: [
                 try income(amount: "100.10", transactionDay: 20260819),
                 try income(amount: "0.20", transactionDay: 20260819),
@@ -96,7 +96,7 @@ struct ChartOverviewPresentationTests {
         let chart = ChartOverviewPresentation(
             period: .month,
             entryType: .income,
-            anchorDate: try #require(date(year: 2026, month: 8, day: 19)),
+            anchorDate: try #require(date(year: 2026, month: 8, day: 19)) as Date,
             transactions: [invalidAmount, invalidCategory, invalidDay, unknownType],
             calendar: utcCalendar,
             currencyCode: "CNY"
@@ -194,7 +194,7 @@ struct ChartOverviewPresentationTests {
     func projectsCalendarMonthByDay() throws {
         let chart = ChartOverviewPresentation(
             period: .month,
-            anchorDate: try #require(date(year: 2026, month: 8, day: 19)),
+            anchorDate: try #require(date(year: 2026, month: 8, day: 19)) as Date,
             transactions: [
                 try dining(amount: "1.50", transactionDay: 20260801),
                 try dining(amount: "2.50", transactionDay: 20260819),
@@ -239,7 +239,7 @@ struct ChartOverviewPresentationTests {
     func projectsCalendarYearByMonth() throws {
         let chart = ChartOverviewPresentation(
             period: .year,
-            anchorDate: try #require(date(year: 2026, month: 8, day: 19)),
+            anchorDate: try #require(date(year: 2026, month: 8, day: 19)) as Date,
             transactions: [
                 try dining(amount: "10.00", transactionDay: 20260115),
                 try dining(amount: "20.00", transactionDay: 20260801),
@@ -472,7 +472,7 @@ struct ChartOverviewPresentationTests {
     func fillsEmptyPeriodWithZeroes() throws {
         let chart = ChartOverviewPresentation(
             period: .week,
-            anchorDate: try #require(date(year: 2026, month: 8, day: 19)),
+            anchorDate: try #require(date(year: 2026, month: 8, day: 19)) as Date,
             transactions: [],
             calendar: utcCalendar,
             locale: Locale(identifier: "zh-Hans"),
@@ -609,7 +609,7 @@ struct ChartOverviewPresentationTests {
     private func weekChart() throws -> ChartOverviewPresentation {
         let chart = ChartOverviewPresentation(
             period: .week,
-            anchorDate: try #require(date(year: 2026, month: 8, day: 19)),
+            anchorDate: try #require(date(year: 2026, month: 8, day: 19)) as Date,
             transactions: [try dining(amount: "8.00", transactionDay: 20260819)],
             calendar: utcCalendar,
             locale: Locale(identifier: "en_US"),

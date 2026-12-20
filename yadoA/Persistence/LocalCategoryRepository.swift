@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// 分类名称不符合规则的具体原因，编辑页据此实时提示并禁用保存。
-enum CategoryNameIssue: Equatable, Sendable {
+nonisolated enum CategoryNameIssue: Equatable, Sendable {
     /// 去掉首尾空白后为空。
     case empty
 

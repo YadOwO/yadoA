@@ -524,7 +524,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         // 算式还算不出结果（如结果不大于零）时清空金额，保存按钮随之不可用
         flow.updateAmountText(
             AmountExpression.result(of: canonical, fractionDigits: amountFractionDigits)
-                .map(AmountExpression.amountText) ?? "",
+                .map { AmountExpression.amountText($0) } ?? "",
             decimalSeparator: ".",
             fractionDigits: amountFractionDigits
         )

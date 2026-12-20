@@ -327,7 +327,7 @@ struct VoiceSessionContext: Equatable {
             lastUsedDate: lastUsedDate,
             excludedFromNetWorth: account.excludedFromNetWorth ? true : nil,
             currency: foreignCode,
-            convertedBalance: converted.map(balanceString),
+            convertedBalance: converted.map { balanceString($0) },
             lastFourDigits: cardDigits(account.lastFourDigits)
         )
     }

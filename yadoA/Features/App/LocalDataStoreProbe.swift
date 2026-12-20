@@ -163,7 +163,7 @@ nonisolated struct LocalDataOpenFailure: Error {
     var diskSpaceError: (any Error)? = nil
 }
 
-extension AccountDataContainer {
+nonisolated extension AccountDataContainer {
     /// 打开指定位置的文件账本；失败时只读探测一次账本、检查剩余空间，把原始错误和这两项结果一起抛出。
     ///
     /// 探测只读元数据并和 `FinanceMigrationPlan` 的各个版本比对，空间检查只读文件大小和磁盘剩余空间，都不改动账本文件；

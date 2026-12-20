@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 /// 打开登录页的原因；有原因时登录页在标语下多一行说明，告诉用户为什么要登录。
-enum SignInReason: Equatable {
+nonisolated enum SignInReason: Equatable {
     /// AI 记账（语音、打字、图片）要登录：未登录的免费试用用完，或在卡片、聊天页上点了登录。
     case voiceBookkeeping
 

@@ -140,7 +140,7 @@ enum VoiceTimingBreakdown {
             ]
             for row in rows(for: timing, locale: locale) {
                 let indent = String(repeating: "  ", count: row.depth + 1)
-                let duration = row.durationMs.map(format) ?? "-"
+                let duration = row.durationMs.map { format($0) } ?? "-"
                 lines.append("\(indent)\(row.title)  \(duration)\(row.detail.map { "  \($0)" } ?? "")")
             }
             for request in timing.requests {

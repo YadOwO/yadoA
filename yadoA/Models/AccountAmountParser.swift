@@ -146,7 +146,7 @@ enum AccountAmountParser {
     }
 
     /// 判断精确十进制金额是否能在 CNY 两位小数内无损表示。
-    static func hasCNYPrecision(_ amount: Decimal) -> Bool {
+    nonisolated static func hasCNYPrecision(_ amount: Decimal) -> Bool {
         var source = amount
         var rounded = Decimal()
         NSDecimalRound(&rounded, &source, 2, .plain)

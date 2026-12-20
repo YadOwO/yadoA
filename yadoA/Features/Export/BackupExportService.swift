@@ -246,7 +246,7 @@ final class BackupExportService {
     }
 
     /// 备份文件名里的时间格式器：UTC、固定格式，只建一次。DateFormatter 只读格式化可以跨线程用。
-    nonisolated(unsafe) private static let fileNameDateFormatter: DateFormatter = {
+    nonisolated private static let fileNameDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd-HHmm"
         formatter.locale = Locale(identifier: "en_US_POSIX")

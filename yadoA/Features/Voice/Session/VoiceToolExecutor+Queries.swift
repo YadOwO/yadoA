@@ -92,8 +92,8 @@ extension VoiceToolExecutor {
         let total = Self.total(of: entries, type: direction)
         let income = filter.type == nil && direction == .expense ? Self.total(of: entries, type: .income) : 0
         let matched = entries.filter { $0.entryType == direction }
-        let requestedFrom = filter.dateFrom.flatMap(Self.transactionDay(from:))
-        let requestedTo = filter.dateTo.flatMap(Self.transactionDay(from:))
+        let requestedFrom = filter.dateFrom.flatMap { Self.transactionDay(from: $0) }
+        let requestedTo = filter.dateTo.flatMap { Self.transactionDay(from: $0) }
         let range = AIChatInsightBuilder.clampedRange(
             from: requestedFrom,
             to: requestedTo,

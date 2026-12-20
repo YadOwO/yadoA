@@ -279,8 +279,8 @@ private struct OnboardingSprout: View, Animatable {
                         .stroke(Color.primary, style: line)
                         // 叶子贴着茎合拢着长出来，边长边展开
                         .rotationEffect(.degrees(part.liftDirection * 30 * Double(1 - unfold)), anchor: part.anchor)
-                        .keyframeAnimator(initialValue: 0.0, trigger: wobbleTrigger) { content, wobble in
-                            content.rotationEffect(.degrees(isStill ? 0 : wobble * part.liftDirection), anchor: part.anchor)
+                        .keyframeAnimator(initialValue: 0.0, trigger: wobbleTrigger) { [isStill, lift = part.liftDirection, anchor = part.anchor] content, wobble in
+                            content.rotationEffect(.degrees(isStill ? 0 : wobble * lift), anchor: anchor)
                         } keyframes: { _ in
                             SpringKeyframe(8, duration: 0.12)
                             SpringKeyframe(-3, duration: 0.18)
