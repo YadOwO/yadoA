@@ -1,8 +1,9 @@
 import Accessibility
 import SwiftUI
 
-/// 截图记账引导页：先选识别方式，再用一张示意图和三步卡片说明如何添加快捷指令并绑定轻点背面。
+/// 截图记账引导页：先选识别方式，再用一张示意图和四步卡片说明如何添加快捷指令、绑定轻点背面、开启通知。
 ///
+/// 记好的结果只用通知横幅提示，所以开通知单独一步，先说清楚没开就收不到、只能在快捷指令的提示框里点「完成」。
 /// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别免费但只认常见付款页，在步骤前面先说清楚。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
@@ -168,7 +169,7 @@ struct ScreenshotShortcutSetupView: View {
 
     // MARK: - 步骤
 
-    /// 三步放在同一张卡片内，用左侧序号和连线表达先后顺序。
+    /// 四步放在同一张卡片内，用左侧序号和连线表达先后顺序。
     private var steps: some View {
         VStack(spacing: 0) {
             ScreenshotShortcutStep(
@@ -198,16 +199,21 @@ struct ScreenshotShortcutSetupView: View {
 
             ScreenshotShortcutStep(
                 number: 3,
+                title: text("shortcut.screenshot.setup.notify"),
+                detail: text("shortcut.screenshot.setup.notify.detail")
+            ) {
+                notificationStatus
+            }
+
+            ScreenshotShortcutStep(
+                number: 4,
                 title: text("shortcut.screenshot.setup.use"),
                 detail: text("shortcut.screenshot.setup.use.detail"),
                 isLast: true
             ) {
-                VStack(alignment: .leading, spacing: 10) {
-                    notificationStatus
-                    Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(20)
@@ -244,25 +250,28 @@ struct ScreenshotShortcutSetupView: View {
         }
     }
 
-    /// 通知开没开：记好的结果用通知横幅提示，几秒后自动收起；没开时说明后果，给「开启通知」。
+    /// 通知开没开：开了显示一行「通知已开启」；没开时说一句还没开，给「开启通知」按钮（和「打开系统设置」一个样子）。
     @ViewBuilder
     private var notificationStatus: some View {
         switch canShowBanner {
         case .some(true):
-            Label(text("shortcut.screenshot.setup.notification.on"), systemImage: "bell")
-                .font(.footnote)
+            Label(text("shortcut.screenshot.setup.notification.on"), systemImage: "checkmark.circle")
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("screenshot-shortcut-notifications-on")
         case .some(false):
             VStack(alignment: .leading, spacing: 8) {
                 Label(text("shortcut.screenshot.setup.notification.off"), systemImage: "bell.slash")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(text("shortcut.screenshot.setup.notification.enable")) {
+                Button {
                     Task { await enableNotifications() }
+                } label: {
+                    Label(text("shortcut.screenshot.setup.notification.enable"), systemImage: "bell")
+                        .font(.subheadline.weight(.semibold))
                 }
-                .font(.footnote.weight(.semibold))
+                .buttonStyle(.bordered)
                 .accessibilityIdentifier("screenshot-shortcut-enable-notifications")
             }
         case .none:

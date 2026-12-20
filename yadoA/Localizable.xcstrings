@@ -55767,19 +55767,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Results appear as a notification that hides after a few seconds. Tap it to view the entry."
+            "value" : "Notifications are on"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记好后用通知提示，几秒后自动收起，点通知可查看这一笔。"
+            "value" : "通知已开启"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記好後用通知提示，幾秒後自動收起，點通知可查看這一筆。"
+            "value" : "通知已開啟"
           }
         }
       }
@@ -55789,19 +55789,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn on notifications so results hide after a few seconds and you can tap to view them. Without them, you need to tap Done each time."
+            "value" : "Notifications are off"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启通知后，记好的提示几秒后自动收起，点一下可查看；没开时每次要点“完成”关掉。"
+            "value" : "通知还没开"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟通知後，記好的提示幾秒後自動收起，點一下可查看；沒開時每次要點“完成”關掉。"
+            "value" : "通知還沒開"
           }
         }
       }
@@ -55824,6 +55824,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟通知"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.notify" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on notifications"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启通知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟通知"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.notify.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results show up as a notification that hides after a few seconds. Tap it to view the entry. Without notifications you won’t get them, and you’ll have to tap Done in a Shortcuts dialog every time."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记了哪一笔，靠通知告诉你：几秒后自动收起，点一下可查看。没开通知就收不到，每记一笔都要在快捷指令弹出的框里点“完成”关掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記了哪一筆，靠通知告訴你：幾秒後自動收起，點一下可查看。沒開通知就收不到，每記一筆都要在捷徑跳出的框裡點“完成”關掉。"
           }
         }
       }
