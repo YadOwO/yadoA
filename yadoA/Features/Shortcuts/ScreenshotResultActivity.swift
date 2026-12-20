@@ -10,7 +10,9 @@ import UIKit
 /// 用普通样式开始，再带一次提醒：有灵动岛的 iPhone 上展开，没有的从顶部落下卡片；
 /// 不用短暂样式（`.transient`）：那是给 App 在前台时临时展开用的，点一下灵动岛外面、离开 App 就结束，
 /// 从后台开的常常只剩提醒的一下震动、灵动岛没出来。
-/// 提醒用一段静音，免得每记一笔都响。显示 `visibleDuration` 后马上结束，灵动岛和锁屏上都立即撤下，不留在锁屏上。
+/// 提醒不在 `perform()` 里马上发，而是等快捷指令跑完 `alertDelay` 再发：快捷指令运行时灵动岛被它自己的
+/// 「正在运行」占着，这时来的提醒系统只给一下震动、不展开，之后只剩收起的小条。
+/// 提醒用一段静音，免得每记一笔都响。展开后 `visibleDuration` 结束，灵动岛和锁屏上都立即撤下，不留在锁屏上。
 ///
 /// 用户关了这个 App 的实时活动、在 iPad 上、这笔流水读不出来或系统拒绝开始时返回 false，由调用方改发通知横幅。
 enum ScreenshotResultActivity {
@@ -23,7 +25,10 @@ enum ScreenshotResultActivity {
         case duplicate
     }
 
-    /// 从出现到结束的时长：先展开几秒，再收成小条停一会儿。
+    /// 开始后多久再发提醒让它展开：等快捷指令跑完、它在灵动岛里的「正在运行」收掉。
+    static let alertDelay: Duration = .milliseconds(1500)
+
+    /// 从展开到结束的时长：先展开几秒，再收成小条停一会儿。
     static let visibleDuration: Duration = .seconds(5)
 
     /// 内容过期的时间：万一 App 在结束前被系统收掉，过了这么久系统把它标成过期；下次截图或打开 App 时再结束它。
@@ -33,6 +38,8 @@ enum ScreenshotResultActivity {
     static let silentSoundName = "ScreenshotResultSilence.caf"
 
     /// 显示一笔。
+    ///
+    /// 这里只开始（或换内容），马上返回让快捷指令结束；过 `alertDelay` 再发提醒展开。
     ///
     /// 上一张截图的提示还亮着（连着拍了几张）时不收掉再开新的，而是把它换成这一笔、再展开一次，并重新计时：
     /// 刚结束一条就马上开新的，系统有时不显示新的那条；换内容的那条一直在，至少收起的小条上是新金额。
@@ -69,15 +76,16 @@ enum ScreenshotResultActivity {
 
         // App 在前台时系统不在灵动岛里显示它自己的实时活动（提醒的震动照样有），记下来方便对日志
         let appState = UIApplication.shared.applicationState.rawValue
-        let ending = ScreenshotResultActivityEnding.shared
+        let timer = ScreenshotResultActivityTimer.shared
         // 正在被收起的那条不再拿来换内容：换完马上被收掉，就只剩一下震动
         let showing = Activity<ScreenshotResultActivityAttributes>.activities.filter {
-            ($0.activityState == .active || $0.activityState == .stale) && $0.id != ending.endingActivityID
+            ($0.activityState == .active || $0.activityState == .stale) && $0.id != timer.endingActivityID
         }
         if let current = showing.first {
             // 先重新计时再换内容：换内容要等一会儿，旧的计时可能正好到点，把刚换好的收掉
-            ending.schedule(activityID: current.id, after: visibleDuration)
-            await current.update(content, alertConfiguration: alert)
+            timer.schedule(activityID: current.id, content: content, alert: alert)
+            // 收起的小条先换成新金额，展开等快捷指令跑完
+            await current.update(content)
             for extra in showing.dropFirst() {
                 await extra.end(nil, dismissalPolicy: .immediate)
             }
@@ -96,10 +104,27 @@ enum ScreenshotResultActivity {
             logger.error("request failed: \(String(describing: error), privacy: .public), appState=\(appState, privacy: .public)")
             return false
         }
-        ending.schedule(activityID: activity.id, after: visibleDuration)
-        await activity.update(content, alertConfiguration: alert)
+        timer.schedule(activityID: activity.id, content: content, alert: alert)
         logger.notice("started activity, appState=\(appState, privacy: .public)")
         return true
+    }
+
+    /// 发提醒让这一条展开（没有灵动岛的从顶部落下卡片）。
+    ///
+    /// - Parameters:
+    ///   - activityID: 实时活动的标识。
+    ///   - content: 显示的内容，和开始时一样。
+    ///   - alert: 提醒。
+    fileprivate static func expand(
+        activityID: String,
+        content: ActivityContent<ScreenshotResultActivityAttributes.ContentState>,
+        alert: AlertConfiguration
+    ) async {
+        let appState = UIApplication.shared.applicationState.rawValue
+        for activity in Activity<ScreenshotResultActivityAttributes>.activities where activity.id == activityID {
+            await activity.update(content, alertConfiguration: alert)
+            logger.notice("alerted activity, appState=\(appState, privacy: .public)")
+        }
     }
 
     /// 日志：在「控制台」里看连拍时每次是新开、换内容还是开不出来。
@@ -172,13 +197,13 @@ enum ScreenshotResultActivity {
     }
 }
 
-/// 到点结束正在显示的提示；同一时间只有一条，连着拍时重新计时。
+/// 到点展开、到点结束正在显示的提示；同一时间只有一条，连着拍时重新计时。
 ///
-/// 意图开始提示后很快就返回，App 回到后台可能马上被挂起，等不到结束；所以申请一小段后台时间撑到结束。
+/// 意图开始提示后很快就返回，App 回到后台可能马上被挂起，等不到展开和结束；所以申请一小段后台时间撑到结束。
 /// 后台时间提前用完时现在就结束，并马上交还后台时间（不交还的话系统会结束 App）。
-private final class ScreenshotResultActivityEnding {
+private final class ScreenshotResultActivityTimer {
     /// App 里唯一的一份。
-    static let shared = ScreenshotResultActivityEnding()
+    static let shared = ScreenshotResultActivityTimer()
 
     /// 到点要结束的实时活动。
     private var activityID: String?
@@ -192,12 +217,17 @@ private final class ScreenshotResultActivityEnding {
     /// 申请到的后台时间；交还后为 `.invalid`。
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
-    /// 过 `delay` 之后结束这一条；之前的计时作废。
+    /// 过 `ScreenshotResultActivity.alertDelay` 发提醒展开这一条，展开后再过 `visibleDuration` 结束；之前的计时作废。
     ///
     /// - Parameters:
-    ///   - activityID: 要结束的实时活动。
-    ///   - delay: 多久之后结束。
-    func schedule(activityID: String, after delay: Duration) {
+    ///   - activityID: 要展开、结束的实时活动。
+    ///   - content: 展开时的内容。
+    ///   - alert: 展开用的提醒。
+    func schedule(
+        activityID: String,
+        content: ActivityContent<ScreenshotResultActivityAttributes.ContentState>,
+        alert: AlertConfiguration
+    ) {
         timer?.cancel()
         self.activityID = activityID
         if backgroundTask == .invalid {
@@ -206,7 +236,11 @@ private final class ScreenshotResultActivityEnding {
             }
         }
         timer = Task {
-            try? await Task.sleep(for: delay)
+            // 被新的计时换掉了：由新的那次展开
+            try? await Task.sleep(for: ScreenshotResultActivity.alertDelay)
+            guard !Task.isCancelled else { return }
+            await ScreenshotResultActivity.expand(activityID: activityID, content: content, alert: alert)
+            try? await Task.sleep(for: ScreenshotResultActivity.visibleDuration)
             // 被新的计时换掉了：后台时间留给新的
             guard !Task.isCancelled else { return }
             endingActivityID = activityID
