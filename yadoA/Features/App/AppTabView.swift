@@ -538,6 +538,8 @@ struct AppTabView: View {
         switch link {
         case .home:
             guard !isEditingHomeEntry else { return }
+            // 盖在最上面的聊天页先收起，不然记账页被它挡住（截图记账「查看」没有流水时也走这里）
+            voice.isChatPresented = false
             returnHomeToRoot()
         case .voice:
             guard !isEditingHomeEntry else { return }
@@ -556,8 +558,14 @@ struct AppTabView: View {
         case let .entry(transactionID):
             guard !isEditingHomeEntry else { return }
             returnHomeToRoot()
-            // 小票由记账页弹出，等它可见时取走
-            widgetRouter.pendingQuickEdit = transactionID
+            // 小票由记账页弹出，等它可见时取走（截图记账提示里的「查看」也走这里）。
+            // 聊天页盖在最上面时先收起它，等全屏页关完（onDismiss）再交给记账页：同时关全屏页、弹小票会弹不出来
+            if voice.isChatPresented {
+                voice.quickEditAfterChatDismiss = transactionID
+                voice.isChatPresented = false
+            } else {
+                widgetRouter.pendingQuickEdit = transactionID
+            }
         }
     }
 

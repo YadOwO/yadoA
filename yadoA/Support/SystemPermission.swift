@@ -23,6 +23,26 @@ enum SystemPermission {
         return isNotificationAllowed(status)
     }
 
+    /// 现在能不能弹通知横幅：正式授权（或 App Clip 的短期授权）且没关掉横幅；只读状态，不弹窗。
+    ///
+    /// 临时授权（provisional）只静默送进通知中心，不弹横幅，不算。
+    static func canShowNotificationBanner() async -> Bool {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        return canShowNotificationBanner(status: settings.authorizationStatus, alertSetting: settings.alertSetting)
+    }
+
+    /// 这个通知授权状态和横幅设置能不能弹横幅。
+    ///
+    /// - Parameters:
+    ///   - status: 系统返回的通知授权状态。
+    ///   - alertSetting: 系统返回的横幅（提醒）设置。
+    nonisolated static func canShowNotificationBanner(
+        status: UNAuthorizationStatus,
+        alertSetting: UNNotificationSetting
+    ) -> Bool {
+        (status == .authorized || status == .ephemeral) && alertSetting == .enabled
+    }
+
     /// 这个通知授权状态是否能发通知。
     ///
     /// - Parameter status: 系统返回的通知授权状态。

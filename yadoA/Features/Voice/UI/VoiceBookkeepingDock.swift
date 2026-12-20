@@ -567,6 +567,11 @@ private struct VoiceBookkeepingHost: ViewModifier {
             .fullScreenCover(isPresented: $voice.isChatPresented, onDismiss: {
                 // 这些轮次已经在聊天页看过了，回到一级页面不再弹出卡片
                 voice.session?.hideFinishedCardTurns()
+                // 聊天页开着时点了「查看」的小票：聊天页关完了才交给记账页弹出
+                if let id = voice.quickEditAfterChatDismiss {
+                    voice.quickEditAfterChatDismiss = nil
+                    WidgetLaunchRouter.shared.pendingQuickEdit = id
+                }
             }) {
                 AIChatView()
             }

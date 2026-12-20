@@ -53,10 +53,12 @@ final class ScreenshotBookkeepingRouter {
 }
 
 /// 直接交由快捷指令显示的可恢复输入错误。
-enum ScreenshotBookkeepingError: Error, LocalizedError {
+enum ScreenshotBookkeepingError: Error, LocalizedError, Equatable {
     case invalidImage
     case imageTooLarge
     case alreadyEditing
+    /// 没有记上，附带原因；弹不出通知横幅时作为出错原因在快捷指令里显示。
+    case notRecorded(String)
 
     var errorDescription: String? {
         switch self {
@@ -66,6 +68,8 @@ enum ScreenshotBookkeepingError: Error, LocalizedError {
             String(localized: "shortcut.screenshot.error.large")
         case .alreadyEditing:
             String(localized: "shortcut.screenshot.error.busy")
+        case let .notRecorded(message):
+            message
         }
     }
 }

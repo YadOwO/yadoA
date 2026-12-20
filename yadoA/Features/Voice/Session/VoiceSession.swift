@@ -976,9 +976,15 @@ enum VoiceSessionSummary {
     /// - Parameters:
     ///   - changes: 本轮的改动，按执行顺序排列。
     ///   - locale: 文案使用的语言环境。
+    ///   - includesAccount: 每笔流水后面是否带上账户，例如「星巴克 ¥25.00（微信）」；截图记账的通知用，聊天页不带。
     /// - Returns: 本地化提示；没有改动时为「这句话我没能处理」一类的兜底文案。
-    static func text(for changes: [VoiceChange], locale: Locale) -> String {
+    static func text(for changes: [VoiceChange], locale: Locale, includesAccount: Bool = false) -> String {
         let entries = changes.compactMap(\.entryChange)
+        func item(_ change: VoiceEntryChange) -> Item {
+            var item = Item(change)
+            if includesAccount { item.accountName = change.accountName }
+            return item
+        }
         let recurringSentences = changes.compactMap { change -> String? in
             switch change {
             case let .recurring(recurringChange): recurringChange.summary
@@ -991,9 +997,9 @@ enum VoiceSessionSummary {
             return accountChange.summary
         }
         guard !recurringSentences.isEmpty || !accountSentences.isEmpty else {
-            return text(forItems: entries.map { Item($0) }, locale: locale)
+            return text(forItems: entries.map(item), locale: locale)
         }
-        let entryText = entries.isEmpty ? [] : [text(forItems: entries.map { Item($0) }, locale: locale)]
+        let entryText = entries.isEmpty ? [] : [text(forItems: entries.map(item), locale: locale)]
         return (recurringSentences + entryText + accountSentences)
             .joined(separator: AccountLocalization.string("voice.summary.separator", locale: locale))
     }
@@ -1008,6 +1014,9 @@ enum VoiceSessionSummary {
 
         /// 不带正负号的本地化金额。
         let formattedAmount: String
+
+        /// 跟在金额后面的账户名称，例如「微信」；为 nil 时不带。
+        var accountName: String? = nil
     }
 
     /// 按变更摘要生成结果提示。
@@ -1020,7 +1029,16 @@ enum VoiceSessionSummary {
         let listFormatter = ListFormatter()
         listFormatter.locale = locale
         func items(_ kind: VoiceEntryChange.Kind) -> [String] {
-            changes.filter { $0.kind == kind }.map { "\($0.label) \($0.formattedAmount)" }
+            changes.filter { $0.kind == kind }.map { change in
+                let item = "\(change.label) \(change.formattedAmount)"
+                guard let accountName = change.accountName, !accountName.isEmpty else { return item }
+                return String(
+                    format: AccountLocalization.string("voice.summary.item_account", locale: locale),
+                    locale: locale,
+                    item,
+                    accountName
+                )
+            }
         }
         func list(_ items: [String]) -> String {
             listFormatter.string(from: items) ?? items.joined(separator: ", ")

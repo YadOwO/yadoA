@@ -161,7 +161,11 @@ struct SettingsView: View {
                     NavigationLink {
                         ScreenshotShortcutSetupView()
                     } label: {
-                        ProfileSettingsRow(titleKey: "shortcut.screenshot.title", symbol: "viewfinder")
+                        ProfileSettingsRow(
+                            titleKey: "shortcut.screenshot.title",
+                            symbol: "viewfinder",
+                            value: text("shortcut.screenshot.beta")
+                        )
                     }
                     .accessibilityIdentifier("profile-screenshot-shortcut")
 
