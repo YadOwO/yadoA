@@ -1,11 +1,15 @@
 import AppIntents
 import UniformTypeIdentifiers
 
-/// 接收上一步的截屏结果，在应用内打开待用户确认的记账表单。
-struct ScreenshotBookkeepingIntent: AppIntent {
+/// 接收上一步的截屏结果，在后台交给 AI 自动记一笔，不打开 App；记好后快捷指令在屏幕上方提示记了什么。
+///
+/// 后台记不了（没登录、没同意「AI 记账说明」、不允许联网，或 AI 拿不准要追问）时，
+/// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考。
+struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
     static let description = IntentDescription("shortcut.screenshot.description")
-    static let openAppWhenRun = true
+    /// 默认在后台执行；要手动记时再通过 `needsToContinueInForegroundError` 打开 App。
+    static let openAppWhenRun = false
 
     /// 使用系统文件参数直接接收图片，不经过相册或剪贴板。
     @Parameter(
@@ -19,11 +23,23 @@ struct ScreenshotBookkeepingIntent: AppIntent {
         Summary("shortcut.screenshot.summary \(\.$screenshot)")
     }
 
-    /// 前台执行保证和 SwiftUI 使用同一进程；冷启动时请求保留到根视图出现。
+    /// 先校验图片，再交给 AI 记账；结果作为快捷指令的提示显示。
+    ///
+    /// 在主线程执行，和界面共用同一份登录状态和账本容器；冷启动时手动记账的请求保留到根视图出现。
     @MainActor
-    func perform() async throws -> some IntentResult {
-        try ScreenshotBookkeepingRouter.shared.receive(screenshot.data)
-        return .result()
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let data = screenshot.data
+        // 坏图、超大图直接报错，不扣点数、不打开 App
+        _ = try ScreenshotBookkeepingRequest(data: data)
+        switch await ScreenshotAutoBookkeeper.record(data) {
+        case let .recorded(message), let .replied(message), let .failed(message):
+            return .result(dialog: IntentDialog(stringLiteral: message))
+        case let .needsApp(reason):
+            throw needsToContinueInForegroundError(reason.map { IntentDialog(stringLiteral: $0) }) {
+                // 已经有一张截图在手动记账时不覆盖它，这张就不再打开
+                try? ScreenshotBookkeepingRouter.shared.receive(data)
+            }
+        }
     }
 }
 

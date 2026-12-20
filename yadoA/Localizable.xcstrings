@@ -42051,25 +42051,186 @@
         }
       }
     },
+    "shortcut.screenshot.auto.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI couldn't tell how to record this: %@ Opening the app so you can enter it manually."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 没能确定这笔怎么记：%@ 这次先打开 App 手动记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 沒能確定這筆怎麼記：%@ 這次先開啟 App 手動記。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.consent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree to the AI bookkeeping notice in the app first. Opening the app so you can enter this one manually."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要先在 App 里同意「AI 记账说明」才能自动记。这次先打开 App 手动记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要先在 App 裡同意「AI 記帳說明」才能自動記。這次先開啟 App 手動記。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not recorded. %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有记上。%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有記上。%@"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.ledger_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your books can't be opened right now. Open the app to check."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本暂时打不开，请打开 App 看看。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本暫時打不開，請開啟 App 看看。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic recording needs the network. Opening the app so you can enter this one manually."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动记账要联网。这次先打开 App 手动记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動記帳需要連網。這次先開啟 App 手動記。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything; if the category or account is unclear, pick the most likely one. If the screenshot has no payment or income record, don't record anything and just tell me."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是我刚付款或收款的截图，直接把这笔记下来，不要追问；分类、账户拿不准就按最可能的记。截图里没有付款或收款记录的话，什么都别记，直接告诉我。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問；分類、帳戶拿不準就按最可能的記。截圖裡沒有付款或收款紀錄的話，什麼都別記，直接告訴我。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.sign_in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to record screenshots automatically. Opening the app so you can enter this one manually."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后才能自动记账。这次先打开 App 手动记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後才能自動記帳。這次先開啟 App 手動記。"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.description" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Yado Asset with an image to enter a transaction manually. Use Take Screenshot before this action."
+            "value" : "Send a screenshot to Yado Asset and let AI record the transaction (uses AI points). Use Take Screenshot before this action."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截图并打开芽豆账本手动记账。请在此动作前添加“截屏”。"
+            "value" : "接收截图，由 AI 自动在芽豆账本记一笔（会用 AI 点数）。请在此动作前添加“截屏”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截圖並開啟芽豆帳本手動記帳。請在此動作前加入“拍攝螢幕截圖”。"
+            "value" : "接收截圖，由 AI 自動在芽豆帳本記一筆（會用 AI 點數）。請在此動作前加入“拍攝螢幕截圖”。"
           }
         }
       }
@@ -42172,19 +42333,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check the screenshot, then enter the amount and category yourself. Automatic recognition is not available yet."
+            "value" : "This one wasn't recorded automatically. Fill in the amount and category from the screenshot."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请参照截图手动填写金额和分类，暂不支持自动识别。"
+            "value" : "这次没能自动记，请参照截图填写金额和分类。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請參照截圖手動填寫金額和分類，暫不支援自動辨識。"
+            "value" : "這次沒能自動記，請參照截圖填寫金額和分類。"
           }
         }
       }
@@ -42195,19 +42356,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screenshots are only used for this entry. They are never uploaded or saved."
+            "value" : "The screenshot is sent to AI only to read this payment, and uses a few AI points each time."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截图仅用于本次记账，不上传、不保存。"
+            "value" : "截图只用来识别这一笔，会发给 AI 读取，每次用少量 AI 点数。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截圖僅用於本次記帳，不上傳、不儲存。"
+            "value" : "截圖只用來辨識這一筆，會傳給 AI 讀取，每次用少量 AI 點數。"
           }
         }
       }
@@ -42563,19 +42724,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open a payment screen, double-tap the back, then enter the amount from the screenshot."
+            "value" : "Open a payment screen and double-tap the back. A few seconds later, a banner at the top shows what was recorded."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开付款结果页，轻点背面两下，对照截图填写金额。"
+            "value" : "打开付款结果页，轻点背面两下，几秒后屏幕上方会提示记了哪一笔。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟付款結果頁，輕點背面兩下，對照截圖填寫金額。"
+            "value" : "開啟付款結果頁，輕點背面兩下，幾秒後螢幕上方會提示記了哪一筆。"
           }
         }
       }

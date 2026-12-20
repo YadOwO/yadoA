@@ -48,7 +48,15 @@ struct yadoAApp: App {
         let (aiPoints, aiPointsShop) = Self.makeAIPoints(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
         _aiPoints = State(initialValue: aiPoints)
         _aiPointsShop = State(initialValue: aiPointsShop)
-        _membership = State(initialValue: Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed))
+        let membership = Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed)
+        _membership = State(initialValue: membership)
+        // 快捷指令在后台拉起 App 截图记账时没有界面环境，从这里取同一份状态
+        ScreenshotAutoBookkeepingDependencies.shared.register(
+            authStore: authStore,
+            aiPoints: aiPoints,
+            membership: membership,
+            privacyAgreement: privacyAgreement
+        )
         _feedback = State(initialValue: FeedbackStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
         _seriesCatalog = State(initialValue: SeriesCatalogStore(isNetworkAllowed: isNetworkAllowed))
         // 汇率是公开数据、不用登录，但同样要等同意隐私协议、不在离线模式才联网

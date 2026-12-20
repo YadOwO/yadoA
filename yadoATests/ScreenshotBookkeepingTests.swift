@@ -37,19 +37,50 @@ struct ScreenshotBookkeepingTests {
         #expect(router.request?.id != firstID)
     }
 
-    @Test("真实 Intent 的图片参数交给根路由，视图挂载前不丢失请求")
-    func intentHandsOffImageBeforeViewMounts() async throws {
-        let router = ScreenshotBookkeepingRouter.shared
-        router.request = nil
-        defer { router.request = nil }
-        let intent = ScreenshotBookkeepingIntent()
-        intent.screenshot = IntentFile(data: imageData(), filename: "screenshot.png", type: .png)
+    @Test("没登记 App 状态时后台不记账、不碰账本，改为打开 App 手动记")
+    func autoBookkeepingWithoutDependenciesNeedsApp() async {
+        var didOpenContainer = false
+        let outcome = await ScreenshotAutoBookkeeper.record(
+            imageData(),
+            dependencies: ScreenshotAutoBookkeepingDependencies()
+        ) {
+            didOpenContainer = true
+            return try AccountDataContainer.inMemory()
+        }
+        #expect(outcome == .needsApp(nil))
+        #expect(!didOpenContainer)
+    }
 
-        _ = try await intent.perform()
+    @Test("没有写入时：AI 回复只提示，追问和要建账户改为打开 App，失败带原因")
+    func autoBookkeepingOutcomeWithoutChanges() {
+        let locale = Locale(identifier: "zh-Hans")
+        func turn(_ outcome: VoiceSession.Turn.Outcome) -> VoiceSession.Turn {
+            var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
+            turn.outcome = outcome
+            return turn
+        }
 
-        let request = try #require(router.request)
-        #expect(request.image.size.width == 40)
-        #expect(request.image.size.height == 80)
+        #expect(ScreenshotAutoBookkeeper.outcome(of: turn(.reply("截图里没有付款记录")), locale: locale)
+            == .replied("截图里没有付款记录"))
+
+        let askOutcome = ScreenshotAutoBookkeeper.outcome(
+            of: turn(.ask(question: "这笔是支出还是收入？", options: [])), locale: locale
+        )
+        guard case let .needsApp(askReason) = askOutcome else {
+            Issue.record("追问应改为打开 App，实际为 \(askOutcome)")
+            return
+        }
+        #expect(askReason?.contains("这笔是支出还是收入？") == true)
+
+        #expect(ScreenshotAutoBookkeeper.outcome(of: turn(.accountRequired("先建一个账户")), locale: locale)
+            == .needsApp("先建一个账户"))
+
+        let failedOutcome = ScreenshotAutoBookkeeper.outcome(of: turn(.failed(.insufficientPoints)), locale: locale)
+        guard case let .failed(failedReason) = failedOutcome else {
+            Issue.record("失败应只提示，实际为 \(failedOutcome)")
+            return
+        }
+        #expect(failedReason.contains(VoiceSessionFailure.insufficientPoints.message(locale: locale)))
     }
 
     @Test("大分辨率图片按比例缩小到预览上限")
