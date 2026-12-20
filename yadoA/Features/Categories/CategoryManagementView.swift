@@ -99,6 +99,8 @@ struct CategoryManagementView: View {
         .contentMargins(.top, 4, for: .scrollContent)
         .environment(\.editMode, $editMode)
         .animation(.default, value: items.map(\.id))
+        // 宽屏（iPad、iPhone Duo 两栏的右栏）收窄成阅读宽度居中，不铺满整栏
+        .readableListWidth()
         // 支出 / 收入切换固定在导航栏下方：紧贴标题，分类很多时向下滚动也随时能切换
         .paperTopBar {
             LedgerSwitch(

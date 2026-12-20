@@ -1077,9 +1077,11 @@ private struct TabSplitTopInsetRefresh: UIViewRepresentable {
 
 /// 把两栏展开时的左栏宽度直接写到这个 Tab 的 `UISplitViewController` 上。
 ///
-/// iPad 上系统不理会 SwiftUI 的 `navigationSplitViewColumnWidth`，左栏总是默认的约 320pt，13 英寸横屏只占四分之一不到。
-/// 这里沿响应链找到这个 Tab 的宿主控制器，在它下面找到分栏控制器，把最小、最大、首选宽度都设成同一个值；
-/// 值和 SwiftUI 那边设的一样，系统哪边生效都不会打架。收成一栏时传 `nil`，不去动它。
+/// iPad 上 SwiftUI 不把 `navigationSplitViewColumnWidth` 交给分栏控制器：三个宽度属性一直是「自动」，左栏总是默认的约 320pt，
+/// 13 英寸横屏只占四分之一不到；而且 SwiftUI 每次更新分栏视图都会把这三个属性写回「自动」（2026-12 在 iPadOS 27 模拟器上看到）。
+/// 所以这里沿响应链找到这个 Tab 的宿主控制器，在它下面找到分栏控制器，把最小、最大、首选宽度都设成同一个值，
+/// 并观察这三个属性，被写回去时立刻写回来：写回发生在同一轮布局之前，左栏不会跳回默认宽度。
+/// 收成一栏时传 `nil`，不去动它，被写回也不管。
 /// 同样用 `UIViewRepresentable` 而不是 `UIViewControllerRepresentable`，原因见 `TabSplitTopInsetRefresh`。
 private struct TabSplitHostBridge: UIViewRepresentable {
     /// 左栏宽度；收成一栏时为 `nil`。
@@ -1096,7 +1098,7 @@ private struct TabSplitHostBridge: UIViewRepresentable {
         uiView.primaryColumnWidth = primaryColumnWidth
     }
 
-    /// 零尺寸占位视图：挂上窗口、宽度变化、布局时排一次检查，把左栏宽度写到分栏控制器上。
+    /// 零尺寸占位视图：挂上窗口、宽度变化、布局时排一次检查，找到分栏控制器后开始观察并写入左栏宽度。
     final class ProbeView: UIView {
         /// 要写的左栏宽度；收成一栏时为 `nil`。
         var primaryColumnWidth: CGFloat? {
@@ -1110,6 +1112,19 @@ private struct TabSplitHostBridge: UIViewRepresentable {
         /// 是否已有异步检查排队，合并同帧内多次触发。
         private var isScheduled = false
 
+        /// 正在观察的分栏控制器；换了一个（重建）时重新观察。
+        private weak var observedSplit: UISplitViewController?
+
+        /// 观察分栏控制器三个宽度属性的令牌；视图释放时一起失效。
+        private var observations: [NSKeyValueObservation] = []
+
+        /// 正在写宽度：自己写入引起的观察回调不再处理。
+        private var isWriting = false
+
+        /// 最近一秒内被写回去的时间。正常每次 SwiftUI 更新写回三次，一秒几十次说明在和系统来回打架，
+        /// 这时先不写，等一会儿再写一次，免得布局停不下来。
+        private var recentResets: [ContinuousClock.Instant] = []
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             scheduleApply()
@@ -1121,23 +1136,74 @@ private struct TabSplitHostBridge: UIViewRepresentable {
         }
 
         /// 排到下一轮主线程事件循环再写：分栏控制器挂上、SwiftUI 这一轮更新做完之后。
-        private func scheduleApply() {
+        ///
+        /// - Parameter delay: 再等多久；被写回得太频繁时缓一缓。
+        private func scheduleApply(after delay: Duration = .zero) {
             guard primaryColumnWidth != nil, !isScheduled, window != nil else { return }
             isScheduled = true
             Task { @MainActor [weak self] in
+                if delay > .zero {
+                    try? await Task.sleep(for: delay)
+                }
                 self?.isScheduled = false
                 self?.apply()
             }
         }
 
-        /// 宽度和分栏控制器上现有的值不同时才写，免得每次布局都触发一轮重排。
+        /// 找到分栏控制器，开始观察它的宽度属性，并写入左栏宽度。
         private func apply() {
             guard let width = primaryColumnWidth,
-                  let split = enclosingTabHostController()?.firstDescendantSplitViewController(),
-                  split.minimumPrimaryColumnWidth != width
+                  let split = enclosingTabHostController()?.firstDescendantSplitViewController()
+            else { return }
+            if observedSplit !== split {
+                observe(split)
+            }
+            write(width, to: split)
+        }
+
+        /// 观察分栏控制器的三个宽度属性，被 SwiftUI 写回「自动」时交给 `columnWidthChanged(on:)`。
+        ///
+        /// - Parameter split: 这个 Tab 的分栏控制器。
+        private func observe(_ split: UISplitViewController) {
+            observedSplit = split
+            let handler: (UISplitViewController) -> Void = { [weak self] split in
+                MainActor.assumeIsolated {
+                    self?.columnWidthChanged(on: split)
+                }
+            }
+            observations = [
+                split.observe(\.minimumPrimaryColumnWidth) { split, _ in handler(split) },
+                split.observe(\.maximumPrimaryColumnWidth) { split, _ in handler(split) },
+                split.observe(\.preferredPrimaryColumnWidth) { split, _ in handler(split) },
+            ]
+        }
+
+        /// 宽度属性被别处改了：两栏展开时写回左栏宽度；收成一栏时不管。
+        ///
+        /// - Parameter split: 属性被改的分栏控制器。
+        private func columnWidthChanged(on split: UISplitViewController) {
+            guard !isWriting, let width = primaryColumnWidth, split === observedSplit else { return }
+            let now = ContinuousClock.now
+            recentResets = recentResets.filter { $0.duration(to: now) < .seconds(1) } + [now]
+            guard recentResets.count <= 30 else {
+                scheduleApply(after: .seconds(1))
+                return
+            }
+            write(width, to: split)
+        }
+
+        /// 宽度和分栏控制器上现有的值不同时才写，免得每次布局都触发一轮重排。
+        ///
+        /// - Parameters:
+        ///   - width: 左栏宽度。
+        ///   - split: 这个 Tab 的分栏控制器。
+        private func write(_ width: CGFloat, to split: UISplitViewController) {
+            guard split.minimumPrimaryColumnWidth != width
                     || split.maximumPrimaryColumnWidth != width
                     || split.preferredPrimaryColumnWidth != width
             else { return }
+            isWriting = true
+            defer { isWriting = false }
             split.maximumPrimaryColumnWidth = width
             split.minimumPrimaryColumnWidth = width
             split.preferredPrimaryColumnWidth = width
