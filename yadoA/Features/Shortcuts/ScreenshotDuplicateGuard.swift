@@ -140,6 +140,15 @@ final class ScreenshotDuplicateGuard {
         save(storedRecords().filter { $0.fingerprint != fingerprint })
     }
 
+    /// 清空账本时忘掉所有记过的截图，否则清空后同一张截图会被当成记过。
+    ///
+    /// 只清偏好设置里的记录，不动内存里「正在记」的截图。
+    ///
+    /// - Parameter defaults: 存记录的偏好设置。
+    static func clear(in defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: storageKey)
+    }
+
     /// 24 小时内的记录，按记上的先后排列。
     private func records(now: Date) -> [Record] {
         storedRecords().filter { now.timeIntervalSince($0.date) < Self.window && $0.date <= now }

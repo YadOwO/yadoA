@@ -101,11 +101,17 @@ struct LocalDataResetServiceTests {
         BackupReminderStore.snooze(from: Date(timeIntervalSince1970: 2_000), in: defaults)
         #expect(BackupReminderStore.lastBackupAt(in: defaults) != nil)
         #expect(BackupReminderStore.snoozedUntil(in: defaults) != nil)
+        let guardian = ScreenshotDuplicateGuard(defaults: defaults)
+        _ = guardian.begin("fp")
+        guardian.finish("fp", isRecorded: true, transactionID: nil)
 
         try LocalDataResetService(container: container.modelContainer, defaults: defaults).eraseAll()
 
         #expect(BackupReminderStore.lastBackupAt(in: defaults) == nil)
         #expect(BackupReminderStore.snoozedUntil(in: defaults) == nil)
+        // 记过的截图一起忘掉，同一张截图能重新记
+        #expect(defaults.data(forKey: ScreenshotDuplicateGuard.storageKey) == nil)
+        #expect(ScreenshotDuplicateGuard(defaults: defaults).begin("fp") == .new)
     }
 
     @Test("保存失败时，备份提醒的两个记录保持原值")
