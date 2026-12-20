@@ -60,7 +60,7 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     }
 }
 
-/// 让系统索引截图记账动作；两步工作流通过 ScreenshotShortcutTemplate 预设分发。
+/// 让系统索引截图记账动作；两步工作流通过 `AuthConfig.screenshotShortcutTemplateURL` 的预设模板分发。
 struct YadoAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

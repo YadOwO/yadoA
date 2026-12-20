@@ -42,6 +42,9 @@ struct ServerRegionTests {
         #expect(mainland.isEmailAccountAvailable == global.isEmailAccountAvailable)
         #expect(mainland.isPasswordChangeAvailable == global.isPasswordChangeAvailable)
         #expect(mainland.isOnboardingReplayAvailable == global.isOnboardingReplayAvailable)
+        // 截图记账模板只跟 App 的 Bundle ID 有关，和服务器地区无关
+        #expect(mainland.screenshotShortcutTemplateURL == global.screenshotShortcutTemplateURL)
+        #expect(global.screenshotShortcutTemplateURL.hasPrefix("https://www.icloud.com/shortcuts/"))
         #expect(mainland.isVoiceTimingDetailAvailable == global.isVoiceTimingDetailAvailable)
     }
 
