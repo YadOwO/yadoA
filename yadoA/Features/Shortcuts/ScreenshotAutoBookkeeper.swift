@@ -43,8 +43,8 @@ final class ScreenshotAutoBookkeepingDependencies {
 
 /// 后台截图记账一次的结果，快捷指令据此弹提示或打开 App。
 enum ScreenshotAutoBookkeepingOutcome: Equatable {
-    /// 记上了；附带「已记 1 笔：星巴克 ¥25.00」这样的提示。
-    case recorded(String)
+    /// 记上了；附带「已记 1 笔：星巴克 ¥25.00」这样的提示，和「查看」要弹小票的流水（只改了账户、订阅等时为 nil）。
+    case recorded(String, transactionID: UUID?)
 
     /// 没有记，AI 说明了原因（例如截图里不是付款记录）。
     case replied(String)
@@ -185,7 +185,10 @@ enum ScreenshotAutoBookkeeper {
     /// - Returns: 给快捷指令的结果。
     static func outcome(of turn: VoiceSession.Turn, locale: Locale) -> ScreenshotAutoBookkeepingOutcome {
         if !turn.changes.isEmpty {
-            return .recorded(VoiceSessionSummary.text(for: turn.changes, locale: locale))
+            return .recorded(
+                VoiceSessionSummary.text(for: turn.changes, locale: locale),
+                transactionID: viewedTransactionID(in: turn.changes)
+            )
         }
         switch turn.outcome {
         case let .reply(reply):
@@ -205,13 +208,21 @@ enum ScreenshotAutoBookkeeper {
         }
     }
 
+    /// 「查看」要弹小票的流水：这一轮最后一笔新增或修改的流水；没有（只改了账户、订阅，或只删了流水）时为 nil。
+    ///
+    /// - Parameter changes: 这一轮写入的改动，按执行顺序。
+    /// - Returns: 流水 UUID。
+    static func viewedTransactionID(in changes: [VoiceChange]) -> UUID? {
+        changes.compactMap(\.entryChange).last { $0.kind != .deleted }?.transactionID
+    }
+
     /// 「没有记上。」加上原因。
     private static func failedText(_ reason: String, locale: Locale) -> String {
         String(format: AccountLocalization.string("shortcut.screenshot.auto.failed", locale: locale), locale: locale, reason)
     }
 
     /// App 内选的界面语言；后台没有界面环境，和应用锁的验证说明一样现读偏好。
-    private static func appLocale() -> Locale {
+    static func appLocale() -> Locale {
         let language = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
             .flatMap(AppLanguage.init(rawValue:)) ?? .system
         return language.resolvedLocale(systemLocale: .current)

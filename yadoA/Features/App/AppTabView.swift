@@ -537,6 +537,8 @@ struct AppTabView: View {
             homePath = TabSplitPath.opening(newEntryRoute(categoryKey: categoryKey))
         case let .entry(transactionID):
             guard !isEditingHomeEntry else { return }
+            // 盖在最上面的聊天页先收起，不然小票弹不出来（截图记账提示里的「查看」也走这里）
+            voice.isChatPresented = false
             returnHomeToRoot()
             // 小票由记账页弹出，等它可见时取走
             widgetRouter.pendingQuickEdit = transactionID

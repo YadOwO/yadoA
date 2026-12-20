@@ -1,24 +1,38 @@
 import SwiftUI
 
 /// 截图记账引导页：用一张示意图和三步卡片说明如何添加快捷指令并绑定轻点背面。
+///
+/// 功能还是 Beta 版；每次识别都用 AI 点数，在步骤前面先说清楚。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @State private var cannotOpenShortcuts = false
 
     /// 系统设置中到达「轻点两下」的逐级路径，按顺序展示为面包屑。
-    private static let backTapPathKeys = [
-        "shortcut.screenshot.setup.path.settings",
-        "shortcut.screenshot.setup.path.accessibility",
-        "shortcut.screenshot.setup.path.touch",
-        "shortcut.screenshot.setup.path.back_tap",
-        "shortcut.screenshot.setup.path.double_tap"
-    ]
+    ///
+    /// 简体中文的「辅助功能」从 iOS 27 起改叫「无障碍」（模拟器 26.5 和 27.2 的设置对照过），按系统版本取；
+    /// 繁体中文、英文没改。苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以只给路径和搜索提示。
+    private static var backTapPathKeys: [String] {
+        let accessibilityKey: String
+        if #available(iOS 27, *) {
+            accessibilityKey = "shortcut.screenshot.setup.path.accessibility.ios27"
+        } else {
+            accessibilityKey = "shortcut.screenshot.setup.path.accessibility"
+        }
+        return [
+            "shortcut.screenshot.setup.path.settings",
+            accessibilityKey,
+            "shortcut.screenshot.setup.path.touch",
+            "shortcut.screenshot.setup.path.back_tap",
+            "shortcut.screenshot.setup.path.double_tap"
+        ]
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 hero
+                notices
                 steps
                 privacyNote
 
@@ -50,6 +64,7 @@ struct ScreenshotShortcutSetupView: View {
             ScreenshotShortcutIllustration()
 
             VStack(spacing: 6) {
+                ScreenshotBetaBadge(title: text("shortcut.screenshot.beta"))
                 Text(text("shortcut.screenshot.setup.hero.title"))
                     .font(.system(.title2, design: .serif, weight: .semibold))
                     .multilineTextAlignment(.center)
@@ -63,6 +78,21 @@ struct ScreenshotShortcutSetupView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 12)
         .padding(.bottom, 4)
+    }
+
+    // MARK: - 须知
+
+    /// 设置之前要知道的两件事：每次识别都用 AI 点数；还是 Beta 版，偶尔会认错。
+    private var notices: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(text("shortcut.screenshot.setup.points"), systemImage: "sparkles")
+            Label(text("shortcut.screenshot.setup.beta"), systemImage: "testtube.2")
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
     }
 
     // MARK: - 步骤
@@ -168,6 +198,24 @@ struct ScreenshotShortcutSetupView: View {
     /// 说明文案与快捷指令动作名称使用同一份原生本地化资源。
     private func text(_ key: String) -> String {
         AccountLocalization.string(key, locale: locale)
+    }
+}
+
+/// 标题上方的「Beta」小标签：手绘细框、灰字，和引导页示例数据的标签一个样子。
+private struct ScreenshotBetaBadge: View {
+    /// 标签文字。
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .overlay {
+                HandDrawnBox(cornerRadius: 6, seed: 7)
+                    .stroke(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+            }
     }
 }
 

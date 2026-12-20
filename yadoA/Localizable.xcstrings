@@ -42356,19 +42356,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The screenshot is sent to AI only to read this payment, and uses a few AI points each time."
+            "value" : "The screenshot is sent to AI only to read this payment."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截图只用来识别这一笔，会发给 AI 读取，每次用少量 AI 点数。"
+            "value" : "截图只用来识别这一笔，会发给 AI 读取。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截圖只用來辨識這一筆，會傳給 AI 讀取，每次用少量 AI 點數。"
+            "value" : "截圖只用來辨識這一筆，會傳給 AI 讀取。"
           }
         }
       }
@@ -42425,19 +42425,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Settings, follow this path and choose “芽豆账本截图记账”."
+            "value" : "Open Settings and follow this path, then pick “芽豆账本截图记账” under Shortcuts at the bottom of the list. You can also search Settings for “Back Tap”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在系统设置中按下方路径，选择“芽豆账本截图记账”。"
+            "value" : "打开系统“设置”，按下方路径进入，在列表最下面的“快捷指令”里选“芽豆账本截图记账”。也可以在“设置”里直接搜索“轻点背面”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在系統設定中按下方路徑，選擇“芽豆账本截图记账”。"
+            "value" : "打開系統“設定”，按下方路徑進入，在列表最下方的“捷徑”裡選“芽豆账本截图记账”。也可以在“設定”裡直接搜尋“背面輕點”。"
           }
         }
       }
@@ -55514,6 +55514,138 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 記帳"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.beta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.points" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each screenshot uses AI points to read, even when no bill is found."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每张截图都要用 AI 点数识别，没认出账单也会扣点。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每張截圖都要用 AI 點數辨識，沒認出帳單也會扣點。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.beta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a beta and may misread now and then. You can fix any entry in the app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前是 Beta 版，偶尔会认错，记好的账可以在 App 里改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前是 Beta 版，偶爾會認錯，記好的帳可以在 App 裡改。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.view" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.path.accessibility.ios27" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accessibility"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无障碍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輔助使用"
           }
         }
       }

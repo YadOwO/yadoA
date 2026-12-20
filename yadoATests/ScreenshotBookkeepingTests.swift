@@ -89,6 +89,35 @@ struct ScreenshotBookkeepingTests {
         }
     }
 
+    @Test("记上后「查看」打开最后一笔新增或修改的流水，只删了流水时不指定流水")
+    func recordedOutcomeCarriesViewedTransaction() {
+        func change(_ kind: VoiceEntryChange.Kind, _ id: UUID) -> VoiceChange {
+            .entry(VoiceEntryChange(
+                kind: kind, transactionID: id, transactionDay: 20261220, row: nil, accountName: "微信", label: "咖啡",
+                formattedAmount: "¥18.00", inferredFields: [], inverse: .delete(id), highlight: nil
+            ))
+        }
+        let first = UUID()
+        let second = UUID()
+        let removed = UUID()
+        #expect(ScreenshotAutoBookkeeper.viewedTransactionID(
+            in: [change(.created, first), change(.updated, second), change(.deleted, removed)]
+        ) == second)
+        #expect(ScreenshotAutoBookkeeper.viewedTransactionID(in: [change(.deleted, removed)]) == nil)
+        #expect(ScreenshotAutoBookkeeper.viewedTransactionID(in: []) == nil)
+
+        var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
+        turn.changes = [change(.created, first)]
+        turn.outcome = .reply("记好了")
+        guard case let .recorded(_, transactionID) = ScreenshotAutoBookkeeper.outcome(
+            of: turn, locale: Locale(identifier: "zh-Hans")
+        ) else {
+            Issue.record("写入了流水应算记上")
+            return
+        }
+        #expect(transactionID == first)
+    }
+
     @Test("大分辨率图片按比例缩小到预览上限")
     func imageIsDownsampled() throws {
         let request = try ScreenshotBookkeepingRequest(data: imageData(size: CGSize(width: 1_500, height: 3_000)))
