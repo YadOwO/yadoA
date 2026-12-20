@@ -44,7 +44,10 @@ final class ScreenshotAutoBookkeepingDependencies {
 /// 后台截图记账一次的结果，快捷指令据此弹提示或打开 App。
 enum ScreenshotAutoBookkeepingOutcome: Equatable {
     /// 记上了；附带「已记 1 笔：星巴克 ¥25.00」这样的提示，和「查看」要弹小票的流水（只改了账户、订阅等时为 nil）。
-    case recorded(String, transactionID: UUID?)
+    ///
+    /// `isSingleEntry`：这次只新记了一笔、别的什么都没动。只有这时才用灵动岛提示这一笔，
+    /// 记了几笔或还改了别的时发通知横幅，完整的提示文字放得下。
+    case recorded(String, transactionID: UUID?, isSingleEntry: Bool)
 
     /// 这张截图 24 小时内记过了（或正在记），这次不再记、不扣点；附带提示，和「查看」要弹小票的流水。
     case duplicate(String, transactionID: UUID?)
@@ -224,7 +227,8 @@ enum ScreenshotAutoBookkeeper {
             )
             return .recorded(
                 VoiceSessionSummary.text(for: [.entry(change)], locale: locale, includesAccount: true),
-                transactionID: change.transactionID
+                transactionID: change.transactionID,
+                isSingleEntry: true
             )
         case .unrecognized:
             finish(nil)
@@ -283,7 +287,8 @@ enum ScreenshotAutoBookkeeper {
         if !turn.changes.isEmpty {
             return .recorded(
                 VoiceSessionSummary.text(for: turn.changes, locale: locale, includesAccount: true),
-                transactionID: viewedTransactionID(in: turn.changes)
+                transactionID: viewedTransactionID(in: turn.changes),
+                isSingleEntry: turn.changes.count == 1 && turn.changes.first?.entryChange?.kind == .created
             )
         }
         switch turn.outcome {

@@ -286,6 +286,8 @@ struct yadoAApp: App {
                 Task { await membership.refresh() }
                 // 控制中心按钮的动作万一在小组件进程里执行，要去的地方记在 App Group 里，这里取走
                 WidgetLaunchRouter.shared.collectHandoff()
+                // 打开 App 了，截图记账的灵动岛提示不用再留着（包括上次被系统打断、没来得及收起的）
+                Task { await ScreenshotResultActivity.endAll() }
             }
             // 点小组件打开 App：挂在最外层，冷启动、应用锁还没解开时也先收下，根导航出现后再跳
             .onOpenURL { url in
