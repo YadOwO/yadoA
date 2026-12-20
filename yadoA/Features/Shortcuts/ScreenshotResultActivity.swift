@@ -7,7 +7,9 @@ import UIKit
 /// 截图记账记好后用灵动岛提示几秒，然后自己消失；点一下打开这一笔的小票。
 ///
 /// 后台记账时 App 不在前台，系统只允许在 `LiveActivityIntent` 的 `perform()` 里开始实时活动，所以截图记账的意图遵循它。
-/// 用短暂样式（`.transient`）开始，再带一次提醒：有灵动岛的 iPhone 上展开，没有的从顶部落下卡片；
+/// 用普通样式开始，再带一次提醒：有灵动岛的 iPhone 上展开，没有的从顶部落下卡片；
+/// 不用短暂样式（`.transient`）：那是给 App 在前台时临时展开用的，点一下灵动岛外面、离开 App 就结束，
+/// 从后台开的常常只剩提醒的一下震动、灵动岛没出来。
 /// 提醒用一段静音，免得每记一笔都响。显示 `visibleDuration` 后马上结束，灵动岛和锁屏上都立即撤下，不留在锁屏上。
 ///
 /// 用户关了这个 App 的实时活动、在 iPad 上、这笔流水读不出来或系统拒绝开始时返回 false，由调用方改发通知横幅。
@@ -88,7 +90,7 @@ enum ScreenshotResultActivity {
             activity = try Activity.request(
                 attributes: ScreenshotResultActivityAttributes(),
                 content: content,
-                style: .transient
+                pushType: nil
             )
         } catch {
             logger.error("request failed: \(String(describing: error), privacy: .public), appState=\(appState, privacy: .public)")
