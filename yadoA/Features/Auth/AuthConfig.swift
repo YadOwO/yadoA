@@ -62,12 +62,6 @@ nonisolated enum AuthConfig {
         /// 线上暂时只藏入口，首次引导和重看模式（`OnboardingStore(mode: .replay)`）的代码都保留；要放回来时把 prod 改为 true。
         let isOnboardingReplayAvailable: Bool
 
-        /// 这套环境的设置页「记账」里是否显示「截图记账」（进入 `ScreenshotShortcutSetupView` 添加快捷指令）。
-        ///
-        /// 线上暂时只藏设置页的入口：截图记账的 App Intent 由系统在编译时索引，不随这个开关变，
-        /// 已经装好快捷指令的用户照常能用。要放回来时把 prod 改为 true。
-        let isScreenshotShortcutAvailable: Bool
-
         /// 这套环境的语音会话卡片上，耗时概要那一行能不能点开整棵耗时树（`VoiceTurnTimingView`）。
         ///
         /// 耗时概要本身只在 DEBUG 包和 TestFlight 包显示（`VoiceTimingFeature.isSummaryVisible`），这里只管能不能展开：
@@ -91,7 +85,6 @@ nonisolated enum AuthConfig {
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "5h6hh92rverfc70a38tk8",
         isOnboardingReplayAvailable: true,
-        isScreenshotShortcutAvailable: true,
         isVoiceTimingDetailAvailable: true
     )
 
@@ -110,7 +103,6 @@ nonisolated enum AuthConfig {
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "iyxaim1nvvp792xmq1fjr",
         isOnboardingReplayAvailable: false,
-        isScreenshotShortcutAvailable: false,
         isVoiceTimingDetailAvailable: false
     )
 
@@ -130,7 +122,6 @@ nonisolated enum AuthConfig {
         isPasswordChangeAvailable: prodGlobal.isPasswordChangeAvailable,
         appleSocialConnectorID: prodGlobal.appleSocialConnectorID,
         isOnboardingReplayAvailable: prodGlobal.isOnboardingReplayAvailable,
-        isScreenshotShortcutAvailable: prodGlobal.isScreenshotShortcutAvailable,
         isVoiceTimingDetailAvailable: prodGlobal.isVoiceTimingDetailAvailable
     )
 
@@ -234,9 +225,6 @@ nonisolated enum AuthConfig {
 
     /// 当前环境的设置页是否显示「重看引导」。
     static var isOnboardingReplayAvailable: Bool { current.isOnboardingReplayAvailable }
-
-    /// 当前环境的设置页是否显示「截图记账」。
-    static var isScreenshotShortcutAvailable: Bool { current.isScreenshotShortcutAvailable }
 
     /// 当前环境的语音耗时概要能不能点开明细；为 false 时只显示一行概要。
     static var isVoiceTimingDetailAvailable: Bool { current.isVoiceTimingDetailAvailable }

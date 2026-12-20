@@ -42,7 +42,6 @@ struct ServerRegionTests {
         #expect(mainland.isEmailAccountAvailable == global.isEmailAccountAvailable)
         #expect(mainland.isPasswordChangeAvailable == global.isPasswordChangeAvailable)
         #expect(mainland.isOnboardingReplayAvailable == global.isOnboardingReplayAvailable)
-        #expect(mainland.isScreenshotShortcutAvailable == global.isScreenshotShortcutAvailable)
         #expect(mainland.isVoiceTimingDetailAvailable == global.isVoiceTimingDetailAvailable)
     }
 
