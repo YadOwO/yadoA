@@ -277,6 +277,38 @@ struct VoiceSessionContractTests {
         #expect(templates[1]["id"] as? String == "debitCard.other")
     }
 
+    @Test("请求带输入来源，没有时不编码；没指定时按图片和识别耗时推断")
+    func requestEncodesInputSourceOnlyWhenPresent() throws {
+        var request = VoiceSessionTurnRequest(
+            locale: "zh-Hans",
+            capabilities: [],
+            now: "2026-10-20T12:30:00-07:00",
+            defaultAccountId: nil,
+            accounts: [],
+            categories: [],
+            events: [.user(text: "午饭 28", selectedOptionId: nil)],
+            currency: "CNY"
+        )
+        #expect(try jsonObject(request)["source"] == nil)
+        request.source = .screenshot
+        #expect(try jsonObject(request)["source"] as? String == "screenshot")
+
+        let image = VoiceImageUpload(fileName: "a.jpg", data: Data([0xFF]))
+        #expect(VoiceSession.inputSource(images: [image], speechFinalizeDuration: .milliseconds(300)) == .image)
+        #expect(VoiceSession.inputSource(images: [], speechFinalizeDuration: .milliseconds(300)) == .voice)
+        #expect(VoiceSession.inputSource(images: [], speechFinalizeDuration: nil) == .text)
+    }
+
+    @Test("卡号后四位只发 1 到 4 位 ASCII 数字")
+    func cardDigitsOnlyASCII() {
+        #expect(VoiceSessionContext.cardDigits("1234") == "1234")
+        #expect(VoiceSessionContext.cardDigits("56") == "56")
+        #expect(VoiceSessionContext.cardDigits(nil) == nil)
+        #expect(VoiceSessionContext.cardDigits("") == nil)
+        #expect(VoiceSessionContext.cardDigits("12345") == nil)
+        #expect(VoiceSessionContext.cardDigits("１２３４") == nil)
+    }
+
     @Test("会话上下文带账本币种，币种不同的账户不能记账")
     func sessionContextCarriesLedgerCurrency() throws {
         let container = try AccountDataContainer.inMemory().modelContainer

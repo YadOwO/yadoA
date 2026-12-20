@@ -1868,6 +1868,11 @@ nonisolated struct VoiceAccountOption: Encodable, Equatable, Sendable {
     ///
     /// 服务端合计资产、负债、净资产时用它代替 `balance`；没有它的外币账户不算进合计。
     var convertedBalance: String? = nil
+
+    /// 卡号后四位（1 到 4 位 ASCII 数字）；没设置的不发送。
+    ///
+    /// 付款截图里常写着「招商银行储蓄卡(1234)」，服务端据此按尾号选账户。老版本服务端不认识这个字段，会直接忽略。
+    var lastFourDigits: String? = nil
 }
 
 /// 上下文中的一个分类；支出与收入下的 key 可能相同，需与 `type` 一起确定。
@@ -1952,8 +1957,13 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
     /// 服务端不带这个字段时按大陆的银行、钱包处理；旧服务端不认识时直接忽略。
     var accountTemplates: [VoiceAccountTemplateOption] = []
 
+    /// 这一轮用户输入的来源；服务端只用来给点数明细里的扣点写标题（语音记账、截图记账等），不影响处理。为空时不编码。
+    ///
+    /// 老版本服务端不认识这个字段，会直接忽略。
+    var source: VoiceInputSource? = nil
+
     private enum CodingKeys: String, CodingKey {
-        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency, accountTemplates
+        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency, accountTemplates, source
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1969,7 +1979,25 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
         if !accountTemplates.isEmpty {
             try container.encode(accountTemplates, forKey: .accountTemplates)
         }
+        try container.encodeIfPresent(source, forKey: .source)
     }
+}
+
+/// 一轮 AI 记账的用户输入来自哪里，见 `VoiceSessionTurnRequest.source`。
+///
+/// 服务端把它记在这一轮扣点的流水上（`AICreditEntry.reason`），点数明细据此区分「语音记账」「截图记账」等。
+nonisolated enum VoiceInputSource: String, Encodable, Equatable, Sendable {
+    /// 按住说话。
+    case voice
+
+    /// 打字，或点选追问的候选项。
+    case text
+
+    /// 在聊天页发图片（包括订阅页「截图导入」）。
+    case image
+
+    /// 快捷指令截图记账（敲两下手机背面）。
+    case screenshot
 }
 
 /// 新建账户时能选的一个机构。

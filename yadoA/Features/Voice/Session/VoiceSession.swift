@@ -277,12 +277,14 @@ final class VoiceSession {
     ///   - speechFinalizeDuration: 松手到拿到最终识别文字的耗时，计入本轮耗时；点选候选项时为空。
     ///   - images: 随这句话发送的图片；有图片时文字可以为空。
     ///   - scope: 这句话从哪个入口发出，决定用哪边选的模型档位；同一个对话段里两边的句子可以用不同档位。
+    ///   - source: 这句话的来源，用于点数明细的标题；不传时按 `VoiceSession.inputSource(images:speechFinalizeDuration:)` 推断。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
         speechFinalizeDuration: Duration? = nil,
         images: [VoiceImageUpload] = [],
-        scope: AIModelScope = .quickVoice
+        scope: AIModelScope = .quickVoice,
+        source: VoiceInputSource? = nil
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -332,6 +334,7 @@ final class VoiceSession {
         let billingTurnID = UUID()
         // 档位与计费轮次一起在这句开始时确定：处理期间用户换了档位，续步仍沿用，否则服务端会判为不一致
         let tier = modelTier(scope)
+        let source = source ?? Self.inputSource(images: images, speechFinalizeDuration: speechFinalizeDuration)
         let turnStartedAt = VoiceTimingClock.now
         let signposter = VoiceTimingLog.signposter
         let turnSignpost = signposter.beginInterval("VoiceTurn", id: signposter.makeSignpostID(), "turn \(turnIndex)")
@@ -355,7 +358,7 @@ final class VoiceSession {
         do {
             for requestIndex in 1...Self.maxRequestsPerTurn {
                 let requestStartedAt = VoiceTimingClock.now
-                let request = makeRequest()
+                let request = makeRequest(source: source)
                 let buildMs = VoiceTimingClock.milliseconds(since: requestStartedAt)
                 let trace = VoiceRequestTrace(sessionID: sessionID.uuidString, turn: turnIndex, request: requestIndex)
                 let requestSignpost = signposter.beginInterval(
@@ -774,8 +777,21 @@ final class VoiceSession {
         history?.save(turn, locale: locale)
     }
 
+    /// 没指定来源时按这句的内容推断：带图片的算发图片，有识别收尾耗时的算说话，其余（打字、点选候选项、重发）算打字。
+    ///
+    /// - Parameters:
+    ///   - images: 随这句话发送的图片。
+    ///   - speechFinalizeDuration: 松手到拿到最终识别文字的耗时；不是说话发出的为空。
+    /// - Returns: 这句话的来源。
+    static func inputSource(images: [VoiceImageUpload], speechFinalizeDuration: Duration?) -> VoiceInputSource {
+        if !images.isEmpty { return .image }
+        return speechFinalizeDuration == nil ? .text : .voice
+    }
+
     /// 生成本步请求。
-    private func makeRequest() -> VoiceSessionTurnRequest {
+    ///
+    /// - Parameter source: 这一轮用户输入的来源，同一轮的续步都带同一个。
+    private func makeRequest(source: VoiceInputSource) -> VoiceSessionTurnRequest {
         let context = currentContext()
         return VoiceSessionTurnRequest(
             locale: VoiceSessionContext.localeCode(for: locale),
@@ -786,7 +802,8 @@ final class VoiceSession {
             categories: context.categories,
             events: events,
             currency: context.currencyCode,
-            accountTemplates: context.accountTemplates
+            accountTemplates: context.accountTemplates,
+            source: source
         )
     }
 

@@ -83,9 +83,15 @@ struct AIPointsTests {
         }
     }
 
-    @Test("明细标题与图标：扣点按能力、赠送按原因区分，新用户赠送带来源产品名，不认识的用类型兜底")
+    @Test("明细标题与图标：扣点按能力和输入来源、赠送按原因区分，新用户赠送带来源产品名，不认识的用类型兜底")
     func mapsEntryPresentation() {
-        let voice = Self.entry(kind: .charge, points: -2, feature: AICreditEntry.voiceSessionFeature)
+        let voice = Self.entry(kind: .charge, points: -2, feature: AICreditEntry.voiceSessionFeature, reason: "voice")
+        let typed = Self.entry(kind: .charge, points: -2, feature: AICreditEntry.voiceSessionFeature, reason: "text")
+        let photo = Self.entry(kind: .charge, points: -2, feature: AICreditEntry.voiceSessionFeature, reason: "image")
+        let screenshot = Self.entry(
+            kind: .charge, points: -2, feature: AICreditEntry.voiceSessionFeature, reason: "screenshot"
+        )
+        let legacyVoice = Self.entry(kind: .charge, points: -2, feature: AICreditEntry.voiceSessionFeature)
         let otherCharge = Self.entry(kind: .charge, points: -1, feature: "yadoi.item_extract")
         let welcome = Self.entry(kind: .grant, points: 100, reason: AICreditEntry.initialGrantReason, product: "yadoa")
         let welcomeWithoutProduct = Self.entry(kind: .grant, points: 100, reason: AICreditEntry.initialGrantReason)
@@ -99,6 +105,12 @@ struct AIPointsTests {
 
         #expect(voice.titleKey == "ai.entry.voiceSession")
         #expect(voice.symbol == "mic")
+        #expect(typed.titleKey == "ai.entry.voiceSession.text")
+        #expect(photo.titleKey == "ai.entry.voiceSession.image")
+        #expect(screenshot.titleKey == "ai.entry.voiceSession.screenshot")
+        #expect(screenshot.symbol == "viewfinder")
+        #expect(legacyVoice.titleKey == "ai.entry.voiceSession.other")
+        #expect(legacyVoice.symbol == "sparkles")
         #expect(otherCharge.titleKey == "ai.entry.charge")
         #expect(otherCharge.symbol == "sparkles")
         #expect(welcome.titleKey == "ai.entry.grant.initial.product")
@@ -117,6 +129,8 @@ struct AIPointsTests {
         #expect(welcomeWithoutProduct.title(locale: simplifiedChinese) == "新用户赠送")
         #expect(welcomeFromUnknownProduct.title(locale: simplifiedChinese) == "新用户赠送")
         #expect(voice.title(locale: simplifiedChinese) == "语音记账")
+        #expect(screenshot.title(locale: simplifiedChinese) == "截图记账")
+        #expect(legacyVoice.title(locale: simplifiedChinese) == "AI 记账")
 
         let english = Locale(identifier: "en_US")
         #expect(welcome.signedPoints(locale: english) == "+100")

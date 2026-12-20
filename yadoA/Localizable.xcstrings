@@ -42172,19 +42172,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything; if the category or account is unclear, pick the most likely one. If the screenshot has no payment or income record, don't record anything and just tell me."
+            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything. Pick the account by the payment method shown (wallet balance, bank card and its last digits, etc.); if the category or account is still unclear, pick the most likely one. If the screenshot has no payment or income record, don't record anything and just tell me."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这是我刚付款或收款的截图，直接把这笔记下来，不要追问；分类、账户拿不准就按最可能的记。截图里没有付款或收款记录的话，什么都别记，直接告诉我。"
+            "value" : "这是我刚付款或收款的截图，直接把这笔记下来，不要追问。账户按截图里的付款方式选（零钱、余额、哪张银行卡和尾号等）；分类、账户还是拿不准就按最可能的记。截图里没有付款或收款记录的话，什么都别记，直接告诉我。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問；分類、帳戶拿不準就按最可能的記。截圖裡沒有付款或收款紀錄的話，什麼都別記，直接告訴我。"
+            "value" : "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問。帳戶按截圖裡的付款方式選（零錢、餘額、哪張銀行卡和末四碼等）；分類、帳戶還是拿不準就按最可能的記。截圖裡沒有付款或收款紀錄的話，什麼都別記，直接告訴我。"
           }
         }
       }
@@ -55426,6 +55426,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入後，截圖就能由 AI 自動記帳。按 AI 點數計費，新帳號會贈送點數。"
+          }
+        }
+      }
+    },
+    "ai.entry.voiceSession.text" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typed bookkeeping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打字记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打字記帳"
+          }
+        }
+      }
+    },
+    "ai.entry.voiceSession.image" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo bookkeeping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片記帳"
+          }
+        }
+      }
+    },
+    "ai.entry.voiceSession.screenshot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot bookkeeping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記帳"
+          }
+        }
+      }
+    },
+    "ai.entry.voiceSession.other" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI bookkeeping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 記帳"
           }
         }
       }

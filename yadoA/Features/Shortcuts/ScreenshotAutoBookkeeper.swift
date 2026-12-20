@@ -125,7 +125,8 @@ enum ScreenshotAutoBookkeeper {
         await session.send(
             text("shortcut.screenshot.auto.prompt"),
             images: [VoiceImageUpload(fileName: fileName, data: jpeg)],
-            scope: .quickVoice
+            scope: .quickVoice,
+            source: .screenshot
         )
         guard let turn = session.latestTurn else {
             return .failed(failedText(VoiceSessionFailure.serviceUnavailable.message(locale: locale), locale: locale))
