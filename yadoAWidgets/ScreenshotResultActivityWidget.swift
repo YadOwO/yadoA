@@ -4,6 +4,7 @@ import WidgetKit
 
 /// 截图记账记好后的提示：有灵动岛的 iPhone 上在灵动岛里展开再收起，没有的从顶部落下一张纸色卡片。
 ///
+/// 和记账页「刚记上的一笔」用同一个标记：红色随手涂的色块里写一笔账本红对勾，金额用衬线体。
 /// App 在后台记好后开始、几秒后结束（`ScreenshotResultActivity`），文字都由 App 写好放在
 /// `ScreenshotResultActivityAttributes.ContentState` 里。点一下打开 App，弹出这一笔的小票，下面的明细也滚到这一笔。
 struct ScreenshotResultActivityWidget: Widget {
@@ -15,138 +16,183 @@ struct ScreenshotResultActivityWidget: Widget {
                 .widgetURL(WidgetLink.entry(context.state.transactionID).url)
         } dynamicIsland: { context in
             let state = context.state
+            let palette = ScreenshotResultPalette.island
             return DynamicIsland {
+                // 摄像头两边：左边 App 名，右边「已记一笔」
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 10) {
-                        ScreenshotResultCategoryIcon(
-                            symbolName: state.symbolName,
-                            foreground: .white,
-                            background: .white.opacity(0.14)
-                        )
-                        ScreenshotResultTitle(state: state, subtitleStyle: .white.opacity(0.6))
-                    }
-                    .dynamicIsland(verticalPlacement: .belowIfTooWide)
+                    Text(state.appName)
+                        .font(.caption)
+                        .foregroundStyle(palette.secondary)
+                        .lineLimit(1)
+                        .padding(.leading, 8)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(state.amount)
-                        .font(.title2.weight(.semibold))
-                        .monospacedDigit()
+                    Text(state.status)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(state.isDuplicate ? palette.secondary : palette.red)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .dynamicIsland(verticalPlacement: .belowIfTooWide)
+                        .minimumScaleFactor(0.8)
+                        .padding(.trailing, 8)
                 }
+                // 这一笔排成一行：标记、备注和「分类 · 账户」、金额；左右让开圆角
                 DynamicIslandExpandedRegion(.bottom) {
-                    ScreenshotResultFooter(state: state)
-                        .foregroundStyle(.white.opacity(0.55))
+                    ScreenshotResultEntryRow(state: state, palette: palette)
+                        .padding(.horizontal, 8)
                         .padding(.top, 6)
+                        .padding(.bottom, 4)
                 }
             } compactLeading: {
-                ScreenshotResultBadge(isDuplicate: state.isDuplicate)
+                ScreenshotResultCompactMark(state: state)
             } compactTrailing: {
                 Text(state.amount)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 15, weight: .semibold, design: .serif))
                     .monospacedDigit()
+                    .foregroundStyle(palette.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             } minimal: {
-                ScreenshotResultBadge(isDuplicate: state.isDuplicate)
+                ScreenshotResultCompactMark(state: state)
             }
             .widgetURL(WidgetLink.entry(state.transactionID).url)
-            .keylineTint(ScreenshotResultBadge.islandPaper)
+            .keylineTint(palette.red)
         }
     }
 }
 
-/// 没有灵动岛的 iPhone 顶部落下的卡片（也是锁屏上的样子）：纸色底、墨色字，排法和灵动岛展开时一样。
+/// 两种底色上的配色。
+private struct ScreenshotResultPalette {
+    /// 主文字和金额。
+    let primary: Color
+
+    /// App 名、副行、「记过了」。
+    let secondary: Color
+
+    /// 账本红：对勾和「已记一笔」。
+    let red: Color
+
+    /// 对勾下面的色块。
+    let markFill: Color
+
+    /// 「记过了」时分类图标下面的色块。
+    let neutralFill: Color
+
+    /// 灵动岛：总是黑底，固定用深色模式的颜色，不跟系统外观（`WidgetPalette`、`LedgerRed` 浅色时是深墨、深红，在黑底上看不清）。
+    static let island = ScreenshotResultPalette(
+        primary: Color(red: 0xF2 / 255, green: 0xEF / 255, blue: 0xE7 / 255),
+        secondary: .white.opacity(0.5),
+        red: Color(red: 0xF0 / 255, green: 0x67 / 255, blue: 0x4C / 255),
+        markFill: Color(red: 0xF0 / 255, green: 0x67 / 255, blue: 0x4C / 255).opacity(0.18),
+        neutralFill: .white.opacity(0.12)
+    )
+
+    /// 没有灵动岛的 iPhone 顶部卡片、锁屏：纸色底、墨色字，跟系统外观。
+    static let paper = ScreenshotResultPalette(
+        primary: WidgetPalette.ink,
+        secondary: WidgetPalette.ink.opacity(0.55),
+        red: Color(.ledgerRed),
+        markFill: Color(.ledgerRed).opacity(0.14),
+        neutralFill: WidgetPalette.ink.opacity(0.08)
+    )
+}
+
+/// 没有灵动岛的 iPhone 顶部落下的卡片（也是锁屏上的样子）：纸色底、手绘边框，排法和灵动岛展开时一样。
 private struct ScreenshotResultBanner: View {
     let state: ScreenshotResultActivityAttributes.ContentState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                ScreenshotResultCategoryIcon(
-                    symbolName: state.symbolName,
-                    foreground: WidgetPalette.ink,
-                    background: WidgetPalette.ink.opacity(0.08)
-                )
-                ScreenshotResultTitle(state: state, subtitleStyle: WidgetPalette.ink.opacity(0.6))
+        let palette = ScreenshotResultPalette.paper
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(state.appName)
+                    .font(.caption)
+                    .foregroundStyle(palette.secondary)
                 Spacer(minLength: 8)
-                Text(state.amount)
-                    .font(.title3.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    // 和小组件一样，锁着时金额由系统遮住
-                    .privacySensitive()
+                Text(state.status)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(state.isDuplicate ? palette.secondary : palette.red)
             }
-            ScreenshotResultFooter(state: state)
-                .foregroundStyle(WidgetPalette.ink.opacity(0.55))
+            .lineLimit(1)
+            ScreenshotResultEntryRow(state: state, palette: palette)
         }
-        .foregroundStyle(WidgetPalette.ink)
-        .padding(16)
-    }
-}
-
-/// 分类图标：圆底上一个 SF Symbol。
-private struct ScreenshotResultCategoryIcon: View {
-    let symbolName: String
-    let foreground: Color
-    let background: Color
-
-    var body: some View {
-        Image(systemName: symbolName)
-            .font(.system(size: 18, weight: .regular))
-            .foregroundStyle(foreground)
-            .frame(width: 40, height: 40)
-            .background(background, in: Circle())
-    }
-}
-
-/// 主行和副行：「星巴克」「微信 · 餐饮」。
-private struct ScreenshotResultTitle: View {
-    let state: ScreenshotResultActivityAttributes.ContentState
-    let subtitleStyle: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(state.title)
-                .font(.headline)
-                .lineLimit(1)
-            if !state.subtitle.isEmpty {
-                Text(state.subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(subtitleStyle)
-                    .lineLimit(1)
-            }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .background {
+            HandDrawnBox(cornerRadius: 20, seed: state.transactionID.handDrawnSeed)
+                .stroke(palette.primary.opacity(0.5), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                .padding(6)
         }
     }
 }
 
-/// 底行：左边「✓ 已记 1 笔」或「这张截图记过了」，右边「点一下修改 / 查看」。
-private struct ScreenshotResultFooter: View {
+/// 这一笔：标记、备注和「分类 · 账户」、衬线体金额。
+private struct ScreenshotResultEntryRow: View {
     let state: ScreenshotResultActivityAttributes.ContentState
+    let palette: ScreenshotResultPalette
 
     var body: some View {
-        HStack(spacing: 8) {
-            Label(state.status, systemImage: state.isDuplicate ? "doc.on.doc" : "checkmark")
-                .lineLimit(1)
+        HStack(spacing: 12) {
+            ScreenshotResultMark(state: state, palette: palette)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.title)
+                    .font(.headline)
+                    .foregroundStyle(palette.primary)
+                if !state.subtitle.isEmpty {
+                    Text(state.subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondary)
+                }
+            }
+            .lineLimit(1)
             Spacer(minLength: 8)
-            Text(state.action)
+            Text(state.amount)
+                .font(.system(size: 26, weight: .medium, design: .serif))
+                .monospacedDigit()
+                .foregroundStyle(palette.primary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .layoutPriority(1)
+                // 和小组件一样，锁着时金额由系统遮住
+                .privacySensitive()
         }
-        .font(.caption)
     }
 }
 
-/// 收起时左边的小图标：记上了是对勾，记过了是两张纸。
-private struct ScreenshotResultBadge: View {
-    /// 灵动岛总是黑底，`WidgetPalette.paper` 深色时也是深色，这里固定用浅色模式的纸色（和 `PaperBackground` 一致）。
-    static let islandPaper = Color(red: 0xF2 / 255, green: 0xEF / 255, blue: 0xE7 / 255)
-
-    let isDuplicate: Bool
+/// 行首的标记：刚记上是红色色块里一笔对勾（和记账页刚记上的一笔一样），记过了是分类图标。
+private struct ScreenshotResultMark: View {
+    let state: ScreenshotResultActivityAttributes.ContentState
+    let palette: ScreenshotResultPalette
 
     var body: some View {
-        Image(systemName: isDuplicate ? "doc.on.doc.fill" : "checkmark.circle.fill")
-            .foregroundStyle(Self.islandPaper)
+        ZStack {
+            HandDrawnBlob(seed: state.transactionID.handDrawnSeed)
+                .fill(state.isDuplicate ? palette.neutralFill : palette.markFill)
+            if state.isDuplicate {
+                Image(systemName: state.symbolName)
+                    .font(.system(size: 18))
+                    .foregroundStyle(palette.primary)
+            } else {
+                HandDrawnTickShape()
+                    .fill(palette.red)
+                    .frame(width: 26, height: 26)
+            }
+        }
+        .frame(width: 44, height: 44)
+    }
+}
+
+/// 收起时左边的小标记：刚记上是红对勾，记过了是分类图标。
+private struct ScreenshotResultCompactMark: View {
+    let state: ScreenshotResultActivityAttributes.ContentState
+
+    var body: some View {
+        let palette = ScreenshotResultPalette.island
+        if state.isDuplicate {
+            Image(systemName: state.symbolName)
+                .foregroundStyle(palette.primary)
+        } else {
+            HandDrawnTickShape()
+                .fill(palette.red)
+                .frame(width: 20, height: 20)
+        }
     }
 }

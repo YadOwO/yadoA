@@ -211,6 +211,8 @@ struct ScreenshotLocalRecognitionTests {
             transactionID: change.transactionID, kind: .recorded, locale: locale, container: container
         ))
         #expect(recorded.title == "美团")
+        // 分类在前、账户在后：账户名长时截掉的是账户的尾巴
+        #expect(recorded.subtitle.hasPrefix("餐饮 · "))
         #expect(recorded.subtitle.contains("招商银行"))
         #expect(recorded.amount.contains("14.90"))
         #expect(!recorded.isDuplicate)
@@ -221,7 +223,8 @@ struct ScreenshotLocalRecognitionTests {
             transactionID: change.transactionID, kind: .duplicate, locale: locale, container: container
         ))
         #expect(duplicate.isDuplicate)
-        #expect(duplicate.action == AccountLocalization.string("shortcut.screenshot.activity.view", locale: locale))
+        #expect(duplicate.status == AccountLocalization.string("shortcut.screenshot.activity.duplicate", locale: locale))
+        #expect(duplicate.appName == AccountLocalization.string(AccountLocalization.appNameKey, locale: locale))
 
         #expect(ScreenshotResultActivity.contentState(
             transactionID: UUID(), kind: .recorded, locale: locale, container: container

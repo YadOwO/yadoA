@@ -11,7 +11,7 @@ nonisolated struct ScreenshotResultActivityAttributes: ActivityAttributes {
         /// 主行：备注，没写备注时为分类名称，例如「星巴克」。
         var title: String
 
-        /// 副行：账户 · 分类，例如「微信 · 餐饮」；都没有时为空字符串。
+        /// 副行：分类 · 账户，例如「餐饮 · 微信」；都没有时为空字符串。
         var subtitle: String
 
         /// 带正负号的金额，例如「-¥25.00」。
@@ -20,13 +20,13 @@ nonisolated struct ScreenshotResultActivityAttributes: ActivityAttributes {
         /// 分类图标（SF Symbol）。
         var symbolName: String
 
-        /// 底行左边：「已记 1 笔」或「这张截图记过了，没有重复记」。
+        /// 右上角：「已记一笔」或「记过了，没有重复记」。
         var status: String
 
-        /// 底行右边：「点一下修改」或「点一下查看」。
-        var action: String
+        /// 左上角的 App 名，例如「芽豆账本」。
+        var appName: String
 
-        /// 是不是同一张截图又拍了一次（没有重复记）；收起时左边的对勾换成另一个图标。
+        /// 是不是同一张截图又拍了一次（没有重复记）：红对勾换成分类图标，右上角不标红。
         var isDuplicate: Bool
 
         /// 点一下要弹小票的流水。

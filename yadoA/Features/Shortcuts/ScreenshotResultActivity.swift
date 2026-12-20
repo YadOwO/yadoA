@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import OSLog
 import SwiftData
 import UIKit
 
@@ -31,6 +32,8 @@ enum ScreenshotResultActivity {
 
     /// 显示一笔。
     ///
+    /// 上一张截图的提示还亮着（连着拍了几张）时不收掉再开新的，而是把它换成这一笔、再展开一次，并重新计时：
+    /// 刚结束一条就马上开新的，系统有时不显示新的那条；换内容的那条一直在，至少收起的小条上是新金额。
     /// - Parameters:
     ///   - transactionID: 记上（或记过）的流水。
     ///   - kind: 结果种类。
@@ -52,10 +55,29 @@ enum ScreenshotResultActivity {
                   container: container.modelContainer
               )
         else { return false }
-        // 上一张截图的提示还没收起时先收起，同一时间只留一条
-        await endAll()
 
         let content = ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(staleInterval))
+        // 带提醒：有灵动岛的展开，没有的从顶部落下卡片。标题和正文是 Apple Watch 上显示的，文字已经写好，不再查文案
+        let alertTitle = "\(state.title) \(state.amount)"
+        let alert = AlertConfiguration(
+            title: LocalizedStringResource(stringLiteral: alertTitle),
+            body: LocalizedStringResource(stringLiteral: state.status),
+            sound: .named(silentSoundName)
+        )
+
+        let showing = Activity<ScreenshotResultActivityAttributes>.activities.filter {
+            $0.activityState == .active || $0.activityState == .stale
+        }
+        if let current = showing.first {
+            await current.update(content, alertConfiguration: alert)
+            for extra in showing.dropFirst() {
+                await extra.end(nil, dismissalPolicy: .immediate)
+            }
+            ScreenshotResultActivityEnding.shared.schedule(activityID: current.id, after: visibleDuration)
+            logger.info("updated showing activity")
+            return true
+        }
+
         let activity: Activity<ScreenshotResultActivityAttributes>
         do {
             activity = try Activity.request(
@@ -64,18 +86,20 @@ enum ScreenshotResultActivity {
                 style: .transient
             )
         } catch {
+            logger.error("request failed: \(String(describing: error), privacy: .public)")
             return false
         }
-        // 带提醒更新一次：有灵动岛的展开，没有的从顶部落下卡片。标题和正文是 Apple Watch 上显示的，文字已经写好，不再查文案
-        let alertTitle = "\(state.title) \(state.amount)"
-        await activity.update(content, alertConfiguration: AlertConfiguration(
-            title: LocalizedStringResource(stringLiteral: alertTitle),
-            body: LocalizedStringResource(stringLiteral: state.status),
-            sound: .named(silentSoundName)
-        ))
-        ScreenshotResultActivityEnding(activityID: activity.id).start(after: visibleDuration)
+        await activity.update(content, alertConfiguration: alert)
+        ScreenshotResultActivityEnding.shared.schedule(activityID: activity.id, after: visibleDuration)
+        logger.info("started activity")
         return true
     }
+
+    /// 日志：在「控制台」里看连拍时每次是新开、换内容还是开不出来。
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "yadoA",
+        category: "ScreenshotResultActivity"
+    )
 
     /// 结束一条。
     ///
@@ -120,7 +144,8 @@ enum ScreenshotResultActivity {
         let accountName = transaction.accountID == Account.unlinkedID
             ? nil
             : Account.displayNames(for: accounts, locale: locale)[transaction.accountID]
-        let subtitle = [accountName, row.subtitle]
+        // 分类在前、账户在后：账户名长（「招商银行信用卡（4412）」）时截掉的是账户的尾巴
+        let subtitle = [row.subtitle, accountName]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
@@ -133,48 +158,60 @@ enum ScreenshotResultActivity {
             status: text(kind == .recorded
                 ? "shortcut.screenshot.activity.recorded"
                 : "shortcut.screenshot.activity.duplicate"),
-            action: text(kind == .recorded
-                ? "shortcut.screenshot.activity.edit"
-                : "shortcut.screenshot.activity.view"),
+            appName: text(AccountLocalization.appNameKey),
             isDuplicate: kind == .duplicate,
             transactionID: transactionID
         )
     }
 }
 
-/// 到点结束一条提示。
+/// 到点结束正在显示的提示；同一时间只有一条，连着拍时重新计时。
 ///
 /// 意图开始提示后很快就返回，App 回到后台可能马上被挂起，等不到结束；所以申请一小段后台时间撑到结束。
 /// 后台时间提前用完时现在就结束，并马上交还后台时间（不交还的话系统会结束 App）。
 private final class ScreenshotResultActivityEnding {
-    /// 要结束的实时活动。
-    private let activityID: String
+    /// App 里唯一的一份。
+    static let shared = ScreenshotResultActivityEnding()
+
+    /// 到点要结束的实时活动。
+    private var activityID: String?
+
+    /// 等着到点的计时；重新计时时取消旧的。
+    private var timer: Task<Void, Never>?
 
     /// 申请到的后台时间；交还后为 `.invalid`。
     private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
-    init(activityID: String) {
-        self.activityID = activityID
-    }
-
-    /// 开始计时。
+    /// 过 `delay` 之后结束这一条；之前的计时作废。
     ///
-    /// - Parameter delay: 多久之后结束。
-    func start(after delay: Duration) {
-        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "screenshot-result-activity") { [self] in
-            expire()
+    /// - Parameters:
+    ///   - activityID: 要结束的实时活动。
+    ///   - delay: 多久之后结束。
+    func schedule(activityID: String, after delay: Duration) {
+        timer?.cancel()
+        self.activityID = activityID
+        if backgroundTask == .invalid {
+            backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "screenshot-result-activity") { [self] in
+                expire()
+            }
         }
-        Task {
+        timer = Task {
             try? await Task.sleep(for: delay)
+            // 被新的计时换掉了：后台时间留给新的
+            guard !Task.isCancelled else { return }
             await ScreenshotResultActivity.end(activityID: activityID)
+            self.activityID = nil
             releaseBackgroundTask()
         }
     }
 
     /// 后台时间用完：现在就结束，马上交还。
     private func expire() {
-        let activityID = activityID
-        Task { await ScreenshotResultActivity.end(activityID: activityID) }
+        timer?.cancel()
+        if let activityID {
+            Task { await ScreenshotResultActivity.end(activityID: activityID) }
+        }
+        activityID = nil
         releaseBackgroundTask()
     }
 
