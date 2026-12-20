@@ -39,6 +39,10 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         case let .recorded(message), let .replied(message), let .failed(message):
             return .result(dialog: IntentDialog(stringLiteral: message))
         case let .needsSignIn(reason):
+            // 已经有一张截图在手动记账时，登录页会被 UIKit 全屏录入页挡在下面，直接提示忙碌
+            if ScreenshotBookkeepingRouter.shared.request != nil {
+                throw ScreenshotBookkeepingError.alreadyEditing
+            }
             // 点「继续」打开 App 的登录页；这张截图不记，登录后再截一次
             throw needsToContinueInForegroundError(IntentDialog(stringLiteral: reason)) {
                 ScreenshotBookkeepingRouter.shared.requestSignIn()
