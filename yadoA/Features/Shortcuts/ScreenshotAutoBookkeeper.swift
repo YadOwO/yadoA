@@ -62,7 +62,10 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
     case needsSignIn(String)
 }
 
-/// 后台截图记账：把截图交给 AI 记账会话，像在聊天页发图一样由 AI 读出金额、商家并记上一笔，不打开 App。
+/// 后台截图记账：按用户选的识别方式读出金额、商家并记上一笔，不打开 App。
+///
+/// 选了「本机识别」时用系统文字识别加固定规则（`ScreenshotLocalBookkeeper`），不联网、不扣点、不用登录，
+/// 没认出来或对不上账户时打开 App 手动记。下面说的是「AI 识别」：
 ///
 /// 和聊天页发图走同一套会话、同一套计费（扣 AI 点数，不要求会员）；每次新开一个会话，记完就丢，
 /// 这一轮照常写进 AI 对话记录，用户在聊天记录里能看到，点开记下的流水可以修改或删除
@@ -76,16 +79,31 @@ enum ScreenshotAutoBookkeeper {
     ///   - imageData: 快捷指令传来的原始图片。
     ///   - dependencies: App 级状态；默认取 App 登记的那一份。
     ///   - duplicates: 记过的截图；默认取 App 共用的那一份。
+    ///   - mode: 识别方式；默认现读用户选的。
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
+    ///   - recognizeText: 本机识别读文字的动作；默认用系统文字识别，测试可注入。
     /// - Returns: 这次的结果。
     static func record(
         _ imageData: Data,
         dependencies: ScreenshotAutoBookkeepingDependencies = .shared,
         duplicates: ScreenshotDuplicateGuard = .shared,
-        openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() }
+        mode: ScreenshotRecognitionMode = .current(),
+        openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
+        recognizeText: (Data) async -> [ScreenshotTextLine]? = { await ScreenshotTextRecognizer.recognize($0) }
     ) async -> ScreenshotAutoBookkeepingOutcome {
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
+
+        if mode == .onDevice {
+            return await recordOnDevice(
+                imageData,
+                dependencies: dependencies,
+                duplicates: duplicates,
+                openContainer: openContainer,
+                recognizeText: recognizeText,
+                locale: locale
+            )
+        }
 
         guard let authStore = dependencies.authStore,
               let aiPoints = dependencies.aiPoints,
@@ -161,6 +179,63 @@ enum ScreenshotAutoBookkeeper {
             )
         }
         return result
+    }
+
+    /// 本机识别：读文字、按规则记一笔。不需要登录、联网和「AI 记账说明」，也不扣点。
+    ///
+    /// 没认出付款信息、对不上账户时打开 App 手动记，截图放在表单上方；同一张截图照样只记一次。
+    private static func recordOnDevice(
+        _ imageData: Data,
+        dependencies: ScreenshotAutoBookkeepingDependencies,
+        duplicates: ScreenshotDuplicateGuard,
+        openContainer: () async throws -> AccountDataContainer,
+        recognizeText: (Data) async -> [ScreenshotTextLine]?,
+        locale: Locale
+    ) async -> ScreenshotAutoBookkeepingOutcome {
+        func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
+        let container: AccountDataContainer
+        do {
+            container = try await openContainer()
+        } catch {
+            return .failed(text("shortcut.screenshot.auto.ledger_unavailable"))
+        }
+        let fingerprint = ScreenshotFingerprint.make(imageData)
+        if let fingerprint, let duplicate = duplicateOutcome(
+            fingerprint, duplicates: duplicates, container: container, locale: locale
+        ) {
+            return duplicate
+        }
+        func finish(_ change: VoiceEntryChange?) {
+            guard let fingerprint else { return }
+            duplicates.finish(fingerprint, isRecorded: change != nil, transactionID: change?.transactionID)
+        }
+
+        guard let lines = await recognizeText(imageData) else {
+            finish(nil)
+            return .failed(text("shortcut.screenshot.error.invalid"))
+        }
+        switch ScreenshotLocalBookkeeper.record(lines: lines, container: container.modelContainer, locale: locale) {
+        case let .recorded(change):
+            finish(change)
+            publishWidgetSnapshot(
+                container: container,
+                locale: locale,
+                isVoiceAvailable: dependencies.privacyAgreement?.allowsNetwork ?? false
+            )
+            return .recorded(
+                VoiceSessionSummary.text(for: [.entry(change)], locale: locale, includesAccount: true),
+                transactionID: change.transactionID
+            )
+        case .unrecognized:
+            finish(nil)
+            return .needsApp(text("shortcut.screenshot.local.unrecognized"))
+        case .noAccount:
+            finish(nil)
+            return .needsApp(text("shortcut.screenshot.local.no_account"))
+        case .failed:
+            finish(nil)
+            return .failed(failedText(text("shortcut.screenshot.auto.ledger_unavailable"), locale: locale))
+        }
     }
 
     /// 后台记上流水后马上重写小组件摘要。

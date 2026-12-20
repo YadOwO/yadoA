@@ -1,0 +1,143 @@
+import Foundation
+import SwiftData
+
+/// 本机识别记一笔的结果。
+enum ScreenshotLocalResult: Equatable {
+    /// 记上了；附带这笔的变更，用来生成提示和「查看」。
+    case recorded(VoiceEntryChange)
+
+    /// 截图里没认出付款信息（不是付款页、付款没成功、找不到金额）。
+    case unrecognized
+
+    /// 认出来了，但对不上记到哪个账户：付款方式对不上、没设默认账户、能记的账户又不止一个。
+    case noAccount
+
+    /// 写进账本失败（例如外币账本缺汇率）。
+    case failed
+}
+
+/// 本机识别：把截图里读出的一笔记进账本，不联网、不扣点。
+///
+/// 写入走 AI 记账同一个执行器（`VoiceToolExecutor.create`），余额联动、外币换算、校验都和 AI 记的一样；
+/// 页面上的金额按人民币理解，账本不是人民币时按本机汇率换算。
+/// 分类的顺序：以前记过同一个商家的，用最近那笔的分类（用户改过分类，下次就跟着改）→ 页面上写的分类（支付宝「账单分类」）
+/// → 退款 → 关键词 → 转账、红包归人情 → 其他。
+enum ScreenshotLocalBookkeeper {
+    /// 记一笔。
+    ///
+    /// - Parameters:
+    ///   - lines: 截图的文字识别结果。
+    ///   - container: 账本容器。
+    ///   - locale: 文案语言。
+    ///   - calendar: 没读到付款时间时按它取今天。
+    ///   - now: 保存时间。
+    /// - Returns: 这次的结果。
+    static func record(
+        lines: [ScreenshotTextLine],
+        container: ModelContainer,
+        locale: Locale,
+        calendar: Calendar = .current,
+        now: Date = .now
+    ) -> ScreenshotLocalResult {
+        guard let receipt = ScreenshotReceiptParser.parse(lines) else { return .unrecognized }
+        let context = container.makeManualSaveContext()
+        let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
+
+        let accounts = (try? context.fetch(FetchDescriptor<Account>())) ?? []
+        let names = Account.displayNames(for: accounts, locale: locale)
+        let candidates = accounts
+            .filter { !$0.isUnlinked && $0.acceptsBookkeepingEntries(ledgerCurrencyCode: currencyCode) }
+            .map { account in
+                ScreenshotAccountCandidate(
+                    id: account.id,
+                    name: names[account.id] ?? account.name,
+                    templateID: account.templateID,
+                    lastFourDigits: account.lastFourDigits
+                )
+            }
+        let preference = try? context.canonicalBookkeepingPreference()
+        guard let account = ScreenshotAccountMatcher.match(
+            paymentMethod: receipt.paymentMethod,
+            candidates: candidates,
+            defaultID: BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts)
+        ) else { return .noAccount }
+
+        let direction: BookkeepingEntryType = receipt.direction == .income ? .income : .expense
+        let catalog = VoiceToolExecutor.catalog(in: context)
+        let category = categoryKey(for: receipt, direction: direction, catalog: catalog, context: context)
+        var inferredFields: [VoiceInferredField] = []
+        if !account.isMatched { inferredFields.append(.account) }
+        if category.isFallback { inferredFields.append(.category) }
+
+        var input = VoiceCreateTransactionInput(
+            type: VoiceEntryType(direction),
+            amount: NSDecimalNumber(decimal: receipt.amount).stringValue,
+            accountId: account.id.uuidString,
+            categoryId: category.key,
+            date: VoiceToolExecutor.dateString(from: receipt.transactionDay ?? TransactionDay.encode(now, calendar: calendar)),
+            note: receipt.merchant,
+            inferredFields: inferredFields
+        )
+        // 微信、支付宝页面上的金额是人民币；账本不是人民币时交给执行器按汇率换算
+        if currencyCode != "CNY" { input.currency = "CNY" }
+
+        let executor = VoiceToolExecutor(
+            container: container,
+            locale: locale,
+            calendar: calendar,
+            currencyCode: currencyCode,
+            now: { now }
+        )
+        guard let change = executor.create(input).1 else { return .failed }
+        return .recorded(change)
+    }
+
+    /// 选分类。
+    ///
+    /// - Returns: 分类 key，以及是不是什么都对不上、按「其他」兜底的。
+    static func categoryKey(
+        for receipt: ScreenshotReceipt,
+        direction: BookkeepingEntryType,
+        catalog: BookkeepingCategoryCatalog,
+        context: ModelContext
+    ) -> (key: String, isFallback: Bool) {
+        func usable(_ key: String?) -> String? {
+            guard let key, catalog.item(direction: direction, key: key) != nil else { return nil }
+            return key
+        }
+        if let merchant = receipt.merchant, let key = usable(historyCategoryKey(note: merchant, direction: direction, in: context)) {
+            return (key, false)
+        }
+        if let platform = receipt.platformCategory {
+            let kind: BillImportKind = direction == .income ? .income : .expense
+            let mapped = BillImportBuiltInFormat.alipayCategoryMap.first { $0.source == platform && $0.kind == kind }
+            if let key = usable(mapped?.target), key != BookkeepingCategoryKey.other { return (key, false) }
+        }
+        if direction == .income, receipt.isRefund, let key = usable(IncomeCategory.refund.rawValue) {
+            return (key, false)
+        }
+        let texts = [receipt.merchant, receipt.item, receipt.fullName].compactMap { $0 }
+        if let key = usable(ScreenshotCategoryKeywords.key(for: texts, isIncome: direction == .income)) {
+            return (key, false)
+        }
+        if receipt.isTransfer {
+            let transferKey = direction == .income ? IncomeCategory.gifts.rawValue : ExpenseCategory.socialGifts.rawValue
+            if let key = usable(transferKey) { return (key, false) }
+        }
+        return (BookkeepingCategoryKey.other, true)
+    }
+
+    /// 以前记过同一个商家（备注一样）、同一收支方向的最近那笔的分类；没有时为 nil。
+    static func historyCategoryKey(note: String, direction: BookkeepingEntryType, in context: ModelContext) -> String? {
+        let target: String? = note
+        let typeRawValue = direction == .income
+            ? AccountTransactionType.income.rawValue
+            : AccountTransactionType.expense.rawValue
+        var descriptor = FetchDescriptor<AccountTransaction>(
+            predicate: #Predicate { $0.note == target && $0.typeRawValue == typeRawValue },
+            sortBy: [SortDescriptor(\.savedAt, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first?.categoryRawValue
+    }
+}

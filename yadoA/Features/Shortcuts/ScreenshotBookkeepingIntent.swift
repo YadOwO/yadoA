@@ -1,12 +1,12 @@
 import AppIntents
 import UniformTypeIdentifiers
 
-/// 接收上一步的截屏结果，在后台交给 AI 自动记一笔，不打开 App。
+/// 接收上一步的截屏结果，在后台按用户选的识别方式（AI 识别或本机识别）自动记一笔，不打开 App。
 ///
 /// 结果用通知横幅提示（「已记 1 笔：星巴克 ¥25.00（微信）」），几秒后自动收起，点一下打开 App 看这一笔；
 /// 弹不出横幅（没开通知等）时退回快捷指令自己的提示框：记上的下面放「查看」「完成」，没记上的作为出错原因显示。
 ///
-/// 后台记不了（没同意「AI 记账说明」、不允许联网，或 AI 拿不准要追问）时，
+/// 后台记不了（没同意「AI 记账说明」、不允许联网、AI 拿不准要追问，或本机没认出、对不上账户）时，
 /// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
 struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
@@ -30,7 +30,7 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         Summary("shortcut.screenshot.summary \(\.$screenshot)")
     }
 
-    /// 先校验图片，再交给 AI 记账；结果用通知横幅提示，快捷指令本身安静结束。
+    /// 先校验图片，再按识别方式记账；结果用通知横幅提示，快捷指令本身安静结束。
     ///
     /// 在主线程执行，和界面共用同一份登录状态和账本容器；冷启动时手动记账的请求保留到根视图出现。
     @MainActor

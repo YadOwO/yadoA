@@ -42242,19 +42242,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send a screenshot to Yado Asset and let AI record the transaction (uses AI points). Use Take Screenshot before this action."
+            "value" : "Send a screenshot to Yado Asset and record the transaction automatically (AI recognition uses AI points). Use Take Screenshot before this action."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截图，由 AI 自动在芽豆账本记一笔（会用 AI 点数）。请在此动作前添加“截屏”。"
+            "value" : "接收截图，自动在芽豆账本记一笔（选 AI 识别时会用 AI 点数）。请在此动作前添加“截屏”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截圖，由 AI 自動在芽豆帳本記一筆（會用 AI 點數）。請在此動作前加入“拍攝螢幕截圖”。"
+            "value" : "接收截圖，自動在芽豆帳本記一筆（選 AI 辨識時會用 AI 點數）。請在此動作前加入“拍攝螢幕截圖”。"
           }
         }
       }
@@ -55564,28 +55564,6 @@
         }
       }
     },
-    "shortcut.screenshot.setup.points" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each screenshot uses AI points to read, even when no bill is found."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每张截图都要用 AI 点数识别，没认出账单也会扣点。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每張截圖都要用 AI 點數辨識，沒認出帳單也會扣點。"
-          }
-        }
-      }
-    },
     "shortcut.screenshot.setup.beta" : {
       "localizations" : {
         "en" : {
@@ -55890,6 +55868,182 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法打開系統設定，請按上方路徑手動進入。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to read screenshots"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "识别方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辨識方式"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.ai.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 识别"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 辨識"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.ai.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in, and uses AI points for every screenshot, even when no bill is found."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各种付款截图都能认，分类更准。要登录、联网，每张截图都用 AI 点数，没认出账单也会扣点。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各種付款截圖都能認，分類更準。要登入、連網，每張截圖都用 AI 點數，沒認出帳單也會扣點。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.on_device.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机识别"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機辨識"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.on_device.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free and uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only, and reuses the category you picked last time for the same merchant."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费，不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，同一个商家按上次记的分类。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費，不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，同一個商家照上次記的分類。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.privacy.on_device" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With On device, the screenshot is read on your phone and never uploaded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机识别时，截图只在手机上读取，不会上传。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機辨識時，截圖只在手機上讀取，不會上傳。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.unrecognized" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t find payment details in this screenshot. Open the app to record it yourself."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没认出这张截图里的付款信息，打开 App 手动记吧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒認出這張截圖裡的付款資訊，開啟 App 手動記吧。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.no_account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t tell which account to use. Open the app to pick one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没对上该记到哪个账户，打开 App 手动选吧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒對上該記到哪個帳戶，開啟 App 手動選吧。"
           }
         }
       }

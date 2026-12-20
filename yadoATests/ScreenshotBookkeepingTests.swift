@@ -43,7 +43,8 @@ struct ScreenshotBookkeepingTests {
         var didOpenContainer = false
         let outcome = await ScreenshotAutoBookkeeper.record(
             imageData(),
-            dependencies: ScreenshotAutoBookkeepingDependencies()
+            dependencies: ScreenshotAutoBookkeepingDependencies(),
+            mode: .ai
         ) {
             didOpenContainer = true
             return try AccountDataContainer.inMemory()
