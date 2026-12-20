@@ -14906,25 +14906,25 @@
       }
     },
     "appUpdate.notice.later" : {
-      "comment" : "「发现新版本」弹层的次按钮，关掉弹层、这个版本不再提示",
+      "comment" : "「发现新版本」弹层的次按钮，关掉弹层、3 天后再提醒",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not Now"
+            "value" : "Remind Me Later"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "稍后再说"
+            "value" : "稍后提醒"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "稍後再說"
+            "value" : "稍後提醒"
           }
         }
       }
@@ -14949,6 +14949,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新內容"
+          }
+        }
+      }
+    },
+    "appUpdate.notice.skip" : {
+      "comment" : "「发现新版本」弹层里的「跳过这个版本」：这个版本不再弹，出了更新的版本照常弹",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip This Version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳过这个版本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跳過這個版本"
           }
         }
       }

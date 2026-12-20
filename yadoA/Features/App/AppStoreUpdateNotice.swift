@@ -14,7 +14,7 @@ nonisolated struct AppStoreRelease: Equatable, Identifiable, Sendable {
     /// App Store 产品页地址，「前往 App Store 更新」打开它。
     let storeURL: URL
 
-    /// 用版本号区分，同一个版本只弹一次。
+    /// 用版本号区分。
     var id: String { version }
 
     /// 「开发」页预览弹层用的示例版本，不联网。
@@ -162,10 +162,12 @@ nonisolated enum AppStoreLookup {
     }
 }
 
-/// 「发现新版本」提示的全局状态：启动后查一次 App Store，有比本机新的版本时弹一次说明。
+/// 「发现新版本」提示的全局状态：启动后查一次 App Store，有比本机新的版本时弹出说明。
 ///
-/// - 和 `AppUpdatePrompt`（接口返回 426、必须更新）不同，这里只是告知，点「稍后再说」照常使用。
-/// - 同一个版本只弹一次；一天最多查一次，查询失败不计数，下次启动再试。
+/// - 和 `AppUpdatePrompt`（接口返回 426、必须更新）不同，这里只是告知，关掉后照常使用。
+/// - 本机没更新前每次启动都可能弹：弹出过一次后 `remindInterval`（3 天）内不再弹，点「跳过这个版本」后这个版本不再弹，
+///   出了更新的版本照常弹。一天最多查一次 App Store，没查的那几次启动用上次查到的结果；查询失败不计数，下次启动再试。
+/// - 从小组件、控制中心按钮、截图记账打开 App 的那次启动不弹（`suppressForThisLaunch()`），免得挡住记账。
 /// - 只在允许联网（同意了隐私政策或不需要同意的地区）、首次引导和同意卡都结束后才查，见 `AppUpdateNoticeModifier`。
 /// - 查到后先记为待弹（`pendingRelease`），等界面上没有别的弹层（记账页、聊天页、登录页、426 提示等）时才真正弹出：
 ///   弹层挂在根视图上，别的弹层还开着时 SwiftUI 弹不出来，这个版本会就此错过。
@@ -180,14 +182,26 @@ final class AppUpdateNotice {
     /// 上次查询成功的时间的存储键。
     nonisolated static let lastCheckedKey = "appUpdate.notice.lastCheckedAt"
 
-    /// 已经弹过的版本号的存储键。
-    nonisolated static let notifiedVersionKey = "appUpdate.notice.notifiedVersion"
+    /// 用户点了「跳过这个版本」的版本号的存储键。
+    nonisolated static let skippedVersionKey = "appUpdate.notice.skippedVersion"
+
+    /// 弹层下次可以再弹的时间的存储键；弹出时记为 `remindInterval` 之后。
+    nonisolated static let remindAfterKey = "appUpdate.notice.remindAfter"
+
+    /// 旧版「每个版本只弹一次」记下的版本号的存储键；现在不用了，启动时清掉。
+    nonisolated static let legacyNotifiedVersionKey = "appUpdate.notice.notifiedVersion"
 
     /// 上次查到的 App Store 产品页地址的存储键。
     nonisolated static let storeURLKey = "appUpdate.notice.storeURL"
 
-    /// 上次查到的 App Store 版本号的存储键；一天只查一次，没查的那几次启动靠它显示「有新版本」。
+    /// 上次查到的 App Store 版本号的存储键；一天只查一次，没查的那几次启动靠它显示「有新版本」和弹层。
     nonisolated static let latestVersionKey = "appUpdate.notice.latestVersion"
+
+    /// 上次查到的更新说明的存储键；没查的那几次启动弹层也能显示说明。
+    nonisolated static let releaseNotesKey = "appUpdate.notice.releaseNotes"
+
+    /// 弹出一次后，隔多久才再弹：3 天。
+    nonisolated static let remindInterval: TimeInterval = 3 * 24 * 60 * 60
 
     /// 两次查询的最短间隔：一天。
     nonisolated static let checkInterval: TimeInterval = 24 * 60 * 60
@@ -195,10 +209,10 @@ final class AppUpdateNotice {
     /// 正在弹出的新版本；为 nil 时不显示弹层。
     var presentedRelease: AppStoreRelease?
 
-    /// App Store 上比本机新的版本，「我的」页底部据此显示「新版本可用 · 前往更新」；没有更新的版本时为 nil。
+    /// App Store 上比本机新的版本，「我的」页底部据此显示「新版本可用 · 前往更新」，弹层也弹它；没有更新的版本时为 nil。
     ///
-    /// 和弹层不同，这里不管弹没弹过、426 提示有没有出过，只要还没更新就一直显示。
-    /// 启动时从上次查到的版本号和产品页地址算出来，本机更新到这个版本后自然消失；不带更新说明。
+    /// 「我的」页这一行不管弹没弹过、跳没跳过、426 提示有没有出过，只要还没更新就一直显示。
+    /// 启动时从上次查到的版本号、更新说明和产品页地址算出来，本机更新到这个版本后自然消失。
     private(set) var availableRelease: AppStoreRelease?
 
     /// 已经查到、还没弹出的新版本：等界面上没有别的弹层时由 `presentPending()` 弹出；没有待弹的版本时为 nil。
@@ -207,7 +221,10 @@ final class AppUpdateNotice {
     /// 本次启动是否已经查过（含正在查）；同一次启动不重复查。
     private var hasChecked = false
 
-    /// 保存查询时间、弹过的版本和产品页地址。
+    /// 本次启动是从小组件、控制中心按钮或截图记账打开的：这次不弹。
+    private var isSuppressedThisLaunch = false
+
+    /// 保存查询时间、查到的版本、跳过的版本、下次可弹的时间和产品页地址。
     private let defaults: UserDefaults
 
     /// 本机安装的营销版本号。
@@ -248,10 +265,15 @@ final class AppUpdateNotice {
         self.countryCodes = countryCodes ?? AppStoreLookup.countryCodes(region: AppRegion.locale.region)
         self.fetch = fetch
         self.upgradePrompt = upgradePrompt
+        defaults.removeObject(forKey: Self.legacyNotifiedVersionKey)
         if let version = defaults.string(forKey: Self.latestVersionKey),
            let storeURL = defaults.url(forKey: Self.storeURLKey) {
             availableRelease = Self.newerRelease(
-                AppStoreRelease(version: version, releaseNotes: nil, storeURL: storeURL),
+                AppStoreRelease(
+                    version: version,
+                    releaseNotes: defaults.string(forKey: Self.releaseNotesKey),
+                    storeURL: storeURL
+                ),
                 currentVersion: currentVersion
             )
         }
@@ -271,14 +293,33 @@ final class AppUpdateNotice {
         defaults.url(forKey: Self.storeURLKey)
     }
 
-    /// 需要时查一次 App Store，有没弹过的新版本就记为待弹（`pendingRelease`），由调用方挑没有别的弹层的时候弹出。
+    /// 需要时查一次 App Store，再看要不要弹：有比本机新的版本、没被跳过、不在 3 天的间隔里，就记为待弹（`pendingRelease`），
+    /// 由调用方挑没有别的弹层的时候弹出。
     ///
-    /// 同一次启动只查一次；距上次查询成功不到 `checkInterval` 时不查。本次启动已经弹过 426 提示时不再叠一个。
+    /// 同一次启动只查一次；距上次查询成功不到 `checkInterval` 时不查 App Store，用上次查到的结果。
+    /// 本次启动已经弹过 426 提示，或是从小组件、截图记账打开的，不弹。
     ///
     /// - Parameter now: 当前时间，测试可以指定。
     func checkIfNeeded(now: Date = .now) async {
         guard !hasChecked else { return }
         hasChecked = true
+        await refreshFromAppStoreIfDue(now: now)
+
+        guard let release = availableRelease,
+              !isSuppressedThisLaunch,
+              defaults.string(forKey: Self.skippedVersionKey) != release.version,
+              !(upgradePrompt ?? .shared).hasPrompted
+        else { return }
+        if let remindAfter = defaults.object(forKey: Self.remindAfterKey) as? Date, now < remindAfter {
+            return
+        }
+        pendingRelease = release
+    }
+
+    /// 距上次查询成功超过 `checkInterval` 时查一次 App Store，更新 `availableRelease` 和存下的结果。
+    ///
+    /// - Parameter now: 当前时间。
+    private func refreshFromAppStoreIfDue(now: Date) async {
         if let lastChecked = defaults.object(forKey: Self.lastCheckedKey) as? Date,
            now.timeIntervalSince(lastChecked) < Self.checkInterval {
             return
@@ -289,25 +330,27 @@ final class AppUpdateNotice {
         do {
             release = try await AppStoreLookup.latestRelease(bundleID: bundleID, countryCodes: countryCodes, fetch: fetch)
         } catch {
-            // 网络不通或格式不对：不记查询时间，下次启动再试
+            // 网络不通或格式不对：不记查询时间，下次启动再试；这次用上次查到的结果
             return
         }
         defaults.set(now, forKey: Self.lastCheckedKey)
         guard let release else {
             // 各店面都查不到（下架等）：不再提示有新版本；产品页地址留着给 426 提示用
             defaults.removeObject(forKey: Self.latestVersionKey)
+            defaults.removeObject(forKey: Self.releaseNotesKey)
             availableRelease = nil
             return
         }
         defaults.set(release.storeURL, forKey: Self.storeURLKey)
         defaults.set(release.version, forKey: Self.latestVersionKey)
+        defaults.set(release.releaseNotes, forKey: Self.releaseNotesKey)
         availableRelease = Self.newerRelease(release, currentVersion: currentVersion)
+    }
 
-        guard availableRelease != nil,
-              defaults.string(forKey: Self.notifiedVersionKey) != release.version,
-              !(upgradePrompt ?? .shared).hasPrompted
-        else { return }
-        pendingRelease = release
+    /// 本次启动是从小组件、控制中心按钮或截图记账打开的：这次不弹，已经待弹的也撤掉；下次正常打开照常弹。
+    func suppressForThisLaunch() {
+        isSuppressedThisLaunch = true
+        pendingRelease = nil
     }
 
     /// 弹出待弹的新版本；没有待弹的版本时什么也不做。
@@ -317,12 +360,22 @@ final class AppUpdateNotice {
         presentedRelease = pendingRelease
     }
 
-    /// 弹层真正显示出来时调用：记下这个版本，之后不再为它弹。
+    /// 弹层真正显示出来时调用：`remindInterval`（3 天）内不再弹。点「前往更新」「稍后提醒」或下滑关掉都按这个来。
     ///
-    /// - Parameter release: 正在显示的版本。
-    func markNotified(_ release: AppStoreRelease) {
+    /// - Parameters:
+    ///   - release: 正在显示的版本。
+    ///   - now: 当前时间，测试可以指定。
+    func markShown(_ release: AppStoreRelease, now: Date = .now) {
         guard release != .preview else { return }
-        defaults.set(release.version, forKey: Self.notifiedVersionKey)
+        defaults.set(now.addingTimeInterval(Self.remindInterval), forKey: Self.remindAfterKey)
+    }
+
+    /// 「跳过这个版本」：这个版本不再弹，出了更新的版本照常弹；「我的」页的「新版本可用」照旧显示。
+    ///
+    /// - Parameter release: 要跳过的版本。
+    func skip(_ release: AppStoreRelease) {
+        guard release != .preview else { return }
+        defaults.set(release.version, forKey: Self.skippedVersionKey)
     }
 
     /// 「开发」页预览：用示例版本弹出弹层，同时让「我的」页底部出现「新版本可用」那一行（重启 App 后消失）；不联网、不记录。
@@ -365,10 +418,12 @@ struct AppUpdateNoticeModifier: ViewModifier {
                 }
             }
             .sheet(item: $notice.presentedRelease) { release in
-                AppUpdateAvailableSheet(release: release) {
-                    notice.presentedRelease = nil
-                }
-                .onAppear { notice.markNotified(release) }
+                AppUpdateAvailableSheet(
+                    release: release,
+                    onSkip: { notice.skip(release) },
+                    onClose: { notice.presentedRelease = nil }
+                )
+                .onAppear { notice.markShown(release) }
             }
     }
 
@@ -388,7 +443,7 @@ struct AppUpdateNoticeModifier: ViewModifier {
     }
 }
 
-/// 「发现新版本」弹层：版本号、更新说明，以及「前往 App Store 更新」和「稍后再说」。
+/// 「发现新版本」弹层：版本号、更新说明，以及「前往 App Store 更新」「稍后提醒」「跳过这个版本」。
 ///
 /// 半屏弹出，更新说明长时可以上拉到全屏或在弹层里滚动；颜色都用系统语义色，浅色、深色外观自动适配。
 struct AppUpdateAvailableSheet: View {
@@ -397,6 +452,9 @@ struct AppUpdateAvailableSheet: View {
 
     /// 要介绍的版本。
     let release: AppStoreRelease
+
+    /// 「跳过这个版本」：记下跳过，之后由 `onClose` 关掉弹层。
+    var onSkip: () -> Void = {}
 
     /// 关闭弹层。
     let onClose: () -> Void
@@ -465,7 +523,7 @@ struct AppUpdateAvailableSheet: View {
         }
     }
 
-    /// 去更新和稍后再说。
+    /// 去更新、稍后提醒和跳过这个版本。
     private var actions: some View {
         VStack(spacing: 12) {
             Button {
@@ -485,6 +543,15 @@ struct AppUpdateAvailableSheet: View {
             .foregroundStyle(.secondary)
             .frame(minHeight: 44)
             .accessibilityIdentifier("app-update-notice-later")
+
+            Button(text("appUpdate.notice.skip")) {
+                onSkip()
+                onClose()
+            }
+            .font(.footnote)
+            .foregroundStyle(.tertiary)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("app-update-notice-skip")
         }
     }
 
