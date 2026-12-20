@@ -331,6 +331,8 @@ struct RecurringRuleListView: View {
             }
         }
         .contentMargins(.top, 4, for: .scrollContent)
+        // 宽屏（iPad、iPhone Duo 两栏的右栏）收窄成阅读宽度居中，不铺满整栏
+        .readableListWidth()
     }
 
     /// 订阅自动记账建的规则：规则 UUID 对应订阅 UUID。

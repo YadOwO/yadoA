@@ -4,6 +4,7 @@ import SwiftUI
 /// 编辑记账入口：持有已有流水的草稿，页面本身与新增记账共用 `BookkeepingEntryForm`。
 ///
 /// 详情页的「编辑」打开整页票据；首页点一行打开半屏小票（`.quickEdit`），小票末尾多一行「查看详情」。
+/// 两栏展开时首页点一行不弹小票，同一张小票放在右栏（`HomeEntryEditPage`），保存、取消改由调用方收尾。
 struct DiningExpenseQuickEditView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -26,6 +27,12 @@ struct DiningExpenseQuickEditView: View {
     /// 半屏小票打开时直接聚焦并整段选中的输入框；为空时不弹键盘。
     private let initialFocus: BookkeepingEntryFormField?
 
+    /// 保存成功、取消或放弃修改后的收尾；为空时用环境里的 `dismiss()`。放在两栏的右栏时由调用方把右栏换回占位。
+    private let onFinish: (@MainActor () -> Void)?
+
+    /// 有没有没保存的修改变了就告诉调用方；放在两栏的右栏时交给容器，左栏换页前据此先问一句。
+    private let onUnsavedChangesChange: (@MainActor (Bool) -> Void)?
+
     /// 是否有需要确认才能丢弃的修改：保存出来和打开时不同，且所编辑的流水还在（流水已被删除时草稿没有保留价值）。
     private var hasUnsavedChanges: Bool {
         !flow.draft.hasSameContent(as: originalDraft) && !flow.isTransactionRemoved
@@ -38,18 +45,24 @@ struct DiningExpenseQuickEditView: View {
     ///   - configuration: 票据排版，默认整页编辑。
     ///   - onOpenDetail: 「查看详情」的动作；为空时不显示这一行。
     ///   - initialFocus: 半屏小票打开时直接聚焦并整段选中的输入框；为空时不弹键盘。
+    ///   - onFinish: 保存成功、取消或放弃修改后的收尾；为空时关闭自己所在的弹层或页面。
+    ///   - onUnsavedChangesChange: 有没有没保存的修改变化时的通知；打开时也会通知一次。
     ///   - save: 原子更新流水和账户余额的动作。
     init(
         draft: DiningExpenseEditDraft,
         configuration: BookkeepingEntryFormConfiguration = .edit,
         onOpenDetail: (() -> Void)? = nil,
         initialFocus: BookkeepingEntryFormField? = nil,
+        onFinish: (@MainActor () -> Void)? = nil,
+        onUnsavedChangesChange: (@MainActor (Bool) -> Void)? = nil,
         save: @escaping DiningExpenseEditSaveAction
     ) {
         originalDraft = draft
         self.initialFocus = initialFocus
         self.configuration = configuration
         self.onOpenDetail = onOpenDetail
+        self.onFinish = onFinish
+        self.onUnsavedChangesChange = onUnsavedChangesChange
         _flow = StateObject(wrappedValue: DiningExpenseEditFlow(draft: draft, saveAction: save))
         _transactions = Query(BookkeepingSearchPresentation.descriptor(transactionID: draft.id))
     }
@@ -58,7 +71,7 @@ struct DiningExpenseQuickEditView: View {
         BookkeepingEntryForm(
             flow: flow,
             configuration: configuration,
-            onSaved: { dismiss() },
+            onSaved: { finish() },
             initialFocus: initialFocus
         ) {
             if let onOpenDetail {
@@ -75,7 +88,7 @@ struct DiningExpenseQuickEditView: View {
                         opensDetailAfterDiscard = false
                         isDiscardConfirmationPresented = true
                     } else {
-                        dismiss()
+                        finish()
                     }
                 }
                 .disabled(flow.isSaving)
@@ -91,6 +104,9 @@ struct DiningExpenseQuickEditView: View {
             opensDetailAfterDiscard = false
             isDiscardConfirmationPresented = true
         }
+        .onChange(of: hasUnsavedChanges, initial: true) { _, hasChanges in
+            onUnsavedChangesChange?(hasChanges)
+        }
         .onChange(of: transactions.isEmpty) { _, isEmpty in
             // 分类管理里把原分类连同流水一起删除后，页面保留但禁止保存，并提示用户关闭。
             if isEmpty {
@@ -102,10 +118,19 @@ struct DiningExpenseQuickEditView: View {
                 if opensDetailAfterDiscard, let onOpenDetail {
                     onOpenDetail()
                 } else {
-                    dismiss()
+                    finish()
                 }
             }
             Button(text("common.cancel"), role: .cancel) {}
+        }
+    }
+
+    /// 保存成功、取消或放弃修改后的收尾：调用方给了收尾动作就交给它，否则关闭自己。
+    private func finish() {
+        if let onFinish {
+            onFinish()
+        } else {
+            dismiss()
         }
     }
 

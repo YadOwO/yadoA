@@ -409,7 +409,7 @@ struct HomeRowActions {
     /// 可以修改和删除的流水；已停用账户下的流水只能查看，但仍可以作为模板再记一笔。
     let editableTransactionIDs: Set<UUID>
 
-    /// 点了一笔可以修改的流水，弹出半屏小票直接改；点的是金额或备注时带上它，小票直接停在那一项，否则为空、不弹键盘。
+    /// 点了一笔可以修改的流水，弹出半屏小票直接改（两栏时小票在右栏打开）；点的是金额或备注时带上它，小票直接停在那一项，否则为空、不弹键盘。
     let onEdit: (UUID, BookkeepingEntryFormField?) -> Void
 
     /// 进入这笔流水的详情页；不在两栏容器里（例如预览）时为空，不提供这个入口。
@@ -422,10 +422,12 @@ struct HomeRowActions {
     let onDelete: (HomeOverviewRowPresentation) -> Void
 }
 
-/// 首页单条流水行：可以修改的流水点一下弹出半屏小票直接改（点金额或备注时小票停在那一项并整段选中），只能查看的流水点开进入详情（两栏时换掉右栏）；
-/// 左滑删除，长按可查看详情、再记一笔；纸面样式与变更提示由 `HomeOverviewRowContent` 负责。
+/// 首页单条流水行：可以修改的流水点一下弹出半屏小票直接改（点金额或备注时小票停在那一项并整段选中；两栏时小票在右栏打开），
+/// 只能查看的流水点开进入详情（两栏时换掉右栏）；左滑删除，长按可查看详情、再记一笔；纸面样式与变更提示由 `HomeOverviewRowContent` 负责。
 private struct HomeOverviewRow: View {
     @Environment(\.locale) private var locale
+    /// 两栏展开时右栏正显示的页面；收成一栏时为 nil。
+    @Environment(\.tabRouteSelection) private var selectedRoute
 
     /// 已完成本地化的首页行数据。
     let row: HomeOverviewRowPresentation
@@ -447,6 +449,11 @@ private struct HomeOverviewRow: View {
     /// 这一行是否可以修改和删除。
     private var isEditable: Bool {
         isExisting && actions.editableTransactionIDs.contains(row.id)
+    }
+
+    /// 两栏展开时右栏是否正在改或正在看这一笔；只能查看的行由 `TabRouteLink` 自己标出。
+    private var isOpenInDetail: Bool {
+        isExisting && (selectedRoute?.base as? HomeRoute)?.transactionID == row.id
     }
 
     /// 删除操作的标题。
@@ -526,10 +533,13 @@ private struct HomeOverviewRow: View {
                 HomeOverviewRowContent(row: row, mark: mark, markToken: markToken) { field in
                     actions.onEdit(row.id, field)
                 }
+                // 与只能查看的行一样，选中底色往外扩一点，不贴着文字
+                .tabRouteSelectionBackground(isSelected: isOpenInDetail, outset: 6)
                 // 行距很紧，可点区域往外扩一点，行的上下留白也能点
                 .contentShape(.interaction, Rectangle().inset(by: -6))
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(isOpenInDetail ? .isSelected : [])
         } else {
             // 行距很紧，选中底色往外扩一点，不贴着文字
             TabRouteLink(value: HomeRoute.transactionDetail(row.id), selectionOutset: 6) {

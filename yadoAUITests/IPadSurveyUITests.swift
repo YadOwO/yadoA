@@ -127,6 +127,8 @@ final class IPadSurveyUITests: XCTestCase {
             }
         }
 
+        captureDiscardPrompt(in: app)
+
         let addExpense = app.buttons["home-add-expense"].firstMatch
         if tapAndWait(
             page: "06-expense-entry",
@@ -150,6 +152,47 @@ final class IPadSurveyUITests: XCTestCase {
         } else {
             note("07-search", "点「搜索记账」后没有等到搜索页")
         }
+    }
+
+    /// 两栏时右栏的编辑小票改了一半，再点左栏另一笔：应先问要不要放弃修改；截下确认框后放弃，右栏换成另一笔。
+    ///
+    /// 只在两栏展开时有意义：点流水后左栏的另一行还能点（单栏时小票是弹层，盖住了列表）。
+    @MainActor
+    private func captureDiscardPrompt(in app: XCUIApplication) {
+        let page = "05-transaction-discard-prompt"
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'home-transaction-'"))
+        let firstRow = rows.element(boundBy: 0)
+        let secondRow = rows.element(boundBy: 1)
+        guard tapAndWait(
+            page: page,
+            source: firstRow,
+            target: app.buttons["expense-edit-cancel"].firstMatch,
+            in: app
+        ) else {
+            note(page, "点流水后没有等到右栏的编辑小票")
+            return
+        }
+        guard waitHittable(secondRow, timeout: 3) else {
+            note(page, "编辑小票打开后左栏的流水点不到（可能没有展开成两栏）")
+            return
+        }
+        let noteField = app.descendants(matching: .any)["quick-edit-note"].firstMatch
+        guard tap(noteField, in: app, page: page) else {
+            note(page, "编辑小票里找不到备注输入框")
+            return
+        }
+        Thread.sleep(forTimeInterval: 0.6)
+        app.typeText("改")
+        secondRow.tap()
+        let discard = app.alerts.buttons["放弃修改"].firstMatch
+        guard waitExists(discard, timeout: 4) else {
+            note(page, "改了一半再点左栏另一笔，没有问要不要放弃修改")
+            shot(page, in: app)
+            return
+        }
+        shot(page, in: app, settle: 0.8)
+        discard.tap()
+        Thread.sleep(forTimeInterval: 0.8)
     }
 
     // MARK: - 账户
@@ -472,6 +515,13 @@ final class IPadSurveyUITests: XCTestCase {
         shot("19-check-in-page", in: app)
 
         let badge = app.descendants(matching: .any)["profile-check-in"].firstMatch
+        // 屏幕矮（iPad mini）时为了点到「每日签到」左栏往下滚过，签到气泡在页顶，滚回去再找
+        if !waitHittable(badge, timeout: 2), let sidebar = bestScrollView(in: app, side: .sidebar) {
+            for _ in 0..<4 where !(badge.exists && badge.isHittable) {
+                sidebar.swipeDown()
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+        }
         guard waitHittable(badge, timeout: 10) else {
             note("19-check-in", "签到页里没有等到签到气泡")
             return

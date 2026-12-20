@@ -37,6 +37,20 @@ struct HomeRecentEntryHighlightTests {
         #expect(entries.first?.change == .updated(previous: nil))
     }
 
+    @Test("默认切到这笔流水并滚过去；用户正看着这一行时只就地播放")
+    func marksWhetherToScrollIntoView() {
+        let highlight = HomeRecentEntryHighlight()
+        let scrolled = UUID()
+        let inPlace = UUID()
+
+        highlight.mark(id: scrolled, transactionDay: 20261020, change: .updated(previous: nil))
+        highlight.mark(id: inPlace, transactionDay: 20261020, change: .updated(previous: nil), scrollsIntoView: false)
+
+        let entries = highlight.consume()
+        #expect(entries.map(\.id) == [scrolled, inPlace])
+        #expect(entries.map(\.scrollsIntoView) == [true, false])
+    }
+
     @Test("语音记账只在首页可见时登记提示，普通记账不受影响")
     func voiceMarksOnlyWhileHomeVisible() {
         // 宿主 App 的首页可能正显示着，共享实例的可见计数不为 0，这里用独立实例。
