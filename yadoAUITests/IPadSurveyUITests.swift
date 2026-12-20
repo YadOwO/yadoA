@@ -515,6 +515,13 @@ final class IPadSurveyUITests: XCTestCase {
         shot("19-check-in-page", in: app)
 
         let badge = app.descendants(matching: .any)["profile-check-in"].firstMatch
+        // 屏幕矮（iPad mini）时为了点到「每日签到」左栏往下滚过，签到气泡在页顶，滚回去再找
+        if !waitHittable(badge, timeout: 2), let sidebar = bestScrollView(in: app, side: .sidebar) {
+            for _ in 0..<4 where !(badge.exists && badge.isHittable) {
+                sidebar.swipeDown()
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+        }
         guard waitHittable(badge, timeout: 10) else {
             note("19-check-in", "签到页里没有等到签到气泡")
             return
