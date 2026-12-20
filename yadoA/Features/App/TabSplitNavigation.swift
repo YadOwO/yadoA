@@ -27,20 +27,34 @@ protocol TabSplitRoute: Hashable {
 enum TabSplitLayout {
     /// 展开成两栏所需的最小可用宽度（pt）。
     ///
-    /// 两栏都要放得下 iPhone 竖屏的版式：左栏理想宽度 375pt，右栏至少留 320pt，合计约 700pt。
+    /// 两栏都要放得下 iPhone 竖屏的版式：左栏至少 375pt，右栏至少留 320pt，合计约 700pt。
     /// 内屏竖着拿时按「一部大 iPhone」显示单栏，横过来宽度足够才展开；分屏多任务压到半屏时尺寸类别回到 compact，同样是单栏。
     static let minimumExpandedWidth: CGFloat = 700
 
-    /// 左栏的最小宽度，与最窄的 iPhone 竖屏一致。
-    ///
-    /// iPad 上系统不理会这里的最小、理想和固定宽度，左栏总是系统默认的约 320pt（2026-12 在 iPadOS 27 模拟器上试过）。
-    static let sidebarMinimumWidth: CGFloat = 320
+    /// 左栏占可用宽度的比例；左栏是记账流水、账户列表这些天天看的一级页面，给到四成，右栏放详情和表单。
+    static let sidebarWidthFraction: CGFloat = 0.4
 
-    /// 左栏的理想宽度，与常见 iPhone 竖屏的宽度一致，一级页面按原有版式排布。
-    static let sidebarIdealWidth: CGFloat = 375
+    /// 左栏的最小宽度，与常见 iPhone 竖屏的宽度一致，一级页面按原有版式排布。
+    static let sidebarMinimumWidth: CGFloat = 375
 
     /// 左栏的最大宽度，再宽一级页面的列表会显得空。
-    static let sidebarMaximumWidth: CGFloat = 420
+    static let sidebarMaximumWidth: CGFloat = 520
+
+    /// 右栏至少留的宽度，放得下最窄的 iPhone 竖屏版式。
+    static let detailMinimumWidth: CGFloat = 320
+
+    /// 两栏展开时左栏的宽度：可用宽度的 `sidebarWidthFraction`，夹在最小、最大宽度之间，并给右栏留够 `detailMinimumWidth`。
+    ///
+    /// 例如 iPad 13 英寸横屏约 1376pt 宽时左栏 520pt，竖屏约 1032pt 时 413pt，iPad mini 竖屏约 744pt 时 375pt。
+    /// iPad 上系统不理会 SwiftUI 的列宽设置（2026-12 在 iPadOS 27 模拟器上试过，左栏总是约 320pt），
+    /// 所以同一个值还会直接写到 `UISplitViewController` 上，见 `TabSplitHostBridge`。
+    /// - Parameter containerWidth: Tab 内容区的可用宽度。
+    /// - Returns: 左栏宽度，取整到整点。
+    static func sidebarWidth(containerWidth: CGFloat) -> CGFloat {
+        let upperBound = min(sidebarMaximumWidth, containerWidth - detailMinimumWidth)
+        let preferred = (containerWidth * sidebarWidthFraction).rounded()
+        return max(min(preferred, upperBound), min(sidebarMinimumWidth, upperBound)).rounded()
+    }
 
     /// 当前可用宽度下是否展开成两栏。
     ///
@@ -403,6 +417,9 @@ private enum TabSplitDiagnostics {
 ///
 /// 只在两栏容器的左栏里有值；其他地方取到 `nil`，`TabRouteLink` 此时退回普通的 `NavigationLink(value:)`。
 struct TabRouteOpenAction {
+    /// 当前是否展开成两栏：两栏时打开的页面就在旁边的右栏里，一级页面可以把原来弹出来的内容（例如记账页点一行弹的小票）改放到右栏。
+    let isExpanded: Bool
+
     /// 容器收到路由后的处理；路由类型不是这个 Tab 的时忽略。
     fileprivate let handler: (AnyHashable) -> Void
 
@@ -428,6 +445,22 @@ struct TabDetailCloseAction {
     }
 }
 
+/// 右栏根页面告诉容器自己有没有没保存的内容，例如填了一半的记一笔、改了一半的流水。
+///
+/// 两栏展开时左栏一直能点，点左栏换掉右栏前容器先问一句要不要放弃，免得填了一半的内容一下子没了。
+/// 只提供给右栏的根页面，取法与 `TabDetailCloseAction` 相同；其他页面取到 `nil`。
+struct TabDetailUnsavedChangesAction {
+    /// 容器记下这一页状态的处理。
+    fileprivate let handler: (Bool) -> Void
+
+    /// 报告这一页现在有没有没保存的内容。
+    ///
+    /// - Parameter hasUnsavedChanges: 是否有没保存的内容。
+    func callAsFunction(_ hasUnsavedChanges: Bool) {
+        handler(hasUnsavedChanges)
+    }
+}
+
 /// `TabRouteOpenAction` 的环境键。
 private nonisolated struct TabRouteOpenKey: EnvironmentKey {
     static var defaultValue: TabRouteOpenAction? { nil }
@@ -441,6 +474,11 @@ private nonisolated struct TabRouteSelectionKey: EnvironmentKey {
 /// `TabDetailCloseAction` 的环境键。
 private nonisolated struct TabDetailCloseKey: EnvironmentKey {
     static var defaultValue: TabDetailCloseAction? { nil }
+}
+
+/// `TabDetailUnsavedChangesAction` 的环境键。
+private nonisolated struct TabDetailUnsavedChangesKey: EnvironmentKey {
+    static var defaultValue: TabDetailUnsavedChangesAction? { nil }
 }
 
 extension EnvironmentValues {
@@ -460,6 +498,12 @@ extension EnvironmentValues {
     nonisolated var tabDetailClose: TabDetailCloseAction? {
         get { self[TabDetailCloseKey.self] }
         set { self[TabDetailCloseKey.self] = newValue }
+    }
+
+    /// 右栏根页面报告自己有没有没保存内容的动作；只有右栏的根页面取得到，其他页面为 `nil`。
+    nonisolated var tabDetailUnsavedChanges: TabDetailUnsavedChangesAction? {
+        get { self[TabDetailUnsavedChangesKey.self] }
+        set { self[TabDetailUnsavedChangesKey.self] = newValue }
     }
 }
 
@@ -517,13 +561,7 @@ struct TabRouteLink<Route: Hashable, Content: View>: View {
                 openRoute(route)
             } label: {
                 content
-                    .background {
-                        if isSelected {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color.primary.opacity(0.07))
-                                .padding(-selectionOutset)
-                        }
-                    }
+                    .tabRouteSelectionBackground(isSelected: isSelected, outset: selectionOutset)
                     // 与原来的 NavigationLink 一样整块可点，留白处也算；只放大点按区域，长按预览仍按标签本身的形状
                     .contentShape(.interaction, Rectangle().inset(by: -max(selectionOutset, 0)))
             }
@@ -531,6 +569,24 @@ struct TabRouteLink<Route: Hashable, Content: View>: View {
         } else {
             NavigationLink(value: route) {
                 content
+            }
+        }
+    }
+}
+
+extension View {
+    /// 两栏展开时标出右栏正显示的那一行：在标签底下垫一层浅色圆角底。
+    ///
+    /// `TabRouteLink` 自己会挂；不经过它打开右栏的行（例如记账页能改的流水，点了在右栏打开编辑票据）用它画同样的底色。
+    /// - Parameters:
+    ///   - isSelected: 右栏是否正显示这一行。
+    ///   - outset: 底色比标签外扩的距离，负值往里收。
+    func tabRouteSelectionBackground(isSelected: Bool, outset: CGFloat = 0) -> some View {
+        background {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.primary.opacity(0.07))
+                    .padding(-outset)
             }
         }
     }
@@ -551,6 +607,7 @@ struct TabRouteLink<Route: Hashable, Content: View>: View {
 struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View, Destination: View>: View {
     /// 系统给出的水平尺寸类别；两栏展开时原样交给分栏视图。
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.locale) private var locale
 
     /// 这个 Tab 的导航路径，由根导航持有。
     @Binding private var path: [Route]
@@ -578,6 +635,14 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
 
     /// 收成一栏时判断用户是否真的返回到了左栏，见 `TabSplitBackTracker`；装在引用里，改它不会让视图重绘。
     @State private var backTracker = TabSplitBackTrackerBox<Route>()
+
+    /// 报告了「有没保存的内容」的右栏根页面；没有时为 `nil`。
+    ///
+    /// 按页面记：右栏换了一页就清掉，新页面打开时会自己再报一次。
+    @State private var unsavedHead: Route?
+
+    /// 两栏时左栏要打开、但右栏还有没保存的内容，先问一句的页面；确认放弃后打开，取消时清掉。
+    @State private var pendingOpenRoute: Route?
 
     /// 创建两栏导航。
     ///
@@ -608,7 +673,15 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
                 containerWidth: proxy.size.width,
                 horizontalSizeClass: horizontalSizeClass
             )
-            splitView(isExpanded: isExpanded)
+            let sidebarWidth = TabSplitLayout.sidebarWidth(containerWidth: proxy.size.width)
+            splitView(isExpanded: isExpanded, sidebarWidth: sidebarWidth)
+                // iPad 上 SwiftUI 的列宽不生效，左栏宽度直接写到分栏控制器上；收成一栏时不动它
+                .background {
+                    TabSplitHostBridge(primaryColumnWidth: isExpanded ? sidebarWidth : nil)
+                        .frame(width: 0, height: 0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 .onChange(of: isExpanded, initial: true) { _, expanded in
                     onExpandedChange(expanded)
                     if backTracker.tracker.layoutChanged(isCollapsed: !expanded) {
@@ -635,25 +708,24 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
 
     /// 分栏视图本体。
     ///
-    /// - Parameter isExpanded: 是否展开成两栏。
-    private func splitView(isExpanded: Bool) -> some View {
+    /// - Parameters:
+    ///   - isExpanded: 是否展开成两栏。
+    ///   - sidebarWidth: 两栏展开时左栏的宽度，见 `TabSplitLayout.sidebarWidth(containerWidth:)`。
+    private func splitView(isExpanded: Bool, sidebarWidth: CGFloat) -> some View {
         NavigationSplitView(
             columnVisibility: $columnVisibility,
             preferredCompactColumn: compactColumn(isExpanded: isExpanded)
         ) {
             sidebar
-                .environment(\.tabRouteOpen, TabRouteOpenAction { value in
+                .environment(\.tabRouteOpen, TabRouteOpenAction(isExpanded: isExpanded) { value in
                     guard let route = value.base as? Route else { return }
-                    update(to: TabSplitPath.opening(route))
+                    open(route, isExpanded: isExpanded)
                 })
                 .environment(\.tabRouteSelection, isExpanded ? path.first.map { AnyHashable($0) } : nil)
                 // 左栏保持 iPhone 的版式
                 .environment(\.horizontalSizeClass, .compact)
-                .navigationSplitViewColumnWidth(
-                    min: TabSplitLayout.sidebarMinimumWidth,
-                    ideal: TabSplitLayout.sidebarIdealWidth,
-                    max: TabSplitLayout.sidebarMaximumWidth
-                )
+                // 固定宽度：左栏随可用宽度按比例走，不让系统在最小、最大之间自己挑
+                .navigationSplitViewColumnWidth(sidebarWidth)
                 .toolbar(removing: .sidebarToggle)
                 // 收成一栏时左栏真的露出来，才可能是用户返回到了一级页面
                 .onAppear { sidebarAppeared(isExpanded: isExpanded) }
@@ -663,8 +735,9 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
                 detailRoot(isExpanded: isExpanded)
                     .navigationDestination(for: Route.self) { route in
                         destination(route)
-                            // 右栏里推入的页面不是根页面，关掉自己要用 dismiss
+                            // 右栏里推入的页面不是根页面，关掉自己要用 dismiss，也不替根页面报告没保存的内容
                             .environment(\.tabDetailClose, nil)
+                            .environment(\.tabDetailUnsavedChanges, nil)
                     }
             }
             // 右栏的页面同样按 iPhone 的版式排布
@@ -678,6 +751,8 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
             trace("path \(oldPath.count)->\(newPath.count)")
         }
         .onChange(of: path.first, initial: true) { _, head in
+            // 右栏换了一页（或者关掉了），上一页报的没保存内容作废；新页面打开时自己会再报
+            unsavedHead = nil
             if let head {
                 retainedHead = head
             } else if isExpanded {
@@ -692,6 +767,45 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
                 columnVisibility = .all
             }
         }
+        // 右栏还有没保存的内容时，左栏换页前先问一句
+        .alert(
+            AccountLocalization.string("bookkeeping.edit.discard.title", locale: locale),
+            isPresented: isDiscardAlertPresented,
+            presenting: pendingOpenRoute
+        ) { route in
+            Button(AccountLocalization.string("bookkeeping.edit.discard.action", locale: locale), role: .destructive) {
+                unsavedHead = nil
+                update(to: TabSplitPath.opening(route))
+            }
+            Button(AccountLocalization.string("common.cancel", locale: locale), role: .cancel) {}
+        }
+    }
+
+    /// 「放弃修改？」确认框是否显示：有等着打开的页面时显示，关掉时清掉它。
+    private var isDiscardAlertPresented: Binding<Bool> {
+        Binding(
+            get: { pendingOpenRoute != nil },
+            set: { isPresented in
+                if !isPresented {
+                    pendingOpenRoute = nil
+                }
+            }
+        )
+    }
+
+    /// 左栏打开一个二级页面：换掉右栏。
+    ///
+    /// 两栏时右栏根页面报过有没保存的内容（填了一半的记一笔、改了一半的流水），先问一句要不要放弃再换；
+    /// 打开的就是右栏当前这一页时根页面不会重建，内容还在，不用问。收成一栏时左栏露出来就说明右栏已经返回了，也不用问。
+    /// - Parameters:
+    ///   - route: 要打开的页面。
+    ///   - isExpanded: 当前是否展开成两栏。
+    private func open(_ route: Route, isExpanded: Bool) {
+        if isExpanded, let head = path.first, route != head, unsavedHead == head {
+            pendingOpenRoute = route
+            return
+        }
+        update(to: TabSplitPath.opening(route))
     }
 
     /// 右栏的根页面：路径第一项对应的页面；没有时两栏显示占位，一栏时先留着刚返回的页面等它滑出。
@@ -704,6 +818,13 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
                 .environment(\.tabDetailClose, TabDetailCloseAction {
                     trace("clear: detail root closed itself")
                     update(to: [])
+                })
+                .environment(\.tabDetailUnsavedChanges, TabDetailUnsavedChangesAction { hasUnsavedChanges in
+                    if hasUnsavedChanges {
+                        unsavedHead = head
+                    } else if unsavedHead == head {
+                        unsavedHead = nil
+                    }
                 })
                 // 换一页就是一个新页面，不沿用上一页的状态
                 .id(head)
@@ -940,7 +1061,7 @@ private struct TabSplitTopInsetRefresh: UIViewRepresentable {
         private func refreshIfNeeded() {
             guard !didRefresh,
                   let window,
-                  let tabHost = findTabHostingController(),
+                  let tabHost = enclosingTabHostController(),
                   tabHost.children.contains(where: { $0 is UISplitViewController }),
                   tabHost.view.safeAreaInsets.top > window.safeAreaInsets.top + 1
             else { return }
@@ -949,20 +1070,111 @@ private struct TabSplitTopInsetRefresh: UIViewRepresentable {
             tabHost.additionalSafeAreaInsets.top = original + 0.5
             tabHost.additionalSafeAreaInsets.top = original
         }
+    }
+}
 
-        /// 沿响应链向上找到直接挂在 `UITabBarController` 下的宿主控制器（`TabHostingController`）。
-        ///
-        /// - Returns: 当前 Tab 的宿主控制器；不在 `UITabBarController` 内时返回 `nil`。
-        private func findTabHostingController() -> UIViewController? {
-            var responder: UIResponder? = next
-            while let current = responder {
-                if let controller = current as? UIViewController,
-                   controller.parent is UITabBarController {
-                    return controller
+// MARK: - 左栏宽度
+
+/// 把两栏展开时的左栏宽度直接写到这个 Tab 的 `UISplitViewController` 上。
+///
+/// iPad 上系统不理会 SwiftUI 的 `navigationSplitViewColumnWidth`，左栏总是默认的约 320pt，13 英寸横屏只占四分之一不到。
+/// 这里沿响应链找到这个 Tab 的宿主控制器，在它下面找到分栏控制器，把最小、最大、首选宽度都设成同一个值；
+/// 值和 SwiftUI 那边设的一样，系统哪边生效都不会打架。收成一栏时传 `nil`，不去动它。
+/// 同样用 `UIViewRepresentable` 而不是 `UIViewControllerRepresentable`，原因见 `TabSplitTopInsetRefresh`。
+private struct TabSplitHostBridge: UIViewRepresentable {
+    /// 左栏宽度；收成一栏时为 `nil`。
+    let primaryColumnWidth: CGFloat?
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ uiView: ProbeView, context: Context) {
+        uiView.primaryColumnWidth = primaryColumnWidth
+    }
+
+    /// 零尺寸占位视图：挂上窗口、宽度变化、布局时排一次检查，把左栏宽度写到分栏控制器上。
+    final class ProbeView: UIView {
+        /// 要写的左栏宽度；收成一栏时为 `nil`。
+        var primaryColumnWidth: CGFloat? {
+            didSet {
+                if primaryColumnWidth != oldValue {
+                    scheduleApply()
                 }
-                responder = current.next
             }
-            return nil
         }
+
+        /// 是否已有异步检查排队，合并同帧内多次触发。
+        private var isScheduled = false
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            scheduleApply()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            scheduleApply()
+        }
+
+        /// 排到下一轮主线程事件循环再写：分栏控制器挂上、SwiftUI 这一轮更新做完之后。
+        private func scheduleApply() {
+            guard primaryColumnWidth != nil, !isScheduled, window != nil else { return }
+            isScheduled = true
+            Task { @MainActor [weak self] in
+                self?.isScheduled = false
+                self?.apply()
+            }
+        }
+
+        /// 宽度和分栏控制器上现有的值不同时才写，免得每次布局都触发一轮重排。
+        private func apply() {
+            guard let width = primaryColumnWidth,
+                  let split = enclosingTabHostController()?.firstDescendantSplitViewController(),
+                  split.minimumPrimaryColumnWidth != width
+                    || split.maximumPrimaryColumnWidth != width
+                    || split.preferredPrimaryColumnWidth != width
+            else { return }
+            split.maximumPrimaryColumnWidth = width
+            split.minimumPrimaryColumnWidth = width
+            split.preferredPrimaryColumnWidth = width
+        }
+    }
+}
+
+private extension UIView {
+    /// 沿响应链向上找到直接挂在 `UITabBarController` 下的宿主控制器（`TabHostingController`）。
+    ///
+    /// - Returns: 当前 Tab 的宿主控制器；不在 `UITabBarController` 内时返回 `nil`。
+    func enclosingTabHostController() -> UIViewController? {
+        var responder: UIResponder? = next
+        while let current = responder {
+            if let controller = current as? UIViewController,
+               controller.parent is UITabBarController {
+                return controller
+            }
+            responder = current.next
+        }
+        return nil
+    }
+}
+
+private extension UIViewController {
+    /// 在自己和子控制器里按层找到的第一个分栏控制器；每个 Tab 只有一个。
+    ///
+    /// - Returns: 找到的分栏控制器；没有时返回 `nil`。
+    func firstDescendantSplitViewController() -> UISplitViewController? {
+        var queue: [UIViewController] = [self]
+        while !queue.isEmpty {
+            let controller = queue.removeFirst()
+            if let split = controller as? UISplitViewController {
+                return split
+            }
+            queue.append(contentsOf: controller.children)
+        }
+        return nil
     }
 }

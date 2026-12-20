@@ -37,6 +37,9 @@ final class HomeRecentEntryHighlight {
 
         /// 保存成功的时刻，用于丢弃过期提示。
         let savedAt: Date
+
+        /// 是否切到这笔流水所在的月份并滚过去；用户正看着这一行时（例如两栏时在右栏改了左栏的一行、日期没变）不用，就地播放提示。
+        var scrollsIntoView = true
     }
 
     /// 应用内唯一的提示通道。
@@ -65,9 +68,16 @@ final class HomeRecentEntryHighlight {
     ///   - id: 流水的 UUID。
     ///   - transactionDay: 保存后的 `YYYYMMDD` 记账日。
     ///   - change: 变更类型，默认为新增。
-    func mark(id: UUID, transactionDay: Int, change: Entry.Change = .added) {
+    ///   - scrollsIntoView: 首页是否切到这笔流水的月份并滚过去；用户正看着这一行时传 `false`，只就地播放提示。
+    func mark(id: UUID, transactionDay: Int, change: Entry.Change = .added, scrollsIntoView: Bool = true) {
         pending.removeAll { $0.id == id }
-        pending.append(Entry(id: id, transactionDay: transactionDay, change: change, savedAt: .now))
+        pending.append(Entry(
+            id: id,
+            transactionDay: transactionDay,
+            change: change,
+            savedAt: .now,
+            scrollsIntoView: scrollsIntoView
+        ))
     }
 
     /// 删除成功后登记被删除流水的行快照。
