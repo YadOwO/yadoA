@@ -64,6 +64,12 @@ struct ContentView: View {
                 )
                 .frame(width: 0, height: 0)
             }
+            // 截图记账因为没登录打开了 App 时，直接打开登录页；冷启动时根视图出现后再打开
+            .onChange(of: screenshotRouter.isSignInRequested, initial: true) { _, isRequested in
+                guard isRequested else { return }
+                screenshotRouter.isSignInRequested = false
+                signInPresentation.present(reason: .screenshotBookkeeping)
+            }
             // 放在 syncEngineHost 里面，才能读到它注入的同步引擎
             .bookkeepingLifecycleHost()
             .signInPageHost()

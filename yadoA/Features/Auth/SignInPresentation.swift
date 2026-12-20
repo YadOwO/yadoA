@@ -15,6 +15,9 @@ enum SignInReason: Equatable {
     /// 导入其他 App 的账单时，不认识的格式要 AI 认、或想让 AI 按商家定分类。
     case billImport
 
+    /// 截图记账（敲两下手机背面）时没登录，从快捷指令点「继续」打开 App。
+    case screenshotBookkeeping
+
     /// 登录页上的说明文案键。
     var messageLocalizationKey: String {
         switch self {
@@ -26,6 +29,8 @@ enum SignInReason: Equatable {
             "checkIn.signIn.message"
         case .billImport:
             "bill_import.signIn.reason"
+        case .screenshotBookkeeping:
+            "shortcut.screenshot.signIn.message"
         }
     }
 
@@ -40,6 +45,8 @@ enum SignInReason: Equatable {
             "checkIn.signIn.title"
         case .billImport:
             "bill_import.signIn.title"
+        case .screenshotBookkeeping:
+            "voice.signIn.title"
         }
     }
 }

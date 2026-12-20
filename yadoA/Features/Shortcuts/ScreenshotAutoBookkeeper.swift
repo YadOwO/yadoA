@@ -54,6 +54,9 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 
     /// 后台记不了，要打开 App 用截图手动记；附带给用户的说明，为 nil 时不说明直接打开。
     case needsApp(String?)
+
+    /// 没登录或登录失效，要打开 App 去登录；附带给用户的说明。这张截图不记，登录后再截一次。
+    case needsSignIn(String)
 }
 
 /// 后台截图记账：把截图交给 AI 记账会话，像在聊天页发图一样由 AI 读出金额、商家并记上一笔，不打开 App。
@@ -61,7 +64,8 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 /// 和聊天页发图走同一套会话、同一套计费（扣 AI 点数，不要求会员）；每次新开一个会话，记完就丢，
 /// 这一轮照常写进 AI 对话记录，用户在聊天记录里能看到，点开记下的流水可以修改或删除
 /// （历史记录里没有撤销按钮，撤销只在当场进行的那一轮上有）。
-/// 没登录、没同意「AI 记账说明」、不允许联网，或者 AI 拿不准要追问时，返回 `needsApp`，由快捷指令打开 App 手动记。
+/// 没同意「AI 记账说明」、不允许联网，或者 AI 拿不准要追问时，返回 `needsApp`，由快捷指令打开 App 手动记；
+/// 没登录时返回 `needsSignIn`，由快捷指令打开 App 的登录页。
 enum ScreenshotAutoBookkeeper {
     /// 把一张截图记成流水。
     ///
@@ -84,7 +88,7 @@ enum ScreenshotAutoBookkeeper {
         else { return .needsApp(nil) }
         guard privacyAgreement.allowsNetwork else { return .needsApp(text("shortcut.screenshot.auto.offline")) }
         // 未登录的免费试用先不放进后台：试用次数和地区要在界面里引导，这里直接让用户打开 App
-        guard authStore.isAuthenticated else { return .needsApp(text("shortcut.screenshot.auto.sign_in")) }
+        guard authStore.isAuthenticated else { return .needsSignIn(text("shortcut.screenshot.auto.sign_in")) }
         guard aiPoints.isAIProcessingConsented else { return .needsApp(text("shortcut.screenshot.auto.consent")) }
 
         // 和聊天页发图一样压缩成 JPEG，存到本机，AI 对话记录里据此显示这张图
@@ -173,7 +177,7 @@ enum ScreenshotAutoBookkeeper {
     /// 把这一轮的结果换成给快捷指令的结果。
     ///
     /// 只要写进了流水就算记上（哪怕 AI 后面还想追问，记上的那笔也在），提示里列出记了什么；
-    /// 什么都没写、AI 要追问的，打开 App 手动记；登录失效（要重新登录、登录已过期）的，也打开 App 手动记。
+    /// 什么都没写、AI 要追问的，打开 App 手动记；登录失效（要重新登录、登录已过期）的，打开 App 去登录。
     /// - Parameters:
     ///   - turn: 截图这一轮。
     ///   - locale: 文案语言。
@@ -191,8 +195,8 @@ enum ScreenshotAutoBookkeeper {
         case let .accountRequired(reply):
             return .needsApp(reply)
         case .failed(.signInRequired), .failed(.sessionExpired):
-            // 凭证失效后已退出登录，和没登录一样退回手动记账
-            return .needsApp(AccountLocalization.string("shortcut.screenshot.auto.sign_in", locale: locale))
+            // 凭证失效后已退出登录，和没登录一样打开登录页
+            return .needsSignIn(AccountLocalization.string("shortcut.screenshot.auto.sign_in", locale: locale))
         case let .failed(failure):
             return .failed(failedText(failure.message(locale: locale), locale: locale))
         case .processing:

@@ -51,7 +51,7 @@ struct ScreenshotBookkeepingTests {
         #expect(!didOpenContainer)
     }
 
-    @Test("没有写入时：AI 回复只提示，追问和要建账户改为打开 App，失败带原因")
+    @Test("没有写入时：AI 回复只提示，追问和要建账户改为打开 App，登录过期去登录，失败带原因")
     func autoBookkeepingOutcomeWithoutChanges() {
         let locale = Locale(identifier: "zh-Hans")
         func turn(_ outcome: VoiceSession.Turn.Outcome) -> VoiceSession.Turn {
@@ -83,8 +83,8 @@ struct ScreenshotBookkeepingTests {
         #expect(failedReason.contains(VoiceSessionFailure.insufficientPoints.message(locale: locale)))
 
         let expiredOutcome = ScreenshotAutoBookkeeper.outcome(of: turn(.failed(.sessionExpired)), locale: locale)
-        guard case .needsApp = expiredOutcome else {
-            Issue.record("登录过期应改为打开 App，实际为 \(expiredOutcome)")
+        guard case .needsSignIn = expiredOutcome else {
+            Issue.record("登录过期应改为打开登录页，实际为 \(expiredOutcome)")
             return
         }
     }

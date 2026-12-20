@@ -42195,19 +42195,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to record screenshots automatically. Opening the app so you can enter this one manually."
+            "value" : "Sign in to record screenshots automatically. Tap Continue to open the app and sign in."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录后才能自动记账。这次先打开 App 手动记。"
+            "value" : "登录后才能自动记账。点「继续」打开 App 登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入後才能自動記帳。這次先開啟 App 手動記。"
+            "value" : "登入後才能自動記帳。點「繼續」開啟 App 登入。"
           }
         }
       }
@@ -55404,6 +55404,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只有下一次冷啟動會模擬帳本打不開，錯誤代碼為 NSCocoa-134110/NSCocoa-640，那次啟動內重試也一直失敗。原始帳本檔案不會被更動。開啟後把 App 從背景滑掉再重新開啟即可看到，再下一次啟動自動恢復正常。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.signIn.message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you sign in, screenshots are recorded automatically by AI. Billed in AI points; new accounts get free points."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后，截图就能由 AI 自动记账。按 AI 点数计费，新账号会赠送点数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後，截圖就能由 AI 自動記帳。按 AI 點數計費，新帳號會贈送點數。"
           }
         }
       }

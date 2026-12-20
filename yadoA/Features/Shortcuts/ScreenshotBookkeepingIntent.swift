@@ -3,8 +3,8 @@ import UniformTypeIdentifiers
 
 /// 接收上一步的截屏结果，在后台交给 AI 自动记一笔，不打开 App；记好后快捷指令在屏幕上方提示记了什么。
 ///
-/// 后台记不了（没登录、没同意「AI 记账说明」、不允许联网，或 AI 拿不准要追问）时，
-/// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考。
+/// 后台记不了（没同意「AI 记账说明」、不允许联网，或 AI 拿不准要追问）时，
+/// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
 struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
     static let description = IntentDescription("shortcut.screenshot.description")
@@ -38,6 +38,11 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         switch await ScreenshotAutoBookkeeper.record(data) {
         case let .recorded(message), let .replied(message), let .failed(message):
             return .result(dialog: IntentDialog(stringLiteral: message))
+        case let .needsSignIn(reason):
+            // 点「继续」打开 App 的登录页；这张截图不记，登录后再截一次
+            throw needsToContinueInForegroundError(IntentDialog(stringLiteral: reason)) {
+                ScreenshotBookkeepingRouter.shared.requestSignIn()
+            }
         case let .needsApp(reason):
             // 已经有一张截图在手动记账时不覆盖它，直接提示忙碌，不打开 App
             if ScreenshotBookkeepingRouter.shared.request != nil {
