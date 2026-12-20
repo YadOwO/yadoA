@@ -9,6 +9,8 @@ struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    /// 当前账号的 AI 点数，用来在 AI 识别下面写明每张扣几点、余额还能截几张；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var points: AIPointsStore?
     @State private var cannotOpenShortcuts = false
     @State private var cannotOpenSettings = false
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
@@ -68,6 +70,12 @@ struct ScreenshotShortcutSetupView: View {
             Button(text("common.done"), role: .cancel) { }
         }
         .task { await refreshNotificationState() }
+        // 直接从设置进来时可能还没查过档位和余额，查一次好写出每张扣几点
+        .task {
+            if let points, points.tierList == nil {
+                await points.refresh()
+            }
+        }
         // 从系统设置开完通知回来时刷新
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -154,6 +162,14 @@ struct ScreenshotShortcutSetupView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if mode == .ai, let line = aiPointsLine {
+                        Text(line)
+                            .font(.footnote.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("screenshot-mode-ai-points")
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -165,6 +181,34 @@ struct ScreenshotShortcutSetupView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("screenshot-mode-\(mode.rawValue)")
+    }
+
+    /// AI 识别扣的点数，例如「每张截图扣 4 点 · 余额可截 30 张」；余额不够截一张时后半句用账本红。
+    ///
+    /// 截图记账和快捷语音用同一个模型档位（`AIModelScope.quickVoice`），每张截图算一句。
+    /// 没登录、还没取到档位列表时为 nil，只留上面的文字说明；还没取到余额时只写每张扣几点。
+    private var aiPointsLine: AttributedString? {
+        guard let points, let pointsPerTurn = points.pointsPerTurn(for: .quickVoice) else { return nil }
+        var line = AttributedString(AccountLocalization.formatted(
+            "shortcut.screenshot.mode.ai.points",
+            value: pointsPerTurn.formatted(.number.locale(locale)),
+            locale: locale
+        ))
+        guard let balance = points.balance, pointsPerTurn > 0 else { return line }
+        let left = max(balance, 0) / pointsPerTurn
+        line += AttributedString(" · ")
+        if left > 0 {
+            line += AttributedString(AccountLocalization.formatted(
+                "shortcut.screenshot.mode.ai.left",
+                value: left.formatted(.number.locale(locale)),
+                locale: locale
+            ))
+        } else {
+            var warning = AttributedString(text("shortcut.screenshot.mode.ai.left.none"))
+            warning.swiftUI.foregroundColor = Color(.ledgerRed)
+            line += warning
+        }
+        return line
     }
 
     // MARK: - 步骤
@@ -250,20 +294,20 @@ struct ScreenshotShortcutSetupView: View {
         }
     }
 
-    /// 通知开没开：开了显示一行「通知已开启」；没开时说一句还没开，给「开启通知」按钮（和「打开系统设置」一个样子）。
+    /// 通知开没开：开了一行绿字「通知已开启」；没开时红字「通知还没开」，下面给「开启通知」按钮（和「打开系统设置」一个样子）。
     @ViewBuilder
     private var notificationStatus: some View {
         switch canShowBanner {
         case .some(true):
-            Label(text("shortcut.screenshot.setup.notification.on"), systemImage: "checkmark.circle")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(.secondary)
+            Label(text("shortcut.screenshot.setup.notification.on"), systemImage: "checkmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(.ledgerGreen))
                 .accessibilityIdentifier("screenshot-shortcut-notifications-on")
         case .some(false):
             VStack(alignment: .leading, spacing: 8) {
-                Label(text("shortcut.screenshot.setup.notification.off"), systemImage: "bell.slash")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Label(text("shortcut.screenshot.setup.notification.off"), systemImage: "bell.slash.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color(.ledgerRed))
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
                     Task { await enableNotifications() }
@@ -295,7 +339,8 @@ struct ScreenshotShortcutSetupView: View {
 
     /// 打开系统设置里的「辅助触控」：公开接口能到的离「轻点背面」最近的地方，两者都在「触控」这一页。
     ///
-    /// 模拟器上停在「无障碍」首页，真机可能直接进「辅助触控」，所以提示只说「找到触控，拉到最下面」，两种都对得上。
+    /// 系统设置的公开接口（`AccessibilitySettings.Feature`，查过 iOS 27.2 SDK）没有「轻点背面」，私有链接会被审核拒。
+    /// 真机停在「辅助触控」，所以提示点左上角返回「触控」，拉到最下面点「轻点背面」。
     /// 接口从 iOS 26 起才有「辅助触控」这一项；打不开时提示按上面的路径自己进。
     @available(iOS 26, *)
     private var openSettingsButton: some View {
@@ -319,7 +364,8 @@ struct ScreenshotShortcutSetupView: View {
                 format: text("shortcut.screenshot.setup.open_settings.hint"),
                 locale: locale,
                 text("shortcut.screenshot.setup.path.touch"),
-                text("shortcut.screenshot.setup.path.back_tap")
+                text("shortcut.screenshot.setup.path.back_tap"),
+                text("shortcut.screenshot.setup.path.assistive_touch")
             ))
             .font(.footnote)
             .foregroundStyle(.secondary)

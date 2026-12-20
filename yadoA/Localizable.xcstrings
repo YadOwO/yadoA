@@ -42763,6 +42763,28 @@
         }
       }
     },
+    "shortcut.screenshot.setup.path.assistive_touch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AssistiveTouch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辅助触控"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輔助觸控"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.setup.use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -55921,19 +55943,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS doesn’t let apps open “%2$@” directly. Once Settings opens, find “%1$@” and scroll to the bottom."
+            "value" : "iOS doesn’t let apps open “%2$@” directly, only “%3$@” next to it. Once Settings opens, tap Back at the top left to return to “%1$@”, then scroll to the bottom and tap “%2$@”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系统不让 App 直接打开“%2$@”。打开后找到“%1$@”，拉到最下面就是。"
+            "value" : "系统不让 App 直接打开“%2$@”，只能打开旁边的“%3$@”。打开后点左上角返回“%1$@”，拉到最下面点“%2$@”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系統不讓 App 直接打開“%2$@”。打開後找到“%1$@”，拉到最下方就是。"
+            "value" : "系統不讓 App 直接打開“%2$@”，只能打開旁邊的“%3$@”。打開後點左上角返回“%1$@”，拉到最下方點“%2$@”。"
           }
         }
       }
@@ -56009,19 +56031,85 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in, and uses AI points for every screenshot, even when no bill is found."
+            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in. Every screenshot uses AI points at your Quick voice model’s rate, even when no bill is found."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各种付款截图都能认，分类更准。要登录、联网，每张截图都用 AI 点数，没认出账单也会扣点。"
+            "value" : "各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，扣多少和“快捷语音模型”一样，没认出账单也扣。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各種付款截圖都能認，分類更準。要登入、連網，每張截圖都用 AI 點數，沒認出帳單也會扣點。"
+            "value" : "各種付款截圖都能認，分類更準。要登入、連網。每截一張扣一次 AI 點數，扣多少和“快速語音模型”一樣，沒認出帳單也扣。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.ai.points" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pts per screenshot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每张截图扣 %@ 点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每張截圖扣 %@ 點"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.ai.left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots left: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "余额可截 %@ 张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "餘額可截 %@ 張"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.mode.ai.left.none" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough points for a screenshot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "余额不够截一张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "餘額不夠截一張"
           }
         }
       }
