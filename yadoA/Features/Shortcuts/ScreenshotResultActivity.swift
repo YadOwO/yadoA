@@ -7,7 +7,9 @@ import UIKit
 /// 截图记账记好后用灵动岛提示几秒，然后自己消失；点一下打开这一笔的小票。
 ///
 /// 后台记账时 App 不在前台，系统只允许在 `LiveActivityIntent` 的 `perform()` 里开始实时活动，所以截图记账的意图遵循它。
-/// 用短暂样式（`.transient`）开始，再带一次提醒：有灵动岛的 iPhone 上展开，没有的从顶部落下卡片；
+/// 用普通样式开始，再带一次提醒：有灵动岛的 iPhone 上展开，没有的从顶部落下卡片；
+/// 不用短暂样式（`.transient`）：那是给 App 在前台时临时展开用的，点一下灵动岛外面、离开 App 就结束，
+/// 从后台开的常常只剩提醒的一下震动、灵动岛没出来。
 /// 提醒用一段静音，免得每记一笔都响。显示 `visibleDuration` 后马上结束，灵动岛和锁屏上都立即撤下，不留在锁屏上。
 ///
 /// 用户关了这个 App 的实时活动、在 iPad 上、这笔流水读不出来或系统拒绝开始时返回 false，由调用方改发通知横幅。
@@ -65,16 +67,21 @@ enum ScreenshotResultActivity {
             sound: .named(silentSoundName)
         )
 
+        // App 在前台时系统不在灵动岛里显示它自己的实时活动（提醒的震动照样有），记下来方便对日志
+        let appState = UIApplication.shared.applicationState.rawValue
+        let ending = ScreenshotResultActivityEnding.shared
+        // 正在被收起的那条不再拿来换内容：换完马上被收掉，就只剩一下震动
         let showing = Activity<ScreenshotResultActivityAttributes>.activities.filter {
-            $0.activityState == .active || $0.activityState == .stale
+            ($0.activityState == .active || $0.activityState == .stale) && $0.id != ending.endingActivityID
         }
         if let current = showing.first {
+            // 先重新计时再换内容：换内容要等一会儿，旧的计时可能正好到点，把刚换好的收掉
+            ending.schedule(activityID: current.id, after: visibleDuration)
             await current.update(content, alertConfiguration: alert)
             for extra in showing.dropFirst() {
                 await extra.end(nil, dismissalPolicy: .immediate)
             }
-            ScreenshotResultActivityEnding.shared.schedule(activityID: current.id, after: visibleDuration)
-            logger.info("updated showing activity")
+            logger.notice("updated showing activity, appState=\(appState, privacy: .public)")
             return true
         }
 
@@ -83,15 +90,15 @@ enum ScreenshotResultActivity {
             activity = try Activity.request(
                 attributes: ScreenshotResultActivityAttributes(),
                 content: content,
-                style: .transient
+                pushType: nil
             )
         } catch {
-            logger.error("request failed: \(String(describing: error), privacy: .public)")
+            logger.error("request failed: \(String(describing: error), privacy: .public), appState=\(appState, privacy: .public)")
             return false
         }
+        ending.schedule(activityID: activity.id, after: visibleDuration)
         await activity.update(content, alertConfiguration: alert)
-        ScreenshotResultActivityEnding.shared.schedule(activityID: activity.id, after: visibleDuration)
-        logger.info("started activity")
+        logger.notice("started activity, appState=\(appState, privacy: .public)")
         return true
     }
 
@@ -176,6 +183,9 @@ private final class ScreenshotResultActivityEnding {
     /// 到点要结束的实时活动。
     private var activityID: String?
 
+    /// 正在收起的那条；收起要等一会儿，这期间来的新截图不拿它换内容，另开一条。
+    private(set) var endingActivityID: String?
+
     /// 等着到点的计时；重新计时时取消旧的。
     private var timer: Task<Void, Never>?
 
@@ -199,8 +209,12 @@ private final class ScreenshotResultActivityEnding {
             try? await Task.sleep(for: delay)
             // 被新的计时换掉了：后台时间留给新的
             guard !Task.isCancelled else { return }
-            await ScreenshotResultActivity.end(activityID: activityID)
+            endingActivityID = activityID
             self.activityID = nil
+            await ScreenshotResultActivity.end(activityID: activityID)
+            endingActivityID = nil
+            // 收起期间又开了新的一条、重新计时了：后台时间留给新的
+            guard self.activityID == nil else { return }
             releaseBackgroundTask()
         }
     }
