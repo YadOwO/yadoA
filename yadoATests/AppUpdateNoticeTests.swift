@@ -79,9 +79,9 @@ struct AppUpdateNoticeTests {
         #expect(first.pendingRelease == nil)
         first.markShown(release, now: Self.day(0))
 
-        // 下次启动、过了两天：查了 App Store，但还在 3 天间隔里，不弹
+        // 下次启动、过了两天半：查了 App Store，但还在 3 天间隔里，不弹
         let second = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
-        await second.checkIfNeeded(now: Self.day(2))
+        await second.checkIfNeeded(now: Self.day(2).addingTimeInterval(12 * 60 * 60))
         #expect(second.pendingRelease == nil)
         #expect(log.count == 2)
 
