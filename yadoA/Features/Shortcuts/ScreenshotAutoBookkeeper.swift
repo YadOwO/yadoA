@@ -80,20 +80,24 @@ enum ScreenshotAutoBookkeeper {
     ///
     /// - Parameters:
     ///   - imageData: 快捷指令传来的原始图片。
-    ///   - dependencies: App 级状态；默认取 App 登记的那一份。
-    ///   - duplicates: 记过的截图；默认取 App 共用的那一份。
-    ///   - mode: 识别方式；默认现读用户选的。
+    ///   - dependencies: App 级状态；为空时取 App 登记的那一份。
+    ///   - duplicates: 记过的截图；为空时取 App 共用的那一份。
+    ///   - mode: 识别方式；为空时现读用户选的。
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
     ///   - recognizeText: 本机识别读文字的动作；默认用系统文字识别，测试可注入。
     /// - Returns: 这次的结果。
     static func record(
         _ imageData: Data,
-        dependencies: ScreenshotAutoBookkeepingDependencies = .shared,
-        duplicates: ScreenshotDuplicateGuard = .shared,
-        mode: ScreenshotRecognitionMode = .current(),
+        dependencies: ScreenshotAutoBookkeepingDependencies? = nil,
+        duplicates: ScreenshotDuplicateGuard? = nil,
+        mode: ScreenshotRecognitionMode? = nil,
         openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
         recognizeText: (Data) async -> [ScreenshotTextLine]? = { await ScreenshotTextRecognizer.recognize($0) }
     ) async -> ScreenshotAutoBookkeepingOutcome {
+        // 默认值放到函数体里取：写成参数默认值时，主线程上的共享对象会在调用方的上下文里求值
+        let dependencies = dependencies ?? .shared
+        let duplicates = duplicates ?? .shared
+        let mode = mode ?? .current()
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 

@@ -14,7 +14,7 @@ enum ExpenseBalanceEffect: Equatable, Sendable {
 }
 
 /// 账户功能使用的本地化查询边界。
-enum AccountLocalization {
+nonisolated enum AccountLocalization {
     /// 已解析语言资源包缓存，避免列表重绘时重复查找 `.lproj`。
     private static let bundleCache = NSCache<NSString, Bundle>()
 

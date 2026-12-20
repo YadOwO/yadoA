@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct MembershipStoreTests {
     /// 当前账号的 appAccountToken。
-    static let token = UUID(uuidString: "7F1C2A8E-5B6D-4C3F-9A2B-1E4D5C6B7A89")!
+    nonisolated static let token = UUID(uuidString: "7F1C2A8E-5B6D-4C3F-9A2B-1E4D5C6B7A89")!
 
     /// 另一个芽豆账号的 appAccountToken。
     static let otherToken = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!

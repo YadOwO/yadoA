@@ -39,10 +39,13 @@ struct SproutIllustration: View {
                         anchor: part.anchor
                     )
                     // 点按豆子时叶子先向上一甩，再回弹两下落定
-                    .keyframeAnimator(initialValue: 0.0, trigger: tapCount) { content, wobble in
+                    // 关键帧闭包是 Sendable 的，先把用到的值拷进来
+                    .keyframeAnimator(
+                        initialValue: 0.0, trigger: tapCount
+                    ) { [reduceMotion, lift = part.liftDirection, anchor = part.anchor] content, wobble in
                         content.rotationEffect(
-                            .degrees(reduceMotion ? 0 : wobble * part.liftDirection),
-                            anchor: part.anchor
+                            .degrees(reduceMotion ? 0 : wobble * lift),
+                            anchor: anchor
                         )
                     } keyframes: { _ in
                         SpringKeyframe(SproutMotion.leafWobbleDegrees, duration: 0.12)

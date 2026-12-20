@@ -125,7 +125,7 @@ final class SyncLifecycle {
                 return
             }
             let serverState = try await callAPI { try await api.fetchState() }
-            try storage { try store.markAllRecordsForUpload() }
+            _ = try storage { try store.markAllRecordsForUpload() }
             state.boundUserID = userID
             state.isEnabled = true
             state.epoch = serverState.epoch
@@ -242,7 +242,7 @@ final class SyncLifecycle {
             case .uploadLocalData:
                 guard state.isBound else { throw SyncLifecycleError.notBound }
                 let serverState = try await callAPI { try await api.fetchState() }
-                try storage { try store.markAllRecordsForUpload() }
+                _ = try storage { try store.markAllRecordsForUpload() }
                 state.epoch = serverState.epoch
                 state.since = 0
                 state.syncSchemaVersion = 0

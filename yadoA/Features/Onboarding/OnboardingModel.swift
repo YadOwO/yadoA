@@ -110,7 +110,7 @@ struct OnboardingAccountOption: RawRepresentable, Codable, Hashable, Identifiabl
     /// - Parameter region: 两位大写地区代码，通常取 `AppRegion.code`。
     /// - Returns: 按显示顺序排列的选项。
     static func options(region: String?) -> [OnboardingAccountOption] {
-        [.cash] + AccountTemplate.lineup(region: region).onboardingTemplateIDs.compactMap(Self.init(templateID:))
+        [.cash] + AccountTemplate.lineup(region: region).onboardingTemplateIDs.compactMap { Self(templateID: $0) }
     }
 
     /// 稳定标识。

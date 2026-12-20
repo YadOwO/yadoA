@@ -67,7 +67,7 @@ nonisolated enum BillImportTextEncoding {
     }
 }
 
-extension BillImportTextEncoding {
+nonisolated extension BillImportTextEncoding {
     /// 看文件开头 2 KB 里 HTML 的 `<meta charset=…>` / `content="…; charset=…"`，或 XML 声明里的 `encoding="…"`。
     ///
     /// 只有开头出现 `<meta` 或 `<?xml` 才找，普通 CSV 不受影响。只认中文账单常见的几种：GBK 系、Big5、UTF-8、Windows-1252 / Latin-1。

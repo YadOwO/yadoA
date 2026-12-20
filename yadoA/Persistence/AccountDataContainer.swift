@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// 账户数据容器及其显式存储介质。
-struct AccountDataContainer {
+nonisolated struct AccountDataContainer {
     /// 容器实际使用的存储介质，防止生产环境误用临时存储。
     enum Storage: Equatable {
         /// 持久化到指定 URL 的文件存储。

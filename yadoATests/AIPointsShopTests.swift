@@ -943,7 +943,7 @@ struct AIPointsShopTests {
             signedTransaction: "jws-\(id)",
             appAccountToken: appAccountToken
         ) { [weak storeKit] in
-            await MainActor.run { storeKit?.finishedIDs.append(id) }
+            await MainActor.run { [weak storeKit] in storeKit?.finishedIDs.append(id) }
         }
     }
 

@@ -215,7 +215,7 @@ final class VoiceSession {
     ///   - isMember: 读取当前账号是否是会员的动作，通常读 `MembershipStore.isMember`；默认按会员处理，不拦新建。
     ///   - locale: 界面语言。
     ///   - calendar: 记账日使用的日历。
-    ///   - highlight: 首页变更提示通道。
+    ///   - highlight: 首页变更提示通道；为空时用 App 共用的那一个。
     ///   - timingStore: 耗时记录；为空时启用了语音耗时则使用 App 共用的记录，否则不保存。
     ///   - history: 对话记录；为空时不保存。
     ///   - now: 时间源。
@@ -226,7 +226,7 @@ final class VoiceSession {
         isMember: @escaping () -> Bool = { true },
         locale: Locale = .current,
         calendar: Calendar = .current,
-        highlight: HomeRecentEntryHighlight = .shared,
+        highlight: HomeRecentEntryHighlight? = nil,
         timingStore: VoiceTimingStore? = nil,
         history: AIChatHistoryStore? = nil,
         now: @escaping () -> Date = { .now }
@@ -237,7 +237,7 @@ final class VoiceSession {
         self.isMember = isMember
         self.locale = locale
         self.calendar = calendar
-        self.highlight = highlight
+        self.highlight = highlight ?? .shared
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的共用记录，所以在初始化体内取默认值
         self.timingStore = timingStore ?? (VoiceTimingFeature.isEnabled ? .shared : nil)
         self.history = history

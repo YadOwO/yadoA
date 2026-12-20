@@ -135,10 +135,10 @@ final class ExchangeRateStore {
     /// 读出本机存的汇率表和最近外币。
     ///
     /// - Parameters:
-    ///   - fetcher: 网络接口。
+    ///   - fetcher: 网络接口；为空时用正式的 hub 接口。
     ///   - defaults: 存储位置。
-    init(fetcher: ExchangeRateFetching = ExchangeRateAPI(), defaults: UserDefaults = .standard) {
-        self.fetcher = fetcher
+    init(fetcher: ExchangeRateFetching? = nil, defaults: UserDefaults = .standard) {
+        self.fetcher = fetcher ?? ExchangeRateAPI()
         self.defaults = defaults
         if let data = defaults.data(forKey: Self.cacheStorageKey) {
             table = try? JSONDecoder().decode(ExchangeRateTable.self, from: data)

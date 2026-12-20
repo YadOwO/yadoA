@@ -27,7 +27,7 @@ final class OnboardingHaptics {
             engine.isAutoShutdownEnabled = true
             // 系统重置引擎后重新启动，保证之后的每一笔仍有触感
             engine.resetHandler = { @Sendable [weak self] in
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     try? self?.engine?.start()
                 }
             }
