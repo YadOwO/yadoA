@@ -111,13 +111,25 @@ struct ScreenshotBookkeepingTests {
         var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
         turn.changes = [change(.created, first)]
         turn.outcome = .reply("记好了")
-        guard case let .recorded(_, transactionID) = ScreenshotAutoBookkeeper.outcome(
+        guard case let .recorded(_, transactionID, isSingleEntry) = ScreenshotAutoBookkeeper.outcome(
             of: turn, locale: Locale(identifier: "zh-Hans")
         ) else {
             Issue.record("写入了流水应算记上")
             return
         }
         #expect(transactionID == first)
+        // 只新记了一笔：用灵动岛提示这一笔
+        #expect(isSingleEntry)
+
+        // 还改了别的：发通知横幅，放得下完整的提示
+        turn.changes = [change(.created, first), change(.updated, second)]
+        guard case let .recorded(_, _, isSingleAfterUpdate) = ScreenshotAutoBookkeeper.outcome(
+            of: turn, locale: Locale(identifier: "zh-Hans")
+        ) else {
+            Issue.record("写入了流水应算记上")
+            return
+        }
+        #expect(!isSingleAfterUpdate)
     }
 
     @Test("截图通知的提示里每笔带上账户，聊天页的提示不带")
@@ -131,7 +143,7 @@ struct ScreenshotBookkeepingTests {
         var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
         turn.changes = [change]
         turn.outcome = .reply("记好了")
-        guard case let .recorded(message, _) = ScreenshotAutoBookkeeper.outcome(of: turn, locale: locale) else {
+        guard case let .recorded(message, _, _) = ScreenshotAutoBookkeeper.outcome(of: turn, locale: locale) else {
             Issue.record("写入了流水应算记上")
             return
         }

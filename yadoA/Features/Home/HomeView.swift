@@ -191,7 +191,7 @@ private struct HomeQueryContent: View {
             // 在别的 Tab 点了卡片上的流水，切过来后再定位；放在最后，定位的月份不被上面的提示改掉
             locatePendingChangeIfNeeded(animated: false)
             // 从小组件上点了一笔、切过来时记账页还没出现，等出现时再弹小票
-            openWidgetQuickEditIfNeeded()
+            openWidgetQuickEditIfNeeded(animated: false)
         }
         .onDisappear {
             isVisible = false
@@ -208,7 +208,7 @@ private struct HomeQueryContent: View {
         }
         // 记账页本来就开着时点了小组件上的一笔，直接弹小票
         .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in
-            openWidgetQuickEditIfNeeded()
+            openWidgetQuickEditIfNeeded(animated: true)
         }
         .sheet(isPresented: $isMonthPickerPresented) {
             NavigationStack {
@@ -547,10 +547,20 @@ extension HomeQueryContent {
 
     /// 首页可见时取走小组件上点的一笔，弹出它的小票；已经开着一张小票时不换掉它。
     /// 和首页行一样，所属账户已停用、已删除或不能记账的流水改不了，退回进入详情页。
-    private func openWidgetQuickEditIfNeeded() {
+    ///
+    /// 下面的明细同时切到这笔所在的月份、滚到汇总下方，补一道「就是这笔」的笔迹（截图记账的灵动岛、通知点进来也走这里）；
+    /// 小票是半屏的，滚上去的这一行露在小票上方。
+    /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
+    private func openWidgetQuickEditIfNeeded(animated: Bool) {
         guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
         widgetRouter.pendingQuickEdit = nil
         guard quickEdit == nil, let transaction = fetchTransaction(id: transactionID) else { return }
+        present([HomeRecentEntryHighlight.Entry(
+            id: transaction.id,
+            transactionDay: transaction.transactionDay,
+            change: .updated(previous: nil),
+            savedAt: .now
+        )], animated: animated)
         let isEditable = HomeOverviewPresentation.editableTransactionIDs(
             transactions: [transaction],
             accounts: accounts,

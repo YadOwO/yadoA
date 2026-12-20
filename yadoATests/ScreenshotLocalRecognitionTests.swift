@@ -195,6 +195,39 @@ struct ScreenshotLocalRecognitionTests {
         #expect(learned.categoryRawValue == ExpenseCategory.travel.rawValue)
     }
 
+    @Test("灵动岛里显示这一笔：备注、账户 · 分类、金额；记过了换成另一种提示；流水不在了不显示")
+    func resultActivityContent() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
+        let result = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipayMeituan, container: container, locale: locale, calendar: calendar, now: now
+        )
+        guard case let .recorded(change) = result else {
+            Issue.record("没有记上：\(result)")
+            return
+        }
+        let recorded = try #require(ScreenshotResultActivity.contentState(
+            transactionID: change.transactionID, kind: .recorded, locale: locale, container: container
+        ))
+        #expect(recorded.title == "美团")
+        #expect(recorded.subtitle.contains("招商银行"))
+        #expect(recorded.amount.contains("14.90"))
+        #expect(!recorded.isDuplicate)
+        #expect(recorded.status == AccountLocalization.string("shortcut.screenshot.activity.recorded", locale: locale))
+        #expect(recorded.transactionID == change.transactionID)
+
+        let duplicate = try #require(ScreenshotResultActivity.contentState(
+            transactionID: change.transactionID, kind: .duplicate, locale: locale, container: container
+        ))
+        #expect(duplicate.isDuplicate)
+        #expect(duplicate.action == AccountLocalization.string("shortcut.screenshot.activity.view", locale: locale))
+
+        #expect(ScreenshotResultActivity.contentState(
+            transactionID: UUID(), kind: .recorded, locale: locale, container: container
+        ) == nil)
+    }
+
     @Test("付款方式对不上、又没有默认账户和唯一账户时不记；只有一个账户时转账记到它、归人情")
     func handlesAccountFallbacks() throws {
         let dataContainer = try AccountDataContainer.inMemory()
@@ -244,12 +277,13 @@ struct ScreenshotLocalRecognitionTests {
             openContainer: { dataContainer },
             recognizeText: { _ in Self.alipayMeituan }
         )
-        guard case let .recorded(message, transactionID) = outcome else {
+        guard case let .recorded(message, transactionID, isSingleEntry) = outcome else {
             Issue.record("没有记上：\(outcome)")
             return
         }
         #expect(message.contains("美团"))
         #expect(transactionID != nil)
+        #expect(isSingleEntry)
 
         let again = await ScreenshotAutoBookkeeper.record(
             image,

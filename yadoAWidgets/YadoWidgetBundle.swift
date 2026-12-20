@@ -12,5 +12,6 @@ struct YadoWidgetBundle: WidgetBundle {
         QuickEntryWidget()
         VoiceEntryControl()
         NewEntryControl()
+        ScreenshotResultActivityWidget()
     }
 }
