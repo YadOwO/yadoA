@@ -1,28 +1,25 @@
+import Accessibility
 import SwiftUI
 
-/// 截图记账引导页：用一张示意图和三步卡片说明如何添加快捷指令并绑定轻点背面。
+/// 截图记账引导页：先选识别方式，再用一张示意图和三步卡片说明如何添加快捷指令并绑定轻点背面。
 ///
-/// 功能还是 Beta 版；每次识别都用 AI 点数，在步骤前面先说清楚。
+/// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别免费但只认常见付款页，在步骤前面先说清楚。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var cannotOpenShortcuts = false
+    @State private var cannotOpenSettings = false
+    @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
 
     /// 系统设置中到达「轻点两下」的逐级路径，按顺序展示为面包屑。
     ///
-    /// 简体中文的「辅助功能」从 iOS 27 起改叫「无障碍」（模拟器 26.5 和 27.2 的设置对照过），按系统版本取；
-    /// 繁体中文、英文没改。苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以只给路径和搜索提示。
+    /// 苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以给路径和搜索提示；
+    /// iOS 26 起再给一个按钮，用公开接口打开离它最近的「辅助触控」。
     private static var backTapPathKeys: [String] {
-        let accessibilityKey: String
-        if #available(iOS 27, *) {
-            accessibilityKey = "shortcut.screenshot.setup.path.accessibility.ios27"
-        } else {
-            accessibilityKey = "shortcut.screenshot.setup.path.accessibility"
-        }
-        return [
+        [
             "shortcut.screenshot.setup.path.settings",
             accessibilityKey,
             "shortcut.screenshot.setup.path.touch",
@@ -31,11 +28,20 @@ struct ScreenshotShortcutSetupView: View {
         ]
     }
 
+    /// 「辅助功能」的叫法：简体中文从 iOS 27 起改叫「无障碍」（模拟器 26.5 和 27.2 的设置对照过），按系统版本取；
+    /// 繁体中文、英文没改。
+    private static var accessibilityKey: String {
+        if #available(iOS 27, *) {
+            return "shortcut.screenshot.setup.path.accessibility.ios27"
+        }
+        return "shortcut.screenshot.setup.path.accessibility"
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 hero
-                notices
+                modePicker
                 steps
                 privacyNote
 
@@ -55,6 +61,9 @@ struct ScreenshotShortcutSetupView: View {
         .navigationTitle(text("shortcut.screenshot.title"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(text("shortcut.screenshot.setup.open_failed"), isPresented: $cannotOpenShortcuts) {
+            Button(text("common.done"), role: .cancel) { }
+        }
+        .alert(text("shortcut.screenshot.setup.open_settings.failed"), isPresented: $cannotOpenSettings) {
             Button(text("common.done"), role: .cancel) { }
         }
         .task { await refreshNotificationState() }
@@ -89,19 +98,72 @@ struct ScreenshotShortcutSetupView: View {
         .padding(.bottom, 4)
     }
 
-    // MARK: - 须知
+    // MARK: - 识别方式
 
-    /// 设置之前要知道的两件事：每次识别都用 AI 点数；还是 Beta 版，偶尔会认错。
-    private var notices: some View {
+    /// 选识别方式：AI 识别（什么截图都认、扣点）和本机识别（免费、只认常见付款页），下面一句 Beta 提示。
+    ///
+    /// 选完马上存进偏好设置，下次轻点背面就按新的方式记，不用重新添加快捷指令。
+    private var modePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(text("shortcut.screenshot.setup.points"), systemImage: "sparkles")
+            Text(text("shortcut.screenshot.mode.title"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 0) {
+                modeRow(.ai, systemImage: "sparkles")
+                Divider()
+                    .padding(.leading, 50)
+                modeRow(.onDevice, systemImage: "iphone")
+            }
+            .background {
+                HandDrawnBox(cornerRadius: 18, seed: 57)
+                    .stroke(
+                        Color.primary.opacity(0.85),
+                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round)
+                    )
+            }
+
             Label(text("shortcut.screenshot.setup.beta"), systemImage: "testtube.2")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
+    }
+
+    /// 一种识别方式：左边勾选圈，标题下面一句说明（能认什么、要不要点数）。
+    private func modeRow(_ mode: ScreenshotRecognitionMode, systemImage: String) -> some View {
+        let isSelected = recognitionMode == mode
+        return Button {
+            recognitionMode = mode
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .frame(width: 26)
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(text("shortcut.screenshot.mode.\(mode.localizationKey).title"), systemImage: systemImage)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(text("shortcut.screenshot.mode.\(mode.localizationKey).detail"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 14)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("screenshot-mode-\(mode.rawValue)")
     }
 
     // MARK: - 步骤
@@ -124,6 +186,9 @@ struct ScreenshotShortcutSetupView: View {
             ) {
                 VStack(alignment: .leading, spacing: 10) {
                     backTapPath
+                    if #available(iOS 26, *) {
+                        openSettingsButton
+                    }
                     Label(text("shortcut.screenshot.setup.action_button"), systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -219,6 +284,40 @@ struct ScreenshotShortcutSetupView: View {
         await refreshNotificationState()
     }
 
+    /// 打开系统设置里的「辅助触控」：公开接口能到的离「轻点背面」最近的地方，两者都在「触控」这一页。
+    ///
+    /// 模拟器上停在「无障碍」首页，真机可能直接进「辅助触控」，所以提示只说「找到触控，拉到最下面」，两种都对得上。
+    /// 接口从 iOS 26 起才有「辅助触控」这一项；打不开时提示按上面的路径自己进。
+    @available(iOS 26, *)
+    private var openSettingsButton: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                Task {
+                    do {
+                        try await AccessibilitySettings.openSettings(for: .assistiveTouch)
+                    } catch {
+                        cannotOpenSettings = true
+                    }
+                }
+            } label: {
+                Label(text("shortcut.screenshot.setup.open_settings"), systemImage: "gear")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("screenshot-shortcut-open-settings")
+
+            Text(String(
+                format: text("shortcut.screenshot.setup.open_settings.hint"),
+                locale: locale,
+                text("shortcut.screenshot.setup.path.touch"),
+                text("shortcut.screenshot.setup.path.back_tap")
+            ))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     /// 系统设置路径的面包屑；空间不足时自动换行，朗读时合并为一句。
     private var backTapPath: some View {
         let names = Self.backTapPathKeys.map(text)
@@ -244,9 +343,12 @@ struct ScreenshotShortcutSetupView: View {
 
     // MARK: - 隐私
 
-    /// 截图涉及支付信息，在页面底部用一句话交代图片去向。
+    /// 截图涉及支付信息，在页面底部用一句话交代图片去向：AI 识别发给 AI，本机识别不出手机。
     private var privacyNote: some View {
-        Label(text("shortcut.screenshot.privacy"), systemImage: "lock.fill")
+        Label(
+            text(recognitionMode == .onDevice ? "shortcut.screenshot.privacy.on_device" : "shortcut.screenshot.privacy"),
+            systemImage: "lock.fill"
+        )
             .font(.footnote)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
