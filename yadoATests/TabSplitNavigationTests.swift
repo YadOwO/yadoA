@@ -555,6 +555,9 @@ struct TabSplitNavigationTests {
         #expect(narrowest - TabSplitLayout.sidebarWidth(containerWidth: narrowest) >= TabSplitLayout.detailMinimumWidth)
         // 比展开阈值还窄（收成一栏时也会算）：先保住右栏
         #expect(TabSplitLayout.sidebarWidth(containerWidth: 600) == 280)
+        // 比右栏最小宽度还窄、或首帧宽度为 0：不给负数列宽
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 0) == 0)
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 300) == 0)
     }
 
     // MARK: - 语音入口

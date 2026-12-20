@@ -49,11 +49,12 @@ enum TabSplitLayout {
     /// iPad 上系统不理会 SwiftUI 的列宽设置（2026-12 在 iPadOS 27 模拟器上试过，左栏总是约 320pt），
     /// 所以同一个值还会直接写到 `UISplitViewController` 上，见 `TabSplitHostBridge`。
     /// - Parameter containerWidth: Tab 内容区的可用宽度。
-    /// - Returns: 左栏宽度，取整到整点。
+    /// - Returns: 左栏宽度，取整到整点；不会小于 0（容器比 `detailMinimumWidth` 还窄、或首帧宽度为 0 时按 0 算，
+    ///   避免把负数列宽交给 `navigationSplitViewColumnWidth`）。
     static func sidebarWidth(containerWidth: CGFloat) -> CGFloat {
         let upperBound = min(sidebarMaximumWidth, containerWidth - detailMinimumWidth)
         let preferred = (containerWidth * sidebarWidthFraction).rounded()
-        return max(min(preferred, upperBound), min(sidebarMinimumWidth, upperBound)).rounded()
+        return max(0, max(min(preferred, upperBound), min(sidebarMinimumWidth, upperBound)).rounded())
     }
 
     /// 当前可用宽度下是否展开成两栏。
@@ -638,7 +639,9 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
 
     /// 报告了「有没保存的内容」的右栏根页面；没有时为 `nil`。
     ///
-    /// 按页面记：右栏换了一页就清掉，新页面打开时会自己再报一次。
+    /// 按页面记：右栏换成另一页时清掉，新页面打开时会自己再报一次。
+    /// 路径清空（右栏关掉）时不清：收成一栏时取消侧滑返回会先清空路径再恢复成同一页，
+    /// 那一页不会重建、也不会再报；留下的旧标记无害，`open(_:isExpanded:)` 只在 `path.first == unsavedHead` 时才问。
     @State private var unsavedHead: Route?
 
     /// 两栏时左栏要打开、但右栏还有没保存的内容，先问一句的页面；确认放弃后打开，取消时清掉。
@@ -751,8 +754,12 @@ struct TabSplitNavigation<Route: TabSplitRoute, Sidebar: View, Placeholder: View
             trace("path \(oldPath.count)->\(newPath.count)")
         }
         .onChange(of: path.first, initial: true) { _, head in
-            // 右栏换了一页（或者关掉了），上一页报的没保存内容作废；新页面打开时自己会再报
-            unsavedHead = nil
+            // 右栏换成另一页时，上一页报的没保存内容作废；新页面打开时自己会再报。
+            // 路径清空（head 为 nil）时不清：收成一栏时取消侧滑返回会先清空路径再恢复成同一页，
+            // 同一个 `.id(head)` 的页面不会重建，也就不会再报一次，清掉会丢失没保存的标记
+            if let head, head != unsavedHead {
+                unsavedHead = nil
+            }
             if let head {
                 retainedHead = head
             } else if isExpanded {
