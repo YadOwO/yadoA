@@ -144,7 +144,8 @@ enum ScreenshotResultActivity {
         let accountName = transaction.accountID == Account.unlinkedID
             ? nil
             : Account.displayNames(for: accounts, locale: locale)[transaction.accountID]
-        let subtitle = [accountName, row.subtitle]
+        // 分类在前、账户在后：账户名长（「招商银行信用卡（4412）」）时截掉的是账户的尾巴
+        let subtitle = [row.subtitle, accountName]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
@@ -157,9 +158,7 @@ enum ScreenshotResultActivity {
             status: text(kind == .recorded
                 ? "shortcut.screenshot.activity.recorded"
                 : "shortcut.screenshot.activity.duplicate"),
-            action: text(kind == .recorded
-                ? "shortcut.screenshot.activity.edit"
-                : "shortcut.screenshot.activity.view"),
+            appName: text(AccountLocalization.appNameKey),
             isDuplicate: kind == .duplicate,
             transactionID: transactionID
         )

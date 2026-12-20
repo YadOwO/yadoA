@@ -42080,41 +42080,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Already recorded — not added again"
+            "value" : "Already recorded"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这张截图记过了，没有重复记"
+            "value" : "记过了，没有重复记"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這張截圖記過了，沒有重複記"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.activity.edit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to edit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点一下修改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點一下修改"
+            "value" : "記過了，沒有重複記"
           }
         }
       }
@@ -42124,41 +42102,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recorded 1 entry"
+            "value" : "Recorded"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已记 1 笔"
+            "value" : "已记一笔"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已記 1 筆"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.activity.view" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to view"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点一下查看"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點一下查看"
+            "value" : "已記一筆"
           }
         }
       }

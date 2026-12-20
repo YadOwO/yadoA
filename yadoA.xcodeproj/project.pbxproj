@@ -62,6 +62,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Components/HandDrawnShapes.swift,
+				Components/HandDrawnTick.swift,
 				Features/Shortcuts/ScreenshotResultActivityAttributes.swift,
 				Features/Widgets/WidgetControlIntents.swift,
 				Features/Widgets/WidgetSnapshot.swift,
