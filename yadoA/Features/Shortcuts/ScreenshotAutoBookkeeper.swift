@@ -45,7 +45,7 @@ final class ScreenshotAutoBookkeepingDependencies {
 enum ScreenshotAutoBookkeepingOutcome: Equatable {
     /// 记上了；附带「已记 1 笔：星巴克 ¥25.00」这样的提示，和「查看」要弹小票的流水（只改了账户、订阅等时为 nil）。
     ///
-    /// `isSingleEntry`：这次只新记了一笔、别的什么都没动。只有这时才用灵动岛提示这一笔，
+    /// `isSingleEntry`：这次只新记了一笔、别的什么都没动；灵动岛提示（暂时不用）只在这时显示这一笔，
     /// 记了几笔或还改了别的时发通知横幅，完整的提示文字放得下。
     case recorded(String, transactionID: UUID?, isSingleEntry: Bool)
 
