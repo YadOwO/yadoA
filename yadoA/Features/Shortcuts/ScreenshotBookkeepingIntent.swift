@@ -3,15 +3,15 @@ import UniformTypeIdentifiers
 
 /// 接收上一步的截屏结果，在后台按用户选的识别方式（AI 识别或本机识别）自动记一笔，不打开 App。
 ///
-/// 只新记了一笔（或这张截图记过了）时用灵动岛提示这一笔，几秒后自己消失（`ScreenshotResultActivity`），
-/// 所以遵循 `LiveActivityIntent`：系统只允许在它的 `perform()` 里从后台开始实时活动。
-/// 关了实时活动、在 iPad 上，或记了几笔、还改了别的时，用通知横幅提示（「已记 1 笔：星巴克 ¥25.00（微信）」），
-/// 几秒后自动收起。点灵动岛或横幅都打开 App 弹出这一笔的小票，下面的明细滚到这一笔。
-/// 横幅也弹不出（没开通知等）时退回快捷指令自己的提示框：记上的下面放「查看」「完成」，没记上的作为出错原因显示。
+/// 结果用通知横幅提示（「已记 1 笔：星巴克 ¥25.00（微信）」），几秒后自动收起，点一下打开 App 弹出这一笔的小票，
+/// 下面的明细滚到这一笔；弹不出横幅（没开通知等）时退回快捷指令自己的提示框：记上的下面放「查看」「完成」，
+/// 没记上的作为出错原因显示。
+/// 灵动岛提示（`ScreenshotResultActivity`）暂时不用：从后台开的第一条常常只有小条不展开，
+/// 上一条还在时快捷指令的「截屏」又要多等约 3 秒。
 ///
 /// 后台记不了（没同意「AI 记账说明」、不允许联网、AI 拿不准要追问，或本机没认出、对不上账户）时，
 /// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
-struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent, LiveActivityIntent {
+struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
     static let description = IntentDescription("shortcut.screenshot.description")
     /// 默认在后台执行；要手动记时再通过 `needsToContinueInForegroundError` 打开 App。
@@ -33,7 +33,7 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent, Live
         Summary("shortcut.screenshot.summary \(\.$screenshot)")
     }
 
-    /// 先校验图片，再按识别方式记账；结果用灵动岛或通知横幅提示，快捷指令本身安静结束。
+    /// 先校验图片，再按识别方式记账；结果用通知横幅提示，快捷指令本身安静结束。
     ///
     /// 在主线程执行，和界面共用同一份登录状态和账本容器；冷启动时手动记账的请求保留到根视图出现。
     @MainActor
@@ -43,15 +43,8 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent, Live
         _ = try ScreenshotBookkeepingRequest(data: data)
         let locale = ScreenshotAutoBookkeeper.appLocale()
         switch await ScreenshotAutoBookkeeper.record(data) {
-        case let .recorded(message, transactionID, isSingleEntry):
-            let activityKind: ScreenshotResultActivity.Kind? = isSingleEntry ? .recorded : nil
-            if await announce(message, transactionID: transactionID, activityKind: activityKind, locale: locale) {
-                return .result()
-            }
-            try await offerToView(message: message, transactionID: transactionID, locale: locale)
-            return .result()
-        case let .duplicate(message, transactionID):
-            if await announce(message, transactionID: transactionID, activityKind: .duplicate, locale: locale) {
+        case let .recorded(message, transactionID, _), let .duplicate(message, transactionID):
+            if await ScreenshotResultNotifier.post(message, transactionID: transactionID, locale: locale) {
                 return .result()
             }
             try await offerToView(message: message, transactionID: transactionID, locale: locale)
@@ -80,28 +73,6 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent, Live
                 try? ScreenshotBookkeepingRouter.shared.receive(data)
             }
         }
-    }
-
-    /// 提示记上（或记过）的结果：能用灵动岛时用灵动岛，不能时发通知横幅。
-    ///
-    /// - Parameters:
-    ///   - message: 「已记 1 笔：星巴克 ¥25.00（微信）」这样的提示，发通知横幅时用。
-    ///   - transactionID: 点了要弹小票的流水；为 nil 时没有一笔可显示，只发通知横幅。
-    ///   - activityKind: 用灵动岛时显示成哪种结果；为 nil 时（记了几笔、还改了别的）只发通知横幅。
-    ///   - locale: App 里选的语言。
-    /// - Returns: 提示出去了为 true；为 false 时由快捷指令自己提示。
-    @MainActor
-    private func announce(
-        _ message: String,
-        transactionID: UUID?,
-        activityKind: ScreenshotResultActivity.Kind?,
-        locale: Locale
-    ) async -> Bool {
-        if let transactionID, let activityKind,
-           await ScreenshotResultActivity.show(transactionID: transactionID, kind: activityKind, locale: locale) {
-            return true
-        }
-        return await ScreenshotResultNotifier.post(message, transactionID: transactionID, locale: locale)
     }
 
     /// 弹不出通知横幅时，在快捷指令里提示记了什么，下面放「查看」「完成」；点「查看」打开 App，在记账页弹出这一笔的小票。
