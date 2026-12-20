@@ -26,12 +26,11 @@ enum ScreenshotShortcutUITestFixture {
         }
     }
 
-    /// 热启动测试直接调用生产 Intent，测试错误必须显式失败。
+    /// 热启动测试走 Intent 的手动记账那条路：UI 自动化没有真实账号，Intent 本来也会打开 App 退回手动表单，
+    /// 这里直接交给根路由（打开 App 这一步只能由系统完成）；测试错误必须显式失败。
     static func invoke() async {
         do {
-            let intent = ScreenshotBookkeepingIntent()
-            intent.screenshot = IntentFile(data: imageData(), filename: "fixture.png", type: .png)
-            _ = try await intent.perform()
+            try ScreenshotBookkeepingRouter.shared.receive(imageData())
         } catch {
             fatalError("Unable to invoke screenshot test intent: \(error)")
         }

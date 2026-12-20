@@ -34,10 +34,18 @@ final class ScreenshotBookkeepingRouter {
     /// 保留请求直到录入页面完成关闭，再由展示容器释放图片。
     var request: ScreenshotBookkeepingRequest?
 
+    /// 快捷指令因为没登录打开了 App，等根视图打开登录页；根视图打开后清掉。
+    var isSignInRequested = false
+
     /// 接收失败不改变已有会话，也不会写入任何流水。
     func receive(_ data: Data) throws {
         guard request == nil else { throw ScreenshotBookkeepingError.alreadyEditing }
         request = try ScreenshotBookkeepingRequest(data: data)
+    }
+
+    /// 请求根视图打开登录页；冷启动时保留到根视图出现。
+    func requestSignIn() {
+        isSignInRequested = true
     }
 }
 

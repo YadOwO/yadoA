@@ -62,17 +62,17 @@ nonisolated enum AuthConfig {
         /// 线上暂时只藏入口，首次引导和重看模式（`OnboardingStore(mode: .replay)`）的代码都保留；要放回来时把 prod 改为 true。
         let isOnboardingReplayAvailable: Bool
 
-        /// 这套环境的设置页「记账」里是否显示「截图记账」（进入 `ScreenshotShortcutSetupView` 添加快捷指令）。
-        ///
-        /// 线上暂时只藏设置页的入口：截图记账的 App Intent 由系统在编译时索引，不随这个开关变，
-        /// 已经装好快捷指令的用户照常能用。要放回来时把 prod 改为 true。
-        let isScreenshotShortcutAvailable: Bool
-
         /// 这套环境的语音会话卡片上，耗时概要那一行能不能点开整棵耗时树（`VoiceTurnTimingView`）。
         ///
         /// 耗时概要本身只在 DEBUG 包和 TestFlight 包显示（`VoiceTimingFeature.isSummaryVisible`），这里只管能不能展开：
         /// 线上环境（DebugProd、TestFlight 包）只留总耗时，免得卡片被耗时明细撑高；要逐步细看去「开发 → 语音耗时」。
         let isVoiceTimingDetailAvailable: Bool
+
+        /// 截图记账设置页「立即添加」打开的快捷指令模板（iCloud 共享链接），点开后系统直接显示「添加快捷指令」。
+        ///
+        /// 模板里第二步「交给芽豆账本」写死了 App 的 Bundle ID，dev 包和线上包各要一份；
+        /// 链接只能在快捷指令 App 里「共享 → 拷贝 iCloud 链接」生成，模板源文件和生成方法见仓库 `shortcuts/README.md`。
+        let screenshotShortcutTemplateURL: String
     }
 
     // 各套取值对模块内可见（而非 private），测试可以同时断言各套环境；业务代码只读下面的当前值。
@@ -91,8 +91,9 @@ nonisolated enum AuthConfig {
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "5h6hh92rverfc70a38tk8",
         isOnboardingReplayAvailable: true,
-        isScreenshotShortcutAvailable: true,
-        isVoiceTimingDetailAvailable: true
+        isVoiceTimingDetailAvailable: true,
+        // 交给 dev 包（top.yado1225.yadoA.dev）的模板
+        screenshotShortcutTemplateURL: "https://www.icloud.com/shortcuts/a33c965ea06f4e6a8d0031b17d01b412"
     )
 
     /// 线上环境的美国服务器：中国大陆以外的账号（`ServerRegion.global`）。
@@ -110,8 +111,8 @@ nonisolated enum AuthConfig {
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "iyxaim1nvvp792xmq1fjr",
         isOnboardingReplayAvailable: false,
-        isScreenshotShortcutAvailable: false,
-        isVoiceTimingDetailAvailable: false
+        isVoiceTimingDetailAvailable: false,
+        screenshotShortcutTemplateURL: "https://www.icloud.com/shortcuts/371a7a6fae0e47b8b494db824d28bd0d"
     )
 
     /// 线上环境的广州服务器：App Store 地区为中国大陆的账号（`ServerRegion.mainland`），域名在美国那套前面加 `cn-`。
@@ -130,8 +131,8 @@ nonisolated enum AuthConfig {
         isPasswordChangeAvailable: prodGlobal.isPasswordChangeAvailable,
         appleSocialConnectorID: prodGlobal.appleSocialConnectorID,
         isOnboardingReplayAvailable: prodGlobal.isOnboardingReplayAvailable,
-        isScreenshotShortcutAvailable: prodGlobal.isScreenshotShortcutAvailable,
-        isVoiceTimingDetailAvailable: prodGlobal.isVoiceTimingDetailAvailable
+        isVoiceTimingDetailAvailable: prodGlobal.isVoiceTimingDetailAvailable,
+        screenshotShortcutTemplateURL: prodGlobal.screenshotShortcutTemplateURL
     )
 
     /// 某个环境、某个服务器地区对应的取值。
@@ -235,11 +236,13 @@ nonisolated enum AuthConfig {
     /// 当前环境的设置页是否显示「重看引导」。
     static var isOnboardingReplayAvailable: Bool { current.isOnboardingReplayAvailable }
 
-    /// 当前环境的设置页是否显示「截图记账」。
-    static var isScreenshotShortcutAvailable: Bool { current.isScreenshotShortcutAvailable }
-
     /// 当前环境的语音耗时概要能不能点开明细；为 false 时只显示一行概要。
     static var isVoiceTimingDetailAvailable: Bool { current.isVoiceTimingDetailAvailable }
+
+    /// 当前环境截图记账「立即添加」打开的快捷指令模板。
+    static var screenshotShortcutTemplateURL: URL {
+        url(current.screenshotShortcutTemplateURL, name: "screenshotShortcutTemplateURL")
+    }
 
     /// 登录回调地址的 scheme（如 `com.yado.yadoa.dev`）；关联 Apple 时云服务器 nginx 也跳回这个 scheme，
     /// `ASWebAuthenticationSession` 据此识别回程。

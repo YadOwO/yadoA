@@ -1,0 +1,219 @@
+import Foundation
+import SwiftData
+
+/// 后台截图记账要用的 App 级状态。
+///
+/// 快捷指令在后台拉起 App 时不会挂界面，环境里的 store 拿不到；这些 store 在 `yadoAApp.init` 里建好后登记到这里，
+/// 截图记账从这里取，和界面用的是同一份（同一个登录账号、同一份点数余额）。没登记时（单元测试、预览）按「要打开 App」处理。
+final class ScreenshotAutoBookkeepingDependencies {
+    /// App 进程里唯一的一份。
+    static let shared = ScreenshotAutoBookkeepingDependencies()
+
+    /// 登录状态，提供 AI 服务的凭证。
+    var authStore: AuthStore?
+
+    /// AI 点数：是否同意了「AI 记账说明」、用哪个模型档位、回报扣点后的余额。
+    var aiPoints: AIPointsStore?
+
+    /// 会员状态；AI 新建订阅、周期记账时据此判断免费版上限，截图记账一般用不到。
+    var membership: MembershipStore?
+
+    /// 隐私政策同意状态；中国大陆地区同意之前不联网。
+    var privacyAgreement: PrivacyAgreementStore?
+
+    /// 登记 App 级状态。
+    ///
+    /// - Parameters:
+    ///   - authStore: 登录状态。
+    ///   - aiPoints: AI 点数。
+    ///   - membership: 会员状态。
+    ///   - privacyAgreement: 隐私政策同意状态。
+    func register(
+        authStore: AuthStore,
+        aiPoints: AIPointsStore,
+        membership: MembershipStore,
+        privacyAgreement: PrivacyAgreementStore
+    ) {
+        self.authStore = authStore
+        self.aiPoints = aiPoints
+        self.membership = membership
+        self.privacyAgreement = privacyAgreement
+    }
+}
+
+/// 后台截图记账一次的结果，快捷指令据此弹提示或打开 App。
+enum ScreenshotAutoBookkeepingOutcome: Equatable {
+    /// 记上了；附带「已记 1 笔：星巴克 ¥25.00」这样的提示。
+    case recorded(String)
+
+    /// 没有记，AI 说明了原因（例如截图里不是付款记录）。
+    case replied(String)
+
+    /// 没有记上，附带原因（点数不足、网络不通等）；打开 App 也解决不了，只提示。
+    case failed(String)
+
+    /// 后台记不了，要打开 App 用截图手动记；附带给用户的说明，为 nil 时不说明直接打开。
+    case needsApp(String?)
+
+    /// 没登录或登录失效，要打开 App 去登录；附带给用户的说明。这张截图不记，登录后再截一次。
+    case needsSignIn(String)
+}
+
+/// 后台截图记账：把截图交给 AI 记账会话，像在聊天页发图一样由 AI 读出金额、商家并记上一笔，不打开 App。
+///
+/// 和聊天页发图走同一套会话、同一套计费（扣 AI 点数，不要求会员）；每次新开一个会话，记完就丢，
+/// 这一轮照常写进 AI 对话记录，用户在聊天记录里能看到，点开记下的流水可以修改或删除
+/// （历史记录里没有撤销按钮，撤销只在当场进行的那一轮上有）。
+/// 没同意「AI 记账说明」、不允许联网，或者 AI 拿不准要追问时，返回 `needsApp`，由快捷指令打开 App 手动记；
+/// 没登录时返回 `needsSignIn`，由快捷指令打开 App 的登录页。
+enum ScreenshotAutoBookkeeper {
+    /// 把一张截图记成流水。
+    ///
+    /// - Parameters:
+    ///   - imageData: 快捷指令传来的原始图片。
+    ///   - dependencies: App 级状态；默认取 App 登记的那一份。
+    ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
+    /// - Returns: 这次的结果。
+    static func record(
+        _ imageData: Data,
+        dependencies: ScreenshotAutoBookkeepingDependencies = .shared,
+        openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() }
+    ) async -> ScreenshotAutoBookkeepingOutcome {
+        let locale = appLocale()
+        func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
+
+        guard let authStore = dependencies.authStore,
+              let aiPoints = dependencies.aiPoints,
+              let privacyAgreement = dependencies.privacyAgreement
+        else { return .needsApp(nil) }
+        guard privacyAgreement.allowsNetwork else { return .needsApp(text("shortcut.screenshot.auto.offline")) }
+        // 未登录的免费试用先不放进后台：试用次数和地区要在界面里引导，这里直接让用户打开 App
+        guard authStore.isAuthenticated else { return .needsSignIn(text("shortcut.screenshot.auto.sign_in")) }
+        guard aiPoints.isAIProcessingConsented else { return .needsApp(text("shortcut.screenshot.auto.consent")) }
+
+        // 和聊天页发图一样压缩成 JPEG，存到本机，AI 对话记录里据此显示这张图
+        guard let jpeg = await AIChatImageProcessor.compressedJPEGs(from: [imageData]).first ?? nil else {
+            return .failed(text("shortcut.screenshot.error.invalid"))
+        }
+        let container: AccountDataContainer
+        do {
+            container = try await openContainer()
+        } catch {
+            return .failed(text("shortcut.screenshot.auto.ledger_unavailable"))
+        }
+        let fileName: String
+        do {
+            fileName = try AIChatImageStore.production.save(jpeg)
+        } catch {
+            return .failed(text("shortcut.screenshot.error.invalid"))
+        }
+
+        let api = VoiceSessionAPI(
+            pointsReporter: { aiPoints.balanceReporter() },
+            isTraceConsented: { aiPoints.isTraceConsented }
+        ) {
+            try await authStore.accessTokenForAIService()
+        }
+        let session = VoiceSession(
+            container: container.modelContainer,
+            api: api,
+            modelTier: { aiPoints.requestTier(for: $0) },
+            isMember: { dependencies.membership?.isMember ?? true },
+            locale: locale,
+            history: AIChatHistoryStore(container: container.modelContainer)
+        )
+        await session.send(
+            text("shortcut.screenshot.auto.prompt"),
+            images: [VoiceImageUpload(fileName: fileName, data: jpeg)],
+            scope: .quickVoice,
+            source: .screenshot
+        )
+        guard let turn = session.latestTurn else {
+            return .failed(failedText(VoiceSessionFailure.serviceUnavailable.message(locale: locale), locale: locale))
+        }
+        let result = outcome(of: turn, locale: locale)
+        if !turn.changes.isEmpty {
+            publishWidgetSnapshot(
+                container: container,
+                locale: locale,
+                isVoiceAvailable: privacyAgreement.allowsNetwork
+            )
+        }
+        return result
+    }
+
+    /// 后台记上流水后马上重写小组件摘要。
+    ///
+    /// 快捷指令在后台拉起 App 时不挂 `ContentView`，监听保存的 `widgetSnapshotPublishing()` 不会运行，
+    /// 所以这里直接发布；设置的取法和根视图（`WidgetSnapshotPublishing`、`LedgerCurrencyModifier`、
+    /// `AppDisplayPreferencesModifier`）一致。测试和 UI 测试里 `WidgetSnapshotPublisher.isEnabled` 为假，自动不发。
+    /// - Parameters:
+    ///   - container: 账本容器。
+    ///   - locale: App 的界面语言（未套模拟地区）。
+    ///   - isVoiceAvailable: 能不能用语音记账，即是否允许联网。
+    private static func publishWidgetSnapshot(
+        container: AccountDataContainer,
+        locale: Locale,
+        isVoiceAvailable: Bool
+    ) {
+        let regionOverride = AppRegion.effectiveOverride(
+            stored: UserDefaults.standard.string(forKey: AppRegion.overrideStorageKey)
+        )
+        var descriptor = FetchDescriptor<Account>(sortBy: [SortDescriptor(\.createdAt)])
+        descriptor.fetchLimit = 1
+        let earliestAccount = (try? ModelContext(container.modelContainer).fetch(descriptor))?.first
+        let currencyCode = BookkeepingCurrency.resolve(
+            earliestAccountCode: earliestAccount?.currencyCode,
+            storedCode: UserDefaults.standard.string(forKey: BookkeepingCurrency.storageKey),
+            locale: AppRegion.applying(to: .current, overrideCode: regionOverride)
+        )
+        let settings = WidgetSnapshotSettings(
+            localeIdentifier: AppRegion.applying(to: locale, overrideCode: regionOverride).identifier,
+            currencyCode: currencyCode,
+            isVoiceAvailable: isVoiceAvailable
+        )
+        WidgetSnapshotPublisher.shared.publish(container: container.modelContainer, settings: settings)
+    }
+
+    /// 把这一轮的结果换成给快捷指令的结果。
+    ///
+    /// 只要写进了流水就算记上（哪怕 AI 后面还想追问，记上的那笔也在），提示里列出记了什么；
+    /// 什么都没写、AI 要追问的，打开 App 手动记；登录失效（要重新登录、登录已过期）的，打开 App 去登录。
+    /// - Parameters:
+    ///   - turn: 截图这一轮。
+    ///   - locale: 文案语言。
+    /// - Returns: 给快捷指令的结果。
+    static func outcome(of turn: VoiceSession.Turn, locale: Locale) -> ScreenshotAutoBookkeepingOutcome {
+        if !turn.changes.isEmpty {
+            return .recorded(VoiceSessionSummary.text(for: turn.changes, locale: locale))
+        }
+        switch turn.outcome {
+        case let .reply(reply):
+            return .replied(reply)
+        case let .ask(question, _):
+            let format = AccountLocalization.string("shortcut.screenshot.auto.ask", locale: locale)
+            return .needsApp(String(format: format, locale: locale, question))
+        case let .accountRequired(reply):
+            return .needsApp(reply)
+        case .failed(.signInRequired), .failed(.sessionExpired):
+            // 凭证失效后已退出登录，和没登录一样打开登录页
+            return .needsSignIn(AccountLocalization.string("shortcut.screenshot.auto.sign_in", locale: locale))
+        case let .failed(failure):
+            return .failed(failedText(failure.message(locale: locale), locale: locale))
+        case .processing:
+            return .failed(failedText(VoiceSessionFailure.serviceUnavailable.message(locale: locale), locale: locale))
+        }
+    }
+
+    /// 「没有记上。」加上原因。
+    private static func failedText(_ reason: String, locale: Locale) -> String {
+        String(format: AccountLocalization.string("shortcut.screenshot.auto.failed", locale: locale), locale: locale, reason)
+    }
+
+    /// App 内选的界面语言；后台没有界面环境，和应用锁的验证说明一样现读偏好。
+    private static func appLocale() -> Locale {
+        let language = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
+            .flatMap(AppLanguage.init(rawValue:)) ?? .system
+        return language.resolvedLocale(systemLocale: .current)
+    }
+}

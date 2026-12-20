@@ -1034,6 +1034,21 @@ extension AICreditEntry {
     /// 语音记账的能力标识，与 yado_ai `voice-session/routes.ts` 的 `FEATURE` 一致。
     static let voiceSessionFeature = "yadoa.voice_session"
 
+    /// AI 记账扣点的标题与图标，按流水的 reason（这一轮的输入来源，见 `VoiceInputSource`）区分：
+    /// 语音记账、打字记账、图片记账、截图记账；服务端开始记来源之前的老流水和不认识的来源统称「AI 记账」。
+    ///
+    /// - Parameter reason: 扣点流水的原因标签。
+    /// - Returns: 标题的本地化 key 和 SF Symbol 名称。
+    static func voiceSessionPresentation(reason: String?) -> (titleKey: String, symbol: String) {
+        switch reason.flatMap(VoiceInputSource.init(rawValue:)) {
+        case .voice: ("ai.entry.voiceSession", "mic")
+        case .text: ("ai.entry.voiceSession.text", "keyboard")
+        case .image: ("ai.entry.voiceSession.image", "photo")
+        case .screenshot: ("ai.entry.voiceSession.screenshot", "viewfinder")
+        case nil: ("ai.entry.voiceSession.other", "sparkles")
+        }
+    }
+
     /// 新用户赠送的原因标签，与 yado_ai `shared/billing/wallet.ts` 一致。
     static let initialGrantReason = "initial_grant"
 
@@ -1098,7 +1113,7 @@ extension AICreditEntry {
     static func titleKey(kind: AICreditEntryKind, feature: String?, reason: String?, product: String?) -> String {
         switch kind {
         case .charge:
-            feature == voiceSessionFeature ? "ai.entry.voiceSession" : "ai.entry.charge"
+            feature == voiceSessionFeature ? voiceSessionPresentation(reason: reason).titleKey : "ai.entry.charge"
         case .grant:
             if grantProductNameKey(kind: kind, reason: reason, product: product) != nil {
                 "ai.entry.grant.initial.product"
@@ -1139,7 +1154,7 @@ extension AICreditEntry {
     static func symbol(kind: AICreditEntryKind, feature: String?, reason: String?) -> String {
         switch kind {
         case .charge:
-            feature == voiceSessionFeature ? "mic" : "sparkles"
+            feature == voiceSessionFeature ? voiceSessionPresentation(reason: reason).symbol : "sparkles"
         case .grant:
             reason == dailyCheckInReason ? "calendar.badge.checkmark" : "gift"
         case .refund:

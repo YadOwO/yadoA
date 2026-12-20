@@ -111,7 +111,7 @@ struct ScreenshotShortcutSetupView: View {
     @ViewBuilder
     private var addShortcutButton: some View {
         let button = Button {
-            openURL(ScreenshotShortcutTemplate.url) { accepted in
+            openURL(AuthConfig.screenshotShortcutTemplateURL) { accepted in
                 cannotOpenShortcuts = !accepted
             }
         } label: {

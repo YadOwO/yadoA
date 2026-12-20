@@ -184,7 +184,7 @@ struct SignInView: View {
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(SignInBenefit.allCases.enumerated()), id: \.element) { index, benefit in
-                let isHighlighted = reason != nil && benefit.highlightedReason == reason
+                let isHighlighted = reason.map(benefit.isHighlighted(for:)) ?? false
                 let isDimmed = reason != nil && !isHighlighted
                 Label {
                     Text(text(benefit.titleLocalizationKey))
@@ -381,6 +381,14 @@ enum SignInBenefit: String, CaseIterable {
         case .voice: .voiceBookkeeping
         case .sync, .account: nil
         }
+    }
+
+    /// 带着这个原因打开登录页时是否突出这一行；截图记账也是 AI 记账，突出 AI 记账那一行。
+    ///
+    /// - Parameter reason: 打开登录页的原因。
+    func isHighlighted(for reason: SignInReason) -> Bool {
+        let reason = reason == .screenshotBookkeeping ? .voiceBookkeeping : reason
+        return highlightedReason == reason
     }
 }
 
