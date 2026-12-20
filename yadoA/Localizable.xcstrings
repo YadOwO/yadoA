@@ -42763,28 +42763,6 @@
         }
       }
     },
-    "shortcut.screenshot.setup.path.assistive_touch" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AssistiveTouch"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "辅助触控"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輔助觸控"
-          }
-        }
-      }
-    },
     "shortcut.screenshot.setup.use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -55912,72 +55890,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有動作按鈕的 iPhone，也可以在“設定”→“動作按鈕”裡選“捷徑”，綁定同一個捷徑。"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.setup.open_settings" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Settings"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开系统设置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開系統設定"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.setup.open_settings.hint" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS doesn’t let apps open “%2$@” directly, only “%3$@” next to it. Once Settings opens, tap Back at the top left to return to “%1$@”, then scroll to the bottom and tap “%2$@”."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系统不让 App 直接打开“%2$@”，只能打开旁边的“%3$@”。打开后点左上角返回“%1$@”，拉到最下面点“%2$@”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系統不讓 App 直接打開“%2$@”，只能打開旁邊的“%3$@”。打開後點左上角返回“%1$@”，拉到最下方點“%2$@”。"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.setup.open_settings.failed" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t open Settings. Please follow the path above."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打不开系统设置，请按上面的路径手动进入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法打開系統設定，請按上方路徑手動進入。"
           }
         }
       }

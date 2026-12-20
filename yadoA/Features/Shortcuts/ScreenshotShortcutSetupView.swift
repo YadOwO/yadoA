@@ -1,4 +1,3 @@
-import Accessibility
 import SwiftUI
 
 /// 截图记账引导页：先选识别方式，再用一张示意图和四步卡片说明如何添加快捷指令、绑定轻点背面、开启通知。
@@ -12,15 +11,14 @@ struct ScreenshotShortcutSetupView: View {
     /// 当前账号的 AI 点数，用来在 AI 识别下面写明每张扣几点、余额还能截几张；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
     @State private var cannotOpenShortcuts = false
-    @State private var cannotOpenSettings = false
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
 
     /// 系统设置中到达「轻点两下」的逐级路径，按顺序展示为面包屑。
     ///
-    /// 苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以给路径和搜索提示；
-    /// iOS 26 起再给一个按钮，用公开接口打开离它最近的「辅助触控」。
+    /// 苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以只给路径和搜索提示，不放「打开系统设置」按钮：
+    /// 公开接口（`AccessibilitySettings.Feature`，查过 iOS 27.2 SDK）最近只到「辅助触控」，还得返回一层到「触控」，用户会觉得跳错了。
     private static var backTapPathKeys: [String] {
         [
             "shortcut.screenshot.setup.path.settings",
@@ -64,9 +62,6 @@ struct ScreenshotShortcutSetupView: View {
         .navigationTitle(text("shortcut.screenshot.title"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(text("shortcut.screenshot.setup.open_failed"), isPresented: $cannotOpenShortcuts) {
-            Button(text("common.done"), role: .cancel) { }
-        }
-        .alert(text("shortcut.screenshot.setup.open_settings.failed"), isPresented: $cannotOpenSettings) {
             Button(text("common.done"), role: .cancel) { }
         }
         .task { await refreshNotificationState() }
@@ -231,9 +226,6 @@ struct ScreenshotShortcutSetupView: View {
             ) {
                 VStack(alignment: .leading, spacing: 10) {
                     backTapPath
-                    if #available(iOS 26, *) {
-                        openSettingsButton
-                    }
                     Label(text("shortcut.screenshot.setup.action_button"), systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -294,7 +286,7 @@ struct ScreenshotShortcutSetupView: View {
         }
     }
 
-    /// 通知开没开：开了一行绿字「通知已开启」；没开时红字「通知还没开」，下面给「开启通知」按钮（和「打开系统设置」一个样子）。
+    /// 通知开没开：开了一行绿字「通知已开启」；没开时红字「通知还没开」，下面给「开启通知」按钮。
     @ViewBuilder
     private var notificationStatus: some View {
         switch canShowBanner {
@@ -335,42 +327,6 @@ struct ScreenshotShortcutSetupView: View {
             SystemPermission.openAppSettings()
         }
         await refreshNotificationState()
-    }
-
-    /// 打开系统设置里的「辅助触控」：公开接口能到的离「轻点背面」最近的地方，两者都在「触控」这一页。
-    ///
-    /// 系统设置的公开接口（`AccessibilitySettings.Feature`，查过 iOS 27.2 SDK）没有「轻点背面」，私有链接会被审核拒。
-    /// 真机停在「辅助触控」，所以提示点左上角返回「触控」，拉到最下面点「轻点背面」。
-    /// 接口从 iOS 26 起才有「辅助触控」这一项；打不开时提示按上面的路径自己进。
-    @available(iOS 26, *)
-    private var openSettingsButton: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                Task {
-                    do {
-                        try await AccessibilitySettings.openSettings(for: .assistiveTouch)
-                    } catch {
-                        cannotOpenSettings = true
-                    }
-                }
-            } label: {
-                Label(text("shortcut.screenshot.setup.open_settings"), systemImage: "gear")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("screenshot-shortcut-open-settings")
-
-            Text(String(
-                format: text("shortcut.screenshot.setup.open_settings.hint"),
-                locale: locale,
-                text("shortcut.screenshot.setup.path.touch"),
-                text("shortcut.screenshot.setup.path.back_tap"),
-                text("shortcut.screenshot.setup.path.assistive_touch")
-            ))
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     /// 系统设置路径的面包屑；空间不足时自动换行，朗读时合并为一句。
