@@ -8,9 +8,11 @@
 | 环境 | Bundle ID | 签名文件 | iCloud 链接 |
 | --- | --- | --- | --- |
 | 线上 | `top.yado1225.yadoA` | `芽豆账本截图记账.shortcut` | https://www.icloud.com/shortcuts/371a7a6fae0e47b8b494db824d28bd0d |
-| dev | `top.yado1225.yadoA.dev` | `芽豆账本截图记账（dev）.shortcut` | 还没生成，dev 包暂用线上链接 |
+| dev | `top.yado1225.yadoA.dev` | `芽豆账本截图记账（dev）.shortcut` | https://www.icloud.com/shortcuts/a33c965ea06f4e6a8d0031b17d01b412 |
 
 - 链接写在 `AuthConfig` 各环境的 `screenshotShortcutTemplateURL`，设置页「立即添加」打开它。
+- 两个链接都在作者的快捷指令 App 里生成（2026-12-20），对应作者手机上那两个快捷指令。不要在快捷指令 App 里删掉它们或停止共享，否则链接失效。
+- 链接是生成那一刻的快照：只改 App 里的记账逻辑（AI、提示词、Intent 内部）不用动链接；只有模板本身要变（动作、参数、名称、图标，或 Intent 的标识、Bundle ID 变了）才要按下面的步骤重新生成链接、更新这里和 `AuthConfig`。
 - `ScreenshotBookkeeping.plist`：从线上 iCloud 模板下载的可读源文件。
 - 图标：`WFWorkflowIcon` 的 glyph 为 61440（显示所调用 App 的图标），颜色 4282601983（红）。没装芽豆账本的 Mac 上显示成默认图形。
 - `.shortcut`：苹果签名文件，「任何人」导入模式。

@@ -92,8 +92,8 @@ nonisolated enum AuthConfig {
         appleSocialConnectorID: "5h6hh92rverfc70a38tk8",
         isOnboardingReplayAvailable: true,
         isVoiceTimingDetailAvailable: true,
-        // dev 包（top.yado1225.yadoA.dev）的模板链接还没生成，先用线上的；在 dev 包里点「立即添加」加上的是交给线上 App 的版本
-        screenshotShortcutTemplateURL: prodGlobal.screenshotShortcutTemplateURL
+        // 交给 dev 包（top.yado1225.yadoA.dev）的模板
+        screenshotShortcutTemplateURL: "https://www.icloud.com/shortcuts/a33c965ea06f4e6a8d0031b17d01b412"
     )
 
     /// 线上环境的美国服务器：中国大陆以外的账号（`ServerRegion.global`）。
