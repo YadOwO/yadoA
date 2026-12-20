@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 /// 截图记账引导页：用一张示意图和三步卡片说明如何添加快捷指令并绑定轻点背面。
@@ -8,27 +9,31 @@ struct ScreenshotShortcutSetupView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var cannotOpenShortcuts = false
+    @State private var cannotOpenSettings = false
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
 
     /// 系统设置中到达「轻点两下」的逐级路径，按顺序展示为面包屑。
     ///
-    /// 简体中文的「辅助功能」从 iOS 27 起改叫「无障碍」（模拟器 26.5 和 27.2 的设置对照过），按系统版本取；
-    /// 繁体中文、英文没改。苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以只给路径和搜索提示。
+    /// 苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以给路径和搜索提示；
+    /// iOS 26 起再给一个按钮，用公开接口打开离它最近的「辅助触控」。
     private static var backTapPathKeys: [String] {
-        let accessibilityKey: String
-        if #available(iOS 27, *) {
-            accessibilityKey = "shortcut.screenshot.setup.path.accessibility.ios27"
-        } else {
-            accessibilityKey = "shortcut.screenshot.setup.path.accessibility"
-        }
-        return [
+        [
             "shortcut.screenshot.setup.path.settings",
             accessibilityKey,
             "shortcut.screenshot.setup.path.touch",
             "shortcut.screenshot.setup.path.back_tap",
             "shortcut.screenshot.setup.path.double_tap"
         ]
+    }
+
+    /// 「辅助功能」的叫法：简体中文从 iOS 27 起改叫「无障碍」（模拟器 26.5 和 27.2 的设置对照过），按系统版本取；
+    /// 繁体中文、英文没改。
+    private static var accessibilityKey: String {
+        if #available(iOS 27, *) {
+            return "shortcut.screenshot.setup.path.accessibility.ios27"
+        }
+        return "shortcut.screenshot.setup.path.accessibility"
     }
 
     var body: some View {
@@ -55,6 +60,9 @@ struct ScreenshotShortcutSetupView: View {
         .navigationTitle(text("shortcut.screenshot.title"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(text("shortcut.screenshot.setup.open_failed"), isPresented: $cannotOpenShortcuts) {
+            Button(text("common.done"), role: .cancel) { }
+        }
+        .alert(text("shortcut.screenshot.setup.open_settings.failed"), isPresented: $cannotOpenSettings) {
             Button(text("common.done"), role: .cancel) { }
         }
         .task { await refreshNotificationState() }
@@ -124,6 +132,9 @@ struct ScreenshotShortcutSetupView: View {
             ) {
                 VStack(alignment: .leading, spacing: 10) {
                     backTapPath
+                    if #available(iOS 26, *) {
+                        openSettingsButton
+                    }
                     Label(text("shortcut.screenshot.setup.action_button"), systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -217,6 +228,40 @@ struct ScreenshotShortcutSetupView: View {
             SystemPermission.openAppSettings()
         }
         await refreshNotificationState()
+    }
+
+    /// 打开系统设置里的「辅助触控」：公开接口能到的离「轻点背面」最近的地方，两者都在「触控」这一页。
+    ///
+    /// 模拟器上停在「无障碍」首页，真机可能直接进「辅助触控」，所以提示只说「找到触控，拉到最下面」，两种都对得上。
+    /// 接口从 iOS 26 起才有「辅助触控」这一项；打不开时提示按上面的路径自己进。
+    @available(iOS 26, *)
+    private var openSettingsButton: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                Task {
+                    do {
+                        try await AccessibilitySettings.openSettings(for: .assistiveTouch)
+                    } catch {
+                        cannotOpenSettings = true
+                    }
+                }
+            } label: {
+                Label(text("shortcut.screenshot.setup.open_settings"), systemImage: "gear")
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("screenshot-shortcut-open-settings")
+
+            Text(String(
+                format: text("shortcut.screenshot.setup.open_settings.hint"),
+                locale: locale,
+                text("shortcut.screenshot.setup.path.touch"),
+                text("shortcut.screenshot.setup.path.back_tap")
+            ))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// 系统设置路径的面包屑；空间不足时自动换行，朗读时合并为一句。
