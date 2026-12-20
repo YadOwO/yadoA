@@ -45,6 +45,9 @@ struct ServerRegionTests {
         // 截图记账模板只跟 App 的 Bundle ID 有关，和服务器地区无关
         #expect(mainland.screenshotShortcutTemplateURL == global.screenshotShortcutTemplateURL)
         #expect(global.screenshotShortcutTemplateURL.hasPrefix("https://www.icloud.com/shortcuts/"))
+        // dev 包有自己的模板：模板里写死了 Bundle ID，不能和线上共用
+        #expect(AuthConfig.dev.screenshotShortcutTemplateURL.hasPrefix("https://www.icloud.com/shortcuts/"))
+        #expect(AuthConfig.dev.screenshotShortcutTemplateURL != global.screenshotShortcutTemplateURL)
         #expect(mainland.isVoiceTimingDetailAvailable == global.isVoiceTimingDetailAvailable)
     }
 
