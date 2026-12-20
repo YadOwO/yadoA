@@ -55649,6 +55649,160 @@
           }
         }
       }
+    },
+    "voice.summary.item_account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.duplicate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This screenshot was already recorded, so it wasn't added again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张截图记过了，没有重复记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這張截圖記過了，沒有重複記。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.duplicate_in_progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This screenshot is already being recorded. Give it a few seconds."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张截图正在记，稍等几秒。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這張截圖正在記，稍等幾秒。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.notification.on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Results appear as a notification that hides after a few seconds. Tap it to view the entry."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记好后用通知提示，几秒后自动收起，点通知可查看这一笔。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記好後用通知提示，幾秒後自動收起，點通知可查看這一筆。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.notification.off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on notifications so results hide after a few seconds and you can tap to view them. Without them, you need to tap Done each time."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启通知后，记好的提示几秒后自动收起，点一下可查看；没开时每次要点“完成”关掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟通知後，記好的提示幾秒後自動收起，點一下可查看；沒開時每次要點“完成”關掉。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.notification.enable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On Notifications"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启通知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟通知"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.action_button" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On an iPhone with the Action button, you can also assign the same shortcut in Settings > Action Button > Shortcut."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有操作按钮的 iPhone，也可以在“设置”→“操作按钮”里选“快捷指令”，绑定同一个快捷指令。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有動作按鈕的 iPhone，也可以在“設定”→“動作按鈕”裡選“捷徑”，綁定同一個捷徑。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

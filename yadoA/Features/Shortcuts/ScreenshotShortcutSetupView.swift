@@ -6,7 +6,10 @@ import SwiftUI
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var cannotOpenShortcuts = false
+    /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
+    @State private var canShowBanner: Bool?
 
     /// 系统设置中到达「轻点两下」的逐级路径，按顺序展示为面包屑。
     ///
@@ -53,6 +56,12 @@ struct ScreenshotShortcutSetupView: View {
         .navigationBarTitleDisplayMode(.inline)
         .alert(text("shortcut.screenshot.setup.open_failed"), isPresented: $cannotOpenShortcuts) {
             Button(text("common.done"), role: .cancel) { }
+        }
+        .task { await refreshNotificationState() }
+        // 从系统设置开完通知回来时刷新
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await refreshNotificationState() }
         }
     }
 
@@ -113,7 +122,13 @@ struct ScreenshotShortcutSetupView: View {
                 title: text("shortcut.screenshot.setup.back_tap"),
                 detail: text("shortcut.screenshot.setup.back_tap.detail")
             ) {
-                backTapPath
+                VStack(alignment: .leading, spacing: 10) {
+                    backTapPath
+                    Label(text("shortcut.screenshot.setup.action_button"), systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             ScreenshotShortcutStep(
@@ -122,9 +137,12 @@ struct ScreenshotShortcutSetupView: View {
                 detail: text("shortcut.screenshot.setup.use.detail"),
                 isLast: true
             ) {
-                Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    notificationStatus
+                    Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(20)
@@ -159,6 +177,46 @@ struct ScreenshotShortcutSetupView: View {
         } else {
             button.buttonStyle(.borderedProminent)
         }
+    }
+
+    /// 通知开没开：记好的结果用通知横幅提示，几秒后自动收起；没开时说明后果，给「开启通知」。
+    @ViewBuilder
+    private var notificationStatus: some View {
+        switch canShowBanner {
+        case .some(true):
+            Label(text("shortcut.screenshot.setup.notification.on"), systemImage: "bell")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .some(false):
+            VStack(alignment: .leading, spacing: 8) {
+                Label(text("shortcut.screenshot.setup.notification.off"), systemImage: "bell.slash")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(text("shortcut.screenshot.setup.notification.enable")) {
+                    Task { await enableNotifications() }
+                }
+                .font(.footnote.weight(.semibold))
+                .accessibilityIdentifier("screenshot-shortcut-enable-notifications")
+            }
+        case .none:
+            EmptyView()
+        }
+    }
+
+    /// 现查一次能不能弹通知横幅。
+    private func refreshNotificationState() async {
+        canShowBanner = await SystemPermission.canShowNotificationBanner()
+    }
+
+    /// 点「开启通知」：没问过的就地弹系统窗，拒绝过的去系统设置；允许了但横幅关着的也去系统设置打开横幅。
+    private func enableNotifications() async {
+        if await SystemPermission.requestNotificationAccessOrOpenSettings(),
+           await !SystemPermission.canShowNotificationBanner() {
+            SystemPermission.openAppSettings()
+        }
+        await refreshNotificationState()
     }
 
     /// 系统设置路径的面包屑；空间不足时自动换行，朗读时合并为一句。

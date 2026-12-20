@@ -1,8 +1,10 @@
 import AppIntents
 import UniformTypeIdentifiers
 
-/// 接收上一步的截屏结果，在后台交给 AI 自动记一笔，不打开 App；记好后快捷指令在屏幕上方提示记了什么，
-/// iOS 26 起提示下面还有「查看」，点了打开 App 看这一笔。
+/// 接收上一步的截屏结果，在后台交给 AI 自动记一笔，不打开 App。
+///
+/// 结果用通知横幅提示（「已记 1 笔：星巴克 ¥25.00（微信）」），几秒后自动收起，点一下打开 App 看这一笔；
+/// 弹不出横幅（没开通知等）时退回快捷指令自己的提示框：记上的下面放「查看」「完成」，没记上的作为出错原因显示。
 ///
 /// 后台记不了（没同意「AI 记账说明」、不允许联网，或 AI 拿不准要追问）时，
 /// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
@@ -28,22 +30,27 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         Summary("shortcut.screenshot.summary \(\.$screenshot)")
     }
 
-    /// 先校验图片，再交给 AI 记账；结果作为快捷指令的提示显示。
+    /// 先校验图片，再交给 AI 记账；结果用通知横幅提示，快捷指令本身安静结束。
     ///
     /// 在主线程执行，和界面共用同一份登录状态和账本容器；冷启动时手动记账的请求保留到根视图出现。
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult {
         let data = screenshot.data
         // 坏图、超大图直接报错，不扣点数、不打开 App
         _ = try ScreenshotBookkeepingRequest(data: data)
+        let locale = ScreenshotAutoBookkeeper.appLocale()
         switch await ScreenshotAutoBookkeeper.record(data) {
-        case let .recorded(message, transactionID):
-            if #available(iOS 26, *), systemContext.currentMode.canContinueInForeground {
-                try await offerToView(message: message, transactionID: transactionID)
+        case let .recorded(message, transactionID), let .duplicate(message, transactionID):
+            if await ScreenshotResultNotifier.post(message, transactionID: transactionID, locale: locale) {
+                return .result()
             }
-            return .result(dialog: IntentDialog(stringLiteral: message))
+            try await offerToView(message: message, transactionID: transactionID, locale: locale)
+            return .result()
         case let .replied(message), let .failed(message):
-            return .result(dialog: IntentDialog(stringLiteral: message))
+            if await ScreenshotResultNotifier.post(message, transactionID: nil, locale: locale) {
+                return .result()
+            }
+            throw ScreenshotBookkeepingError.notRecorded(message)
         case let .needsSignIn(reason):
             // 已经有一张截图在手动记账时，登录页会被 UIKit 全屏录入页挡在下面，直接提示忙碌
             if ScreenshotBookkeepingRouter.shared.request != nil {
@@ -65,17 +72,17 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         }
     }
 
-    /// 记好后的提示下面放「查看」「完成」两个按钮；点「查看」打开 App，在记账页弹出这一笔的小票。
+    /// 弹不出通知横幅时，在快捷指令里提示记了什么，下面放「查看」「完成」；点「查看」打开 App，在记账页弹出这一笔的小票。
     ///
-    /// 用确认框当结果提示：点「完成」或点空白处时确认被拒绝，系统抛出取消、快捷指令安静结束，这笔已经记好不受影响。
-    /// 刚点过「查看」，打开 App 时不再让系统二次确认（`alwaysConfirm: false`）。iOS 18 没有这一步，只显示提示和系统的「完成」。
+    /// 用确认框当提示：点「完成」或点空白处时确认被拒绝，系统抛出取消、快捷指令安静结束，这笔已经记好不受影响。
+    /// iOS 26 起打开 App 时不再让系统二次确认（`alwaysConfirm: false`）；更早的系统可能再问一次「继续」。
+    /// 打不开 App 的场合（例如不在手机上运行）点「查看」只是收起。
     /// - Parameters:
-    ///   - message: 「已记 1 笔：星巴克 ¥25.00」这样的提示。
+    ///   - message: 「已记 1 笔：星巴克 ¥25.00（微信）」这样的提示。
     ///   - transactionID: 要弹小票的流水；为 nil 时只打开记账页。
-    @available(iOS 26, *)
+    ///   - locale: App 里选的语言。
     @MainActor
-    private func offerToView(message: String, transactionID: UUID?) async throws {
-        let locale = ScreenshotAutoBookkeeper.appLocale()
+    private func offerToView(message: String, transactionID: UUID?, locale: Locale) async throws {
         try await requestConfirmation(
             actionName: .custom(
                 acceptLabel: LocalizedStringResource("shortcut.screenshot.auto.view", locale: locale),
@@ -85,9 +92,16 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
             ),
             dialog: IntentDialog(stringLiteral: message)
         )
-        // 跳转先存进小组件用的路由：App 已在后台活着时根导航马上切过去，冷启动时等根导航出现再取走
-        WidgetLaunchRouter.shared.receive(transactionID.map(WidgetLink.entry) ?? .home)
-        throw needsToContinueInForegroundError(alwaysConfirm: false)
+        let link = transactionID.map(WidgetLink.entry) ?? .home
+        if #available(iOS 26, *) {
+            guard systemContext.currentMode.canContinueInForeground else { return }
+            // 跳转先存进小组件用的路由：App 已在后台活着时根导航马上切过去，冷启动时等根导航出现再取走
+            WidgetLaunchRouter.shared.receive(link)
+            throw needsToContinueInForegroundError(alwaysConfirm: false)
+        }
+        throw needsToContinueInForegroundError {
+            WidgetLaunchRouter.shared.receive(link)
+        }
     }
 }
 

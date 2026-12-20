@@ -2,6 +2,7 @@ import AppIntents
 import Testing
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 @testable import yadoA
 
 @Suite("截图快捷指令交接")
@@ -118,6 +119,120 @@ struct ScreenshotBookkeepingTests {
         #expect(transactionID == first)
     }
 
+    @Test("截图通知的提示里每笔带上账户，聊天页的提示不带")
+    func recordedMessageIncludesAccount() {
+        let id = UUID()
+        let change = VoiceChange.entry(VoiceEntryChange(
+            kind: .created, transactionID: id, transactionDay: 20261220, row: nil, accountName: "微信", label: "星巴克",
+            formattedAmount: "¥25.00", inferredFields: [], inverse: .delete(id), highlight: nil
+        ))
+        let locale = Locale(identifier: "zh-Hans")
+        var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
+        turn.changes = [change]
+        turn.outcome = .reply("记好了")
+        guard case let .recorded(message, _) = ScreenshotAutoBookkeeper.outcome(of: turn, locale: locale) else {
+            Issue.record("写入了流水应算记上")
+            return
+        }
+        #expect(message.contains("星巴克 ¥25.00（微信）"))
+        #expect(!VoiceSessionSummary.text(for: [change], locale: locale).contains("微信"))
+    }
+
+    @Test("截图指纹跳过顶部状态栏：只有状态栏不同算同一张，内容不同就不是同一张")
+    func fingerprintIgnoresStatusBarOnly() throws {
+        let size = CGSize(width: 40, height: 200)
+        let base = try #require(ScreenshotFingerprint.make(imageData(size: size)))
+        // 顶部 8% 是 16 行，改前 10 行（时间、电量变了）
+        let statusBarChanged = ScreenshotFingerprint.make(imageData(size: size) { context in
+            UIColor.systemRed.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 10))
+        })
+        #expect(statusBarChanged == base)
+        // 中间多一块（金额不同）
+        let bodyChanged = ScreenshotFingerprint.make(imageData(size: size) { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 10, y: 100, width: 6, height: 6))
+        })
+        #expect(bodyChanged != nil)
+        #expect(bodyChanged != base)
+        #expect(ScreenshotFingerprint.make(Data("not an image".utf8)) == nil)
+    }
+
+    @Test("同一张截图：正在记时提示稍等，记上后 24 小时内算重复，没记上的可以再试")
+    func duplicateGuardLifecycle() throws {
+        let suite = "screenshot-duplicate-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let guardian = ScreenshotDuplicateGuard(defaults: defaults)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let id = UUID()
+
+        #expect(guardian.begin("a", now: now) == .new)
+        #expect(guardian.begin("a", now: now) == .inProgress)
+        guardian.finish("a", isRecorded: false, transactionID: nil, now: now)
+        #expect(guardian.begin("a", now: now) == .new)
+        guardian.finish("a", isRecorded: true, transactionID: id, now: now)
+
+        // 存进偏好设置，换一份实例（App 被关掉重开）也记得
+        let reopened = ScreenshotDuplicateGuard(defaults: defaults)
+        #expect(reopened.begin("a", now: now.addingTimeInterval(60)) == .recorded(transactionID: id))
+        #expect(reopened.begin("b", now: now) == .new)
+        #expect(reopened.begin("a", now: now.addingTimeInterval(ScreenshotDuplicateGuard.window + 1)) == .new)
+
+        let forgetting = ScreenshotDuplicateGuard(defaults: defaults)
+        forgetting.forget("a")
+        #expect(forgetting.begin("a", now: now) == .new)
+    }
+
+    @Test("记过的截图：流水还在或没有流水时算重复不再记，流水删了就重新记")
+    func duplicateOutcomeChecksTransaction() throws {
+        let suite = "screenshot-duplicate-outcome-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let guardian = ScreenshotDuplicateGuard(defaults: defaults)
+        let container = try AccountDataContainer.inMemory()
+        let locale = Locale(identifier: "zh-Hans")
+
+        #expect(guardian.begin("deleted") == .new)
+        guardian.finish("deleted", isRecorded: true, transactionID: UUID())
+        #expect(ScreenshotAutoBookkeeper.duplicateOutcome(
+            "deleted", duplicates: guardian, container: container, locale: locale
+        ) == nil)
+        #expect(guardian.begin("deleted") == .inProgress)
+
+        #expect(guardian.begin("accountOnly") == .new)
+        guardian.finish("accountOnly", isRecorded: true, transactionID: nil)
+        let outcome = ScreenshotAutoBookkeeper.duplicateOutcome(
+            "accountOnly", duplicates: guardian, container: container, locale: locale
+        )
+        #expect(outcome == .duplicate(
+            AccountLocalization.string("shortcut.screenshot.auto.duplicate", locale: locale),
+            transactionID: nil
+        ))
+    }
+
+    @Test("截图记账的通知：前台也弹横幅不响铃，点了带流水的弹小票、没带的回记账页")
+    func resultNotificationRouting() {
+        let identifier = ScreenshotResultNotifier.identifierPrefix + "1"
+        #expect(AppNotificationDelegate.foregroundPresentation(forIdentifier: identifier) == [.banner, .list])
+        let id = UUID()
+        #expect(ScreenshotResultNotifier.link(
+            forIdentifier: identifier,
+            userInfo: [ScreenshotResultNotifier.transactionKey: id.uuidString]
+        ) == .entry(id))
+        #expect(ScreenshotResultNotifier.link(forIdentifier: identifier, userInfo: [:]) == .home)
+        #expect(ScreenshotResultNotifier.link(forIdentifier: "subscription.1", userInfo: [:]) == nil)
+    }
+
+    @Test("只有正式授权且横幅开着才算能弹横幅，临时授权只静默送达")
+    func notificationBannerAvailability() {
+        #expect(SystemPermission.canShowNotificationBanner(status: .authorized, alertSetting: .enabled))
+        #expect(!SystemPermission.canShowNotificationBanner(status: .authorized, alertSetting: .disabled))
+        #expect(!SystemPermission.canShowNotificationBanner(status: .provisional, alertSetting: .enabled))
+        #expect(!SystemPermission.canShowNotificationBanner(status: .denied, alertSetting: .enabled))
+        #expect(!SystemPermission.canShowNotificationBanner(status: .notDetermined, alertSetting: .notSupported))
+    }
+
     @Test("大分辨率图片按比例缩小到预览上限")
     func imageIsDownsampled() throws {
         let request = try ScreenshotBookkeepingRequest(data: imageData(size: CGSize(width: 1_500, height: 3_000)))
@@ -125,13 +240,17 @@ struct ScreenshotBookkeepingTests {
         #expect(request.image.size.height == 2_048)
     }
 
-    /// 生成无账单信息的测试图，验证实际解码和参数传递。
-    private func imageData(size: CGSize = CGSize(width: 40, height: 80)) -> Data {
+    /// 生成无账单信息的测试图，验证实际解码和参数传递；`overlay` 在蓝底上再画点东西。
+    private func imageData(
+        size: CGSize = CGSize(width: 40, height: 80),
+        overlay: (UIGraphicsImageRendererContext) -> Void = { _ in }
+    ) -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
             UIColor.systemBlue.setFill()
             context.fill(CGRect(origin: .zero, size: size))
+            overlay(context)
         }
     }
 }

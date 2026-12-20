@@ -46,6 +46,9 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
     /// 记上了；附带「已记 1 笔：星巴克 ¥25.00」这样的提示，和「查看」要弹小票的流水（只改了账户、订阅等时为 nil）。
     case recorded(String, transactionID: UUID?)
 
+    /// 这张截图 24 小时内记过了（或正在记），这次不再记、不扣点；附带提示，和「查看」要弹小票的流水。
+    case duplicate(String, transactionID: UUID?)
+
     /// 没有记，AI 说明了原因（例如截图里不是付款记录）。
     case replied(String)
 
@@ -72,11 +75,13 @@ enum ScreenshotAutoBookkeeper {
     /// - Parameters:
     ///   - imageData: 快捷指令传来的原始图片。
     ///   - dependencies: App 级状态；默认取 App 登记的那一份。
+    ///   - duplicates: 记过的截图；默认取 App 共用的那一份。
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
     /// - Returns: 这次的结果。
     static func record(
         _ imageData: Data,
         dependencies: ScreenshotAutoBookkeepingDependencies = .shared,
+        duplicates: ScreenshotDuplicateGuard = .shared,
         openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() }
     ) async -> ScreenshotAutoBookkeepingOutcome {
         let locale = appLocale()
@@ -101,10 +106,18 @@ enum ScreenshotAutoBookkeeper {
         } catch {
             return .failed(text("shortcut.screenshot.auto.ledger_unavailable"))
         }
+        // 同一张截图记过就不再发给 AI：不扣点，提示里照样能「查看」那一笔
+        let fingerprint = ScreenshotFingerprint.make(imageData)
+        if let fingerprint, let duplicate = duplicateOutcome(
+            fingerprint, duplicates: duplicates, container: container, locale: locale
+        ) {
+            return duplicate
+        }
         let fileName: String
         do {
             fileName = try AIChatImageStore.production.save(jpeg)
         } catch {
+            if let fingerprint { duplicates.finish(fingerprint, isRecorded: false, transactionID: nil) }
             return .failed(text("shortcut.screenshot.error.invalid"))
         }
 
@@ -129,9 +142,17 @@ enum ScreenshotAutoBookkeeper {
             source: .screenshot
         )
         guard let turn = session.latestTurn else {
+            if let fingerprint { duplicates.finish(fingerprint, isRecorded: false, transactionID: nil) }
             return .failed(failedText(VoiceSessionFailure.serviceUnavailable.message(locale: locale), locale: locale))
         }
         let result = outcome(of: turn, locale: locale)
+        if let fingerprint {
+            duplicates.finish(
+                fingerprint,
+                isRecorded: !turn.changes.isEmpty,
+                transactionID: viewedTransactionID(in: turn.changes)
+            )
+        }
         if !turn.changes.isEmpty {
             publishWidgetSnapshot(
                 container: container,
@@ -186,7 +207,7 @@ enum ScreenshotAutoBookkeeper {
     static func outcome(of turn: VoiceSession.Turn, locale: Locale) -> ScreenshotAutoBookkeepingOutcome {
         if !turn.changes.isEmpty {
             return .recorded(
-                VoiceSessionSummary.text(for: turn.changes, locale: locale),
+                VoiceSessionSummary.text(for: turn.changes, locale: locale, includesAccount: true),
                 transactionID: viewedTransactionID(in: turn.changes)
             )
         }
@@ -205,6 +226,50 @@ enum ScreenshotAutoBookkeeper {
             return .failed(failedText(failure.message(locale: locale), locale: locale))
         case .processing:
             return .failed(failedText(VoiceSessionFailure.serviceUnavailable.message(locale: locale), locale: locale))
+        }
+    }
+
+    /// 这张截图记过或正在记时的结果；没记过时为 nil，并已标成「正在记」，记完要调用 `finish`。
+    ///
+    /// 记过的那笔流水已经删了的，当作新截图重新记。
+    /// - Parameters:
+    ///   - fingerprint: 截图指纹。
+    ///   - duplicates: 记过的截图。
+    ///   - container: 账本容器，用来看那笔流水还在不在。
+    ///   - locale: 文案语言。
+    /// - Returns: 重复时给快捷指令的结果。
+    static func duplicateOutcome(
+        _ fingerprint: String,
+        duplicates: ScreenshotDuplicateGuard,
+        container: AccountDataContainer,
+        locale: Locale
+    ) -> ScreenshotAutoBookkeepingOutcome? {
+        switch duplicates.begin(fingerprint) {
+        case .new:
+            return nil
+        case .inProgress:
+            return .duplicate(
+                AccountLocalization.string("shortcut.screenshot.auto.duplicate_in_progress", locale: locale),
+                transactionID: nil
+            )
+        case let .recorded(transactionID):
+            if let transactionID, !transactionExists(transactionID, in: container) {
+                duplicates.forget(fingerprint)
+                return duplicateOutcome(fingerprint, duplicates: duplicates, container: container, locale: locale)
+            }
+            return .duplicate(
+                AccountLocalization.string("shortcut.screenshot.auto.duplicate", locale: locale),
+                transactionID: transactionID
+            )
+        }
+    }
+
+    /// 那笔流水还在不在；读不出来时当作还在，宁可提示重复也不重复记。
+    private static func transactionExists(_ id: UUID, in container: AccountDataContainer) -> Bool {
+        do {
+            return try ModelContext(container.modelContainer).transaction(id: id) != nil
+        } catch {
+            return true
         }
     }
 
