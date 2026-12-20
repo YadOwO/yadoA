@@ -11,6 +11,10 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     /// 默认在后台执行；要手动记时再通过 `needsToContinueInForegroundError` 打开 App。
     static let openAppWhenRun = false
 
+    /// 要求手机先解锁才能运行：现在在后台执行，不再因为打开 App 而由系统要求解锁，
+    /// 不加这条的话锁屏时也能触发，会扣 AI 点数、往账本里记账。
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
     /// 使用系统文件参数直接接收图片，不经过相册或剪贴板。
     @Parameter(
         title: "shortcut.screenshot.input",
@@ -35,8 +39,12 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         case let .recorded(message), let .replied(message), let .failed(message):
             return .result(dialog: IntentDialog(stringLiteral: message))
         case let .needsApp(reason):
+            // 已经有一张截图在手动记账时不覆盖它，直接提示忙碌，不打开 App
+            if ScreenshotBookkeepingRouter.shared.request != nil {
+                throw ScreenshotBookkeepingError.alreadyEditing
+            }
             throw needsToContinueInForegroundError(reason.map { IntentDialog(stringLiteral: $0) }) {
-                // 已经有一张截图在手动记账时不覆盖它，这张就不再打开
+                // 等待打开期间又有截图进了手动记账时同样不覆盖，这张就不再打开
                 try? ScreenshotBookkeepingRouter.shared.receive(data)
             }
         }

@@ -81,6 +81,12 @@ struct ScreenshotBookkeepingTests {
             return
         }
         #expect(failedReason.contains(VoiceSessionFailure.insufficientPoints.message(locale: locale)))
+
+        let expiredOutcome = ScreenshotAutoBookkeeper.outcome(of: turn(.failed(.sessionExpired)), locale: locale)
+        guard case .needsApp = expiredOutcome else {
+            Issue.record("登录过期应改为打开 App，实际为 \(expiredOutcome)")
+            return
+        }
     }
 
     @Test("大分辨率图片按比例缩小到预览上限")
