@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 验证「发现新版本」：版本号比较、店面顺序、查询结果解析，以及弹出、只弹一次和查询间隔。
+/// 验证「发现新版本」：版本号比较、店面顺序、查询结果解析，以及弹出、3 天提醒间隔、跳过版本和查询间隔。
 @Suite("发现新版本")
 @MainActor
 struct AppUpdateNoticeTests {
@@ -62,8 +62,8 @@ struct AppUpdateNoticeTests {
 
     // MARK: - 弹出时机
 
-    @Test("App Store 上有更新的版本时弹出；弹过之后同一版本不再弹")
-    func presentsNewerVersionOnlyOnce() async throws {
+    @Test("App Store 上有更新的版本时弹出；弹过之后 3 天内不再弹，过了 3 天再弹")
+    func remindsAgainAfterInterval() async throws {
         let defaults = try Self.isolatedDefaults()
         let log = RequestLog()
         let first = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
@@ -77,18 +77,67 @@ struct AppUpdateNoticeTests {
         first.presentPending()
         #expect(first.presentedRelease == release)
         #expect(first.pendingRelease == nil)
-        first.markNotified(release)
+        first.markShown(release, now: Self.day(0))
 
-        // 下次启动、过了一天以上再查，同一版本不再弹
+        // 下次启动、过了两天：查了 App Store，但还在 3 天间隔里，不弹
         let second = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
         await second.checkIfNeeded(now: Self.day(2))
         #expect(second.pendingRelease == nil)
         #expect(log.count == 2)
 
-        // 又出了新版本，照常弹
-        let third = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.4.0")
-        await third.checkIfNeeded(now: Self.day(4))
-        #expect(third.pendingRelease?.version == "1.4.0")
+        // 过了 3 天：不到一天没查 App Store，也用上次的结果再弹，带着更新说明
+        let third = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
+        await third.checkIfNeeded(now: Self.day(3))
+        #expect(log.count == 2)
+        #expect(third.pendingRelease?.version == "1.3.0")
+        #expect(third.pendingRelease?.releaseNotes == "修复问题")
+    }
+
+    @Test("跳过这个版本后不再弹，「我的」页照样显示；出了更新的版本照常弹")
+    func skipsVersionUntilNewerRelease() async throws {
+        let defaults = try Self.isolatedDefaults()
+        let log = RequestLog()
+        let first = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
+        await first.checkIfNeeded(now: Self.day(0))
+        let release = try #require(first.pendingRelease)
+        first.presentPending()
+        first.markShown(release, now: Self.day(0))
+        first.skip(release)
+
+        let afterInterval = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
+        await afterInterval.checkIfNeeded(now: Self.day(10))
+        #expect(afterInterval.pendingRelease == nil)
+        #expect(afterInterval.availableRelease?.version == "1.3.0")
+
+        let newer = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.4.0")
+        await newer.checkIfNeeded(now: Self.day(20))
+        #expect(newer.pendingRelease?.version == "1.4.0")
+    }
+
+    @Test("从小组件或截图记账打开的那次启动不弹，已经待弹的也撤掉")
+    func suppressesForWidgetOrScreenshotLaunch() async throws {
+        let defaults = try Self.isolatedDefaults()
+        let before = Self.makeNotice(defaults: defaults, log: RequestLog(), remoteVersion: "1.3.0")
+        before.suppressForThisLaunch()
+        await before.checkIfNeeded(now: Self.day(0))
+        #expect(before.pendingRelease == nil)
+        #expect(before.availableRelease?.version == "1.3.0")
+
+        let after = Self.makeNotice(defaults: defaults, log: RequestLog(), remoteVersion: "1.3.0")
+        await after.checkIfNeeded(now: Self.day(0))
+        #expect(after.pendingRelease != nil)
+        after.suppressForThisLaunch()
+        #expect(after.pendingRelease == nil)
+    }
+
+    @Test("旧版记下的「弹过的版本」清掉，这个版本还会再提醒")
+    func clearsLegacyNotifiedVersion() async throws {
+        let defaults = try Self.isolatedDefaults()
+        defaults.set("1.3.0", forKey: AppUpdateNotice.legacyNotifiedVersionKey)
+        let notice = Self.makeNotice(defaults: defaults, log: RequestLog(), remoteVersion: "1.3.0")
+        #expect(defaults.string(forKey: AppUpdateNotice.legacyNotifiedVersionKey) == nil)
+        await notice.checkIfNeeded(now: Self.day(0))
+        #expect(notice.pendingRelease?.version == "1.3.0")
     }
 
     @Test("App Store 上的版本不比本机新时不弹")
@@ -177,7 +226,7 @@ struct AppUpdateNoticeTests {
 
     // MARK: - 「我的」页的「新版本可用」
 
-    @Test("有更新的版本时「我的」页一直显示，弹层弹过、下次启动不查也照样显示")
+    @Test("有更新的版本时「我的」页一直显示，跳过了、下次启动不查也照样显示")
     func keepsAvailableReleaseUntilUpdated() async throws {
         let defaults = try Self.isolatedDefaults()
         let log = RequestLog()
@@ -187,7 +236,8 @@ struct AppUpdateNoticeTests {
         #expect(first.availableRelease?.version == "1.3.0")
         let release = try #require(first.pendingRelease)
         first.presentPending()
-        first.markNotified(release)
+        first.markShown(release, now: Self.day(0))
+        first.skip(release)
 
         // 下次启动不到一天，不查也能从上次的结果显示
         let nextLaunch = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
@@ -197,7 +247,7 @@ struct AppUpdateNoticeTests {
         #expect(nextLaunch.availableRelease?.version == "1.3.0")
         #expect(nextLaunch.availableRelease?.storeURL == release.storeURL)
 
-        // 过了一天再查，弹过的版本不再弹，但这一行还在
+        // 过了一天再查，跳过的版本不再弹，但这一行还在
         let later = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
         await later.checkIfNeeded(now: Self.day(2))
         #expect(later.pendingRelease == nil)
