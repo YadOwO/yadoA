@@ -410,7 +410,7 @@ enum OnboardingSummary {
             ].joined(separator: " · ")
         case .accounts:
             return accountsText(draft: draft, locale: locale)
-        case .opening, .voiceDemo, .insight, .plant, .signIn:
+        case .opening, .voiceDemo, .screenshot, .insight, .plant, .signIn:
             return nil
         }
     }

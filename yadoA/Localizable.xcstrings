@@ -38076,6 +38076,414 @@
         }
       }
     },
+    "onboarding.screenshot.account" : {
+      "comment" : "截图记账演示通知里记到的示例账户",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debit Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "储蓄卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金融卡"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.banner.time" : {
+      "comment" : "截图记账演示通知右上角的时间",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.footnote" : {
+      "comment" : "首次引导截图记账演示的页尾：之后去哪里打开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a sample. Turn it on later in Profile › Settings › Screenshot Bookkeeping. Setup takes about a minute."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是示例。之后在「我的 › 设置 › 截图记账」打开，跟着几步设好，约 1 分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是範例。之後在「我的 › 設定 › 截圖記帳」開啟，跟著幾步設定好，約 1 分鐘。"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.message" : {
+      "comment" : "首次引导截图记账演示的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you pay, stay on the receipt and double-tap the back of your phone. A few seconds later, a notification shows what was recorded. No need to open the app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款，停在付款结果页，敲两下手机背面。几秒后通知告诉你记了哪一笔，不用打开 App。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款，停在付款結果頁，敲兩下手機背面。幾秒後通知會告訴你記了哪一筆，不用打開 App。"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.item" : {
+      "comment" : "截图记账演示付款页明细：商品",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "商品"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "商品"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.item.value" : {
+      "comment" : "截图记账演示付款页明细：示例商品",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groceries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利店消费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利商店消費"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.merchant" : {
+      "comment" : "截图记账演示里的示例商家，通用叫法",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corner Market"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "城市便利店"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "城市便利商店"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.method" : {
+      "comment" : "截图记账演示付款页明细：付款方式",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid with"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款方式"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.method.value" : {
+      "comment" : "截图记账演示付款页明细：示例付款方式，不出现银行名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debit ••0417"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "储蓄卡（0417）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金融卡（0417）"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.success" : {
+      "comment" : "截图记账演示里通用付款成功页的状态",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment Successful"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付成功"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款成功"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.time" : {
+      "comment" : "截图记账演示付款页明细：支付时间",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款時間"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.title" : {
+      "comment" : "截图记账演示里通用付款成功页的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付结果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款結果"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.replay.hint" : {
+      "comment" : "截图记账演示的读屏提示：点一下再放一遍",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays the demo again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再放一遍演示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再播放一次示範。"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.step.paid" : {
+      "comment" : "截图记账演示手机下的三步小字之一",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.step.recorded" : {
+      "comment" : "截图记账演示手机下的三步小字之三",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記好了"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.step.tapped" : {
+      "comment" : "截图记账演示手机下的三步小字之二",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double-tap the back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲两下背面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲兩下背面"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.title" : {
+      "comment" : "首次引导截图记账演示的标题，和教学视频封面同一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two taps. Recorded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲两下，就记好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲兩下，就記好了"
+          }
+        }
+      }
+    },
     "onboarding.signIn.later" : {
       "comment" : "首次引导登录邀请：以后再说",
       "extractionState" : "manual",

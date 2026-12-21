@@ -407,7 +407,8 @@ struct ScreenshotShortcutSetupView: View {
 }
 
 /// 标题上方的「Beta」小标签：手绘细框、灰字，和引导页示例数据的标签一个样子。
-private struct ScreenshotBetaBadge: View {
+/// 截图记账设置页和首次引导里截图记账那一页共用。
+struct ScreenshotBetaBadge: View {
     /// 标签文字。
     let title: String
 

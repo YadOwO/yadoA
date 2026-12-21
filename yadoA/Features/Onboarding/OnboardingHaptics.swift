@@ -118,6 +118,17 @@ final class OnboardingHaptics {
         ], fallback: .destructive)
     }
 
+    /// 敲两下手机背面：两下短促的轻敲，间隔和真的轻点背面差不多。
+    ///
+    /// - Parameter interval: 两下之间隔多久，单位为秒，和演示里两圈波纹的间隔一致。
+    func backTap(interval: Double) {
+        PromoRecording.core("onboarding.backTap", ["interval": interval])
+        play([
+            transient(at: 0, intensity: 0.7, sharpness: 0.5),
+            transient(at: interval, intensity: 0.7, sharpness: 0.5),
+        ], fallback: .tap)
+    }
+
     /// 一张卡片拍到纸上：比记一笔重、比豆子落定轻。
     func slap() {
         PromoRecording.core("onboarding.slap")

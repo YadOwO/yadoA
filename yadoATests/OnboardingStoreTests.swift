@@ -18,11 +18,11 @@ struct OnboardingStoreTests {
 
     @Test("未登录时只在第一页之前邀请登录一次；已登录时问同步、不再邀请；第一页总是最后一行；云端已有账户时跳过建账户")
     func sequenceFollowsSignInAndCloudAccounts() throws {
-        let store = OnboardingStore(defaults: try makeDefaults("sequence"))
+        let store = OnboardingStore(defaults: try makeDefaults("sequence"), showsScreenshotDemo: true)
 
-        let signedOut: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .signIn, .plant]
+        let signedOut: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .screenshot, .insight, .accounts, .signIn, .plant]
         #expect(store.sequence(isSignedIn: false) == signedOut)
-        let signedIn: [OnboardingStep] = [.opening, .privacy, .account, .voiceDemo, .insight, .accounts, .plant]
+        let signedIn: [OnboardingStep] = [.opening, .privacy, .account, .voiceDemo, .screenshot, .insight, .accounts, .plant]
         #expect(store.sequence(isSignedIn: true) == signedIn)
 
         store.draft.hasCloudAccounts = true
@@ -31,21 +31,43 @@ struct OnboardingStoreTests {
 
     @Test("重看引导走完演示、建账户和第一页，跳过账号和登录邀请")
     func replaySkipsAccountAndLanding() throws {
-        let store = OnboardingStore(mode: .replay, defaults: try makeDefaults("replay"))
+        let store = OnboardingStore(mode: .replay, defaults: try makeDefaults("replay"), showsScreenshotDemo: true)
 
-        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .plant]
+        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .screenshot, .insight, .accounts, .plant]
         #expect(store.sequence(isSignedIn: false) == expected)
         #expect(store.sequence(isSignedIn: true) == expected)
     }
 
     @Test("离线模式（没同意隐私政策）跳过账号和登录邀请，不管是否登录")
     func offlineSkipsAccountAndSignIn() throws {
-        let store = OnboardingStore(defaults: try makeDefaults("offline"))
+        let store = OnboardingStore(defaults: try makeDefaults("offline"), showsScreenshotDemo: true)
         store.setOffline(true)
 
-        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .plant]
+        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .screenshot, .insight, .accounts, .plant]
         #expect(store.sequence(isSignedIn: false) == expected)
         #expect(store.sequence(isSignedIn: true) == expected)
+    }
+
+    @Test("iPad 没有轻点背面：首次引导、重看都不出现截图记账那一行，其余不变")
+    func screenshotDemoOnlyOnPhone() throws {
+        let store = OnboardingStore(defaults: try makeDefaults("ipad"), showsScreenshotDemo: false)
+        let signedOut: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .signIn, .plant]
+        #expect(store.sequence(isSignedIn: false) == signedOut)
+
+        let replay = OnboardingStore(mode: .replay, defaults: try makeDefaults("ipad-replay"), showsScreenshotDemo: false)
+        #expect(!replay.sequence(isSignedIn: false).contains(.screenshot))
+    }
+
+    @Test("截图记账演示的通知和真正截图记账发的同一句：已记 1 笔，后面带账户")
+    func screenshotDemoBannerMatchesNotification() {
+        let locale = Locale(identifier: "zh-Hans")
+        let text = VoiceSessionSummary.text(
+            forItems: [OnboardingScreenshotSamples.summaryItem(locale: locale, currencyCode: "CNY")],
+            locale: locale
+        )
+
+        #expect(text.hasPrefix("已记 1 笔：城市便利店 "))
+        #expect(text.hasSuffix("（储蓄卡）"))
     }
 
     @Test("停在账号这一行时切到离线模式，换到后面第一个没答过的行")
