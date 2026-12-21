@@ -22,6 +22,9 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 账单里的年度报告：一年的收支写成一页，12 个月一排看下来。月度报告免费。
     case yearReport
 
+    /// 设置里的「导出为 Excel」：记录导成一张 xlsx 表格。备份导出和恢复、从其他 App 导入都免费。
+    case excelExport
+
     var id: String { rawValue }
 
     /// 演示页大标题的本地化键。
@@ -33,7 +36,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 演示下面打勾的几条要点的本地化键。
     var pointKeys: [String] {
         let count = switch self {
-        case .categoryBreakdown, .assetAnalysis, .subscriptions, .foreignCurrency, .yearReport: 3
+        case .categoryBreakdown, .assetAnalysis, .subscriptions, .foreignCurrency, .yearReport, .excelExport: 3
         case .recurringRules: 2
         }
         return (1 ... count).map { "membership.preview.\(rawValue).point\($0)" }
@@ -44,7 +47,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
         switch self {
         case .subscriptions: MembershipLimits.freeSubscriptions
         case .recurringRules: MembershipLimits.freeRecurringRules
-        case .categoryBreakdown, .assetAnalysis, .foreignCurrency, .yearReport: nil
+        case .categoryBreakdown, .assetAnalysis, .foreignCurrency, .yearReport, .excelExport: nil
         }
     }
 }
@@ -217,6 +220,8 @@ struct MembershipFeaturePreviewSheet: View {
             ForeignCurrencyFeatureDemo()
         case .yearReport:
             YearReportFeatureDemo()
+        case .excelExport:
+            ExcelExportFeatureDemo()
         }
     }
 
@@ -510,6 +515,13 @@ func featureDemoPause(_ seconds: Double) async -> Bool {
 #Preview("订阅页") {
     Color.clear.sheet(isPresented: .constant(true)) {
         MembershipFeaturePreviewSheet(feature: .subscriptions)
+    }
+    .environment(\.locale, Locale(identifier: "zh-Hans"))
+}
+
+#Preview("导出为 Excel") {
+    Color.clear.sheet(isPresented: .constant(true)) {
+        MembershipFeaturePreviewSheet(feature: .excelExport)
     }
     .environment(\.locale, Locale(identifier: "zh-Hans"))
 }

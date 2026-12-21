@@ -183,6 +183,12 @@ struct SettingsView: View {
 
                     ProfileSettingsRowDivider()
 
+                    // 导出为 Excel 是会员功能，给人看、能算的表格；上面的备份导出免费
+                    ExcelExportEntryView(container: modelContext.container)
+                        .labelStyle(ProfileExportLabelStyle())
+
+                    ProfileSettingsRowDivider()
+
                     DataImportEntryView(container: modelContext.container)
                         .labelStyle(ProfileExportLabelStyle())
 

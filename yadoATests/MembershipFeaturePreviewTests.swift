@@ -56,6 +56,24 @@ struct MembershipFeaturePreviewTests {
         }
     }
 
+    @Test("导出为 Excel 的演示：四笔明细、三个账户，金额两位小数，文件名和真正导出时一样")
+    func excelSheetSample() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let locale = Locale(identifier: "en_US")
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 10)))
+        let sample = MembershipFeatureSamples.excelSheet(now: now, locale: locale, calendar: calendar, currencyCode: "CNY")
+
+        #expect(sample.entries.count == 4)
+        #expect(sample.accounts.count == 3)
+        // 往前数五天，跨年也照样写成 yyyy-MM-dd
+        #expect(sample.entries.first?.date == "2026-12-28")
+        #expect(sample.entries.last?.date == "2027-01-02")
+        #expect(sample.entries.first?.amount == "38.00")
+        #expect(sample.accounts.first?.balance == "58,300.00")
+        #expect(sample.fileName == ExcelExportService.fileName(exportedAt: now, locale: locale, calendar: calendar))
+    }
+
     @Test("每个功能的标题、说明和要点都有英文、简体、繁体")
     func everyFeatureIsLocalized() throws {
         // 和 LocalizationCompletenessTests 一样直接读源码里的文案目录
