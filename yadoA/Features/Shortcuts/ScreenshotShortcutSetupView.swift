@@ -4,6 +4,7 @@ import SwiftUI
 ///
 /// 记好的结果只用通知横幅提示，所以开通知单独一步，先说清楚没开就收不到、只能在快捷指令的提示框里点「完成」。
 /// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别免费但只认常见付款页，在步骤前面先说清楚。
+/// 头图下面有「看教学视频」，在 App 内打开官网的教学页。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
@@ -14,6 +15,19 @@ struct ScreenshotShortcutSetupView: View {
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
+    /// 是否在 App 内打开官网的教学页。
+    @State private var showsTutorial = false
+
+    /// 官网上的截图记账教学页（yado_run `/works/yadoa/screenshot/`），放着教学视频。
+    ///
+    /// 中文界面打开中文页，其他语言打开英文页，规则和 `LegalDocument.url(locale:)` 一样；网站那边约定不改这个路径。
+    ///
+    /// - Parameter locale: App 当前的语言环境。
+    /// - Returns: 对应语言的教学页地址。
+    static func tutorialURL(locale: Locale) -> URL {
+        let isChinese = locale.language.languageCode == .chinese
+        return LegalDocument.baseURL.appending(path: (isChinese ? "zh/" : "") + "works/yadoa/screenshot/")
+    }
 
     /// 系统设置中到达「轻点两下」的逐级路径，按顺序展示为面包屑。
     ///
@@ -64,6 +78,10 @@ struct ScreenshotShortcutSetupView: View {
         .alert(text("shortcut.screenshot.setup.open_failed"), isPresented: $cannotOpenShortcuts) {
             Button(text("common.done"), role: .cancel) { }
         }
+        .sheet(isPresented: $showsTutorial) {
+            InAppSafariView(url: Self.tutorialURL(locale: locale))
+                .ignoresSafeArea()
+        }
         .task { await refreshNotificationState() }
         // 直接从设置进来时可能还没查过档位和余额，查一次好写出每张扣几点
         .task {
@@ -96,10 +114,26 @@ struct ScreenshotShortcutSetupView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
+
+            tutorialButton
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 12)
         .padding(.bottom, 4)
+    }
+
+    /// 「看教学视频」：在 App 内打开官网的教学页，那里有一分钟的演示和设置视频。
+    private var tutorialButton: some View {
+        Button {
+            showsTutorial = true
+        } label: {
+            Label(text("shortcut.screenshot.setup.tutorial"), systemImage: "play.circle")
+                .font(.subheadline.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .accessibilityIdentifier("screenshot-shortcut-tutorial")
     }
 
     // MARK: - 识别方式
