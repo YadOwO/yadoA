@@ -125,28 +125,7 @@ html[lang="en"] .quote p { font-size: 56px; line-height: 1.42; }
 .micpill { background: var(--surface); box-shadow: 0 30px 50px -30px rgba(60, 40, 20, .35); }
 .micpill .mc { width: 108px; height: 108px; border-radius: 50%; background: var(--ink); display: grid; place-items: center; }
 .micpill .mc .ic { width: 52px; height: 52px; color: #fff; stroke-width: 2; }
-/* ---------- 第 2 张 ---------- */
-.steps { position: absolute; padding: 54px 40px 50px; background: var(--surface); border-radius: 52px; --rw: 4px; }
-.steps h3 { margin: 0; text-align: center; font-family: var(--serif); font-size: 66px; font-weight: 700; line-height: 1.2; }
-html[lang="en"] .steps h3 { font-size: 60px; font-weight: 600; }
-.steps .hr2 { display: block; width: 100%; height: 10px; margin: 30px 0 40px; overflow: visible; }
-.steps .hr2 path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-.steps .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: center; }
-.steps .n { width: 64px; height: 64px; margin: 0 auto 22px; display: grid; place-items: center; color: #fff; font-family: var(--serif); font-weight: 700; font-size: 36px; }
-.steps .n.bean { box-shadow: inset -3px -4px 8px rgba(120, 25, 10, .25); }
-.steps .si { width: 150px; height: 150px; margin: 0 auto 22px; --bf: rgba(23, 24, 26, .07); }
-.steps .si .ic { width: 70px; height: 70px; stroke-width: 1.7; }
-.steps .si.hot { --bf: rgba(213, 69, 43, .14); color: var(--red); }
-.steps .lb { font-size: 38px; line-height: 1.32; font-weight: 600; }
-html[lang="en"] .steps .lb { font-size: 33px; }
-.says { position: absolute; display: grid; gap: 30px; }
-.says .q { position: relative; padding: 30px 38px 34px; background: var(--surface); border-radius: 44px; --rw: 3.5px; }
-.says .q .tag { display: inline-block; font-size: 30px; font-weight: 700; padding: 6px 18px; border-radius: 26px; color: #fff; background: var(--red); }
-.says .q .tag.o { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2.5px var(--ink); }
-.says .q p { margin: 16px 0 0; font-family: var(--serif); font-size: 44px; font-weight: 600; line-height: 1.35; }
-html[lang="en"] .says .q p { font-size: 40px; }
-
-/* ---------- 第 3 / 4 张 ---------- */
+/* ---------- 第 4、5 张 ---------- */
 .big { position: absolute; margin: 0; font-family: "NY", serif; font-weight: 500; line-height: 1; letter-spacing: -.035em; font-variant-numeric: tabular-nums lining-nums; }
 .big small { font-size: .36em; letter-spacing: -.01em; color: var(--pencil); margin-left: .04em; }
 .big .cur { font-size: .58em; vertical-align: .44em; margin-right: .04em; letter-spacing: 0; }
@@ -181,6 +160,40 @@ html[lang="en"] .tile p { font-size: 35px; }
 .wm { position: absolute; font-family: var(--serif); font-weight: 700; font-size: 92px; letter-spacing: .1em; }
 html[lang="en"] .wm { letter-spacing: 0; font-weight: 600; }
 
+/* ---------- 第 2 张：截图记账 ---------- */
+/* 手机里画的付款结果页（不是哪家 App 的样子）和芽豆的通知横幅，单位是 iOS 点：屏幕 440 × 956 */
+.paid { position: absolute; inset: 0; text-align: center; color: var(--ink); }
+.sb { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; justify-content: space-between; align-items: center; padding: 4px 34px 0 52px; font-size: 17px; font-weight: 600; }
+.sb .sbi { display: flex; gap: 6px; align-items: center; fill: var(--ink); }
+.paid .nav { position: absolute; top: 70px; left: 0; right: 0; font-size: 17px; font-weight: 600; }
+.paid .nav .ic { position: absolute; left: 22px; top: -1px; stroke-width: 2; color: var(--pencil); }
+.paid .ok { position: absolute; top: 140px; left: 50%; width: 76px; height: 76px; margin-left: -38px; }
+.paid .ok svg { width: 100%; height: 100%; overflow: visible; }
+.paid .ok path { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.paid .s1 { position: absolute; top: 238px; left: 0; right: 0; font-size: 17px; color: var(--pencil); }
+.paid .amt { position: absolute; top: 268px; left: 0; right: 0; font-size: 54px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.paid .mer { position: absolute; top: 344px; left: 0; right: 0; font-size: 17px; color: var(--pencil); }
+.paid .rows { position: absolute; top: 398px; left: 20px; right: 20px; padding: 2px 20px; background: var(--surface); border-radius: 22px; text-align: left; }
+.paid .rows div { display: flex; justify-content: space-between; align-items: center; height: 56px; font-size: 16px; }
+.paid .rows div + div { border-top: 1px solid var(--rule); }
+.paid .rows span:first-child { color: var(--pencil); }
+.paid .done { position: absolute; top: 622px; left: 50%; width: 200px; height: 54px; margin-left: -100px; border-radius: 27px; display: grid; place-items: center; font-size: 17px; font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--rule); }
+/* 通知横幅：和真机上截图记账发的那条一样 */
+.nb { display: flex; gap: 12px; align-items: center; width: 420px; padding: 14px 18px 15px 14px; border-radius: 28px; background: rgba(255, 255, 255, .9); box-shadow: 0 16px 34px -14px rgba(40, 30, 20, .35), 0 0 0 .5px rgba(0, 0, 0, .06); text-align: left; color: var(--ink); }
+.nb .ai { position: relative; width: 40px; height: 40px; border-radius: 10px; flex: none; overflow: hidden; background: linear-gradient(135deg, #FAF7F0, #E7E0D1); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .12); }
+.nb .ai img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nb .tx { flex: 1; min-width: 0; }
+.nb .hd { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 600; }
+.nb .hd small { font-size: 13px; font-weight: 400; color: var(--pencil); }
+.nb p { margin: 2px 0 0; font-size: 15px; line-height: 1.32; }
+.screen .nb { position: absolute; top: 60px; left: 10px; z-index: 20; }
+/* 浮在手机上方放大的那条横幅 */
+.nbzoom { position: absolute; z-index: 7; }
+.nbzoom .nb { background: #fff; box-shadow: 0 44px 70px -30px rgba(60, 40, 20, .5), 0 0 0 1px rgba(23, 24, 26, .05); }
+/* 敲背面的波纹：手绘圆角框，裁在这一张里面 */
+.taps { position: absolute; top: 0; width: var(--W); height: var(--H); overflow: hidden; z-index: 2; pointer-events: none; }
+.taps path { fill: none; stroke: var(--red); stroke-linecap: round; }
+
 /* 顶部墨线 */
 svg.topline { position: absolute; left: 0; top: 0; z-index: 4; overflow: visible; pointer-events: none; }
 svg.topline path { fill: none; stroke-linecap: round; }
@@ -206,11 +219,14 @@ const COPY = {
       mic: "按住说话",
       foot: "不登录可试 5 次 AI 记账，之后需登录并联网；AI 记账会消耗 AI 点数，新账号赠送点数，每日签到也能领。"
     },
-    f2: {
-      title: "开口到记好，就这一句",
-      steps: ["按住<br>说话", "说出<br>几笔", "分好类<br>选好账户", "记进<br>账本"],
-      h: ["想到什么，", "就说什么"],
-      says: [["记一笔", "「午饭 28，付的现金」"], ["改一笔", "「刚才打车那笔改成 40」"], ["删一笔", "「早上那杯咖啡删掉」"], ["查一查", "「这个月吃饭花了多少」"]]
+    tap: {
+      pill: "不用打开 App",
+      h: ["敲两下，", "就记好了"],
+      sub: "付完款，敲两下手机背面<br>通知告诉你记了哪一笔",
+      tag: ["截图记账", "会员"],
+      foot: "AI 识别每张截图扣 AI 点数；<br>本机识别不用点数，截图只在手机上读取。<br>仅限 iPhone。",
+      pay: { nav: "支付结果", ok: "支付成功", amt: "¥28.00", mer: "城市便利店", rows: [["付款方式", "储蓄卡（0417）"], ["商品", "便利店消费"], ["支付时间", "11月30日 12:31"]], done: "完成" },
+      note: { title: "截图记账", time: "现在", body: "已记 1 笔：城市便利店 ¥28.00（储蓄卡）" }
     },
     f3: { pill: "钱去哪了", pre: "11 月一共花了", cur: "¥", big: "4,286", dec: ".50", sub: "花在哪、怎么变，一眼看清", tag: ["分类统计", "会员"] },
     f4: { pill: "还剩多少", h: ["净资产，", "一直心里有数"], sub: "储蓄卡、信用卡、现金<br>放在一处看", tag: ["资产分析", "会员"] },
@@ -239,11 +255,14 @@ const COPY = {
       mic: "Hold to Speak",
       foot: "Try AI entries 5 times without signing in; after that, sign in. AI uses AI points. New accounts get points, and daily check-in earns more."
     },
-    f2: {
-      title: "From talking to tracked",
-      steps: ["Hold<br>to talk", "Say a few<br>entries", "Sorted &amp;<br>matched", "Saved to<br>your ledger"],
-      h: ["Just say", "what you need"],
-      says: [["Add", "“Lunch 14, paid by card”"], ["Edit", "“Change that taxi to 20”"], ["Delete", "“Delete this morning's coffee”"], ["Ask", "“How much did I spend on food this month?”"]]
+    tap: {
+      pill: "No need to open the app",
+      h: ["Two taps.", "Recorded"],
+      sub: "After you pay, double-tap<br>the back of your phone",
+      tag: ["Screenshot Bookkeeping", "Plus"],
+      foot: "AI reading uses AI points per screenshot. On‑device reading uses no points and never uploads the screenshot. Requires iPhone.",
+      pay: { nav: "Payment", ok: "Payment Successful", amt: "$14.00", mer: "Corner Market", rows: [["Paid with", "Debit ••0417"], ["Item", "Groceries"], ["Time", "Nov 30, 12:31 PM"]], done: "Done" },
+      note: { title: "Screenshot Bookkeeping", time: "now", body: "Recorded 1: Corner Market $14.00 (Debit Card)" }
     },
     f3: { pill: "Where it went", pre: "Spent in November", cur: "$", big: "2,143", dec: ".25", sub: "See where it goes and how it changes", tag: ["Category breakdown", "Plus"] },
     f4: { pill: "What's left", h: ["Your net worth,", "always in view"], sub: "Debit cards, credit cards and<br>cash in one place", tag: ["Asset analysis", "Plus"] },
@@ -272,11 +291,14 @@ const COPY = {
       mic: "按住說話",
       foot: "不登入可試 5 次 AI 記帳，之後需登入並連網；AI 記帳會消耗 AI 點數，新帳號贈送點數，每日簽到也能領。"
     },
-    f2: {
-      title: "開口到記好，就這一句",
-      steps: ["按住<br>說話", "說出<br>幾筆", "分好類<br>選好帳戶", "記進<br>帳本"],
-      h: ["想到什麼，", "就說什麼"],
-      says: [["記一筆", "「午餐 112，刷卡付的」"], ["改一筆", "「剛才計程車那筆改成 160」"], ["刪一筆", "「早上那杯咖啡刪掉」"], ["查一查", "「這個月吃飯花了多少」"]]
+    tap: {
+      pill: "不用打開 App",
+      h: ["敲兩下，", "就記好了"],
+      sub: "付完款，敲兩下手機背面<br>通知會告訴你記了哪一筆",
+      tag: ["截圖記帳", "會員"],
+      foot: "AI 辨識每張截圖扣 AI 點數；<br>本機辨識不用點數，截圖只在手機上讀取。<br>僅限 iPhone。",
+      pay: { nav: "付款結果", ok: "付款成功", amt: "$112.00", mer: "城市便利商店", rows: [["付款方式", "金融卡（0417）"], ["商品", "便利商店消費"], ["付款時間", "11月30日 12:31"]], done: "完成" },
+      note: { title: "截圖記帳", time: "現在", body: "已記 1 筆：城市便利商店 $112.00（金融卡）" }
     },
     f3: { pill: "錢去哪了", pre: "11 月一共花了", cur: "$", big: "17,147", dec: ".00", sub: "花在哪、怎麼變，一眼看清", tag: ["分類統計", "會員"] },
     f4: { pill: "還剩多少", h: ["淨資產，", "一直心裡有數"], sub: "儲蓄帳戶、信用卡、現金<br>放在一起看", tag: ["資產分析", "會員"] },
@@ -296,8 +318,16 @@ const COPY = {
     }
   }
 };
-// 英式英文：和美式英文只差英镑符号
-COPY["en-GB"] = { ...COPY.en, f3: { ...COPY.en.f3, cur: "£" } };
+// 英式英文：和美式英文只差英镑符号和日期写法
+COPY["en-GB"] = {
+  ...COPY.en,
+  f3: { ...COPY.en.f3, cur: "£" },
+  tap: {
+    ...COPY.en.tap,
+    pay: { ...COPY.en.tap.pay, amt: "£14.00", rows: [COPY.en.tap.pay.rows[0], COPY.en.tap.pay.rows[1], ["Time", "30 Nov, 12:31"]] },
+    note: { ...COPY.en.tap.note, body: "Recorded 1: Corner Market £14.00 (Debit Card)" }
+  }
+};
 
 // ============================================================================
 // 图标：仿 SF Symbols 的线性图标，24 × 24
@@ -443,7 +473,28 @@ const blob = (inner, cls, seed, style = "") => `<div class="blob ${cls}" data-bl
 const RAW_W = 1320, RAW_H = 2868;
 let LANG = "zh";
 const shot = name => `raw/${LANG}/${name}.png`;
-const phone = name => `<div class="phone"><div class="screen"><img class="shot" src="${shot(name)}"><div class="island"></div><div class="homebar"></div></div></div>`;
+const phoneWith = inner => `<div class="phone"><div class="screen">${inner}<div class="island"></div><div class="homebar"></div></div></div>`;
+const phone = name => phoneWith(`<img class="shot" src="${shot(name)}">`);
+// 状态栏（截图记账那张手机里的画面是画出来的，没有真机截图）
+const statusBar = () => `<div class="sb"><span>9:41</span><span class="sbi">
+  <svg width="20" height="13" viewBox="0 0 20 13"><rect x="0" y="8.6" width="3.4" height="4.4" rx="1"/><rect x="5.4" y="6" width="3.4" height="7" rx="1"/><rect x="10.8" y="3.2" width="3.4" height="9.8" rx="1"/><rect x="16.2" y="0.4" width="3.4" height="12.6" rx="1"/></svg>
+  <svg width="18" height="13" viewBox="0 0 18 13"><path d="M9 12.8l2.7-3.1a3.9 3.9 0 0 0-5.4 0zM9 .2C5.6.2 2.5 1.6.2 3.9l1.7 1.9A9.6 9.6 0 0 1 9 2.8c2.8 0 5.3 1.1 7.1 3l1.7-1.9C15.5 1.6 12.4.2 9 .2zm0 4.4c-2.3 0-4.3.9-5.8 2.4l1.7 1.9A5.5 5.5 0 0 1 9 7.2c1.6 0 3 .6 4.1 1.7L14.8 7A8.1 8.1 0 0 0 9 4.6z"/></svg>
+  <svg width="29" height="13" viewBox="0 0 29 13"><rect x=".6" y=".6" width="24" height="11.8" rx="3.7" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1.1"/><rect x="2.4" y="2.4" width="20.4" height="8.2" rx="2.1"/><path d="M26.2 4.4v4.2c.9-.3 1.5-1.1 1.5-2.1s-.6-1.8-1.5-2.1z" opacity=".45"/></svg>
+</span></div>`;
+// App 图标（yadoA/AppIcon.icon 的两层叠在纸色渐变上）
+const appIcon = () => `<span class="ai"><img src="../../yadoA/AppIcon.icon/Assets/01-body.svg"><img src="../../yadoA/AppIcon.icon/Assets/02-tick.svg"></span>`;
+const notice = n => `<div class="nb">${appIcon()}<div class="tx"><div class="hd"><span>${n.title}</span><small>${n.time}</small></div><p>${n.body}</p></div></div>`;
+// 付完款停在付款结果页，芽豆的通知从上面落下来
+function paidScreen(t) {
+  const p = t.pay;
+  return `${statusBar()}<div class="paid">
+    <div class="nav">${ic("xmark")}${p.nav}</div>
+    <div class="ok"><svg viewBox="0 0 76 76"><path transform="translate(3 3)" d="${roughRect(70, 70, 35, 21, 1.3)}" stroke-width="2.6"/><path d="M25 39l9 9 18-20" stroke-width="4.4"/></svg></div>
+    <div class="s1">${p.ok}</div><div class="amt">${p.amt}</div><div class="mer">${p.mer}</div>
+    <div class="rows">${p.rows.map(r => `<div><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}</div>
+    <div class="done">${p.done}</div>
+  </div>${notice(t.note)}`;
+}
 // 手机框里截图的缩放：屏幕宽 440（CSS 像素）× zoom，对应截图 1320 像素
 const shotScale = z => 440 * z / RAW_W;
 /**
@@ -521,29 +572,52 @@ function build(lang) {
   // 带「会员」小标签的一行说明
   const tagLine = t => `<br><span style="color:var(--ink);font-weight:600">${t[0]}</span><span class="mtag">${t[1]}</span>`;
 
-  // ---------- 2. 还剩多少（账户和净资产） ----------
+  // ---------- 2. 敲两下，就记好了（截图记账） ----------
   // 第 1 张的手机探进第 2 张左下角，所以这张的手机缩小、靠右放
   {
-    const z = 1.45, x = W + 625, y = 1380;
+    const t = c.tap, z = 1.45, x = W + 625, y = 1460;
     h += `<section class="frame" style="left:${W}px">
-      <div class="pill rough" data-rough="91" style="top:270px;left:100px;--rw:3.5px">${ic("card")}${c.f4.pill}</div>
+      <div class="pill rough" data-rough="91" style="top:270px;left:100px;--rw:3.5px">${ic("backtap")}${t.pill}</div>
+      <h2 class="hl" style="top:420px;left:94px;font-size:${isEn ? 132 : 150}px">${t.h.map(s => `<span>${s}</span>`).join("")}</h2>
+      <p class="sub" style="top:${isEn ? 740 : 790}px;left:100px">${t.sub}${tagLine(t.tag)}</p>
+      <p class="foot" style="top:${isEn ? 1010 : 1060}px;right:100px;width:${isEn ? 600 : 560}px;text-align:right">${t.foot}</p>
+    </section>`;
+    // 敲背面的两圈波纹，从手机边上往外荡
+    const ring = (gap, seed, width, opacity) => {
+      const w = phoneW(z) + gap * 2, hh = phoneH(z) + gap * 2;
+      return `<svg class="abs" style="left:${x - W - gap - 6}px;top:${y - gap - 6}px;opacity:${opacity}" width="${w + 12}" height="${hh + 12}"><path transform="translate(6 6)" d="${roughRect(w, hh, 78 * z + gap, seed, 3)}" stroke-width="${width}"/></svg>`;
+    };
+    h += `<div class="taps" style="left:${W}px">${ring(30, 131, 6, .75)}${ring(70, 137, 5, .35)}</div>`;
+    h += place(phoneWith(paidScreen(t)), { x, y, z, rot: 0 });
+    // 手机里的通知横幅放大 1.12 倍，浮在原来的位置上（横幅中心约在屏幕顶下 104 点）
+    {
+      const nz = z * 1.12, cx = x + 13 * z + 220 * z, cy = y + 13 * z + 104 * z;
+      h += `<div class="nbzoom" style="left:${cx}px;top:${cy}px;transform:translate(-50%, -50%)"><div style="zoom:${nz}">${notice(t.note)}</div></div>`;
+    }
+  }
+
+  // ---------- 3. 还剩多少（账户和净资产） ----------
+  {
+    const z = 1.9, x = W * 2 + (W - phoneW(z)) / 2, y = 1160;
+    h += `<section class="frame" style="left:${W * 2}px">
+      <div class="pill rough" data-rough="93" style="top:270px;left:100px;--rw:3.5px">${ic("card")}${c.f4.pill}</div>
       <h2 class="hl" style="top:420px;left:94px;font-size:${isEn ? 132 : 150}px">${c.f4.h.map(s => `<span>${s}</span>`).join("")}</h2>
       <p class="sub" style="top:${isEn ? 740 : 790}px;left:100px">${c.f4.sub}${tagLine(c.f4.tag)}</p>
     </section>`;
     h += place(phone("accounts"), { x, y, z, rot: 0 });
-    // 手机里的净资产卡片放大 1.18 倍，浮在原来的位置上
+    // 手机里的净资产卡片放大 1.12 倍，浮在原来的位置上
     {
-      const k = shotScale(z), r = RECT.netCard, zoomIn = 1.18;
+      const k = shotScale(z), r = RECT.netCard, zoomIn = 1.12;
       const cx = x + 13 * z + (r[0] + r[2] / 2) * k, cy = y + 13 * z + (r[1] + r[3] / 2) * k;
       const width = r[2] * k * zoomIn, height = r[3] * k * zoomIn;
-      h += crop("accounts", r, { left: cx - width / 2, top: cy - height / 2, width, radius: 64 });
+      h += crop("accounts", r, { left: cx - width / 2, top: cy - height / 2, width, radius: 70 });
     }
   }
 
-  // ---------- 3. 钱去哪了 ----------
+  // ---------- 4. 钱去哪了 ----------
   {
-    const z = 1.96, x = W * 2 + (W - phoneW(z)) / 2, y = 1110;
-    h += `<section class="frame" style="left:${W * 2}px">
+    const z = 1.96, x = W * 3 + (W - phoneW(z)) / 2, y = 1110;
+    h += `<section class="frame" style="left:${W * 3}px">
       <div class="pill c rough" data-rough="81" style="top:270px;--rw:3.5px">${ic("pie")}${c.f3.pill}</div>
       <p class="sub center" style="top:430px;color:var(--ink);font-size:60px;font-weight:600">${c.f3.pre}</p>
       <p class="big center" style="top:540px;font-size:320px"><span class="cur">${c.f3.cur}</span>${c.f3.big}<small>${c.f3.dec}</small></p>
@@ -552,10 +626,10 @@ function build(lang) {
     h += place(phone("charts"), { x, y, z, rot: 0 });
   }
 
-  // ---------- 4. 拍张小票 ----------
+  // ---------- 5. 拍张小票 ----------
   {
-    const z = 1.96, x = W * 3 + 36, y = 1080;
-    h += `<section class="frame" style="left:${W * 3}px">
+    const z = 1.96, x = W * 4 + 36, y = 1080;
+    h += `<section class="frame" style="left:${W * 4}px">
       <div class="pill rough" data-rough="101" style="top:270px;right:100px;--rw:3.5px">${ic("bubbles")}${c.f5.pill}</div>
       <h2 class="hl" style="top:420px;right:96px;text-align:right;font-size:${isEn ? 132 : 150}px">${c.f5.h.map(s => `<span>${s}</span>`).join("")}</h2>
       <p class="sub" style="top:${isEn ? 740 : 790}px;right:100px;text-align:right">${c.f5.sub}</p>
@@ -563,18 +637,8 @@ function build(lang) {
     </section>`;
     h += place(phone("chat"), { x, y, z, rot: 0 });
     // 发出去的那张小票照片，从手机里拿出来放大
-    h += `<div class="snap" style="left:${W * 3 + 880}px;top:1230px;transform:rotate(6deg)"><img src="raw/${lang}/receipt.jpg"></div>`;
+    h += `<div class="snap" style="left:${W * 4 + 880}px;top:1230px;transform:rotate(6deg)"><img src="raw/${lang}/receipt.jpg"></div>`;
   }
-
-  // ---------- 5. 开口到记好，就这一句 ----------
-  h += `<section class="frame" style="left:${W * 4}px">
-    <div class="steps rough" data-rough="51" style="top:270px;left:80px;width:1160px">
-      <h3>${c.f2.title}</h3>${ruleSVG("hr2", 1000, 52, 2.4, 10)}
-      <div class="grid">${["mic", "bubbles", "pie", "book"].map((n, i) => `<div><i class="bean n">${i + 1}</i>${blob(ic(n), "si" + (i === 3 ? " hot" : ""), 60 + i)}<div class="lb">${c.f2.steps[i]}</div></div>`).join("")}</div>
-    </div>
-    <h2 class="hl" style="top:1060px;left:94px;font-size:${isEn ? 120 : 140}px">${c.f2.h.map(s => `<span>${s}</span>`).join("")}</h2>
-    <div class="says" style="top:1560px;left:90px;width:1140px;gap:56px">${c.f2.says.map((q, i) => `<div class="q rough" data-rough="${70 + i}"><span class="tag ${i === 3 ? "o" : ""}">${q[0]}</span><p>${q[1]}</p></div>`).join("")}</div>
-  </section>`;
 
   // ---------- 6. 默认只在手机上（深色） ----------
   h += `<section class="frame dk" style="left:${W * 5}px">
