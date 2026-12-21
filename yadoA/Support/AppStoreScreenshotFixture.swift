@@ -903,7 +903,7 @@ private final class DemoStoreKit: AIStoreKitProviding {
         .filter { ids.contains($0.id) }
     }
 
-    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
+    func purchase(productID: String, appAccountToken: UUID?, winBackOfferID: String?) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
     func unfinishedTransactions() async -> [AIStoreTransaction] { [] }
 
     func observeTransactionUpdates(_ handler: @escaping @MainActor (AIStoreTransaction) async -> Void) -> Task<Void, Never> {
@@ -948,6 +948,11 @@ private final class DemoMembershipAPI: AIMembershipFetching {
 
     func fetchGuestMembershipPage(region: ServerRegion) async throws -> AIMembershipPage {
         page(appAccountToken: nil)
+    }
+
+    /// 宣传图里不是会员，没有挽留优惠，不签名。
+    func fetchRetentionOfferSignature(productID: String, offerID: String, guestRegion: ServerRegion?) async throws -> AIRetentionOfferSignature {
+        throw AIRetentionOfferSignatureError.notOffered
     }
 
     /// 会员页：两档、每月 300 点、还不是会员；未登录时不带 appAccountToken。
@@ -1002,7 +1007,7 @@ private final class DemoMembershipStoreKit: AIStoreKitProviding {
     /// 和 `AppStoreScreenshotFixture.text(_:_:)` 一样按演示语言取文案。
     private func text(_ zh: String, _ en: String) -> String { isChinese ? zh : en }
 
-    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
+    func purchase(productID: String, appAccountToken: UUID?, winBackOfferID: String?) async throws -> AIStoreKitPurchaseOutcome { .cancelled }
     func unfinishedTransactions() async -> [AIStoreTransaction] { [] }
 
     func observeTransactionUpdates(_ handler: @escaping @MainActor (AIStoreTransaction) async -> Void) -> Task<Void, Never> {

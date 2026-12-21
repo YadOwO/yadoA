@@ -240,6 +240,9 @@ enum ScreenshotAutoBookkeeper {
         case .noAccount:
             finish(nil)
             return .needsApp(text("shortcut.screenshot.local.no_account"))
+        case .exchangeRateUnavailable:
+            finish(nil)
+            return .needsApp(text("shortcut.screenshot.local.no_rate"))
         case .failed:
             finish(nil)
             return .failed(failedText(text("shortcut.screenshot.auto.ledger_unavailable"), locale: locale))

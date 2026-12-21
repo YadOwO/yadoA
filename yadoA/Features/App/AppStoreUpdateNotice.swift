@@ -372,10 +372,13 @@ final class AppUpdateNotice {
 
     /// 「跳过这个版本」：这个版本不再弹，出了更新的版本照常弹；「我的」页的「新版本可用」照旧显示。
     ///
+    /// 同时清掉 `markShown` 记下的 3 天等待：被跳过的版本由 `skippedVersionKey` 拦着，等待期只会让随后出的更新版本被延后提醒。
+    ///
     /// - Parameter release: 要跳过的版本。
     func skip(_ release: AppStoreRelease) {
         guard release != .preview else { return }
         defaults.set(release.version, forKey: Self.skippedVersionKey)
+        defaults.removeObject(forKey: Self.remindAfterKey)
     }
 
     /// 「开发」页预览：用示例版本弹出弹层，同时让「我的」页底部出现「新版本可用」那一行（重启 App 后消失）；不联网、不记录。

@@ -17,7 +17,7 @@ import StoreKit
 /// 免费版的上限（订阅 3 个、周期记账 3 条）见 `MembershipLimits`；锁住的地方（含记账时选外币）点开先看会员功能演示（`MembershipFeature`），再从演示里开通。
 @Observable
 final class MembershipStore {
-    /// 会员页上的一档：服务端的档位加上 StoreKit 的价格和首期优惠资格。
+    /// 会员页上的一档：服务端的档位加上 StoreKit 的价格、首期优惠资格和能用的回归优惠。
     struct PlanOffer: Equatable, Identifiable {
         /// 服务端的档位。
         let plan: AIMembershipPlan
@@ -28,11 +28,15 @@ final class MembershipStore {
         /// 当前 Apple 账号能不能用新人首期优惠。
         let isIntroEligible: Bool
 
+        /// 当前 Apple 账号能用的回归优惠（订过又停掉的老用户，Apple 判断）；没有时为 nil。有它时优先于新人首期优惠。
+        var winBackOffer: AIStoreSubscriptionOffer? = nil
+
         var id: String { plan.productID }
 
-        /// 这一档此刻要显示的首期优惠；没资格或没设时为 nil。
+        /// 这一档此刻要显示的首期优惠；没资格、没设，或有回归优惠时为 nil（老用户本来也没有新人资格）。
         var activeIntroOffer: AIStoreIntroOffer? {
-            isIntroEligible ? product.introOffer : nil
+            guard winBackOffer == nil, isIntroEligible else { return nil }
+            return product.introOffer
         }
     }
 
@@ -120,6 +124,9 @@ final class MembershipStore {
         /// 恢复购买失败（取消登录、App Store 暂时不可用）。
         case restoreFailed
 
+        /// 挽留优惠没用上（要不到签名、Apple 说没资格或签名不对），没有扣款，订阅没变。
+        case retentionFailed
+
         var id: String {
             switch self {
             case .pending: "pending"
@@ -127,8 +134,76 @@ final class MembershipStore {
             case .nothingToRestore: "nothingToRestore"
             case .restored: "restored"
             case .restoreFailed: "restoreFailed"
+            case .retentionFailed: "retentionFailed"
             }
         }
+    }
+
+    /// 一个此刻能用的挽留优惠：服务端能给它签名，StoreKit 里也查得到它的价格和时长。
+    struct RetentionOffer: Equatable, Identifiable {
+        /// 服务端名单里的一项（商品 + 优惠 ID）。
+        let allowed: AIMembershipRetentionOffer
+
+        /// 要买的会员商品；之后的续费价取它的 `displayPrice`。
+        let product: AIStoreProduct
+
+        /// StoreKit 里这个促销优惠的价格和时长。
+        let offer: AIStoreSubscriptionOffer
+
+        /// 要买的这一档的计费周期。
+        let period: AIMembershipPeriod
+
+        /// 从什么时候起生效：当前这一期的到期（下次续费）时刻；取不到时为 nil。
+        let startsAt: Date?
+
+        /// 要买的商品 ID。
+        var productID: String { allowed.productID }
+
+        /// 促销优惠 ID。
+        var offerID: String { allowed.offerID }
+
+        var id: String { "\(allowed.productID)|\(allowed.offerID)" }
+    }
+
+    /// 会员页（和首页提示）上要显示的挽留优惠，按设计稿 `docs/prototypes/2026-12-20-retention-offers.html`。
+    enum Retention: Equatable {
+        /// 触点一：关了自动续费的会员，留下来（按当前这一档的促销优惠续费，从下次续费起生效）。
+        case keep(RetentionOffer)
+
+        /// 触点一办好了：这次打开 App 里刚用了优惠、打开了自动续费。
+        case kept(RetentionOffer)
+
+        /// 触点二：月付满 3 个月、仍自动续费的会员，换成年卡（年付的促销优惠，下次续费起生效）。
+        case switchToYearly(RetentionOffer)
+
+        /// 触点二办好了：下次续费已经改成年付。`confirmsOffer` 为 true 时知道续费带着这个优惠（刚换的，
+        /// 或续期信息里的优惠就是它），可以写首年价；为 false 时只说改成年卡，不写价格。
+        case switchedToYearly(RetentionOffer, confirmsOffer: Bool)
+
+        /// 这一项的优惠。
+        var offer: RetentionOffer {
+            switch self {
+            case let .keep(offer), let .kept(offer), let .switchToYearly(offer), let .switchedToYearly(offer, _): offer
+            }
+        }
+    }
+
+    /// 这次打开 App 里刚办好的挽留优惠：StoreKit 的续期信息可能晚一点才更新，办好的样子先按这条显示。
+    struct CompletedRetention: Equatable {
+        /// 办好的是哪一种。
+        enum Kind: Equatable {
+            /// 留下来（打开了自动续费）。
+            case kept
+
+            /// 换成年卡。
+            case switchedToYearly
+        }
+
+        /// 办好的是哪一种。
+        let kind: Kind
+
+        /// 用的是哪个优惠。
+        let allowed: AIMembershipRetentionOffer
     }
 
     /// 会员页的档位，按服务端顺序；还没加载、没开放或 StoreKit 查不到时为空。
@@ -187,6 +262,33 @@ final class MembershipStore {
         return nil
     }
 
+    /// 会员页上要显示的挽留优惠；没有时为 nil，会员页和原来一样。
+    ///
+    /// 只看这台设备的 Apple 账号自己的订阅（StoreKit 里取得到续期信息的，不算家人共享来的、绑在另一个芽豆账号上的），
+    /// 并且服务端名单里有、StoreKit 里查得到这个优惠。规则见 `retention(subscription:allowedOffers:products:completed:now:)`。
+    var retention: Retention? {
+        guard !isUnlockedForTesting, debugOverride != .notMember else { return nil }
+        let subscription = Self.retentionSubscription(
+            isSignedIn: ownerKey != nil,
+            cache: cache,
+            entitlements: entitlements,
+            foreignTransactionIDs: foreignTransactionIDs,
+            now: now()
+        )
+        return Self.retention(
+            subscription: subscription,
+            allowedOffers: cache?.retentionOffers ?? [],
+            products: offers.map(\.product),
+            completed: completedRetention,
+            now: now()
+        )
+    }
+
+    /// 首页要不要放「会员快到期了，留下来」的小卡：关了自动续费、到期前 7 天内，这一期还没关掉过它。
+    var showsRetentionBanner: Bool {
+        Self.showsRetentionBanner(retention, dismissedPeriodEnd: retentionBannerDismissedPeriodEnd, now: now())
+    }
+
     /// 服务端认定的会员和会员页的档位（按账号，未登录时单独一份），断网时用；见 `Cache`。
     private var cache: Cache?
 
@@ -195,6 +297,12 @@ final class MembershipStore {
 
     /// 上传时服务端说属于另一个账号的交易 ID；这些会员照样解锁本机功能，只是点数不发到当前账号。
     private var foreignTransactionIDs: Set<UInt64> = []
+
+    /// 这次打开 App 里刚办好的挽留优惠；换账号时清空。
+    private var completedRetention: CompletedRetention?
+
+    /// 首页「留下来」小卡关掉时那一期的到期时刻（一期只出现一次）；存在本机，见 `retentionBannerStorageKey`。
+    private var retentionBannerDismissedPeriodEnd: Date?
 
     /// 当前状态所属的账号键（服务器地区:用户 ID）；未登录时为 nil。换账号时清空状态。
     private var ownerKey: String?
@@ -238,6 +346,15 @@ final class MembershipStore {
     /// 开发页手动指定会员状态的存储键，值为 `DebugOverride.rawValue`；没存表示跟随账号。
     static let debugOverrideStorageKey = "membership.debugOverride"
 
+    /// 首页「留下来」小卡关掉时那一期到期时刻的存储键，值为 `timeIntervalSince1970`。
+    static let retentionBannerStorageKey = "membership.retention.bannerDismissedPeriodEnd"
+
+    /// 首页「留下来」小卡在到期前几天出现。
+    static let retentionBannerLeadDays = 7
+
+    /// 月付会员订满几个月才显示「换成年卡」。
+    static let switchToYearlyMinimumMonths = 3
+
     /// 创建会员状态。
     ///
     /// - Parameters:
@@ -275,6 +392,9 @@ final class MembershipStore {
         #if DEBUG
         debugOverride = defaults.string(forKey: Self.debugOverrideStorageKey).flatMap(DebugOverride.init(rawValue:))
         #endif
+        if let dismissed = defaults.object(forKey: Self.retentionBannerStorageKey) as? Double {
+            retentionBannerDismissedPeriodEnd = Date(timeIntervalSince1970: dismissed)
+        }
         loadCacheForCurrentAccount()
         recomputeState()
     }
@@ -336,11 +456,16 @@ final class MembershipStore {
         for product in products where product.introOffer != nil {
             eligible[product.id] = await storeKit.isEligibleForIntroOffer(productID: product.id)
         }
+        // 只有设了回归优惠时才查续期信息，Apple 判断这个账号能用哪些
+        var winBackOfferIDs: [String] = []
+        if products.contains(where: { !$0.winBackOffers.isEmpty }) {
+            winBackOfferIDs = await storeKit.eligibleWinBackOfferIDs(productIDs: products.map(\.id))
+        }
         entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
         guard ownerKey == owner else { return }
         // 两边都没查到时保留上一次的档位
         if page != nil || !products.isEmpty {
-            offers = Self.offers(plans: plans, products: products, eligibility: eligible)
+            offers = Self.offers(plans: plans, products: products, eligibility: eligible, winBackOfferIDs: winBackOfferIDs)
         }
         recomputeState()
         if owner != nil, page != nil {
@@ -373,6 +498,13 @@ final class MembershipStore {
         welcome = nil
     }
 
+    /// 首页「留下来」小卡点了 ✕ 或「看看」：这一期不再出现，下一期到期前再出现。
+    func dismissRetentionBanner() {
+        guard case let .keep(offer)? = retention, let periodEnd = offer.startsAt else { return }
+        retentionBannerDismissedPeriodEnd = periodEnd
+        defaults.set(periodEnd.timeIntervalSince1970, forKey: Self.retentionBannerStorageKey)
+    }
+
     // MARK: - 购买
 
     /// 开通会员：StoreKit 付款成功后准备欢迎页，等待批准、失败放进 `notice`。
@@ -393,7 +525,7 @@ final class MembershipStore {
         purchasingProductID = offer.id
         defer { purchasingProductID = nil }
         do {
-            switch try await storeKit.purchase(productID: offer.id, appAccountToken: token) {
+            switch try await storeKit.purchase(productID: offer.id, appAccountToken: token, winBackOfferID: offer.winBackOffer?.id) {
             case let .success(transaction):
                 if token == nil {
                     // 本机功能靠 StoreKit 的有效订阅解锁，开通即交付，马上结束交易；登录后从有效订阅里上传认领，不依赖未结束的交易
@@ -428,6 +560,215 @@ final class MembershipStore {
         }
         await refresh()
         notice = membership != nil ? .restored : .nothingToRestore
+    }
+
+    // MARK: - 挽留优惠
+
+    /// 用挽留优惠续费（触点一「继续续费」、触点二「换成年卡」）：先向服务端要签名，再带着签名向 StoreKit 购买。
+    ///
+    /// 已经是会员，从下次续费起生效、现在不扣钱。购买带的 appAccountToken 取签名响应里的（签进去的必须原样带上），
+    /// 游客签的是空串，不带。付款成功后和开通会员一样：登录时上传入账，未登录时马上结束交易（登录后再上传认领）；
+    /// 不播开通仪式，会员页原地换成办好的样子（`Retention.kept`、`.switchedToYearly`）。
+    /// 要不到签名、Apple 拒绝（没资格、签名不对）都提示没有扣款；服务端说不再给这个优惠签名时顺便收起它。
+    ///
+    /// - Parameter offer: 会员页上正在显示的挽留优惠（`retention` 里的 `.keep` 或 `.switchToYearly`）。
+    /// - Returns: 办好了时为 true；取消、等待批准、失败时为 false。
+    @discardableResult
+    func purchaseRetentionOffer(_ offer: RetentionOffer) async -> Bool {
+        guard purchasingProductID == nil, currentOwnerKey() == ownerKey else { return false }
+        let kind: CompletedRetention.Kind
+        switch retention {
+        case let .keep(current)? where current == offer:
+            kind = .kept
+        case let .switchToYearly(current)? where current == offer:
+            kind = .switchedToYearly
+        default:
+            return false
+        }
+        guard isNetworkAllowed() else {
+            notice = .retentionFailed
+            return false
+        }
+        let owner = ownerKey
+        purchasingProductID = offer.productID
+        defer { purchasingProductID = nil }
+        let signature: AIRetentionOfferSignature
+        do {
+            // 未登录时不带凭证，连按 App Store 地区现算的服务器（和查会员页一样）
+            var guestRegion: ServerRegion?
+            if owner == nil {
+                guestRegion = await guestServerRegion()
+            }
+            signature = try await api.fetchRetentionOfferSignature(
+                productID: offer.productID,
+                offerID: offer.offerID,
+                guestRegion: guestRegion
+            )
+        } catch {
+            guard ownerKey == owner else { return false }
+            if case AIRetentionOfferSignatureError.notOffered = error {
+                removeRetentionOffer(offer.allowed)
+            }
+            notice = .retentionFailed
+            return false
+        }
+        guard ownerKey == owner else { return false }
+        let outcome: AIStoreKitPurchaseOutcome
+        do {
+            outcome = try await storeKit.purchase(
+                productID: offer.productID,
+                appAccountToken: signature.appAccountToken,
+                promotionalOfferID: offer.offerID,
+                signature: signature
+            )
+        } catch {
+            notice = .retentionFailed
+            return false
+        }
+        switch outcome {
+        case let .success(transaction):
+            if owner == nil {
+                // 和未登录开通一样：本机靠 StoreKit 的有效订阅判断，马上结束交易，登录后从有效订阅里上传认领
+                await transaction.finish()
+            } else {
+                record(await deliver(transaction), transactionID: transaction.id)
+            }
+            guard ownerKey == owner else { return false }
+            completedRetention = CompletedRetention(kind: kind, allowed: offer.allowed)
+            entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
+            recomputeState()
+            return true
+        case .pending:
+            notice = .pending
+            return false
+        case .cancelled:
+            return false
+        }
+    }
+
+    /// 选出挽留优惠看的那个订阅：这台设备的 Apple 账号自己的、还有效的会员订阅里到期最晚的一个（纯函数，便于测试）。
+    ///
+    /// 家人共享来的不算（管不了续费）；登录时绑在另一个芽豆账号上的也不算（续费和点数都归那个账号），
+    /// 认法和 `state(isSignedIn:cache:entitlements:foreignTransactionIDs:now:)` 里「这个账号自己的订阅」一样。
+    ///
+    /// - Parameters:
+    ///   - isSignedIn: 是否已登录。
+    ///   - cache: 当前账号的缓存，用来取这个账号的 appAccountToken。
+    ///   - entitlements: StoreKit 里有效的会员订阅。
+    ///   - foreignTransactionIDs: 上传时服务端说属于另一个芽豆账号的交易 ID。
+    ///   - now: 当前时间。
+    /// - Returns: 要看的订阅；没有时为 nil。
+    static func retentionSubscription(
+        isSignedIn: Bool,
+        cache: Cache?,
+        entitlements: [AIStoreSubscriptionEntitlement],
+        foreignTransactionIDs: Set<UInt64>,
+        now: Date
+    ) -> AIStoreSubscriptionEntitlement? {
+        let active = entitlements.filter { $0.isActive(at: now) && !$0.isFamilyShared }
+        guard isSignedIn else { return latest(of: active) }
+        return latest(of: owned(active, token: cache?.appAccountToken, foreignTransactionIDs: foreignTransactionIDs))
+    }
+
+    /// 算出要显示的挽留优惠（纯函数，便于测试）。
+    ///
+    /// 规则（设计稿 `docs/prototypes/2026-12-20-retention-offers.html`）：
+    /// - 订阅取不到续期信息（不知道会不会续费）、服务端名单为空时都不显示。
+    /// - 这次打开 App 里刚办好的，显示办好的样子。
+    /// - 关了自动续费：用当前这一档的促销优惠留下来（触点一）。
+    /// - 月付、仍自动续费：下次续费已经改成年付时显示换好了；下次续费已经带着别的优惠时（例如刚留下来的 3 个月）不再推；
+    ///   第一次订阅满 3 个月才显示换成年卡（触点二）。
+    /// - 其余（年付自动续费等）不显示。
+    /// 每一项都要服务端名单里有、StoreKit 查得到的商品上也有这个促销优惠，价格以 StoreKit 为准。
+    ///
+    /// - Parameters:
+    ///   - subscription: 这台设备的 Apple 账号自己的有效订阅，见 `retentionSubscription(...)`；没有时为 nil。
+    ///   - allowedOffers: 服务端能签名的挽留优惠。
+    ///   - products: StoreKit 查到的会员商品（带促销优惠）。
+    ///   - completed: 这次打开 App 里刚办好的挽留优惠。
+    ///   - now: 当前时间。
+    /// - Returns: 要显示的挽留优惠；不显示时为 nil。
+    static func retention(
+        subscription: AIStoreSubscriptionEntitlement?,
+        allowedOffers: [AIMembershipRetentionOffer],
+        products: [AIStoreProduct],
+        completed: CompletedRetention?,
+        now: Date
+    ) -> Retention? {
+        guard let subscription, !allowedOffers.isEmpty,
+              let currentPeriod = Self.period(forProductID: subscription.productID),
+              let willAutoRenew = subscription.willAutoRenew else { return nil }
+        let productsByID = Dictionary(products.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // 名单里第一个满足条件、StoreKit 里也查得到的优惠
+        func resolve(_ matches: (AIMembershipRetentionOffer) -> Bool) -> RetentionOffer? {
+            for allowed in allowedOffers where matches(allowed) {
+                guard let product = productsByID[allowed.productID],
+                      let planPeriod = Self.period(forProductID: allowed.productID),
+                      let offer = product.promotionalOffers.first(where: { $0.id == allowed.offerID }) else { continue }
+                return RetentionOffer(
+                    allowed: allowed,
+                    product: product,
+                    offer: offer,
+                    period: planPeriod,
+                    startsAt: subscription.expiresAt
+                )
+            }
+            return nil
+        }
+        if let completed {
+            guard let offer = resolve({ $0 == completed.allowed }) else { return nil }
+            switch completed.kind {
+            case .kept: return Retention.kept(offer)
+            case .switchedToYearly: return Retention.switchedToYearly(offer, confirmsOffer: true)
+            }
+        }
+        if !willAutoRenew {
+            guard let keep = resolve({ $0.productID == subscription.productID }) else { return nil }
+            return Retention.keep(keep)
+        }
+        guard currentPeriod == .month,
+              let yearly = resolve({ Self.period(forProductID: $0.productID) == .year }) else { return nil }
+        if let preferred = subscription.autoRenewProductID, Self.period(forProductID: preferred) == .year {
+            return Retention.switchedToYearly(yearly, confirmsOffer: subscription.renewalOfferID == yearly.offerID)
+        }
+        guard subscription.renewalOfferID == nil,
+              let firstPurchasedAt = subscription.firstPurchasedAt,
+              let eligibleFrom = Calendar(identifier: .gregorian).date(
+                  byAdding: .month,
+                  value: Self.switchToYearlyMinimumMonths,
+                  to: firstPurchasedAt
+              ),
+              eligibleFrom <= now else { return nil }
+        return Retention.switchToYearly(yearly)
+    }
+
+    /// 首页「留下来」小卡要不要出现（纯函数，便于测试）：只给触点一（关了自动续费），到期前 7 天内、还没到期，
+    /// 这一期（按到期时刻认）没关掉过。
+    ///
+    /// - Parameters:
+    ///   - retention: 要显示的挽留优惠。
+    ///   - dismissedPeriodEnd: 上次关掉小卡时那一期的到期时刻；没关过时为 nil。
+    ///   - now: 当前时间。
+    /// - Returns: 要出现时为 true。
+    static func showsRetentionBanner(_ retention: Retention?, dismissedPeriodEnd: Date?, now: Date) -> Bool {
+        guard case let .keep(offer)? = retention, let periodEnd = offer.startsAt else { return false }
+        let remaining = periodEnd.timeIntervalSince(now)
+        guard remaining > 0, remaining <= TimeInterval(retentionBannerLeadDays) * 86_400 else { return false }
+        // 到期时刻来自 StoreKit 的毫秒时间戳，存取后差不到一秒
+        if let dismissedPeriodEnd, abs(dismissedPeriodEnd.timeIntervalSince(periodEnd)) < 1 {
+            return false
+        }
+        return true
+    }
+
+    /// 服务端不再给这个优惠签名：从缓存的名单里去掉，会员页和首页收起它，下次刷新以服务端为准。
+    ///
+    /// - Parameter allowed: 要去掉的一项。
+    private func removeRetentionOffer(_ allowed: AIMembershipRetentionOffer) {
+        guard var next = cache else { return }
+        next.retentionOffers = next.retentionOffers?.filter { $0 != allowed }
+        cache = next
+        saveCache()
     }
 
     // MARK: - 私有
@@ -485,6 +826,9 @@ final class MembershipStore {
 
         /// 上次服务端给的档位，按展示顺序；查不到服务端时用它向 StoreKit 查价格。旧版本存的缓存没有，为 nil。
         var plans: [CachedPlan]? = nil
+
+        /// 上次服务端给的挽留优惠名单（能签名的「商品 + 优惠」）；为空或旧版本存的缓存没有（nil）时不显示挽留优惠。
+        var retentionOffers: [AIMembershipRetentionOffer]? = nil
     }
 
     /// 会员的商品 ID：服务端给过的就用，没给过时按本环境的 Bundle ID 拼出两档。
@@ -527,6 +871,7 @@ final class MembershipStore {
         entitlements = []
         foreignTransactionIDs = []
         welcome = nil
+        completedRetention = nil
         loadCacheForCurrentAccount()
     }
 
@@ -569,6 +914,8 @@ final class MembershipStore {
         if page.monthlyPoints > 0 {
             next.monthlyPoints = page.monthlyPoints
         }
+        // 服务端给空名单（没配签名密钥）时一并清掉，挽留优惠全部收起
+        next.retentionOffers = page.retentionOffers
         apply(page.membership, to: &next)
         cache = next
         monthlyPoints = next.monthlyPoints
@@ -624,13 +971,7 @@ final class MembershipStore {
         guard isSignedIn else {
             return latest(of: active).map { .member(membership(from: $0, pointsRecipient: .afterSignIn)) } ?? .notMember
         }
-        let token = cache?.appAccountToken
-        let mine = active.filter { entitlement in
-            guard !foreignTransactionIDs.contains(entitlement.transactionID) else { return false }
-            // 本机还不知道当前账号的 token（从没联网查过）时也认；交易没带 token 的（未登录开通、兑换码等）同样认，交给服务端判断
-            guard let token, let owner = entitlement.appAccountToken else { return true }
-            return owner == token
-        }
+        let mine = owned(active, token: cache?.appAccountToken, foreignTransactionIDs: foreignTransactionIDs)
         let latestMine = latest(of: mine)
         if let expiresAt = cache?.expiresAt, expiresAt > now {
             return .member(
@@ -649,6 +990,26 @@ final class MembershipStore {
             return .member(membership(from: latestForeign, pointsRecipient: .otherAccount))
         }
         return .notMember
+    }
+
+    /// 登录时算作当前芽豆账号自己的订阅：服务端没说属于另一个账号，交易带的 token 和这个账号的一样。
+    ///
+    /// - Parameters:
+    ///   - entitlements: 有效的订阅。
+    ///   - token: 当前账号的 appAccountToken；本机还不知道时为 nil。
+    ///   - foreignTransactionIDs: 上传时服务端说属于另一个芽豆账号的交易 ID。
+    /// - Returns: 当前账号自己的订阅。
+    private static func owned(
+        _ entitlements: [AIStoreSubscriptionEntitlement],
+        token: UUID?,
+        foreignTransactionIDs: Set<UInt64>
+    ) -> [AIStoreSubscriptionEntitlement] {
+        entitlements.filter { entitlement in
+            guard !foreignTransactionIDs.contains(entitlement.transactionID) else { return false }
+            // 本机还不知道当前账号的 token（从没联网查过）时也认；交易没带 token 的（未登录开通、兑换码等）同样认，交给服务端判断
+            guard let token, let owner = entitlement.appAccountToken else { return true }
+            return owner == token
+        }
     }
 
     /// 到期最晚的一笔订阅。
@@ -690,18 +1051,28 @@ final class MembershipStore {
                 appAccountToken: entitlement.appAccountToken,
                 finish: {}
             )
-            switch await deliver(transaction) {
-            case let .delivered(result):
-                if let membership = result.membership {
-                    updateMembership(membership)
-                }
-            case .deferred(.otherAccount), .abandoned:
-                foreignTransactionIDs.insert(entitlement.transactionID)
-            case .deferred:
-                break
-            }
+            record(await deliver(transaction), transactionID: entitlement.transactionID)
         }
         recomputeState()
+    }
+
+    /// 记下一笔会员交易的上传结果：服务端给了会员状态就写进缓存；属于另一个账号（或买它的账号已不在）时记下来，
+    /// 本机功能照样解锁、点数不发到当前账号；没传成的下次再传。不重新判断会员，由调用方决定什么时候判断。
+    ///
+    /// - Parameters:
+    ///   - result: 上传结果。
+    ///   - transactionID: 这笔交易的 ID。
+    private func record(_ result: AIPointsShop.DeliveryResult, transactionID: UInt64) {
+        switch result {
+        case let .delivered(purchase):
+            if let membership = purchase.membership {
+                updateMembership(membership)
+            }
+        case .deferred(.otherAccount), .abandoned:
+            foreignTransactionIDs.insert(transactionID)
+        case .deferred:
+            break
+        }
     }
 
     /// 未登录开通后：重新读 StoreKit 的有效订阅解锁会员功能，欢迎页写明登录后才发点数。登录后由 `uploadUnknownEntitlements` 上传认领。
@@ -761,14 +1132,40 @@ final class MembershipStore {
     ///   - plans: 服务端的档位。
     ///   - products: StoreKit 查到的商品。
     ///   - eligibility: 各商品的首期优惠资格。
+    ///   - winBackOfferIDs: Apple 说当前账号能用的回归优惠 ID，越靠前越合适；每档取它自己商品上排得最靠前的一个。
     /// - Returns: 会员页上展示的档位。
-    static func offers(plans: [AIMembershipPlan], products: [AIStoreProduct], eligibility: [String: Bool]) -> [PlanOffer] {
+    static func offers(
+        plans: [AIMembershipPlan],
+        products: [AIStoreProduct],
+        eligibility: [String: Bool],
+        winBackOfferIDs: [String] = []
+    ) -> [PlanOffer] {
         let productsByID = Dictionary(products.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return plans.compactMap { plan in
-            productsByID[plan.productID].map {
-                PlanOffer(plan: plan, product: $0, isIntroEligible: eligibility[plan.productID] ?? false)
+            productsByID[plan.productID].map { product in
+                PlanOffer(
+                    plan: plan,
+                    product: product,
+                    isIntroEligible: eligibility[plan.productID] ?? false,
+                    winBackOffer: winBackOffer(for: product, eligibleIDs: winBackOfferIDs)
+                )
             }
         }
+    }
+
+    /// 一个商品此刻能用的回归优惠：按 Apple 给的顺序，取第一个属于这个商品的。
+    ///
+    /// - Parameters:
+    ///   - product: StoreKit 商品。
+    ///   - eligibleIDs: 能用的回归优惠 ID。
+    /// - Returns: 能用的回归优惠；没有时为 nil。
+    static func winBackOffer(for product: AIStoreProduct, eligibleIDs: [String]) -> AIStoreSubscriptionOffer? {
+        for id in eligibleIDs {
+            if let offer = product.winBackOffers.first(where: { $0.id == id }) {
+                return offer
+            }
+        }
+        return nil
     }
 }
 

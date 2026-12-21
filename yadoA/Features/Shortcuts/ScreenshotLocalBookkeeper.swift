@@ -12,7 +12,10 @@ enum ScreenshotLocalResult: Equatable {
     /// 认出来了，但对不上记到哪个账户：付款方式对不上、没设默认账户、能记的账户又不止一个。
     case noAccount
 
-    /// 写进账本失败（例如外币账本缺汇率）。
+    /// 账本不是人民币，而本机还没有人民币汇率（例如离线、还没打开过需要汇率的页面），页面上的金额换算不了。
+    case exchangeRateUnavailable
+
+    /// 写进账本失败（例如保存出错、账本打不开）。
     case failed
 }
 
@@ -88,8 +91,11 @@ enum ScreenshotLocalBookkeeper {
             currencyCode: currencyCode,
             now: { now }
         )
-        guard let change = executor.create(input).1 else { return .failed }
-        return .recorded(change)
+        let (output, change) = executor.create(input)
+        if let change { return .recorded(change) }
+        // 缺汇率不是账本打不开：单独返回，让调用方引导用户打开 App 手动记
+        if output == .failure(.exchangeRateUnavailable) { return .exchangeRateUnavailable }
+        return .failed
     }
 
     /// 选分类。

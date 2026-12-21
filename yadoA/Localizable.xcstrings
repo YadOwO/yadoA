@@ -33353,6 +33353,54 @@
         }
       }
     },
+    "membership.buy.months_format" : {
+      "comment" : "会员开通按钮：回归优惠一次付清几个月，%1$@ 为实际扣款，%2$@ 为月数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay %1$@ for %2$@ months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付 %1$@ 开通 %2$@ 个月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付 %1$@ 開通 %2$@ 個月"
+          }
+        }
+      }
+    },
+    "membership.buy.days_format" : {
+      "comment" : "会员开通按钮：回归优惠一次付清几天，%1$@ 为实际扣款，%2$@ 为天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay %1$@ for %2$@ days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付 %1$@ 开通 %2$@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付 %1$@ 開通 %2$@ 天"
+          }
+        }
+      }
+    },
     "membership.buy.year_format" : {
       "comment" : "开通按钮，%@ 是这次扣的钱",
       "extractionState" : "manual",
@@ -33373,6 +33421,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支付 %@ 開通一年"
+          }
+        }
+      }
+    },
+    "membership.buy.years_format" : {
+      "comment" : "会员开通按钮：回归优惠一次付清几年，%1$@ 为实际扣款，%2$@ 为年数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay %1$@ for %2$@ years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付 %1$@ 开通 %2$@ 年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付 %1$@ 開通 %2$@ 年"
           }
         }
       }
@@ -34169,6 +34241,54 @@
         }
       }
     },
+    "membership.notice.retentionFailed.message" : {
+      "comment" : "会员页提示正文：挽留优惠没用上时没有扣款、订阅没变",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You weren't charged and your subscription hasn't changed. Please try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有扣款，订阅没有变化，请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有扣款，訂閱沒有變化，請稍後再試。"
+          }
+        }
+      }
+    },
+    "membership.notice.retentionFailed.title" : {
+      "comment" : "会员页提示标题：挽留优惠（继续续费、换成年卡）没用上",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't Apply Offer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "优惠没能用上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "優惠沒能用上"
+          }
+        }
+      }
+    },
     "membership.otherAccount.note" : {
       "comment" : "这台设备 Apple 账号的会员绑定在另一个芽豆账号时，会员页底部和欢迎页的小字（不是错误提示）",
       "extractionState" : "manual",
@@ -34621,6 +34741,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首年"
+          }
+        }
+      }
+    },
+    "membership.plan.winback.months_format" : {
+      "comment" : "会员档位价格后的周期：回归优惠覆盖的前几个月，%@ 为月数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "first %@ months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首 %@ 个月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首 %@ 個月"
+          }
+        }
+      }
+    },
+    "membership.plan.winback.years_format" : {
+      "comment" : "会员档位价格后的周期：回归优惠覆盖的前几年，%@ 为年数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "first %@ years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首 %@ 年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首 %@ 年"
+          }
+        }
+      }
+    },
+    "membership.plan.winback.days_format" : {
+      "comment" : "会员档位价格后的周期：回归优惠覆盖的前几天，%@ 为天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "first %@ days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首 %@ 天"
           }
         }
       }
@@ -36060,6 +36252,582 @@
         }
       }
     },
+    "membership.retention.banner.open" : {
+      "comment" : "首页提示小卡：打开会员页看「留下来」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看看"
+          }
+        }
+      }
+    },
+    "membership.retention.banner.title_format" : {
+      "comment" : "首页提示小卡标题：会员哪天到期（关了自动续费）；%@ 是到期日（例如「1月8日」）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membership ends %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员 %@ 到期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員 %@ 到期"
+          }
+        }
+      }
+    },
+    "membership.retention.keep.action" : {
+      "comment" : "「留下来」卡片的按钮：用优惠重新打开自动续费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Renewing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续续费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續續訂"
+          }
+        }
+      }
+    },
+    "membership.retention.keep.days_format" : {
+      "comment" : "关了自动续费的会员：留下来，接下来几天一共多少钱；%1$@ 是优惠价，%2$@ 是天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay %2$@ more days for %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下来，接下来 %2$@ 天 %1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下來，接下來 %2$@ 天 %1$@"
+          }
+        }
+      }
+    },
+    "membership.retention.keep.month_format" : {
+      "comment" : "关了自动续费的会员：留下来，下个月按优惠价续费；%@ 是优惠价",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay another month for %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下来，下个月 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下來，下個月 %@"
+          }
+        }
+      }
+    },
+    "membership.retention.keep.months_format" : {
+      "comment" : "关了自动续费的会员：留下来，接下来几个月一共多少钱；%1$@ 是优惠价，%2$@ 是月数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay %2$@ more months for %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下来，接下来 %2$@ 个月 %1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下來，接下來 %2$@ 個月 %1$@"
+          }
+        }
+      }
+    },
+    "membership.retention.keep.note" : {
+      "comment" : "「留下来」下面的小字：优惠从下次续费起生效，现在不扣钱（后面接「之后每年 ¥128」）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts at your next renewal, no charge now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从下次续费开始，现在不扣钱"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從下次續訂開始，現在不扣款"
+          }
+        }
+      }
+    },
+    "membership.retention.keep.year_format" : {
+      "comment" : "关了自动续费的会员：留下来，下一年按优惠价续费；%@ 是 StoreKit 的优惠价，不写原价",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay another year for %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下来，下一年 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下來，下一年 %@"
+          }
+        }
+      }
+    },
+    "membership.retention.keep.years_format" : {
+      "comment" : "关了自动续费的会员：留下来，接下来几年一共多少钱；%1$@ 是优惠价，%2$@ 是年数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stay %2$@ more years for %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下来，接下来 %2$@ 年 %1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留下來，接下來 %2$@ 年 %1$@"
+          }
+        }
+      }
+    },
+    "membership.retention.kept.detail_format" : {
+      "comment" : "已打开自动续费下面的小字；%1$@ 是续费日（例如「1月8日」），%2$@ 是「这一年 ¥68」这样的优惠",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews %1$@ · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@续费 · %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@續訂 · %2$@"
+          }
+        }
+      }
+    },
+    "membership.retention.kept.title" : {
+      "comment" : "用了「留下来」优惠以后，卡片原地换成的一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-Renew Is On"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打开自动续费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟自動續訂"
+          }
+        }
+      }
+    },
+    "membership.retention.next_renewal" : {
+      "comment" : "不知道到期日时代替日期写的「下次续费」，填进换成年卡的几句里",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your next renewal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次续费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次續訂"
+          }
+        }
+      }
+    },
+    "membership.retention.price.days_format" : {
+      "comment" : "办好以后写的优惠：几天一共多少钱；%1$@ 是优惠价，%2$@ 是天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ for %2$@ days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 天 %1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 天 %1$@"
+          }
+        }
+      }
+    },
+    "membership.retention.price.month_format" : {
+      "comment" : "办好以后写的优惠：这个月多少钱；%@ 是优惠价",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ for the month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个月 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個月 %@"
+          }
+        }
+      }
+    },
+    "membership.retention.price.months_format" : {
+      "comment" : "办好以后写的优惠：几个月一共多少钱；%1$@ 是优惠价，%2$@ 是月数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ for %2$@ months"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 个月 %1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 個月 %1$@"
+          }
+        }
+      }
+    },
+    "membership.retention.price.year_format" : {
+      "comment" : "办好以后写的优惠：这一年多少钱；%@ 是优惠价",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ for the year"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一年 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一年 %@"
+          }
+        }
+      }
+    },
+    "membership.retention.price.years_format" : {
+      "comment" : "办好以后写的优惠：几年一共多少钱；%1$@ 是优惠价，%2$@ 是年数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ for %2$@ years"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 年 %1$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ 年 %1$@"
+          }
+        }
+      }
+    },
+    "membership.retention.switch.first_year_format" : {
+      "comment" : "「换成年卡」一行里的价格：第一年多少钱；%@ 是 StoreKit 的优惠价，不写原价",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "first year %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一年 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一年 %@"
+          }
+        }
+      }
+    },
+    "membership.retention.switch.later" : {
+      "comment" : "换成年卡确认弹层：不换，关掉弹层",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先不换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先不換"
+          }
+        }
+      }
+    },
+    "membership.retention.switch.note_format" : {
+      "comment" : "换成年卡确认弹层的小字：现在不扣钱，月卡照常用到哪天；%@ 是这一期到期日（例如「12月28日」）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No charge now. Monthly continues until %@, then renews yearly."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在不扣钱。月卡照常用到 %@，那天起按年卡续费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在不扣款。月繳照常用到 %@，那天起改按年繳續訂。"
+          }
+        }
+      }
+    },
+    "membership.retention.switch.summary_format" : {
+      "comment" : "换成年卡确认弹层的主句；%1$@ 是「首年 ¥68」，%2$@ 是年付原本的续费价",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yearly from your next renewal: %1$@, then %2$@ / year"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次续费起改为年卡，%1$@，之后每年 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次續訂起改為年繳，%1$@，之後每年 %2$@"
+          }
+        }
+      }
+    },
+    "membership.retention.switch.title" : {
+      "comment" : "月付会员换成年付：会员页一行、确认弹层的标题和按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to Yearly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换成年卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成年繳"
+          }
+        }
+      }
+    },
+    "membership.retention.switched.price_format" : {
+      "comment" : "换成年卡以后那一行；%1$@ 是生效日，%2$@ 是「首年 ¥68」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switching to yearly on %1$@, %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@起换成年卡，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@起改成年繳，%2$@"
+          }
+        }
+      }
+    },
+    "membership.retention.switched_format" : {
+      "comment" : "换成年卡以后那一行（不确定续费带着优惠时不写价格）；%@ 是生效日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switching to yearly on %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起换成年卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@起改成年繳"
+          }
+        }
+      }
+    },
     "membership.tag.intro" : {
       "comment" : "会员档位标签：新人首期优惠",
       "extractionState" : "manual",
@@ -36104,6 +36872,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "限時特惠"
+          }
+        }
+      }
+    },
+    "membership.tag.winback" : {
+      "comment" : "会员档位标签：老会员回归优惠（不写原价）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欢迎回来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "歡迎回來"
           }
         }
       }
@@ -37280,6 +38072,414 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.account" : {
+      "comment" : "截图记账演示通知里记到的示例账户",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debit Card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "储蓄卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金融卡"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.banner.time" : {
+      "comment" : "截图记账演示通知右上角的时间",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.footnote" : {
+      "comment" : "首次引导截图记账演示的页尾：之后去哪里打开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a sample. Turn it on later in Profile › Settings › Screenshot Bookkeeping. Setup takes about a minute."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是示例。之后在「我的 › 设置 › 截图记账」打开，跟着几步设好，约 1 分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是範例。之後在「我的 › 設定 › 截圖記帳」開啟，跟著幾步設定好，約 1 分鐘。"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.message" : {
+      "comment" : "首次引导截图记账演示的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you pay, stay on the receipt and double-tap the back of your phone. A few seconds later, a notification shows what was recorded. No need to open the app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款，停在付款结果页，敲两下手机背面。几秒后通知告诉你记了哪一笔，不用打开 App。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款，停在付款結果頁，敲兩下手機背面。幾秒後通知會告訴你記了哪一筆，不用打開 App。"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.item" : {
+      "comment" : "截图记账演示付款页明细：商品",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "商品"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "商品"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.item.value" : {
+      "comment" : "截图记账演示付款页明细：示例商品",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groceries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利店消费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利商店消費"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.merchant" : {
+      "comment" : "截图记账演示里的示例商家，通用叫法",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corner Market"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "城市便利店"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "城市便利商店"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.method" : {
+      "comment" : "截图记账演示付款页明细：付款方式",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid with"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款方式"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.method.value" : {
+      "comment" : "截图记账演示付款页明细：示例付款方式，不出现银行名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Debit ••0417"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "储蓄卡（0417）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金融卡（0417）"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.success" : {
+      "comment" : "截图记账演示里通用付款成功页的状态",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment Successful"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付成功"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款成功"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.time" : {
+      "comment" : "截图记账演示付款页明细：支付时间",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款時間"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.pay.title" : {
+      "comment" : "截图记账演示里通用付款成功页的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payment"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支付结果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付款結果"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.replay.hint" : {
+      "comment" : "截图记账演示的读屏提示：点一下再放一遍",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays the demo again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再放一遍演示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再播放一次示範。"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.step.paid" : {
+      "comment" : "截图记账演示手机下的三步小字之一",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付完款"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.step.recorded" : {
+      "comment" : "截图记账演示手机下的三步小字之三",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記好了"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.step.tapped" : {
+      "comment" : "截图记账演示手机下的三步小字之二",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double-tap the back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲两下背面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲兩下背面"
+          }
+        }
+      }
+    },
+    "onboarding.screenshot.title" : {
+      "comment" : "首次引导截图记账演示的标题，和教学视频封面同一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two taps. Recorded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲两下，就记好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "敲兩下，就記好了"
           }
         }
       }
@@ -42493,7 +43693,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Settings and follow this path, then pick “芽豆账本截图记账” under Shortcuts at the bottom of the list. You can also search Settings for “Back Tap”."
+            "value" : "Open Settings and follow this path, then pick “Yado Asset Screenshot Bookkeeping” under Shortcuts at the bottom of the list. You can also search Settings for “Back Tap”."
           }
         },
         "zh-Hans" : {
@@ -55894,6 +57094,28 @@
         }
       }
     },
+    "shortcut.screenshot.setup.tutorial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch the Tutorial Video"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看教学视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看教學影片"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.mode.title" : {
       "localizations" : {
         "en" : {
@@ -56132,6 +57354,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒對上該記到哪個帳戶，開啟 App 手動選吧。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.no_rate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No CNY exchange rate on this device yet, so this amount can’t be converted. Open the app to record it yourself."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机还没有人民币汇率，换算不了这笔金额，打开 App 手动记吧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機還沒有人民幣匯率，換算不了這筆金額，開啟 App 手動記吧。"
           }
         }
       }

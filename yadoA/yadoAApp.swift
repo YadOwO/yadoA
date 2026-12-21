@@ -275,7 +275,8 @@ struct yadoAApp: App {
             .environment(appLock)
             .modifier(AppDisplayPreferencesModifier())
             // 付了款还没入账的交易：启动时开始监听交易更新，并在启动和每次换账号登录后补传
-            .task { aiPointsShop.startObservingTransactions() }
+            // 会员交易也从这里来（例如系统弹出的回归优惠里开通的），上传后马上重新判断会员，不等回到前台
+            .task { aiPointsShop.startObservingTransactions { await membership.refresh() } }
             .task(id: authStore.userID) { await aiPointsShop.processUnfinishedTransactions() }
             // 会员状态：启动、换账号、同意隐私政策后、回到前台时各刷新一次
             .task(id: MembershipRefreshTrigger(userID: authStore.userID, allowsNetwork: privacyAgreement.allowsNetwork)) {
