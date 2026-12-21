@@ -69,6 +69,8 @@ struct AppUpdateNoticeTests {
         let first = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
 
         await first.checkIfNeeded(now: Self.day(0))
+        // 查完后「正在查」标记已清掉，截图记账介绍才不会一直等
+        #expect(!first.isCheckingThisLaunch)
         let release = try #require(first.pendingRelease)
         #expect(release.version == "1.3.0")
         #expect(first.storeURL == release.storeURL)
@@ -82,6 +84,7 @@ struct AppUpdateNoticeTests {
         // 下次启动、过了两天半：查了 App Store，但还在 3 天间隔里，不弹
         let second = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
         await second.checkIfNeeded(now: Self.day(2).addingTimeInterval(12 * 60 * 60))
+        #expect(!second.isCheckingThisLaunch)
         #expect(second.pendingRelease == nil)
         #expect(log.count == 2)
 

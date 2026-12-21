@@ -92,9 +92,11 @@ final class ScreenshotIntroNotice {
 /// 在应用根视图上挂截图记账介绍，并在合适的时机弹出。
 ///
 /// `canShow` 为 true（首次引导、隐私政策同意卡、登录页都不在屏幕上）后先等几秒，让启动动画走完、「发现新版本」先查完；
+/// 要是那时它还在联网查 App Store（网络慢），就每隔几秒看一次，等查询有结论再决定；
 /// 之后界面上有别的弹层就每隔几秒看一次，等它们都关掉再弹。UI 自动化里不弹。
 struct ScreenshotIntroModifier: ViewModifier {
-    /// 弹出前至少等多久：比「发现新版本」的 2 秒长一点，它查到新版本时让它先弹，这次就不弹介绍了。
+    /// 弹出前至少等多久：比「发现新版本」的 2 秒长一点，它查到新版本时让它先弹，这次就不弹介绍了；
+    /// 到点它还在查（`AppUpdateNotice.isCheckingThisLaunch`）时，再接着等到查完。
     private static let initialDelay: Duration = .seconds(4)
 
     /// 全局状态。
@@ -117,6 +119,11 @@ struct ScreenshotIntroModifier: ViewModifier {
                     if update.isSuppressedThisLaunch || update.hasPresentedThisLaunch || update.pendingRelease != nil {
                         notice.postponeToNextLaunch()
                         break
+                    }
+                    // 「发现新版本」还在查 App Store（网络慢时可能超过固定等待）：等它有结论再决定，免得连弹两层
+                    if update.isCheckingThisLaunch {
+                        try? await Task.sleep(for: LaunchPopupTiming.retryInterval)
+                        continue
                     }
                     if LaunchPopupTiming.isScreenFree {
                         notice.present()

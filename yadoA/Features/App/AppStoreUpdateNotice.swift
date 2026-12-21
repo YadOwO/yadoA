@@ -221,6 +221,11 @@ final class AppUpdateNotice {
     /// 本次启动是否已经查过（含正在查）；同一次启动不重复查。
     private var hasChecked = false
 
+    /// 本次启动正在查 App Store（含等网络返回）；截图记账介绍等它查完再决定弹不弹，免得先弹介绍、查到新版本后又接着弹一层。
+    ///
+    /// 查询一直没开始（不允许联网、UI 自动化）时保持 false，介绍照常走自己的流程。
+    private(set) var isCheckingThisLaunch = false
+
     /// 本次启动是从小组件、控制中心按钮或截图记账打开的：这次不弹。截图记账介绍（`ScreenshotIntroNotice`）也看它。
     private(set) var isSuppressedThisLaunch = false
 
@@ -306,6 +311,9 @@ final class AppUpdateNotice {
     func checkIfNeeded(now: Date = .now) async {
         guard !hasChecked else { return }
         hasChecked = true
+        isCheckingThisLaunch = true
+        // 各条返回路径（含提前 return）都要清掉；待弹的版本在返回前已经记好，等的一方看到 false 时 pendingRelease 已就位
+        defer { isCheckingThisLaunch = false }
         await refreshFromAppStoreIfDue(now: now)
 
         guard let release = availableRelease,
