@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 ///
 /// 后台记不了（没同意「AI 记账说明」、不允许联网、AI 拿不准要追问，或本机没认出、对不上账户）时，
 /// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
+/// 截图记账是会员功能：不是会员时不记，提示一句，点「继续」打开 App 的会员页。
 struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
     static let description = IntentDescription("shortcut.screenshot.description")
@@ -62,6 +63,15 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
             // 点「继续」打开 App 的登录页；这张截图不记，登录后再截一次
             throw needsToContinueInForegroundError(IntentDialog(stringLiteral: reason)) {
                 ScreenshotBookkeepingRouter.shared.requestSignIn()
+            }
+        case let .needsMembership(reason):
+            // 已经有一张截图在手动记账时，会员页会被 UIKit 全屏录入页挡在下面，直接提示忙碌
+            if ScreenshotBookkeepingRouter.shared.request != nil {
+                throw ScreenshotBookkeepingError.alreadyEditing
+            }
+            // 点「继续」打开 App 的会员页；这张截图不记，开通后再截一次
+            throw needsToContinueInForegroundError(IntentDialog(stringLiteral: reason)) {
+                ScreenshotBookkeepingRouter.shared.requestMembership()
             }
         case let .needsApp(reason):
             // 已经有一张截图在手动记账时不覆盖它，直接提示忙碌，不打开 App

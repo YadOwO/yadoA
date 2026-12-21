@@ -15,7 +15,7 @@ final class ScreenshotAutoBookkeepingDependencies {
     /// AI 点数：是否同意了「AI 记账说明」、用哪个模型档位、回报扣点后的余额。
     var aiPoints: AIPointsStore?
 
-    /// 会员状态；AI 新建订阅、周期记账时据此判断免费版上限，截图记账一般用不到。
+    /// 会员状态：截图记账是会员功能，每次记之前先看是不是会员；AI 新建订阅、周期记账时还据此判断免费版上限。
     var membership: MembershipStore?
 
     /// 隐私政策同意状态；中国大陆地区同意之前不联网。
@@ -63,14 +63,19 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 
     /// 没登录或登录失效，要打开 App 去登录；附带给用户的说明。这张截图不记，登录后再截一次。
     case needsSignIn(String)
+
+    /// 不是会员：截图记账是会员功能，要打开 App 的会员页；附带给用户的说明。这张截图不记，开通后再截一次。
+    case needsMembership(String)
 }
 
 /// 后台截图记账：按用户选的识别方式读出金额、商家并记上一笔，不打开 App。
 ///
+/// 截图记账是会员功能，两种识别方式都要会员：不是会员时先返回 `needsMembership`，什么都不读、不扣点。
+///
 /// 选了「本机识别」时用系统文字识别加固定规则（`ScreenshotLocalBookkeeper`），不联网、不扣点、不用登录，
 /// 没认出来或对不上账户时打开 App 手动记。下面说的是「AI 识别」：
 ///
-/// 和聊天页发图走同一套会话、同一套计费（扣 AI 点数，不要求会员）；每次新开一个会话，记完就丢，
+/// 和聊天页发图走同一套会话、同一套计费（扣 AI 点数）；每次新开一个会话，记完就丢，
 /// 这一轮照常写进 AI 对话记录，用户在聊天记录里能看到，点开记下的流水可以修改或删除
 /// （历史记录里没有撤销按钮，撤销只在当场进行的那一轮上有）。
 /// 没同意「AI 记账说明」、不允许联网，或者 AI 拿不准要追问时，返回 `needsApp`，由快捷指令打开 App 手动记；
@@ -100,6 +105,11 @@ enum ScreenshotAutoBookkeeper {
         let mode = mode ?? .current()
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
+
+        // 会员功能：不是会员就不记。没登记会员状态时（单元测试、预览）不拦
+        if let membership = dependencies.membership, await !membership.refreshEntitlementsIfNeeded() {
+            return .needsMembership(text("shortcut.screenshot.auto.membership"))
+        }
 
         if mode == .onDevice {
             return await recordOnDevice(

@@ -17,6 +17,8 @@ struct ContentView: View {
     ///
     /// 引导写入时首页不能整棵重建，否则盖在上面的引导会跟着重建、从头再放一遍；启动页面的落点和 Tab 顺序由首页自己跟上。
     @State private var onboarding: OnboardingStore? = OnboardingStore.isCompleted() ? nil : OnboardingStore()
+    /// 截图记账因为不是会员打开了 App 时，在根视图上打开会员页。
+    @State private var isPresentingMembership = false
     /// 隐私政策同意状态；预览中没有注入时为 nil，按允许联网处理。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
 
@@ -70,6 +72,13 @@ struct ContentView: View {
                 screenshotRouter.isSignInRequested = false
                 signInPresentation.present(reason: .screenshotBookkeeping)
             }
+            // 截图记账因为不是会员打开了 App 时，直接打开会员页；开通后再截一次就会自动记
+            .onChange(of: screenshotRouter.isMembershipRequested, initial: true) { _, isRequested in
+                guard isRequested else { return }
+                screenshotRouter.isMembershipRequested = false
+                isPresentingMembership = true
+            }
+            .membershipSheet(isPresented: $isPresentingMembership)
             // 放在 syncEngineHost 里面，才能读到它注入的同步引擎
             .bookkeepingLifecycleHost()
             .signInPageHost()

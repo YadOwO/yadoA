@@ -466,6 +466,194 @@ struct YearReportFeatureDemo: View {
     }
 }
 
+// MARK: - 导出为 Excel
+
+/// 导出为 Excel 的演示：一张表格文件，“手指”点「导出」后明细一行行写进表里（日期、类型、分类、金额），
+/// 再点下面的「账户」页签换成账户表，停一会儿点回「明细」，从头再来。
+///
+/// 两张表叠在一起只换透明度，行也一直占着位置，演示弹层的高度不跟着跳。示例金额按账本币种换算取整，写成两位小数，和导出的表格一样。
+struct ExcelExportFeatureDemo: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 表格里的两张表。
+    enum Sheet: String, CaseIterable, Hashable {
+        /// 明细表。
+        case entries
+
+        /// 账户表。
+        case accounts
+
+        /// 页签文字的本地化键，和导出文件里的表名一样。
+        var titleKey: String { "excel_export.sheet.\(rawValue)" }
+    }
+
+    /// 明细表已经写上几行。
+    @State private var shownCount = 0
+
+    /// 现在看的是哪张表。
+    @State private var sheet: Sheet = .entries
+
+    @State private var tap = FeatureDemoTap()
+
+    /// “手指”点的导出按钮。
+    private static let exportTarget = "excel-export-demo-export"
+
+    var body: some View {
+        let sample = MembershipFeatureSamples.excelSheet(locale: locale, calendar: calendar, currencyCode: currencyCode)
+        FeatureDemoFrame(seed: 59, tap: tap) {
+            VStack(alignment: .leading, spacing: 12) {
+                fileSlip(sample.fileName)
+
+                ZStack(alignment: .topLeading) {
+                    entriesTable(sample.entries)
+                        .opacity(sheet == .entries ? 1 : 0)
+                    accountsTable(sample.accounts)
+                        .opacity(sheet == .accounts ? 1 : 0)
+                }
+                .animation(.easeInOut(duration: 0.25), value: sheet)
+
+                sheetSwitch
+
+                exportButton
+            }
+        }
+        .task { await play(rowCount: sample.entries.count) }
+    }
+
+    /// 文件小票：表格图标和文件名。
+    private func fileSlip(_ fileName: String) -> some View {
+        HStack(spacing: 10) {
+            BillImportBlobIcon(systemName: "tablecells", seed: 63, size: 32)
+            Text(fileName)
+                .font(.subheadline.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// 明细表：表头加粗，下面一道线，再往下是几行示例记录（没写上的行先透明）。
+    private func entriesTable(_ rows: [MembershipFeatureSamples.ExcelEntrySample]) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 7) {
+            GridRow {
+                Group {
+                    Text(text("excel_export.column.date"))
+                    Text(text("excel_export.column.type"))
+                    Text(text("excel_export.column.category"))
+                    Text(text("excel_export.column.amount"))
+                        .gridColumnAlignment(.trailing)
+                }
+                .font(.caption.weight(.semibold))
+            }
+            tableRule(seed: 151)
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                GridRow {
+                    Group {
+                        Text(row.date)
+                        Text(row.type)
+                        Text(row.category)
+                        Text(row.amount)
+                    }
+                    .opacity(shownCount > index ? 1 : 0)
+                    .offset(y: shownCount > index ? 0 : 6)
+                }
+            }
+        }
+        .font(.caption.monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
+    /// 账户表：名称、币种、余额 / 欠款。
+    private func accountsTable(_ rows: [MembershipFeatureSamples.ExcelAccountSample]) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 7) {
+            GridRow {
+                Group {
+                    Text(text("excel_export.account_column.name"))
+                    Text(text("excel_export.account_column.currency"))
+                    Text(text("excel_export.account_column.balance"))
+                        .gridColumnAlignment(.trailing)
+                }
+                .font(.caption.weight(.semibold))
+            }
+            tableRule(seed: 157)
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                GridRow {
+                    Text(row.name)
+                    Text(row.currencyCode)
+                    Text(row.balance)
+                }
+            }
+        }
+        .font(.caption.monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
+    /// 表头下面的一道铅笔线。
+    private func tableRule(seed: UInt64) -> some View {
+        HandDrawnRule(seed: seed)
+            .stroke(Color.primary.opacity(0.4), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            .frame(height: 3)
+    }
+
+    /// 表格底下的页签「明细 | 账户」，像表格软件里切工作表。
+    private var sheetSwitch: some View {
+        let options: [LedgerSwitch<Sheet>.Option] = Sheet.allCases.map { sheet in
+            LedgerSwitch<Sheet>.Option(value: sheet, title: text(sheet.titleKey), identifier: sheetTarget(sheet))
+        }
+        return LedgerSwitch(label: text("excel_export.entry.title"), selection: $sheet, options: options, size: .compact)
+    }
+
+    /// 「导出」按钮。
+    private var exportButton: some View {
+        Text(text("excel_export.action"))
+            .font(.subheadline.weight(.semibold))
+            .onAccentForeground()
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(Capsule().fill(Color.accentColor))
+            .featureDemoTapTarget(Self.exportTarget)
+    }
+
+    /// 一轮：点导出 → 明细一行行写上来 → 点「账户」看账户表 → 点回「明细」→ 收起，循环。
+    private func play(rowCount: Int) async {
+        guard !reduceMotion else {
+            shownCount = rowCount
+            return
+        }
+        while await featureDemoPause(0.9) {
+            tap.press(Self.exportTarget)
+            guard await featureDemoPause(0.25) else { return }
+            for index in 0 ..< rowCount {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { shownCount = index + 1 }
+                guard await featureDemoPause(0.32) else { return }
+            }
+            guard await featureDemoPause(1.2) else { return }
+            tap.press(sheetTarget(.accounts))
+            guard await featureDemoPause(0.15) else { return }
+            sheet = .accounts
+            guard await featureDemoPause(2.2) else { return }
+            tap.press(sheetTarget(.entries))
+            guard await featureDemoPause(0.15) else { return }
+            sheet = .entries
+            guard await featureDemoPause(1.0) else { return }
+            withAnimation(.easeOut(duration: 0.3)) { shownCount = 0 }
+        }
+    }
+
+    /// 页签的“手指”目标，同时是这个选项的自动化标识。
+    private func sheetTarget(_ sheet: Sheet) -> String {
+        "membership-preview-excel-sheet-\(sheet.rawValue)"
+    }
+
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
+    }
+}
+
 // MARK: - 示例数据
 
 /// 会员功能演示的示例数据：金额按人民币写好，换成账本币种后取个整（账本是美元时写 $ 并按汇率换成差不多的数），文字按当前语言。
@@ -795,6 +983,93 @@ enum MembershipFeatureSamples {
                     )
                 )
             }
+    }
+
+    // MARK: 导出为 Excel
+
+    /// 表格演示里明细表的一行，已经写成表格里的样子。
+    struct ExcelEntrySample {
+        /// 日期，`yyyy-MM-dd`。
+        let date: String
+
+        /// 类型：支出或收入。
+        let type: String
+
+        /// 分类名称。
+        let category: String
+
+        /// 两位小数的金额。
+        let amount: String
+    }
+
+    /// 表格演示里账户表的一行。
+    struct ExcelAccountSample {
+        /// 账户名称（用账户类型名）。
+        let name: String
+
+        /// 币种代码。
+        let currencyCode: String
+
+        /// 两位小数的余额或欠款。
+        let balance: String
+    }
+
+    /// 表格演示的一份示例：文件名和两张表的内容。
+    struct ExcelSheetSample {
+        /// 导出文件名，和真正导出时一样。
+        let fileName: String
+
+        /// 明细表的四行。
+        let entries: [ExcelEntrySample]
+
+        /// 账户表的三行。
+        let accounts: [ExcelAccountSample]
+    }
+
+    /// 表格演示的示例：这几天的午饭、打车、工资、购物四笔，加储蓄卡、现金、信用卡三个账户。
+    ///
+    /// - Parameters:
+    ///   - now: 现在；测试时传固定日期。
+    ///   - locale: 文字用的语言。
+    ///   - calendar: 日历。
+    ///   - currencyCode: 账本币种。
+    static func excelSheet(now: Date = .now, locale: Locale, calendar: Calendar, currencyCode: String) -> ExcelSheetSample {
+        let spends: [(days: Int, direction: BookkeepingEntryType, category: String, cny: Decimal)] = [
+            (-5, .expense, ExpenseCategory.dining.rawValue, 38),
+            (-4, .expense, ExpenseCategory.transportation.rawValue, 26),
+            (-2, .income, IncomeCategory.salary.rawValue, 12_000),
+            (0, .expense, ExpenseCategory.shopping.rawValue, 268),
+        ]
+        let today = calendar.startOfDay(for: now)
+        let entries: [ExcelEntrySample] = spends.map { spend in
+            let date = calendar.date(byAdding: .day, value: spend.days, to: today) ?? today
+            let day = TransactionDay.encode(date, calendar: calendar)
+            let item = BookkeepingCategoryCatalog.presets.resolvedItem(direction: spend.direction, key: spend.category)
+            return ExcelEntrySample(
+                date: BillImportDateMath.LocalDateTime(year: day / 10_000, month: day / 100 % 100, day: day % 100, secondOfDay: 0).dateText,
+                type: text(spend.direction == .income ? "excel_export.type.income" : "excel_export.type.expense", locale),
+                category: item.title(locale: locale),
+                amount: excelAmount(amount(spend.cny, currencyCode: currencyCode), locale: locale)
+            )
+        }
+        let balances: [(AccountType, Decimal)] = [(.debitCard, 58_300), (.cash, 1_260), (.creditCard, 8_500)]
+        let accounts: [ExcelAccountSample] = balances.map { type, cny in
+            ExcelAccountSample(
+                name: type.title(locale: locale),
+                currencyCode: currencyCode,
+                balance: excelAmount(amount(cny, currencyCode: currencyCode), locale: locale)
+            )
+        }
+        return ExcelSheetSample(
+            fileName: ExcelExportService.fileName(exportedAt: now, locale: locale, calendar: calendar),
+            entries: entries,
+            accounts: accounts
+        )
+    }
+
+    /// 金额写成表格里「#,##0.00」的样子。
+    private static func excelAmount(_ value: Decimal, locale: Locale) -> String {
+        value.formatted(.number.precision(.fractionLength(2)).locale(locale))
     }
 
     // MARK: 私有

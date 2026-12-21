@@ -152,8 +152,19 @@ final class BackupExportService {
     /// 在每次导出开始与启动期调用，覆盖分享面板打开期间进程被杀、
     /// 关闭回调未执行的残留场景。
     func sweepStaleExports() {
+        Self.removeFiles(in: exportDirectory, fileManager: fileManager)
+    }
+
+    /// 删掉目录里的全部普通文件（不进子目录）；尽力而为，目录不存在或删除失败都不报错。
+    ///
+    /// 备份导出和 Excel 导出（`ExcelExportService`）清扫各自的临时目录时共用。
+    ///
+    /// - Parameters:
+    ///   - directory: 要清扫的目录。
+    ///   - fileManager: 文件系统操作边界。
+    static func removeFiles(in directory: URL, fileManager: FileManager) {
         let fileURLs = (try? fileManager.contentsOfDirectory(
-            at: exportDirectory,
+            at: directory,
             includingPropertiesForKeys: [.isRegularFileKey]
         )) ?? []
         for fileURL in fileURLs
