@@ -28157,6 +28157,30 @@
         }
       }
     },
+    "developer.app.previewScreenshotIntro" : {
+      "comment" : "开发页：预览升级后弹一次的截图记账介绍，不改「看过」标记",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview Screenshot Bookkeeping Intro"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览截图记账介绍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預覽截圖記帳介紹"
+          }
+        }
+      }
+    },
     "developer.app.previewUpdateNotice" : {
       "comment" : "开发页按钮：用示例版本预览「发现新版本」弹层",
       "extractionState" : "manual",
@@ -43465,6 +43489,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每日記帳提醒"
+          }
+        }
+      }
+    },
+    "screenshot.intro.eyebrow" : {
+      "comment" : "截图记账介绍（升级后弹一次）：顶上一行的小字，前面一个红点",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新功能"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新功能"
+          }
+        }
+      }
+    },
+    "screenshot.intro.footnote" : {
+      "comment" : "截图记账介绍（升级后弹一次）：演示下面的一句，说明这是示例、设置要多久、之后去哪里找",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a sample. Setup takes about a minute. You can also find it later in Profile › Settings › Screenshot Bookkeeping."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是示例。跟着几步设好，约 1 分钟；之后也能在「我的 › 设置 › 截图记账」打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是範例。跟著幾步設定好，約 1 分鐘；之後也能在「我的 › 設定 › 截圖記帳」開啟。"
+          }
+        }
+      }
+    },
+    "screenshot.intro.later" : {
+      "comment" : "截图记账介绍（升级后弹一次）：关掉弹层，之后不再弹",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后再说"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後再說"
+          }
+        }
+      }
+    },
+    "screenshot.intro.setup" : {
+      "comment" : "截图记账介绍（升级后弹一次）：主按钮，在弹层里推到截图记账设置页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往設定"
           }
         }
       }

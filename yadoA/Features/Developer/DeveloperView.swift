@@ -149,6 +149,11 @@ struct DeveloperView: View {
                     AppUpdateNotice.shared.presentPreview()
                 }
                 .accessibilityIdentifier("developer-preview-update-notice")
+                // 升级后弹一次的截图记账介绍；预览不改「看过」标记
+                Button(text("developer.app.previewScreenshotIntro")) {
+                    ScreenshotIntroNotice.shared.presentPreview()
+                }
+                .accessibilityIdentifier("developer-preview-screenshot-intro")
                 Button(text("settings.onboarding.replay")) {
                     onboardingReplay = OnboardingStore(mode: .replay)
                 }
