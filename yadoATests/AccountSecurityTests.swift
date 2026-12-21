@@ -657,12 +657,6 @@ struct AccountSecurityTests {
         #expect(AuthConfig.prodGlobal.appleSocialConnectorID == "iyxaim1nvvp792xmq1fjr")
     }
 
-    @Test("设置页的「重看引导」只在 dev 显示，线上暂时隐藏")
-    func onboardingReplayOnlyInDev() {
-        #expect(AuthConfig.dev.isOnboardingReplayAvailable)
-        #expect(!AuthConfig.prodGlobal.isOnboardingReplayAvailable)
-    }
-
     @Test("语音耗时只在 dev 能点开明细，线上只留一行概要")
     func voiceTimingDetailOnlyInDev() {
         #expect(AuthConfig.dev.isVoiceTimingDetailAvailable)

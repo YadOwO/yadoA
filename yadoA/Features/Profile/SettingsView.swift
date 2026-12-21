@@ -7,7 +7,7 @@ import UIKit
 /// 分组顺序为通用、隐私与安全、记账、数据、关于、账号；「清除所有数据」在「数据」分组最后一行，红色显示，点了还要二次确认。
 /// 账号分组第一行进入「账号与安全」（登录方式、绑定邮箱、注销芽豆账号），第二行退出登录。
 /// 「关于」分组最后一行「给芽豆账本评分」，跳到 App Store 的写评论页。
-/// 「重看引导」按环境开关显示，线上暂时隐藏（`AuthConfig.isOnboardingReplayAvailable`）；「截图记账」两套环境都显示。
+/// 「重看引导」不在这里，在「开发」页（`DeveloperView`，只有从 Xcode 装的包才有）；「截图记账」两套环境都显示。
 struct SettingsView: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
@@ -79,8 +79,6 @@ struct SettingsView: View {
     @State private var isSignOutFailurePresented = false
     /// 正在退出登录（含退出前的最后一次同步）。
     @State private var isSigningOut = false
-    /// 正在重看的首次引导，每次打开时新建、从开场重新走；不写入数据，也不触发登录和同步。
-    @State private var onboardingReplay: OnboardingStore?
     /// 从“关于”分组打开的协议，在 App 内用 Safari 视图显示。
     @State private var presentedLegalDocument: LegalDocument?
 
@@ -212,19 +210,10 @@ struct SettingsView: View {
                 }
 
                 ProfileSettingsSection("settings.section.about") {
-                    // 线上暂时藏起重看引导，见 `AuthConfig.isOnboardingReplayAvailable`
-                    if AuthConfig.isOnboardingReplayAvailable {
-                        Button {
-                            onboardingReplay = OnboardingStore(mode: .replay)
-                        } label: {
-                            ProfileSettingsRow(titleKey: "settings.onboarding.replay", symbol: "leaf")
-                        }
-                        .accessibilityIdentifier("settings-onboarding-replay")
-                    }
-
+                    // 重看引导在「开发」页（只有从 Xcode 装的包有），这里只放协议和评分
                     ForEach(LegalDocument.allCases) { document in
-                        // 分隔线只画在两行之间：没有重看引导时，第一份协议上方不画
-                        if AuthConfig.isOnboardingReplayAvailable || document != LegalDocument.allCases.first {
+                        // 分隔线只画在两行之间，第一份协议上方不画
+                        if document != LegalDocument.allCases.first {
                             ProfileSettingsRowDivider()
                         }
 
@@ -367,20 +356,6 @@ struct SettingsView: View {
             Button(text("common.close"), role: .cancel) {}
         }
         .legalDocumentSheet($presentedLegalDocument)
-        // 用 item 呈现：同一次点击里先建状态再置 isPresented 时，封面内容会读到旧的空值而白屏
-        .fullScreenCover(item: $onboardingReplay) { replay in
-            OnboardingView(store: replay) {
-                // 纸已经撕走或淡出，底下就是设置页，直接收起封面，不再播一遍下滑
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    onboardingReplay = nil
-                }
-            }
-            .environment(authStore)
-            // 封面透明，撕下最后一页时露出底下的设置页
-            .presentationBackground(.clear)
-        }
         .alert(text("auth.sign_out.confirm.title"), isPresented: $isSignOutConfirmationPresented) {
             Button(text("auth.sign_out.action"), role: .destructive) {
                 Task {
