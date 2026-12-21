@@ -193,6 +193,8 @@ struct OnboardingView: View {
             OnboardingAccountStep(store: store, haptics: haptics, onContinue: next)
         case .voiceDemo:
             OnboardingVoiceDemoStep(haptics: haptics, onContinue: next)
+        case .screenshot:
+            OnboardingScreenshotStep(haptics: haptics, onContinue: next)
         case .insight:
             OnboardingInsightStep(haptics: haptics, onContinue: next)
         case .accounts:

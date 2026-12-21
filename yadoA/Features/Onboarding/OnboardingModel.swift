@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 /// 首次引导在纸上依次写下的每一行；原始值用于保存进度，不能随意改名。
 ///
@@ -14,6 +15,8 @@ enum OnboardingStep: String, Codable, CaseIterable {
     case account
     /// 演示：说一句话，同时记两笔、删一笔。
     case voiceDemo
+    /// 演示：付完款敲两下手机背面，自动记一笔（截图记账，会员功能）；只在 iPhone 上出现。
+    case screenshot
     /// 演示：钱花在哪、怎么变、还剩多少。
     case insight
     /// 建账户：钱放在哪。
@@ -244,6 +247,9 @@ final class OnboardingStore: Identifiable {
     /// 离线模式下引导跳过「芽豆账号」和「登录邀请」两行，它们都要联网；只是运行时状态，不写进进度。
     private(set) var isOffline = false
 
+    /// 是否出现截图记账那一行：它演示的是轻点手机背面，只有 iPhone 有，iPad 上不出现。
+    let showsScreenshotDemo: Bool
+
     private let defaults: UserDefaults
 
     /// 创建引导状态；首次引导读取上次没走完的进度。
@@ -251,13 +257,17 @@ final class OnboardingStore: Identifiable {
     /// - Parameters:
     ///   - mode: 引导用途。
     ///   - defaults: 保存进度的本机存储。
-    init(mode: Mode = .firstLaunch, defaults: UserDefaults = .standard) {
+    ///   - showsScreenshotDemo: 是否出现截图记账那一行；默认只在 iPhone 上出现，测试时可指定。
+    init(mode: Mode = .firstLaunch, defaults: UserDefaults = .standard, showsScreenshotDemo: Bool? = nil) {
         self.mode = mode
         self.defaults = defaults
+        self.showsScreenshotDemo = showsScreenshotDemo ?? (UIDevice.current.userInterfaceIdiom == .phone)
         let progress = mode == .firstLaunch
             ? defaults.data(forKey: Self.progressKey).flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
             : nil
-        step = progress?.step ?? .opening
+        // 进度停在截图记账、这台设备却不出现这一行（例如换到了 iPad）时，接着往后写
+        let savedStep = progress?.step ?? .opening
+        step = savedStep == .screenshot && !self.showsScreenshotDemo ? .insight : savedStep
         draft = progress?.draft ?? OnboardingDraft()
         answered = progress?.answered ?? []
     }
@@ -282,12 +292,14 @@ final class OnboardingStore: Identifiable {
     ///
     /// 新用户只在第一页之前被邀请登录一次；已有账号的人在隐私页底部就能登录，登录后紧接着问同步，
     /// 这样云端已有账户时可以跳过建账户，不会建出重复的账户。
+    /// 截图记账紧跟在语音演示后面，两种记法挨着讲；iPad 上没有这一行。
     /// - Parameter isSignedIn: 当前是否已登录：已登录时出现账号这一行、不再出现登录邀请。
     /// - Returns: 从开场到第一页的行；第一页总是最后一行。
     func sequence(isSignedIn: Bool) -> [OnboardingStep] {
+        let demos: [OnboardingStep] = showsScreenshotDemo ? [.voiceDemo, .screenshot, .insight] : [.voiceDemo, .insight]
         // 重看时跳过账号这一行和登录邀请，它们会真的登录、开同步
         if mode == .replay {
-            return [.opening, .privacy, .voiceDemo, .insight, .accounts, .plant]
+            return [.opening, .privacy] + demos + [.accounts, .plant]
         }
         var steps: [OnboardingStep] = [.opening, .privacy]
         // 离线模式（没同意隐私政策）不联网，跳过账号和登录邀请两行；
@@ -295,7 +307,7 @@ final class OnboardingStore: Identifiable {
         if !isOffline, isSignedIn || step == .account {
             steps.append(.account)
         }
-        steps += [.voiceDemo, .insight]
+        steps += demos
         if !draft.hasCloudAccounts {
             steps.append(.accounts)
         }
