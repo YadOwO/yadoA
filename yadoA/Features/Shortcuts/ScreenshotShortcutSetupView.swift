@@ -92,6 +92,8 @@ struct ScreenshotShortcutSetupView: View {
         }
         .membershipSheet(isPresented: $isPresentingMembership)
         .task { await refreshNotificationState() }
+        // 自己找到了截图记账，升级后的截图记账介绍就不用再弹了
+        .onAppear { ScreenshotIntroNotice.markSeen() }
         // 直接从设置进来时可能还没查过档位和余额，查一次好写出每张扣几点
         .task {
             if let points, points.tierList == nil {
