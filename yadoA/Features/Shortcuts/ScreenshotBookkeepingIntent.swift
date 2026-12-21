@@ -39,6 +39,8 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     /// 在主线程执行，和界面共用同一份登录状态和账本容器；冷启动时手动记账的请求保留到根视图出现。
     @MainActor
     func perform() async throws -> some IntentResult {
+        // 已经在用截图记账了，升级后的截图记账介绍不用再弹
+        ScreenshotIntroNotice.markSeen()
         let data = screenshot.data
         // 坏图、超大图直接报错，不扣点数、不打开 App
         _ = try ScreenshotBookkeepingRequest(data: data)

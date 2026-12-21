@@ -221,8 +221,16 @@ final class AppUpdateNotice {
     /// 本次启动是否已经查过（含正在查）；同一次启动不重复查。
     private var hasChecked = false
 
-    /// 本次启动是从小组件、控制中心按钮或截图记账打开的：这次不弹。
-    private var isSuppressedThisLaunch = false
+    /// 本次启动正在查 App Store（含等网络返回）；截图记账介绍等它查完再决定弹不弹，免得先弹介绍、查到新版本后又接着弹一层。
+    ///
+    /// 查询一直没开始（不允许联网、UI 自动化）时保持 false，介绍照常走自己的流程。
+    private(set) var isCheckingThisLaunch = false
+
+    /// 本次启动是从小组件、控制中心按钮或截图记账打开的：这次不弹。截图记账介绍（`ScreenshotIntroNotice`）也看它。
+    private(set) var isSuppressedThisLaunch = false
+
+    /// 本次启动已经弹过「发现新版本」：截图记账介绍这次就不接着弹了，免得连弹两层。
+    private(set) var hasPresentedThisLaunch = false
 
     /// 保存查询时间、查到的版本、跳过的版本、下次可弹的时间和产品页地址。
     private let defaults: UserDefaults
@@ -303,6 +311,9 @@ final class AppUpdateNotice {
     func checkIfNeeded(now: Date = .now) async {
         guard !hasChecked else { return }
         hasChecked = true
+        isCheckingThisLaunch = true
+        // 各条返回路径（含提前 return）都要清掉；待弹的版本在返回前已经记好，等的一方看到 false 时 pendingRelease 已就位
+        defer { isCheckingThisLaunch = false }
         await refreshFromAppStoreIfDue(now: now)
 
         guard let release = availableRelease,
@@ -358,6 +369,7 @@ final class AppUpdateNotice {
         guard let pendingRelease else { return }
         self.pendingRelease = nil
         presentedRelease = pendingRelease
+        hasPresentedThisLaunch = true
     }
 
     /// 弹层真正显示出来时调用：`remindInterval`（3 天）内不再弹。点「前往更新」「稍后提醒」或下滑关掉都按这个来。
@@ -393,9 +405,6 @@ final class AppUpdateNotice {
 /// 允许联网、首次引导和隐私政策同意卡都结束后才查；UI 自动化（`--ui-testing-in-memory`）下不查，免得弹层挡住用例。
 /// 查到新版本时如果界面上正开着别的弹层，每隔几秒看一次，等它们都关掉再弹。
 struct AppUpdateNoticeModifier: ViewModifier {
-    /// 等别的弹层关掉时，两次查看的间隔。
-    private static let presentationRetryInterval: Duration = .seconds(3)
-
     /// 全局提示状态。
     @State private var notice = AppUpdateNotice.shared
 
@@ -405,7 +414,7 @@ struct AppUpdateNoticeModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: canCheck) {
-                guard canCheck, !Self.isUITesting else { return }
+                guard canCheck, !LaunchPopupTiming.isUITesting else { return }
                 // 等启动动画和引导收尾的过渡走完再查，弹层不和它们抢
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }
@@ -413,11 +422,11 @@ struct AppUpdateNoticeModifier: ViewModifier {
                 // 查到时用户可能已经打开了记账页、聊天页等弹层，从根视图弹不出来：等它们都关掉再弹。
                 // 中途 canCheck 变化会取消这里，变回 true 时重新进来，待弹的版本还在，接着等
                 while notice.pendingRelease != nil, !Task.isCancelled {
-                    if Self.isScreenFree {
+                    if LaunchPopupTiming.isScreenFree {
                         notice.presentPending()
                         break
                     }
-                    try? await Task.sleep(for: Self.presentationRetryInterval)
+                    try? await Task.sleep(for: LaunchPopupTiming.retryInterval)
                 }
             }
             .sheet(item: $notice.presentedRelease) { release in
@@ -428,21 +437,6 @@ struct AppUpdateNoticeModifier: ViewModifier {
                 )
                 .onAppear { notice.markShown(release) }
             }
-    }
-
-    /// 是否在跑 UI 自动化。
-    private static var isUITesting: Bool {
-        ProcessInfo.processInfo.arguments.contains("--ui-testing-in-memory")
-    }
-
-    /// 界面上是不是没有别的弹层：App 在前台，而且前台场景的每个窗口都没有正在显示的弹层（sheet、全屏页、系统 alert）。
-    ///
-    /// SwiftUI 不提供「当前有没有弹层」的全局状态，这里直接看 UIKit 的 `presentedViewController`。
-    /// 应用锁在单独的高层级窗口里（`AppLockGate`），锁着时弹层出在锁屏底下，解锁后就能看到。
-    private static var isScreenFree: Bool {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else { return false }
-        return scene.windows.allSatisfy { $0.rootViewController?.presentedViewController == nil }
     }
 }
 

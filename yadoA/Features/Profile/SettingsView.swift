@@ -81,6 +81,8 @@ struct SettingsView: View {
     @State private var isSigningOut = false
     /// 从“关于”分组打开的协议，在 App 内用 Safari 视图显示。
     @State private var presentedLegalDocument: LegalDocument?
+    /// 页内轻提示，例如导出 Excel 完成后的「已导出」。
+    @State private var toast: AppToast?
 
     var body: some View {
         ScrollView {
@@ -182,8 +184,10 @@ struct SettingsView: View {
                     ProfileSettingsRowDivider()
 
                     // 导出为 Excel 是会员功能，给人看、能算的表格；上面的备份导出免费
-                    ExcelExportEntryView(container: modelContext.container)
-                        .labelStyle(ProfileExportLabelStyle())
+                    ExcelExportEntryView(container: modelContext.container) {
+                        toast = .success(text("excel_export.done"), accessibilityIdentifier: "excel-export-done-toast")
+                    }
+                    .labelStyle(ProfileExportLabelStyle())
 
                     ProfileSettingsRowDivider()
 
@@ -310,6 +314,7 @@ struct SettingsView: View {
         // 两栏右栏、iPad 横屏这类宽容器里居中排成一栏，设置项的标题和取值不会隔得太远
         .readableContentWidth()
         .paperPage()
+        .appToast($toast)
         .navigationTitle(text("settings.title"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isDefaultSelectionPresented) {
