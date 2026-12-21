@@ -71,7 +71,7 @@ nonisolated struct ExcelExportAccountRow: Equatable, Sendable {
     /// 当前余额；信用卡、负债这类账户是欠款，和账户页显示的数一样。
     var balance: Decimal
 
-    /// 是否计入净资产。
+    /// 是否计入净资产：和 `Account.countsTowardNetWorth` 同一口径，已停用的账户不计入。
     var countsTowardNetWorth: Bool
 
     /// 是否还在使用（没有停用）。

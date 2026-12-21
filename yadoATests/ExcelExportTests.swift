@@ -192,6 +192,44 @@ struct ExcelExportTests {
         #expect(cells == expectedCells)
     }
 
+    @Test("已停用但没关掉「计入净资产」的账户，账户表也写不计入，和账户页汇总口径一致")
+    func deactivatedAccountDoesNotCountTowardNetWorth() {
+        let created = Date(timeIntervalSince1970: 10)
+        let deactivated = Account(
+            id: UUID(),
+            typeRawValue: AccountType.cash.rawValue,
+            templateID: nil,
+            name: "旧钱包",
+            note: nil,
+            lastFourDigits: nil,
+            balance: 20,
+            currencyCode: "CNY",
+            createdAt: created,
+            updatedAt: created,
+            deactivatedAt: created.addingTimeInterval(1),
+            excludedFromNetWorth: false
+        )
+        let row = ExcelExportRows.account(deactivated, name: "旧钱包", locale: locale)
+        #expect(!row.countsTowardNetWorth)
+        #expect(!row.isActive)
+
+        let active = Account(
+            id: UUID(),
+            typeRawValue: AccountType.cash.rawValue,
+            templateID: nil,
+            name: "钱包",
+            note: nil,
+            lastFourDigits: nil,
+            balance: 20,
+            currencyCode: "CNY",
+            createdAt: created,
+            updatedAt: created
+        )
+        let activeRow = ExcelExportRows.account(active, name: "钱包", locale: locale)
+        #expect(activeRow.countsTowardNetWorth)
+        #expect(activeRow.isActive)
+    }
+
     @Test("找不到的账户写「未知账户」，字段组合损坏的流水不写进表格")
     func unknownAccountAndBrokenRows() throws {
         let orphan = try AccountTransaction.validatingExpense(

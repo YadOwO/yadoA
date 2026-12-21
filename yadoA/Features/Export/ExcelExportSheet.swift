@@ -72,7 +72,7 @@ struct ExcelExportSheet: View {
         }
         .sheet(item: shareItem, onDismiss: finishSharing) { item in
             DataExportShareSheet(url: item.url) {
-                didCompleteShare = true
+                markShareCompleted()
             }
         }
         .appHaptic(.error, trigger: flow.isFailed) { _, failed in failed }
@@ -179,6 +179,20 @@ struct ExcelExportSheet: View {
         if didCompleteShare {
             didCompleteShare = false
             dismiss()
+        }
+    }
+
+    /// 分享面板报告「真正完成」。
+    ///
+    /// 面板还开着（流程仍在分享状态）时只做标记，等 `finishSharing` 关弹层；
+    /// 回调晚于面板关闭到达时 `finishSharing` 已经跑过，不会再有人读标记，这里直接关弹层。
+    private func markShareCompleted() {
+        // 完成回调可能晚于内层 sheet 的 onDismiss 到达：此时流程已离开分享状态，
+        // 留下标记只会让下一次取消分享被误当成完成，所以直接关弹层、不动标记
+        if flow.shareItem == nil {
+            dismiss()
+        } else {
+            didCompleteShare = true
         }
     }
 

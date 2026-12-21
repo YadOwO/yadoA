@@ -183,7 +183,7 @@ enum ExcelExportRows {
             typeTitle: account.accountType?.title(locale: locale) ?? "",
             currencyCode: account.balanceCurrencyCode,
             balance: account.balance,
-            countsTowardNetWorth: !account.excludedFromNetWorth,
+            countsTowardNetWorth: account.countsTowardNetWorth,
             isActive: account.isActive,
             note: account.note
         )

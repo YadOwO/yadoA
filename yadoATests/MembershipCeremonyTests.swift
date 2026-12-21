@@ -44,7 +44,9 @@ struct MembershipCeremonyTests {
     @Test("解锁的功能：会员页权益里除了每月点数的几项，顺序和会员页一致")
     func unlockedPerksSkipPoints() {
         let ids = MembershipCeremonyView.unlockedPerks(monthlyPoints: 300).map(\.id)
-        let expected: [String] = ["breakdown", "analysis", "subscriptions", "recurring", "foreignCurrency"]
+        let expected: [String] = [
+            "screenshot", "breakdown", "analysis", "yearReport", "subscriptions", "recurring", "foreignCurrency", "excelExport",
+        ]
         #expect(ids == expected)
     }
 
