@@ -57,11 +57,6 @@ nonisolated enum AuthConfig {
         /// dev 清空 Logto 数据后连接器 ID 会变，要跟着改。
         let appleSocialConnectorID: String?
 
-        /// 这套环境的设置页「关于」里是否显示「重看引导」。
-        ///
-        /// 线上暂时只藏入口，首次引导和重看模式（`OnboardingStore(mode: .replay)`）的代码都保留；要放回来时把 prod 改为 true。
-        let isOnboardingReplayAvailable: Bool
-
         /// 这套环境的语音会话卡片上，耗时概要那一行能不能点开整棵耗时树（`VoiceTurnTimingView`）。
         ///
         /// 耗时概要本身只在 DEBUG 包和 TestFlight 包显示（`VoiceTimingFeature.isSummaryVisible`），这里只管能不能展开：
@@ -95,7 +90,6 @@ nonisolated enum AuthConfig {
         isEmailAccountAvailable: true,
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "5h6hh92rverfc70a38tk8",
-        isOnboardingReplayAvailable: true,
         isVoiceTimingDetailAvailable: true,
         // 交给 dev 包（top.yado1225.yadoA.dev）的模板
         screenshotShortcutTemplateURL: "https://www.icloud.com/shortcuts/a33c965ea06f4e6a8d0031b17d01b412",
@@ -116,7 +110,6 @@ nonisolated enum AuthConfig {
         isEmailAccountAvailable: true,
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "iyxaim1nvvp792xmq1fjr",
-        isOnboardingReplayAvailable: false,
         isVoiceTimingDetailAvailable: false,
         screenshotShortcutTemplateURL: "https://www.icloud.com/shortcuts/371a7a6fae0e47b8b494db824d28bd0d",
         screenshotShortcutTemplateURLEnglish: "https://www.icloud.com/shortcuts/3a7e41966d834a4592d82856baba9bd2"
@@ -137,7 +130,6 @@ nonisolated enum AuthConfig {
         isEmailAccountAvailable: prodGlobal.isEmailAccountAvailable,
         isPasswordChangeAvailable: prodGlobal.isPasswordChangeAvailable,
         appleSocialConnectorID: prodGlobal.appleSocialConnectorID,
-        isOnboardingReplayAvailable: prodGlobal.isOnboardingReplayAvailable,
         isVoiceTimingDetailAvailable: prodGlobal.isVoiceTimingDetailAvailable,
         screenshotShortcutTemplateURL: prodGlobal.screenshotShortcutTemplateURL,
         screenshotShortcutTemplateURLEnglish: prodGlobal.screenshotShortcutTemplateURLEnglish
@@ -240,9 +232,6 @@ nonisolated enum AuthConfig {
 
     /// 当前环境是否开放在 App 内关联 Apple。
     static var isAppleLinkAvailable: Bool { appleSocialConnectorID != nil }
-
-    /// 当前环境的设置页是否显示「重看引导」。
-    static var isOnboardingReplayAvailable: Bool { current.isOnboardingReplayAvailable }
 
     /// 当前环境的语音耗时概要能不能点开明细；为 false 时只显示一行概要。
     static var isVoiceTimingDetailAvailable: Bool { current.isVoiceTimingDetailAvailable }

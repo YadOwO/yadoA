@@ -9,6 +9,7 @@ import SwiftUI
 /// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
 /// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
 /// 「节日装饰」可以不改日期就让圣诞装饰一直显示或一直不显示（见 `ChristmasSeason`）。
+/// 「App」里有「重看引导」：从开场重新走一遍首次引导（重看模式，不改设置和账户），从 Xcode 装的包（Debug、DebugProd）都有。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
 struct DeveloperView: View {
@@ -56,6 +57,9 @@ struct DeveloperView: View {
 
     /// 最近一次「把账本币种改成该地区货币」的结果，显示在地区测试的脚注里。
     @State private var regionToolResult: String?
+
+    /// 正在重看的首次引导，每次打开时新建、从开场重新走；不写入数据，也不触发登录和同步。
+    @State private var onboardingReplay: OnboardingStore?
 
     var body: some View {
         Form {
@@ -145,6 +149,10 @@ struct DeveloperView: View {
                     AppUpdateNotice.shared.presentPreview()
                 }
                 .accessibilityIdentifier("developer-preview-update-notice")
+                Button(text("settings.onboarding.replay")) {
+                    onboardingReplay = OnboardingStore(mode: .replay)
+                }
+                .accessibilityIdentifier("developer-onboarding-replay")
             }
         }
         .navigationTitle(text("developer.title"))
@@ -156,6 +164,20 @@ struct DeveloperView: View {
                 pickedLineAvatarID = preset.id
                 isPickingLineAvatar = false
             }
+        }
+        // 用 item 呈现：同一次点击里先建状态再置 isPresented 时，封面内容会读到旧的空值而白屏
+        .fullScreenCover(item: $onboardingReplay) { replay in
+            OnboardingView(store: replay) {
+                // 纸已经撕走或淡出，底下就是开发页，直接收起封面，不再播一遍下滑
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    onboardingReplay = nil
+                }
+            }
+            .environment(authStore)
+            // 封面透明，撕下最后一页时露出底下的开发页
+            .presentationBackground(.clear)
         }
     }
 
