@@ -1048,7 +1048,6 @@ struct MembershipPerk: Identifiable, Equatable {
                 MembershipPerk(id: "subscriptions", symbol: "creditcard", titleKey: "membership.perk.subscriptions.title", detailKey: "membership.perk.subscriptions.detail", titleNumber: nil),
                 MembershipPerk(id: "recurring", symbol: "arrow.triangle.2.circlepath", titleKey: "membership.perk.recurring.title", detailKey: "membership.perk.recurring.detail", titleNumber: nil),
                 MembershipPerk(id: "foreignCurrency", symbol: "globe", titleKey: "membership.perk.foreignCurrency.title", detailKey: "membership.perk.foreignCurrency.detail", titleNumber: nil),
-                MembershipPerk(id: "excelExport", symbol: "tablecells", titleKey: "membership.perk.excelExport.title", detailKey: "membership.perk.excelExport.detail", titleNumber: nil),
             ]),
         ]
     }
