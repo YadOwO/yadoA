@@ -85,6 +85,9 @@ private struct HomeQueryContent: View {
     /// 是否打开「账本里像订阅」的候选清单。
     @State private var isLedgerFindingsPresented = false
 
+    /// 首页「会员快到期了」小卡上点了「看看」，打开会员页；挂在这一层，小卡收起时会员页不跟着关。
+    @State private var isRetentionMembershipPresented = false
+
     /// 当前已提交的月份；首次出现时按数据选定。放在这一层而不是按月重建的子视图里，iPhone Duo 开合时不丢。
     @State private var selectedMonth: HomeMonth?
 
@@ -269,6 +272,7 @@ private struct HomeQueryContent: View {
             rules: recurringRules,
             isFindingsPresented: $isLedgerFindingsPresented
         )
+        .membershipSheet(isPresented: $isRetentionMembershipPresented)
     }
 
     /// 当前月份的汇总和明细；由按月查询的 `HomeMonthQuery` 交来这个月的投影。
@@ -290,14 +294,21 @@ private struct HomeQueryContent: View {
                     monthPresentation: monthPresentation,
                     areAmountsVisible: $areAmountsVisible
                 )
+                // 关了自动续费的会员到期前 7 天，汇总框上面放一张「留下来」小卡；没有时不占位置
+                let retentionBanner = MembershipRetentionBanner {
+                    isRetentionMembershipPresented = true
+                }
                 // 大字号与紧凑高度下汇总可能很高，不适合压在明细上方。
                 let usesStackedHeader = dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
                 if usesStackedHeader {
                     // 此时汇总独立滚动，给原有月份手势列表保留空间。
                     ScrollView {
-                        // 滚动视图会裁掉超出顶边的内容，给会员印伸出汇总框顶的那一截留出位置
-                        header
-                            .padding(.top, 8)
+                        VStack(spacing: 0) {
+                            retentionBanner
+                            // 滚动视图会裁掉超出顶边的内容，给会员印伸出汇总框顶的那一截留出位置
+                            header
+                                .padding(.top, 8)
+                        }
                     }
                     .readableContentWidth()
                     .frame(maxHeight: geometry.size.height * 0.5)
@@ -336,9 +347,12 @@ private struct HomeQueryContent: View {
                 // 常规布局下汇总作为明细的顶部栏：流水从它下方滑过并在边缘柔和淡出，而不是被一刀切掉。
                 // 宽屏单栏时与明细一样居中排成阅读宽度，见 `readableContentWidth(sideMargin:)`
                 .paperTopBar(isEnabled: !usesStackedHeader) {
-                    header
-                        .frame(maxWidth: ReadableContentWidth.maxContentWidth)
-                        .frame(maxWidth: .infinity)
+                    VStack(spacing: 0) {
+                        retentionBanner
+                        header
+                    }
+                    .frame(maxWidth: ReadableContentWidth.maxContentWidth)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }

@@ -42,6 +42,7 @@ extension View {
 ///   选中的一档头上压一枚「新人专享」小签。订过又停掉的老用户有 Apple 给的回归优惠时优先显示它
 ///   （「¥18 首 3 个月 · 之后每月 ¥25」），小签换成「欢迎回来」。
 /// - 开通成功后在同一个舞台上播开通仪式（`MembershipCeremonyView`）；已经是会员时底部换成到期日和「管理订阅」。
+///   会员有挽留优惠时（`MembershipStore.retention`）底部多一张「留下来」或一行「换成年卡」，见 `MembershipRetentionViews.swift`。
 /// - 不登录也能看价格、开通和恢复购买（App 审核不允许要求先注册才能买）；每月点数登录后才发，底部用小字说明。
 /// - 只列已经上线的会员功能（审核会因为宣传没有的功能拒绝）；底部「全部权益」打开分组的完整列表。
 /// - 屏幕矮时整体收小，A 所在的一截先让出空间。
@@ -85,6 +86,12 @@ struct MembershipSheet: View {
     /// 是否点了「收下」，舞台正在淡出。
     @State private var isLeaving = false
 
+    /// 「换成年卡」确认弹层里的优惠；为 nil 时弹层收起。
+    @State private var switchConfirmOffer: MembershipStore.RetentionOffer?
+
+    /// 这次打开会员页里点过挽留优惠：办好时红勾落笔写出来；之前就办好的直接显示。
+    @State private var writesRetentionTick = false
+
     var body: some View {
         let welcome = store?.welcome
         ZStack {
@@ -117,6 +124,11 @@ struct MembershipSheet: View {
                 monthlyPoints: store?.monthlyPoints ?? MembershipStore.defaultMonthlyPoints,
                 isSignedIn: authStore.isAuthenticated
             )
+        }
+        .sheet(item: $switchConfirmOffer) { offer in
+            MembershipSwitchConfirmSheet(offer: offer) {
+                confirmSwitch(offer)
+            }
         }
         .alert(
             noticeTitle(store?.notice),
@@ -298,7 +310,7 @@ struct MembershipSheet: View {
     private func footer(store: MembershipStore) -> some View {
         VStack(spacing: 12) {
             if let membership = store.membership {
-                memberFooter(membership, monthlyPoints: store.monthlyPoints)
+                memberFooter(membership, store: store)
             } else if store.offers.isEmpty {
                 if store.isLoading {
                     ProgressView()
@@ -459,30 +471,134 @@ struct MembershipSheet: View {
     }
 
     /// 会员的底部：到期日、是否自动续费、管理订阅；点数不发到当前账号时（未登录、绑定在另一个账号）加一句说明。
-    private func memberFooter(_ membership: MembershipStore.Membership, monthlyPoints: Int) -> some View {
-        VStack(spacing: 10) {
+    ///
+    /// 有挽留优惠时（设计稿 `docs/prototypes/2026-12-20-retention-offers.html`）：关了自动续费的，到期日那行变小变淡，
+    /// 下面一张「留下来」的手绘框，「管理订阅」退成一行字，免得两个大按钮抢；月付满 3 个月的，到期日下面多一行「换成年卡」。
+    private func memberFooter(_ membership: MembershipStore.Membership, store: MembershipStore) -> some View {
+        let retention = store.retention
+        let keepCard = Self.keepCard(retention)
+        let switchRow = Self.switchRow(retention)
+        let isPurchasing = store.purchasingProductID != nil
+        // 有「留下来」那张卡时到期日那行变小变淡
+        let untilFont: Font = keepCard == nil ? .subheadline : .footnote
+        let untilColor: Color = keepCard == nil ? MembershipInk.label : MembershipInk.secondary
+        // 刚用优惠打开了自动续费，续期信息可能还没更新，先按办好的写
+        let renews = membership.willAutoRenew != false || keepCard?.isDone == true
+        let untilKey = renews ? "membership.member.renews_format" : "membership.member.ends_format"
+        return VStack(spacing: 10) {
             if let expiresAt = membership.expiresAt {
-                let key = membership.willAutoRenew == false ? "membership.member.ends_format" : "membership.member.renews_format"
-                Text(String(format: text(key), locale: locale, Self.dateText(expiresAt, locale: locale)))
-                    .font(.subheadline)
-                    .foregroundStyle(MembershipInk.label)
+                Text(String(format: text(untilKey), locale: locale, Self.dateText(expiresAt, locale: locale)))
+                    .font(untilFont)
+                    .foregroundStyle(untilColor)
                     .multilineTextAlignment(.center)
             }
-            if let note = Self.pointsRecipientNote(membership.pointsRecipient, monthlyPoints: monthlyPoints, locale: locale) {
+            if let note = Self.pointsRecipientNote(membership.pointsRecipient, monthlyPoints: store.monthlyPoints, locale: locale) {
                 quietNote(note)
             }
-            Button {
-                isManagingSubscriptions = true
-            } label: {
-                Text(text("ai.store.manageSubscriptions"))
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(MembershipInk.label)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .overlay(Capsule().strokeBorder(MembershipInk.label.opacity(0.85), lineWidth: 1.5))
-                    .contentShape(Capsule())
+            if let keepCard {
+                MembershipKeepCard(
+                    offer: keepCard.offer,
+                    isDone: keepCard.isDone,
+                    isPurchasing: isPurchasing,
+                    animatesTick: writesRetentionTick,
+                    onKeep: { redeem(keepCard.offer, store: store) }
+                )
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("membership-manage")
+            if let switchRow {
+                MembershipSwitchRow(
+                    offer: switchRow.offer,
+                    isDone: switchRow.isDone,
+                    confirmsOffer: switchRow.confirmsOffer,
+                    isPurchasing: isPurchasing,
+                    animatesTick: writesRetentionTick,
+                    onTap: {
+                        haptics.light()
+                        switchConfirmOffer = switchRow.offer
+                    }
+                )
+            }
+            if keepCard == nil {
+                Button {
+                    isManagingSubscriptions = true
+                } label: {
+                    Text(text("ai.store.manageSubscriptions"))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(MembershipInk.label)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .overlay(Capsule().strokeBorder(MembershipInk.label.opacity(0.85), lineWidth: 1.5))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("membership-manage")
+            } else {
+                Button(text("ai.store.manageSubscriptions")) {
+                    isManagingSubscriptions = true
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 15))
+                .foregroundStyle(MembershipInk.secondary)
+                .frame(minHeight: 32)
+                .accessibilityIdentifier("membership-manage")
+            }
+        }
+    }
+
+    /// 「留下来」那张卡要显示的优惠和是否已经办好；不是触点一时为 nil。
+    ///
+    /// - Parameter retention: 要显示的挽留优惠。
+    /// - Returns: 优惠和是否办好。
+    private static func keepCard(_ retention: MembershipStore.Retention?) -> (offer: MembershipStore.RetentionOffer, isDone: Bool)? {
+        switch retention {
+        case let .keep(offer)?:
+            return (offer, false)
+        case let .kept(offer)?:
+            return (offer, true)
+        default:
+            return nil
+        }
+    }
+
+    /// 「换成年卡」那一行要显示的优惠、是否已经换好、是否确定续费带着这个优惠；不是触点二时为 nil。
+    ///
+    /// - Parameter retention: 要显示的挽留优惠。
+    /// - Returns: 优惠和状态。
+    private static func switchRow(
+        _ retention: MembershipStore.Retention?
+    ) -> (offer: MembershipStore.RetentionOffer, isDone: Bool, confirmsOffer: Bool)? {
+        switch retention {
+        case let .switchToYearly(offer)?:
+            return (offer, false, false)
+        case let .switchedToYearly(offer, confirmsOffer)?:
+            return (offer, true, confirmsOffer)
+        default:
+            return nil
+        }
+    }
+
+    /// 「换成年卡」确认弹层里点了确认：先收起弹层（App Store 的确认和失败提示不叠在弹层上），再发起购买。
+    ///
+    /// - Parameter offer: 年付的挽留优惠。
+    private func confirmSwitch(_ offer: MembershipStore.RetentionOffer) {
+        switchConfirmOffer = nil
+        guard let store else { return }
+        redeem(offer, store: store)
+    }
+
+    /// 用挽留优惠续费：要签名、走 App Store 确认；办好后原地写红勾，没办成弹「没有扣款」的提示。
+    ///
+    /// - Parameters:
+    ///   - offer: 挽留优惠。
+    ///   - store: 会员状态。
+    private func redeem(_ offer: MembershipStore.RetentionOffer, store: MembershipStore) {
+        haptics.press()
+        // 在办好的那一刻之前打开，办好的一行出现时红勾才会落笔写出来
+        writesRetentionTick = true
+        Task {
+            if await store.purchaseRetentionOffer(offer) {
+                AppHaptics.play(.success)
+            } else if store.notice == .retentionFailed {
+                AppHaptics.play(.error)
+            }
         }
     }
 
@@ -538,13 +654,24 @@ struct MembershipSheet: View {
         guard let winBack = offer.winBackOffer else {
             return text(periodLabelKey(isYearly: isYearly, isIntro: offer.activeIntroOffer != nil))
         }
-        let span = Self.span(of: winBack)
-        switch (span.unit, span.count) {
+        return Self.offerSpanLabel(winBack, locale: locale)
+    }
+
+    /// 一个优惠（回归优惠、挽留优惠）覆盖多久：「首年」「首月」「首 3 个月」「首 14 天」。
+    ///
+    /// - Parameters:
+    ///   - offer: 优惠。
+    ///   - locale: 当前语言。
+    /// - Returns: 文案。
+    static func offerSpanLabel(_ offer: AIStoreSubscriptionOffer, locale: Locale) -> String {
+        let covered = Self.span(of: offer)
+        let text = { (key: String) in AccountLocalization.string(key, locale: locale) }
+        switch (covered.unit, covered.count) {
         case (.year, 1): return text("membership.plan.intro.year")
         case (.month, 1): return text("membership.plan.intro.month")
-        case (.year, _): return String(format: text("membership.plan.winback.years_format"), locale: locale, "\(span.count)")
-        case (.month, _): return String(format: text("membership.plan.winback.months_format"), locale: locale, "\(span.count)")
-        default: return String(format: text("membership.plan.winback.days_format"), locale: locale, "\(span.count)")
+        case (.year, _): return String(format: text("membership.plan.winback.years_format"), locale: locale, "\(covered.count)")
+        case (.month, _): return String(format: text("membership.plan.winback.months_format"), locale: locale, "\(covered.count)")
+        default: return String(format: text("membership.plan.winback.days_format"), locale: locale, "\(covered.count)")
         }
     }
 
@@ -586,7 +713,7 @@ struct MembershipSheet: View {
     ///
     /// - Parameter offer: 回归优惠。
     /// - Returns: 单位和数量，例如 (.month, 3)。
-    static func span(of offer: AIStoreWinBackOffer) -> (unit: AIStoreProduct.PeriodUnit, count: Int) {
+    static func span(of offer: AIStoreSubscriptionOffer) -> (unit: AIStoreProduct.PeriodUnit, count: Int) {
         let total = offer.totalDuration
         switch total.unit {
         case .week: return (.day, total.value * 7)
@@ -640,6 +767,16 @@ struct MembershipSheet: View {
     /// - Returns: 例如「2027年12月8日」「Dec 8, 2027」。
     static func dateText(_ date: Date, locale: Locale) -> String {
         date.formatted(Date.FormatStyle(date: .long, time: .omitted).locale(locale))
+    }
+
+    /// 挽留优惠里的日子：只写月和日，跟着当前语言。
+    ///
+    /// - Parameters:
+    ///   - date: 日子。
+    ///   - locale: 当前语言。
+    /// - Returns: 例如「12月28日」「Dec 28」。
+    static func shortDateText(_ date: Date, locale: Locale) -> String {
+        date.formatted(Date.FormatStyle().month(.abbreviated).day().locale(locale))
     }
 
     // MARK: - 收尾

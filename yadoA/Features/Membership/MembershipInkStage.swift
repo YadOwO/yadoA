@@ -24,6 +24,9 @@ nonisolated enum MembershipInk {
 
     /// 纸白按钮上的字。
     static let onLabel = Color(red: 0x13 / 255, green: 0x14 / 255, blue: 0x16 / 255)
+
+    /// 舞台上弹出的小弹层的底色（「换成年卡」的确认），比舞台中段略亮一点。
+    static let surface = Color(red: 0x1D / 255, green: 0x1E / 255, blue: 0x21 / 255)
 }
 
 /// 会员页的墨色舞台：中间偏上微亮、四角压暗，上半截铺一层同色的 A 暗纹，缓缓往上移。
