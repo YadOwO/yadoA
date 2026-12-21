@@ -70,12 +70,13 @@ struct ExcelExportEntryView: View {
         .membershipFeaturePreview(.excelExport, isPresented: $isPresentingFeaturePreview)
     }
 
-    /// 点了入口：会员新开一个导出流程，非会员打开功能演示。
+    /// 点了入口：会员新开一个导出流程（并重置导出完成标记），非会员打开功能演示。
     private func open() {
         guard !isLocked else {
             isPresentingFeaturePreview = true
             return
         }
+        didExport = false
         flow = ExcelExportFlow(service: ExcelExportService(container: container))
     }
 
