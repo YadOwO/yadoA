@@ -203,10 +203,12 @@ App Store：https://apps.apple.com/app/id6835818369
 
 整理日期：2026-12-20（**等 1.5 正式在 App Store 上架后再发**；视频直接用 `yado_run/public/video/yadoa-screenshot-zh.mp4` 和 `yadoa-screenshot-en.mp4`）。
 
+「截图不存相册」苹果没有官方说法，下面几篇先没写；维护者真机试过、确认照片「最近项目」里没多出截图后，可以加回去。锁屏只写「要先解锁才会记」：Intent 要求解锁，面容 ID 当场解开时会接着记。小红书那篇不写 App Store 和网址（会被限流）。
+
 ### 1. Reddit `r/shortcuts`（英文技术干货帖，AI 与搜索长尾权重极高）
 
 - **配图/视频**：附 `yadoa-screenshot-en.mp4`（66 秒演示视频）
-- **Title**：`I built a 2-action Back Tap / Action Button shortcut to log payment screenshots in the background (no Photos clutter, on-device OCR or AI)`
+- **Title**：`I built a 2-action Back Tap / Action Button shortcut to log payment screenshots in the background (on-device OCR or AI)`
 - **Body**：
 ```markdown
 Hi r/shortcuts — I'm the indie developer of **Yado Asset** (an iOS 18+ personal ledger), and in v1.5 I just shipped a **Screenshot Bookkeeping (beta)** App Intent wired up to a simple 2-action Shortcut:
@@ -216,8 +218,8 @@ Hi r/shortcuts — I'm the indie developer of **Yado Asset** (an iOS 18+ persona
 Bind it to **Settings › Accessibility › Touch › Back Tap › Double Tap** (or the **Action button**), and whenever you finish paying, double-tap the back of your iPhone and it logs the transaction in the background without opening the app.
 
 ### A few Shortcuts / App Intents details I cared about:
-- **Zero Photos / Clipboard clutter**: `Take Screenshot` pipes directly into the App Intent's `IntentFile` parameter—nothing is saved to your Photos library or pasted to the clipboard.
-- **No accidental lock-screen triggers**: the intent sets `authenticationPolicy = .requiresAuthentication`, so bumping the back of your phone while locked won't trigger bookkeeping or spend AI points.
+- **No clipboard juggling**: `Take Screenshot` pipes directly into the App Intent's `IntentFile` parameter, so nothing goes through the clipboard.
+- **No accidental lock-screen triggers**: the intent sets `authenticationPolicy = .requiresAuthentication`, so a locked phone has to be unlocked before anything is logged.
 - **24-hour duplicate guard**: we crop out the top 8% (status bar / Dynamic Island) and hash the screenshot pixels with SHA-256. Double-tapping the same screen twice won't double-log or double-charge (deleting the entry lets you re-capture it).
 - **Two recognition modes (Yado Asset Plus feature; switchable anytime without re-importing the shortcut)**:
   1. **On-device** (offline, no sign-in, uses no AI points): uses Apple Vision OCR + rules for common payment screens, matches accounts by card last-4 digits/name, and remembers the last category you picked for the same merchant.
@@ -242,7 +244,7 @@ In **v1.5**, I added **Screenshot Bookkeeping (beta)**:
 - Finish paying → double-tap the back of your iPhone (or press the Action button) → a 2-action Shortcut captures the screen and logs the entry in the background.
 - A banner notification shows what was recorded (e.g. merchant, amount, account) and dismisses itself; tap it to jump straight to that entry.
 - Choose **On-device recognition** (offline, no sign-in, uses no AI points; image stays on your iPhone) or **AI recognition** (reads broader receipts/currencies, uses AI points, sign-in required). Screenshot Bookkeeping is included with **Yado Asset Plus** (meanwhile, importing bills from other apps is now open to everyone without Plus).
-- Screenshots aren't saved to your Photos library, won't trigger on the lock screen, and are deduplicated for 24 hours.
+- A locked phone has to be unlocked first, and the same screenshot is deduplicated for 24 hours.
 
 Setup takes about a minute with a ready-made iCloud Shortcut template inside the app.
 
@@ -252,7 +254,7 @@ App Store: https://apps.apple.com/app/id6835818369
 
 ### 3. V2EX（`/go/apple`，中文分享帖）
 
-- **标题**：`给芽豆账本 1.5 加了「敲背面两下截屏记账」：快捷指令后台记完、不存相册，支持本机离线识别和 AI 识别二选一`
+- **标题**：`给芽豆账本 1.5 加了「敲背面两下截屏记账」：快捷指令后台记完，支持本机离线识别和 AI 识别二选一`
 - **正文**：
 ```markdown
 前段时间在 V2EX 分享过自己做的 iPhone 记账 App **芽豆账本（Yado Asset）**，刚推了 1.5 版本，把很多人呼声很高的 **「敲两下背面截屏记账（Beta）」** 做了出来，也把几个容易踩坑的细节顺手打磨掉了。
@@ -269,8 +271,8 @@ App Store: https://apps.apple.com/app/id6835818369
 1. **本机识别 vs AI 识别二选一（属于芽豆账本会员功能，同时 1.5 把「从其他 App 导入账单」改成了不需要会员、人人可用）**：
    - **本机识别**：走 Apple Vision 文字识别 + 规则，不联网、不登录、不用 AI 点数，截图只在手机本机处理。支持常见付款结果页和账单详情页，会按银行卡尾号和付款方式自动匹配账户，同一个商家下次自动沿用你上次选的分类；认不出或对不上账户时，会打开 App 并把截屏挂在手动记账表单上方给你对照填。
    - **AI 识别**：大多数付款页、小票、外币账单都能认，分类更准，需要登录和联网，每张按快捷语音档位扣 AI 点数（会员每月含 300 点）。
-2. **不污染相册**：快捷指令直接把截屏作为 `IntentFile` 传给 App Intent，不写入照片库，也不占剪贴板。
-3. **锁屏防误触 & 24 小时防重**：Intent 要求手机已解锁才运行；跳过顶部状态栏和灵动岛算 SHA-256 指纹，24 小时内同一页连敲两次不会重复记账、也不再扣点（删掉那笔流水后会重新允许记录）。
+2. **不绕剪贴板**：快捷指令直接把截屏作为 `IntentFile` 传给 App Intent，不占剪贴板。
+3. **锁屏要先解锁 & 24 小时防重**：Intent 要求手机已解锁才运行；跳过顶部状态栏和灵动岛算 SHA-256 指纹，24 小时内同一页连敲两次不会重复记账、也不再扣点（删掉那笔流水后会重新允许记录）。
 4. **小组件实时更新**：后台记完顺手刷新一次小组件摘要。
 
 目前还是 Beta，欢迎大家在常用付款页上测测本机识别的命中率，有认错的版式直接反馈，我继续补规则。
@@ -291,12 +293,11 @@ App Store: https://apps.apple.com/app/id6835818369
 · AI 识别：更多账单版式和外币也能认，分类更准（需登录联网，每张扣 AI 点数，会员每月含 300 点）
 
 几个顺手做掉的小细节：
-· 截屏直接传给快捷指令，不往相册里存垃圾图
-· 锁屏状态下敲背面不触发，不怕误触
+· 手机锁着要先解锁才会记，放兜里不怕误触
 · 同一张付款页 24 小时内连敲两次不会重复记账
 
-1 分钟配置好，教程和视频放官网了：my.yado1225.top/zh/works/yadoa/screenshot/
-App Store 搜「芽豆账本」或「Yado Asset」（iPhone，iOS 18+）。
+1 分钟配置好，设置页里就有教学视频。
+搜「芽豆账本」或「Yado Asset」（iPhone，iOS 18+）。
 
 #iPhone技巧 #轻点背面记账 #敲两下记账 #截屏记账 #自动记账 #快捷指令 #芽豆账本 #独立开发
 ```
