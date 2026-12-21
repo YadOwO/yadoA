@@ -53,11 +53,18 @@ struct ProfileSettingsRow: View {
     var valueTint: Color?
     /// 当前值文字变化时的过渡，例如余额用 `.numericText()` 滚动；为 `nil` 时用系统默认。
     var valueContentTransition: ContentTransition?
+    /// 标题后面是否贴「会员」小标：会员功能对当前用户锁着时传 true。
+    var showsMembershipBadge = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Label(AccountLocalization.string(titleKey, locale: locale), systemImage: symbol)
-                .labelStyle(ProfileSettingsLabelStyle())
+            HStack(spacing: 8) {
+                Label(AccountLocalization.string(titleKey, locale: locale), systemImage: symbol)
+                    .labelStyle(ProfileSettingsLabelStyle())
+                if showsMembershipBadge {
+                    MembershipBadge()
+                }
+            }
             Spacer(minLength: 4)
             valueText
             Image(systemName: "chevron.right")

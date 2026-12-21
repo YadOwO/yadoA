@@ -3,7 +3,11 @@ import SwiftUI
 /// 截图记账引导页：先选识别方式，再用一张示意图和四步卡片说明如何添加快捷指令、绑定轻点背面、开启通知。
 ///
 /// 记好的结果只用通知横幅提示，所以开通知单独一步，先说清楚没开就收不到、只能在快捷指令的提示框里点「完成」。
-/// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别免费但只认常见付款页，在步骤前面先说清楚。
+/// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别不用点数但只认常见付款页，在步骤前面先说清楚。
+///
+/// 截图记账是会员功能：谁都能进来看（这一页本身就是演示，不另弹功能演示），非会员标题旁贴「会员」小标，
+/// 第一步的「立即添加」换成「开通会员后添加」，点了打开会员页；开通后按钮换回来，接着往下设置。
+/// 真正拦的是后台：不是会员时截图不记（见 `ScreenshotAutoBookkeeper`），官网教程页的模板链接、会员到期后留在手机里的快捷指令都绕不过去。
 /// 头图下面有「看教学视频」，在 App 内打开官网的教学页。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
@@ -11,6 +15,10 @@ struct ScreenshotShortcutSetupView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// 当前账号的 AI 点数，用来在 AI 识别下面写明每张扣几点、余额还能截几张；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
+    /// 会员状态；没注入时（预览）按会员处理，不锁。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
+    /// 是否打开会员页（非会员点第一步的按钮时）。
+    @State private var isPresentingMembership = false
     @State private var cannotOpenShortcuts = false
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
@@ -82,6 +90,7 @@ struct ScreenshotShortcutSetupView: View {
             InAppSafariView(url: Self.tutorialURL(locale: locale))
                 .ignoresSafeArea()
         }
+        .membershipSheet(isPresented: $isPresentingMembership)
         .task { await refreshNotificationState() }
         // 直接从设置进来时可能还没查过档位和余额，查一次好写出每张扣几点
         .task {
@@ -104,7 +113,12 @@ struct ScreenshotShortcutSetupView: View {
             ScreenshotShortcutIllustration()
 
             VStack(spacing: 6) {
-                ScreenshotBetaBadge(title: text("shortcut.screenshot.beta"))
+                HStack(spacing: 6) {
+                    ScreenshotBetaBadge(title: text("shortcut.screenshot.beta"))
+                    if isLocked {
+                        MembershipBadge()
+                    }
+                }
                 Text(text("shortcut.screenshot.setup.hero.title"))
                     .font(.system(.title2, design: .serif, weight: .semibold))
                     .multilineTextAlignment(.center)
@@ -138,7 +152,7 @@ struct ScreenshotShortcutSetupView: View {
 
     // MARK: - 识别方式
 
-    /// 选识别方式：AI 识别（什么截图都认、扣点）和本机识别（免费、只认常见付款页），下面一句 Beta 提示。
+    /// 选识别方式：AI 识别（什么截图都认、扣点）和本机识别（不用点数、只认常见付款页），下面一句 Beta 提示。
     ///
     /// 选完马上存进偏好设置，下次轻点背面就按新的方式记，不用重新添加快捷指令。
     private var modePicker: some View {
@@ -296,22 +310,36 @@ struct ScreenshotShortcutSetupView: View {
         }
     }
 
-    /// 打开已发布的预设模板；新系统显示玻璃效果，iOS 18 保留原生实色按钮。
+    /// 截图记账对当前用户是否锁着（不是会员）；没注入会员状态时（预览）不锁。
+    private var isLocked: Bool {
+        !(membership?.isMember ?? true)
+    }
+
+    /// 打开已发布的预设模板；不是会员时换成「开通会员后添加」，点了打开会员页。
+    /// 新系统显示玻璃效果，iOS 18 保留原生实色按钮。
     @ViewBuilder
     private var addShortcutButton: some View {
+        let isLocked = isLocked
         let button = Button {
+            if isLocked {
+                isPresentingMembership = true
+                return
+            }
             openURL(AuthConfig.screenshotShortcutTemplateURL(for: locale)) { accepted in
                 cannotOpenShortcuts = !accepted
             }
         } label: {
-            Label(text("shortcut.screenshot.setup.open"), systemImage: "plus.circle.fill")
+            Label(
+                text(isLocked ? "shortcut.screenshot.setup.open.member" : "shortcut.screenshot.setup.open"),
+                systemImage: isLocked ? "lock.fill" : "plus.circle.fill"
+            )
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
                 .onAccentForeground()
         }
         .controlSize(.large)
-        .accessibilityIdentifier("screenshot-shortcut-create")
+        .accessibilityIdentifier(isLocked ? "screenshot-shortcut-membership" : "screenshot-shortcut-create")
 
         if #available(iOS 26, *) {
             button.buttonStyle(.glassProminent)

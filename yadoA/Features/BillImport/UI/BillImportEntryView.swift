@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 「设置 › 数据」里的「从其他 App 导入」：会员打开导入弹层，非会员先看会员功能演示。
+/// 「设置 › 数据」里的「从其他 App 导入」：点了打开导入弹层，人人可用（导入是搬进来的入口，不设会员门槛）。
 ///
 /// 和「从备份恢复」分开：恢复是整份替换，导入是往现有账本里加。和恢复、清除、撤销互斥，
 /// 有整体数据操作在进行时这一行不能点。
@@ -9,8 +9,6 @@ struct BillImportEntryView: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
-    /// 会员：导入是会员功能，没注入时不锁（预览）。
-    @Environment(MembershipStore.self) private var membership: MembershipStore?
     /// 登录状态和 AI 服务的凭证；没注入时按没登录处理。
     @Environment(AuthStore.self) private var authStore: AuthStore?
     /// 「AI 记账说明」的同意状态，和语音记账、AI 对话共用。
@@ -24,48 +22,26 @@ struct BillImportEntryView: View {
     /// 正在进行的导入；非 nil 时弹出导入弹层。
     @State private var flow: BillImportFlow?
 
-    /// 是否打开会员功能演示（非会员点入口时）。
-    @State private var isPresentingFeaturePreview = false
-
     /// 使用当前应用容器创建入口。
     init(container: ModelContainer) {
         self.container = container
-    }
-
-    /// 导入对当前用户是否锁着。
-    private var isLocked: Bool {
-        !(membership?.isMember ?? true)
     }
 
     var body: some View {
         Button {
             open()
         } label: {
-            Label {
-                HStack(spacing: 8) {
-                    Text(text("bill_import.entry.title"))
-                    if isLocked {
-                        MembershipBadge()
-                    }
-                }
-            } icon: {
-                Image(systemName: "tray.and.arrow.down")
-            }
+            Label(text("bill_import.entry.title"), systemImage: "tray.and.arrow.down")
         }
         .disabled(DataOperationActivity.shared.isRunning)
         .accessibilityIdentifier("settings-bill-import")
         .sheet(item: $flow) { flow in
             BillImportSheet(flow: flow, onRequestSignIn: requestSignIn)
         }
-        .membershipFeaturePreview(.billImport, isPresented: $isPresentingFeaturePreview)
     }
 
-    /// 点了入口：会员新开一个导入流程，非会员打开功能演示。
+    /// 点了入口：新开一个导入流程。
     private func open() {
-        guard !isLocked else {
-            isPresentingFeaturePreview = true
-            return
-        }
         flow = makeFlow()
     }
 

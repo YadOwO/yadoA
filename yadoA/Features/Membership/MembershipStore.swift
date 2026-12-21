@@ -473,6 +473,23 @@ final class MembershipStore {
         }
     }
 
+    /// 现在是不是会员；按缓存算出来不是时，先不联网读一次 StoreKit 的有效订阅再判断。
+    ///
+    /// 快捷指令在后台拉起 App 时界面没出现、没走过 `refresh()`：未登录开通的会员、兑换码开通的会员只记在 StoreKit 里，
+    /// 缓存里的会员状态也可能停在上一期。截图记账判断会员之前用它，免得把会员当成非会员拦下。
+    ///
+    /// - Returns: 是不是会员。
+    func refreshEntitlementsIfNeeded() async -> Bool {
+        guard !isMember else { return true }
+        switchAccountIfNeeded()
+        let owner = ownerKey
+        let latest = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
+        guard ownerKey == owner else { return isMember }
+        entitlements = latest
+        recomputeState()
+        return isMember
+    }
+
     /// UI 自动化和宣传图用：之后一律当作会员，会员功能都不锁。只在 DEBUG 包的测试启动参数下调用。
     func unlocksForTesting() {
         isUnlockedForTesting = true

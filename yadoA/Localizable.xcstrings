@@ -33641,30 +33641,6 @@
         }
       }
     },
-    "membership.group.ai" : {
-      "comment" : "会员权益分组：AI",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI"
-          }
-        }
-      }
-    },
     "membership.group.insight" : {
       "comment" : "会员权益分组：更深入的统计",
       "extractionState" : "manual",
@@ -33709,6 +33685,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "管得更多"
+          }
+        }
+      }
+    },
+    "membership.group.record" : {
+      "comment" : "会员权益分组名：截图记账和每月 AI 点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record with ease"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账更省事"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳更省事"
           }
         }
       }
@@ -34481,6 +34481,54 @@
         }
       }
     },
+    "membership.perk.excelExport.detail" : {
+      "comment" : "会员权益说明：导出为 Excel",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your records as a spreadsheet, ready for your computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账单导出成表格，用电脑查看、整理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳單匯出成表格，用電腦查看、整理"
+          }
+        }
+      }
+    },
+    "membership.perk.excelExport.title" : {
+      "comment" : "会员权益：导出为 Excel 表格（备份导出、导入都免费）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export to Excel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出为 Excel"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出為 Excel"
+          }
+        }
+      }
+    },
     "membership.perk.foreignCurrency.detail" : {
       "comment" : "会员页权益：外币记账的说明。",
       "extractionState" : "manual",
@@ -34649,26 +34697,74 @@
         }
       }
     },
-    "membership.perk.subscriptions.detail" : {
-      "comment" : "会员权益说明：免费版订阅上限",
+    "membership.perk.screenshot.detail" : {
+      "comment" : "会员权益说明：截图记账",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The free version holds up to 3"
+            "value" : "Double-tap the back of your iPhone to record a payment from a screenshot"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免费版最多 3 个"
+            "value" : "轻点手机背面，付款截图自动记一笔"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免費版最多 3 個"
+            "value" : "輕點手機背面，付款截圖自動記一筆"
+          }
+        }
+      }
+    },
+    "membership.perk.screenshot.title" : {
+      "comment" : "会员权益：截图记账",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot bookkeeping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記帳"
+          }
+        }
+      }
+    },
+    "membership.perk.subscriptions.detail" : {
+      "comment" : "会员权益说明：订阅的扣费日历，以及免费版订阅上限",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A calendar of charges; the free version holds up to 3"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扣费日历按天看；免费版最多 3 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扣費日曆按天看；免費版最多 3 個"
           }
         }
       }
@@ -34693,6 +34789,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訂閱不限個數"
+          }
+        }
+      }
+    },
+    "membership.perk.yearReport.detail" : {
+      "comment" : "会员权益说明：年度报告",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your year on one page: what you saved and where it went"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一年收支写成一页，存下多少、钱花在哪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一年收支寫成一頁，存下多少、錢花在哪"
+          }
+        }
+      }
+    },
+    "membership.perk.yearReport.title" : {
+      "comment" : "会员权益：账单里的年度报告（月度报告免费）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annual report"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年度报告"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "年度報告"
           }
         }
       }
@@ -35197,126 +35341,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會員功能"
-          }
-        }
-      }
-    },
-    "membership.preview.billImport.detail" : {
-      "comment" : "会员功能演示：导入账单的一句话说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bring in WeChat Pay and Alipay bills or spreadsheets from other budgeting apps, so your past spending is all in one place."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "微信、支付宝的账单和其他记账 App 的表格，一次导进来，以前的账也能一起看。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "微信、支付寶的帳單和其他記帳 App 的表格，一次匯進來，以前的帳也能一起看。"
-          }
-        }
-      }
-    },
-    "membership.preview.billImport.point1" : {
-      "comment" : "会员功能演示：导入账单的要点",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "WeChat Pay and Alipay are read directly; AI helps with other apps' spreadsheets"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "微信、支付宝直接认，其他记账 App 的表格 AI 帮忙认"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "微信、支付寶直接辨識，其他記帳 App 的表格 AI 幫忙辨識"
-          }
-        }
-      }
-    },
-    "membership.preview.billImport.point2" : {
-      "comment" : "会员功能演示：导入账单的要点",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See the count and check totals before importing; change categories as you like"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入前先看总数、核对合计，分类可以改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入前先看總數、核對合計，分類可以改"
-          }
-        }
-      }
-    },
-    "membership.preview.billImport.point3" : {
-      "comment" : "会员功能演示：导入账单的要点",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balances stay the same, and you can undo within 7 days"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不动账户余额，7 天内可以撤销"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不動帳戶餘額，7 天內可以還原"
-          }
-        }
-      }
-    },
-    "membership.preview.billImport.title" : {
-      "comment" : "会员功能演示：导入账单的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import from Other Apps"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入其他 App 的账单"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入其他 App 的帳單"
           }
         }
       }
@@ -43411,6 +43435,30 @@
         }
       }
     },
+    "shortcut.screenshot.auto.membership" : {
+      "comment" : "后台截图记账：不是会员时快捷指令里的提示，点「继续」打开 App 的会员页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot Bookkeeping is part of Plus. Tap Continue to open the app and join, then take the screenshot again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记账是会员功能。点「继续」打开 App 开通会员，开通后再截一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記帳是會員功能。點「繼續」開啟 App 開通會員，開通後再截一次。"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.auto.offline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43821,6 +43869,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即加入"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.open.member" : {
+      "comment" : "截图记账引导页第一步：不是会员时，「立即添加」换成这个按钮，点了打开会员页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Become a Member to Add"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开通会员后添加"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開通會員後加入"
           }
         }
       }
@@ -57271,23 +57343,24 @@
       }
     },
     "shortcut.screenshot.mode.on_device.detail" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Free and uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only, and reuses the category you picked last time for the same merchant."
+            "value" : "Uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only, and reuses the category you picked last time for the same merchant."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免费，不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，同一个商家按上次记的分类。"
+            "value" : "不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，同一个商家按上次记的分类。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "免費，不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，同一個商家照上次記的分類。"
+            "value" : "不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，同一個商家照上次記的分類。"
           }
         }
       }
