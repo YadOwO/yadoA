@@ -9,11 +9,11 @@
 | --- | --- | --- | --- | --- |
 | 线上 | 中文 | `top.yado1225.yadoA` | `芽豆账本截图记账.shortcut` | https://www.icloud.com/shortcuts/371a7a6fae0e47b8b494db824d28bd0d |
 | dev | 中文 | `top.yado1225.yadoA.dev` | `芽豆账本截图记账（dev）.shortcut` | https://www.icloud.com/shortcuts/a33c965ea06f4e6a8d0031b17d01b412 |
-| 线上 | 英文 | `top.yado1225.yadoA` | `Yado Asset Screenshot Bookkeeping.shortcut` | EN_PROD_LINK |
-| dev | 英文 | `top.yado1225.yadoA.dev` | `Yado Asset Screenshot Bookkeeping (dev).shortcut` | EN_DEV_LINK |
+| 线上 | 英文 | `top.yado1225.yadoA` | `Yado Asset Screenshot Bookkeeping.shortcut` | https://www.icloud.com/shortcuts/3a7e41966d834a4592d82856baba9bd2 |
+| dev | 英文 | `top.yado1225.yadoA.dev` | `Yado Asset Screenshot Bookkeeping (dev).shortcut` | https://www.icloud.com/shortcuts/0b2aa94371de47148f85c6ab7a2d0188 |
 
 - 链接写在 `AuthConfig` 各环境的 `screenshotShortcutTemplateURL`（中文）和 `screenshotShortcutTemplateURLEnglish`（英文），设置页「立即添加」按 App 界面语言打开其中一个：简体、繁体中文用中文那份，其他语言用英文那份。
-- 两个链接都在作者的快捷指令 App 里生成（2026-12-20），对应作者手机上那两个快捷指令。不要在快捷指令 App 里删掉它们或停止共享，否则链接失效。
+- 四个链接都在作者的快捷指令 App 里生成（2026-12-20，快捷指令经 iCloud 在手机和 Mac 间同步），对应作者快捷指令里同名的四个快捷指令。不要删掉它们或停止共享，否则链接失效。
 - 链接是生成那一刻的快照：只改 App 里的记账逻辑（AI、提示词、Intent 内部）不用动链接；只有模板本身要变（动作、参数、名称、图标，或 Intent 的标识、Bundle ID 变了）才要按下面的步骤重新生成链接、更新这里和 `AuthConfig`。
 - `ScreenshotBookkeeping.plist`：从线上 iCloud 模板下载的可读源文件。
 - `ScreenshotBookkeeping-en.plist`：英文模板的源文件，和上面只差第二步缓存的动作名（`Record from Screenshot`）。dev 版把 `top.yado1225.yadoA` 换成 `top.yado1225.yadoA.dev` 再签名。

@@ -99,7 +99,7 @@ nonisolated enum AuthConfig {
         isVoiceTimingDetailAvailable: true,
         // 交给 dev 包（top.yado1225.yadoA.dev）的模板
         screenshotShortcutTemplateURL: "https://www.icloud.com/shortcuts/a33c965ea06f4e6a8d0031b17d01b412",
-        screenshotShortcutTemplateURLEnglish: "EN_DEV_LINK"
+        screenshotShortcutTemplateURLEnglish: "https://www.icloud.com/shortcuts/0b2aa94371de47148f85c6ab7a2d0188"
     )
 
     /// 线上环境的美国服务器：中国大陆以外的账号（`ServerRegion.global`）。
@@ -119,7 +119,7 @@ nonisolated enum AuthConfig {
         isOnboardingReplayAvailable: false,
         isVoiceTimingDetailAvailable: false,
         screenshotShortcutTemplateURL: "https://www.icloud.com/shortcuts/371a7a6fae0e47b8b494db824d28bd0d",
-        screenshotShortcutTemplateURLEnglish: "EN_PROD_LINK"
+        screenshotShortcutTemplateURLEnglish: "https://www.icloud.com/shortcuts/3a7e41966d834a4592d82856baba9bd2"
     )
 
     /// 线上环境的广州服务器：App Store 地区为中国大陆的账号（`ServerRegion.mainland`），域名在美国那套前面加 `cn-`。
