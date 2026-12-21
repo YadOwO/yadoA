@@ -56062,6 +56062,28 @@
         }
       }
     },
+    "shortcut.screenshot.setup.tutorial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch the Tutorial Video"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看教学视频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看教學影片"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.mode.title" : {
       "localizations" : {
         "en" : {
