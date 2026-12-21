@@ -139,12 +139,25 @@ final class AIBillingAPI: AIBillingFetching {
         /// 会员页：档位、appAccountToken 和当前账号的会员状态（查询时服务端顺便补发当月会员点数）。
         case membership
 
+        /// `POST /v1/store/membership/offer-signature`：给会员页 `retentionOffers` 里的一个「商品 + 优惠」要促销优惠签名；登录与否都能要。
+        case retentionOfferSignature(productID: String, offerID: String)
+
         /// 上传交易的请求体。
         private nonisolated struct PurchaseBody: Encodable, Sendable {
             /// 本产品代号。
             let product: String
             /// StoreKit 2 交易的 jwsRepresentation。
             let signedTransaction: String
+        }
+
+        /// 要挽留优惠签名的请求体。
+        private nonisolated struct RetentionOfferSignatureBody: Encodable, Sendable {
+            /// 本产品代号。
+            let product: String
+            /// 要买的会员档位（完整商品 ID）。
+            let productId: String
+            /// 促销优惠 ID。
+            let offerId: String
         }
 
         /// 签到的请求体。
@@ -180,6 +193,7 @@ final class AIBillingAPI: AIBillingFetching {
             case .storeCatalog: "v1/store/catalog"
             case .submitPurchase: "v1/store/purchases"
             case .membership: "v1/store/membership"
+            case .retentionOfferSignature: "v1/store/membership/offer-signature"
             }
         }
 
@@ -208,20 +222,21 @@ final class AIBillingAPI: AIBillingFetching {
                     items.append(URLQueryItem(name: "cursor", value: cursor))
                 }
                 return items
-            case .models, .checkIn, .openCheckInGift, .devResetCheckIn, .submitPurchase:
+            case .models, .checkIn, .openCheckInGift, .devResetCheckIn, .submitPurchase, .retentionOfferSignature:
                 return []
             }
         }
 
-        /// HTTP 方法；签到、打开礼包、重置签到和上传交易是 POST。
+        /// HTTP 方法；签到、打开礼包、重置签到、上传交易和要挽留优惠签名是 POST。
         var httpMethod: String {
             switch self {
-            case .checkIn, .openCheckInGift, .devResetCheckIn, .submitPurchase: "POST"
+            case .checkIn, .openCheckInGift, .devResetCheckIn, .submitPurchase, .retentionOfferSignature: "POST"
             default: "GET"
             }
         }
 
-        /// 请求体：签到带本产品代号和是否用补签卡，打开礼包带要开第几次，重置签到带本产品代号和重置选项，上传交易带本产品代号和签名交易；其余没有。
+        /// 请求体：签到带本产品代号和是否用补签卡，打开礼包带要开第几次，重置签到带本产品代号和重置选项，上传交易带本产品代号和签名交易，
+        /// 要挽留优惠签名带本产品代号、商品 ID 和优惠 ID；其余没有。
         var httpBody: Data? {
             switch self {
             case let .checkIn(useCard):
@@ -238,6 +253,10 @@ final class AIBillingAPI: AIBillingFetching {
                 )
             case let .submitPurchase(signedTransaction):
                 try? JSONEncoder().encode(PurchaseBody(product: AIBillingAPI.product, signedTransaction: signedTransaction))
+            case let .retentionOfferSignature(productID, offerID):
+                try? JSONEncoder().encode(
+                    RetentionOfferSignatureBody(product: AIBillingAPI.product, productId: productID, offerId: offerID)
+                )
             default: nil
             }
         }
@@ -536,6 +555,16 @@ protocol AIMembershipFetching {
     /// - Returns: 会员页。
     /// - Throws: `AIBillingAPIError`。
     func fetchGuestMembershipPage(region: ServerRegion) async throws -> AIMembershipPage
+
+    /// 给会员页 `retentionOffers` 里的一个「商品 + 优惠」要促销优惠签名，购买前现要一次（签名 24 小时内有效）。
+    ///
+    /// - Parameters:
+    ///   - productID: 要买的会员档位（完整商品 ID）。
+    ///   - offerID: 促销优惠 ID。
+    ///   - guestRegion: 未登录时要连的服务器地区（不带凭证，签的是空的 appAccountToken）；登录时为 nil，带凭证连当前地区。
+    /// - Returns: 签名。
+    /// - Throws: `AIRetentionOfferSignatureError`。
+    func fetchRetentionOfferSignature(productID: String, offerID: String, guestRegion: ServerRegion?) async throws -> AIRetentionOfferSignature
 }
 
 extension AIBillingAPI: AIMembershipFetching {
@@ -550,5 +579,47 @@ extension AIBillingAPI: AIMembershipFetching {
             throw Self.error(statusCode: httpResponse.statusCode, route: .membership)
         }
         return try Self.decode(data)
+    }
+
+    func fetchRetentionOfferSignature(productID: String, offerID: String, guestRegion: ServerRegion?) async throws -> AIRetentionOfferSignature {
+        let route = Route.retentionOfferSignature(productID: productID, offerID: offerID)
+        let data: Data
+        let httpResponse: HTTPURLResponse
+        do {
+            if let guestRegion {
+                let endpoint = endpointOverride ?? AuthConfig.aiServiceURL(for: guestRegion)
+                (data, httpResponse) = try await perform(makeURLRequest(route, token: nil, endpoint: endpoint))
+            } else {
+                (data, httpResponse) = try await perform(route)
+            }
+        } catch let error as AIBillingAPIError {
+            throw AIRetentionOfferSignatureError.billing(error)
+        }
+        return try Self.retentionOfferSignature(statusCode: httpResponse.statusCode, data: data)
+    }
+
+    /// 把要签名的响应映射成签名或错误：200 解码签名；服务端不再给这个优惠签名时（400 `PROMO_OFFER_NOT_ALLOWED`、
+    /// 503 `PROMO_OFFER_NOT_CONFIGURED`）为 `.notOffered`；其余（含 429 次数太多）同 `error(statusCode:)`。
+    ///
+    /// - Parameters:
+    ///   - statusCode: HTTP 状态码。
+    ///   - data: 响应体。
+    /// - Returns: 签名。
+    /// - Throws: `AIRetentionOfferSignatureError`。
+    static func retentionOfferSignature(statusCode: Int, data: Data) throws -> AIRetentionOfferSignature {
+        if statusCode == 200 {
+            do {
+                return try decode(data)
+            } catch let error as AIBillingAPIError {
+                throw AIRetentionOfferSignatureError.billing(error)
+            }
+        }
+        let body = try? JSONDecoder().decode(ErrorBody.self, from: data)
+        switch (statusCode, body?.code) {
+        case (400, "PROMO_OFFER_NOT_ALLOWED"), (503, "PROMO_OFFER_NOT_CONFIGURED"):
+            throw AIRetentionOfferSignatureError.notOffered
+        default:
+            throw AIRetentionOfferSignatureError.billing(Self.error(statusCode: statusCode))
+        }
     }
 }

@@ -950,6 +950,11 @@ private final class DemoMembershipAPI: AIMembershipFetching {
         page(appAccountToken: nil)
     }
 
+    /// 宣传图里不是会员，没有挽留优惠，不签名。
+    func fetchRetentionOfferSignature(productID: String, offerID: String, guestRegion: ServerRegion?) async throws -> AIRetentionOfferSignature {
+        throw AIRetentionOfferSignatureError.notOffered
+    }
+
     /// 会员页：两档、每月 300 点、还不是会员；未登录时不带 appAccountToken。
     private func page(appAccountToken: UUID?) -> AIMembershipPage {
         AIMembershipPage(
