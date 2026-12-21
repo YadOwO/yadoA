@@ -114,6 +114,30 @@ struct AppUpdateNoticeTests {
         #expect(newer.pendingRelease?.version == "1.4.0")
     }
 
+    @Test("跳过版本会清掉 3 天等待：3 天内出了更新的版本马上弹，被跳过的版本仍不弹")
+    func skipClearsRemindWaitForNewerRelease() async throws {
+        let defaults = try Self.isolatedDefaults()
+        let log = RequestLog()
+        let first = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
+        await first.checkIfNeeded(now: Self.day(0))
+        let release = try #require(first.pendingRelease)
+        first.presentPending()
+        first.markShown(release, now: Self.day(0))
+        first.skip(release)
+
+        // 第 1 天 App Store 上还是 1.3.0：被跳过的版本不弹
+        let sameVersion = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.3.0")
+        await sameVersion.checkIfNeeded(now: Self.day(1))
+        #expect(sameVersion.pendingRelease == nil)
+
+        // 第 2 天（还在 markShown 记下的 3 天里）App Store 已经出了 1.4.0：不用等到第 3 天。
+        // 查询间隔是一天，所以放在上一次查询之后一天，确保这次真的去查了
+        let newer = Self.makeNotice(defaults: defaults, log: log, remoteVersion: "1.4.0")
+        await newer.checkIfNeeded(now: Self.day(2))
+        #expect(log.count == 3)
+        #expect(newer.pendingRelease?.version == "1.4.0")
+    }
+
     @Test("从小组件或截图记账打开的那次启动不弹，已经待弹的也撤掉")
     func suppressesForWidgetOrScreenshotLaunch() async throws {
         let defaults = try Self.isolatedDefaults()

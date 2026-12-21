@@ -56949,6 +56949,28 @@
           }
         }
       }
+    },
+    "shortcut.screenshot.local.no_rate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No CNY exchange rate on this device yet, so this amount can’t be converted. Open the app to record it yourself."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机还没有人民币汇率，换算不了这笔金额，打开 App 手动记吧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機還沒有人民幣匯率，換算不了這筆金額，開啟 App 手動記吧。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

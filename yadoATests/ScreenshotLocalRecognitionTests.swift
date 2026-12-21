@@ -262,6 +262,33 @@ struct ScreenshotLocalRecognitionTests {
         ) == .unrecognized)
     }
 
+    @Test("账本不是人民币、本机又没有人民币汇率：不是「账本打不开」，打开 App 手动记")
+    func reportsMissingExchangeRateInsteadOfLedgerFailure() async throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        // XTS 是 ISO 留给测试用的代码，任何汇率表里都没有；最早的账户币种就是账本币种
+        _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", currencyCode: "XTS", in: container)
+
+        #expect(ScreenshotLocalBookkeeper.record(
+            lines: Self.weChatTransfer, container: container, locale: locale, calendar: calendar, now: now
+        ) == .exchangeRateUnavailable)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<AccountTransaction>()) == 0)
+
+        let suite = "screenshot-local-rate-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let outcome = await ScreenshotAutoBookkeeper.record(
+            imageData(),
+            dependencies: ScreenshotAutoBookkeepingDependencies(),
+            duplicates: ScreenshotDuplicateGuard(defaults: defaults),
+            mode: .onDevice,
+            openContainer: { dataContainer },
+            recognizeText: { _ in Self.weChatTransfer }
+        )
+        let appLocale = ScreenshotAutoBookkeeper.appLocale()
+        #expect(outcome == .needsApp(AccountLocalization.string("shortcut.screenshot.local.no_rate", locale: appLocale)))
+    }
+
     @Test("选了本机识别：没登录也能记，不碰 AI；同一张截图再记提示重复；没认出时打开 App 手动记")
     func onDeviceModeRecordsWithoutSignIn() async throws {
         let suite = "screenshot-local-\(UUID().uuidString)"
@@ -341,11 +368,12 @@ struct ScreenshotLocalRecognitionTests {
         template: String?,
         name: String,
         lastFour: String? = nil,
+        currencyCode: String = "CNY",
         in container: ModelContainer
     ) throws -> UUID {
         let account = Account(
             id: UUID(), typeRawValue: type.rawValue, templateID: template, name: name,
-            note: nil, lastFourDigits: lastFour, balance: 1000, currencyCode: "CNY",
+            note: nil, lastFourDigits: lastFour, balance: 1000, currencyCode: currencyCode,
             createdAt: now, updatedAt: now
         )
         let context = ModelContext(container)
