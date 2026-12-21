@@ -30050,6 +30050,30 @@
         }
       }
     },
+    "excel_export.done" : {
+      "comment" : "导出为 Excel：分享面板完成（存到文件或发出去）、弹层关掉后，设置页顶部的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excel file exported"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excel 已导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excel 已匯出"
+          }
+        }
+      }
+    },
     "excel_export.entry.title" : {
       "comment" : "设置 › 数据：导出为 Excel 的入口（会员功能），也是导出弹层的标题",
       "extractionState" : "manual",

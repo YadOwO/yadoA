@@ -3,7 +3,7 @@ import SwiftUI
 /// 「导出为 Excel」弹层：一页选时间范围（全部 / 今年 / 自定义），下面一行说表格里有什么，底部「导出」。
 ///
 /// 点「导出」后在后台生成表格，好了直接弹系统分享面板（存到「文件」、发给别人都行）；
-/// 分享真正完成（不是取消）后弹层跟着关掉。导出失败时弹提示，可以重试。
+/// 分享真正完成（不是取消）后弹层跟着关掉，并通过 `onExported` 告诉入口，由设置页弹「已导出」轻提示。导出失败时弹提示，可以重试。
 struct ExcelExportSheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
@@ -11,6 +11,9 @@ struct ExcelExportSheet: View {
 
     /// 这次导出的流程。
     let flow: ExcelExportFlow
+
+    /// 分享真正完成、弹层要关掉时调用一次。
+    let onExported: () -> Void
 
     /// 选的时间范围，默认全部。
     @State private var rangeOption: ExcelExportRangeOption = .all
@@ -29,9 +32,12 @@ struct ExcelExportSheet: View {
 
     /// 用一个流程创建弹层；自定义范围默认本月初到今天，和搜索页的日期筛选一致。
     ///
-    /// - Parameter flow: 这次导出的流程。
-    init(flow: ExcelExportFlow) {
+    /// - Parameters:
+    ///   - flow: 这次导出的流程。
+    ///   - onExported: 分享真正完成、弹层要关掉时调用一次。
+    init(flow: ExcelExportFlow, onExported: @escaping () -> Void = {}) {
         self.flow = flow
+        self.onExported = onExported
         let calendar = TransactionDay.gregorianCalendar(basedOn: .current)
         let today = calendar.startOfDay(for: .now)
         _customStart = State(initialValue: calendar.dateInterval(of: .month, for: today)?.start ?? today)
@@ -178,6 +184,7 @@ struct ExcelExportSheet: View {
         flow.finishSharing()
         if didCompleteShare {
             didCompleteShare = false
+            onExported()
             dismiss()
         }
     }
@@ -190,6 +197,7 @@ struct ExcelExportSheet: View {
         // 完成回调可能晚于内层 sheet 的 onDismiss 到达：此时流程已离开分享状态，
         // 留下标记只会让下一次取消分享被误当成完成，所以直接关弹层、不动标记
         if flow.shareItem == nil {
+            onExported()
             dismiss()
         } else {
             didCompleteShare = true
