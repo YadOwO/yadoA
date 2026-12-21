@@ -50,7 +50,7 @@ App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳�
 - **描述**：在「克制审美」一段后面加「敲两下截图记账（会员）」一段（中文三条、英文两条）；日常工具里加「导入其他记账 App 的账单，不需要会员」（英文放不下，只写在中文）；会员段补上截图记账、年度报告、导出为 Excel，「不需要会员」那句补上导入账单，并把「数据导出」写成「导出全部数据」，和会员的「导出为 Excel」分开。英文线上已 3998/4000，为放下新段落，删了开头第二段的最后一句、AI 点数和会员段里几处重复的半句，没有动审核必需的条款。
 - **关键词**：简繁各加「截屏记账、截图记账、自动记账」（繁体「截屏記帳、截圖記帳、自動記帳」），去掉「存钱、明细、提醒」（「省钱」还在）；英文加 `screenshot`，去掉 `cash,card`。
 - **不写「Beta」**：商店文字里写 beta 容易被审核按 2.2（测试版不上架）挑出来；App 里和官网照常标 Beta。
-- **先不写「不存相册」**：快捷指令「截屏」动作截的图进不进相册，苹果没有官方说法；维护者真机试过、确认最近项目里没多出截图后，再在描述里加「截图不存进相册」。
+- **「截图不存进相册」**：苹果对快捷指令「截屏」动作截的图进不进相册没有官方说法；2026-12-21 维护者用 TestFlight 1.5 (4) 真机试过，相册里没多出截图，描述的截图记账一段加上了这句。英文为了放下这句，删了「日常工具」里重复的 ledger currency settings（会员段「不需要会员」那句还有），通知那句缩成 shows the entry。
 - **锁屏**：写「手机锁着时要先解锁才会记」，不写「锁屏不触发」：Intent 要求解锁，面容 ID 当场解开时会接着记。
 
 ## 〇、怎么用
@@ -69,7 +69,7 @@ App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳�
 | 名称 | 30 | 23 | 27 | 23 | 27 |
 | 副标题 | 30 | 19 | 30 | 19 | 30 |
 | 宣传文本 | 170 | 110 | 168 | 110 | 168 |
-| 描述 | 4000 | 1878 | 3995 | 1892 | 3995 |
+| 描述 | 4000 | 1886 | 3996 | 1901 | 3996 |
 | 关键词 | 100 | 99 | 98 | 96 | 98 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
@@ -225,7 +225,7 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 【敲两下截图记账（会员）】
 · 付完款停在付款结果页，敲两下 iPhone 背面（或按操作按钮），后台自动记一笔，不用打开 App；通知告诉你记了哪一笔，点一下就能查看。
 · 识别方式二选一：本机识别不联网、不用 AI 点数，支持常见的付款结果页和账单详情页；AI 识别能认更多版式，每张消耗 AI 点数，需要登录、联网。
-· 同一张截图 24 小时内不会重复记，也不再扣点；手机锁着时要先解锁才会记。
+· 截图不存进相册；同一张截图 24 小时内不会重复记，也不再扣点；手机锁着时要先解锁才会记。
 
 【账户与净资产】
 · 现金、储蓄卡、信用卡、虚拟账户、投资、负债、债权，都可以建成账户，放在一处看。
@@ -271,7 +271,7 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 用户协议（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隐私政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1878 / 4000
+字数：1886 / 4000
 
 ### 关键词
 
@@ -325,8 +325,8 @@ CRAFTED DESIGN & SILKY INTERACTION
 • Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
-• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows what was recorded.
-• Read it on device (offline, no AI points) or with AI (uses AI points).
+• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
+• Read it on device (offline, no AI points) or with AI (uses AI points). Screenshots aren't saved to Photos.
 
 ACCOUNTS AND NET WORTH
 • Cash, debit cards, credit cards, virtual accounts, investments, debts and receivables in one view.
@@ -340,7 +340,7 @@ CHARTS
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
 • Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
 • Recurring: rent and regular items log automatically when due. Up to 3, or unlimited with Yado Asset Plus.
-• Daily reminder, keyword/date search, custom categories, and ledger currency settings.
+• Daily reminder, keyword/date search and custom categories.
 • Foreign-currency entries (Yado Asset Plus): record in another currency, converted to your main currency.
 
 OPTIONAL VOICE ENTRY & YADO ASSISTANT
@@ -368,7 +368,7 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3995 / 4000
+字数：3996 / 4000
 
 ### 关键词
 
@@ -424,7 +424,7 @@ ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receip
 【敲兩下截圖記帳（會員）】
 · 付完款停在付款結果頁，敲兩下 iPhone 背面（或按動作按鈕），背景自動記一筆，不用開啟 App；通知告訴你記了哪一筆，點一下就能查看。
 · 辨識方式二選一：本機辨識不連網、不用 AI 點數，支援常見的付款結果頁和帳單詳情頁；AI 辨識能認更多版式，每張消耗 AI 點數，需要登入、連網。
-· 同一張截圖 24 小時內不會重複記，也不再扣點；手機鎖著時要先解鎖才會記。
+· 截圖不會存進相簿；同一張截圖 24 小時內不會重複記，也不再扣點；手機鎖著時要先解鎖才會記。
 
 【帳戶與淨資產】
 · 現金、金融卡、信用卡、虛擬帳戶、投資、負債、債權，都可以建成帳戶，放在一起看。
@@ -470,7 +470,7 @@ ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receip
 使用者條款（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隱私權政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1892 / 4000
+字数：1901 / 4000
 
 ### 繁體關鍵詞
 
@@ -518,8 +518,8 @@ CRAFTED DESIGN & SILKY INTERACTION
 • Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
-• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows what was recorded.
-• Read it on device (offline, no AI points) or with AI (uses AI points).
+• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
+• Read it on device (offline, no AI points) or with AI (uses AI points). Screenshots aren't saved to Photos.
 
 ACCOUNTS AND NET WORTH
 • Cash, debit cards, credit cards, virtual accounts, investments, debts and receivables in one view.
@@ -533,7 +533,7 @@ CHARTS
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
 • Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
 • Recurring: rent and regular items log automatically when due. Up to 3, or unlimited with Yado Asset Plus.
-• Daily reminder, keyword/date search, custom categories, and ledger currency settings.
+• Daily reminder, keyword/date search and custom categories.
 • Foreign-currency entries (Yado Asset Plus): record in another currency, converted to your main currency.
 
 OPTIONAL VOICE ENTRY & YADO ASSISTANT
@@ -561,7 +561,7 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3995 / 4000
+字数：3996 / 4000
 
 ### 英式英文关键词
 
@@ -886,22 +886,22 @@ EOF
 名称 | zh-Hans | 23 | 30 | 未超限
 副标题 | zh-Hans | 19 | 30 | 未超限
 宣传文本 | zh-Hans | 110 | 170 | 未超限
-描述 | zh-Hans | 1878 | 4000 | 未超限
+描述 | zh-Hans | 1886 | 4000 | 未超限
 关键词 | zh-Hans | 99 | 100 | 未超限
 名称 | en-US | 27 | 30 | 未超限
 副标题 | en-US | 30 | 30 | 未超限
 宣传文本 | en-US | 168 | 170 | 未超限
-描述 | en-US | 3995 | 4000 | 未超限
+描述 | en-US | 3996 | 4000 | 未超限
 关键词 | en-US | 98 | 100 | 未超限
 名称 | zh-Hant | 23 | 30 | 未超限
 副标题 | zh-Hant | 19 | 30 | 未超限
 宣传文本 | zh-Hant | 110 | 170 | 未超限
-描述 | zh-Hant | 1892 | 4000 | 未超限
+描述 | zh-Hant | 1901 | 4000 | 未超限
 关键词 | zh-Hant | 96 | 100 | 未超限
 名称 | en-GB | 27 | 30 | 未超限
 副标题 | en-GB | 30 | 30 | 未超限
 宣传文本 | en-GB | 168 | 170 | 未超限
-描述 | en-GB | 3995 | 4000 | 未超限
+描述 | en-GB | 3996 | 4000 | 未超限
 关键词 | en-GB | 98 | 100 | 未超限
 关键词检查 zh-Hans：通过
 关键词检查 en-US：通过
