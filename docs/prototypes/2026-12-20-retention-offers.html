@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>留住会员 · 两处续费优惠 · 样稿</title>
+<style>
+@font-face { font-family: "NY"; src: url("file:///System/Library/Fonts/NewYork.ttf"); }
+:root { --slow: 1; }
+[data-hd] { position: relative; isolation: isolate; }
+body {
+  --paper: #F2EFE7; --surface: #FBF9F3; --label: #000; --l2: rgba(60,60,67,.6); --l3: rgba(60,60,67,.3);
+  --red: #D5452B; --red2: #C23A22; --accent: #17181A; --onaccent: #F2EFE7;
+}
+body.dark {
+  --paper: #101112; --surface: #1B1C1E; --label: #fff; --l2: rgba(235,235,245,.6); --l3: rgba(235,235,245,.3);
+  --red: #F0674C; --red2: #D5452B; --accent: #F2EFE7; --onaccent: #101112;
+}
+/* 墨色舞台：深浅模式都一样（会员页固定深色） */
+.ink { --paper: #131416; --surface: #1D1E21; --label: #F1EFE8; --l2: rgba(241,239,232,.58); --l3: rgba(241,239,232,.26); --accent: #F1EFE8; --onaccent: #131416; --red: #E0553A; --red2: #C23A22; color: var(--label); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #DCD9D1; font-family: -apple-system, "PingFang SC", sans-serif; color: #1d1c1a; padding: 28px 32px; }
+body.dark { background: #2a2a2c; color: #e8e6e0; }
+.serif { font-family: "NY", ui-serif, "PingFang SC", serif; }
+.top { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.top h1 { font-size: 22px; }
+.btn { font-size: 13px; padding: 6px 12px; border-radius: 14px; background: #1d1c1a; color: #fff; cursor: pointer; user-select: none; }
+.btn.off { background: #fff; color: #1d1c1a; box-shadow: 0 0 0 1px #bbb inset; }
+p.lead { font-size: 13.5px; margin: 6px 0 22px; line-height: 1.7; max-width: 1320px; opacity: .85; }
+h2.sec { font-size: 17px; margin: 8px 0 12px; }
+.row { display: flex; gap: 36px; margin-bottom: 40px; align-items: flex-start; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 10px; width: 393px; }
+.label { font-size: 15px; font-weight: 600; min-height: 98px; }
+.label small { display: block; font-weight: 400; font-size: 12.5px; margin-top: 4px; line-height: 1.6; opacity: .78; }
+.note { font-size: 12.5px; line-height: 1.75; opacity: .88; background: rgba(255,255,255,.45); border-radius: 12px; padding: 12px 14px; }
+body.dark .note { background: rgba(255,255,255,.06); }
+.rec { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: #1d1c1a; color: #fff; margin-left: 6px; vertical-align: 2px; }
+body.dark .rec { background: #e8e6e0; color: #1d1c1a; }
+
+.phone { width: 393px; height: 800px; border-radius: 54px; background: var(--paper); color: var(--label); position: relative; overflow: hidden; box-shadow: 0 0 0 9px #1a1a1a, 0 20px 50px rgba(0,0,0,.25); }
+.layer { position: absolute; inset: 0; }
+.status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 44px; font-weight: 600; font-size: 16px; position: relative; }
+.status i { font-style: normal; letter-spacing: 2px; font-size: 12px; }
+.homebar { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--label); opacity: .85; z-index: 30; }
+svg.hd { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
+.cap { height: 52px; border-radius: 26px; display: grid; place-items: center; font-size: 17px; font-weight: 600; cursor: pointer; user-select: none; transition: transform .25s cubic-bezier(.3,1.4,.5,1); }
+.cap:active { transform: scale(.97); }
+.cap.fill { background: var(--accent); color: var(--onaccent); }
+.cap.line { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--label) 85%, transparent); }
+.fine { font-size: 12px; color: var(--l2); text-align: center; line-height: 1.6; }
+.toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); font-size: 12px; padding: 6px 12px; border-radius: 12px; background: rgba(0,0,0,.72); color: #fff; white-space: nowrap; opacity: 0; z-index: 40; pointer-events: none; }
+.ink .toast { background: rgba(255,255,255,.88); color: #131416; }
+
+/* ---------- 会员页（墨色全屏，会员状态） ---------- */
+.stage { background: radial-gradient(95% 55% at 50% 36%, #2E3034 0%, #151618 58%, #0C0D0E 100%); }
+.monowrap { position: absolute; left: 0; right: 0; top: 0; height: 400px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent); }
+.mono { position: absolute; left: 0; top: 0; width: 100%; height: 600px; }
+.pwtop { display: flex; justify-content: space-between; align-items: center; padding: 4px 18px 0; position: relative; z-index: 2; }
+.pwtop .x { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: var(--l2); background: color-mix(in srgb, var(--label) 9%, transparent); cursor: pointer; }
+.pwtop .r { font-size: 14px; color: var(--l2); }
+.hero { position: relative; height: 150px; display: grid; place-items: center; }
+.hero .glow { position: absolute; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--label) 13%, transparent) 0%, transparent 62%); }
+.hero .floor { position: absolute; bottom: 10px; width: 100px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--label) 22%, transparent), transparent 70%); }
+.eyebrow { text-align: center; font-size: 11.5px; letter-spacing: 5px; color: var(--l2); padding-left: 5px; }
+.headline { text-align: center; font-size: 28px; font-weight: 600; margin-top: 6px; letter-spacing: .5px; }
+.car { position: relative; height: 70px; margin-top: 16px; }
+.ci { position: absolute; left: 50%; top: 2px; width: 66px; height: 66px; margin-left: -33px; display: grid; place-items: center; }
+.ci svg.ic { width: 26px; height: 26px; color: var(--label); }
+.plabel { text-align: center; margin-top: 6px; }
+.plabel b { display: block; font-size: 16px; font-weight: 600; } .plabel span { font-size: 12.5px; color: var(--l2); }
+.dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--label); opacity: .22; }
+.dots i.on { opacity: .9; width: 14px; border-radius: 3px; }
+.pwfoot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 20px 30px; display: flex; flex-direction: column; gap: 12px; }
+.until { text-align: center; font-size: 15px; }
+.until.quiet { font-size: 13.5px; color: var(--l2); }
+
+/* 触点一：留下来卡片 */
+.keep { padding: 16px 18px 16px; display: flex; flex-direction: column; gap: 0; }
+.keep .k1 { font-size: 21px; font-weight: 600; letter-spacing: .3px; }
+.keep .k1 .num { font-weight: 400; margin-left: 2px; }
+.keep .k2 { font-size: 12.5px; color: var(--l2); margin-top: 5px; line-height: 1.55; }
+.keep .cap { height: 46px; margin-top: 14px; font-size: 16px; }
+.keep .done { display: none; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; min-height: 46px; }
+.keep .done span { font-weight: 400; font-size: 12.5px; color: var(--l2); display: block; margin-top: 2px; }
+.keep.ok .k1, .keep.ok .k2, .keep.ok .cap { display: none; }
+.keep.ok .done { display: flex; }
+.textlink { text-align: center; font-size: 15px; color: var(--l2); cursor: pointer; padding: 2px 0; }
+
+/* 触点二：换年卡一行 */
+.swrow { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; cursor: pointer; padding: 6px 0 8px; position: relative; }
+.swrow .num { font-size: 16px; }
+.swrow .chev { color: var(--l2); font-size: 15px; margin-left: 2px; }
+.swrow .ul { position: absolute; left: 92px; right: 92px; bottom: 0; height: 4px; }
+.swdone { display: none; align-items: center; justify-content: center; gap: 7px; font-size: 14px; color: var(--label); padding: 6px 0 8px; }
+.swdone.show { display: flex; }
+
+/* 确认：小弹层 */
+.dimmer { position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; pointer-events: none; z-index: 20; transition: opacity calc(.3s * var(--slow)); }
+.dimmer.on { opacity: 1; pointer-events: auto; }
+.half { position: absolute; left: 8px; right: 8px; bottom: 8px; border-radius: 38px; background: #1D1E21; padding: 10px 22px 24px; z-index: 21; transform: translateY(110%); transition: transform calc(.42s * var(--slow)) cubic-bezier(.2,.9,.25,1); box-shadow: 0 -1px 0 rgba(255,255,255,.06) inset; }
+.half.on { transform: none; }
+.half .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--l3); margin: 0 auto 14px; }
+.half .ht { font-size: 13px; letter-spacing: 3px; color: var(--l2); text-align: center; padding-left: 3px; }
+.half .big { text-align: center; margin-top: 10px; display: flex; justify-content: center; align-items: baseline; gap: 6px; }
+.half .big b { font-size: 46px; font-weight: 400; } .half .big span { font-size: 14px; color: var(--l2); }
+.half .rule { height: 4px; margin: 14px 40px 0; }
+.half .tl { margin-top: 14px; font-size: 15px; line-height: 1.7; text-align: center; }
+.half .tl2 { font-size: 12.5px; color: var(--l2); text-align: center; margin-top: 4px; line-height: 1.6; }
+.half .cap { margin-top: 20px; }
+.half .textlink { margin-top: 12px; }
+
+/* ---------- 首页（纸色，跟着深浅走） ---------- */
+.nav { display: flex; justify-content: center; align-items: center; padding: 8px 16px 0; position: relative; height: 52px; }
+.nav .m { font-size: 19px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.nav .m .dn { font-size: 13px; opacity: .7; }
+.nav .caps { position: absolute; right: 16px; top: 6px; height: 46px; width: 118px; border-radius: 23px; background: var(--surface); box-shadow: 0 1px 6px rgba(0,0,0,.1); display: flex; justify-content: space-around; align-items: center; font-size: 22px; }
+.sumwrap { position: relative; margin: 22px 20px 0; }
+.sumback { position: absolute; inset: 0; transform: translate(7px, 7px); }
+.sum { position: relative; padding: 18px 22px 20px; display: flex; gap: 36px; }
+.sum .stitch { position: absolute; inset: 7px; }
+.sum small { font-size: 13px; color: var(--l2); display: block; }
+.sum b { font-size: 30px; font-weight: 600; display: block; margin-top: 4px; }
+.tape { position: absolute; left: 26px; top: -12px; width: 66px; height: 22px; background: color-mix(in srgb, var(--label) 42%, transparent); opacity: .55; transform: rotate(-5deg); clip-path: polygon(0 8%, 6% 0, 12% 10%, 18% 0, 82% 0, 88% 9%, 94% 0, 100% 8%, 100% 92%, 94% 100%, 88% 90%, 82% 100%, 18% 100%, 12% 90%, 6% 100%, 0 92%); }
+.day { margin: 26px 20px 0; display: flex; justify-content: space-between; align-items: baseline; }
+.day b { font-size: 18px; } .day span { font-size: 12.5px; color: var(--l2); }
+.dayrule { height: 4px; margin: 8px 20px 0; }
+.tx { display: flex; align-items: center; gap: 14px; padding: 12px 20px; }
+.tx .bl { width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--label) 8%, transparent); display: grid; place-items: center; font-size: 17px; }
+.tx div b { font-size: 17px; display: block; font-weight: 600; } .tx div span { font-size: 13px; color: var(--l2); }
+.tx .amt { margin-left: auto; font-size: 18px; }
+.tabbar { position: absolute; left: 18px; right: 18px; bottom: 26px; height: 62px; border-radius: 31px; background: var(--surface); box-shadow: 0 1px 8px rgba(0,0,0,.1); display: flex; justify-content: space-around; align-items: center; font-size: 10.5px; color: var(--l2); }
+.tabbar div { text-align: center; } .tabbar div.on { color: var(--label); font-weight: 600; }
+.tabbar i { display: block; width: 20px; height: 16px; border-radius: 4px; background: currentColor; opacity: .8; margin: 0 auto 3px; }
+
+/* 变体 B：首页一次性提示（只在会员页之外多这一处） */
+.nudge { margin: 14px 20px 0; padding: 12px 12px 12px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.nudge .mk { flex: none; }
+.nudge .nt { flex: 1; }
+.nudge .nt b { display: block; font-size: 15px; font-weight: 600; }
+.nudge .nt span { display: block; font-size: 13px; color: var(--l2); margin-top: 2px; }
+.nudge .go { font-size: 14px; font-weight: 600; }
+.nudge .cl { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: var(--l2); background: color-mix(in srgb, var(--label) 7%, transparent); cursor: pointer; }
+.sheetin { position: absolute; inset: 0; z-index: 25; transform: translateY(100%); transition: transform calc(.5s * var(--slow)) cubic-bezier(.2,.9,.25,1); }
+.sheetin.on { transform: none; }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="tg" x1="366" y1="716" x2="732" y2="540" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#C23A22"/><stop offset=".5" stop-color="#D5452B"/><stop offset="1" stop-color="#EC6A4C"/>
+  </linearGradient>
+  <symbol id="tickshape" viewBox="0 0 1024 1024"><path d="M756.5 526.0 C756.5 537.0 750.0 546.6 740.6 550.9 L734.7 554.2 L706.0 571.0 L677.9 588.3 L650.5 606.3 L623.2 623.9 L596.6 642.1 L570.5 661.0 L545.0 680.5 L520.1 700.6 L495.7 721.4 L486.1 729.9 C485.7 730.2 485.4 730.4 485.0 730.7 C479.5 734.4 472.0 737.7 463.6 739.6 C460.9 739.9 459.4 740.0 458.0 740.0 C449.3 739.1 441.2 736.7 433.8 732.8 C428.0 728.2 423.7 723.5 421.7 720.8 C420.7 719.4 420.1 718.4 419.6 717.4 L417.5 713.7 L404.6 692.4 L391.3 671.6 L377.5 651.0 L363.1 630.6 L348.0 610.6 C342.4 604.7 339.0 596.8 339.0 588.0 C339.0 569.8 353.8 555.0 372.0 555.0 C381.5 555.0 390.0 559.0 396.0 565.4 L418.2 586.2 L439.5 607.6 L459.8 629.7 L465.2 635.9 L491.3 617.8 L520.0 599.0 L549.3 581.1 L579.1 564.0 L609.3 547.7 L640.5 532.9 L672.2 519.1 L704.4 506.1 L717.4 501.1 C720.9 499.4 724.9 498.5 729.0 498.5 C744.2 498.5 756.5 510.8 756.5 526.0 Z"/></symbol>
+  <symbol id="abody" viewBox="0 0 1024 1024"><path d="M480.3 153.2 L488.0 156.0 L494.9 160.4 L500.6 166.3 L504.9 173.3 L537.5 241.3 L570.4 307.9 L602.1 373.9 L631.8 439.6 L660.6 504.8 L689.0 569.4 L717.2 633.4 L743.5 697.8 L768.9 762.2 L795.8 825.7 L798.0 832.7 L798.7 840.1 L797.7 847.4 L795.1 854.3 L791.0 860.4 L785.7 865.5 L779.3 869.3 L772.3 871.5 L765.0 872.2 L757.7 871.2 L750.8 868.6 L744.6 864.5 L739.5 859.2 L735.7 852.8 L705.9 790.5 L674.7 728.6 L644.1 666.1 L615.2 602.4 L586.0 538.3 L556.4 473.6 L526.8 408.0 L507.5 363.2 L504.0 371.3 L480.4 426.0 L455.8 481.7 L430.0 538.3 L403.6 595.9 L377.5 654.9 L350.5 714.5 L322.5 774.8 L295.2 836.2 L288.7 851.8 L285.1 858.3 L280.2 863.8 L274.2 868.1 L267.4 870.9 L260.1 872.1 L252.7 871.7 L245.6 869.7 L239.2 866.1 L233.7 861.2 L229.4 855.2 L226.6 848.4 L225.3 841.1 L225.8 833.8 L227.8 826.7 L252.9 763.7 L277.1 701.2 L301.7 639.9 L327.2 580.1 L351.9 521.2 L376.2 463.5 L400.7 407.3 L425.2 352.7 L449.2 299.5 L465.2 263.7 L461.7 255.7 L438.5 204.2 L435.9 196.4 L435.1 188.2 L436.2 180.1 L439.0 172.4 L443.4 165.5 L449.3 159.8 L456.3 155.6 L464.1 152.9 L472.2 152.1 Z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 5c.6 4.2 2.6 6.2 6.8 6.8-4.2.6-6.2 2.6-6.8 6.8-.6-4.2-2.6-6.2-6.8-6.8C8.4 11.2 10.4 9.2 11 5z" fill="currentColor"/><path d="M18.2 2.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z" fill="currentColor"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.5V12l6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3.5 4v16.5H21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6.5 16l4-4.5 3 2.5 6-6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 7.5h4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.5 9.5h19" stroke="currentColor" stroke-width="2.4"/><rect x="5.5" y="13.5" width="4" height="2.4" rx=".6" fill="currentColor"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M19 8.5A7.5 7.5 0 0 0 5.6 7M5 15.5A7.5 7.5 0 0 0 18.4 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19.6 4v4.6H15M4.4 20v-4.6H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><ellipse cx="12" cy="12" rx="3.8" ry="8.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.6 12h16.8M5 7.5h14M5 16.5h14" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+</defs></svg>
+
+<div class="top">
+  <h1>留住会员 · 两处续费优惠 · 样稿</h1>
+  <span class="btn" onclick="resetAll()">复位</span>
+  <span class="btn off" id="slowbtn" onclick="toggleSlow()">慢放 4×</span>
+  <span class="btn off" id="darkbtn" onclick="toggleDark()">深色（首页跟着变，会员页一直是墨色）</span>
+</div>
+<p class="lead">两处都放在会员页现在「会员到 …」那一截里，版式、墨色、手绘框、红勾都沿用现在的会员页。价格只写「¥68」这一个数，不写原价、不放划线价；每张都写清楚<b>什么时候开始、现在扣不扣钱</b>。<br>
+按钮都能点：「继续续费」「换成年卡」会先弹 App Store 确认（这里用一行小字代替），然后原地写一个红勾表示已办好。首页那张提示点「看看」会把会员页拉上来。</p>
+
+<h2 class="sec">一、关了自动续费的会员：留下来</h2>
+<div class="row">
+  <div class="col"><div class="label">A · 只在会员页里（年付）<small>「会员到 …，到期后不再续费」这行变小变淡，下面一个手绘框：一句「留下来」、一个按钮、一行小字。原来的「管理订阅」大按钮退成一行字，免得两个大按钮抢。</small></div>
+    <div class="phone" id="a1"></div></div>
+  <div class="col"><div class="label">A · 只在会员页里（月付）<small>同一张卡，换成月付的说法：接下来 3 个月一共 ¥18，之后每月 ¥18。</small></div>
+    <div class="phone" id="a2"></div></div>
+  <div class="col"><div class="label">B · A ＋ 到期前 3 天，首页提示一次 <span class="rec">推荐</span><small>关了续费的人很少再打开会员页，A 单独放着几乎没人看见。到期前 3 天打开 App 时，记账页顶上出现一张小卡，点「看看」打开会员页（就是 A），点 ✕ 或看过就不再出现。整个会员期只出现这一次。</small></div>
+    <div class="phone" id="b1"></div></div>
+</div>
+
+<h2 class="sec">二、月付满 3 个月、还在自动续费：换成年卡</h2>
+<div class="row">
+  <div class="col"><div class="label">会员页：只多一行字<small>「会员到 …，到期自动续费」下面一行「换成年卡　第一年 ¥68 ›」，底下一道淡淡的手绘线，没有框、没有按钮。满 3 个月才出现。</small></div>
+    <div class="phone" id="c1"></div></div>
+  <div class="col"><div class="label">点开：确认<small>小弹层写清楚三件事：首年多少、之后多少、从哪天开始。「先不换」和点空白处都能关。点「换成年卡」才走 App Store 确认。</small></div>
+    <div class="phone" id="c2"></div></div>
+  <div class="col"><div class="label">换好以后<small>那一行换成红勾和一句「12月28日起换成年卡」，月卡照常用到那天。再点「管理订阅」能在 App Store 里改回去。</small></div>
+    <div class="phone" id="c3"></div></div>
+</div>
+
+<div class="row">
+  <div class="col" style="width:820px"><div class="note">
+    · <b>文案一律不催：</b>不写「限时」「最后机会」「错过就没了」，不放倒计时；关掉的人只在会员页和那一次提示里看到它。<br>
+    · <b>现在不扣钱：</b>两处都是从下次续费开始生效，按钮旁的小字照实说。App Store 的确认弹窗也会写首期价格和之后的价格。<br>
+    · <b>谁能看到：</b>触点一只给「到期后不再续费」的会员；触点二只给月付满 3 个月、仍自动续费的会员。两个都没有资格（例如已经用过一次）时，会员页和现在一模一样。<br>
+    · <b>点过就收：</b>办好后原地换成一行红勾，不弹庆祝、不再出现。
+  </div></div>
+</div>
+
+<script>
+let SLOW = 1, uid = 0;
+const $ = (r, s) => r.querySelector(s);
+const status = `<div class="status"><span>9:41</span><i>●●● ◗ ▮</i></div>`;
+const ani = (el, frames, d, o = {}) => el.animate(frames, { duration: d * SLOW, delay: (o.delay || 0) * SLOW, easing: o.e || 'cubic-bezier(.2,.8,.2,1)', fill: 'both' });
+const wait = t => new Promise(r => setTimeout(r, t * SLOW));
+
+// ===== 手绘图形：和 HandDrawnShapes.swift 同一套算法（抄自会员仪式样稿） =====
+const MASK = (1n << 64n) - 1n, GOLD = 0x9E3779B97F4A7C15n;
+function J(seed) {
+  let s = (BigInt.asUintN(64, BigInt(seed)) + GOLD) & MASK;
+  return () => {
+    s = (s + GOLD) & MASK; let v = s;
+    v = ((v ^ (v >> 30n)) * 0xBF58476D1CE4E5B9n) & MASK;
+    v = ((v ^ (v >> 27n)) * 0x94D049BB133111EBn) & MASK;
+    v = v ^ (v >> 31n);
+    return Number(v >> 11n) / 9007199254740992 * 2 - 1;
+  };
+}
+const f = n => n.toFixed(2);
+function boxPath(w, h, cr, seed) {
+  const j = J(seed), r = Math.min(cr, Math.min(w, h) / 2), wb = (s = 1.3) => j() * s;
+  const sx = r, sy = wb(); let d = `M${f(sx)} ${f(sy)}`;
+  const q = (tx, ty, cx, cy) => { d += ` Q${f(cx)} ${f(cy)} ${f(tx)} ${f(ty)}`; };
+  let tx, ty;
+  ty = wb(); q(w - r, ty, w / 2 + wb(12), wb(1.8));
+  tx = w + wb(); q(tx, r, w + wb(), wb());
+  tx = w + wb(); q(tx, h - r, w + wb(1.8), h / 2 + wb(8));
+  ty = h + wb(); q(w - r, ty, w + wb(), h + wb());
+  ty = h + wb(); q(r, ty, w / 2 + wb(12), h + wb(1.8));
+  tx = wb(); q(tx, h - r, wb(), h + wb());
+  tx = wb(); q(tx, r, wb(1.8), h / 2 + wb(8));
+  q(sx + 12, sy - 1.6, wb(), -1);
+  return d;
+}
+function rulePath(w, h, seed) {
+  const j = J(seed), amp = Math.min(h / 2, 1.1), n = Math.max(2, Math.floor(w / 80)), step = w / n, pts = [];
+  for (let i = 0; i <= n; i++) {
+    let x = step * i;
+    if (i === 0) x += (j() + 1) * 2; else if (i === n) x -= (j() + 1) * 2;
+    pts.push([x, h / 2 + j() * amp]);
+  }
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${f(pts[i][0])} ${f(pts[i][1])} ${f(m[0])} ${f(m[1])}`;
+  }
+  return d + ` L${f(pts[pts.length - 1][0])} ${f(pts[pts.length - 1][1])}`;
+}
+function ringPath(w, h, seed, turns = 1.07) {
+  const j = J(seed), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 1.5, n = 12, pts = [];
+  for (let i = 0; i <= n * turns; i++) {
+    const a = -Math.PI * .62 + i / n * 2 * Math.PI, rr = r + j() * .9;
+    pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
+  }
+  let d = `M${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    d += ` Q${f(pts[i][0])} ${f(pts[i][1])} ${f(m[0])} ${f(m[1])}`;
+  }
+  return d;
+}
+const hd = o => `data-hd='${JSON.stringify(o)}'`;
+function paint(root) {
+  root.querySelectorAll('[data-hd]').forEach(el => {
+    el.querySelectorAll(':scope > svg.hd').forEach(s => s.remove());
+    const o = JSON.parse(el.dataset.hd), w = el.offsetWidth, h = el.offsetHeight;
+    if (!w || !h) return;
+    const stroke = `stroke:var(${o.c || '--label'});stroke-opacity:${o.op ?? 1};stroke-width:${o.lw || 1};fill:none;stroke-linecap:round;stroke-linejoin:round;${o.dash ? `stroke-dasharray:${o.dash}` : ''}`;
+    let body = '';
+    if (o.k === 'box') {
+      const d = boxPath(w, h, o.r, o.seed);
+      if (o.fill) body += `<path d="${d}" style="fill:var(${o.fill});fill-opacity:${o.fop ?? 1}"/>`;
+      body += `<path d="${d}" style="${stroke}"/>`;
+    } else if (o.k === 'rule') body = `<path d="${rulePath(w, h, o.seed)}" style="${stroke}"/>`;
+    else if (o.k === 'ring') body = `<path d="${ringPath(w, h, o.seed)}" style="${stroke}"/>`;
+    el.insertAdjacentHTML('afterbegin', `<svg class="hd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`);
+  });
+}
+function tickSVG(w, isStatic) {
+  const id = 'm' + (uid++), h = Math.round(w * 275 / 440);
+  return `<svg class="tk" width="${w}" height="${h}" viewBox="330 478 440 275" style="display:block;overflow:visible;flex:none">
+    <mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <path class="st" pathLength="1" d="M372 588 L455 702 L729 526" stroke="#fff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="1 2" style="stroke-dashoffset:${isStatic ? 0 : 1};opacity:${isStatic ? 1 : 0}"/>
+    </mask>
+    <use href="#tickshape" width="1024" height="1024" fill="url(#tg)" mask="url(#${id})"/></svg>`;
+}
+function drawTick(svg, d = 380, delay = 0) {
+  ani(svg.querySelector('.st'), [{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1 }], d, { delay, e: 'cubic-bezier(.55,0,.25,1)' });
+}
+function markSVG(w, fill) {
+  const h = Math.round(w * 1.2);
+  return `<svg width="${w}" height="${h}" viewBox="200 130 625 750" style="display:block">
+    <use href="#abody" width="1024" height="1024" style="fill:${fill}"/>
+    <use href="#tickshape" width="1024" height="1024" fill="url(#tg)"/></svg>`;
+}
+function monogram(op, fill) {
+  const id = 'pm' + (uid++), a = (x, y) => `<svg x="${x}" y="${y}" width="16" height="19" viewBox="200 130 625 750"><use href="#abody" width="1024" height="1024" style="fill:${fill}"/></svg>`;
+  return `<svg class="mono"><defs><pattern id="${id}" width="64" height="64" patternUnits="userSpaceOnUse">${a(8, 6)}${a(40, 38)}</pattern></defs><rect width="100%" height="100%" fill="url(#${id})" opacity="${op}"/></svg>`;
+}
+const ic = id => `<svg class="ic"><use href="#i-${id}"/></svg>`;
+const PERKS = [['spark', '每月 300 点', 'AI 记账、AI 对话都能用，当月有效'], ['pie'], ['trend'], ['card'], ['loop'], ['globe']];
+
+// ===== 会员页（会员状态）=====
+function carousel() {
+  const n = PERKS.length;
+  return `<div class="car">${PERKS.map(([i], k) => {
+    const o = ((k + n + 3) % n) - 3, a = Math.abs(o);
+    const st = `transform:translateX(${o * 96}px) scale(${a === 0 ? 1 : a === 1 ? .68 : .5});opacity:${a === 0 ? 1 : a === 1 ? .34 : a === 2 ? .1 : 0}`;
+    return `<div class="ci" style="${st}"><div style="position:absolute;inset:0" ${hd({ k: 'ring', seed: 600 + k, op: .5, lw: 1.2 })}></div>${ic(i)}</div>`;
+  }).join('')}</div>
+  <div class="plabel"><b>${PERKS[0][1]}</b><span>${PERKS[0][2]}</span></div>
+  <div class="dots">${PERKS.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>`;
+}
+const finePrint = `<div class="fine">全部权益　·　使用条款　·　隐私政策</div>`;
+
+function keepFooter(kind) {
+  const isYear = kind === 'year';
+  const until = isYear ? '2027年1月8日' : '2026年12月28日';
+  const head = isYear ? `留下来，下一年 <span class="num serif">¥68</span>` : `留下来，接下来 3 个月 <span class="num serif">¥18</span>`;
+  const after = isYear ? '之后每年 ¥128' : '之后每月 ¥18';
+  const doneSub = isYear ? `${until}续费 · 这一年 ¥68` : `${until}续费 · 3 个月 ¥18`;
+  return `
+    <div class="until quiet">会员到 ${until}，<span class="ar">到期后不再续费</span></div>
+    <div class="keep" ${hd({ k: 'box', r: 18, seed: isYear ? 81 : 82, op: .55, lw: 1.2, fill: '--label', fop: .035 })}>
+      <div class="k1">${head}</div>
+      <div class="k2">从下次续费开始，现在不扣钱　·　${after}</div>
+      <div class="cap fill act">继续续费</div>
+      <div class="done">${tickSVG(26)}<div>已打开自动续费<span>${doneSub}</span></div></div>
+    </div>
+    <div class="textlink">管理订阅</div>
+    ${finePrint}`;
+}
+function switchFooter(state) {
+  return `
+    <div class="until">会员到 2026年12月28日，到期自动续费</div>
+    <div class="swrow" style="display:${state === 'done' ? 'none' : 'flex'}"><span>换成年卡</span><span style="color:var(--l2)">·</span><span>第一年 <span class="num serif">¥68</span></span><span class="chev">›</span><div class="ul" ${hd({ k: 'rule', seed: 97, op: .35, lw: 1.2 })}></div></div>
+    <div class="swdone ${state === 'done' ? 'show' : ''}">${tickSVG(22, state === 'done')}<span>12月28日起换成年卡，首年 ¥68</span></div>
+    <div class="cap line">管理订阅</div>
+    ${finePrint}`;
+}
+function confirmSheet() {
+  return `<div class="dimmer"></div>
+  <div class="half">
+    <div class="grab"></div>
+    <div class="ht">换成年卡</div>
+    <div class="big"><b class="serif">¥68</b><span>首年</span></div>
+    <div class="rule" ${hd({ k: 'rule', seed: 98, op: .3, lw: 1.2 })}></div>
+    <div class="tl">下次续费起改为年卡，首年 ¥68，之后每年 ¥128</div>
+    <div class="tl2">现在不扣钱。月卡照常用到 12月28日，那天起按年卡续费。</div>
+    <div class="cap fill yes">换成年卡</div>
+    <div class="textlink no">先不换</div>
+  </div>`;
+}
+function memberLayer(footer, extra = '') {
+  return `<div class="monowrap">${monogram(.055, 'var(--label)')}</div>${status}
+    <div class="pwtop"><div class="x">✕</div><div class="r">恢复购买</div></div>
+    <div class="hero"><div class="glow"></div><div class="floor"></div>${markSVG(92, 'var(--label)')}</div>
+    <div class="eyebrow">芽豆账本会员</div>
+    <div class="headline serif">看清每一分钱</div>
+    ${carousel()}
+    <div class="pwfoot">${footer}</div>
+    <div class="toast">（这里弹出 App Store 确认）</div>${extra}<div class="homebar"></div>`;
+}
+
+// 「继续续费」：App Store 确认 → 原地写红勾
+function wireKeep(root) {
+  const keep = $(root, '.keep'), act = $(root, '.keep .act');
+  act.onclick = async () => {
+    act.textContent = '…';
+    ani($(root, '.toast'), [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 1300);
+    await wait(1400);
+    const box = JSON.parse(keep.dataset.hd);
+    keep.classList.add('ok');
+    paint(keep.parentElement);
+    $(root, '.until .ar').textContent = '到期自动续费';
+    ani($(keep, '.done'), [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 260);
+    drawTick($(keep, '.done .tk'), 380, 120);
+  };
+}
+function wireSwitch(root) {
+  const dim = $(root, '.dimmer'), half = $(root, '.half'), row = $(root, '.swrow');
+  const open = () => { dim.classList.add('on'); half.classList.add('on'); requestAnimationFrame(() => paint(half)); };
+  const close = () => { dim.classList.remove('on'); half.classList.remove('on'); };
+  row.onclick = open; dim.onclick = close; $(root, '.no').onclick = close;
+  $(root, '.yes').onclick = async () => {
+    $(root, '.yes').textContent = '…';
+    ani($(root, '.toast'), [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], 1300);
+    await wait(1400);
+    close();
+    $(root, '.yes').textContent = '换成年卡';
+    await wait(380);
+    row.style.display = 'none';
+    const d = $(root, '.swdone'); d.classList.add('show');
+    ani(d, [{ opacity: 0 }, { opacity: 1 }], 240);
+    drawTick($(d, '.tk'), 380, 80);
+  };
+  root.openConfirm = open;
+}
+
+// ===== 首页 =====
+function homeLayer() {
+  return `${status}<div class="nav"><div class="m serif">2026年12月<span class="dn">⌄</span></div><div class="caps"><span>⌕</span><span>＋</span></div></div>
+  <div class="nudge" ${hd({ k: 'box', r: 18, seed: 88, op: .5, lw: 1.2, fill: '--label', fop: .03 })}>
+    <span class="mk">${markSVG(22, 'var(--label)')}</span>
+    <div class="nt"><b>会员 1月8日 到期</b><span>留下来，下一年 ¥68</span></div>
+    <span class="go">看看 ›</span><span class="cl">✕</span>
+  </div>
+  <div class="sumwrap"><div class="sumback" ${hd({ k: 'box', r: 22, seed: 90, op: .12, lw: 1, fill: '--label', fop: .08 })}></div>
+    <div class="sum" ${hd({ k: 'box', r: 22, seed: 91, op: .9, lw: 1.5, fill: '--paper', fop: 1 })}>
+      <div class="stitch" ${hd({ k: 'box', r: 16, seed: 92, op: .35, lw: 1, dash: '4 4' })}></div>
+      <div><small>↗ 支出</small><b class="serif">¥4,286.50</b></div><div><small>↙ 收入</small><b class="serif">¥12,686.20</b></div>
+    </div><div class="tape"></div></div>
+  <div class="day"><b class="serif">2026/12/20 <span>星期日</span></b><span>收入：¥0.00 · 支出：¥60.00</span></div><div class="dayrule" ${hd({ k: 'rule', seed: 95, op: .7, lw: 1.4 })}></div>
+  <div class="tx"><div class="bl">🚌</div><div><b>打车</b><span>交通</span></div><span class="amt serif">-¥28.00</span></div>
+  <div class="tx"><div class="bl">🍴</div><div><b>午饭</b><span>餐饮</span></div><span class="amt serif">-¥32.00</span></div>
+  <div class="tabbar"><div class="on"><i></i>记账</div><div><i></i>图表</div><div><i></i>账户</div><div><i></i>我的</div></div>
+  <div class="homebar"></div>`;
+}
+
+function build() {
+  // A 年付 / 月付
+  for (const [id, kind] of [['a1', 'year'], ['a2', 'month']]) {
+    const p = document.getElementById(id); p.innerHTML = '';
+    const L = document.createElement('div'); L.className = 'layer ink stage'; L.innerHTML = memberLayer(keepFooter(kind));
+    p.appendChild(L); paint(L); wireKeep(L);
+  }
+  // B 首页提示 → 会员页
+  {
+    const p = document.getElementById('b1'); p.innerHTML = '';
+    const H = document.createElement('div'); H.className = 'layer'; H.innerHTML = homeLayer(); p.appendChild(H); paint(H);
+    const S = document.createElement('div'); S.className = 'sheetin ink stage'; S.innerHTML = memberLayer(keepFooter('year')); p.appendChild(S);
+    const nudge = $(H, '.nudge');
+    const hideNudge = () => {
+      const a = ani(nudge, [{ opacity: 1, height: nudge.offsetHeight + 'px', marginTop: '14px' }, { opacity: 0, height: '0px', marginTop: '0px', paddingTop: '0px', paddingBottom: '0px' }], 260);
+      a.onfinish = () => { nudge.style.display = 'none'; paint(H); };
+    };
+    $(nudge, '.cl').onclick = e => { e.stopPropagation(); hideNudge(); };
+    nudge.onclick = () => {
+      S.classList.add('on'); requestAnimationFrame(() => { paint(S); wireKeep(S); });
+      setTimeout(() => { nudge.style.display = 'none'; paint(H); }, 520 * SLOW);
+    };
+    $(S, '.x').onclick = () => S.classList.remove('on');
+  }
+  // C 换年卡：一行 / 确认 / 换好
+  for (const id of ['c1', 'c2', 'c3']) {
+    const p = document.getElementById(id); p.innerHTML = '';
+    const L = document.createElement('div'); L.className = 'layer ink stage';
+    L.innerHTML = memberLayer(switchFooter(id === 'c3' ? 'done' : 'row'), confirmSheet());
+    p.appendChild(L); paint(L); wireSwitch(L);
+    if (id === 'c2') { $(L, '.dimmer').style.transition = 'none'; $(L, '.half').style.transition = 'none'; L.openConfirm(); requestAnimationFrame(() => { $(L, '.dimmer').style.transition = ''; $(L, '.half').style.transition = ''; }); }
+  }
+}
+function resetAll() { build(); }
+function toggleSlow() { SLOW = SLOW === 1 ? 4 : 1; document.documentElement.style.setProperty('--slow', SLOW); document.getElementById('slowbtn').classList.toggle('off', SLOW === 1); }
+function toggleDark() { document.body.classList.toggle('dark'); document.getElementById('darkbtn').classList.toggle('off'); build(); }
+document.fonts.ready.then(() => {
+  build();
+  // 截图用：#done 直接演示点过以后的样子
+  if (location.hash.includes('done')) {
+    SLOW = 0.001;
+    ['a1', 'a2'].forEach(id => $(document.getElementById(id), '.keep .act').click());
+    $(document.getElementById('b1'), '.nudge').click();
+  }
+});
+if (location.hash.includes('dark')) { document.body.classList.add('dark'); }
+</script>
+</body></html>
