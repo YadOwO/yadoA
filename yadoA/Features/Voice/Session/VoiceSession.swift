@@ -215,7 +215,7 @@ final class VoiceSession {
     ///   - isMember: 读取当前账号是否是会员的动作，通常读 `MembershipStore.isMember`；默认按会员处理，不拦新建。
     ///   - locale: 界面语言。
     ///   - calendar: 记账日使用的日历。
-    ///   - highlight: 首页变更提示通道。
+    ///   - highlight: 首页变更提示通道；为空时用 App 共用的那一个。
     ///   - timingStore: 耗时记录；为空时启用了语音耗时则使用 App 共用的记录，否则不保存。
     ///   - history: 对话记录；为空时不保存。
     ///   - now: 时间源。
@@ -226,7 +226,7 @@ final class VoiceSession {
         isMember: @escaping () -> Bool = { true },
         locale: Locale = .current,
         calendar: Calendar = .current,
-        highlight: HomeRecentEntryHighlight = .shared,
+        highlight: HomeRecentEntryHighlight? = nil,
         timingStore: VoiceTimingStore? = nil,
         history: AIChatHistoryStore? = nil,
         now: @escaping () -> Date = { .now }
@@ -237,7 +237,7 @@ final class VoiceSession {
         self.isMember = isMember
         self.locale = locale
         self.calendar = calendar
-        self.highlight = highlight
+        self.highlight = highlight ?? .shared
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的共用记录，所以在初始化体内取默认值
         self.timingStore = timingStore ?? (VoiceTimingFeature.isEnabled ? .shared : nil)
         self.history = history
@@ -277,12 +277,14 @@ final class VoiceSession {
     ///   - speechFinalizeDuration: 松手到拿到最终识别文字的耗时，计入本轮耗时；点选候选项时为空。
     ///   - images: 随这句话发送的图片；有图片时文字可以为空。
     ///   - scope: 这句话从哪个入口发出，决定用哪边选的模型档位；同一个对话段里两边的句子可以用不同档位。
+    ///   - source: 这句话的来源，用于点数明细的标题；不传时按 `VoiceSession.inputSource(images:speechFinalizeDuration:)` 推断。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
         speechFinalizeDuration: Duration? = nil,
         images: [VoiceImageUpload] = [],
-        scope: AIModelScope = .quickVoice
+        scope: AIModelScope = .quickVoice,
+        source: VoiceInputSource? = nil
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -332,6 +334,7 @@ final class VoiceSession {
         let billingTurnID = UUID()
         // 档位与计费轮次一起在这句开始时确定：处理期间用户换了档位，续步仍沿用，否则服务端会判为不一致
         let tier = modelTier(scope)
+        let source = source ?? Self.inputSource(images: images, speechFinalizeDuration: speechFinalizeDuration)
         let turnStartedAt = VoiceTimingClock.now
         let signposter = VoiceTimingLog.signposter
         let turnSignpost = signposter.beginInterval("VoiceTurn", id: signposter.makeSignpostID(), "turn \(turnIndex)")
@@ -355,7 +358,7 @@ final class VoiceSession {
         do {
             for requestIndex in 1...Self.maxRequestsPerTurn {
                 let requestStartedAt = VoiceTimingClock.now
-                let request = makeRequest()
+                let request = makeRequest(source: source)
                 let buildMs = VoiceTimingClock.milliseconds(since: requestStartedAt)
                 let trace = VoiceRequestTrace(sessionID: sessionID.uuidString, turn: turnIndex, request: requestIndex)
                 let requestSignpost = signposter.beginInterval(
@@ -774,8 +777,21 @@ final class VoiceSession {
         history?.save(turn, locale: locale)
     }
 
+    /// 没指定来源时按这句的内容推断：带图片的算发图片，有识别收尾耗时的算说话，其余（打字、点选候选项、重发）算打字。
+    ///
+    /// - Parameters:
+    ///   - images: 随这句话发送的图片。
+    ///   - speechFinalizeDuration: 松手到拿到最终识别文字的耗时；不是说话发出的为空。
+    /// - Returns: 这句话的来源。
+    static func inputSource(images: [VoiceImageUpload], speechFinalizeDuration: Duration?) -> VoiceInputSource {
+        if !images.isEmpty { return .image }
+        return speechFinalizeDuration == nil ? .text : .voice
+    }
+
     /// 生成本步请求。
-    private func makeRequest() -> VoiceSessionTurnRequest {
+    ///
+    /// - Parameter source: 这一轮用户输入的来源，同一轮的续步都带同一个。
+    private func makeRequest(source: VoiceInputSource) -> VoiceSessionTurnRequest {
         let context = currentContext()
         return VoiceSessionTurnRequest(
             locale: VoiceSessionContext.localeCode(for: locale),
@@ -786,7 +802,8 @@ final class VoiceSession {
             categories: context.categories,
             events: events,
             currency: context.currencyCode,
-            accountTemplates: context.accountTemplates
+            accountTemplates: context.accountTemplates,
+            source: source
         )
     }
 
@@ -959,9 +976,15 @@ enum VoiceSessionSummary {
     /// - Parameters:
     ///   - changes: 本轮的改动，按执行顺序排列。
     ///   - locale: 文案使用的语言环境。
+    ///   - includesAccount: 每笔流水后面是否带上账户，例如「星巴克 ¥25.00（微信）」；截图记账的通知用，聊天页不带。
     /// - Returns: 本地化提示；没有改动时为「这句话我没能处理」一类的兜底文案。
-    static func text(for changes: [VoiceChange], locale: Locale) -> String {
+    static func text(for changes: [VoiceChange], locale: Locale, includesAccount: Bool = false) -> String {
         let entries = changes.compactMap(\.entryChange)
+        func item(_ change: VoiceEntryChange) -> Item {
+            var item = Item(change)
+            if includesAccount { item.accountName = change.accountName }
+            return item
+        }
         let recurringSentences = changes.compactMap { change -> String? in
             switch change {
             case let .recurring(recurringChange): recurringChange.summary
@@ -974,9 +997,9 @@ enum VoiceSessionSummary {
             return accountChange.summary
         }
         guard !recurringSentences.isEmpty || !accountSentences.isEmpty else {
-            return text(forItems: entries.map { Item($0) }, locale: locale)
+            return text(forItems: entries.map(item), locale: locale)
         }
-        let entryText = entries.isEmpty ? [] : [text(forItems: entries.map { Item($0) }, locale: locale)]
+        let entryText = entries.isEmpty ? [] : [text(forItems: entries.map(item), locale: locale)]
         return (recurringSentences + entryText + accountSentences)
             .joined(separator: AccountLocalization.string("voice.summary.separator", locale: locale))
     }
@@ -991,6 +1014,9 @@ enum VoiceSessionSummary {
 
         /// 不带正负号的本地化金额。
         let formattedAmount: String
+
+        /// 跟在金额后面的账户名称，例如「微信」；为 nil 时不带。
+        var accountName: String? = nil
     }
 
     /// 按变更摘要生成结果提示。
@@ -1003,7 +1029,16 @@ enum VoiceSessionSummary {
         let listFormatter = ListFormatter()
         listFormatter.locale = locale
         func items(_ kind: VoiceEntryChange.Kind) -> [String] {
-            changes.filter { $0.kind == kind }.map { "\($0.label) \($0.formattedAmount)" }
+            changes.filter { $0.kind == kind }.map { change in
+                let item = "\(change.label) \(change.formattedAmount)"
+                guard let accountName = change.accountName, !accountName.isEmpty else { return item }
+                return String(
+                    format: AccountLocalization.string("voice.summary.item_account", locale: locale),
+                    locale: locale,
+                    item,
+                    accountName
+                )
+            }
         }
         func list(_ items: [String]) -> String {
             listFormatter.string(from: items) ?? items.joined(separator: ", ")

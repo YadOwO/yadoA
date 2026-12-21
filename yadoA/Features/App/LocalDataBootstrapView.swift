@@ -56,19 +56,9 @@ final class LocalDataBootstrap: ObservableObject {
 
     /// 创建本地数据引导状态。
     init(
+        // 和后台截图记账共用同一份容器，见 `SharedProductionDataContainer`
         makeDataContainer: @escaping () async throws -> AccountDataContainer = {
-            try await Task.detached(priority: .userInitiated) {
-                #if DEBUG
-                // 开发页打开了「下次启动时模拟账本打不开」：本次启动的每次尝试都失败，原文件不碰。
-                if LocalDataFailureSimulation.isActiveForThisLaunch {
-                    throw LocalDataFailureSimulation.makeSimulatedError()
-                }
-                #endif
-                // 失败时只读探测一次账本，把底层错误码一起带出来（SwiftData 只会报 SD-1）。
-                return try AccountDataContainer.openProbingOnFailure(
-                    storeURL: AccountDataContainer.defaultStoreURL()
-                )
-            }.value
+            try await SharedProductionDataContainer.open()
         }
     ) {
         self.makeDataContainer = makeDataContainer

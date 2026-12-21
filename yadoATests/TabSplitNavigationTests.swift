@@ -16,6 +16,14 @@ struct TabSplitNavigationTests {
     /// 测试用的另一笔流水标识。
     static let otherTransactionID = UUID(uuidString: "8E2D4F6A-1C3B-4A5D-8F7E-9B0C1D2E3F4A")!
 
+    /// 测试用的编辑草稿，对应 `transactionID` 那一笔。
+    static let editDraft = DiningExpenseEditDraft(
+        id: transactionID,
+        accountID: otherTransactionID,
+        amountText: "32",
+        transactionDay: 20_261_130
+    )
+
     // MARK: - 路径拆分与合并
 
     @Test("路径第一项是右栏根页面，其余各项在右栏里往下推")
@@ -523,11 +531,33 @@ struct TabSplitNavigationTests {
         #expect(!TabSplitLayout.isExpanded(containerWidth: threshold - 0.5, horizontalSizeClass: .regular))
     }
 
-    @Test("两栏阈值放得下理想宽度的左栏和最窄 iPhone 宽度的右栏")
+    @Test("两栏阈值放得下最小宽度的左栏和最窄 iPhone 宽度的右栏")
     func thresholdFitsBothColumns() {
-        #expect(TabSplitLayout.sidebarMinimumWidth <= TabSplitLayout.sidebarIdealWidth)
-        #expect(TabSplitLayout.sidebarIdealWidth <= TabSplitLayout.sidebarMaximumWidth)
-        #expect(TabSplitLayout.sidebarIdealWidth + 320 <= TabSplitLayout.minimumExpandedWidth)
+        #expect(TabSplitLayout.sidebarMinimumWidth <= TabSplitLayout.sidebarMaximumWidth)
+        #expect(
+            TabSplitLayout.sidebarMinimumWidth + TabSplitLayout.detailMinimumWidth
+                <= TabSplitLayout.minimumExpandedWidth
+        )
+    }
+
+    @Test("左栏按可用宽度的四成走，夹在最小、最大宽度之间，并给右栏留够宽度")
+    func sidebarWidthFollowsContainer() {
+        // iPad 13 英寸横屏：四成是 550，封顶 520
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 1_376) == 520)
+        // iPad 13 英寸竖屏、iPad mini 横屏：按四成
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 1_032) == 413)
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 1_133) == 453)
+        // iPad mini 竖屏：四成不到 375，按最小宽度
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 744) == 375)
+        // 刚好展开的宽度：左栏最小宽度，右栏不少于 320
+        let narrowest = TabSplitLayout.minimumExpandedWidth
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: narrowest) == 375)
+        #expect(narrowest - TabSplitLayout.sidebarWidth(containerWidth: narrowest) >= TabSplitLayout.detailMinimumWidth)
+        // 比展开阈值还窄（收成一栏时也会算）：先保住右栏
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 600) == 280)
+        // 比右栏最小宽度还窄、或首帧宽度为 0：不给负数列宽
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 0) == 0)
+        #expect(TabSplitLayout.sidebarWidth(containerWidth: 300) == 0)
     }
 
     // MARK: - 语音入口
@@ -554,6 +584,8 @@ struct TabSplitNavigationTests {
             path: [HomeRoute.repeatEntry(DiningExpenseDraft(transactionDay: 20_261_123))],
             isExpanded: true
         ))
+        // 两栏时点流水在右栏打开的编辑小票：末尾「查看详情」贴着底，同样收起
+        #expect(!TabSplitLayout.showsRootAccessory(path: [HomeRoute.editEntry(Self.editDraft, focus: nil)], isExpanded: true))
 
         #expect(TabSplitLayout.showsRootAccessory(path: [AccountsRoute.detail(Self.transactionID)], isExpanded: true))
         #expect(TabSplitLayout.showsRootAccessory(path: [ProfileRoute.settings], isExpanded: true))
@@ -563,12 +595,23 @@ struct TabSplitNavigationTests {
         #expect(TabSplitLayout.showsRootAccessory(path: [ProfileRoute.aiPoints, .aiModelTier], isExpanded: true))
     }
 
-    @Test("记一笔和再记一笔自带保存栏，搜索和详情没有")
+    @Test("记一笔、再记一笔和右栏的编辑小票铺满右栏，搜索和详情没有")
     func homeRoutesReportOwnBottomBar() {
         #expect(HomeRoute.expenseEntry.hasOwnBottomBar)
         #expect(HomeRoute.repeatEntry(DiningExpenseDraft(transactionDay: 20_261_123)).hasOwnBottomBar)
+        #expect(HomeRoute.editEntry(Self.editDraft, focus: .amount).hasOwnBottomBar)
         #expect(!HomeRoute.search.hasOwnBottomBar)
         #expect(!HomeRoute.transactionDetail(Self.transactionID).hasOwnBottomBar)
+    }
+
+    @Test("详情和编辑小票对应同一笔流水，左栏据此标出这一行；其他页面不对应流水")
+    func homeRoutesExposeTransactionID() {
+        #expect(HomeRoute.transactionDetail(Self.transactionID).transactionID == Self.transactionID)
+        #expect(HomeRoute.editEntry(Self.editDraft, focus: nil).transactionID == Self.transactionID)
+        #expect(HomeRoute.editEntry(Self.editDraft, focus: .note).transactionID == Self.transactionID)
+        #expect(HomeRoute.expenseEntry.transactionID == nil)
+        #expect(HomeRoute.search.transactionID == nil)
+        #expect(HomeRoute.subscription(Self.transactionID).transactionID == nil)
     }
 
     @Test("账户的二级页面都没有底栏，“我的”只有意见反馈和 AI 记账说明有")

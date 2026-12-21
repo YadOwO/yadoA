@@ -1,24 +1,48 @@
 import SwiftUI
 
-/// 截图记账引导页：用一张示意图和三步卡片说明如何添加快捷指令并绑定轻点背面。
+/// 截图记账引导页：先选识别方式，再用一张示意图和四步卡片说明如何添加快捷指令、绑定轻点背面、开启通知。
+///
+/// 记好的结果只用通知横幅提示，所以开通知单独一步，先说清楚没开就收不到、只能在快捷指令的提示框里点「完成」。
+/// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别免费但只认常见付款页，在步骤前面先说清楚。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    /// 当前账号的 AI 点数，用来在 AI 识别下面写明每张扣几点、余额还能截几张；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var points: AIPointsStore?
     @State private var cannotOpenShortcuts = false
+    @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
+    /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
+    @State private var canShowBanner: Bool?
 
     /// 系统设置中到达「轻点两下」的逐级路径，按顺序展示为面包屑。
-    private static let backTapPathKeys = [
-        "shortcut.screenshot.setup.path.settings",
-        "shortcut.screenshot.setup.path.accessibility",
-        "shortcut.screenshot.setup.path.touch",
-        "shortcut.screenshot.setup.path.back_tap",
-        "shortcut.screenshot.setup.path.double_tap"
-    ]
+    ///
+    /// 苹果没有直达「轻点背面」的公开链接，私有的设置链接会被审核拒，所以只给路径和搜索提示，不放「打开系统设置」按钮：
+    /// 公开接口（`AccessibilitySettings.Feature`，查过 iOS 27.2 SDK）最近只到「辅助触控」，还得返回一层到「触控」，用户会觉得跳错了。
+    private static var backTapPathKeys: [String] {
+        [
+            "shortcut.screenshot.setup.path.settings",
+            accessibilityKey,
+            "shortcut.screenshot.setup.path.touch",
+            "shortcut.screenshot.setup.path.back_tap",
+            "shortcut.screenshot.setup.path.double_tap"
+        ]
+    }
+
+    /// 「辅助功能」的叫法：简体中文从 iOS 27 起改叫「无障碍」（模拟器 26.5 和 27.2 的设置对照过），按系统版本取；
+    /// 繁体中文、英文没改。
+    private static var accessibilityKey: String {
+        if #available(iOS 27, *) {
+            return "shortcut.screenshot.setup.path.accessibility.ios27"
+        }
+        return "shortcut.screenshot.setup.path.accessibility"
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 hero
+                modePicker
                 steps
                 privacyNote
 
@@ -40,6 +64,18 @@ struct ScreenshotShortcutSetupView: View {
         .alert(text("shortcut.screenshot.setup.open_failed"), isPresented: $cannotOpenShortcuts) {
             Button(text("common.done"), role: .cancel) { }
         }
+        .task { await refreshNotificationState() }
+        // 直接从设置进来时可能还没查过档位和余额，查一次好写出每张扣几点
+        .task {
+            if let points, points.tierList == nil {
+                await points.refresh()
+            }
+        }
+        // 从系统设置开完通知回来时刷新
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await refreshNotificationState() }
+        }
     }
 
     // MARK: - 头图
@@ -50,6 +86,7 @@ struct ScreenshotShortcutSetupView: View {
             ScreenshotShortcutIllustration()
 
             VStack(spacing: 6) {
+                ScreenshotBetaBadge(title: text("shortcut.screenshot.beta"))
                 Text(text("shortcut.screenshot.setup.hero.title"))
                     .font(.system(.title2, design: .serif, weight: .semibold))
                     .multilineTextAlignment(.center)
@@ -65,9 +102,113 @@ struct ScreenshotShortcutSetupView: View {
         .padding(.bottom, 4)
     }
 
+    // MARK: - 识别方式
+
+    /// 选识别方式：AI 识别（什么截图都认、扣点）和本机识别（免费、只认常见付款页），下面一句 Beta 提示。
+    ///
+    /// 选完马上存进偏好设置，下次轻点背面就按新的方式记，不用重新添加快捷指令。
+    private var modePicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(text("shortcut.screenshot.mode.title"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 0) {
+                modeRow(.ai, systemImage: "sparkles")
+                Divider()
+                    .padding(.leading, 50)
+                modeRow(.onDevice, systemImage: "iphone")
+            }
+            .background {
+                HandDrawnBox(cornerRadius: 18, seed: 57)
+                    .stroke(
+                        Color.primary.opacity(0.85),
+                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round)
+                    )
+            }
+
+            Label(text("shortcut.screenshot.setup.beta"), systemImage: "testtube.2")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 一种识别方式：左边勾选圈，标题下面一句说明（能认什么、要不要点数）。
+    private func modeRow(_ mode: ScreenshotRecognitionMode, systemImage: String) -> some View {
+        let isSelected = recognitionMode == mode
+        return Button {
+            recognitionMode = mode
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .frame(width: 26)
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(text("shortcut.screenshot.mode.\(mode.localizationKey).title"), systemImage: systemImage)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(text("shortcut.screenshot.mode.\(mode.localizationKey).detail"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if mode == .ai, let line = aiPointsLine {
+                        Text(line)
+                            .font(.footnote.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("screenshot-mode-ai-points")
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 14)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("screenshot-mode-\(mode.rawValue)")
+    }
+
+    /// AI 识别扣的点数，例如「每张截图扣 4 点 · 余额可截 30 张」；余额不够截一张时后半句用账本红。
+    ///
+    /// 截图记账和快捷语音用同一个模型档位（`AIModelScope.quickVoice`），每张截图算一句。
+    /// 没登录、还没取到档位列表时为 nil，只留上面的文字说明；还没取到余额时只写每张扣几点。
+    private var aiPointsLine: AttributedString? {
+        guard let points, let pointsPerTurn = points.pointsPerTurn(for: .quickVoice) else { return nil }
+        var line = AttributedString(AccountLocalization.formatted(
+            "shortcut.screenshot.mode.ai.points",
+            value: pointsPerTurn.formatted(.number.locale(locale)),
+            locale: locale
+        ))
+        guard let balance = points.balance, pointsPerTurn > 0 else { return line }
+        let left = max(balance, 0) / pointsPerTurn
+        line += AttributedString(" · ")
+        if left > 0 {
+            line += AttributedString(AccountLocalization.formatted(
+                "shortcut.screenshot.mode.ai.left",
+                value: left.formatted(.number.locale(locale)),
+                locale: locale
+            ))
+        } else {
+            var warning = AttributedString(text("shortcut.screenshot.mode.ai.left.none"))
+            warning.swiftUI.foregroundColor = Color(.ledgerRed)
+            line += warning
+        }
+        return line
+    }
+
     // MARK: - 步骤
 
-    /// 三步放在同一张卡片内，用左侧序号和连线表达先后顺序。
+    /// 四步放在同一张卡片内，用左侧序号和连线表达先后顺序。
     private var steps: some View {
         VStack(spacing: 0) {
             ScreenshotShortcutStep(
@@ -83,11 +224,25 @@ struct ScreenshotShortcutSetupView: View {
                 title: text("shortcut.screenshot.setup.back_tap"),
                 detail: text("shortcut.screenshot.setup.back_tap.detail")
             ) {
-                backTapPath
+                VStack(alignment: .leading, spacing: 10) {
+                    backTapPath
+                    Label(text("shortcut.screenshot.setup.action_button"), systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             ScreenshotShortcutStep(
                 number: 3,
+                title: text("shortcut.screenshot.setup.notify"),
+                detail: text("shortcut.screenshot.setup.notify.detail")
+            ) {
+                notificationStatus
+            }
+
+            ScreenshotShortcutStep(
+                number: 4,
                 title: text("shortcut.screenshot.setup.use"),
                 detail: text("shortcut.screenshot.setup.use.detail"),
                 isLast: true
@@ -111,7 +266,7 @@ struct ScreenshotShortcutSetupView: View {
     @ViewBuilder
     private var addShortcutButton: some View {
         let button = Button {
-            openURL(ScreenshotShortcutTemplate.url) { accepted in
+            openURL(AuthConfig.screenshotShortcutTemplateURL) { accepted in
                 cannotOpenShortcuts = !accepted
             }
         } label: {
@@ -129,6 +284,49 @@ struct ScreenshotShortcutSetupView: View {
         } else {
             button.buttonStyle(.borderedProminent)
         }
+    }
+
+    /// 通知开没开：开了一行绿字「通知已开启」；没开时红字「通知还没开」，下面给「开启通知」按钮。
+    @ViewBuilder
+    private var notificationStatus: some View {
+        switch canShowBanner {
+        case .some(true):
+            Label(text("shortcut.screenshot.setup.notification.on"), systemImage: "checkmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(.ledgerGreen))
+                .accessibilityIdentifier("screenshot-shortcut-notifications-on")
+        case .some(false):
+            VStack(alignment: .leading, spacing: 8) {
+                Label(text("shortcut.screenshot.setup.notification.off"), systemImage: "bell.slash.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color(.ledgerRed))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    Task { await enableNotifications() }
+                } label: {
+                    Label(text("shortcut.screenshot.setup.notification.enable"), systemImage: "bell")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("screenshot-shortcut-enable-notifications")
+            }
+        case .none:
+            EmptyView()
+        }
+    }
+
+    /// 现查一次能不能弹通知横幅。
+    private func refreshNotificationState() async {
+        canShowBanner = await SystemPermission.canShowNotificationBanner()
+    }
+
+    /// 点「开启通知」：没问过的就地弹系统窗，拒绝过的去系统设置；允许了但横幅关着的也去系统设置打开横幅。
+    private func enableNotifications() async {
+        if await SystemPermission.requestNotificationAccessOrOpenSettings(),
+           await !SystemPermission.canShowNotificationBanner() {
+            SystemPermission.openAppSettings()
+        }
+        await refreshNotificationState()
     }
 
     /// 系统设置路径的面包屑；空间不足时自动换行，朗读时合并为一句。
@@ -156,9 +354,12 @@ struct ScreenshotShortcutSetupView: View {
 
     // MARK: - 隐私
 
-    /// 截图涉及支付信息，在页面底部用一句话交代图片去向。
+    /// 截图涉及支付信息，在页面底部用一句话交代图片去向：AI 识别发给 AI，本机识别不出手机。
     private var privacyNote: some View {
-        Label(text("shortcut.screenshot.privacy"), systemImage: "lock.fill")
+        Label(
+            text(recognitionMode == .onDevice ? "shortcut.screenshot.privacy.on_device" : "shortcut.screenshot.privacy"),
+            systemImage: "lock.fill"
+        )
             .font(.footnote)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -168,6 +369,24 @@ struct ScreenshotShortcutSetupView: View {
     /// 说明文案与快捷指令动作名称使用同一份原生本地化资源。
     private func text(_ key: String) -> String {
         AccountLocalization.string(key, locale: locale)
+    }
+}
+
+/// 标题上方的「Beta」小标签：手绘细框、灰字，和引导页示例数据的标签一个样子。
+private struct ScreenshotBetaBadge: View {
+    /// 标签文字。
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .overlay {
+                HandDrawnBox(cornerRadius: 6, seed: 7)
+                    .stroke(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+            }
     }
 }
 

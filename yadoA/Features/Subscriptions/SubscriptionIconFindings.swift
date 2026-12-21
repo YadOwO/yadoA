@@ -223,16 +223,17 @@ struct SubscriptionIconFinding: Identifiable, Equatable {
     /// - Parameters:
     ///   - finds: `SubscriptionIconStore.findsToAnnounce` 的结果。
     ///   - rows: 订阅页的行，用来取分类图标。
-    ///   - store: 图标仓库。
+    ///   - store: 图标仓库；为空时用 App 共用的那一个。
     ///   - region: 地区代码。
     /// - Returns: 清单项，顺序同 `finds`。
     @MainActor
     static func make(
         finds: [SubscriptionIconStore.RecentFind],
         rows: [UserSubscriptionRowPresentation],
-        store: SubscriptionIconStore = .shared,
+        store: SubscriptionIconStore? = nil,
         region: String = SubscriptionIconStore.currentRegion
     ) -> [SubscriptionIconFinding] {
+        let store = store ?? .shared
         var symbols: [String: String] = [:]
         for row in rows {
             let key = SubscriptionIconStore.cacheKey(name: row.title, region: region)

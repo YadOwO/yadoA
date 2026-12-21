@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 
 /// 打开登录页的原因；有原因时登录页在标语下多一行说明，告诉用户为什么要登录。
-enum SignInReason: Equatable {
+nonisolated enum SignInReason: Equatable {
     /// AI 记账（语音、打字、图片）要登录：未登录的免费试用用完，或在卡片、聊天页上点了登录。
     case voiceBookkeeping
 
@@ -15,6 +15,9 @@ enum SignInReason: Equatable {
     /// 导入其他 App 的账单时，不认识的格式要 AI 认、或想让 AI 按商家定分类。
     case billImport
 
+    /// 截图记账（敲两下手机背面）时没登录，从快捷指令点「继续」打开 App。
+    case screenshotBookkeeping
+
     /// 登录页上的说明文案键。
     var messageLocalizationKey: String {
         switch self {
@@ -26,6 +29,8 @@ enum SignInReason: Equatable {
             "checkIn.signIn.message"
         case .billImport:
             "bill_import.signIn.reason"
+        case .screenshotBookkeeping:
+            "shortcut.screenshot.signIn.message"
         }
     }
 
@@ -40,6 +45,8 @@ enum SignInReason: Equatable {
             "checkIn.signIn.title"
         case .billImport:
             "bill_import.signIn.title"
+        case .screenshotBookkeeping:
+            "voice.signIn.title"
         }
     }
 }

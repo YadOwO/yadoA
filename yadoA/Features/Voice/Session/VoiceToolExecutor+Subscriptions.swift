@@ -304,7 +304,7 @@ extension VoiceToolExecutor {
             guard UserSubscriptionSchedule.cycles.contains(frequency) else { return nil }
             changesContent = true
         }
-        let status = patch.status.map(UserSubscriptionStatus.init) ?? currentStatus
+        let status = patch.status.map { UserSubscriptionStatus($0) } ?? currentStatus
 
         var chargeDay = subscription.displayedChargeDay(today: today)
         if let date = patch.nextChargeDate {
@@ -352,7 +352,7 @@ extension VoiceToolExecutor {
             break
         }
 
-        let category = patch.category.map(UserSubscriptionCategory.init) ?? subscription.category
+        let category = patch.category.map { UserSubscriptionCategory($0) } ?? subscription.category
         if patch.name != nil || patch.category != nil || patch.channel != nil {
             changesContent = true
         }
@@ -391,7 +391,7 @@ extension VoiceToolExecutor {
                 frequency: frequency,
                 chargeDay: chargeDay,
                 category: category,
-                channel: patch.channel.map(UserSubscriptionChannel.init) ?? subscription.channel,
+                channel: patch.channel.map { UserSubscriptionChannel($0) } ?? subscription.channel,
                 status: status,
                 accessEndDay: accessEndDay,
                 reminderDaysBefore: reminderDaysBefore,
@@ -462,7 +462,7 @@ extension VoiceToolExecutor {
         let output = VoiceToolOutput.subscriptionSaved(
             id: id.uuidString,
             status: VoiceSubscriptionPhase(phase),
-            nextChargeDate: phase.upcomingChargeDay.map(Self.dateString(from:)),
+            nextChargeDate: phase.upcomingChargeDay.map { Self.dateString(from: $0) },
             recurringRuleId: ruleID?.uuidString,
             recordedTransactionIds: recorded.map(\.id.uuidString)
         )
@@ -531,12 +531,12 @@ extension VoiceToolExecutor {
             ),
             originalAmount: original.amount,
             originalCurrency: original.currency,
-            frequency: subscription.frequency.map(VoiceRecurringFrequency.init),
+            frequency: subscription.frequency.map { VoiceRecurringFrequency($0) },
             category: VoiceSubscriptionCategory(subscription.category),
             channel: VoiceSubscriptionChannel(subscription.channel),
             status: VoiceSubscriptionPhase(phase),
-            nextChargeDate: phase.upcomingChargeDay.map(Self.dateString(from:)),
-            accessEndDate: accessEndDay.map(Self.dateString(from:)),
+            nextChargeDate: phase.upcomingChargeDay.map { Self.dateString(from: $0) },
+            accessEndDate: accessEndDay.map { Self.dateString(from: $0) },
             // 契约只接受 0～30；同步来的超出范围的值不发
             reminderDaysBefore: subscription.reminderDaysBefore.flatMap {
                 UserSubscriptionReminderOption.validRange.contains($0) ? $0 : nil

@@ -117,7 +117,7 @@ struct BookkeepingCategoryCatalog: Equatable, Sendable {
     ///
     /// - Parameter categories: SwiftData 查询得到的全部分类行。
     init(categories: [BookkeepingCategory]) {
-        self.init(items: categories.compactMap(BookkeepingCategoryItem.init(category:)))
+        self.init(items: categories.compactMap { BookkeepingCategoryItem(category: $0) })
     }
 
     /// 由分类快照构造目录；同一标识重复时保留第一条。

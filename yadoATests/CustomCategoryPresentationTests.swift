@@ -59,7 +59,7 @@ struct CustomCategoryPresentationTests {
         calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
         let chart = ChartOverviewPresentation(
             period: .month,
-            anchorDate: try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 20))),
+            anchorDate: try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 20))) as Date,
             transactions: [
                 try expense(key: coffeeKey, amount: 18),
                 try expense(key: coffeeKey, amount: 12),

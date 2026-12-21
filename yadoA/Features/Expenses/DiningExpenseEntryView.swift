@@ -17,6 +17,11 @@ struct DiningExpenseEntryView: View {
     private let onFinish: (@MainActor () -> Void)?
     /// 截图入口之外也显示关闭按钮：两栏展开时本页是右栏根页面，没有系统返回按钮，需要自己提供取消入口。
     private let showsCloseButton: Bool
+    /// 有没有填了没保存的内容变了就告诉调用方；两栏展开时交给容器，左栏换页前据此先问一句。
+    private let onUnsavedChangesChange: (@MainActor (Bool) -> Void)?
+    /// 打开时的金额和备注：预填的「再记一笔」本来就带着，只有改过才算填了没保存的内容。
+    private let initialAmountText: String
+    private let initialNote: String
 
     /// 创建支出录入页。
     ///
@@ -25,17 +30,22 @@ struct DiningExpenseEntryView: View {
     ///   - screenshot: 截图入口的参考图片，为空时保持普通记账流程。
     ///   - onFinish: 外部展示容器在取消或保存成功后的收尾动作。
     ///   - showsCloseButton: 非截图入口时是否也显示关闭按钮，两栏展开且本页是右栏根页面时为 `true`。
+    ///   - onUnsavedChangesChange: 有没有填了没保存的内容变化时的通知；打开时也会通知一次。
     ///   - save: 上层注入的本地餐饮支出保存动作。
     init(
         draft: DiningExpenseDraft? = nil,
         screenshot: UIImage? = nil,
         onFinish: (@MainActor () -> Void)? = nil,
         showsCloseButton: Bool = false,
+        onUnsavedChangesChange: (@MainActor (Bool) -> Void)? = nil,
         save: @escaping DiningExpenseSaveAction
     ) {
         self.screenshot = screenshot
         self.onFinish = onFinish
         self.showsCloseButton = showsCloseButton
+        self.onUnsavedChangesChange = onUnsavedChangesChange
+        initialAmountText = draft?.amountText ?? ""
+        initialNote = draft?.note ?? ""
         _flow = StateObject(
             wrappedValue: DiningExpenseEntryFlow(
                 draft: draft,
@@ -81,6 +91,14 @@ struct DiningExpenseEntryView: View {
         .task {
             applyInitialDefaultIfNeeded()
         }
+        .onChange(of: hasUnsavedInput, initial: true) { _, hasInput in
+            onUnsavedChangesChange?(hasInput)
+        }
+    }
+
+    /// 是否填了没保存的内容：金额或备注和打开时不一样。分类、账户、日期点一下就能改回来，不算。
+    private var hasUnsavedInput: Bool {
+        flow.draft.amountText != initialAmountText || flow.draft.note != initialNote
     }
 
     /// 无论取消还是保存成功，都只关闭本次录入页面。

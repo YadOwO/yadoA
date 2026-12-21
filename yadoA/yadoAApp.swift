@@ -48,7 +48,15 @@ struct yadoAApp: App {
         let (aiPoints, aiPointsShop) = Self.makeAIPoints(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
         _aiPoints = State(initialValue: aiPoints)
         _aiPointsShop = State(initialValue: aiPointsShop)
-        _membership = State(initialValue: Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed))
+        let membership = Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed)
+        _membership = State(initialValue: membership)
+        // 快捷指令在后台拉起 App 截图记账时没有界面环境，从这里取同一份状态
+        ScreenshotAutoBookkeepingDependencies.shared.register(
+            authStore: authStore,
+            aiPoints: aiPoints,
+            membership: membership,
+            privacyAgreement: privacyAgreement
+        )
         _feedback = State(initialValue: FeedbackStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed))
         _seriesCatalog = State(initialValue: SeriesCatalogStore(isNetworkAllowed: isNetworkAllowed))
         // 汇率是公开数据、不用登录，但同样要等同意隐私协议、不在离线模式才联网
@@ -223,11 +231,9 @@ struct yadoAApp: App {
     private static func makeAppLock() -> AppLockController {
         // 系统验证界面上的原因说明每次现读语言偏好，用户在 App 内切换语言后立即生效
         let localizedReason: () -> String = {
-            let language = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
-                .flatMap(AppLanguage.init(rawValue:)) ?? .system
-            return AccountLocalization.string(
+            AccountLocalization.string(
                 "app_lock.reason",
-                locale: language.resolvedLocale(systemLocale: .current)
+                locale: AppLanguage.stored().resolvedLocale(systemLocale: .current)
             )
         }
         #if DEBUG
@@ -280,6 +286,8 @@ struct yadoAApp: App {
                 Task { await membership.refresh() }
                 // 控制中心按钮的动作万一在小组件进程里执行，要去的地方记在 App Group 里，这里取走
                 WidgetLaunchRouter.shared.collectHandoff()
+                // 截图记账的灵动岛提示暂时不用，打开 App 时收掉旧版本留下的
+                Task { await ScreenshotResultActivity.endAll() }
             }
             // 点小组件打开 App：挂在最外层，冷启动、应用锁还没解开时也先收下，根导航出现后再跳
             .onOpenURL { url in

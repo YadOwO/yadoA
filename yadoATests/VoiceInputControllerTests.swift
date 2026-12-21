@@ -281,16 +281,16 @@ struct VoiceInputControllerTests {
 
     @Test("按住等待期间权限失效时，不开始收音，松手弹出权限提示")
     func permissionRevokedDuringHoldDelayShowsPermissionAlert() async {
-        var currentPermission: VoiceSpeechPermission = .granted
+        let currentPermission = PermissionSwitch(.granted)
         let recognizer = FakeSpeechRecognizer()
         let controller = VoiceInputController(
             recognizer: recognizer,
-            permission: { currentPermission },
+            permission: { currentPermission.value },
             holdDelay: .milliseconds(50)
         )
 
         controller.pressBegan(locale: Fixture.locale, contextualStrings: { [] })
-        currentPermission = .denied
+        currentPermission.value = .denied
         try? await Task.sleep(for: .milliseconds(120))
         await settle()
 
@@ -483,5 +483,16 @@ private final class FakeSpeechRecognizer: VoiceSpeechRecognizing {
         state = .idle
         stopContinuation?.resume(throwing: error)
         stopContinuation = nil
+    }
+}
+
+/// 用例中途改权限用的开关：权限闭包读它，用例里改它。
+@MainActor
+private final class PermissionSwitch {
+    /// 当前权限。
+    var value: VoiceSpeechPermission
+
+    init(_ value: VoiceSpeechPermission) {
+        self.value = value
     }
 }

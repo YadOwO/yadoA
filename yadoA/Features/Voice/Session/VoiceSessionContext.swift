@@ -327,8 +327,18 @@ struct VoiceSessionContext: Equatable {
             lastUsedDate: lastUsedDate,
             excludedFromNetWorth: account.excludedFromNetWorth ? true : nil,
             currency: foreignCode,
-            convertedBalance: converted.map(balanceString)
+            convertedBalance: converted.map { balanceString($0) },
+            lastFourDigits: cardDigits(account.lastFourDigits)
         )
+    }
+
+    /// 发给服务端的卡号后四位：只发 1 到 4 位 ASCII 数字，其他的（全角数字等）不发，免得服务端校验不过、整句请求失败。
+    ///
+    /// - Parameter value: 账户存的卡号后四位。
+    /// - Returns: 符合契约的卡号后四位；没有或不符合时为 nil。
+    static func cardDigits(_ value: String?) -> String? {
+        guard let value, (1...4).contains(value.count), value.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return value
     }
 
     /// 最近记收支时读取的流水条数：够看出最近常用哪几个账户，又不用每一步都把整个账本读一遍。

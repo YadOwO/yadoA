@@ -1,0 +1,432 @@
+import Foundation
+import SwiftData
+import Testing
+import UIKit
+@testable import yadoA
+
+/// 本机识别：读付款页文字、对账户、选分类、写进账本。
+///
+/// 三张真实截图的文字和位置（微信转账待收款、支付宝转账成功带广告、支付宝美团账单详情）
+/// 是在 Mac 上用系统文字识别（zh-Hans + en-US，accurate）跑出来的原样结果，包括认错的状态栏和全角括号。
+@MainActor
+struct ScreenshotLocalRecognitionTests {
+    private let locale = Locale(identifier: "zh-Hans")
+    private let now = Date(timeIntervalSince1970: 1_797_000_000)
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return calendar
+    }
+
+    // MARK: - 读页面
+
+    @Test("微信转账待收款：金额、对方是转账的人，按支出、转账")
+    func parsesWeChatTransfer() throws {
+        let receipt = try #require(ScreenshotReceiptParser.parse(Self.weChatTransfer))
+        #expect(receipt.direction == .expense)
+        #expect(receipt.amount == Decimal(string: "0.01"))
+        #expect(receipt.merchant == "唐加红")
+        #expect(receipt.isTransfer)
+        #expect(receipt.paymentMethod == nil)
+        #expect(receipt.transactionDay == nil)
+    }
+
+    @Test("支付宝转账成功：广告里的「10元」「20元红包」不当金额，收款方去掉遮住的部分")
+    func parsesAlipayTransferWithAds() throws {
+        let receipt = try #require(ScreenshotReceiptParser.parse(Self.alipayTransfer))
+        #expect(receipt.direction == .expense)
+        #expect(receipt.amount == Decimal(string: "0.01"))
+        #expect(receipt.merchant == "hh")
+        #expect(receipt.paymentMethod == "余额宝(转出资金付款)")
+        #expect(receipt.isTransfer)
+    }
+
+    @Test("支付宝账单详情：金额上方的商家、付款方式、支付时间、商品说明、收款方全称")
+    func parsesAlipayBillDetail() throws {
+        let receipt = try #require(ScreenshotReceiptParser.parse(Self.alipayMeituan))
+        #expect(receipt.direction == .expense)
+        #expect(receipt.amount == Decimal(string: "14.90"))
+        #expect(receipt.merchant == "美团")
+        #expect(receipt.paymentMethod == "招商银行信用卡(4412)")
+        #expect(receipt.transactionDay == 20261220)
+        #expect(receipt.item == "必胜汉堡-美团App-26122011200700001")
+        #expect(receipt.fullName == "北京三快在线科技有限公司")
+        #expect(!receipt.isTransfer)
+    }
+
+    @Test("微信账单详情：中文日期、零钱付款")
+    func parsesWeChatBillDetail() throws {
+        let receipt = try #require(ScreenshotReceiptParser.parse([
+            line("星巴克", 0.40, 0.20, 0.20, 0.025),
+            line("-25.00", 0.33, 0.25, 0.34, 0.05),
+            line("当前状态", 0.06, 0.35, 0.15, 0.022), line("支付成功", 0.35, 0.35, 0.15, 0.022),
+            line("支付时间", 0.06, 0.39, 0.15, 0.022), line("2026年12月18日 08:12:45", 0.35, 0.39, 0.40, 0.022),
+            line("商品", 0.06, 0.43, 0.08, 0.022), line("星巴克咖啡", 0.35, 0.43, 0.20, 0.022),
+            line("商户全称", 0.06, 0.47, 0.15, 0.022), line("上海星巴克咖啡经营有限公司", 0.35, 0.47, 0.45, 0.022),
+            line("支付方式", 0.06, 0.51, 0.15, 0.022), line("零钱", 0.35, 0.51, 0.08, 0.022)
+        ]))
+        #expect(receipt.merchant == "星巴克")
+        #expect(receipt.amount == Decimal(25))
+        #expect(receipt.transactionDay == 20261218)
+        #expect(receipt.item == "星巴克咖啡")
+        #expect(receipt.fullName == "上海星巴克咖啡经营有限公司")
+        #expect(receipt.paymentMethod == "零钱")
+    }
+
+    @Test("带正号或写着退款成功的是收入；没有大金额时读「支付金额」一栏")
+    func parsesIncomeAndLabeledAmount() throws {
+        let refund = try #require(ScreenshotReceiptParser.parse([
+            line("星巴克", 0.40, 0.20, 0.20, 0.025),
+            line("+25.00", 0.33, 0.25, 0.34, 0.05),
+            line("退款成功", 0.40, 0.32, 0.20, 0.022),
+            line("退款时间", 0.06, 0.40, 0.15, 0.022), line("2026-12-19 10:00:00", 0.35, 0.40, 0.40, 0.022)
+        ]))
+        #expect(refund.direction == .income)
+        #expect(refund.isRefund)
+        #expect(refund.transactionDay == 20261219)
+
+        let labeled = try #require(ScreenshotReceiptParser.parse([
+            line("支付成功", 0.40, 0.10, 0.20, 0.025),
+            line("支付金额", 0.06, 0.30, 0.15, 0.022), line("¥36.50", 0.60, 0.30, 0.20, 0.022)
+        ]))
+        #expect(labeled.amount == Decimal(string: "36.50"))
+        #expect(labeled.direction == .expense)
+    }
+
+    @Test("不是付款页、付款没成功、只有广告里的小金额时不记")
+    func rejectsNonPayments() {
+        #expect(ScreenshotReceiptParser.parse([
+            line("今天天气不错", 0.10, 0.20, 0.50, 0.022),
+            line("¥25.00", 0.30, 0.30, 0.40, 0.05)
+        ]) == nil)
+        #expect(ScreenshotReceiptParser.parse([
+            line("交易关闭", 0.40, 0.32, 0.20, 0.022),
+            line("-25.00", 0.33, 0.25, 0.34, 0.05),
+            line("支付时间", 0.06, 0.40, 0.15, 0.022)
+        ]) == nil)
+        #expect(ScreenshotReceiptParser.parse([
+            line("支付成功", 0.40, 0.10, 0.20, 0.022),
+            line("满10元可用", 0.10, 0.40, 0.30, 0.022),
+            line("10元", 0.70, 0.40, 0.10, 0.022)
+        ]) == nil)
+    }
+
+    @Test("金额：带符号、货币符号、元、千分位；光秃秃的整数和时间不算")
+    func parsesAmountText() {
+        typealias Amount = ScreenshotReceiptParser.ParsedAmount
+        #expect(ScreenshotReceiptParser.parsedAmount("¥0.01") == Amount(value: Decimal(string: "0.01")!, sign: nil))
+        #expect(ScreenshotReceiptParser.parsedAmount("-14.90") == Amount(value: Decimal(string: "14.90")!, sign: .minus))
+        #expect(ScreenshotReceiptParser.parsedAmount("+1,234.50") == Amount(value: Decimal(string: "1234.50")!, sign: .plus))
+        #expect(ScreenshotReceiptParser.parsedAmount("￥ 8") == Amount(value: 8, sign: nil))
+        #expect(ScreenshotReceiptParser.parsedAmount("10元") == Amount(value: 10, sign: nil))
+        #expect(ScreenshotReceiptParser.parsedAmount("Y25.00") == Amount(value: 25, sign: nil))
+        #expect(ScreenshotReceiptParser.parsedAmount("2026") == nil)
+        #expect(ScreenshotReceiptParser.parsedAmount("19:39") == nil)
+        #expect(ScreenshotReceiptParser.parsedAmount("12.5") == nil)
+        #expect(ScreenshotReceiptParser.parsedAmount("最高领20元红包") == nil)
+        #expect(ScreenshotReceiptParser.cleanedName("hh(**红)") == "hh")
+        #expect(ScreenshotReceiptParser.cleanedName("星巴克(国贸店)") == "星巴克(国贸店)")
+    }
+
+    // MARK: - 对账户
+
+    @Test("账户：卡号尾号最准，其次名字，再按零钱、余额宝这类别名；对不上用默认账户或唯一账户")
+    func matchesAccounts() {
+        let credit = ScreenshotAccountCandidate(id: UUID(), name: "招商银行信用卡", templateID: "creditCard.cmb", lastFourDigits: "4412")
+        let debit = ScreenshotAccountCandidate(id: UUID(), name: "招商银行储蓄卡", templateID: "debitCard.cmb", lastFourDigits: "8888")
+        let wechat = ScreenshotAccountCandidate(id: UUID(), name: "微信", templateID: "virtualAccount.wechat")
+        let alipay = ScreenshotAccountCandidate(id: UUID(), name: "支付宝", templateID: "virtualAccount.alipay")
+        let huabei = ScreenshotAccountCandidate(id: UUID(), name: "花呗", templateID: "creditCard.huabei")
+        let all = [credit, debit, wechat, alipay, huabei]
+
+        func match(_ payment: String?, _ candidates: [ScreenshotAccountCandidate] = all, defaultID: UUID? = nil) -> UUID? {
+            ScreenshotAccountMatcher.match(paymentMethod: payment, candidates: candidates, defaultID: defaultID)?.id
+        }
+        #expect(match("招商银行信用卡(4412)") == credit.id)
+        #expect(match("招商银行储蓄卡(1234)") == debit.id)
+        #expect(match("零钱") == wechat.id)
+        #expect(match("零钱通") == wechat.id)
+        #expect(match("余额宝(转出资金付款)") == alipay.id)
+        #expect(match("花呗") == huabei.id)
+        #expect(match(nil, defaultID: alipay.id) == alipay.id)
+        #expect(ScreenshotAccountMatcher.match(paymentMethod: nil, candidates: all, defaultID: alipay.id)?.isMatched == false)
+        #expect(match("某某银行(0000)") == nil)
+        #expect(match("某某银行(0000)", [wechat]) == wechat.id)
+        #expect(ScreenshotAccountMatcher.lastFourDigits(in: "招商银行信用卡（4412）") == "4412")
+        #expect(ScreenshotAccountMatcher.lastFourDigits(in: "储蓄卡 尾号1234") == "1234")
+    }
+
+    // MARK: - 写进账本
+
+    @Test("美团账单详情：按尾号记到招行信用卡，没记过时按商品说明猜成餐饮；改过分类后下次跟着改")
+    func recordsBillDetailAndLearnsCategory() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        let credit = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
+        _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: container)
+
+        let first = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipayMeituan, container: container, locale: locale, calendar: calendar, now: now
+        )
+        guard case let .recorded(change) = first else {
+            Issue.record("没有记上：\(first)")
+            return
+        }
+        let context = ModelContext(container)
+        let transaction = try #require(try context.transaction(id: change.transactionID))
+        #expect(transaction.accountID == credit)
+        #expect(transaction.categoryRawValue == ExpenseCategory.dining.rawValue)
+        #expect(transaction.note == "美团")
+        #expect(transaction.transactionDay == 20261220)
+        #expect(transaction.amount == Decimal(string: "14.90"))
+
+        transaction.categoryRawValue = ExpenseCategory.travel.rawValue
+        try context.save()
+        let second = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipayMeituan, container: container, locale: locale, calendar: calendar,
+            now: now.addingTimeInterval(60)
+        )
+        guard case let .recorded(secondChange) = second else {
+            Issue.record("第二次没有记上：\(second)")
+            return
+        }
+        let learned = try #require(try ModelContext(container).transaction(id: secondChange.transactionID))
+        #expect(learned.categoryRawValue == ExpenseCategory.travel.rawValue)
+    }
+
+    @Test("灵动岛里显示这一笔：备注、账户 · 分类、金额；记过了换成另一种提示；流水不在了不显示")
+    func resultActivityContent() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
+        let result = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipayMeituan, container: container, locale: locale, calendar: calendar, now: now
+        )
+        guard case let .recorded(change) = result else {
+            Issue.record("没有记上：\(result)")
+            return
+        }
+        let recorded = try #require(ScreenshotResultActivity.contentState(
+            transactionID: change.transactionID, kind: .recorded, locale: locale, container: container
+        ))
+        #expect(recorded.title == "美团")
+        // 分类在前、账户在后：账户名长时截掉的是账户的尾巴
+        #expect(recorded.subtitle.hasPrefix("餐饮 · "))
+        #expect(recorded.subtitle.contains("招商银行"))
+        #expect(recorded.amount.contains("14.90"))
+        #expect(!recorded.isDuplicate)
+        #expect(recorded.status == AccountLocalization.string("shortcut.screenshot.activity.recorded", locale: locale))
+        #expect(recorded.transactionID == change.transactionID)
+
+        let duplicate = try #require(ScreenshotResultActivity.contentState(
+            transactionID: change.transactionID, kind: .duplicate, locale: locale, container: container
+        ))
+        #expect(duplicate.isDuplicate)
+        #expect(duplicate.status == AccountLocalization.string("shortcut.screenshot.activity.duplicate", locale: locale))
+        #expect(duplicate.appName == AccountLocalization.string(AccountLocalization.appNameKey, locale: locale))
+
+        #expect(ScreenshotResultActivity.contentState(
+            transactionID: UUID(), kind: .recorded, locale: locale, container: container
+        ) == nil)
+    }
+
+    @Test("付款方式对不上、又没有默认账户和唯一账户时不记；只有一个账户时转账记到它、归人情")
+    func handlesAccountFallbacks() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
+        _ = try insertAccount(.debitCard, template: "debitCard.icbc", name: "工商银行", in: container)
+        #expect(ScreenshotLocalBookkeeper.record(
+            lines: Self.alipayTransfer, container: container, locale: locale, calendar: calendar, now: now
+        ) == .noAccount)
+
+        let singleData = try AccountDataContainer.inMemory()
+        let single = singleData.modelContainer
+        let wechat = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: single)
+        let result = ScreenshotLocalBookkeeper.record(
+            lines: Self.weChatTransfer, container: single, locale: locale, calendar: calendar, now: now
+        )
+        guard case let .recorded(change) = result else {
+            Issue.record("没有记上：\(result)")
+            return
+        }
+        let transaction = try #require(try ModelContext(single).transaction(id: change.transactionID))
+        #expect(transaction.accountID == wechat)
+        #expect(transaction.categoryRawValue == ExpenseCategory.socialGifts.rawValue)
+        #expect(transaction.note == "唐加红")
+        #expect(transaction.transactionDay == TransactionDay.encode(now, calendar: calendar))
+
+        #expect(ScreenshotLocalBookkeeper.record(
+            lines: [line("今天天气不错", 0.10, 0.20, 0.50, 0.022)], container: single, locale: locale
+        ) == .unrecognized)
+    }
+
+    @Test("选了本机识别：没登录也能记，不碰 AI；同一张截图再记提示重复；没认出时打开 App 手动记")
+    func onDeviceModeRecordsWithoutSignIn() async throws {
+        let suite = "screenshot-local-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let guardian = ScreenshotDuplicateGuard(defaults: defaults)
+        let dataContainer = try AccountDataContainer.inMemory()
+        _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: dataContainer.modelContainer)
+        let image = imageData()
+
+        let outcome = await ScreenshotAutoBookkeeper.record(
+            image,
+            dependencies: ScreenshotAutoBookkeepingDependencies(),
+            duplicates: guardian,
+            mode: .onDevice,
+            openContainer: { dataContainer },
+            recognizeText: { _ in Self.alipayMeituan }
+        )
+        guard case let .recorded(message, transactionID, isSingleEntry) = outcome else {
+            Issue.record("没有记上：\(outcome)")
+            return
+        }
+        #expect(message.contains("美团"))
+        #expect(transactionID != nil)
+        #expect(isSingleEntry)
+
+        let again = await ScreenshotAutoBookkeeper.record(
+            image,
+            dependencies: ScreenshotAutoBookkeepingDependencies(),
+            duplicates: guardian,
+            mode: .onDevice,
+            openContainer: { dataContainer },
+            recognizeText: { _ in Self.alipayMeituan }
+        )
+        guard case let .duplicate(_, duplicateID) = again else {
+            Issue.record("没有提示重复：\(again)")
+            return
+        }
+        #expect(duplicateID == transactionID)
+
+        let unrecognized = await ScreenshotAutoBookkeeper.record(
+            imageData(color: .systemRed),
+            dependencies: ScreenshotAutoBookkeepingDependencies(),
+            duplicates: guardian,
+            mode: .onDevice,
+            openContainer: { dataContainer },
+            recognizeText: { _ in [] }
+        )
+        let appLocale = ScreenshotAutoBookkeeper.appLocale()
+        #expect(unrecognized == .needsApp(AccountLocalization.string("shortcut.screenshot.local.unrecognized", locale: appLocale)))
+    }
+
+    @Test("识别方式没选过时用 AI 识别，存的值认不出时也用 AI 识别")
+    func recognitionModeDefaultsToAI() throws {
+        let suite = "screenshot-mode-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(ScreenshotRecognitionMode.current(defaults: defaults) == .ai)
+        defaults.set(ScreenshotRecognitionMode.onDevice.rawValue, forKey: ScreenshotRecognitionMode.storageKey)
+        #expect(ScreenshotRecognitionMode.current(defaults: defaults) == .onDevice)
+        defaults.set("ocr", forKey: ScreenshotRecognitionMode.storageKey)
+        #expect(ScreenshotRecognitionMode.current(defaults: defaults) == .ai)
+    }
+
+    // MARK: - 夹具
+
+    private func line(_ text: String, _ x: Double, _ y: Double, _ width: Double, _ height: Double) -> ScreenshotTextLine {
+        ScreenshotTextLine(text: text, minX: x, minY: y, width: width, height: height)
+    }
+
+    private static func ocr(_ text: String, _ x: Double, _ y: Double, _ width: Double, _ height: Double) -> ScreenshotTextLine {
+        ScreenshotTextLine(text: text, minX: x, minY: y, width: width, height: height)
+    }
+
+    private func insertAccount(
+        _ type: AccountType,
+        template: String?,
+        name: String,
+        lastFour: String? = nil,
+        in container: ModelContainer
+    ) throws -> UUID {
+        let account = Account(
+            id: UUID(), typeRawValue: type.rawValue, templateID: template, name: name,
+            note: nil, lastFourDigits: lastFour, balance: 1000, currencyCode: "CNY",
+            createdAt: now, updatedAt: now
+        )
+        let context = ModelContext(container)
+        context.insert(account)
+        try context.save()
+        return account.id
+    }
+
+    /// 能解码的纯色图，只用来算指纹；文字由 `recognizeText` 注入。
+    private func imageData(color: UIColor = .systemBlue) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 40, height: 80)
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            color.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+    }
+
+    /// 微信转账、对方还没收款（921×2000）。
+    static let weChatTransfer: [ScreenshotTextLine] = [
+        ocr("19:394", 0.113, 0.026, 0.155, 0.0177),
+        ocr("：！！！5GA", 0.700, 0.025, 0.130, 0.0193),
+        ocr("• 支付成功", 0.400, 0.076, 0.212, 0.0202),
+        ocr("待唐加红确认收款", 0.347, 0.200, 0.309, 0.0190),
+        ocr("¥0.01", 0.365, 0.245, 0.264, 0.0463),
+        ocr("完成", 0.461, 0.831, 0.082, 0.0176)
+    ]
+
+    /// 支付宝转账成功，下面是优惠券和外卖广告（921×2000）。
+    static let alipayTransfer: [ScreenshotTextLine] = [
+        ocr("19:39イ", 0.110, 0.026, 0.158, 0.0178),
+        ocr("：！！！5GA", 0.697, 0.024, 0.133, 0.0197),
+        ocr("回首页", 0.864, 0.065, 0.104, 0.0176),
+        ocr("• 转账成功", 0.388, 0.075, 0.224, 0.0220),
+        ocr("¥0.01", 0.369, 0.123, 0.250, 0.0460),
+        ocr("收款方", 0.054, 0.198, 0.098, 0.0176),
+        ocr("交易方式", 0.054, 0.224, 0.132, 0.0177),
+        ocr("支付有礼", 0.060, 0.269, 0.155, 0.0207),
+        ocr("hh（**红）", 0.817, 0.199, 0.129, 0.0162),
+        ocr("余额宝（转出资金付款）", 0.628, 0.224, 0.322, 0.0177),
+        ocr("维达超韧抽纸优惠券", 0.278, 0.328, 0.338, 0.0190),
+        ocr("满10元可用，6.9元带走3包", 0.278, 0.351, 0.366, 0.0206),
+        ocr("10元", 0.776, 0.322, 0.091, 0.0191),
+        ocr("免费领", 0.773, 0.354, 0.101, 0.0176),
+        ocr("最高领20元红包", 0.151, 0.452, 0.697, 0.0465),
+        ocr("淘宝", 0.325, 0.506, 0.076, 0.0177),
+        ocr("闪购", 0.319, 0.525, 0.079, 0.0177),
+        ocr("外卖餐补", 0.442, 0.514, 0.164, 0.0192),
+        ocr("广告く", 0.868, 0.449, 0.063, 0.0105),
+        ocr("CaCala®", 0.246, 0.593, 0.088, 0.0175),
+        ocr("摇动或点击查看详情", 0.379, 0.636, 0.306, 0.0220),
+        ocr("淘宝", 0.082, 0.693, 0.069, 0.0162),
+        ocr("闪购", 0.079, 0.709, 0.073, 0.0147),
+        ocr("淘宝闪购", 0.192, 0.694, 0.149, 0.0182),
+        ocr("闪购搜【外卖餐补】领外卖券", 0.192, 0.719, 0.416, 0.0160),
+        ocr("去领取", 0.804, 0.706, 0.107, 0.0176),
+        ocr("完成", 0.461, 0.927, 0.082, 0.0189)
+    ]
+
+    /// 支付宝账单详情：美团外卖，招行信用卡付款（1320×1756）。
+    static let alipayMeituan: [ScreenshotTextLine] = [
+        ocr("19:384", 0.112, 0.045, 0.153, 0.0251),
+        ocr("：！！！ 5GA 47", 0.696, 0.037, 0.225, 0.0362),
+        ocr("账单详情", 0.408, 0.123, 0.173, 0.0448),
+        ocr("全部账单", 0.808, 0.130, 0.144, 0.0293),
+        ocr("美团", 0.456, 0.248, 0.087, 0.0337),
+        ocr("美团", 0.464, 0.336, 0.072, 0.0276),
+        ocr("-14.90", 0.369, 0.389, 0.250, 0.0697),
+        ocr("交易成功", 0.427, 0.472, 0.147, 0.0288),
+        ocr("支付时间", 0.062, 0.559, 0.135, 0.0250),
+        ocr("付款方式", 0.062, 0.622, 0.137, 0.0266),
+        ocr("商品说明", 0.062, 0.683, 0.137, 0.0294),
+        ocr("支付奖励", 0.062, 0.785, 0.139, 0.0308),
+        ocr("收款方全称", 0.062, 0.862, 0.174, 0.0295),
+        ocr("2026-12-20 18:36:27", 0.309, 0.560, 0.339, 0.0236),
+        ocr("招商银行信用卡（4412）>", 0.309, 0.622, 0.366, 0.0264),
+        ocr("必胜汉堡-美团App-26122011200700001", 0.307, 0.684, 0.625, 0.0309),
+        ocr("301774800671948", 0.308, 0.725, 0.288, 0.0264),
+        ocr("v 立即领取10积分", 0.313, 0.792, 0.289, 0.0291),
+        ocr("北京三快在线科技有限公司", 0.308, 0.863, 0.408, 0.0279),
+        ocr("更多～", 0.449, 0.920, 0.106, 0.0247)
+    ]
+}

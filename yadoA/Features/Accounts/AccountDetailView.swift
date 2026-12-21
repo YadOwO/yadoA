@@ -363,6 +363,8 @@ private struct AccountDetailQueryContent: View {
         }
         .listSectionSpacing(18)
         .listStyle(.insetGrouped)
+        // 宽屏（iPad、iPhone Duo 两栏的右栏）收窄成阅读宽度居中，不铺满整栏
+        .readableListWidth()
         .refreshesBalanceHistory()
         .toolbar {
             if presentation.isActive {

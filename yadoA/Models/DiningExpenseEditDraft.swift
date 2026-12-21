@@ -2,7 +2,7 @@ import Combine
 import Foundation
 
 /// 完整编辑一笔收支流水的值类型草稿，不直接修改查询中的持久化模型。
-struct DiningExpenseEditDraft: Equatable, Sendable, Identifiable {
+struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
     /// 需要更新的流水 UUID。
     let id: UUID
 

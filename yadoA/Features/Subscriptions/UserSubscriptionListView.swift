@@ -165,7 +165,7 @@ struct UserSubscriptionListView: View {
         let now = Date.now
         let today = TransactionDay.encode(now, calendar: calendar)
         let currentMonth = HomeMonth.containing(now, calendar: calendar, locale: locale)
-        let activeCalendarMonth = selectedMonthValue.flatMap(HomeMonth.init(value:)) ?? currentMonth
+        let activeCalendarMonth = selectedMonthValue.flatMap { HomeMonth(value: $0) } ?? currentMonth
 
         // 外币订阅按本机最新汇率折算；读汇率表会让汇率更新后列表跟着刷新
         let mainCurrencyCode = ledgerCurrencyCode
@@ -1450,7 +1450,7 @@ struct UserSubscriptionSummaryView: View {
                 ShareDonutBreakdown(
                     breakdown: summary.breakdown,
                     totalTitle: text("subscription.summary.monthly"),
-                    color: color(in: summary.breakdown),
+                    color: color(for:),
                     identifierPrefix: "subscription-breakdown"
                 )
                 Text(AccountLocalization.formatted(
@@ -1498,16 +1498,12 @@ struct UserSubscriptionSummaryView: View {
     }
 
     /// 饼图配色：按从大到小的位置取前三位分类色，合并项和「区分时不仅仅依赖颜色」时用灰色，与资产构成一致。
-    private func color(in breakdown: CategoryBreakdownPresentation) -> @MainActor (CategoryRankingItem) -> Color {
-        let colorScheme = colorScheme
-        let differentiateWithoutColor = differentiateWithoutColor
-        return { segment in
-            guard !differentiateWithoutColor,
-                  segment.id != CategoryBreakdownPresentation.remainingID,
-                  let index = breakdown.segments.firstIndex(where: { $0.id == segment.id })
-            else { return ChartPalette.neutral }
-            return ChartPalette.color(slot: index, colorScheme: colorScheme)
-        }
+    private func color(for segment: CategoryRankingItem) -> Color {
+        guard !differentiateWithoutColor,
+              segment.id != CategoryBreakdownPresentation.remainingID,
+              let index = summary.breakdown.segments.firstIndex(where: { $0.id == segment.id })
+        else { return ChartPalette.neutral }
+        return ChartPalette.color(slot: index, colorScheme: colorScheme)
     }
 
     /// 按当前语言解析 String Catalog 文案。

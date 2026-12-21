@@ -89,7 +89,7 @@ extension LegalDocument {
     ///   - locale: App 当前的语言环境。
     static func linkedDocuments(in localizationKey: String, locale: Locale) -> [LegalDocument] {
         linkedText(localizationKey, locale: locale).runs.compactMap { run in
-            run.link.flatMap(LegalDocument.init(linkURL:))
+            run.link.flatMap { LegalDocument(linkURL: $0) }
         }
     }
 }

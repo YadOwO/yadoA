@@ -39,7 +39,7 @@ final class SproutHaptics {
             engine.isAutoShutdownEnabled = true
             // 系统重置引擎（如音频服务重启）后重新启动，保证之后的点按仍有触感
             engine.resetHandler = { @Sendable [weak self] in
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     try? self?.engine?.start()
                 }
             }

@@ -72,16 +72,34 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 统一收支详情入口。
     case transactionDetail(UUID)
 
+    /// 两栏展开时点了一笔能改的流水：右栏直接打开它的编辑小票，不再弹半屏小票（单栏时照旧弹）。
+    ///
+    /// 带着点开时从流水生成的草稿；`focus` 是行上点的金额或备注，打开后停在那一项，为空时不弹键盘。
+    case editEntry(DiningExpenseEditDraft, focus: BookkeepingEntryFormField?)
+
     /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
     case subscription(UUID)
 
-    /// 记一笔页面底部有保存栏，两栏时右栏是它就收起语音麦克风。
+    /// 记一笔、改一笔的票据铺满右栏，两栏时右栏是它就收起语音麦克风：
+    /// 记一笔底部有保存栏；编辑小票末尾的「查看详情」也贴着底，都会被语音附属栏盖住。
     var hasOwnBottomBar: Bool {
         switch self {
-        case .expenseEntry, .repeatEntry:
+        case .expenseEntry, .repeatEntry, .editEntry:
             true
         case .search, .transactionDetail, .subscription:
             false
+        }
+    }
+
+    /// 这一页对应的流水：详情或编辑小票；记账页左栏据此标出右栏正在看、正在改的那一行。
+    var transactionID: UUID? {
+        switch self {
+        case let .transactionDetail(transactionID):
+            transactionID
+        case let .editEntry(draft, _):
+            draft.id
+        case .expenseEntry, .repeatEntry, .search, .subscription:
+            nil
         }
     }
 }
@@ -520,6 +538,8 @@ struct AppTabView: View {
         switch link {
         case .home:
             guard !isEditingHomeEntry else { return }
+            // 盖在最上面的聊天页先收起，不然记账页被它挡住（截图记账「查看」没有流水时也走这里）
+            voice.isChatPresented = false
             returnHomeToRoot()
         case .voice:
             guard !isEditingHomeEntry else { return }
@@ -538,8 +558,14 @@ struct AppTabView: View {
         case let .entry(transactionID):
             guard !isEditingHomeEntry else { return }
             returnHomeToRoot()
-            // 小票由记账页弹出，等它可见时取走
-            widgetRouter.pendingQuickEdit = transactionID
+            // 小票由记账页弹出，等它可见时取走（截图记账提示里的「查看」也走这里）。
+            // 聊天页盖在最上面时先收起它，等全屏页关完（onDismiss）再交给记账页：同时关全屏页、弹小票会弹不出来
+            if voice.isChatPresented {
+                voice.quickEditAfterChatDismiss = transactionID
+                voice.isChatPresented = false
+            } else {
+                widgetRouter.pendingQuickEdit = transactionID
+            }
         }
     }
 
@@ -598,6 +624,11 @@ struct AppTabView: View {
             }
         case let .transactionDetail(transactionID):
             BookkeepingTransactionDetailView(transactionID: transactionID)
+        case let .editEntry(draft, focus):
+            // 小票里的「查看详情」换掉右栏，与长按流水选「查看详情」一致
+            HomeEntryEditPage(draft: draft, initialFocus: focus) {
+                homePath = TabSplitPath.opening(HomeRoute.transactionDetail(draft.id))
+            }
         case let .subscription(subscriptionID):
             // 首页「今天/明天/几天后扣费」那行点开的订阅详情
             UserSubscriptionDetailView(subscriptionID: subscriptionID)
@@ -728,6 +759,8 @@ private struct HomeExpenseEntryPage: View {
     @Environment(\.modelContext) private var modelContext
     /// 右栏根页面关掉自己的动作；不是右栏根页面时为 nil。
     @Environment(\.tabDetailClose) private var closeDetail
+    /// 右栏根页面报告有没有没保存内容的动作；不是右栏根页面时为 nil。
+    @Environment(\.tabDetailUnsavedChanges) private var reportUnsavedChanges
 
     /// 预填好的草稿；为空时新建一笔。
     let draft: DiningExpenseDraft?
@@ -740,15 +773,17 @@ private struct HomeExpenseEntryPage: View {
         DiningExpenseEntryView(
             draft: draft,
             onFinish: finishAction,
-            showsCloseButton: isSplitExpanded && closeDetail != nil
+            showsCloseButton: isSplitExpanded && closeDetail != nil,
+            onUnsavedChangesChange: { reportUnsavedChanges?($0) }
         ) { draft in
             let repository = LocalExpenseRepository(
                 container: modelContext.container
             )
             try repository.save(draft)
         }
-        // 关闭动作已经交给 onFinish，表单里的弹层不再继承
+        // 关闭动作已经交给 onFinish、报告交给表单，表单里的弹层不再继承
         .environment(\.tabDetailClose, nil)
+        .environment(\.tabDetailUnsavedChanges, nil)
     }
 
     /// 保存或关闭后的收尾：右栏根页面清空路径，其他情况交给页面自己的 `dismiss()`。

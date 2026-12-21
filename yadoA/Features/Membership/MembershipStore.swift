@@ -564,7 +564,7 @@ final class MembershipStore {
         }
         if !page.plans.isEmpty {
             next.productIDs = page.plans.map(\.productID)
-            next.plans = page.plans.map(CachedPlan.init)
+            next.plans = page.plans.map { CachedPlan($0) }
         }
         if page.monthlyPoints > 0 {
             next.monthlyPoints = page.monthlyPoints

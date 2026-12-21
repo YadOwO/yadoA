@@ -34,18 +34,31 @@ final class ScreenshotBookkeepingRouter {
     /// 保留请求直到录入页面完成关闭，再由展示容器释放图片。
     var request: ScreenshotBookkeepingRequest?
 
+    /// 快捷指令因为没登录打开了 App，等根视图打开登录页；根视图打开后清掉。
+    var isSignInRequested = false
+
     /// 接收失败不改变已有会话，也不会写入任何流水。
     func receive(_ data: Data) throws {
         guard request == nil else { throw ScreenshotBookkeepingError.alreadyEditing }
         request = try ScreenshotBookkeepingRequest(data: data)
+        // 截图记账打开了 App，这次不弹「发现新版本」，免得挡住记账
+        AppUpdateNotice.shared.suppressForThisLaunch()
+    }
+
+    /// 请求根视图打开登录页；冷启动时保留到根视图出现。
+    func requestSignIn() {
+        isSignInRequested = true
+        AppUpdateNotice.shared.suppressForThisLaunch()
     }
 }
 
 /// 直接交由快捷指令显示的可恢复输入错误。
-enum ScreenshotBookkeepingError: Error, LocalizedError {
+enum ScreenshotBookkeepingError: Error, LocalizedError, Equatable {
     case invalidImage
     case imageTooLarge
     case alreadyEditing
+    /// 没有记上，附带原因；弹不出通知横幅时作为出错原因在快捷指令里显示。
+    case notRecorded(String)
 
     var errorDescription: String? {
         switch self {
@@ -55,6 +68,8 @@ enum ScreenshotBookkeepingError: Error, LocalizedError {
             String(localized: "shortcut.screenshot.error.large")
         case .alreadyEditing:
             String(localized: "shortcut.screenshot.error.busy")
+        case let .notRecorded(message):
+            message
         }
     }
 }

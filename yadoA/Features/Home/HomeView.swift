@@ -66,6 +66,8 @@ private struct HomeQueryContent: View {
     @Environment(VoiceBookkeepingState.self) private var voice
     /// 打开二级页面（详情）的动作；只在两栏容器的左栏里有值，预览里为 nil。
     @Environment(\.tabRouteOpen) private var openRoute
+    /// 两栏展开时右栏正显示的页面；收成一栏时为 nil。
+    @Environment(\.tabRouteSelection) private var selectedRoute
     @Binding private var areAmountsVisible: Bool
     @Query private var categories: [BookkeepingCategory]
     /// 判断流水所在账户是否还能修改，以及删除确认里显示账户名称。
@@ -113,7 +115,7 @@ private struct HomeQueryContent: View {
     /// 最近一次删除是否失败。
     @State private var isDeleteFailed = false
 
-    /// 点了一行后在半屏小票里正在修改的流水；为空时小票收起。
+    /// 单栏时点了一行后在半屏小票里正在修改的流水；为空时小票收起。两栏时小票放在右栏，不用它。
     @State private var quickEdit: HomeQuickEditRequest?
 
     /// 小票里点了「查看详情」：等小票收起后再打开这笔流水的详情。
@@ -189,7 +191,7 @@ private struct HomeQueryContent: View {
             // 在别的 Tab 点了卡片上的流水，切过来后再定位；放在最后，定位的月份不被上面的提示改掉
             locatePendingChangeIfNeeded(animated: false)
             // 从小组件上点了一笔、切过来时记账页还没出现，等出现时再弹小票
-            openWidgetQuickEditIfNeeded()
+            openWidgetQuickEditIfNeeded(animated: false)
         }
         .onDisappear {
             isVisible = false
@@ -206,7 +208,7 @@ private struct HomeQueryContent: View {
         }
         // 记账页本来就开着时点了小组件上的一笔，直接弹小票
         .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in
-            openWidgetQuickEditIfNeeded()
+            openWidgetQuickEditIfNeeded(animated: true)
         }
         .sheet(isPresented: $isMonthPickerPresented) {
             NavigationStack {
@@ -403,25 +405,40 @@ extension HomeQueryContent {
                   catalog: catalog
               )
         else { return }
-        onRepeatEntry(draft)
+        // 在两栏容器里经过容器打开：右栏还有没保存的内容时先问一句
+        if let openRoute {
+            openRoute(HomeRoute.repeatEntry(draft))
+        } else {
+            onRepeatEntry(draft)
+        }
     }
 
-    /// 点了一笔可以修改的流水：弹出半屏小票；这笔流水编辑不了（例如币种和账本不同）时退回进入详情。
+    /// 点了一笔可以修改的流水：弹出半屏小票，两栏展开时改在右栏打开同一张小票；这笔流水编辑不了（例如币种和账本不同）时退回进入详情。
     ///
     /// - Parameters:
     ///   - transactionID: 流水 UUID。
     ///   - focus: 行上点的是金额或备注时，小票打开后停在那一项并整段选中；为空时不弹键盘。
     private func beginQuickEdit(transactionID: UUID, focus: BookkeepingEntryFormField?) {
         guard let transaction = fetchTransaction(id: transactionID) else { return }
-        if let draft = DiningExpenseEditDraft(
+        guard let draft = DiningExpenseEditDraft(
             transaction: transaction,
             ledgerCurrencyCode: ledgerCurrencyCode,
             catalog: catalog
-        ) {
-            quickEdit = HomeQuickEditRequest(draft: draft, initialFocus: focus)
-        } else {
+        ) else {
             openRoute?(HomeRoute.transactionDetail(transactionID))
+            return
         }
+        guard let openRoute, openRoute.isExpanded else {
+            quickEdit = HomeQuickEditRequest(draft: draft, initialFocus: focus)
+            return
+        }
+        // 右栏已经在改这一笔：留着正在改的内容，不重新打开
+        if let openedRoute = selectedRoute?.base as? HomeRoute,
+           case .editEntry = openedRoute,
+           openedRoute.transactionID == transactionID {
+            return
+        }
+        openRoute(HomeRoute.editEntry(draft, focus: focus))
     }
 
     /// 保存小票里的修改；成功后就地播放「划掉旧值、写上新值」，日期改到别处时切过去并滚到这一笔。
@@ -530,10 +547,20 @@ extension HomeQueryContent {
 
     /// 首页可见时取走小组件上点的一笔，弹出它的小票；已经开着一张小票时不换掉它。
     /// 和首页行一样，所属账户已停用、已删除或不能记账的流水改不了，退回进入详情页。
-    private func openWidgetQuickEditIfNeeded() {
+    ///
+    /// 下面的明细同时切到这笔所在的月份、滚到汇总下方，补一道「就是这笔」的笔迹（截图记账的灵动岛、通知点进来也走这里）；
+    /// 小票是半屏的，滚上去的这一行露在小票上方。
+    /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
+    private func openWidgetQuickEditIfNeeded(animated: Bool) {
         guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
         widgetRouter.pendingQuickEdit = nil
         guard quickEdit == nil, let transaction = fetchTransaction(id: transactionID) else { return }
+        present([HomeRecentEntryHighlight.Entry(
+            id: transaction.id,
+            transactionDay: transaction.transactionDay,
+            change: .updated(previous: nil),
+            savedAt: .now
+        )], animated: animated)
         let isEditable = HomeOverviewPresentation.editableTransactionIDs(
             transactions: [transaction],
             accounts: accounts,
@@ -583,8 +610,9 @@ extension HomeQueryContent {
         for entry in entries {
             show(entry)
         }
+        // 用户正看着的那几笔（例如两栏时在右栏改了左栏的一行）就地播放，不切月份、不滚动
         guard let focus = HomeEntryFocus(
-            entries: entries,
+            entries: entries.filter(\.scrollsIntoView),
             currentMonth: selectedMonth,
             today: HomeMonth.from(date: .now, calendar: environmentCalendar, locale: locale)
         ) else { return }

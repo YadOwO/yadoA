@@ -71,6 +71,9 @@ final class VoiceBookkeepingState {
     /// 是否打开聊天页；由根导航全屏展示，关闭后回到原来的一级页面。
     var isChatPresented = false
 
+    /// 聊天页开着时从小组件或截图记账「查看」要弹小票的流水：等聊天页完全关掉（全屏页的 onDismiss）再交给记账页，关全屏页的同时弹小票会失败。
+    var quickEditAfterChatDismiss: UUID?
+
     /// 等卡片上打开的订阅列表关掉后再发进聊天页的一句话：在那里点了「截图导入」时，要先关掉弹层才能盖上聊天页。
     private(set) var pendingChatDraft: VoiceChatDraft?
 

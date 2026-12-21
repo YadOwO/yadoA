@@ -1,0 +1,356 @@
+import Foundation
+
+/// 从付款截图的文字里读出的一笔。
+nonisolated struct ScreenshotReceipt: Equatable, Sendable {
+    /// 收支方向；本机识别不能用 App 的 `BookkeepingEntryType`（它的 Equatable 属于主线程），单独列一份。
+    nonisolated enum Direction: Equatable, Sendable {
+        case expense
+        case income
+    }
+
+    /// 收支方向：金额带负号或没带符号的付款是支出，带正号、收款、退款是收入。
+    var direction: Direction
+
+    /// 大于零的金额，页面上的人民币金额。
+    var amount: Decimal
+
+    /// 这笔的商家或对方，用作备注：金额上方的名字、「待某某确认收款」里的人、「收款方」一栏；遮了的「(**红)」去掉。
+    var merchant: String?
+
+    /// 「收款方全称」「商户全称」，只用来猜分类。
+    var fullName: String?
+
+    /// 「商品说明」「商品」「转账说明」，只用来猜分类。
+    var item: String?
+
+    /// 「付款方式」「支付方式」「交易方式」一栏，例如「招商银行信用卡(4412)」「零钱」，用来对账户。
+    var paymentMethod: String?
+
+    /// 页面上写的分类，例如支付宝的「账单分类：餐饮美食」。
+    var platformCategory: String?
+
+    /// 「支付时间」等读出的记账日 `YYYYMMDD`；没有时为 nil，按今天记。
+    var transactionDay: Int?
+
+    /// 是不是转账、红包这类给人的钱。
+    var isTransfer: Bool
+
+    /// 是不是退款。
+    var isRefund: Bool
+}
+
+/// 按固定规则读微信、支付宝等付款结果页和账单详情页。
+///
+/// 只看文字和位置，不认哪个 App：
+/// - 金额是页面上字最大、只写着金额（「¥25.00」「-14.90」）的那段，比别的字至少大一半，广告里的「10元」字小，不会被当成金额；
+/// - 「付款方式」「支付时间」这类标签，值在同一行右边；
+/// - 商家是金额正上方居中的那段字（跳过「支付成功」这类状态）。
+/// 页面上没有付款字样、或者写着失败、关闭的，不当付款页，返回 nil。
+nonisolated enum ScreenshotReceiptParser {
+    /// 页面上的一栏。
+    nonisolated enum Field: Equatable, Sendable {
+        case merchant
+        case fullName
+        case payment
+        case time
+        case item
+        case category
+        case amount
+    }
+
+    /// 顶部状态栏（时间、信号、电量）大致的下沿，在它上面的字都不看。
+    static let statusBarBottom = 0.06
+
+    /// 金额的字至少要比页面上字的中位数大多少倍，才算这一页的主金额。
+    static let heroAmountScale = 1.5
+
+    /// 付款页上一定会有的字样，一个都没有的截图不当付款页。
+    static let pageMarkers = [
+        "支付成功", "付款成功", "交易成功", "转账成功", "收款成功", "退款成功", "支付完成", "付款完成", "交易完成",
+        "已支付", "已收款", "已存入", "已退款", "确认收款", "账单详情", "交易详情",
+        "支付时间", "付款时间", "交易时间", "付款方式", "支付方式", "交易方式", "收款方", "商户全称", "付款卡"
+    ]
+
+    /// 没付成的字样，有就不记。
+    static let failureMarkers = [
+        "支付失败", "付款失败", "交易失败", "转账失败", "交易关闭", "已关闭", "已取消", "待支付", "待付款", "已撤销"
+    ]
+
+    /// 没带正负号时，表示钱进来的字样。「确认收款」「对方已收款」是付款人看到的，不算。
+    static let incomeMarkers = ["收款成功", "你已收款", "已存入", "退款成功", "已退款", "退款到账"]
+
+    /// 金额上方不当商家的状态字样。
+    static let statusMarkers = [
+        "成功", "失败", "完成", "处理中", "等待", "详情", "已收款", "确认收款", "已存入", "退款", "回首页", "全部账单", "已支付"
+    ]
+
+    /// 各栏的标签；同一行认标签时最长的先比，「收款方全称」不会被当成「收款方」。
+    static let labels = labelList.sorted { $0.name.count > $1.name.count }
+
+    /// 各栏的标签，按栏排列。
+    private static let labelList: [(name: String, field: Field)] = [
+        ("收款方全称", .fullName), ("商户全称", .fullName),
+        ("收款方", .merchant), ("收款人", .merchant), ("商户名称", .merchant), ("商家", .merchant),
+        ("交易对方", .merchant), ("对方账户", .merchant),
+        ("付款方式", .payment), ("支付方式", .payment), ("交易方式", .payment), ("付款卡", .payment),
+        ("扣款卡", .payment), ("支付卡", .payment), ("付款账户", .payment),
+        ("支付时间", .time), ("付款时间", .time), ("交易时间", .time), ("转账时间", .time), ("创建时间", .time),
+        ("收款时间", .time), ("到账时间", .time), ("退款时间", .time),
+        ("商品说明", .item), ("商品名称", .item), ("商品", .item), ("转账说明", .item), ("转账备注", .item),
+        ("付款说明", .item),
+        ("账单分类", .category), ("交易分类", .category),
+        ("支付金额", .amount), ("付款金额", .amount), ("实付金额", .amount), ("交易金额", .amount), ("订单金额", .amount)
+    ]
+
+    /// 读一张截图。
+    ///
+    /// - Parameter rawLines: 文字识别的结果。
+    /// - Returns: 读出的一笔；不是付款页、付款没成功或找不到金额时为 nil。
+    static func parse(_ rawLines: [ScreenshotTextLine]) -> ScreenshotReceipt? {
+        let lines = rawLines.compactMap { line -> ScreenshotTextLine? in
+            var cleaned = line
+            cleaned.text = normalized(line.text)
+            guard !cleaned.text.isEmpty, cleaned.maxY > statusBarBottom else { return nil }
+            return cleaned
+        }
+        let texts = lines.map(\.text)
+        guard texts.contains(where: { text in pageMarkers.contains { text.contains($0) } }),
+              !texts.contains(where: { text in failureMarkers.contains { text.contains($0) } })
+        else { return nil }
+
+        let fields = labeledFields(in: lines)
+        let hero = heroAmount(in: lines)
+        guard let amount = hero?.amount ?? fields[.amount].flatMap({ parsedAmount($0) }) else { return nil }
+
+        let direction: ScreenshotReceipt.Direction
+        switch amount.sign {
+        case .some(.minus):
+            direction = .expense
+        case .some(.plus):
+            direction = .income
+        case nil:
+            direction = texts.contains { text in incomeMarkers.contains { text.contains($0) } } ? .income : .expense
+        }
+        let counterparty = lines.lazy.compactMap { transferCounterparty(in: $0.text) }.first
+        let title = hero.flatMap { titleMerchant(above: $0.line, in: lines) }
+        let merchant = [counterparty, title, fields[.merchant], fields[.fullName]]
+            .lazy
+            .compactMap { name in name.flatMap { cleanedName($0) } }
+            .first
+        let platformCategory = fields[.category]
+        return ScreenshotReceipt(
+            direction: direction,
+            amount: amount.value,
+            merchant: merchant,
+            fullName: fields[.fullName],
+            item: fields[.item],
+            paymentMethod: fields[.payment],
+            platformCategory: platformCategory,
+            transactionDay: fields[.time].flatMap { BillImportValueParser.parseDate($0, order: .ymd)?.day },
+            isTransfer: counterparty != nil
+                || texts.contains { $0.contains("转账") || $0.contains("红包") }
+                || platformCategory?.contains("转账") == true,
+            isRefund: texts.contains { $0.contains("退款") }
+        )
+    }
+
+    // MARK: - 文字清理
+
+    /// 统一全角括号、冒号，去掉图标被认成的前导符号（「• 支付成功」）和结尾的箭头（「招商银行信用卡(4412) >」）。
+    static func normalized(_ text: String) -> String {
+        var result = ""
+        for character in text {
+            switch character {
+            case "（": result.append("(")
+            case "）": result.append(")")
+            case "：": result.append(":")
+            case "\u{3000}": result.append(" ")
+            default: result.append(character)
+            }
+        }
+        let leading: Set<Character> = ["•", "·", "●", "○", "◎", "✓", "✔", "√", "<", "〈", "‹", "＜"]
+        let trailing: Set<Character> = [">", "〉", "›", "＞", "~", "～", "∨", "⌄"]
+        var trimmed = Substring(result)
+        while let first = trimmed.first, first.isWhitespace || leading.contains(first) {
+            trimmed.removeFirst()
+        }
+        while let last = trimmed.last, last.isWhitespace || trailing.contains(last) {
+            trimmed.removeLast()
+        }
+        return String(trimmed)
+    }
+
+    /// 商家名去掉遮住的部分：「hh(**红)」→「hh」；剩下空的为 nil。
+    static func cleanedName(_ name: String) -> String? {
+        var result = ""
+        var group = ""
+        var depth = 0
+        for character in name {
+            if character == "(" {
+                depth += 1
+                group.append(character)
+            } else if depth > 0 {
+                group.append(character)
+                if character == ")" {
+                    depth -= 1
+                    if depth == 0 {
+                        if !group.contains("*") { result += group }
+                        group = ""
+                    }
+                }
+            } else {
+                result.append(character)
+            }
+        }
+        result += group
+        let cleaned = result.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
+    // MARK: - 标签和值
+
+    /// 一行是不是某一栏的标签；标签和值连在一起（「收款方: 星巴克」）时顺带给出值。
+    nonisolated struct LabelMatch: Equatable, Sendable {
+        var field: Field
+        var inlineValue: String
+    }
+
+    /// 认一行的标签：整行就是标签，或者标签后面跟着冒号、空格和值。
+    static func label(of text: String) -> LabelMatch? {
+        for label in labels {
+            if text == label.name { return LabelMatch(field: label.field, inlineValue: "") }
+            guard text.hasPrefix(label.name) else { continue }
+            let rest = text.dropFirst(label.name.count)
+            guard let first = rest.first, first == ":" || first.isWhitespace else { continue }
+            let value = rest.dropFirst().trimmingCharacters(in: .whitespaces)
+            return LabelMatch(field: label.field, inlineValue: value)
+        }
+        return nil
+    }
+
+    /// 各栏的值：标签同一行右边最近的那段字；同一栏出现多次时取最上面的。
+    static func labeledFields(in lines: [ScreenshotTextLine]) -> [Field: String] {
+        var fields: [Field: String] = [:]
+        for line in lines.sorted(by: { $0.minY < $1.minY }) {
+            guard let match = label(of: line.text), fields[match.field] == nil else { continue }
+            if !match.inlineValue.isEmpty {
+                fields[match.field] = match.inlineValue
+                continue
+            }
+            let value = lines
+                .filter { other in
+                    other != line
+                        && other.minX >= line.maxX - 0.01
+                        && abs(other.midY - line.midY) <= max(line.height, other.height) * 0.6
+                        && label(of: other.text) == nil
+                }
+                .min { $0.minX < $1.minX }
+            if let value { fields[match.field] = value.text }
+        }
+        return fields
+    }
+
+    // MARK: - 金额
+
+    /// 金额的正负号。
+    nonisolated enum Sign: Equatable, Sendable {
+        case minus
+        case plus
+    }
+
+    /// 读出的一个金额。
+    nonisolated struct ParsedAmount: Equatable, Sendable {
+        var value: Decimal
+        var sign: Sign?
+    }
+
+    /// 这一段字是不是只写着一个金额：可带正负号、「¥」（文字识别偶尔认成「Y」）、「元」、千分位逗号，最多两位小数。
+    ///
+    /// 光秃秃的整数（「2026」「47」）不算，要带两位小数、货币符号或正负号之一。
+    static func parsedAmount(_ text: String) -> ParsedAmount? {
+        let minusSigns: Set<Character> = ["-", "−", "–", "—", "－"]
+        let plusSigns: Set<Character> = ["+", "＋"]
+        let currencySigns: Set<Character> = ["¥", "￥", "Y"]
+        var rest = Substring(text.filter { !$0.isWhitespace })
+        var sign: Sign?
+        var hasCurrency = false
+        func takeSign() {
+            guard sign == nil, let first = rest.first else { return }
+            if minusSigns.contains(first) {
+                sign = .minus
+                rest.removeFirst()
+            } else if plusSigns.contains(first) {
+                sign = .plus
+                rest.removeFirst()
+            }
+        }
+        takeSign()
+        if let first = rest.first, currencySigns.contains(first) {
+            hasCurrency = true
+            rest.removeFirst()
+        }
+        takeSign()
+        if rest.last == "元" {
+            hasCurrency = true
+            rest.removeLast()
+        }
+        guard !rest.isEmpty,
+              rest.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == "," || $0 == ".") })
+        else { return nil }
+        let parts = rest.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count <= 2, let integer = parts.first, integer.first?.isNumber == true else { return nil }
+        let fraction = parts.count == 2 ? parts[1] : nil
+        if let fraction {
+            guard (1...2).contains(fraction.count), !fraction.contains(",") else { return nil }
+        }
+        guard fraction?.count == 2 || hasCurrency || sign != nil else { return nil }
+        let digits = integer.replacingOccurrences(of: ",", with: "") + (fraction.map { "." + $0 } ?? "")
+        guard let value = Decimal(string: digits, locale: Locale(identifier: "en_US_POSIX")), value > 0 else { return nil }
+        return ParsedAmount(value: value, sign: sign)
+    }
+
+    /// 页面的主金额：只写着金额、字最大的那段，而且比字号的中位数大一半以上；没有这样的为 nil。
+    static func heroAmount(in lines: [ScreenshotTextLine]) -> (line: ScreenshotTextLine, amount: ParsedAmount)? {
+        let candidates = lines.compactMap { line in parsedAmount(line.text).map { (line: line, amount: $0) } }
+        guard let best = candidates.max(by: { $0.line.height < $1.line.height }) else { return nil }
+        let heights = lines.map(\.height).sorted()
+        let median = heights[heights.count / 2]
+        guard best.line.height >= median * heroAmountScale else { return nil }
+        return best
+    }
+
+    // MARK: - 商家
+
+    /// 「待唐加红确认收款」「转账给唐加红」里的人；不是这种句子时为 nil。
+    static func transferCounterparty(in text: String) -> String? {
+        if text.hasPrefix("待"), text.hasSuffix("确认收款") {
+            let name = text.dropFirst().dropLast("确认收款".count)
+            return name.isEmpty ? nil : String(name)
+        }
+        if text.hasPrefix("转账给") {
+            let name = text.dropFirst("转账给".count).trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? nil : name
+        }
+        return nil
+    }
+
+    /// 金额正上方、居中的那段字：账单详情页和付款结果页都把商家名写在这里。跳过「支付成功」这类状态，最多往上看两段。
+    static func titleMerchant(above hero: ScreenshotTextLine, in lines: [ScreenshotTextLine]) -> String? {
+        let above = lines
+            .filter { line in
+                line != hero
+                    && line.maxY <= hero.minY + hero.height * 0.2
+                    && hero.minY - line.maxY <= hero.height * 2.5
+                    && abs(line.midX - 0.5) < 0.2
+            }
+            .sorted { $0.maxY > $1.maxY }
+        for line in above.prefix(2) {
+            let text = line.text
+            if statusMarkers.contains(where: { text.contains($0) }) || parsedAmount(text) != nil || label(of: text) != nil {
+                continue
+            }
+            return text
+        }
+        return nil
+    }
+}

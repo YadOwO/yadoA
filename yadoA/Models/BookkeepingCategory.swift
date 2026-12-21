@@ -136,7 +136,7 @@ enum BookkeepingCategoryKey {
 
     /// 两个方向的全部预置分类。
     static var allPresets: [BookkeepingPresetCategory] {
-        BookkeepingEntryType.allCases.flatMap(presets(for:))
+        BookkeepingEntryType.allCases.flatMap { presets(for: $0) }
     }
 
     /// 查找指定方向的预置分类。

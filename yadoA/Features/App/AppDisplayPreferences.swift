@@ -11,6 +11,14 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     /// 在本机保存的语言偏好键，不修改系统或其他应用的语言。
     static let storageKey = "app.display.language"
 
+    /// 读取已保存的界面语言偏好；未设置或值无法识别时回退到跟随系统。
+    ///
+    /// - Parameter defaults: 保存偏好的本机存储，测试时可注入隔离实例。
+    /// - Returns: 当前生效的语言偏好。
+    static func stored(in defaults: UserDefaults = .standard) -> AppLanguage {
+        defaults.string(forKey: storageKey).flatMap(AppLanguage.init(rawValue:)) ?? .system
+    }
+
     /// 选择项的稳定标识。
     var id: String { rawValue }
 

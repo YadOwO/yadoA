@@ -62,6 +62,8 @@ struct AssetAnalysisView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
         }
+        // 宽屏（iPad、iPhone Duo 两栏的右栏）居中排成阅读宽度，不铺满整栏
+        .readableContentWidth()
         .paperPage()
         .refreshesBalanceHistory()
         .navigationTitle(AccountLocalization.string("account.analysis.title", locale: locale))

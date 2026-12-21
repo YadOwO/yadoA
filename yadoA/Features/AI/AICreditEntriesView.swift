@@ -51,6 +51,8 @@ struct AICreditEntriesView: View {
             .padding(.top, 16)
             .padding(.bottom, 32)
         }
+        // 宽屏（iPad、iPhone Duo 两栏的右栏）居中排成阅读宽度，不铺满整栏
+        .readableContentWidth()
         .paperPage()
         .navigationTitle(text("ai.entries.title"))
         .navigationBarTitleDisplayMode(.inline)

@@ -184,14 +184,7 @@ struct VoiceBookkeepingDock: View {
             && voice.completionToast == nil && !input.isPressing
         if isShown, let counter = voice.guestTrial.counterText(locale: locale) {
             Text(counter)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .floatingGlassSurface(in: Capsule())
-                .allowsHitTesting(false)
-                .transition(.opacity)
+                .voiceHintCapsuleStyle()
                 .accessibilityIdentifier("voice-guest-trial-counter")
         }
     }
@@ -223,14 +216,7 @@ struct VoiceBookkeepingDock: View {
     private var transientHint: some View {
         if let hint = input.transientHint {
             Text(hint)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .floatingGlassSurface(in: Capsule())
-                .allowsHitTesting(false)
-                .transition(.opacity)
+                .voiceHintCapsuleStyle()
                 .accessibilityHidden(true)
         }
     }
@@ -280,6 +266,21 @@ struct VoiceBookkeepingDock: View {
     /// 点卡片外是否关闭卡片：卡片显示且手指没按着麦克风时生效，避免按住说话时另一根手指误触关掉会话。
     private var isOutsideTapDismissEnabled: Bool {
         isCardVisible && !input.isPressing
+    }
+}
+
+fileprivate extension View {
+    /// 语音区域上方的提示小胶囊：淡墨小字、玻璃底、不接点击，淡入淡出。试用次数和一次性提示共用这一套样式。
+    func voiceHintCapsuleStyle() -> some View {
+        self
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .floatingGlassSurface(in: Capsule())
+            .allowsHitTesting(false)
+            .transition(.opacity)
     }
 }
 
@@ -566,6 +567,11 @@ private struct VoiceBookkeepingHost: ViewModifier {
             .fullScreenCover(isPresented: $voice.isChatPresented, onDismiss: {
                 // 这些轮次已经在聊天页看过了，回到一级页面不再弹出卡片
                 voice.session?.hideFinishedCardTurns()
+                // 聊天页开着时点了「查看」的小票：聊天页关完了才交给记账页弹出
+                if let id = voice.quickEditAfterChatDismiss {
+                    voice.quickEditAfterChatDismiss = nil
+                    WidgetLaunchRouter.shared.pendingQuickEdit = id
+                }
             }) {
                 AIChatView()
             }
@@ -764,9 +770,7 @@ private struct VoiceInputAlertModifier: ViewModifier {
             Button(text("common.cancel"), role: .cancel) {}
         case .permissionDenied, .recognitionFailed:
             Button(text("voice.permission.settings")) {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
+                SystemPermission.openAppSettings()
             }
             Button(text("common.cancel"), role: .cancel) {}
         case .unsupported, .microphoneUnavailable:

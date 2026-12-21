@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 /// 全 App 的通知代理：订阅提醒在前台也弹横幅，点了打开那条订阅的详情；每日记账提醒保持原样。
 ///
+/// - 截图记账的结果：App 在前台时也弹横幅（在 App 里轻点背面也能看到），点了在记账页弹出那一笔的小票。
+///
 /// - 每日记账提醒：App 在前台时不弹（和没有代理时一样），点了只是打开 App。
 /// - 订阅提醒：App 在前台时照样从顶部弹出，免得正开着 App 就错过试用结束；点通知本身打开详情，
 ///   点试用提醒上的「去取消」打开详情并展开「怎么退订」，「留着」只是收起。
@@ -41,8 +43,18 @@ final class AppNotificationDelegate: NSObject, UNUserNotificationCenterDelegate 
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        let notificationRequest = response.notification.request
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+           let link = ScreenshotResultNotifier.link(
+               forIdentifier: notificationRequest.identifier,
+               userInfo: notificationRequest.content.userInfo
+           ) {
+            Task { @MainActor in
+                WidgetLaunchRouter.shared.receive(link)
+            }
+        }
         let request = UserSubscriptionOpenRequest.make(
-            userInfo: response.notification.request.content.userInfo,
+            userInfo: notificationRequest.content.userInfo,
             actionIdentifier: response.actionIdentifier
         )
         if let request {
@@ -53,19 +65,20 @@ final class AppNotificationDelegate: NSObject, UNUserNotificationCenterDelegate 
         completionHandler()
     }
 
-    /// 前台时的展示方式：订阅提醒弹横幅、进通知中心、响铃；其他通知（每日记账提醒）不弹，和没有代理时一样。
+    /// 前台时的展示方式：订阅提醒弹横幅、进通知中心、响铃；截图记账的结果弹横幅、进通知中心，不响铃；
+    /// 其他通知（每日记账提醒）不弹，和没有代理时一样。
     ///
     /// - Parameter identifier: 通知请求的标识。
     /// - Returns: 展示方式。
     nonisolated static func foregroundPresentation(forIdentifier identifier: String) -> UNNotificationPresentationOptions {
-        identifier.hasPrefix(UserSubscriptionReminder.identifierPrefix) ? [.banner, .list, .sound] : []
+        if identifier.hasPrefix(UserSubscriptionReminder.identifierPrefix) { return [.banner, .list, .sound] }
+        if identifier.hasPrefix(ScreenshotResultNotifier.identifierPrefix) { return [.banner, .list] }
+        return []
     }
 
     /// App 里选的语言，按钮文字按它写；和应用锁的原因说明同样的取法。
     @MainActor
     static var appLocale: Locale {
-        let language = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
-            .flatMap(AppLanguage.init(rawValue:)) ?? .system
-        return language.resolvedLocale(systemLocale: .current)
+        AppLanguage.stored().resolvedLocale(systemLocale: .current)
     }
 }

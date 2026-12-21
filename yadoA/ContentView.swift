@@ -64,6 +64,12 @@ struct ContentView: View {
                 )
                 .frame(width: 0, height: 0)
             }
+            // 截图记账因为没登录打开了 App 时，直接打开登录页；冷启动时根视图出现后再打开
+            .onChange(of: screenshotRouter.isSignInRequested, initial: true) { _, isRequested in
+                guard isRequested else { return }
+                screenshotRouter.isSignInRequested = false
+                signInPresentation.present(reason: .screenshotBookkeeping)
+            }
             // 放在 syncEngineHost 里面，才能读到它注入的同步引擎
             .bookkeepingLifecycleHost()
             .signInPageHost()
@@ -71,7 +77,7 @@ struct ContentView: View {
             .environment(signInPresentation)
             // 联网接口返回 426 时弹出升级提示
             .modifier(AppUpdatePromptModifier())
-            // App Store 有新版本时弹一次说明；等允许联网、引导、同意卡和登录页都结束后再查
+            // App Store 有新版本时弹出说明（弹过后 3 天内不再弹，可跳过这个版本）；等允许联网、引导、同意卡和登录页都结束后再查
             .modifier(AppUpdateNoticeModifier(canCheck: canCheckForUpdate))
             // 账本或设置变化时更新小组件摘要；放在账本币种里面才读得到币种
             .widgetSnapshotPublishing()

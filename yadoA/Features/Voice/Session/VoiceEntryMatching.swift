@@ -121,8 +121,8 @@ struct VoiceEntryConditions {
     /// - Returns: 解析好的条件；日期或金额格式不合法时为 `nil`。
     init?(_ filter: VoiceTransactionFilter, fractionDigits: Int, calendar: Calendar) {
         // 外层 Optional 表示是否给了条件，内层为 nil 表示条件格式不合法
-        let dayFrom = filter.dateFrom.map(VoiceToolExecutor.transactionDay(from:))
-        let dayTo = filter.dateTo.map(VoiceToolExecutor.transactionDay(from:))
+        let dayFrom = filter.dateFrom.map { VoiceToolExecutor.transactionDay(from: $0) }
+        let dayTo = filter.dateTo.map { VoiceToolExecutor.transactionDay(from: $0) }
         let minimum = filter.amountMin.map { VoiceToolExecutor.nonNegativeAmount(from: $0, fractionDigits: fractionDigits) }
         let maximum = filter.amountMax.map { VoiceToolExecutor.nonNegativeAmount(from: $0, fractionDigits: fractionDigits) }
         if dayFrom == .some(nil) || dayTo == .some(nil) || minimum == .some(nil) || maximum == .some(nil) {

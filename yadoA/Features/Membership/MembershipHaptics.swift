@@ -24,7 +24,7 @@ final class MembershipHaptics {
             let engine = try CHHapticEngine()
             engine.isAutoShutdownEnabled = true
             engine.resetHandler = { @Sendable [weak self] in
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     try? self?.engine?.start()
                 }
             }
