@@ -39,7 +39,8 @@ extension View {
 /// 正中按笔顺写出 A，下面一句标题和一圈圈轮播的权益，两档价格和纸白的开通按钮固定在底部。
 ///
 /// - 价格以 StoreKit 为准：有新人首期优惠资格时显示「首年 ¥88 · 之后每年 ¥128」，不写原价、不放划线价；
-///   选中的一档头上压一枚「新人专享」小签。
+///   选中的一档头上压一枚「新人专享」小签。订过又停掉的老用户有 Apple 给的回归优惠时优先显示它
+///   （「¥18 首 3 个月 · 之后每月 ¥25」），小签换成「欢迎回来」。
 /// - 开通成功后在同一个舞台上播开通仪式（`MembershipCeremonyView`）；已经是会员时底部换成到期日和「管理订阅」。
 /// - 不登录也能看价格、开通和恢复购买（App 审核不允许要求先注册才能买）；每月点数登录后才发，底部用小字说明。
 /// - 只列已经上线的会员功能（审核会因为宣传没有的功能拒绝）；底部「全部权益」打开分组的完整列表。
@@ -382,7 +383,7 @@ struct MembershipSheet: View {
     /// 没选中的一档整体淡一些。
     private func planTile(_ offer: MembershipStore.PlanOffer, isSelected: Bool) -> some View {
         let isYearly = offer.plan.period == .year
-        let intro = offer.activeIntroOffer
+        let hasOffer = offer.winBackOffer != nil || offer.activeIntroOffer != nil
         let seed: UInt64 = isYearly ? 71 : 72
         return Button {
             guard !isSelected else { return }
@@ -398,16 +399,16 @@ struct MembershipSheet: View {
                     // 右上角留给选中时写出的红勾
                     .padding(.trailing, 24)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(intro?.displayPrice ?? offer.product.displayPrice)
+                    Text(Self.chargePrice(offer))
                         .font(.system(size: 26, design: .serif))
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
-                    Text(text(periodLabelKey(isYearly: isYearly, isIntro: intro != nil)))
+                    Text(periodLabel(offer, isYearly: isYearly))
                         .font(.system(size: 12.5))
                         .foregroundStyle(MembershipInk.secondary)
                 }
                 .padding(.top, 3)
-                Text(renewalLine(offer, isYearly: isYearly, hasIntro: intro != nil))
+                Text(renewalLine(offer, isYearly: isYearly, hasIntro: hasOffer))
                     .font(.system(size: 12.5))
                     .foregroundStyle(MembershipInk.secondary)
                     .lineLimit(2)
@@ -514,8 +515,9 @@ struct MembershipSheet: View {
 
     // MARK: - 文案
 
-    /// 档位标签：有新人首期优惠资格时「新人专享」，后端打了限时特惠时「限时特惠」，都没有时不显示。
+    /// 档位标签：有回归优惠时「欢迎回来」，有新人首期优惠资格时「新人专享」，后端打了限时特惠时「限时特惠」，都没有时不显示。
     private func tagKey(_ offer: MembershipStore.PlanOffer) -> String? {
+        if offer.winBackOffer != nil { return "membership.tag.winback" }
         if offer.activeIntroOffer != nil { return "membership.tag.intro" }
         if offer.plan.badge == .limited { return "membership.tag.limited" }
         return nil
@@ -531,7 +533,22 @@ struct MembershipSheet: View {
         }
     }
 
-    /// 价格下面一行：有首期优惠时写之后的续费价，否则写自动续费周期。
+    /// 价格后面的周期说明：回归优惠写它覆盖多久（「首 3 个月」「首年」），否则按首期优惠和周期写。
+    private func periodLabel(_ offer: MembershipStore.PlanOffer, isYearly: Bool) -> String {
+        guard let winBack = offer.winBackOffer else {
+            return text(periodLabelKey(isYearly: isYearly, isIntro: offer.activeIntroOffer != nil))
+        }
+        let span = Self.span(of: winBack)
+        switch (span.unit, span.count) {
+        case (.year, 1): return text("membership.plan.intro.year")
+        case (.month, 1): return text("membership.plan.intro.month")
+        case (.year, _): return String(format: text("membership.plan.winback.years_format"), locale: locale, "\(span.count)")
+        case (.month, _): return String(format: text("membership.plan.winback.months_format"), locale: locale, "\(span.count)")
+        default: return String(format: text("membership.plan.winback.days_format"), locale: locale, "\(span.count)")
+        }
+    }
+
+    /// 价格下面一行：有首期优惠或回归优惠时写之后的续费价，否则写自动续费周期。
     private func renewalLine(_ offer: MembershipStore.PlanOffer, isYearly: Bool, hasIntro: Bool) -> String {
         if hasIntro {
             let key = isYearly ? "membership.plan.then.year_format" : "membership.plan.then.month_format"
@@ -540,11 +557,41 @@ struct MembershipSheet: View {
         return text(isYearly ? "membership.plan.renews.year" : "membership.plan.renews.month")
     }
 
-    /// 开通按钮的文案：写清这次实际扣多少钱、开通多久。
+    /// 开通按钮的文案：写清这次实际扣多少钱、开通多久。回归优惠一次付清几个月时写「支付 ¥18 开通 3 个月」。
     private func buyTitle(_ offer: MembershipStore.PlanOffer) -> String {
-        let price = offer.activeIntroOffer?.displayPrice ?? offer.product.displayPrice
+        let price = Self.chargePrice(offer)
+        if let winBack = offer.winBackOffer {
+            let span = Self.span(of: winBack)
+            switch (span.unit, span.count) {
+            case (.year, 1): return String(format: text("membership.buy.year_format"), locale: locale, price)
+            case (.month, 1): return String(format: text("membership.buy.month_format"), locale: locale, price)
+            case (.year, _): return String(format: text("membership.buy.years_format"), locale: locale, price, "\(span.count)")
+            case (.month, _): return String(format: text("membership.buy.months_format"), locale: locale, price, "\(span.count)")
+            default: return String(format: text("membership.buy.days_format"), locale: locale, price, "\(span.count)")
+            }
+        }
         let key = offer.plan.period == .year ? "membership.buy.year_format" : "membership.buy.month_format"
         return String(format: text(key), locale: locale, price)
+    }
+
+    /// 这一档这次实际扣的钱：回归优惠价、新人首期价，都没有时为标价。
+    ///
+    /// - Parameter offer: 一档会员。
+    /// - Returns: 当地价格文本。
+    static func chargePrice(_ offer: MembershipStore.PlanOffer) -> String {
+        offer.winBackOffer?.displayPrice ?? offer.activeIntroOffer?.displayPrice ?? offer.product.displayPrice
+    }
+
+    /// 回归优惠一共覆盖多久，只用年、月、天三种单位说（周折成天）。
+    ///
+    /// - Parameter offer: 回归优惠。
+    /// - Returns: 单位和数量，例如 (.month, 3)。
+    static func span(of offer: AIStoreWinBackOffer) -> (unit: AIStoreProduct.PeriodUnit, count: Int) {
+        let total = offer.totalDuration
+        switch total.unit {
+        case .week: return (.day, total.value * 7)
+        default: return (total.unit, total.value)
+        }
     }
 
     /// 每月点数不发到当前账号时的一句说明：未登录时说登录后到账，绑定在另一个账号时说发到那个账号；发到当前账号时为 nil。

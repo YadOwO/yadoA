@@ -33,6 +33,10 @@ nonisolated struct AIStoreProduct: Equatable, Identifiable, Sendable {
     /// 有没有资格另外问 `AIStoreKitProviding.isEligibleForIntroOffer(productID:)`。
     let introOffer: AIStoreIntroOffer?
 
+    /// 自动续期订阅的回归优惠（App Store Connect 里的赢回优惠，给订过又停掉的老用户）；没设、或不是订阅时为空。
+    /// 哪些能用由 Apple 判断，另外问 `AIStoreKitProviding.eligibleWinBackOfferIDs(productIDs:)`。
+    let winBackOffers: [AIStoreWinBackOffer]
+
     /// 是否是自动续期订阅。
     var isSubscription: Bool {
         subscriptionPeriod != nil
@@ -47,7 +51,8 @@ nonisolated struct AIStoreProduct: Equatable, Identifiable, Sendable {
         currencyCode: String,
         priceLocale: Locale,
         subscriptionPeriod: (unit: PeriodUnit, value: Int)? = nil,
-        introOffer: AIStoreIntroOffer? = nil
+        introOffer: AIStoreIntroOffer? = nil,
+        winBackOffers: [AIStoreWinBackOffer] = []
     ) {
         self.id = id
         self.displayName = displayName
@@ -57,6 +62,7 @@ nonisolated struct AIStoreProduct: Equatable, Identifiable, Sendable {
         self.priceLocale = priceLocale
         self.subscriptionPeriod = subscriptionPeriod
         self.introOffer = introOffer
+        self.winBackOffers = winBackOffers
     }
 
     static func == (lhs: AIStoreProduct, rhs: AIStoreProduct) -> Bool {
@@ -65,6 +71,33 @@ nonisolated struct AIStoreProduct: Equatable, Identifiable, Sendable {
             && lhs.subscriptionPeriod?.unit == rhs.subscriptionPeriod?.unit
             && lhs.subscriptionPeriod?.value == rhs.subscriptionPeriod?.value
             && lhs.introOffer == rhs.introOffer
+            && lhs.winBackOffers == rhs.winBackOffers
+    }
+}
+
+/// 自动续期订阅的回归优惠（Apple 的 win-back offer）：给订过又停掉的老用户，例如「¥18 开通 3 个月」「首年 ¥68」，之后按原价续费。
+nonisolated struct AIStoreWinBackOffer: Equatable, Sendable {
+    /// App Store Connect 里的优惠 ID，例如 `winback_month_3m`；购买时按它找到 StoreKit 的优惠。
+    let id: String
+
+    /// 优惠价的当地价格文本；先付时是整个优惠期一次付清的金额，例如“¥18.00”。
+    let displayPrice: String
+
+    /// 每期的周期单位。
+    let unit: AIStoreProduct.PeriodUnit
+
+    /// 每期的周期长度，例如 3（个月）。
+    let value: Int
+
+    /// 优惠持续几期。
+    let periodCount: Int
+
+    /// 付款方式。
+    let paymentMode: AIStoreIntroOffer.PaymentMode
+
+    /// 优惠一共覆盖多久：`value × periodCount` 个单位（先付时 StoreKit 给的是整段时长、periodCount 为 1）。
+    var totalDuration: (unit: AIStoreProduct.PeriodUnit, value: Int) {
+        (unit, value * max(periodCount, 1))
     }
 }
 
@@ -207,9 +240,11 @@ protocol AIStoreKitProviding: AnyObject {
     ///   - productID: 商品 ID，必须先用 `products(for:)` 查过。
     ///   - appAccountToken: 服务端给的账号标识，Apple 原样写进交易，服务端据此确认交易属于哪个账号；
     ///     未登录开通会员时为 nil，交易不带标识，登录后第一个上传它的芽豆账号认领。
+    ///   - winBackOfferID: 要用的回归优惠 ID（`AIStoreWinBackOffer.id`）；不用时为 nil。商品上找不到这个优惠时抛
+    ///     `AIStoreKitError.productUnavailable`，不按原价扣款（按钮上写的是优惠价）。
     /// - Returns: 购买结果。
     /// - Throws: `AIStoreKitError` 或 StoreKit 的错误。
-    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome
+    func purchase(productID: String, appAccountToken: UUID?, winBackOfferID: String?) async throws -> AIStoreKitPurchaseOutcome
 
     /// 当前 Apple 账号下还没结束的交易（付了款但还没确认入账的）。
     ///
@@ -233,6 +268,12 @@ protocol AIStoreKitProviding: AnyObject {
     /// - Returns: 有资格时为 true；查不到商品、不是订阅时为 false。
     func isEligibleForIntroOffer(productID: String) async -> Bool
 
+    /// 当前 Apple 账号能用的回归优惠 ID：Apple 按订阅群组的续期信息给出（订过又停掉的老用户才有），越靠前越合适。
+    ///
+    /// - Parameter productIDs: 会员的商品 ID，必须先用 `products(for:)` 查过；按它们所在的订阅群组查。
+    /// - Returns: 能用的优惠 ID，按 Apple 给的顺序；没有资格、查不到时为空。
+    func eligibleWinBackOfferIDs(productIDs: [String]) async -> [String]
+
     /// 当前 Apple 账号下还有效的会员订阅。
     ///
     /// - Parameter productIDs: 会员的商品 ID。
@@ -246,10 +287,25 @@ protocol AIStoreKitProviding: AnyObject {
 }
 
 extension AIStoreKitProviding {
-    // 默认实现给只关心点数包的测试替身用：没有首期优惠资格、没有有效订阅、恢复购买什么都不做
+    /// 不带回归优惠购买（点数包、普通开通会员）。
+    ///
+    /// - Parameters:
+    ///   - productID: 商品 ID，必须先用 `products(for:)` 查过。
+    ///   - appAccountToken: 服务端给的账号标识；未登录开通会员时为 nil。
+    /// - Returns: 购买结果。
+    /// - Throws: `AIStoreKitError` 或 StoreKit 的错误。
+    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome {
+        try await purchase(productID: productID, appAccountToken: appAccountToken, winBackOfferID: nil)
+    }
+
+    // 默认实现给只关心点数包的测试替身用：没有首期优惠资格、没有回归优惠、没有有效订阅、恢复购买什么都不做
 
     func isEligibleForIntroOffer(productID: String) async -> Bool {
         false
+    }
+
+    func eligibleWinBackOfferIDs(productIDs: [String]) async -> [String] {
+        []
     }
 
     func subscriptionEntitlements(productIDs: Set<String>) async -> [AIStoreSubscriptionEntitlement] {
@@ -273,11 +329,18 @@ final class AIStoreKitClient: AIStoreKitProviding {
         return products.map(Self.storeProduct)
     }
 
-    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome {
+    func purchase(productID: String, appAccountToken: UUID?, winBackOfferID: String?) async throws -> AIStoreKitPurchaseOutcome {
         guard let product = loadedProducts[productID] else {
             throw AIStoreKitError.productUnavailable
         }
-        let options: Set<Product.PurchaseOption> = appAccountToken.map { [.appAccountToken($0)] } ?? []
+        var options: Set<Product.PurchaseOption> = appAccountToken.map { [.appAccountToken($0)] } ?? []
+        if let winBackOfferID {
+            // 按钮上写的是优惠价，找不到优惠就不买，免得按原价扣款
+            guard let offer = product.subscription?.winBackOffers.first(where: { $0.id == winBackOfferID }) else {
+                throw AIStoreKitError.productUnavailable
+            }
+            options.insert(.winBackOffer(offer))
+        }
         let result = try await product.purchase(options: options)
         switch result {
         case let .success(verification):
@@ -321,6 +384,21 @@ final class AIStoreKitClient: AIStoreKitProviding {
     func isEligibleForIntroOffer(productID: String) async -> Bool {
         guard let subscription = loadedProducts[productID]?.subscription else { return false }
         return await subscription.isEligibleForIntroOffer
+    }
+
+    func eligibleWinBackOfferIDs(productIDs: [String]) async -> [String] {
+        let groupIDs = productIDs.compactMap { loadedProducts[$0]?.subscription?.subscriptionGroupID }
+        var ids: [String] = []
+        for groupID in Set(groupIDs) {
+            guard let statuses = try? await Product.SubscriptionInfo.status(for: groupID) else { continue }
+            for status in statuses {
+                guard case let .verified(renewalInfo) = status.renewalInfo else { continue }
+                for id in renewalInfo.eligibleWinBackOfferIDs where !ids.contains(id) {
+                    ids.append(id)
+                }
+            }
+        }
+        return ids
     }
 
     func subscriptionEntitlements(productIDs: Set<String>) async -> [AIStoreSubscriptionEntitlement] {
@@ -376,6 +454,7 @@ final class AIStoreKitClient: AIStoreKitProviding {
     private static func storeProduct(_ product: Product) -> AIStoreProduct {
         let period = product.type == .autoRenewable ? product.subscription?.subscriptionPeriod : nil
         let intro = product.type == .autoRenewable ? product.subscription?.introductoryOffer : nil
+        let winBacks = product.type == .autoRenewable ? product.subscription?.winBackOffers ?? [] : []
         return AIStoreProduct(
             id: product.id,
             displayName: product.displayName,
@@ -392,6 +471,19 @@ final class AIStoreKitClient: AIStoreKitProviding {
                     periodCount: offer.periodCount,
                     paymentMode: paymentMode(offer.paymentMode)
                 )
+            },
+            // 回归优惠一定有 ID（App Store Connect 里填的），没有的跳过
+            winBackOffers: winBacks.compactMap { offer in
+                offer.id.map { id in
+                    AIStoreWinBackOffer(
+                        id: id,
+                        displayPrice: offer.displayPrice,
+                        unit: periodUnit(offer.period.unit),
+                        value: offer.period.value,
+                        periodCount: offer.periodCount,
+                        paymentMode: paymentMode(offer.paymentMode)
+                    )
+                }
             }
         )
     }
