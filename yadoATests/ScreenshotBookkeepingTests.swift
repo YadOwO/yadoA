@@ -65,6 +65,60 @@ struct ScreenshotBookkeepingTests {
         #expect(!didOpenContainer)
     }
 
+    @Test("截图记账是会员功能：不是会员时两种识别方式都不记、不碰账本，改为打开会员页", arguments: [ScreenshotRecognitionMode.ai, .onDevice])
+    func autoBookkeepingRequiresMembership(mode: ScreenshotRecognitionMode) async {
+        let dependencies = ScreenshotAutoBookkeepingDependencies()
+        dependencies.membership = makeMembershipStore(entitlements: [])
+        var didOpenContainer = false
+        let outcome = await ScreenshotAutoBookkeeper.record(
+            imageData(),
+            dependencies: dependencies,
+            mode: mode,
+            openContainer: {
+                didOpenContainer = true
+                return try AccountDataContainer.inMemory()
+            },
+            recognizeText: { _ in
+                Issue.record("不是会员时不应读截图里的字")
+                return nil
+            }
+        )
+        guard case let .needsMembership(message) = outcome else {
+            Issue.record("不是会员应改为打开会员页，实际为 \(outcome)")
+            return
+        }
+        #expect(!message.isEmpty)
+        #expect(!didOpenContainer)
+    }
+
+    @Test("未登录开通的会员只记在 StoreKit 里：后台没刷新过会员状态也照常放行")
+    func autoBookkeepingReadsStoreKitMembershipBeforeBlocking() async {
+        let productID = "\(Bundle.main.bundleIdentifier ?? "").\(MembershipStore.sku(for: .year))"
+        let store = makeMembershipStore(entitlements: [
+            AIStoreSubscriptionEntitlement(
+                transactionID: 7,
+                productID: productID,
+                signedTransaction: "jws-7",
+                appAccountToken: nil,
+                expiresAt: Date().addingTimeInterval(86_400 * 30),
+                willAutoRenew: true
+            )
+        ])
+        #expect(store.isMember == false)
+        let dependencies = ScreenshotAutoBookkeepingDependencies()
+        dependencies.membership = store
+        // 过了会员这一关；AI 识别没登记登录状态，接着按「要打开 App」处理
+        let outcome = await ScreenshotAutoBookkeeper.record(
+            imageData(),
+            dependencies: dependencies,
+            mode: .ai
+        ) {
+            try AccountDataContainer.inMemory()
+        }
+        #expect(outcome == .needsApp(nil))
+        #expect(store.isMember)
+    }
+
     @Test("没有写入时：AI 回复只提示，追问和要建账户改为打开 App，登录过期去登录，失败带原因")
     func autoBookkeepingOutcomeWithoutChanges() {
         let locale = Locale(identifier: "zh-Hans")
@@ -266,6 +320,20 @@ struct ScreenshotBookkeepingTests {
     }
 
     /// 生成无账单信息的测试图，验证实际解码和参数传递；`overlay` 在蓝底上再画点东西。
+    /// 一个没登录、不联网、没有缓存的会员状态；StoreKit 里的有效订阅由参数给。
+    private func makeMembershipStore(entitlements: [AIStoreSubscriptionEntitlement]) -> MembershipStore {
+        let storeKit = FakeMembershipStoreKit()
+        storeKit.entitlements = entitlements
+        return MembershipStore(
+            api: FakeMembershipAPI(page: AIMembershipPage(isEnabled: false, appAccountToken: nil, plans: [], monthlyPoints: 300, membership: nil)),
+            storeKit: storeKit,
+            deliver: { _ in .deferred(nil) },
+            currentUserID: { nil },
+            isNetworkAllowed: { false },
+            defaults: UserDefaults(suiteName: "screenshot-membership-\(UUID().uuidString)")!
+        )
+    }
+
     private func imageData(
         size: CGSize = CGSize(width: 40, height: 80),
         overlay: (UIGraphicsImageRendererContext) -> Void = { _ in }

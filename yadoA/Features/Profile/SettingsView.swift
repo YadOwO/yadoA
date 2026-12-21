@@ -25,6 +25,8 @@ struct SettingsView: View {
     @Environment(AppLockController.self) private var appLock: AppLockController?
     /// 数据联动状态，退出登录时清掉当前账号的物品估值缓存；预览中没有注入时为 nil。
     @Environment(DataLinkStore.self) private var dataLinks: DataLinkStore?
+    /// 会员状态：截图记账是会员功能，非会员在这一行标「会员」；没注入时不标（预览）。
+    @Environment(MembershipStore.self) private var membership: MembershipStore?
     /// 退出登录后回到「我的」并弹出「已退出登录」；预览里取不到时为 nil，改用 `dismiss()`。
     @Environment(\.profileRootReturn) private var returnToProfile
     @Environment(\.dismiss) private var dismiss
@@ -164,7 +166,8 @@ struct SettingsView: View {
                         ProfileSettingsRow(
                             titleKey: "shortcut.screenshot.title",
                             symbol: "viewfinder",
-                            value: text("shortcut.screenshot.beta")
+                            value: text("shortcut.screenshot.beta"),
+                            showsMembershipBadge: membership?.isMember == false
                         )
                     }
                     .accessibilityIdentifier("profile-screenshot-shortcut")

@@ -1028,7 +1028,8 @@ struct MembershipPerk: Identifiable, Equatable {
     /// - Returns: 分组。
     static func groups(monthlyPoints: Int) -> [Group] {
         [
-            Group(titleKey: "membership.group.ai", perks: [
+            Group(titleKey: "membership.group.record", perks: [
+                MembershipPerk(id: "screenshot", symbol: "viewfinder", titleKey: "membership.perk.screenshot.title", detailKey: "membership.perk.screenshot.detail", titleNumber: nil),
                 MembershipPerk(
                     id: "points",
                     symbol: "sparkles",
@@ -1041,11 +1042,13 @@ struct MembershipPerk: Identifiable, Equatable {
             Group(titleKey: "membership.group.insight", perks: [
                 MembershipPerk(id: "breakdown", symbol: "chart.pie", titleKey: "membership.perk.breakdown.title", detailKey: "membership.perk.breakdown.detail", titleNumber: nil),
                 MembershipPerk(id: "analysis", symbol: "chart.line.uptrend.xyaxis", titleKey: "membership.perk.analysis.title", detailKey: "membership.perk.analysis.detail", titleNumber: nil),
+                MembershipPerk(id: "yearReport", symbol: "doc.text.magnifyingglass", titleKey: "membership.perk.yearReport.title", detailKey: "membership.perk.yearReport.detail", titleNumber: nil),
             ]),
             Group(titleKey: "membership.group.manage", perks: [
                 MembershipPerk(id: "subscriptions", symbol: "creditcard", titleKey: "membership.perk.subscriptions.title", detailKey: "membership.perk.subscriptions.detail", titleNumber: nil),
                 MembershipPerk(id: "recurring", symbol: "arrow.triangle.2.circlepath", titleKey: "membership.perk.recurring.title", detailKey: "membership.perk.recurring.detail", titleNumber: nil),
                 MembershipPerk(id: "foreignCurrency", symbol: "globe", titleKey: "membership.perk.foreignCurrency.title", detailKey: "membership.perk.foreignCurrency.detail", titleNumber: nil),
+                MembershipPerk(id: "excelExport", symbol: "tablecells", titleKey: "membership.perk.excelExport.title", detailKey: "membership.perk.excelExport.detail", titleNumber: nil),
             ]),
         ]
     }
