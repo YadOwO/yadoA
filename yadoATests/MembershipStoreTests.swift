@@ -338,6 +338,90 @@ struct MembershipStoreTests {
         #expect(api.guestRegions.isEmpty)
     }
 
+    // MARK: - 回归优惠
+
+    @Test("回归优惠：Apple 说能用的那一档带上它，并且压过新人首期优惠；没资格的一档不受影响")
+    func refreshPrefersWinBack() async {
+        let api = FakeMembershipAPI(page: page(membership: nil))
+        let storeKit = FakeMembershipStoreKit()
+        storeKit.eligibleIDs = [Self.yearlyID, Self.monthlyID]
+        storeKit.eligibleWinBackIDs = ["winback_month_3m"]
+        let store = makeStore(api: api, storeKit: storeKit) { _ in .deferred(nil) }
+        await store.refresh()
+        let yearly = store.offers.first { $0.id == Self.yearlyID }
+        let monthly = store.offers.first { $0.id == Self.monthlyID }
+        #expect(monthly?.winBackOffer?.id == "winback_month_3m")
+        #expect(monthly?.activeIntroOffer == nil)
+        #expect(yearly?.winBackOffer == nil)
+        #expect(yearly?.activeIntroOffer?.displayPrice == "¥88.00")
+    }
+
+    @Test("回归优惠：开通时把优惠 ID 传给 StoreKit")
+    func purchasePassesWinBack() async {
+        let api = FakeMembershipAPI(page: page(membership: nil))
+        let storeKit = FakeMembershipStoreKit()
+        storeKit.eligibleWinBackIDs = ["winback_year_1y", "winback_month_3m"]
+        let store = makeStore(api: api, storeKit: storeKit) { _ in .deferred(nil) }
+        await store.refresh()
+        guard let monthly = store.offers.first(where: { $0.id == Self.monthlyID }) else {
+            Issue.record("应当有月付档")
+            return
+        }
+        await store.purchase(monthly)
+        let expected: [String?] = ["winback_month_3m"]
+        #expect(storeKit.purchasedWinBackOfferIDs == expected)
+    }
+
+    @Test("没有回归优惠：档位照旧按新人首期优惠显示，开通不带优惠 ID")
+    func noWinBackKeepsIntro() async {
+        let api = FakeMembershipAPI(page: page(membership: nil))
+        let storeKit = FakeMembershipStoreKit()
+        storeKit.eligibleIDs = [Self.yearlyID]
+        let store = makeStore(api: api, storeKit: storeKit) { _ in .deferred(nil) }
+        await store.refresh()
+        #expect(store.offers.allSatisfy { $0.winBackOffer == nil })
+        #expect(store.offers.first?.activeIntroOffer?.displayPrice == "¥88.00")
+        guard let yearly = store.offers.first else {
+            Issue.record("应当有年付档")
+            return
+        }
+        await store.purchase(yearly)
+        let expected: [String?] = [nil]
+        #expect(storeKit.purchasedWinBackOfferIDs == expected)
+    }
+
+    @Test("回归优惠的选法：按 Apple 给的顺序取属于这个商品的第一个，别的商品的不算")
+    func winBackOfferMatching() {
+        let monthly = AIStoreWinBackOffer(id: "a", displayPrice: "¥18.00", unit: .month, value: 3, periodCount: 1, paymentMode: .payUpFront)
+        let other = AIStoreWinBackOffer(id: "b", displayPrice: "¥12.00", unit: .month, value: 1, periodCount: 1, paymentMode: .payUpFront)
+        let product = AIStoreProduct(
+            id: Self.monthlyID,
+            displayName: "Monthly",
+            displayPrice: "¥25.00",
+            price: 25,
+            currencyCode: "CNY",
+            priceLocale: Locale(identifier: "zh_CN"),
+            subscriptionPeriod: (unit: .month, value: 1),
+            winBackOffers: [other, monthly]
+        )
+        #expect(MembershipStore.winBackOffer(for: product, eligibleIDs: ["x", "a", "b"])?.id == "a")
+        #expect(MembershipStore.winBackOffer(for: product, eligibleIDs: ["x"]) == nil)
+        #expect(MembershipStore.winBackOffer(for: product, eligibleIDs: []) == nil)
+    }
+
+    @Test("回归优惠的时长：先付 3 个月算 3 个月，按期付按期数乘，周折成天")
+    func winBackSpan() {
+        let upFront = MembershipSheet.span(of: AIStoreWinBackOffer(id: "a", displayPrice: "¥18.00", unit: .month, value: 3, periodCount: 1, paymentMode: .payUpFront))
+        #expect(upFront.unit == .month)
+        #expect(upFront.count == 3)
+        let payAsYouGo = MembershipSheet.span(of: AIStoreWinBackOffer(id: "b", displayPrice: "¥6.00", unit: .month, value: 1, periodCount: 2, paymentMode: .payAsYouGo))
+        #expect(payAsYouGo.unit == .month)
+        #expect(payAsYouGo.count == 2)
+        let weeks = MembershipSheet.span(of: AIStoreWinBackOffer(id: "c", displayPrice: "¥1.00", unit: .week, value: 2, periodCount: 1, paymentMode: .payUpFront))
+        #expect(weeks.unit == .day)
+        #expect(weeks.count == 14)
+    }
+
     @Test("开通：付款成功、服务端确认后是会员，欢迎页带上本月到账的点数")
     func purchaseShowsWelcome() async {
         let api = FakeMembershipAPI(page: page(membership: nil))
@@ -500,11 +584,15 @@ final class FakeMembershipAPI: AIMembershipFetching {
     }
 }
 
-/// 假的 StoreKit：两档会员商品都查得到，年付有「首年 ¥88」、月付有「首月 ¥6」。
+/// 假的 StoreKit：两档会员商品都查得到，年付有「首年 ¥88」、月付有「首月 ¥6」；
+/// 和 App Store Connect 一样各设了一个回归优惠：月付「¥18 开通 3 个月」（`winback_month_3m`）、年付「首年 ¥68」（`winback_year_1y`）。
 @MainActor
 final class FakeMembershipStoreKit: AIStoreKitProviding {
     /// 有首期优惠资格的商品。
     var eligibleIDs: Set<String> = []
+
+    /// Apple 说能用的回归优惠 ID，按 Apple 给的顺序。
+    var eligibleWinBackIDs: [String] = []
 
     /// 当前有效的订阅；购买成功后加上一笔。
     var entitlements: [AIStoreSubscriptionEntitlement] = []
@@ -514,6 +602,9 @@ final class FakeMembershipStoreKit: AIStoreKitProviding {
 
     /// 购买时带的 appAccountToken；未登录购买时为 nil。
     private(set) var purchasedTokens: [UUID?] = []
+
+    /// 购买时带的回归优惠 ID；不带时为 nil。
+    private(set) var purchasedWinBackOfferIDs: [String?] = []
 
     func products(for ids: [String]) async throws -> [AIStoreProduct] {
         ids.map { id in
@@ -532,13 +623,24 @@ final class FakeMembershipStoreKit: AIStoreKitProviding {
                     value: 1,
                     periodCount: 1,
                     paymentMode: .payUpFront
-                )
+                ),
+                winBackOffers: [
+                    AIStoreWinBackOffer(
+                        id: isYearly ? "winback_year_1y" : "winback_month_3m",
+                        displayPrice: isYearly ? "¥68.00" : "¥18.00",
+                        unit: isYearly ? AIStoreProduct.PeriodUnit.year : .month,
+                        value: isYearly ? 1 : 3,
+                        periodCount: 1,
+                        paymentMode: .payUpFront
+                    )
+                ]
             )
         }
     }
 
-    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome {
+    func purchase(productID: String, appAccountToken: UUID?, winBackOfferID: String?) async throws -> AIStoreKitPurchaseOutcome {
         purchasedTokens.append(appAccountToken)
+        purchasedWinBackOfferIDs.append(winBackOfferID)
         entitlements.append(
             AIStoreSubscriptionEntitlement(
                 transactionID: 99,
@@ -568,6 +670,10 @@ final class FakeMembershipStoreKit: AIStoreKitProviding {
 
     func isEligibleForIntroOffer(productID: String) async -> Bool {
         eligibleIDs.contains(productID)
+    }
+
+    func eligibleWinBackOfferIDs(productIDs: [String]) async -> [String] {
+        eligibleWinBackIDs
     }
 
     func subscriptionEntitlements(productIDs: Set<String>) async -> [AIStoreSubscriptionEntitlement] {

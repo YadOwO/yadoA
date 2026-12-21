@@ -1030,7 +1030,7 @@ final class FakeStoreKit: AIStoreKitProviding {
         return products.filter { ids.contains($0.id) }
     }
 
-    func purchase(productID: String, appAccountToken: UUID?) async throws -> AIStoreKitPurchaseOutcome {
+    func purchase(productID: String, appAccountToken: UUID?, winBackOfferID: String?) async throws -> AIStoreKitPurchaseOutcome {
         if let purchaseError { throw purchaseError }
         purchases.append((productID, appAccountToken))
         return purchaseOutcome

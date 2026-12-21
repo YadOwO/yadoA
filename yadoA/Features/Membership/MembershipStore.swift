@@ -17,7 +17,7 @@ import StoreKit
 /// 免费版的上限（订阅 3 个、周期记账 3 条）见 `MembershipLimits`；锁住的地方（含记账时选外币）点开先看会员功能演示（`MembershipFeature`），再从演示里开通。
 @Observable
 final class MembershipStore {
-    /// 会员页上的一档：服务端的档位加上 StoreKit 的价格和首期优惠资格。
+    /// 会员页上的一档：服务端的档位加上 StoreKit 的价格、首期优惠资格和能用的回归优惠。
     struct PlanOffer: Equatable, Identifiable {
         /// 服务端的档位。
         let plan: AIMembershipPlan
@@ -28,11 +28,15 @@ final class MembershipStore {
         /// 当前 Apple 账号能不能用新人首期优惠。
         let isIntroEligible: Bool
 
+        /// 当前 Apple 账号能用的回归优惠（订过又停掉的老用户，Apple 判断）；没有时为 nil。有它时优先于新人首期优惠。
+        var winBackOffer: AIStoreWinBackOffer? = nil
+
         var id: String { plan.productID }
 
-        /// 这一档此刻要显示的首期优惠；没资格或没设时为 nil。
+        /// 这一档此刻要显示的首期优惠；没资格、没设，或有回归优惠时为 nil（老用户本来也没有新人资格）。
         var activeIntroOffer: AIStoreIntroOffer? {
-            isIntroEligible ? product.introOffer : nil
+            guard winBackOffer == nil, isIntroEligible else { return nil }
+            return product.introOffer
         }
     }
 
@@ -336,11 +340,16 @@ final class MembershipStore {
         for product in products where product.introOffer != nil {
             eligible[product.id] = await storeKit.isEligibleForIntroOffer(productID: product.id)
         }
+        // 只有设了回归优惠时才查续期信息，Apple 判断这个账号能用哪些
+        var winBackOfferIDs: [String] = []
+        if products.contains(where: { !$0.winBackOffers.isEmpty }) {
+            winBackOfferIDs = await storeKit.eligibleWinBackOfferIDs(productIDs: products.map(\.id))
+        }
         entitlements = await storeKit.subscriptionEntitlements(productIDs: memberProductIDs)
         guard ownerKey == owner else { return }
         // 两边都没查到时保留上一次的档位
         if page != nil || !products.isEmpty {
-            offers = Self.offers(plans: plans, products: products, eligibility: eligible)
+            offers = Self.offers(plans: plans, products: products, eligibility: eligible, winBackOfferIDs: winBackOfferIDs)
         }
         recomputeState()
         if owner != nil, page != nil {
@@ -393,7 +402,7 @@ final class MembershipStore {
         purchasingProductID = offer.id
         defer { purchasingProductID = nil }
         do {
-            switch try await storeKit.purchase(productID: offer.id, appAccountToken: token) {
+            switch try await storeKit.purchase(productID: offer.id, appAccountToken: token, winBackOfferID: offer.winBackOffer?.id) {
             case let .success(transaction):
                 if token == nil {
                     // 本机功能靠 StoreKit 的有效订阅解锁，开通即交付，马上结束交易；登录后从有效订阅里上传认领，不依赖未结束的交易
@@ -761,14 +770,40 @@ final class MembershipStore {
     ///   - plans: 服务端的档位。
     ///   - products: StoreKit 查到的商品。
     ///   - eligibility: 各商品的首期优惠资格。
+    ///   - winBackOfferIDs: Apple 说当前账号能用的回归优惠 ID，越靠前越合适；每档取它自己商品上排得最靠前的一个。
     /// - Returns: 会员页上展示的档位。
-    static func offers(plans: [AIMembershipPlan], products: [AIStoreProduct], eligibility: [String: Bool]) -> [PlanOffer] {
+    static func offers(
+        plans: [AIMembershipPlan],
+        products: [AIStoreProduct],
+        eligibility: [String: Bool],
+        winBackOfferIDs: [String] = []
+    ) -> [PlanOffer] {
         let productsByID = Dictionary(products.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return plans.compactMap { plan in
-            productsByID[plan.productID].map {
-                PlanOffer(plan: plan, product: $0, isIntroEligible: eligibility[plan.productID] ?? false)
+            productsByID[plan.productID].map { product in
+                PlanOffer(
+                    plan: plan,
+                    product: product,
+                    isIntroEligible: eligibility[plan.productID] ?? false,
+                    winBackOffer: winBackOffer(for: product, eligibleIDs: winBackOfferIDs)
+                )
             }
         }
+    }
+
+    /// 一个商品此刻能用的回归优惠：按 Apple 给的顺序，取第一个属于这个商品的。
+    ///
+    /// - Parameters:
+    ///   - product: StoreKit 商品。
+    ///   - eligibleIDs: 能用的回归优惠 ID。
+    /// - Returns: 能用的回归优惠；没有时为 nil。
+    static func winBackOffer(for product: AIStoreProduct, eligibleIDs: [String]) -> AIStoreWinBackOffer? {
+        for id in eligibleIDs {
+            if let offer = product.winBackOffers.first(where: { $0.id == id }) {
+                return offer
+            }
+        }
+        return nil
     }
 }
 
