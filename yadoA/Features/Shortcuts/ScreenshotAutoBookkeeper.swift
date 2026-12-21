@@ -64,7 +64,7 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 /// 和聊天页发图走同一套会话、同一套计费（扣 AI 点数，不要求会员）；每次新开一个会话，记完就丢，
 /// 这一轮照常写进 AI 对话记录，用户在聊天记录里能看到，点开记下的流水可以修改或删除
 /// （历史记录里没有撤销按钮，撤销只在当场进行的那一轮上有）。
-/// 没同意「AI 记账说明」、不允许联网，或者 AI 拿不准要追问时，返回 `needsApp`，由快捷指令打开 App 手动记；
+/// 开了应用锁、没同意「AI 记账说明」、不允许联网，或者 AI 拿不准要追问时，返回 `needsApp`，由快捷指令打开 App 手动记；
 /// 没登录时返回 `needsSignIn`，由快捷指令打开 App 的登录页。
 enum ScreenshotAutoBookkeeper {
     /// 把一张截图记成流水。
@@ -73,11 +73,14 @@ enum ScreenshotAutoBookkeeper {
     ///   - imageData: 快捷指令传来的原始图片。
     ///   - dependencies: App 级状态；默认取 App 登记的那一份。
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
+    ///   - isAppLockEnabled: 应用锁是否开启；默认读本机存的开关。开着时一律不在后台记，打开 App 先过应用锁再手动记。
+    ///     不用 `AppLockController` 内存里的上锁状态：它只在场景切换时刷新，后台拉起时不准。
     /// - Returns: 这次的结果。
     static func record(
         _ imageData: Data,
         dependencies: ScreenshotAutoBookkeepingDependencies = .shared,
-        openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() }
+        openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
+        isAppLockEnabled: () -> Bool = { UserDefaults.standard.bool(forKey: AppLockController.isEnabledKey) }
     ) async -> ScreenshotAutoBookkeepingOutcome {
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
@@ -86,6 +89,8 @@ enum ScreenshotAutoBookkeeper {
               let aiPoints = dependencies.aiPoints,
               let privacyAgreement = dependencies.privacyAgreement
         else { return .needsApp(nil) }
+        // 开了应用锁就不在后台读写账本、也不把账本内容发给 AI：打开 App 先过应用锁，再手动记
+        guard !isAppLockEnabled() else { return .needsApp(text("shortcut.screenshot.auto.app_lock")) }
         guard privacyAgreement.allowsNetwork else { return .needsApp(text("shortcut.screenshot.auto.offline")) }
         // 未登录的免费试用先不放进后台：试用次数和地区要在界面里引导，这里直接让用户打开 App
         guard authStore.isAuthenticated else { return .needsSignIn(text("shortcut.screenshot.auto.sign_in")) }

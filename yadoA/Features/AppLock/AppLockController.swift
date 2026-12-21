@@ -85,8 +85,8 @@ enum AppLockEnableResult {
 @MainActor
 @Observable
 final class AppLockController {
-    /// 应用锁开关在本机的存储键。
-    static let isEnabledKey = "app.lock.isEnabled"
+    /// 应用锁开关在本机的存储键；后台截图记账在非隔离的默认参数里也要读，所以不受主线程隔离。
+    nonisolated static let isEnabledKey = "app.lock.isEnabled"
 
     /// 应用锁是否开启；只能通过 `enable()` 和 `disable()` 改变。
     private(set) var isEnabled: Bool

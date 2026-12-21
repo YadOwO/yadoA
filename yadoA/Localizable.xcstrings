@@ -42051,6 +42051,29 @@
         }
       }
     },
+    "shortcut.screenshot.auto.app_lock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Lock is on, so screenshots aren't recorded in the background. Opening the app so you can verify and enter this one manually."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已开启应用锁，不在后台自动记账。这次先打开 App，验证后手动记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟 App 鎖，不在背景自動記帳。這次先開啟 App，驗證後手動記。"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.auto.ask" : {
       "extractionState" : "manual",
       "localizations" : {

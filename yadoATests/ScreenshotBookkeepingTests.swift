@@ -51,6 +51,39 @@ struct ScreenshotBookkeepingTests {
         #expect(!didOpenContainer)
     }
 
+    @Test("开了应用锁时后台不记账、不碰账本，改为打开 App 验证后手动记")
+    func autoBookkeepingWithAppLockNeedsApp() async throws {
+        let suiteName = "ScreenshotBookkeepingTests.appLock"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        let dependencies = ScreenshotAutoBookkeepingDependencies()
+        dependencies.authStore = AuthStore()
+        dependencies.aiPoints = AIPointsStore(
+            api: AIBillingAPI(accessToken: { "token" }),
+            defaults: defaults,
+            currentUserID: { "user-1" },
+            isNetworkAllowed: { false }
+        )
+        dependencies.privacyAgreement = PrivacyAgreementStore(defaults: defaults, requiresAgreement: false)
+
+        var didOpenContainer = false
+        let outcome = await ScreenshotAutoBookkeeper.record(
+            imageData(),
+            dependencies: dependencies,
+            openContainer: {
+                didOpenContainer = true
+                return try AccountDataContainer.inMemory()
+            },
+            isAppLockEnabled: { true }
+        )
+        #expect(!didOpenContainer)
+        guard case let .needsApp(reason) = outcome else {
+            Issue.record("开了应用锁应打开 App，实际结果：\(outcome)")
+            return
+        }
+        #expect(reason != nil)
+    }
+
     @Test("没有写入时：AI 回复只提示，追问和要建账户改为打开 App，登录过期去登录，失败带原因")
     func autoBookkeepingOutcomeWithoutChanges() {
         let locale = Locale(identifier: "zh-Hans")

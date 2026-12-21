@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// 接收上一步的截屏结果，在后台交给 AI 自动记一笔，不打开 App；记好后快捷指令在屏幕上方提示记了什么。
 ///
-/// 后台记不了（没同意「AI 记账说明」、不允许联网，或 AI 拿不准要追问）时，
+/// 后台记不了（开了应用锁、没同意「AI 记账说明」、不允许联网，或 AI 拿不准要追问）时，
 /// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
 struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
