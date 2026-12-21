@@ -49,6 +49,16 @@ struct OnboardingScreenshotStep: View {
     /// 演示区的高度。
     private static let stageHeight: CGFloat = 318
 
+    /// 灵动岛离机身上沿的距离和它的高度。
+    private static let islandTop: CGFloat = 16
+    private static let islandHeight: CGFloat = 17
+
+    /// 屏幕离机身边缘的距离。
+    private static let screenInset: CGFloat = 7
+
+    /// 通知上沿离屏幕上沿的距离：落在灵动岛下面，和真机一样不被岛挡住。
+    private static let bannerTop = islandTop + islandHeight + 5 - screenInset
+
     /// 两下轻敲之间隔多久，单位为秒。
     private static let tapInterval = 0.26
 
@@ -205,15 +215,15 @@ struct OnboardingScreenshotStep: View {
                 paymentScreen
                 banner
                     .padding(.horizontal, 7)
-                    .padding(.top, 8)
-                    .offset(y: isBannerVisible ? 0 : -90)
+                    .padding(.top, Self.bannerTop)
+                    .offset(y: isBannerVisible ? 0 : -120)
                     .opacity(isBannerVisible ? 1 : 0)
             }
             .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .padding(7)
+            .padding(Self.screenInset)
 
             island
-                .padding(.top, 16)
+                .padding(.top, Self.islandTop)
         }
         .frame(width: Self.phoneSize.width, height: Self.phoneSize.height)
         .background(Color(.paperBackground), in: RoundedRectangle(cornerRadius: 36, style: .continuous))
@@ -227,7 +237,7 @@ struct OnboardingScreenshotStep: View {
     private var island: some View {
         Capsule()
             .fill(.black)
-            .frame(width: isShortcutRunning ? 82 : 56, height: 17)
+            .frame(width: isShortcutRunning ? 82 : 56, height: Self.islandHeight)
             .overlay(alignment: .trailing) {
                 if isShortcutRunning {
                     ProgressView()
