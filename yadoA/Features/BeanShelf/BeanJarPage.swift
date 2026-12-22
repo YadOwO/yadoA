@@ -91,7 +91,7 @@ private struct BeanJarDetailView: View {
     /// 豆子的大小看什么，在豆架上选。
     @AppStorage(BeanMeasure.storageKey) private var measure = BeanMeasure.standard
 
-    /// 哪一罐。
+    /// 哪一罐；只用它的月份和是不是这个月，记过账的日子按这里读出的收支算。
     let jar: BeanShelfJar
 
     /// - Parameter jar: 哪一罐。
@@ -104,20 +104,19 @@ private struct BeanJarDetailView: View {
 
     var body: some View {
         let text = BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
+        let report = BillReportPresentation(
+            transactions: transactions,
+            scope: .month(jar.month),
+            calendar: calendar,
+            locale: locale,
+            catalog: BookkeepingCategoryCatalog(categories: categories)
+        )
+        // 刚保存完账时，架上缓存的罐子可能还是旧的；豆子、标题和小字都用这里刚读出的日子
+        let liveJar = BeanShelfJar(month: jar.month, days: report.days, isCurrent: jar.isCurrent)
         BeanJarDetailContent(
-            jar: jar,
+            jar: liveJar,
             measure: measure,
-            content: BillShareContent(
-                report: BillReportPresentation(
-                    transactions: transactions,
-                    scope: .month(jar.month),
-                    calendar: calendar,
-                    locale: locale,
-                    catalog: BookkeepingCategoryCatalog(categories: categories)
-                ),
-                text: text,
-                measure: measure
-            ),
+            content: BillShareContent(report: report, text: text, measure: measure),
             text: text
         )
     }
@@ -321,11 +320,21 @@ private struct BeanJarDetailContent: View {
                     if let detail = note.detail {
                         Text(detail.text)
                             .font(.system(.body, design: .serif, weight: .semibold))
+                            .foregroundStyle(largeTextColor(of: detail.style))
                     }
                 }
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// 超大字号时说明那一行的颜色，和罐子旁边的小字一致；不标出最大一颗时红色只留给封条上的印，改用墨色。
+    private func largeTextColor(of style: BeanJarScene.Note.Detail.Style) -> Color {
+        let palette = BeanJarPalette.app(convention)
+        if style == .marked && !marksLargest {
+            return palette.color(of: .strong)
+        }
+        return palette.color(of: style)
     }
 
     /// 读屏念的罐子：活动念记了几天，其余念小字上写的。

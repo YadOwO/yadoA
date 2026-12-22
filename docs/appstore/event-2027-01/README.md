@@ -39,7 +39,7 @@
 | 字段 | 上限 | 内容 |
 |---|---|---|
 | 名称 | 30 | First Jar of the Year |
-| 短说明 | 50 | Log expenses 10 days in January to seal your jar. |
+| 短说明 | 50 | Log on 10 days in January to seal your jar. |
 | 长说明 | 120 | One bean a day. Record on 10 days in January and your jar gets a lid, a paper seal and a red stamp. |
 
 ## 出图

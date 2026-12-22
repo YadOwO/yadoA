@@ -195,6 +195,21 @@ struct BeanJarScene: View, Animatable {
     }
 }
 
+extension BeanJarPalette {
+    /// 小字里说明那一行的颜色。
+    ///
+    /// - Parameter style: 这一行按什么样式写。
+    func color(of style: BeanJarScene.Note.Detail.Style) -> Color {
+        switch style {
+        case .plain: ink.opacity(0.7)
+        case .strong: ink
+        case .marked: red
+        case .positive: positive
+        case .negative: negative
+        }
+    }
+}
+
 /// 罐子旁边的一条小字。
 struct BeanJarNoteView: View {
     /// 写什么。
@@ -214,7 +229,7 @@ struct BeanJarNoteView: View {
             if let detail = note.detail {
                 Text(detail.text)
                     .font(font(of: detail.style))
-                    .foregroundStyle(color(of: detail.style))
+                    .foregroundStyle(palette.color(of: detail.style))
             }
         }
         .lineLimit(1)
@@ -224,17 +239,6 @@ struct BeanJarNoteView: View {
     /// 说明那一行的字体。
     private func font(of style: BeanJarScene.Note.Detail.Style) -> Font {
         style == .plain ? .system(size: 12 * scale) : valueFont
-    }
-
-    /// 说明那一行的颜色。
-    private func color(of style: BeanJarScene.Note.Detail.Style) -> Color {
-        switch style {
-        case .plain: palette.ink.opacity(0.7)
-        case .strong: palette.ink
-        case .marked: palette.red
-        case .positive: palette.positive
-        case .negative: palette.negative
-        }
     }
 
     /// 衬线大字。

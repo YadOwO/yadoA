@@ -63,13 +63,9 @@ struct BeanShelfView: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
-                Text(text(measure.titleKey))
-                    .font(.subheadline.weight(.medium))
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
-            }
-            .padding(.horizontal, 4)
+            // 标题加图标：iPhone Duo 外屏把工具栏竖排在侧边时只有带图标的按钮能竖排
+            Label(text(measure.titleKey), systemImage: "slider.horizontal.3")
+                .labelStyle(.titleAndIcon)
         }
         .foregroundStyle(.primary)
         .accessibilityLabel(text("bean.measure.title"))
