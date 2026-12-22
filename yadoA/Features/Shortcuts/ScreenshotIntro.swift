@@ -96,7 +96,7 @@ final class ScreenshotIntroNotice {
 /// 之后界面上有别的弹层就每隔几秒看一次，等它们都关掉再弹。UI 自动化里不弹。
 struct ScreenshotIntroModifier: ViewModifier {
     /// 弹出前至少等多久：比「发现新版本」的 2 秒长一点，它查到新版本时让它先弹，这次就不弹介绍了；
-    /// 到点它还在查（`AppUpdateNotice.isCheckingThisLaunch`）时，再接着等到查完。
+    /// 到点它还在查（`AppUpdateNotice.isChecking`）时，再接着等到查完。
     private static let initialDelay: Duration = .seconds(4)
 
     /// 全局状态。
@@ -116,12 +116,12 @@ struct ScreenshotIntroModifier: ViewModifier {
                 // 中途 canShow 变化会取消这里，变回 true 时重新进来接着等
                 while notice.isPending, !Task.isCancelled {
                     let update = AppUpdateNotice.shared
-                    if update.isSuppressedThisLaunch || update.hasPresentedThisLaunch || update.pendingRelease != nil {
+                    if update.isSuppressedThisVisit || update.hasPresentedThisLaunch || update.pendingRelease != nil {
                         notice.postponeToNextLaunch()
                         break
                     }
                     // 「发现新版本」还在查 App Store（网络慢时可能超过固定等待）：等它有结论再决定，免得连弹两层
-                    if update.isCheckingThisLaunch {
+                    if update.isChecking {
                         try? await Task.sleep(for: LaunchPopupTiming.retryInterval)
                         continue
                     }

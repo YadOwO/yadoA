@@ -49,6 +49,6 @@ final class AppLinkRouter {
         guard let link = AppLink(url: url) else { return }
         pending = link
         // 是来看某一页的，这次不弹「发现新版本」
-        AppUpdateNotice.shared.suppressForThisLaunch()
+        AppUpdateNotice.shared.suppressForThisVisit()
     }
 }
