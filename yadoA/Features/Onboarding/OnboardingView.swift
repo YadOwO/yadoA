@@ -466,13 +466,14 @@ struct OnboardingView: View {
                     .updating($isTouching) { _, isTouching, _ in isTouching = true }
                     .onChanged { value in
                         if touchBegan == nil {
-                            touchBegan = value.time
+                            touchBegan = .now
                             touchedStep = store.step
                         }
                         scrub(value, layout: layout)
                     }
                     .onEnded { value in
-                        let heldFor = value.time.timeIntervalSince(touchBegan ?? value.time)
+                        // 不用 value.time：它的起点和 Date 不同，算出来是负数，按住再松手会被当成轻点
+                        let heldFor = Date.now.timeIntervalSince(touchBegan ?? .now)
                         let isTap = heldFor < Self.holdDelay && hypot(value.translation.width, value.translation.height) < 12
                         // 不自动换幕时只认「继续」按钮
                         if isTap, !isScrubbing, !isManual, touchedStep == store.step { advance() }

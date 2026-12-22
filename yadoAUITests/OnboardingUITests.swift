@@ -37,6 +37,30 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(title("Two taps. Recorded.", in: app).waitForExistence(timeout: 3))
     }
 
+    /// 一年那一幕：在卡片里横着拖不会快进，停 2.6 秒后照样自己往下放。
+    @MainActor
+    func testDraggingTheYearDoesNotSkip() {
+        let app = launchOnboarding()
+        let paper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        XCTAssertTrue(title("One sentence. Recorded.", in: app).waitForExistence(timeout: 30))
+        paper.tap()
+        XCTAssertTrue(title("Two taps. Recorded.", in: app).waitForExistence(timeout: 3))
+        paper.tap()
+        let year = title("Keep going, and\nsee your whole year", in: app)
+        XCTAssertTrue(year.waitForExistence(timeout: 3))
+
+        // 折线约 4 秒画完，之后停 1.7 秒；在这段时间里开始拖
+        Thread.sleep(forTimeInterval: 3.2)
+        paper.press(
+            forDuration: 0.05,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45)),
+            withVelocity: .slow,
+            thenHoldForDuration: 3
+        )
+        XCTAssertTrue(year.exists)
+        XCTAssertTrue(app.buttons["onboarding-finish"].waitForExistence(timeout: 10))
+    }
+
     /// 跳过直接进首页；「下次启动不再出现」由单元测试覆盖。
     @MainActor
     func testSkipEntersHome() {
