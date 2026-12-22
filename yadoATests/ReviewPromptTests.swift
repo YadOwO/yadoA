@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 验证系统评分弹窗的时机：累计笔数门槛、同一版本只弹一次、两次之间的最短间隔，以及计数和待弹状态。
+/// 验证系统评分弹窗的时机：累计笔数门槛、同一版本只弹一次、两次之间的最短间隔，计数和待弹状态，以及后台截图记账留到打开 App 再判断。
 @Suite("评分弹窗")
 @MainActor
 struct ReviewPromptTests {
@@ -96,7 +96,49 @@ struct ReviewPromptTests {
     func disabledStoreIgnoresEntries() throws {
         let store = try ReviewPromptStore(defaults: Self.isolatedDefaults(), currentVersion: "1.1", isEnabled: false)
         store.recordSuccessfulEntries(10, now: Self.day(0))
+        store.recordBackgroundEntry()
+        store.evaluateBackgroundEntries(now: Self.day(0))
         #expect(store.policy.successfulEntryCount == 0)
+        #expect(!store.isRequestPending)
+    }
+
+    // MARK: - 后台截图记账
+
+    @Test("后台记满 5 笔不会马上待弹，打开 App 时才待弹")
+    func backgroundEntriesWaitForForeground() throws {
+        let store = try Self.makeStore(version: "1.6")
+        for _ in 0..<5 { store.recordBackgroundEntry() }
+        #expect(store.policy.successfulEntryCount == 5)
+        #expect(!store.isRequestPending)
+
+        store.evaluateBackgroundEntries(now: Self.day(0))
+        #expect(store.isRequestPending)
+    }
+
+    @Test("后台没记满 5 笔时打开 App 不弹，之后在 App 里记的接着累计")
+    func backgroundEntriesShareCount() throws {
+        let store = try Self.makeStore(version: "1.6")
+        for _ in 0..<4 { store.recordBackgroundEntry() }
+        store.evaluateBackgroundEntries(now: Self.day(0))
+        #expect(!store.isRequestPending)
+
+        store.recordSuccessfulEntries(1, now: Self.day(0))
+        #expect(store.isRequestPending)
+    }
+
+    @Test("没在后台记过账时，单纯打开 App 不弹；后台记过的也只判断一次")
+    func openingAppAloneDoesNotPrompt() throws {
+        let store = try Self.makeStore(version: "1.6")
+        store.recordSuccessfulEntries(5, now: Self.day(0))
+        store.cancelPending()
+        store.evaluateBackgroundEntries(now: Self.day(0))
+        #expect(!store.isRequestPending)
+
+        store.recordBackgroundEntry()
+        store.evaluateBackgroundEntries(now: Self.day(0))
+        #expect(store.isRequestPending)
+        store.cancelPending()
+        store.evaluateBackgroundEntries(now: Self.day(0))
         #expect(!store.isRequestPending)
     }
 

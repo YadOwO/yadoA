@@ -67,6 +67,8 @@ struct DiningExpenseEntryView: View {
                 id: flow.draft.id,
                 transactionDay: flow.draft.transactionDay
             )
+            // 手动记上的也给评分弹窗计数；到时机时等本页关掉、不打断用户再弹
+            ReviewPromptStore.shared.recordSuccessfulEntries(1)
             finishEntry()
         } prepareInitialDraft: {
             // 截图和最近记的账没有关系，预选了又不弹面板，容易存错分类。
@@ -89,6 +91,8 @@ struct DiningExpenseEntryView: View {
             }
         }
         .task {
+            // 又开始记下一笔了，上一笔留下的评分弹窗先不弹，免得盖住正在填的表单
+            ReviewPromptStore.shared.cancelPending()
             applyInitialDefaultIfNeeded()
         }
         .onChange(of: hasUnsavedInput, initial: true) { _, hasInput in
