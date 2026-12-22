@@ -481,8 +481,8 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
     /// 当前账户类型；类型未知时编辑页仍允许修改名称和备注。
     let accountType: AccountType?
 
-    /// 当前模板稳定标识，仅用于编辑页展示所属机构。
-    let templateID: String?
+    /// 所属机构的模板标识。编辑页可以换成同一账户类型的另一家，用 `selectInstitution(_:locale:)` 改。
+    private(set) var templateID: String?
 
     /// 用户编辑后的账户名称。
     var name: String
@@ -516,5 +516,17 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
     /// 名称非空时允许提交；其他字段由持久化边界负责清理。
     var isFormValid: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 换成另一家机构，名称跟着换；余额、流水和账户类型不变。
+    ///
+    /// 只用于固定显示机构名称的银行卡、信用卡；类型对不上的模板忽略（储蓄卡和信用卡的余额方向相反，不能互换）。
+    /// - Parameters:
+    ///   - template: 选中的机构模板。
+    ///   - locale: 名称使用的语言环境。
+    mutating func selectInstitution(_ template: AccountTemplate, locale: Locale) {
+        guard let accountType, accountType.showsInstitution, template.accountType == accountType else { return }
+        templateID = template.id
+        name = template.name(locale: locale)
     }
 }

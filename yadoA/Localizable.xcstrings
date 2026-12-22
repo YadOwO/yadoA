@@ -3130,6 +3130,29 @@
         }
       }
     },
+    "account.edit.institution_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changing the institution doesn't affect the balance or entries."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换机构不影响余额和流水。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更換機構不影響餘額和收支紀錄。"
+          }
+        }
+      }
+    },
     "account.edit.save_error.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4233,19 +4256,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This account has entries, so it can only be deactivated, and its balance must be zero first. Adjust the balance to zero, then try again."
+            "value" : "The balance must be zero before you can deactivate this account. Adjust it to zero first. If you added the account by mistake, you can delete it instead."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个账户已有流水，只能停用，而且余额必须先归零。请先把余额调整为 0，再来停用。"
+            "value" : "余额归零后才能停用，请先把余额调整为 0。如果是添加错了，可以直接删除账户。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個帳戶已有收支紀錄，只能停用，而且餘額必須先歸零。請先把餘額調整為 0，再來停用。"
+            "value" : "餘額歸零後才能停用，請先把餘額調整為 0。如果是新增錯了，可以直接刪除帳戶。"
           }
         }
       }
@@ -4256,19 +4279,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This account has entries, so it can only be deactivated. Its history is kept, and you can restore it later from Account Management."
+            "value" : "Its history is kept, and you can restore the account later from Account Management."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个账户已有流水，只能停用。历史记录会保留，之后可以在“账户管理”里恢复。"
+            "value" : "停用后不再出现在账户列表里，历史记录会保留，之后可以在“账户管理”里恢复。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個帳戶已有收支紀錄，只能停用。歷史紀錄會保留，之後可以在“帳戶管理”裡恢復。"
+            "value" : "停用後不再出現在帳戶列表裡，歷史紀錄會保留，之後可以在“帳戶管理”裡恢復。"
           }
         }
       }
@@ -4296,6 +4319,77 @@
         }
       }
     },
+    "account.lifecycle.delete.irreversible" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can't be undone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除后无法恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除後無法復原。"
+          }
+        }
+      }
+    },
+    "account.lifecycle.delete.recurring" : {
+      "comment" : "Shown on the delete-account page when recurring rules use the account. %ld is the number of rules.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recurring entries on this account keep running with No Account (%ld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用这个账户的 %ld 个周期记账会继续记，改为不关联账户。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用這個帳戶的 %ld 個週期記帳會繼續記，改為不關聯帳戶。"
+          }
+        }
+      }
+    },
+    "account.lifecycle.delete.transfers" : {
+      "comment" : "Shown on the delete-account page when the account has transfers. %ld is the number of transfers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other accounts keep their balances. Transfers with them become balance adjustments (%ld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他账户的余额不变，和它们之间的 %ld 笔转账会改成余额调整。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他帳戶的餘額不變，和它們之間的 %ld 筆轉帳會改成餘額調整。"
+          }
+        }
+      }
+    },
     "account.lifecycle.delete_account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4319,25 +4413,163 @@
         }
       }
     },
-    "account.lifecycle.delete_warning" : {
+    "account.lifecycle.delete_with_entries.confirm_title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This account has no entries yet. Deleting it cannot be undone."
+            "value" : "Delete this account and its entries (%ld)?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个账户还没有任何流水，删除后无法恢复。"
+            "value" : "删除账户和 %ld 笔流水？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個帳戶還沒有任何收支紀錄，刪除後無法還原。"
+            "value" : "要刪除帳戶和 %ld 筆收支紀錄嗎？"
+          }
+        }
+      }
+    },
+    "account.lifecycle.delete_with_entries.submit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account and Entries (%ld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除账户和 %ld 笔流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除帳戶和 %ld 筆收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the entries too"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流水一起删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一併刪除收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.delete.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They also disappear from your totals"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收支统计里也不再有这些流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收支統計裡也不再有這些紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entries in this account: %ld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个账户有 %ld 笔流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個帳戶有 %ld 筆收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.keep.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They move to No Account, and your totals stay the same"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "归到「不关联账户」，收支统计不变"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "歸到「不關聯帳戶」，收支統計不變"
           }
         }
       }
@@ -10251,6 +10483,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "轉出金額"
+          }
+        }
+      }
+    },
+    "account.transfer.converted_note_format" : {
+      "comment" : "Note on a balance adjustment that used to be a transfer. %@ is the name of the other account, which has been deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer with %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与「%@」的转账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與「%@」的轉帳"
           }
         }
       }
