@@ -42,6 +42,9 @@ struct OnboardingView: View {
     /// 这一次按下的时刻。
     @State private var touchBegan: Date?
 
+    /// 这一次按下的起点；上一次按下被系统打断、没走到松手时，靠它认出这是新的一次。
+    @State private var touchOrigin: CGPoint?
+
     /// 这一次按下时放到哪一幕；松手时已经自己换了幕，就不再往下跳。
     @State private var touchedStep: OnboardingStep?
 
@@ -465,9 +468,12 @@ struct OnboardingView: View {
                 DragGesture(minimumDistance: 0)
                     .updating($isTouching) { _, isTouching, _ in isTouching = true }
                     .onChanged { value in
-                        if touchBegan == nil {
+                        // 只在这里记按下：onChange(of: isTouching) 可能等很快的一次轻点松手后才到，会留下过期的时刻
+                        if touchBegan == nil || touchOrigin != value.startLocation {
                             touchBegan = .now
+                            touchOrigin = value.startLocation
                             touchedStep = store.step
+                            isScrubbing = false
                         }
                         scrub(value, layout: layout)
                     }
@@ -478,18 +484,14 @@ struct OnboardingView: View {
                         // 不自动换幕时只认「继续」按钮
                         if isTap, !isScrubbing, !isManual, touchedStep == store.step { advance() }
                         touchBegan = nil
+                        touchOrigin = nil
                     }
             )
             .onChange(of: isTouching) { _, isTouching in
-                if isTouching {
-                    // 上一次按下可能是被系统打断的，没走到松手，这里重新计时
-                    touchBegan = .now
-                    touchedStep = store.step
-                    isScrubbing = false
-                } else {
-                    isHolding = false
-                    director.story.endScrub()
-                }
+                // 不在这里清 touchBegan：它可能先于 onEnded 执行，按住再松手会被当成轻点
+                guard !isTouching else { return }
+                isHolding = false
+                director.story.endScrub()
             }
             .task(id: isTouching) {
                 guard isTouching else { return }

@@ -110,7 +110,7 @@ struct OnboardingVoiceScene: View {
             .contentTransition(.identity)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .conversationBubble(.user, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// 按住说话：和这台设备上真正的麦克风一个样子，Tab Bar 上方的一条，或一颗圆按钮。

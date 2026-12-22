@@ -46,11 +46,11 @@ final class OnboardingUITests: XCTestCase {
         paper.tap()
         XCTAssertTrue(title("Two taps. Recorded.", in: app).waitForExistence(timeout: 3))
         paper.tap()
-        let year = title("Keep going, and\nsee your whole year", in: app)
+        let year = title("Keep going, and", in: app)
         XCTAssertTrue(year.waitForExistence(timeout: 3))
 
-        // 折线约 4 秒画完，之后停 1.7 秒；在这段时间里开始拖
-        Thread.sleep(forTimeInterval: 3.2)
+        // 折线约 4 秒画完，画完才能拖，按早了只会让画面停住；画完后这一幕还停约 1.7 秒，在这段时间里开始拖
+        Thread.sleep(forTimeInterval: 4.3)
         paper.press(
             forDuration: 0.05,
             thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45)),
@@ -86,10 +86,10 @@ final class OnboardingUITests: XCTestCase {
         return app
     }
 
-    /// 某一幕的标题。
+    /// 某一幕的标题，按开头匹配：多行标题里带换行，只传第一行即可。
     @MainActor
     private func title(_ text: String, in app: XCUIApplication) -> XCUIElement {
-        app.staticTexts.matching(identifier: "onboarding-title").matching(NSPredicate(format: "label == %@", text)).firstMatch
+        app.staticTexts.matching(identifier: "onboarding-title").matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
     /// 等按钮可以点：它要等说明写完才启用。
