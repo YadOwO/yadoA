@@ -165,6 +165,19 @@ struct BeanShelfTests {
         #expect(notYet == nil)
     }
 
+    @Test("提前记了未来日期：第 10 天到了才提醒封好了")
+    func sealedHintWaitsForFutureSealDay() throws {
+        let entries = try (11...20).map { try expense("20", day: 20270100 + $0) }
+        let early = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270105)
+        #expect(early == nil)
+        let sameDay = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270120)
+        #expect(sameDay != nil)
+        let third = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270122)
+        #expect(third != nil)
+        let later = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270123)
+        #expect(later == nil)
+    }
+
     @Test("还开着盖的罐子看过不算，盖好的才算；看旧罐子不会往回改")
     func markSeenOnlyCountsClosedJars() throws {
         let suiteName = "BeanShelfTests.\(UUID().uuidString)"

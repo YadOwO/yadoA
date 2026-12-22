@@ -90,9 +90,9 @@ struct BeanShelfHomeHint: Equatable {
         let scope = BillReportScope.month(month)
         let days = Set(entries.map { $0.transactionDay }.filter { scope.contains(day: $0) }).sorted()
         guard days.count >= edition.requiredDays else { return nil }
-        // 记满的那一天起算三天
+        // 记满的那一天起算三天；提前记了未来日期、第 10 天还没到时什么都不写
         let sealedDay = days[edition.requiredDays - 1]
-        guard today - sealedDay < visibleDays else { return nil }
+        guard today >= sealedDay, today - sealedDay < visibleDays else { return nil }
         return BeanShelfHomeHint(month: month, kind: .sealed)
     }
 

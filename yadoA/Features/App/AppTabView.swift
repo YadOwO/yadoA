@@ -507,10 +507,12 @@ struct AppTabView: View {
             }
             selectedTab = .home
         }
-        // 引导盖在首页上，写入时首页不整棵重建，只在这里切到选好的启动页面；挂在 .id 外面，重排 Tab 时不会漏掉
+        // 引导盖在首页上，写入时首页不整棵重建，只在这里切到选好的启动页面；挂在 .id 外面，重排 Tab 时不会漏掉。
+        // 引导期间存着的外部链接在切完之后再打开，落点以链接为准
         .onChange(of: isOnboardingCompleted) { _, isCompleted in
             guard isCompleted else { return }
             selectedTab = startPage.tab
+            openPendingAppLink()
         }
         // 点了订阅提醒：冷启动时代理比这里先收到，出现时也看一次
         .onChange(of: notificationRouter.pendingSubscription, initial: true) { _, request in
@@ -523,12 +525,17 @@ struct AppTabView: View {
             guard link != nil, let link = widgetRouter.takePending() else { return }
             openFromWidget(link)
         }
-        // 点了外部链接（App Store 活动页）：同样先存着，根导航出现时取走
-        .onChange(of: linkRouter.pending, initial: true) { _, link in
-            guard let link else { return }
-            linkRouter.pending = nil
-            openAppLink(link)
+        // 点了外部链接（App Store 活动页）：同样先存着，根导航出现时取走；首次引导还没结束就等结束后再取
+        .onChange(of: linkRouter.pending, initial: true) { _, _ in
+            openPendingAppLink()
         }
+    }
+
+    /// 打开存着的外部链接；首次引导没结束时先不取，避免落点被启动页面盖掉。
+    private func openPendingAppLink() {
+        guard isOnboardingCompleted, let link = linkRouter.pending else { return }
+        linkRouter.pending = nil
+        openAppLink(link)
     }
 
     /// 从外部链接打开豆架或某一罐：切到「我的」，路径里带上账单和豆架，返回时能看到它们。

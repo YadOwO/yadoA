@@ -334,14 +334,15 @@ private struct BeanJarDetailView: View {
     // MARK: - 封罐
 
     /// 特别版第一次被看到时播一遍封罐；每个活动只播一次，开了「减弱动态效果」时直接是封好的样子。
+    /// 动画真正开始时才记为播过，开始前就离开的话下次还会播。
     private func playCeremonyIfNeeded() async {
         guard isSelected, jar.isSealed else { return }
         guard !BeanJarCeremonyStore.hasPlayed(jar.id) else {
             ceremony = 1
             return
         }
-        BeanJarCeremonyStore.markPlayed(jar.id)
         guard !reduceMotion else {
+            BeanJarCeremonyStore.markPlayed(jar.id)
             ceremony = 1
             stampCount += 1
             return
@@ -351,9 +352,9 @@ private struct BeanJarDetailView: View {
         do {
             try await Task.sleep(for: .milliseconds(700))
         } catch {
-            ceremony = 1
             return
         }
+        BeanJarCeremonyStore.markPlayed(jar.id)
         withAnimation(.linear(duration: Self.ceremonyDuration)) { ceremony = 1 }
         // 红印盖到纸上的那一刻震一下
         try? await Task.sleep(for: .milliseconds(Int(Self.ceremonyDuration * 1000) - 60))
