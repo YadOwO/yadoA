@@ -17,7 +17,6 @@ struct AccountTemplateRegionTests {
         #expect(AccountType.debitCard.templates(region: "CN").map(\.id) == AccountTemplate.banks(for: .debitCard).map(\.id))
         #expect(AccountType.creditCard.templates(region: "CN").map(\.id) == AccountTemplate.creditInstitutions.map(\.id))
         #expect(AccountTemplate.featured(region: "CN").map(\.id) == ["virtualAccount.wechat", "virtualAccount.alipay"])
-        #expect(OnboardingAccountOption.options(region: "CN") == [.cash, .wechat, .alipay, .huabei])
     }
 
     @Test("海外地区不出现微信、支付宝和大陆机构", arguments: overseasRegions)
@@ -29,8 +28,6 @@ struct AccountTemplateRegionTests {
         )
         let listed = institutionTypes.flatMap { $0.templates(region: region) } + AccountTemplate.featured(region: region)
         #expect(listed.allSatisfy { !mainlandIDs.contains($0.id) })
-        let mainlandOptions: [OnboardingAccountOption] = [.wechat, .alipay, .huabei]
-        #expect(OnboardingAccountOption.options(region: region).allSatisfy { !mainlandOptions.contains($0) })
     }
 
     @Test("海外地区银行和信用机构至少 6 家，末尾再加「其他」", arguments: overseasRegions)
@@ -49,7 +46,6 @@ struct AccountTemplateRegionTests {
     func everyListedTemplateIsRegisteredAndLocalized(region: String) {
         let listed = AccountType.allCases.flatMap { $0.templates(region: region) }
             + AccountTemplate.featured(region: region)
-            + OnboardingAccountOption.options(region: region).compactMap(\.template)
         for template in listed {
             #expect(AccountTemplate.template(id: template.id) == template)
             for localeID in ["en", "zh-Hans", "zh-Hant"] {
@@ -79,7 +75,6 @@ struct AccountTemplateRegionTests {
             ])
             #expect(AccountType.debitCard.templates(region: region).map(\.id) == ["debitCard.other"])
             #expect(AccountType.creditCard.templates(region: region).map(\.id) == ["creditCard.other"])
-            #expect(OnboardingAccountOption.options(region: region).map(\.rawValue) == ["cash", "paypal"])
         }
     }
 
@@ -104,36 +99,6 @@ struct AccountTemplateRegionTests {
         let account = try Account.validating(draft: draft, currencyCode: "USD", locale: Locale(identifier: "en_US"))
         #expect(account.templateID == "debitCard.chase")
         #expect(account.name == "Chase")
-    }
-
-    @Test("引导选项按原始值存取，旧版本存的值照样读得回来")
-    func onboardingOptionsRoundTripRawValues() throws {
-        let legacy = Data(#"["cash","wechat","alipay","huabei"]"#.utf8)
-        let decoded = try JSONDecoder().decode([OnboardingAccountOption].self, from: legacy)
-        #expect(decoded == [.cash, .wechat, .alipay, .huabei])
-        #expect(OnboardingAccountOption.huabei.accountType == .creditCard)
-
-        let afterpay = try #require(OnboardingAccountOption(rawValue: "afterpay"))
-        #expect(afterpay.template?.id == "creditCard.afterpay")
-        #expect(afterpay.accountType == .creditCard)
-        let encoded = try JSONEncoder().encode([OnboardingAccountOption.cash, afterpay])
-        #expect(String(decoding: encoded, as: UTF8.self) == #"["cash","afterpay"]"#)
-
-        #expect(OnboardingAccountOption(rawValue: "unknown") == nil)
-        #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode([OnboardingAccountOption].self, from: Data(#"["unknown"]"#.utf8))
-        }
-    }
-
-    @Test("引导示例账户按地区换机构")
-    func insightSamplesFollowRegion() {
-        #expect(OnboardingInsightSamples.sampleTemplateIDs(region: "CN") == [
-            .debitCard: "debitCard.cmb", .virtualAccount: "virtualAccount.wechat", .creditCard: "creditCard.huabei",
-        ])
-        #expect(OnboardingInsightSamples.sampleTemplateIDs(region: "US") == [
-            .debitCard: "debitCard.chase", .virtualAccount: "virtualAccount.paypal", .creditCard: "creditCard.amex",
-        ])
-        #expect(OnboardingInsightSamples.sampleTemplateIDs(region: "DE") == [.virtualAccount: "virtualAccount.paypal"])
     }
 
     @Test("其他国家和地区：去掉手机所在的地区，大陆排最前，没定制的地区全都能选")

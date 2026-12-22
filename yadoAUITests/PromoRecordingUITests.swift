@@ -128,17 +128,15 @@ final class PromoRecordingUITests: XCTestCase {
         pause(6)
     }
 
-    /// 首次引导开头：墨水写字、豆子落到纸上，再进下一页。
+    /// 首次引导开头：写出产品名、豆子落到地面上，再自己放到下一幕。
     ///
     /// 引导一出来就开始写字，同步闪屏改成窗口一出来就闪，不盖住豆子落下那一下。
     @MainActor
     func testOnboarding() throws {
         let app = launch(scene: nil, extra: ["--ui-testing-onboarding", "-promoSyncDelay", "0"])
-        let enter = app.buttons["onboarding-enter"]
-        XCTAssertTrue(enter.waitForExistence(timeout: 20))
-        pause(5)
-        enter.tap()
-        pause(6)
+        // 开场放完自己进下一幕，右上角出现「跳过」
+        XCTAssertTrue(app.buttons["onboarding-skip"].waitForExistence(timeout: 20))
+        pause(8)
     }
 
     // MARK: - 工具

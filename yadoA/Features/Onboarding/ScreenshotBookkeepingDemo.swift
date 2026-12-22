@@ -4,7 +4,7 @@ import SwiftUI
 /// 下面三步小字跟着走。
 ///
 /// 全程是脚本：不截屏、不联网、不写入账本。商家和付款方式都是通用叫法，不像任何一家；快捷指令截屏没有闪光和缩略图，演示里也不画。
-/// `isActive` 变成 true 时放一遍，点手机再看一遍。引导里的「敲两下，就记好了」那一行和升级后弹一次的截图记账介绍共用它。
+/// `isActive` 变成 true 时放一遍，点手机再看一遍。首次引导的「敲两下，就记好了」那一幕和升级后弹一次的截图记账介绍共用它。
 struct ScreenshotBookkeepingDemo: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
@@ -15,6 +15,12 @@ struct ScreenshotBookkeepingDemo: View {
 
     /// 能不能放：从 false 变成 true 时放一遍；为 false 时点手机不重放。
     let isActive: Bool
+
+    /// 手机放大多少倍；下面的三步小字不跟着放大。首次引导里手机是主角，画得大一些。
+    var phoneScale: CGFloat = 1
+
+    /// 怎么等下一步；为 nil 时按真实时间等。首次引导传自己的时钟，按住暂停时演示一起停。
+    var wait: ((Double) async throws -> Void)?
 
     /// 演示走到哪一步，手机下面的三步小字跟着走。
     enum Phase: Int, CaseIterable, Identifiable {
@@ -45,6 +51,24 @@ struct ScreenshotBookkeepingDemo: View {
 
     /// 演示区的高度。
     private static let stageHeight: CGFloat = 318
+
+    /// 机身轮廓的圆角和笔迹种子。
+    private static let phoneCornerRadius: CGFloat = 36
+    private static let phoneSeed: UInt64 = 11
+
+    /// 机身轮廓在演示区坐标里的路径；首次引导的墨线先围成一模一样的一圈，再交给演示自己画。
+    ///
+    /// - Parameters:
+    ///   - width: 演示区宽度，手机在里面居中。
+    ///   - scale: 手机放大多少倍，和 `phoneScale` 一致。
+    static func phoneOutline(width: CGFloat, scale: CGFloat) -> Path {
+        HandDrawnBox(cornerRadius: phoneCornerRadius, seed: phoneSeed)
+            .path(in: CGRect(origin: .zero, size: phoneSize))
+            .applying(CGAffineTransform(
+                a: scale, b: 0, c: 0, d: scale,
+                tx: (width - phoneSize.width * scale) / 2, ty: phoneTop * scale
+            ))
+    }
 
     /// 灵动岛离机身上沿的距离和它的高度。
     private static let islandTop: CGFloat = 16
@@ -79,6 +103,8 @@ struct ScreenshotBookkeepingDemo: View {
     var body: some View {
         VStack(spacing: 0) {
             stage
+                .scaleEffect(phoneScale, anchor: .top)
+                .frame(height: Self.stageHeight * phoneScale, alignment: .top)
             steps
                 .padding(.top, 4)
         }
@@ -183,9 +209,9 @@ struct ScreenshotBookkeepingDemo: View {
                 .padding(.top, Self.islandTop)
         }
         .frame(width: Self.phoneSize.width, height: Self.phoneSize.height)
-        .background(Color(.paperBackground), in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+        .background(Color(.paperBackground), in: RoundedRectangle(cornerRadius: Self.phoneCornerRadius, style: .continuous))
         .overlay {
-            HandDrawnBox(cornerRadius: 36, seed: 11)
+            HandDrawnBox(cornerRadius: Self.phoneCornerRadius, seed: Self.phoneSeed)
                 .stroke(Color.primary.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
     }
@@ -419,7 +445,11 @@ struct ScreenshotBookkeepingDemo: View {
 
     /// 等一会儿；这一遍被取消（点手机重放、离开这一行）时返回 false。
     private func pause(_ seconds: Double) async -> Bool {
-        try? await Task.sleep(for: .seconds(seconds))
+        if let wait {
+            try? await wait(seconds)
+        } else {
+            try? await Task.sleep(for: .seconds(seconds))
+        }
         return !Task.isCancelled
     }
 

@@ -1,16 +1,20 @@
-import SwiftData
 import SwiftUI
 
-/// 首次引导：在一张纸上一问一答地写下用户的“第一页”。
+/// 首次引导：一张纸上，一条墨线自己画下去，依次变成地面、声波、手机、一年的曲线、用户手里的设备；一颗账本红的豆子跟着走。
 ///
-/// 一次只写一行；答完的行缩成上方一行灰色小字，点它可以回去改。一颗账本红的豆子贯穿全程：
-/// 落到纸上，跟着顶部横线往前滚，在每一行里停到对应的位置，第一页写完时落到芽尖，最后跟着撕下的纸一起落走。
-/// 所有写入集中在最后一页点按钮那一刻；跳过、登录失败或中途退出，最后都落到能用的首页。
+/// 约二十秒，不用操作：到时间自己往下放，轻点快进，按住暂停，一年那一幕可以左右拖；只有最后要点一次按钮进首页。
+/// 开着旁白、切换控制或「减弱动态效果」时不自动换幕，由「继续」按钮往下走。
+/// 引导不写账本；跳过、登录失败或中途退出，最后都落到能用的首页。
 struct OnboardingView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlOn
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AuthStore.self) private var authStore
+    @Environment(SignInPresentation.self) private var signInPresentation
 
     /// 引导状态。
     let store: OnboardingStore
@@ -18,14 +22,8 @@ struct OnboardingView: View {
     /// 引导结束：正常走完、跳过或重看结束时调用，由外层移除引导。
     let onFinish: () -> Void
 
-    /// 与每一笔对齐的触感。
-    @State private var haptics = OnboardingHaptics()
-
-    /// 豆子是否已经落到纸上；落下前藏在纸外。
-    @State private var isBeanDropped = false
-
-    /// 每加 1 豆子压扁一下。
-    @State private var beanSquash = 0
+    /// 剧本和画面状态。
+    @State private var director = OnboardingDirector()
 
     /// 这页纸是否正在被撕走。
     @State private var isTearing = false
@@ -33,259 +31,520 @@ struct OnboardingView: View {
     /// 跳过时整页淡出。
     @State private var isDismissing = false
 
+    /// 登录页是从最后一幕打开的，关上时才按结果往下走。
+    @State private var isWaitingForSignIn = false
+
+    // MARK: 手势
+
+    /// 手指是否按在纸上；手势被系统打断时会自己复位。
+    @GestureState private var isTouching = false
+
+    /// 这一次按下的时刻。
+    @State private var touchBegan: Date?
+
+    /// 这一次按下时放到哪一幕；松手时已经自己换了幕，就不再往下跳。
+    @State private var touchedStep: OnboardingStep?
+
+    /// 按得够久，画面停住。
+    @State private var isHolding = false
+
+    /// 这一次按下是否在拖豆子。
+    @State private var isScrubbing = false
+
+    /// 顶部「跳过」那一条的高度。
+    private static let topBarHeight: CGFloat = 48
+
+    /// 标题区的高度：总是留两行，各幕的画面从同一处开始。
+    private static let titleHeight: CGFloat = 84
+
+    /// 按多久算按住。
+    private static let holdDelay = 0.22
+
+    /// 说明和按钮一栏的最大宽度。
+    private static let textWidth: CGFloat = 520
+
     var body: some View {
         GeometryReader { proxy in
-            paper
+            let layout = stageLayout(in: proxy)
+            paper(layout: layout, proxy: proxy)
                 // 像便签一样从左上角撕下：先绕着左上角转一点，再整张落下去
                 .rotationEffect(.degrees(isTearing && !reduceMotion ? 9 : 0), anchor: .topLeading)
                 .offset(y: isTearing ? proxy.size.height * 1.15 : 0)
                 .shadow(color: .black.opacity(isTearing ? 0.18 : 0), radius: 18, y: 8)
-        }
-        .overlayPreferenceValue(OnboardingBeanSlotKey.self) { slot in
-            GeometryReader { proxy in
-                let target = beanTarget(slot: slot, proxy: proxy)
-                OnboardingBean(frame: target.frame, isVisible: target.isVisible, squashCount: beanSquash)
-            }
-            .ignoresSafeArea()
+                .onChange(of: layout, initial: true) { _, layout in
+                    director.layout = layout
+                }
+                // 剧本：换幕时上一幕立即取消；最后一幕换了设备形态（折叠、转动）时重画一遍
+                .task(id: playID(layout: layout)) {
+                    director.locale = locale
+                    director.currencyCode = currencyCode
+                    director.story.isStill = reduceMotion
+                    let step = store.step
+                    guard await director.play(step), step.playsAutomatically, !isManual else { return }
+                    advance()
+                }
         }
         .opacity(isDismissing ? 0 : 1)
-        .onAppear {
-            haptics.start()
-            // 中途退出后回来时不再重演开场，豆子直接落到这一行
-            if store.step != .opening {
-                dropBean()
-            }
+        .onAppear { director.haptics.start() }
+        .onDisappear { director.haptics.stop() }
+        .onChange(of: isPaused, initial: true) { _, isPaused in
+            director.story.setPaused(isPaused)
         }
-        .onDisappear {
-            haptics.stop()
-        }
-        // 换行时豆子滚到新位置，到位时轻轻一碰
         .onChange(of: store.step) { _, _ in
-            guard isBeanDropped else { return }
-            Task {
-                try? await Task.sleep(for: OnboardingBean.landingDelay)
-                haptics.nudge()
-                beanSquash += 1
+            // 换了一幕，旁白从新标题读起
+            if isVoiceOverOn {
+                AccessibilityNotification.ScreenChanged().post()
             }
+        }
+        .onChange(of: signInPresentation.isPresented) { _, isPresented in
+            // 登录成功、登录页关上后往下问同步；没登录就留在这一幕
+            guard !isPresented, isWaitingForSignIn else { return }
+            isWaitingForSignIn = false
+            guard authStore.isAuthenticated else { return }
+            director.haptics.success()
+            store.draft.accountOutcome = .signedIn
+            store.draft.syncChoice = nil
+            advance()
         }
     }
 
-    // MARK: - 纸面
+    // MARK: - 版面
 
-    /// 整张纸：顶部横线与跳过、上方的灰色小字、当前这一行。
-    private var paper: some View {
-        VStack(spacing: 0) {
-            topBar
-            history
-            // 新旧两行在过渡中叠在一起，不互相挤占高度
-            ZStack {
-                stepContent
-                    .id(store.step)
+    /// 整张纸：最下面是画布和各幕，上面一层接手势，再上面是标题、跳过和按钮。
+    private func paper(layout: OnboardingStageLayout, proxy: GeometryProxy) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color(.paperBackground)
+                .ignoresSafeArea()
+
+            scenery(layout: layout, proxy: proxy)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+            if store.step.playsAutomatically {
+                title(layout: layout, width: proxy.size.width)
+                    .allowsHitTesting(false)
+                touchLayer(layout: layout)
+                bottomBar
+            }
+
+            if store.step == .device {
+                deviceText(layout: layout, size: proxy.size)
+                    .transition(.opacity)
+            }
+
+            if store.step == .account {
+                OnboardingAccountStep(store: store, haptics: director.haptics, onContinue: advance)
+                    .frame(maxWidth: ReadableContentWidth.maxContentWidth)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Self.topBarHeight)
                     .transition(stepTransition)
             }
-            .frame(maxHeight: .infinity)
+
+            topBar
         }
-        // iPad 上整张纸的内容排成约 620pt 一栏居中，底部按钮不横跨整屏；纸色底仍铺满
-        .frame(maxWidth: ReadableContentWidth.maxContentWidth)
-        .frame(maxWidth: .infinity)
-        .background(Color(.paperBackground).ignoresSafeArea())
+        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
     }
 
-    /// 顶部一条手画横线代替进度条，豆子在没有别处可停时停在横线上，随进度往前滚；右边是跳过。
-    private var topBar: some View {
-        HStack(spacing: 16) {
-            GeometryReader { proxy in
-                let progress = store.progress(isSignedIn: authStore.isAuthenticated)
-                ZStack(alignment: .leading) {
-                    HandDrawnRule(seed: 3)
-                        .stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                    HandDrawnRule(seed: 3)
-                        .trim(from: 0, to: progress)
-                        .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                        .animation(.easeInOut(duration: 0.6), value: progress)
-                }
-                .frame(height: 3)
-                .frame(maxHeight: .infinity)
-
-                Color.clear
-                    .frame(width: 12, height: 12)
-                    .onboardingBeanSlot(priority: 0, isVisible: isBeanDropped)
-                    .position(x: max(6, proxy.size.width * progress), y: proxy.size.height / 2 - 7)
+    /// 墨线、豆子和各幕的画面。墨线叠在各幕之上，只有截图记账那部手机盖住它：豆子要绕到手机背后。
+    private func scenery(layout: OnboardingStageLayout, proxy: GeometryProxy) -> some View {
+        let insets = proxy.safeAreaInsets
+        return ZStack(alignment: .topLeading) {
+            if store.step == .opening {
+                launchMark(layout: layout, size: proxy.size)
+                    .transition(.opacity)
+                stage(layout) { openingName }
+                    .transition(stepTransition)
             }
-            .frame(height: 24)
+            if store.step == .voiceDemo {
+                stage(layout) { OnboardingVoiceScene(director: director) }
+                    .transition(stepTransition)
+            }
+            if store.step == .year {
+                stage(layout) { OnboardingYearScene(director: director) }
+                    .transition(stepTransition)
+            }
+            if store.step == .device {
+                stage(layout) { OnboardingDeviceDrawing(shape: layout.device) }
+                    .opacity(director.isDeviceDetailVisible && !hidesDrawing ? 1 : 0)
+                    .transition(.opacity)
+            }
 
-            if showsSkip {
+            // 画布铺满整个屏幕，包括安全区，地面才能从左画到右
+            OnboardingInkCanvas(
+                story: director.story,
+                origin: CGPoint(x: layout.origin.x + insets.leading, y: layout.origin.y + insets.top),
+                scale: layout.scale
+            )
+            .frame(
+                width: proxy.size.width + insets.leading + insets.trailing,
+                height: proxy.size.height + insets.top + insets.bottom
+            )
+            .offset(x: -insets.leading, y: -insets.top)
+            .opacity(hidesDrawing ? 0 : 1)
+
+            if store.step == .screenshot {
+                stage(layout) { screenshotDemo }
+                    .transition(.opacity)
+            }
+            stage(layout) { pressedMicrophone }
+        }
+    }
+
+    /// 把一幕放到舞台上：按 393×620 的画布摆放，再整体缩放。画布里字号固定，不随系统字号变。
+    private func stage<Content: View>(
+        _ layout: OnboardingStageLayout, @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .frame(
+                width: OnboardingStageMetrics.size.width, height: OnboardingStageMetrics.size.height,
+                alignment: .topLeading
+            )
+            .coordinateSpace(.named(OnboardingStageMetrics.coordinateSpace))
+            .dynamicTypeSize(.large)
+            .scaleEffect(layout.scale, anchor: .topLeading)
+            .offset(x: layout.origin.x, y: layout.origin.y)
+    }
+
+    /// 启动屏上的 A：第一帧和启动屏一样大、在同一处，再升上去给产品名让位。
+    private func launchMark(layout: OnboardingStageLayout, size: CGSize) -> some View {
+        let isRaised = director.isMarkRaised
+        return Image(.launchMark)
+            .scaleEffect(isRaised ? 1.28 * layout.scale : 1)
+            .position(
+                x: isRaised ? layout.origin.x + OnboardingStageMetrics.size.width / 2 * layout.scale : size.width / 2,
+                y: isRaised ? layout.origin.y + 104 * layout.scale : size.height / 2
+            )
+    }
+
+    /// 产品名，写在地面上方。
+    private var openingName: some View {
+        ZStack {
+            if director.isNameVisible {
+                OnboardingInkText(
+                    text: text("app.name"),
+                    font: .system(size: 38, weight: .semibold, design: .serif),
+                    haptics: director.haptics
+                )
+            }
+        }
+        .position(x: OnboardingStageMetrics.size.width / 2, y: 226)
+    }
+
+    /// 截图记账演示，和升级介绍里是同一个；时间跟着引导的时钟走。
+    private var screenshotDemo: some View {
+        ScreenshotBookkeepingDemo(
+            haptics: director.haptics,
+            isActive: director.isScreenshotDemoActive,
+            phoneScale: OnboardingDirector.screenshotScale,
+            wait: director.story.wait(_:)
+        )
+        .padding(.top, OnboardingDirector.screenshotTop)
+        .opacity(director.isScreenshotDemoActive ? 1 : 0)
+    }
+
+    /// 豆子按住麦克风时，豆子上白色的声波。
+    @ViewBuilder
+    private var pressedMicrophone: some View {
+        if let center = director.story.pressedMic {
+            Image(systemName: "waveform")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .symbolEffect(.variableColor.iterative, isActive: !reduceMotion)
+                .position(center)
+        }
+    }
+
+    /// 右上角的跳过；开场时不出现。
+    private var topBar: some View {
+        HStack {
+            Spacer()
+            if store.step != .opening, !isTearing {
                 Button(text(store.mode == .replay ? "common.close" : "onboarding.skip"), action: skip)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .frame(minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("onboarding-skip")
+                    .transition(.opacity)
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 4)
-        .opacity(store.step == .opening ? 0 : 1)
-        .animation(.easeOut(duration: 0.3), value: store.step == .opening)
+        .padding(.horizontal, 20)
+        .frame(height: Self.topBarHeight)
     }
 
-    /// 上方灰色小字：已经答过的行各一句，点它回到那一行。小结之后不再显示，由小结清单重写。
+    /// 自己会放的几幕的标题，墨水写出来；截图记账是会员功能，标题下面写明。
     @ViewBuilder
-    private var history: some View {
-        let items = historyItems
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(items) { item in
-                    Button {
-                        withAnimation(.spring(duration: 0.5, bounce: 0.12)) {
-                            store.goBack(to: item.step)
-                        }
-                        haptics.selection()
-                    } label: {
-                        Text(item.text)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                            .contentShape(Rectangle())
+    private func title(layout: OnboardingStageLayout, width: CGFloat) -> some View {
+        if let key = titleKey {
+            VStack(alignment: .leading, spacing: 8) {
+                OnboardingInkText(
+                    text: text(key),
+                    font: Self.titleFont,
+                    delay: 0.15,
+                    haptics: director.haptics
+                )
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("onboarding-title")
+
+                if store.step == .screenshot {
+                    HStack(spacing: 7) {
+                        MembershipBadge()
+                        ScreenshotBetaBadge(title: text("shortcut.screenshot.beta"))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text(text("onboarding.history.revise.hint")))
-                    .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 12)))
+                    .onboardingReveal(director.isScreenshotBadgeVisible)
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 4)
+            // 和舞台左边对齐；舞台缩小时标题不跟着变窄
+            .frame(
+                width: min(width, max(OnboardingStageMetrics.size.width * layout.scale, OnboardingStageMetrics.size.width)),
+                alignment: .leading
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.top, Self.topBarHeight)
+            .id(store.step)
+            .transition(stepTransition)
         }
     }
 
-    /// 当前这一行之前、答过并且有内容的行。
-    private var historyItems: [OnboardingSummaryItem] {
-        let steps = store.sequence(isSignedIn: authStore.isAuthenticated)
-        guard let index = steps.firstIndex(of: store.step), store.step != .plant, !store.isCommitted else { return [] }
-        return steps[..<index].compactMap { step -> OnboardingSummaryItem? in
-            guard store.answered.contains(step),
-                  let text = OnboardingSummary.historyText(
-                    for: step,
-                    draft: store.draft,
-                    displayName: authStore.displayName,
-                    locale: locale
-                  )
-            else { return nil }
-            return OnboardingSummaryItem(step: step, text: text)
-        }
-    }
-
-    /// 当前这一行。
-    @ViewBuilder
-    private var stepContent: some View {
+    /// 当前这一幕的标题；开场写产品名，后两幕的标题跟说明放在一起。
+    private var titleKey: String? {
         switch store.step {
-        case .opening:
-            OnboardingOpeningStep(haptics: haptics, onDropBean: dropBean, onContinue: next)
-        case .privacy:
-            OnboardingPrivacyStep(
-                haptics: haptics,
-                showsSignIn: showsPrivacySignIn,
-                onBeanLanded: landBean,
-                onSignedIn: continueAfterSignIn,
-                onContinue: next
-            )
-        case .account:
-            OnboardingAccountStep(store: store, haptics: haptics, onContinue: next)
-        case .voiceDemo:
-            OnboardingVoiceDemoStep(haptics: haptics, onContinue: next)
-        case .screenshot:
-            OnboardingScreenshotStep(haptics: haptics, onContinue: next)
-        case .insight:
-            OnboardingInsightStep(haptics: haptics, onContinue: next)
-        case .accounts:
-            OnboardingAccountsStep(store: store, haptics: haptics, onContinue: next)
-        case .signIn:
-            OnboardingSignInStep(haptics: haptics, onSignedIn: askSyncAfterSignIn, onContinue: next)
-        case .plant:
-            OnboardingPlantStep(
-                store: store,
-                haptics: haptics,
-                onPlant: plant,
-                onBeanLanded: landBean,
-                onFinish: tear,
-                onRevise: { step in
-                    withAnimation(.spring(duration: 0.5, bounce: 0.12)) {
-                        store.goBack(to: step)
-                    }
-                }
-            )
+        case .voiceDemo: "onboarding.voice.title"
+        case .screenshot: "onboarding.screenshot.title"
+        case .year: "onboarding.year.title"
+        case .opening, .device, .account: nil
         }
     }
 
-    /// 往后写时新的一行从下方写上来、旧的一行往上收；回去改时方向相反。
+    /// 各幕标题的字体。
+    private static let titleFont = Font.system(size: 30, weight: .medium, design: .serif)
+
+    /// 底部：平时一行小字告诉用户可以快进，不自动换幕时换成「继续」。
+    private var bottomBar: some View {
+        VStack {
+            Spacer()
+            if isManual {
+                Button(text("onboarding.continue"), action: advance)
+                    .buttonStyle(OnboardingPrimaryButtonStyle())
+                    .accessibilityIdentifier("onboarding-continue")
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: Self.textWidth)
+            } else {
+                Text(text("onboarding.hint.advance"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .opacity(director.isHintVisible ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+        }
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// 最后一幕的标题、说明和按钮；画面在上方，字号太大时画面让位，文字从顶部排起。
+    private func deviceText(layout: OnboardingStageLayout, size: CGSize) -> some View {
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: hidesDrawing ? Self.topBarHeight : layout.origin.y + 308 * layout.scale)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if director.isDeviceTitleVisible {
+                        OnboardingInkText(
+                            text: AccountLocalization.formatted(
+                                "onboarding.device.title", value: UIDevice.current.model, locale: locale
+                            ),
+                            font: Self.titleFont,
+                            haptics: director.haptics
+                        )
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("onboarding-title")
+                    }
+                    Text(text("onboarding.device.message"))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onboardingReveal(director.isDeviceActionVisible)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+
+            VStack(spacing: 4) {
+                Button(text(hasAccountStep ? "onboarding.continue" : "onboarding.device.open"), action: advance)
+                    .buttonStyle(OnboardingPrimaryButtonStyle())
+                    .accessibilityIdentifier("onboarding-finish")
+
+                if showsSignIn {
+                    Button(text("onboarding.device.signIn")) {
+                        director.haptics.selection()
+                        isWaitingForSignIn = true
+                        signInPresentation.present()
+                    }
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("onboarding-sign-in")
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 8)
+            .onboardingReveal(director.isDeviceActionVisible, delay: 0.2)
+            .disabled(!director.isDeviceActionVisible || isTearing)
+        }
+        .frame(maxWidth: Self.textWidth)
+        .frame(maxWidth: .infinity)
+        .frame(height: size.height)
+    }
+
+    /// 新的一幕从下方浮上来，旧的一幕往上收。
     private var stepTransition: AnyTransition {
         guard !reduceMotion else { return .opacity }
-        let distance: CGFloat = store.isGoingBack ? -28 : 28
         return .asymmetric(
-            insertion: .opacity.combined(with: .offset(y: distance)),
-            removal: .opacity.combined(with: .offset(y: -distance)).combined(with: .scale(scale: 0.98, anchor: .top))
+            insertion: .opacity.combined(with: .offset(y: 22)),
+            removal: .opacity.combined(with: .offset(y: -22))
         )
     }
 
-    /// 隐私页底部是否给已有芽豆账号的人一个登录入口：只在首次引导、能联网、还没登录时出现。
-    private var showsPrivacySignIn: Bool {
-        store.mode == .firstLaunch && !store.isOffline && !authStore.isAuthenticated
+    /// 量屏幕：标题下面、底部小字上面的地方给舞台，等比缩放、左右居中。
+    private func stageLayout(in proxy: GeometryProxy) -> OnboardingStageLayout {
+        let size = proxy.size, insets = proxy.safeAreaInsets
+        let top = Self.topBarHeight + Self.titleHeight
+        let bottom: CGFloat = isManual ? 74 : 30
+        let scale = max(OnboardingStageMetrics.scale(in: CGSize(width: size.width, height: size.height - top - bottom)), 0.3)
+        let origin = CGPoint(x: (size.width - OnboardingStageMetrics.size.width * scale) / 2, y: top)
+        let screen = CGSize(
+            width: size.width + insets.leading + insets.trailing,
+            height: size.height + insets.top + insets.bottom
+        )
+        return OnboardingStageLayout(
+            origin: origin,
+            scale: scale,
+            ground: (-(origin.x + insets.leading) / scale - 14)...((size.width + insets.trailing - origin.x) / scale + 14),
+            dropTop: -(origin.y + insets.top) / scale - 40,
+            device: .detect(idiom: UIDevice.current.userInterfaceIdiom, screen: screen)
+        )
     }
 
-    /// 写入之后、撕纸时都不能再跳过。
-    private var showsSkip: Bool {
-        !isTearing && (store.mode == .replay || !store.isCommitted)
+    /// 后两幕在特大字号下不画画面，把地方让给文字。
+    private var hidesDrawing: Bool {
+        !store.step.playsAutomatically && dynamicTypeSize.isAccessibilitySize
     }
 
-    // MARK: - 豆子
+    // MARK: - 手势
 
-    /// 豆子此刻要停的位置：撕纸时跟着纸一起掉出屏幕；还没落下时在停放处正上方的纸外。
-    private func beanTarget(slot: OnboardingBeanSlot?, proxy: GeometryProxy) -> (frame: CGRect, isVisible: Bool) {
-        if isTearing {
-            return (CGRect(x: proxy.size.width / 2 - 9, y: proxy.size.height + 80, width: 18, height: 18), true)
-        }
-        guard let slot else {
-            return (CGRect(x: proxy.size.width / 2 - 10, y: -80, width: 20, height: 20), false)
-        }
-        let frame = proxy[slot.anchor]
-        guard isBeanDropped else {
-            return (frame.offsetBy(dx: 0, dy: -(frame.maxY + 80)), slot.isVisible)
-        }
-        return (frame, slot.isVisible)
+    /// 接手势的一层：轻点快进，按住暂停，一年那一幕在卡片里左右拖看每个月。
+    private func touchLayer(layout: OnboardingStageLayout) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($isTouching) { _, isTouching, _ in isTouching = true }
+                    .onChanged { value in
+                        if touchBegan == nil {
+                            touchBegan = value.time
+                            touchedStep = store.step
+                        }
+                        scrub(value, layout: layout)
+                    }
+                    .onEnded { value in
+                        let heldFor = value.time.timeIntervalSince(touchBegan ?? value.time)
+                        let isTap = heldFor < Self.holdDelay && hypot(value.translation.width, value.translation.height) < 12
+                        // 不自动换幕时只认「继续」按钮
+                        if isTap, !isScrubbing, !isManual, touchedStep == store.step { advance() }
+                        touchBegan = nil
+                    }
+            )
+            .onChange(of: isTouching) { _, isTouching in
+                if isTouching {
+                    // 上一次按下可能是被系统打断的，没走到松手，这里重新计时
+                    touchBegan = .now
+                    touchedStep = store.step
+                    isScrubbing = false
+                } else {
+                    isHolding = false
+                    director.story.endScrub()
+                }
+            }
+            .task(id: isTouching) {
+                guard isTouching else { return }
+                try? await Task.sleep(for: .seconds(Self.holdDelay))
+                guard !Task.isCancelled, !isScrubbing else { return }
+                isHolding = true
+            }
+            .accessibilityHidden(true)
     }
 
-    /// 豆子从纸外落到纸上，落定时整段最重的一下。
-    private func dropBean() {
-        guard !isBeanDropped else { return }
-        isBeanDropped = true
-        Task {
-            try? await Task.sleep(for: reduceMotion ? .zero : OnboardingBean.landingDelay)
-            haptics.landing(rebound: reduceMotion ? nil : 0.16)
-            beanSquash += 1
+    /// 从趋势卡里横着拖：豆子跟到最近的月份，每过一个月震一下。
+    private func scrub(_ value: DragGesture.Value, layout: OnboardingStageLayout) {
+        guard store.step == .year, director.story.canScrub else { return }
+        let start = CGPoint(
+            x: (value.startLocation.x - layout.origin.x) / layout.scale,
+            y: (value.startLocation.y - layout.origin.y) / layout.scale
+        )
+        guard isScrubbing || (OnboardingYearSamples.cardFrame.contains(start) && abs(value.translation.width) > 8) else { return }
+        isScrubbing = true
+        isHolding = false
+        let x = (value.location.x - layout.origin.x) / layout.scale
+        if director.story.scrub(toX: x, values: OnboardingYearSamples.heights) {
+            director.haptics.selection()
         }
-    }
-
-    /// 豆子在一行里换了位置、落定。
-    private func landBean() {
-        haptics.landing(rebound: reduceMotion ? nil : 0.16)
-        beanSquash += 1
     }
 
     // MARK: - 流程
 
-    /// 写下一行；已经是最后一行时结束引导。
-    private func next() {
-        let hasNext = withAnimation(.spring(duration: 0.55, bounce: 0.12)) {
+    /// 决定重新播放剧本的条件：换了一幕；最后一幕还看设备形态。
+    private struct PlayID: Equatable {
+        /// 哪一幕。
+        let step: OnboardingStep
+        /// 最后一幕画的设备。
+        let device: OnboardingDeviceShape?
+    }
+
+    private func playID(layout: OnboardingStageLayout) -> PlayID {
+        PlayID(step: store.step, device: store.step == .device ? layout.device : nil)
+    }
+
+    /// 是否由用户点「继续」往下走：旁白要读完才换，切换控制点不中会动的画面，减弱动态效果时没有动画可看。
+    private var isManual: Bool {
+        isVoiceOverOn || isSwitchControlOn || reduceMotion
+    }
+
+    /// 画面是否停住：手指按着，或 App 不在前台。
+    private var isPaused: Bool {
+        isHolding || scenePhase != .active
+    }
+
+    /// 最后一幕后面还有没有「要不要同步」那一幕。
+    private var hasAccountStep: Bool {
+        store.sequence(isSignedIn: authStore.isAuthenticated).last == .account
+    }
+
+    /// 是否给已有芽豆账号的人一个登录入口：只在首次引导、能联网、还没登录时出现。
+    private var showsSignIn: Bool {
+        store.mode == .firstLaunch && !store.isOffline && !authStore.isAuthenticated
+    }
+
+    /// 换到下一幕；已经是最后一幕时撕下这页纸，进首页。
+    private func advance() {
+        guard !isTearing, !isDismissing else { return }
+        let hasNext = withAnimation(reduceMotion ? .easeOut(duration: 0.25) : .spring(duration: 0.55, bounce: 0.12)) {
             store.advance(isSignedIn: authStore.isAuthenticated)
         }
         if !hasNext {
-            onFinish()
+            Task { await tear() }
         }
     }
 
-    /// 跳过：不写入任何草稿，直接进入首页；重看时直接关闭。
+    /// 跳过：直接进入首页；重看时直接关闭。
     private func skip() {
-        store.skip()
+        guard !isTearing, !isDismissing else { return }
+        store.complete()
         withAnimation(.easeOut(duration: 0.3)) {
             isDismissing = true
         }
@@ -295,45 +554,18 @@ struct OnboardingView: View {
         }
     }
 
-    /// 在隐私页底部登录成功：往下写到账号那一行，问一次要不要同步；云端已有账户时后面不再建账户。
-    private func continueAfterSignIn() {
-        store.draft.accountOutcome = .signedIn
-        store.draft.syncChoice = nil
-        next()
-    }
-
-    /// 在登录邀请里登录成功：跳到账号那一行问一次要不要同步，答完直接回到第一页。
-    private func askSyncAfterSignIn() {
-        store.draft.accountOutcome = .signedIn
-        store.draft.syncChoice = nil
-        withAnimation(.spring(duration: 0.55, bounce: 0.12)) {
-            store.revisit(.account)
-        }
-    }
-
-    /// 写入：一次写入所有草稿。
+    /// 撕下这页纸：整张纸连同墨线和豆子一起向下落走，露出底下的页面，然后移除引导。
     ///
-    /// - Returns: 写入成功时为 true；失败时什么都没写，可以再按一次。
-    private func plant() -> Bool {
-        do {
-            try store.commit(container: modelContext.container, locale: locale)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    /// 撕下这页纸：整张纸连同豆子一起向下落走，露出底下的页面，然后移除引导。
-    ///
-    /// 首次引导和重看走同一段：首次时底下是按选好的启动页面落点的首页，纸落走后语音入口跳一下、旁边浮出一句提示；
-    /// 重看时底下是设置页。
+    /// 首次引导和重看走同一段：首次时底下是首页，纸落走后语音入口跳一下、旁边浮出一句提示；重看时底下是开发页。
     private func tear() async {
+        guard !isTearing else { return }
+        store.complete()
         let duration = reduceMotion ? 0.3 : 0.75
-        haptics.tear(duration: duration)
+        director.haptics.tear(duration: duration)
         withAnimation(.easeIn(duration: duration)) {
             isTearing = true
         }
-        try? await Task.sleep(for: reduceMotion ? .milliseconds(500) : OnboardingBean.landingDelay + .milliseconds(650))
+        try? await Task.sleep(for: reduceMotion ? .milliseconds(500) : .milliseconds(980))
         if store.mode == .firstLaunch {
             // 语音入口在每个一级页面常显，不论启动页面选的是哪个都能落到它上面
             VoiceEntryBeacon.shared.pulse()
