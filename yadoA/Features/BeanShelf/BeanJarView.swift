@@ -1,7 +1,9 @@
+import CoreGraphics
+import Foundation
 import SwiftUI
 
 /// 摆一罐豆子要的数据。
-struct BeanJarPileRequest: Equatable {
+nonisolated struct BeanJarPileRequest: Equatable, Sendable {
     /// 全部豆子。
     let beans: [BillShareBean]
 
@@ -28,10 +30,34 @@ struct BeanJarPileRequest: Equatable {
     }
 }
 
-/// 摆好的豆子，按罐子记着：豆架滚回来、点开一罐、再点分享都不用重摆。只在内存里，账变了就重摆。
+/// 在后台摆豆子、画豆子。一次只做一罐：滚动很快时排队等着的罐子已经滚走，轮到时直接跳过。
+private actor BeanJarWorker {
+    /// 摆好一罐；等待期间已经不需要了时为 `nil`。
+    ///
+    /// - Parameter request: 要摆的豆子。
+    func pack(_ request: BeanJarPileRequest) -> [BillJarLayout.Bean]? {
+        guard !Task.isCancelled else { return nil }
+        return BillJarLayout.pack(request.beans, largestID: request.largestID, seed: request.seed)
+    }
+
+    /// 画好一堆；等待期间已经不需要了时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - beans: 摆好的豆子。
+    ///   - request: 要哪张图。
+    func paint(_ beans: [BillJarLayout.Bean], for request: BeanPilePictureRequest) -> CGImage? {
+        guard !Task.isCancelled else { return nil }
+        return BeanPilePainter.paint(beans, skipsLargest: request.skipsLargest, pixelWidth: request.pixelWidth)
+    }
+}
+
+/// 摆好的豆子和画好的图，按罐子记着：豆架滚回来、点开一罐、再点分享都不用重来。只在内存里，账变了就重摆重画。
 final class BeanJarPileCache {
     /// App 里共用的一份。
     static let shared = BeanJarPileCache()
+
+    /// 画好的图最多占多少内存，大约够五年的罐子；超过时系统先清掉旧的，要看时再画。
+    private static let pictureMemoryLimit = 32 * 1024 * 1024
 
     /// 摆好的一罐。
     private struct Pile {
@@ -39,8 +65,29 @@ final class BeanJarPileCache {
         let beans: [BillJarLayout.Bean]
     }
 
+    /// 画好的一张图。
+    private final class Picture {
+        let request: BeanPilePictureRequest
+        let image: CGImage
+
+        init(request: BeanPilePictureRequest, image: CGImage) {
+            self.request = request
+            self.image = image
+        }
+    }
+
     /// 种子对应的最近一次摆法。
     private var piles: [UInt64: Pile] = [:]
+
+    /// 画好的图；内存紧张时系统会清掉。
+    private let pictures: NSCache<NSString, Picture> = {
+        let cache = NSCache<NSString, Picture>()
+        cache.totalCostLimit = BeanJarPileCache.pictureMemoryLimit
+        return cache
+    }()
+
+    /// 三个后台工人，架上一层的三罐各归一个，同时最多占三个核。
+    private let workers = [BeanJarWorker(), BeanJarWorker(), BeanJarWorker()]
 
     /// 已经摆好时直接给；没摆过或账变了时为 `nil`。
     ///
@@ -53,16 +100,57 @@ final class BeanJarPileCache {
     /// 取摆好的豆子，没有时在后台摆。
     ///
     /// - Parameter request: 要摆的豆子。
+    /// - Returns: 摆好的豆子；所在任务被取消、还没轮到摆时为空。
     func beans(for request: BeanJarPileRequest) async -> [BillJarLayout.Bean] {
         if let cached = cached(request) { return cached }
-        let source = request.beans
-        let largestID = request.largestID
-        let seed = request.seed
-        let beans = await Task.detached(priority: .userInitiated) {
-            BillJarLayout.pack(source, largestID: largestID, seed: seed)
-        }.value
-        piles[seed] = Pile(request: request, beans: beans)
+        guard let beans = await worker(for: request).pack(request) else { return [] }
+        piles[request.seed] = Pile(request: request, beans: beans)
         return beans
+    }
+
+    /// 已经画好时直接给；没画过、账变了或被系统清掉时为 `nil`。
+    ///
+    /// - Parameter request: 要哪张图。
+    func cachedPicture(_ request: BeanPilePictureRequest) -> CGImage? {
+        guard let picture = pictures.object(forKey: key(for: request)), picture.request == request else { return nil }
+        return picture.image
+    }
+
+    /// 取画好的一堆豆子，没有时在后台摆好、画好。
+    ///
+    /// - Parameter request: 要哪张图。
+    /// - Returns: 画好的图；一颗豆都没有，或所在任务被取消时为 `nil`。
+    func picture(for request: BeanPilePictureRequest) async -> CGImage? {
+        if let cached = cachedPicture(request) { return cached }
+        guard request.pixelWidth > 0, !request.pile.beans.isEmpty else { return nil }
+        let beans = await beans(for: request.pile)
+        guard !beans.isEmpty, let image = await worker(for: request.pile).paint(beans, for: request) else { return nil }
+        pictures.setObject(
+            Picture(request: request, image: image),
+            forKey: key(for: request),
+            cost: image.bytesPerRow * image.height
+        )
+        return image
+    }
+
+    /// 趁空闲把还没看到的罐子也先摆好，往下滚时不用等。
+    ///
+    /// - Parameter requests: 要摆的豆子，先看到的在前。
+    func prepare(_ requests: [BeanJarPileRequest]) async {
+        for request in requests {
+            guard !Task.isCancelled else { return }
+            _ = await beans(for: request)
+        }
+    }
+
+    /// 这一罐归哪个工人。
+    private func worker(for request: BeanJarPileRequest) -> BeanJarWorker {
+        workers[Int(request.seed % UInt64(workers.count))]
+    }
+
+    /// 图的键：哪一罐、多大、画不画最大的一颗。
+    private func key(for request: BeanPilePictureRequest) -> NSString {
+        "\(request.pile.seed)-\(request.pixelWidth)-\(request.skipsLargest)" as NSString
     }
 }
 
@@ -127,14 +215,15 @@ struct BeanJarView: View {
     let viewport: Viewport
 
     var body: some View {
-        BeanJarPileReader(request: pile) { beans in
+        ZStack {
+            BeanPileLayer(pile: pile, viewport: viewport.rect, fadesIn: viewport == .shelf)
+                .foregroundStyle(BeanJarPalette.app.ink)
             Canvas { context, size in
                 let rect = viewport.rect
                 let scale = size.width / rect.width
                 context.scaleBy(x: scale, y: scale)
                 context.translateBy(x: -rect.minX, y: -rect.minY)
-                let painter = BeanJarPainter(thickness: viewport.thickness, seal: seal)
-                painter.draw(in: context, beans: beans, marksLargest: false, closure: closure)
+                BeanJarPainter(thickness: viewport.thickness, seal: seal).drawJar(in: context, closure: closure)
             }
         }
         .aspectRatio(viewport.aspectRatio, contentMode: .fit)

@@ -109,6 +109,15 @@ struct BeanJarPainter {
     ///   - closure: 盖子和封条盖到哪一步。
     func draw(in context: GraphicsContext, beans: [BillJarLayout.Bean], marksLargest: Bool, closure: BeanJarClosure) {
         drawBeans(in: context, beans: beans, marksLargest: marksLargest)
+        drawJar(in: context, closure: closure)
+    }
+
+    /// 只画罐子本身：罐身、盖子、封条和红印；豆子已经用 `BeanPileLayer` 画在下面时用。
+    ///
+    /// - Parameters:
+    ///   - context: 已经换到罐子坐标的画布。
+    ///   - closure: 盖子和封条盖到哪一步。
+    func drawJar(in context: GraphicsContext, closure: BeanJarClosure) {
         let ink = GraphicsContext.Shading.color(palette.ink)
         context.stroke(BillJarDrawing.body, with: ink, style: pen(2.2))
         context.stroke(BillJarDrawing.shine, with: .color(palette.ink.opacity(0.35)), style: pen(1.4))
@@ -126,13 +135,13 @@ struct BeanJarPainter {
             var local = context
             local.translateBy(x: bean.center.x, y: bean.center.y)
             local.rotate(by: .degrees(bean.degrees))
-            let radius = bean.radius * 0.97
+            let radius = bean.radius * BillJarDrawing.beanScale
             let color = bean.isLargest && marksLargest ? palette.red : palette.ink
             local.fill(BillJarDrawing.bean(radius: radius, seed: bean.id.handDrawnSeed), with: .color(color))
             local.stroke(
                 BillJarDrawing.beanShine(radius: radius),
-                with: .color(palette.paper.opacity(0.75)),
-                style: StrokeStyle(lineWidth: max(0.6, radius * 0.1), lineCap: .round)
+                with: .color(palette.paper.opacity(BillJarDrawing.beanShineOpacity)),
+                style: StrokeStyle(lineWidth: BillJarDrawing.beanShineWidth(radius: radius), lineCap: .round)
             )
         }
     }

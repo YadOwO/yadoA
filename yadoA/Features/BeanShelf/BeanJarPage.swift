@@ -6,37 +6,38 @@ import SwiftUI
 /// 活动月份（`BeanJarEdition`）还没记满时，这一页就是活动页：右边一天一笔，按钮是「记一笔」；
 /// 记满后第一次打开时，盖子落下、贴上封条、盖上红印。
 struct BeanJarPage: View {
-    @Environment(\.locale) private var locale
-    @Environment(\.calendar) private var calendar
-
-    /// 全部收支，用来排出有哪些罐子可以滑过去。
-    @Query(AccountTransaction.bookkeepingEntriesDescriptor()) private var transactions: [AccountTransaction]
+    /// 架上的罐子，和豆架共用，点开时不用重读。
+    private let store = BeanShelfStore.shared
 
     /// 打开时停在哪个月；架上没有这个月时停在这个月的罐子。
     let month: HomeMonth
 
     var body: some View {
-        // 翻页状态放在里面一层：滑动时不用把整本账重新归一遍
-        BeanJarPager(
-            jars: BeanShelfPresentation(transactions: transactions, calendar: calendar, locale: locale).jars,
-            initialMonth: month
-        )
+        // 从首页或外部链接直接点开时要先读出这个月，免得先停在别的罐子上
+        ZStack {
+            if let shelf = store.shelf, store.isComplete || shelf.jars.contains(where: { $0.month == month }) {
+                BeanJarPager(jars: shelf.jars, initialMonth: month)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .paperPage()
+        .refreshesBeanShelf()
     }
 }
 
-/// 左右翻的一排罐子，从早到晚。
+/// 左右翻的一排罐子，次序和豆架一样从新到旧：往后翻是更早的月份。
 private struct BeanJarPager: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
 
-    /// 架上全部罐子，从早到晚。
+    /// 架上的罐子，从新到旧。
     let jars: [BeanShelfJar]
 
     /// 正在看的月份 `YYYYMM`。
     @State private var selection: Int
 
     /// - Parameters:
-    ///   - jars: 架上全部罐子，从早到晚。
+    ///   - jars: 架上的罐子，从新到旧。
     ///   - initialMonth: 打开时停在哪个月。
     init(jars: [BeanShelfJar], initialMonth: HomeMonth) {
         self.jars = jars
@@ -44,15 +45,16 @@ private struct BeanJarPager: View {
     }
 
     var body: some View {
-        // 要看的月份不在架上（例如那个月的账删光了）时，停在最后一只，也就是这个月的
-        let index = jars.firstIndex { $0.id == selection } ?? max(jars.count - 1, 0)
+        // 要看的月份不在架上（例如那个月的账删光了）时，停在第一只，也就是这个月的
+        let index = jars.firstIndex { $0.id == selection } ?? 0
         let shownID = jars.indices.contains(index) ? jars[index].id : selection
         TabView(selection: Binding(get: { shownID }, set: { selection = $0 })) {
             ForEach(Array(jars.enumerated()), id: \.element.id) { offset, jar in
                 Group {
                     // 只备好左右各一罐，月份多时不用一次全读出来
                     if abs(offset - index) <= 1 {
-                        BeanJarDetailView(jar: jar, isSelected: offset == index)
+                        BeanJarDetailView(jar: jar)
+                            .environment(\.isBeanJarSelected, offset == index)
                     } else {
                         Color.clear
                     }
@@ -73,15 +75,13 @@ private struct BeanJarPager: View {
     }
 }
 
-/// 一个月的罐子。
+/// 一个月的罐子：读出这个月的收支，算好小字和分享图要写的内容。
+///
+/// 单独放一层：翻页、封罐动画只重画里面的 `BeanJarDetailContent`，不用跟着把月报重算一遍。
 private struct BeanJarDetailView: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.ledgerCurrencyCode) private var currencyCode
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 去月度报告、去记一笔；由根导航提供，取不到时不显示这两个入口。
-    @Environment(\.beanShelfNavigation) private var navigation
 
     /// 这个月的收支，写「最大的一颗」「最多的豆」用。
     @Query private var transactions: [AccountTransaction]
@@ -91,8 +91,52 @@ private struct BeanJarDetailView: View {
     /// 哪一罐。
     let jar: BeanShelfJar
 
+    /// - Parameter jar: 哪一罐。
+    init(jar: BeanShelfJar) {
+        self.jar = jar
+        let scope = BillReportScope.month(jar.month)
+        _transactions = Query(AccountTransaction.bookkeepingEntriesDescriptor(from: scope.startDay, through: scope.endDay))
+        _categories = Query()
+    }
+
+    var body: some View {
+        let text = BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
+        BeanJarDetailContent(
+            jar: jar,
+            content: BillShareContent(
+                report: BillReportPresentation(
+                    transactions: transactions,
+                    scope: .month(jar.month),
+                    calendar: calendar,
+                    locale: locale,
+                    catalog: BookkeepingCategoryCatalog(categories: categories)
+                ),
+                text: text
+            ),
+            text: text
+        )
+    }
+}
+
+/// 一个月的罐子画出来的样子。
+private struct BeanJarDetailContent: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 去月度报告、去记一笔；由根导航提供，取不到时不显示这两个入口。
+    @Environment(\.beanShelfNavigation) private var navigation
     /// 是不是正停在这一页；封罐动画等滑到了才播。
-    let isSelected: Bool
+    @Environment(\.isBeanJarSelected) private var isSelected
+
+    /// 哪一罐。
+    let jar: BeanShelfJar
+
+    /// 小字和分享图写什么；没有支出时为 `nil`。
+    let content: BillShareContent?
+
+    /// 文案工具，写法和月度报告一致。
+    let text: BillReportText
 
     /// 封罐动画的进度；1 是封好了的样子。
     @State private var ceremony: CGFloat = 1
@@ -113,30 +157,18 @@ private struct BeanJarDetailView: View {
 
     /// - Parameters:
     ///   - jar: 哪一罐。
-    ///   - isSelected: 是不是正停在这一页。
-    init(jar: BeanShelfJar, isSelected: Bool) {
+    ///   - content: 小字和分享图写什么；没有支出时为 `nil`。
+    ///   - text: 文案工具。
+    init(jar: BeanShelfJar, content: BillShareContent?, text: BillReportText) {
         self.jar = jar
-        self.isSelected = isSelected
-        let scope = BillReportScope.month(jar.month)
-        _transactions = Query(AccountTransaction.bookkeepingEntriesDescriptor(from: scope.startDay, through: scope.endDay))
-        _categories = Query()
+        self.content = content
+        self.text = text
         // 还没播过封罐动画的特别版先开着盖，免得一打开先闪一下封好的样子
         let waitsForCeremony = jar.edition != nil && !BeanJarCeremonyStore.hasPlayed(jar.id)
         _ceremony = State(initialValue: waitsForCeremony ? 0 : 1)
     }
 
     var body: some View {
-        let text = BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
-        let content = BillShareContent(
-            report: BillReportPresentation(
-                transactions: transactions,
-                scope: .month(jar.month),
-                calendar: calendar,
-                locale: locale,
-                catalog: BookkeepingCategoryCatalog(categories: categories)
-            ),
-            text: text
-        )
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 heading
@@ -229,6 +261,7 @@ private struct BeanJarDetailView: View {
                 let scale = proxy.size.width / BeanJarScene.size.width
                 BeanJarScene(
                     beans: beans,
+                    pile: jar.pile,
                     palette: .app,
                     marksLargest: marksLargest,
                     closure: jar.closure,
@@ -399,12 +432,23 @@ struct BeanShelfNavigationAction {
     let openEntry: () -> Void
 }
 
+/// 这一页的罐子是不是正停在屏幕上的环境键。
+private nonisolated struct BeanJarSelectedKey: EnvironmentKey {
+    static var defaultValue: Bool { false }
+}
+
 /// `BeanShelfNavigationAction` 的环境键。
 private nonisolated struct BeanShelfNavigationKey: EnvironmentKey {
     static var defaultValue: BeanShelfNavigationAction? { nil }
 }
 
 extension EnvironmentValues {
+    /// 左右翻的罐子里，这一页是不是正停在屏幕上。
+    fileprivate nonisolated var isBeanJarSelected: Bool {
+        get { self[BeanJarSelectedKey.self] }
+        set { self[BeanJarSelectedKey.self] = newValue }
+    }
+
     /// 豆架里去别的页面的动作；「我的」和记账两个 Tab 里有值，别处为 `nil`。
     nonisolated var beanShelfNavigation: BeanShelfNavigationAction? {
         get { self[BeanShelfNavigationKey.self] }

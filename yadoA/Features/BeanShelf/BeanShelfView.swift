@@ -1,27 +1,29 @@
 import SwiftData
 import SwiftUI
 
-/// 豆架：每个月一罐，一层三罐，新的一年在最上面。从账单页进来，点一罐看里面。
+/// 豆架：每个月一罐，一层三罐，年和月都从新到旧，这个月的在左上角。从账单页进来，点一罐看里面。
 ///
 /// 所有人免费。这个月的罐子开着盖，过完自动盖上；活动月份记满了就贴上封条（`BeanJarEdition`）。
 struct BeanShelfView: View {
     @Environment(\.locale) private var locale
-    @Environment(\.calendar) private var calendar
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// 全部收支；一共攒了几罐要看整本账。
-    @Query(AccountTransaction.bookkeepingEntriesDescriptor()) private var transactions: [AccountTransaction]
+    /// 架上的罐子，和点开的一罐共用。
+    private let store = BeanShelfStore.shared
 
     var body: some View {
-        let shelf = BeanShelfPresentation(transactions: transactions, calendar: calendar, locale: locale)
+        let jars = store.shelf?.jars ?? []
+        let years = store.shelf?.years ?? []
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 34) {
-                ForEach(shelf.years) { year in
-                    BeanShelfYearSection(year: year, columns: columns)
+            // 一层一层地懒加载，几年的罐子也只画屏幕附近的几层
+            LazyVStack(alignment: .leading, spacing: 14) {
+                ForEach(years) { year in
+                    BeanShelfYearSection(year: year, columns: columns, isFirst: year.id == years.first?.id)
                 }
-                if shelf.jars.count == 1 {
+                if store.isComplete, jars.count == 1 {
                     firstJarNote
+                        .padding(.top, 20)
                 }
             }
             .padding(.horizontal, 16)
@@ -32,7 +34,14 @@ struct BeanShelfView: View {
         .navigationTitle(text("bean.shelf.title"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("bean-shelf")
-        .onAppear { BeanShelfHomeHint.markShelfOpened(shelf.jars) }
+        .refreshesBeanShelf()
+        .task(id: store.isComplete, priority: .utility) {
+            guard store.isComplete, let shelf = store.shelf else { return }
+            BeanShelfHomeHint.markShelfOpened(shelf.jars)
+            // 屏幕上的先摆，空下来再摆下面的
+            try? await Task.sleep(for: .milliseconds(800))
+            await BeanJarPileCache.shared.prepare(shelf.jars.map(\.pile))
+        }
     }
 
     /// 一层几罐；超大字号时少放一罐，标签才写得下。
@@ -89,13 +98,24 @@ private struct BeanShelfYearSection: View {
     /// 一层几罐。
     let columns: Int
 
+    /// 是不是最上面的一年；其余和上一年隔开一些。
+    let isFirst: Bool
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
+        // 不套 VStack：每一层都直接放在外面的 LazyVStack 里，滚到才画
+        Section {
             ForEach(rows) { row in
                 BeanShelfRow(row: row, columns: columns)
             }
+        } header: {
+            header
+                .padding(.top, topSpacing)
         }
+    }
+
+    /// 标题上面多留的空。
+    private var topSpacing: CGFloat {
+        isFirst ? 0 : 20
     }
 
     /// 「2026年」和「7 罐 · 502 颗豆」。

@@ -36,11 +36,21 @@ struct BeanJarScene: View, Animatable {
     private static let ground: CGFloat = 410
     /// 右边小字的左沿。
     private static let noteX: CGFloat = 234
+    /// 整张图对应罐子坐标里的哪一块，贴豆子图时用。
+    private static let jarViewport = CGRect(
+        x: -jarOffsetX / jarScale,
+        y: ground - ground / jarScale,
+        width: size.width / jarScale,
+        height: size.height / jarScale
+    )
 
     @Environment(\.locale) private var locale
 
     /// 摆好的豆子；还没算好时是空罐子。
     let beans: [BillJarLayout.Bean]
+    /// 有值时豆子贴后台画好的图，封罐动画和翻页不用逐颗重画，这里只画最大的红豆；底色必须是纸色。
+    /// 分享图要按原大导出，不传，逐颗画。
+    var pile: BeanJarPileRequest?
     /// 颜色。
     let palette: BeanJarPalette
     /// 是否把最大的一颗画成红豆。
@@ -62,6 +72,9 @@ struct BeanJarScene: View, Animatable {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            if let pile {
+                BeanPileLayer(pile: pile, viewport: Self.jarViewport, skipsLargest: marksLargest)
+            }
             drawing
             if case let .notes(largest, frequent, recorded) = side {
                 let slots = noteSlots
@@ -116,6 +129,12 @@ struct BeanJarScene: View, Animatable {
 
     // MARK: - 画
 
+    /// 在这一层逐颗画的豆子：豆子已经贴了图时只剩红豆。
+    private var drawnBeans: [BillJarLayout.Bean] {
+        guard pile != nil else { return beans }
+        return marksLargest ? beans.filter { $0.isLargest } : []
+    }
+
     /// 罐子、豆子、桌面线，以及引线或笔画。
     private var drawing: some View {
         Canvas { context, _ in
@@ -127,7 +146,7 @@ struct BeanJarScene: View, Animatable {
             let painter = BeanJarPainter(palette: palette, seal: isSealed ? BeanJarSeal(locale: locale) : nil)
             painter.draw(
                 in: jar,
-                beans: beans,
+                beans: drawnBeans,
                 marksLargest: marksLargest,
                 closure: isSealed ? BeanJarClosure(ceremony: ceremony) : closure
             )

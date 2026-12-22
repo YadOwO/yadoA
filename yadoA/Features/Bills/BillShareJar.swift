@@ -103,23 +103,45 @@ nonisolated enum BillJarLayout {
     ///   - centers: 豆子中心，就地改成落稳后的位置。
     ///   - radii: 每颗豆的半径，和 `centers` 一一对应。
     private static func settle(_ centers: inout [CGPoint], radii: [CGFloat]) {
+        var order = Array(0..<centers.count)
+        // 几百颗豆要算上百万次，直接读写缓冲区，省掉每次取数组元素的检查
+        centers.withUnsafeMutableBufferPointer { centers in
+            radii.withUnsafeBufferPointer { radii in
+                order.withUnsafeMutableBufferPointer { order in
+                    settle(centers, radii: radii, order: order)
+                }
+            }
+        }
+    }
+
+    /// `settle(_:radii:)` 的计算部分。
+    ///
+    /// - Parameters:
+    ///   - centers: 豆子中心，就地修改。
+    ///   - radii: 每颗豆的半径。
+    ///   - order: 从高到低的次序，计算时反复更新。
+    private static func settle(
+        _ centers: UnsafeMutableBufferPointer<CGPoint>,
+        radii: UnsafeBufferPointer<CGFloat>,
+        order: UnsafeMutableBufferPointer<Int>
+    ) {
         let count = centers.count
-        let widest = (radii.max() ?? 0) * 2
-        // 按高低排好，只和上下差不到一颗豆的邻居比，几百颗也不慢
-        var order = Array(0..<count)
+        let widest = radii.max() ?? 0
         for step in 0..<800 {
             let fall: CGFloat = step < 680 ? 0.9 : 0.25
             for index in 0..<count { centers[index].y += fall }
             for _ in 0..<3 {
-                sortByHeight(&order, centers: centers)
+                sortByHeight(order, centers: centers)
                 for position in 0..<count {
                     let first = order[position]
+                    // 按高低排好，只和下面碰得到的邻居比，几百颗也不慢
+                    let farthest = radii[first] + widest
                     var next = position + 1
                     while next < count {
                         let second = order[next]
                         next += 1
                         let dy = centers[second].y - centers[first].y
-                        if dy > widest { break }
+                        if dy > farthest { break }
                         let dx = centers[second].x - centers[first].x
                         let reach = (radii[first] + radii[second]) * 0.985
                         let squared = dx * dx + dy * dy
@@ -140,7 +162,10 @@ nonisolated enum BillJarLayout {
     }
 
     /// 插入排序：每一步之间顺序几乎不变，比重新排快得多。
-    private static func sortByHeight(_ order: inout [Int], centers: [CGPoint]) {
+    private static func sortByHeight(
+        _ order: UnsafeMutableBufferPointer<Int>,
+        centers: UnsafeMutableBufferPointer<CGPoint>
+    ) {
         guard order.count > 1 else { return }
         for position in 1..<order.count {
             let moving = order[position]
@@ -229,26 +254,20 @@ nonisolated enum BillJarDrawing {
     }
 
     /// 罐身，从罐口左侧绕过罐底到罐口右侧，不封口。
-    static var body: Path {
-        sketch([
-            (104, 150), (97, 160), (84, 174), (81, 200), (82, 260), (81, 330), (82, 376), (88, 396), (108, 405),
-            (180, 406), (252, 405), (272, 396), (278, 376), (279, 330), (278, 260), (279, 200), (276, 174),
-            (263, 160), (256, 150)
-        ], jitter: 0.7, seed: 101)
-    }
+    static let body: Path = sketch([
+        (104, 150), (97, 160), (84, 174), (81, 200), (82, 260), (81, 330), (82, 376), (88, 396), (108, 405),
+        (180, 406), (252, 405), (272, 396), (278, 376), (279, 330), (278, 260), (279, 200), (276, 174),
+        (263, 160), (256, 150)
+    ], jitter: 0.7, seed: 101)
 
     /// 罐口的一圈。
-    static var neck: Path {
-        sketch([(99, 149), (140, 151), (220, 150), (261, 149)], jitter: 0, seed: 0)
-    }
+    static let neck: Path = sketch([(99, 149), (140, 151), (220, 150), (261, 149)], jitter: 0, seed: 0)
 
     /// 罐身左侧的一道反光。
-    static var shine: Path {
-        sketch([(92, 196), (91, 230), (92, 262)], jitter: 0, seed: 0)
-    }
+    static let shine: Path = sketch([(92, 196), (91, 230), (92, 262)], jitter: 0, seed: 0)
 
     /// 盖子，封口。
-    static var lid: Path {
+    static let lid: Path = {
         var path = sketch([
             (100, 147), (96, 143), (95.5, 134), (97, 126), (102, 122.6), (140, 121.6), (180, 121.4), (220, 121.8),
             (258, 122.6), (263, 126), (264.5, 134), (264, 143), (260, 147), (220, 147.8), (180, 147.4), (140, 147.8),
@@ -256,10 +275,10 @@ nonisolated enum BillJarDrawing {
         ], jitter: 0, seed: 0)
         path.closeSubpath()
         return path
-    }
+    }()
 
     /// 盖子上的一排竖纹。
-    static var ridges: Path {
+    static let ridges: Path = {
         var random = BillJarRandom(seed: 57)
         var path = Path()
         for index in 0..<13 {
@@ -268,6 +287,19 @@ nonisolated enum BillJarDrawing {
             path.addLine(to: CGPoint(x: x + random.jitter(0.5), y: 141 + random.jitter(0.8)))
         }
         return path
+    }()
+
+    /// 豆子画得比摆放时略小一点，挨着的两颗之间留一条缝。
+    static let beanScale: CGFloat = 0.97
+
+    /// 豆子反光的浓淡。
+    static let beanShineOpacity: CGFloat = 0.75
+
+    /// 豆子反光的线宽。
+    ///
+    /// - Parameter radius: 画出来的豆子大小。
+    static func beanShineWidth(radius: CGFloat) -> CGFloat {
+        max(0.6, radius * 0.1)
     }
 
     /// 一颗豆的轮廓，中心在原点。

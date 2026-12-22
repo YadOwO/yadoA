@@ -88,12 +88,61 @@ struct BeanShelfJar: Identifiable, Equatable {
     }
 }
 
+extension BeanShelfJar {
+    /// 用一个月的流水装好一罐，排除无效日期和损坏载荷，口径和账单页、月度报告一致。
+    ///
+    /// - Parameters:
+    ///   - month: 哪个月。
+    ///   - transactions: 这个月的收支，次序不限；不在这个月里的会跳过。
+    ///   - isCurrent: 是不是这个月。
+    ///   - dayCache: 校验业务日用的缓存。
+    init(
+        month: HomeMonth,
+        transactions: [AccountTransaction],
+        isCurrent: Bool,
+        dayCache: inout TransactionDay.DateCache
+    ) {
+        let scope = BillReportScope.month(month)
+        var expenses: [(day: Int, amount: Decimal, id: UUID)] = []
+        var days: Set<Int> = []
+        for transaction in transactions {
+            let day = transaction.transactionDay
+            guard scope.contains(day: day), dayCache.date(for: day) != nil,
+                  let bookkeeping = try? transaction.validatedPayload().bookkeepingAmount
+            else { continue }
+            days.insert(day)
+            if bookkeeping.entryType == .expense {
+                expenses.append((day, bookkeeping.amount, transaction.id))
+            }
+        }
+        expenses.sort { $0.day == $1.day ? $0.id.uuidString < $1.id.uuidString : $0.day < $1.day }
+        // 和月度报告「最大的几笔」同一个挑法：金额相同取日期晚的，再按标识
+        let largest = expenses.max {
+            if $0.amount != $1.amount { return $0.amount < $1.amount }
+            if $0.day != $1.day { return $0.day < $1.day }
+            return $0.id.uuidString > $1.id.uuidString
+        }
+        self.init(
+            month: month,
+            beans: expenses.map { BillShareBean(id: $0.id, amount: $0.amount.doubleValue) },
+            largestID: largest?.id,
+            recordedDays: days.count,
+            isCurrent: isCurrent
+        )
+    }
+
+    /// 上不上架：有支出的月份各一罐，这个月空着也在。
+    var belongsOnShelf: Bool {
+        isCurrent || !beans.isEmpty
+    }
+}
+
 /// 豆架上的一年。
 struct BeanShelfYear: Identifiable, Equatable {
     /// 自然年。
     let year: Int
 
-    /// 这一年的罐子，从早到晚。
+    /// 这一年的罐子，从新到旧。
     let jars: [BeanShelfJar]
 
     var id: Int { year }
@@ -106,72 +155,43 @@ struct BeanShelfYear: Identifiable, Equatable {
 
 /// 豆架的纯展示投影：有支出的月份各一罐，加上这个月的一罐（空着也在）；之后的月份不上架。
 ///
-/// 每次都按账本现算，不存任何东西：改旧账、补记、导入之后，那个月的罐子跟着变。
-struct BeanShelfPresentation {
-    /// 全部罐子，从早到晚；最后一只总是这个月的。
+/// 罐子都按账本现算，不另外存：改旧账、补记、导入之后，那个月的罐子跟着变。界面上用 `BeanShelfStore` 读好的一份。
+struct BeanShelfPresentation: Equatable {
+    /// 全部罐子，从新到旧；第一只总是这个月的。
     let jars: [BeanShelfJar]
 
-    /// 一个月里累积的东西。
-    private struct Month {
-        /// 每笔支出：业务日和豆子。
-        var expenses: [(day: Int, amount: Decimal, id: UUID)] = []
-        /// 记过账的业务日。
-        var days: Set<Int> = []
+    /// - Parameter jars: 已经装好的罐子，从新到旧，第一只是这个月的。
+    init(jars: [BeanShelfJar]) {
+        self.jars = jars
     }
 
-    /// 单次遍历按月归好，排除无效日期和损坏载荷，口径和账单页、月度报告一致。
+    /// 由流水直接建立，测试用；界面上走 `BeanShelfStore`，不一次读完整本账。
     ///
     /// - Parameters:
     ///   - transactions: 全部收支。
     ///   - now: 判断哪个月是「这个月」。
     ///   - calendar: 提供时区的日历。
-    ///   - locale: 语言环境。
-    init(
-        transactions: [AccountTransaction],
-        now: Date = .now,
-        calendar sourceCalendar: Calendar = .current,
-        locale: Locale = .current
-    ) {
-        let calendar = TransactionDay.gregorianCalendar(basedOn: sourceCalendar, locale: locale)
+    init(transactions: [AccountTransaction], now: Date = .now, calendar: Calendar = .current) {
         let currentMonth = HomeMonth.containing(now, calendar: calendar)
-        var dayCache = TransactionDay.DateCache(calendar: calendar)
-        var months: [HomeMonth: Month] = [currentMonth: Month()]
-        for transaction in transactions {
-            let day = transaction.transactionDay
-            guard dayCache.date(for: day) != nil,
-                  let month = HomeMonth(value: day / 100), month <= currentMonth,
-                  let bookkeeping = try? transaction.validatedPayload().bookkeepingAmount
-            else { continue }
-            months[month, default: Month()].days.insert(day)
-            if bookkeeping.entryType == .expense {
-                months[month, default: Month()].expenses.append((day, bookkeeping.amount, transaction.id))
-            }
+        let transactionsByMonth = Dictionary(grouping: transactions) { $0.transactionDay / 100 }
+        let months = Set(transactionsByMonth.keys.compactMap { HomeMonth(value: $0) })
+            .filter { $0 <= currentMonth }
+            .union([currentMonth])
+        var dayCache = TransactionDay.DateCache(calendar: TransactionDay.gregorianCalendar(basedOn: calendar))
+        var jars: [BeanShelfJar] = []
+        for month in months.sorted(by: >) {
+            let jar = BeanShelfJar(
+                month: month,
+                transactions: transactionsByMonth[month.value] ?? [],
+                isCurrent: month == currentMonth,
+                dayCache: &dayCache
+            )
+            if jar.belongsOnShelf { jars.append(jar) }
         }
-
-        jars = months
-            .filter { $0.key == currentMonth || !$0.value.expenses.isEmpty }
-            .sorted { $0.key < $1.key }
-            .map { month, content in
-                let expenses = content.expenses.sorted {
-                    $0.day == $1.day ? $0.id.uuidString < $1.id.uuidString : $0.day < $1.day
-                }
-                // 和月度报告「最大的几笔」同一个挑法：金额相同取日期晚的，再按标识
-                let largest = expenses.max {
-                    if $0.amount != $1.amount { return $0.amount < $1.amount }
-                    if $0.day != $1.day { return $0.day < $1.day }
-                    return $0.id.uuidString > $1.id.uuidString
-                }
-                return BeanShelfJar(
-                    month: month,
-                    beans: expenses.map { BillShareBean(id: $0.id, amount: $0.amount.doubleValue) },
-                    largestID: largest?.id,
-                    recordedDays: content.days.count,
-                    isCurrent: month == currentMonth
-                )
-            }
+        self.init(jars: jars)
     }
 
-    /// 按年分好，新的一年在最上面。
+    /// 按年分好，年和月都从新到旧：最新的一罐在左上角。
     var years: [BeanShelfYear] {
         Dictionary(grouping: jars, by: \.month.year)
             .map { BeanShelfYear(year: $0.key, jars: $0.value) }
