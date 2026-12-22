@@ -6,17 +6,17 @@ import UIKit
 
 /// 系统评分弹窗的判定规则：只看本机记下的状态，不碰界面，方便测试。
 ///
-/// - 只在 AI 记账成功入账后才考虑弹：累计成功记上的笔数达到 `entryThreshold` 才弹第一次；
+/// - 只在成功记上流水后才考虑弹（语音和 AI 对话、手动记账、截图记账都算）：累计笔数达到 `entryThreshold` 才弹第一次；
 /// - 弹过之后，同一个营销版本不再弹，而且距上次弹出至少隔 `minimumInterval`；
 /// - 系统自己还会限流（一年最多 3 次，用户在系统设置里关掉就不弹），这里只是让 App 不去频繁请求。
 nonisolated struct ReviewPromptPolicy: Equatable, Sendable {
-    /// 第一次弹之前，累计成功的 AI 记账笔数要达到多少。
+    /// 第一次弹之前，累计成功记上的笔数要达到多少。
     static let entryThreshold = 5
 
     /// 两次弹出之间至少隔多久：120 天。
     static let minimumInterval: TimeInterval = 120 * 24 * 60 * 60
 
-    /// 累计成功的 AI 记账笔数（语音和 AI 对话合计，只算新记的收支）。
+    /// 累计成功记上的笔数（语音、AI 对话、手动和截图记账合计，只算新记的收支）。
     var successfulEntryCount = 0
 
     /// 上次请求系统弹窗的时间；还没弹过时为 nil。
@@ -41,9 +41,11 @@ nonisolated struct ReviewPromptPolicy: Equatable, Sendable {
     }
 }
 
-/// 系统评分弹窗的全局状态：记下 AI 记账成功的笔数，到时机时标记「待弹」，由语音记账的根导航挑合适的时候真正弹出。
+/// 系统评分弹窗的全局状态：记下成功记账的笔数，到时机时标记「待弹」，由语音记账的根导航挑合适的时候真正弹出。
 ///
-/// - 只由 AI 记账（语音、AI 对话）顺利结束的一轮触发，见 `VoiceSession.onTurnFinished`；出错、充值购买、注销等场景都不会触发。
+/// - 由成功记上的流水触发：AI 记账顺利结束的一轮（`VoiceSession.onTurnFinished`）、手动记账保存成功（`DiningExpenseEntryView`）
+///   和后台截图记账（`ScreenshotBookkeepingIntent`）；导入账单、周期记账自动入账、出错、充值购买、注销等场景都不会触发。
+/// - 后台截图记账时用户在别的 App 里，只计数并留个记号，等打开 App 再判断（`evaluateBackgroundEntries`）。
 /// - 状态存在 UserDefaults 里，换账号、清数据都不清，跟着这台设备上的 App 走。
 /// - 真正弹出后才记下弹出时间和版本（`markPrompted`）；等不到合适的时机、放弃这次时不记，下次记账成功再判断。
 /// - UI 自动化（`--ui-testing-in-memory`）下不计数也不弹，免得系统弹窗挡住用例。
@@ -61,6 +63,9 @@ final class ReviewPromptStore {
 
     /// 上次弹出时营销版本号的存储键。
     nonisolated static let lastPromptedVersionKey = "reviewPrompt.lastPromptedVersion"
+
+    /// 「后台记过账、还没在打开 App 时判断过」的存储键。
+    nonisolated static let hasBackgroundEntriesKey = "reviewPrompt.hasBackgroundEntries"
 
     /// 是否有一次待弹的评分请求；根导航看到后稍等片刻、确认没有打断用户再弹。
     private(set) var isRequestPending = false
@@ -99,14 +104,34 @@ final class ReviewPromptStore {
         )
     }
 
-    /// AI 记账顺利结束一轮后调用：累加这轮新记的笔数，到时机时标记待弹。
+    /// 在 App 里记账成功后调用（AI 记账顺利结束一轮、手动记账保存成功）：累加新记的笔数，到时机时标记待弹。
     ///
     /// - Parameters:
-    ///   - count: 这一轮成功新记的收支笔数；为 0（只查询、只改账户、出错等）时什么也不做。
+    ///   - count: 这次成功新记的收支笔数；为 0（只查询、只改账户、出错等）时什么也不做。
     ///   - now: 当前时间，测试可以指定。
     func recordSuccessfulEntries(_ count: Int, now: Date = .now) {
         guard isEnabled, count > 0 else { return }
         defaults.set(policy.successfulEntryCount + count, forKey: Self.entryCountKey)
+        if policy.shouldPrompt(currentVersion: currentVersion, now: now) {
+            isRequestPending = true
+        }
+    }
+
+    /// 后台截图记账成功后调用：只累加一笔并留个记号，不标记待弹——这时用户在付款的 App 里，弹了也看不到。
+    func recordBackgroundEntry() {
+        guard isEnabled else { return }
+        defaults.set(policy.successfulEntryCount + 1, forKey: Self.entryCountKey)
+        defaults.set(true, forKey: Self.hasBackgroundEntriesKey)
+    }
+
+    /// 打开 App 或回到前台时调用：上次判断之后在后台记过账，且到了时机，就标记待弹。
+    ///
+    /// 没在后台记过账时什么也不做，单纯打开 App 不会弹。
+    ///
+    /// - Parameter now: 当前时间，测试可以指定。
+    func evaluateBackgroundEntries(now: Date = .now) {
+        guard isEnabled, defaults.bool(forKey: Self.hasBackgroundEntriesKey) else { return }
+        defaults.removeObject(forKey: Self.hasBackgroundEntriesKey)
         if policy.shouldPrompt(currentVersion: currentVersion, now: now) {
             isRequestPending = true
         }
@@ -121,7 +146,7 @@ final class ReviewPromptStore {
         isRequestPending = false
     }
 
-    /// 一直等不到合适的时机，放弃这次：只清掉待弹，不记弹出，下次记账成功再判断。
+    /// 一直等不到合适的时机，或用户又开始手动记下一笔，放弃这次：只清掉待弹，不记弹出，下次记账成功再判断。
     func cancelPending() {
         isRequestPending = false
     }
@@ -144,6 +169,9 @@ struct ReviewPromptModifier: ViewModifier {
     /// 请求系统评分弹窗。
     @Environment(\.requestReview) private var requestReview
 
+    /// App 是否在前台；回到前台时看看后台有没有用截图记过账。
+    @Environment(\.scenePhase) private var scenePhase
+
     /// 应用锁；锁着时不弹。预览中没有注入时为 nil。
     @Environment(AppLockController.self) private var appLock: AppLockController?
 
@@ -158,6 +186,10 @@ struct ReviewPromptModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                guard phase == .active else { return }
+                store.evaluateBackgroundEntries()
+            }
             .task(id: store.isRequestPending) {
                 guard store.isRequestPending else { return }
                 guard (try? await Task.sleep(for: Self.initialDelay)) != nil else { return }
