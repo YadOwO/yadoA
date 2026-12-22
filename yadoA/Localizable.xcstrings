@@ -39822,30 +39822,6 @@
         }
       }
     },
-    "onboarding.screenshot.message" : {
-      "comment" : "首次引导截图记账演示的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After you pay, stay on the receipt and double-tap the back of your phone. A few seconds later, a notification shows what was recorded. No need to open the app."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "付完款，停在付款结果页，敲两下手机背面。几秒后通知告诉你记了哪一笔，不用打开 App。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "付完款，停在付款結果頁，敲兩下手機背面。幾秒後通知會告訴你記了哪一筆，不用打開 App。"
-          }
-        }
-      }
-    },
     "onboarding.screenshot.pay.item" : {
       "comment" : "截图记账演示付款页明细：商品",
       "extractionState" : "manual",
@@ -43835,30 +43811,6 @@
         }
       }
     },
-    "screenshot.intro.footnote" : {
-      "comment" : "截图记账介绍（升级后弹一次）：演示下面的一句，说明这是示例、设置要多久、之后去哪里找",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is a sample. Setup takes about a minute. You can also find it later in Profile › Settings › Screenshot Bookkeeping."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这是示例。跟着几步设好，约 1 分钟；之后也能在「我的 › 设置 › 截图记账」打开。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這是範例。跟著幾步設定好，約 1 分鐘；之後也能在「我的 › 設定 › 截圖記帳」開啟。"
-          }
-        }
-      }
-    },
     "screenshot.intro.later" : {
       "comment" : "截图记账介绍（升级后弹一次）：关掉弹层，之后不再弹",
       "extractionState" : "manual",
@@ -43879,6 +43831,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以後再說"
+          }
+        }
+      }
+    },
+    "screenshot.intro.message" : {
+      "comment" : "截图记账介绍（升级后弹一次）：标题下面唯一的一句，只说这是什么功能，不写怎么用、去哪里设置",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot Bookkeeping: record a payment without opening the app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记账：付完款，不用打开 App 就能记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記帳：付完款，不用打開 App 就能記。"
           }
         }
       }
