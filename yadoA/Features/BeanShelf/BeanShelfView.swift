@@ -32,6 +32,7 @@ struct BeanShelfView: View {
         .navigationTitle(text("bean.shelf.title"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("bean-shelf")
+        .onAppear { BeanShelfHomeHint.markShelfOpened(shelf.jars) }
     }
 
     /// 一层几罐；超大字号时少放一罐，标签才写得下。

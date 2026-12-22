@@ -165,7 +165,7 @@ private struct BeanJarDetailView: View {
         .task(id: isSelected && jar.isSealed) { await playCeremonyIfNeeded() }
         .task(id: isSelected) {
             // 看过这一罐了，首页那一行不用再提醒
-            if isSelected { BeanShelfHomeHint.markSeen(jar) }
+            if isSelected { BeanShelfHomeHint.markJarOpened(jar) }
         }
         .appHaptic(.landing, trigger: stampCount)
         .sheet(item: $shareContent) { content in
