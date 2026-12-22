@@ -28,6 +28,39 @@ final class HomeOverviewFlowUITests: XCTestCase {
         XCTAssertTrue(selector.wait(for: \.label, toEqual: originalMonth, timeout: 4))
     }
 
+    /// 把当前月唯一一笔删掉后停在空状态：上拉能去更早的月份，再下拉跳过空月去更晚的月份。
+    @MainActor
+    func testEmptyMonthAfterDeletionPullsToEarlierMonth() throws {
+        let app = launchHomeFixtureInEnglish()
+        let selector = app.buttons["home-month-selector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 3))
+        let row = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'home-transaction-'")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+
+        row.swipeLeft()
+        let delete = app.buttons["Delete Transaction"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 2))
+        delete.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 2))
+        alert.buttons["Delete Transaction"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home-details-empty"].firstMatch.waitForExistence(timeout: 5))
+
+        let list = app.descendants(matching: .any)["home-details-scroll"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 2))
+        let start = listCoordinate(in: app, list: list, fraction: 0.9)
+        let end = listCoordinate(in: app, list: list, fraction: 0.1)
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(selector.wait(for: \.label, toEqual: monthLabel(offset: -2), timeout: 4))
+
+        let returnStart = listCoordinate(in: app, list: list, fraction: 0.1)
+        let returnEnd = listCoordinate(in: app, list: list, fraction: 0.9)
+        returnStart.press(forDuration: 0.1, thenDragTo: returnEnd, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(selector.wait(for: \.label, toEqual: monthLabel(offset: 3), timeout: 4))
+    }
+
     /// 短列表上的轻微拖动不能因为内容高度不足而误切月份。
     @MainActor
     func testSmallPullKeepsCurrentMonth() throws {
