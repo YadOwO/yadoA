@@ -16,6 +16,8 @@ struct BeanJarScene: View, Animatable {
                 case strong
                 /// 衬线大字，和红豆一个颜色。
                 case marked
+                /// 衬线大字，和结余为正的豆子一个颜色。
+                case positive
                 /// 衬线大字，和结余为负的豆子一个颜色。
                 case negative
             }
@@ -230,6 +232,7 @@ struct BeanJarNoteView: View {
         case .plain: palette.ink.opacity(0.7)
         case .strong: palette.ink
         case .marked: palette.red
+        case .positive: palette.positive
         case .negative: palette.negative
         }
     }

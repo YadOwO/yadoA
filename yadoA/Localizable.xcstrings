@@ -16201,6 +16201,30 @@
         }
       }
     },
+    "bean.measure.balance" : {
+      "comment" : "豆子大小看结余，花得比赚得多的日子上色",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance (Color Negative)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结余（负的上色）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結餘（負的上色）"
+          }
+        }
+      }
+    },
     "bean.measure.count" : {
       "comment" : "豆子大小看那天记了几笔",
       "extractionState" : "manual",
@@ -16221,6 +16245,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "筆數"
+          }
+        }
+      }
+    },
+    "bean.measure.surplus" : {
+      "comment" : "豆子大小看结余，赚得比花得多的日子上色",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance (Color Positive)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结余（正的上色）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結餘（正的上色）"
           }
         }
       }
@@ -19010,6 +19058,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一天一顆豆，進帳越多，豆越大。"
+          }
+        }
+      }
+    },
+    "bill.share.caption.surplus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bean a day. Colored ones: earned more than spent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天一颗豆，赚得比花得多的带颜色。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天一顆豆，賺得比花得多的帶顏色。"
           }
         }
       }

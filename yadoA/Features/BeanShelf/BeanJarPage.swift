@@ -256,7 +256,7 @@ private struct BeanJarDetailContent: View {
         if jar.daysLeftToSeal != nil { return shelfText.string("bean.shelf.edition.rule") }
         if jar.days.isEmpty { return shelfText.string("bean.jar.empty.caption") }
         // 看结余时有豆子带颜色，这个月的也要先说清楚颜色是什么意思
-        if jar.isCurrent, measure != .balance { return shelfText.string("bean.jar.current.caption") }
+        if jar.isCurrent, !measure.isBalance { return shelfText.string("bean.jar.current.caption") }
         return shelfText.string("bill.share.caption.\(measure.rawValue)")
     }
 

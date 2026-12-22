@@ -122,8 +122,8 @@ struct BeanShelfTests {
         #expect(jar.pile(by: .income).largestID == 20261110)
     }
 
-    @Test("看结余时只有为负的日子上色，收支相抵的不算；别的维度都不上色")
-    func onlyNegativeBalanceIsColored() throws {
+    @Test("两种结余一个给负的上色、一个给正的上色，收支相抵的不算；别的维度都不上色")
+    func balanceColorsPickedSide() throws {
         let transactions = [
             try expense("30", day: 20261102),
             try expense("50", day: 20261103),
@@ -133,13 +133,18 @@ struct BeanShelfTests {
         ]
         let jar = try #require(makeShelf(transactions, now: date(2026, 12, 13)).jars.last)
         let balance = jar.pile(by: .balance)
-        let negatives: [Bool] = balance.beans.map { $0.isNegative }
-        #expect(negatives == [true, false, false])
+        let negatives: [BillShareBean.Tint?] = balance.beans.map { $0.tint }
+        #expect(negatives == [.negative, nil, nil])
+        let surplus = jar.pile(by: .surplus)
+        let positives: [BillShareBean.Tint?] = surplus.beans.map { $0.tint }
+        #expect(positives == [nil, nil, .positive])
+        let isSameSize = zip(balance.beans, surplus.beans).allSatisfy { $0.amount == $1.amount }
+        #expect(isSameSize)
         let sizes: [Double] = balance.beans.map { $0.amount }
         #expect(sizes == [30, 0, 8900])
         #expect(balance.largestID == 20261110)
         for measure in [BeanMeasure.count, .expense, .income] {
-            let isPlain = jar.pile(by: measure).beans.allSatisfy { !$0.isNegative }
+            let isPlain = jar.pile(by: measure).beans.allSatisfy { $0.tint == nil }
             #expect(isPlain, "\(measure.rawValue)")
         }
     }
