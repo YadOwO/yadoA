@@ -194,6 +194,39 @@ struct OnboardingStoreTests {
         #expect(OnboardingYearSamples.year(now: january, calendar: calendar) == 2026)
     }
 
+    @Test("拖着豆子时不换幕，松手后再停 2.6 秒")
+    func scrubbingPostponesNextStep() async throws {
+        let story = OnboardingStory()
+        let plot = OnboardingYearSamples.plotFrame
+        let values = OnboardingYearSamples.heights
+        story.plotFrame = plot
+        story.growYear(values: values, duration: 0.01)
+        story.reach(month: values.count - 1)
+
+        // 折线没画完时拖不动
+        let movedTooEarly = story.scrub(toX: plot.minX, values: values)
+        #expect(!movedTooEarly)
+        #expect(story.month == values.count - 1)
+
+        story.finishYear()
+        let holding = Task { () async throws -> Double in
+            try await story.hold(1)
+            return story.now
+        }
+        // 让 hold 先开始计时，再拖到一月
+        try await Task.sleep(for: .milliseconds(100))
+        let moved = story.scrub(toX: plot.minX, values: values)
+        #expect(moved)
+        #expect(story.month == 0)
+
+        // 拖着的时间超过原本的 1 秒，也不能结束
+        try await Task.sleep(for: .milliseconds(1200))
+        let releasedAt = story.now
+        story.endScrub()
+        let finishedAt = try await holding.value
+        #expect(finishedAt >= releasedAt + 2.6)
+    }
+
     @Test("截图记账演示的通知和真正截图记账发的同一句：已记 1 笔，后面带账户")
     func screenshotDemoBannerMatchesNotification() {
         let locale = Locale(identifier: "zh-Hans")
