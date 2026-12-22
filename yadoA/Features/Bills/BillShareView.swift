@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 月度报告的分享页：上面是做好的图，下面两个开关决定图上写什么，点「分享」弹出系统分享面板。
+/// 月度报告和豆架上一罐的分享页：上面是做好的图，下面两个开关决定图上写什么，点「分享」弹出系统分享面板。
 ///
 /// 只用系统分享面板，不接第三方 SDK。金额默认不写，每次打开都回到默认，免得上次开着这次误发出去。
 struct BillShareView: View {
@@ -28,7 +28,10 @@ struct BillShareView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     preview
-                    options
+                    // 特别版的图不写金额、不标最大的一颗，没有可选的
+                    if content.sealedEdition == nil {
+                        options
+                    }
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
@@ -94,15 +97,9 @@ struct BillShareView: View {
         }
     }
 
-    /// 在后台摆好豆子。
+    /// 取摆好的豆子；从豆架点进来时已经摆过，直接拿。
     private func layoutBeans() async {
-        guard beans.isEmpty else { return }
-        let source = content.beans
-        let largestID = content.largestID
-        let seed = UInt64(content.id)
-        beans = await Task.detached(priority: .userInitiated) {
-            BillJarLayout.pack(source, largestID: largestID, seed: seed)
-        }.value
+        beans = await BeanJarPileCache.shared.beans(for: content.pile)
     }
 
     /// 按 3 倍导出成 1080×1440 的图，再弹出系统分享面板。
