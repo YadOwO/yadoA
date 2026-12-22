@@ -1,5 +1,5 @@
 WHAT'S NEW IN 1.6 (all free, no account needed)
-1. Bean Shelf: Bills tab > the jar row under the totals. Each month is a jar; each expense is a bean. It is only a view of the user's own entries: nothing is stored or uploaded, no rewards. In January 2027 the jar becomes a New Year edition after entries on 10 days; it is not on the shelf before January.
+1. Bean Shelf: Bills tab > the jar row under the totals. Each month is a jar; each day with an entry is a bean, sized by that day's spending (menu at top right: entries, income or balance). It is only a view of the user's own entries: nothing is stored or uploaded, no rewards. In January 2027 the jar becomes a New Year edition after entries on 10 days; it is not on the shelf before January.
 2. Share a Monthly Report as an image: Bills tab > a month's report > Share. Amounts are hidden by default. Uses the system share sheet.
 3. Accounts with entries can be permanently deleted; a card's bank can be changed (Accounts > an account > Edit).
 4. New onboarding: five short scenes that play by themselves.

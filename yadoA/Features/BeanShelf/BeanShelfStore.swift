@@ -4,7 +4,7 @@ import OSLog
 import SwiftData
 import SwiftUI
 
-/// 豆架的数据缓存：架上有哪些罐子、每罐哪些豆。豆架和点开的一罐共用，进出这两页不用重读整本账。
+/// 豆架的数据缓存：架上有哪些罐子、每罐记过哪几天。豆架和点开的一罐共用，进出这两页不用重读整本账。
 ///
 /// 流水可能有几万笔，一次读完会卡住界面。这里从这个月往前一个月一个月地读，每读完一个月让出一次主线程：
 /// - 第一次打开时边读边上架，最新的几罐马上能看，早的月份随后接在下面；
@@ -99,7 +99,7 @@ final class BeanShelfStore {
         await loadTask?.value
     }
 
-    /// 从这个月往前读到最早有支出的月份。
+    /// 从这个月往前读到最早记过账的月份。
     private func load(container: ModelContainer, calendar: Calendar, source: Source) async {
         defer {
             if loadingSource == source { loadingSource = nil }
@@ -137,7 +137,7 @@ final class BeanShelfStore {
                 // 让出主线程，界面在这时照常响应；被取消或数据又变了就放弃这一次
                 await Task.yield()
                 guard !Task.isCancelled, dataVersion == source.version else { return }
-                next = try Self.latestExpenseMonth(before: scope.startDay, in: context)
+                next = try Self.latestRecordedMonth(before: scope.startDay, in: context)
             }
             let result = BeanShelfPresentation(jars: jars)
             if shelf != result { shelf = result }
@@ -154,15 +154,15 @@ final class BeanShelfStore {
         }
     }
 
-    /// 某一天之前最近一个有支出的月份，跳过中间没记账的月份；没有更早的支出时为 `nil`。
+    /// 某一天之前最近一个记过账的月份，跳过中间没记账的月份；没有更早的收支时为 `nil`。
     ///
     /// - Parameters:
     ///   - startDay: 刚读完的那个月的第一天 `YYYYMMDD`。
     ///   - context: 读取用的 context。
-    private static func latestExpenseMonth(before startDay: Int, in context: ModelContext) throws -> HomeMonth? {
+    private static func latestRecordedMonth(before startDay: Int, in context: ModelContext) throws -> HomeMonth? {
         var day = startDay
         while let entry = try context.fetch(
-            AccountTransaction.latestBookkeepingEntryDescriptor(before: day, entryType: .expense)
+            AccountTransaction.latestBookkeepingEntryDescriptor(before: day)
         ).first {
             // 损坏的业务日（例如 0 号、13 月）不能让月份停在原地，接着往前找
             if let month = HomeMonth(value: entry.transactionDay / 100),

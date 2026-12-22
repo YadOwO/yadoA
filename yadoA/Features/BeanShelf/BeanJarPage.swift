@@ -83,10 +83,13 @@ private struct BeanJarDetailView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.ledgerCurrencyCode) private var currencyCode
 
-    /// 这个月的收支，写「最大的一颗」「最多的豆」用。
+    /// 这个月的收支，写「最大的一笔」「最常记的」用。
     @Query private var transactions: [AccountTransaction]
     /// 自定义分类，解析分类名称。
     @Query private var categories: [BookkeepingCategory]
+
+    /// 豆子的大小看什么，在豆架上选。
+    @AppStorage(BeanMeasure.storageKey) private var measure = BeanMeasure.standard
 
     /// 哪一罐。
     let jar: BeanShelfJar
@@ -103,6 +106,7 @@ private struct BeanJarDetailView: View {
         let text = BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
         BeanJarDetailContent(
             jar: jar,
+            measure: measure,
             content: BillShareContent(
                 report: BillReportPresentation(
                     transactions: transactions,
@@ -111,7 +115,8 @@ private struct BeanJarDetailView: View {
                     locale: locale,
                     catalog: BookkeepingCategoryCatalog(categories: categories)
                 ),
-                text: text
+                text: text,
+                measure: measure
             ),
             text: text
         )
@@ -132,11 +137,17 @@ private struct BeanJarDetailContent: View {
     /// 哪一罐。
     let jar: BeanShelfJar
 
-    /// 小字和分享图写什么；没有支出时为 `nil`。
+    /// 豆子的大小看什么。
+    let measure: BeanMeasure
+
+    /// 小字和分享图写什么；没记过账时为 `nil`。
     let content: BillShareContent?
 
     /// 文案工具，写法和月度报告一致。
     let text: BillReportText
+
+    /// 结余为负的豆子用什么颜色。
+    @AppStorage(AmountColorConvention.storageKey) private var convention: AmountColorConvention = .regionDefault()
 
     /// 封罐动画的进度；1 是封好了的样子。
     @State private var ceremony: CGFloat = 1
@@ -157,10 +168,12 @@ private struct BeanJarDetailContent: View {
 
     /// - Parameters:
     ///   - jar: 哪一罐。
-    ///   - content: 小字和分享图写什么；没有支出时为 `nil`。
+    ///   - measure: 豆子的大小看什么。
+    ///   - content: 小字和分享图写什么；没记过账时为 `nil`。
     ///   - text: 文案工具。
-    init(jar: BeanShelfJar, content: BillShareContent?, text: BillReportText) {
+    init(jar: BeanShelfJar, measure: BeanMeasure, content: BillShareContent?, text: BillReportText) {
         self.jar = jar
+        self.measure = measure
         self.content = content
         self.text = text
         // 还没播过封罐动画的特别版先开着盖，免得一打开先闪一下封好的样子
@@ -180,7 +193,7 @@ private struct BeanJarDetailContent: View {
                         .padding(.horizontal, 24)
                         .padding(.top, 20)
                 }
-                if !jar.beans.isEmpty, let navigation {
+                if !jar.days.isEmpty, let navigation {
                     reportLink(text: text) { navigation.openReport(jar.month) }
                         .padding(.horizontal, 24)
                         .padding(.top, 14)
@@ -222,28 +235,29 @@ private struct BeanJarDetailContent: View {
         .accessibilityIdentifier("bean-jar-headline")
     }
 
-    /// 「攒了 95 颗豆。」；活动页是「还差 3 天，贴上封条。」，封好后是「新年第一罐，封好了。」。
+    /// 「攒了 26 颗豆。」；活动页是「还差 3 天，贴上封条。」，封好后是「新年第一罐，封好了。」。
     private var headline: String {
         if jar.isSealed { return shelfText.string("bean.shelf.edition.headline") }
         if let daysLeft = jar.daysLeftToSeal { return shelfText.counted("bean.shelf.edition.progress", daysLeft) }
-        if jar.beans.isEmpty { return shelfText.string("bean.jar.empty.headline") }
-        return shelfText.counted("bean.jar.headline", jar.beans.count)
+        if jar.days.isEmpty { return shelfText.string("bean.jar.empty.headline") }
+        return shelfText.counted("bean.jar.headline", jar.recordedDays)
     }
 
     /// 标题下面的一句说明。
     private var caption: String {
         if jar.isSealed, let edition = jar.edition {
             return String(
-                format: shelfText.string(jar.beans.count == 1 ? "bean.shelf.edition.caption.one" : "bean.shelf.edition.caption"),
+                format: shelfText.string("bean.shelf.edition.caption"),
                 locale: locale,
                 edition.requiredDays.formatted(.number.locale(locale)),
-                jar.beans.count.formatted(.number.locale(locale))
+                jar.recordedDays.formatted(.number.locale(locale))
             )
         }
         if jar.daysLeftToSeal != nil { return shelfText.string("bean.shelf.edition.rule") }
-        if jar.beans.isEmpty { return shelfText.string("bean.jar.empty.caption") }
-        if jar.isCurrent { return shelfText.string("bean.jar.current.caption") }
-        return shelfText.string("bill.share.caption")
+        if jar.days.isEmpty { return shelfText.string("bean.jar.empty.caption") }
+        // 看结余时有豆子带颜色，这个月的也要先说清楚颜色是什么意思
+        if jar.isCurrent, measure != .balance { return shelfText.string("bean.jar.current.caption") }
+        return shelfText.string("bill.share.caption.\(measure.rawValue)")
     }
 
     /// 文案工具。
@@ -256,14 +270,13 @@ private struct BeanJarDetailContent: View {
     /// 大罐子，按页面宽度放大。
     private func scene(_ content: BillShareContent?) -> some View {
         let height = Self.sceneBottom - Self.sceneTop
-        return BeanJarPileReader(request: jar.pile) { beans in
+        return BeanJarPileReader(request: jar.pile(by: measure)) { beans in
             GeometryReader { proxy in
                 let scale = proxy.size.width / BeanJarScene.size.width
                 BeanJarScene(
                     beans: beans,
-                    pile: jar.pile,
-                    palette: .app,
-                    marksLargest: marksLargest,
+                    palette: .app(convention),
+                    marksLargest: marksLargest && measure.marksLargestInRed,
                     closure: jar.closure,
                     side: side(content),
                     ceremony: ceremony,
@@ -292,19 +305,23 @@ private struct BeanJarDetailContent: View {
             return .tally(days: jar.recordedDays, total: edition.requiredDays)
         }
         guard let content, !dynamicTypeSize.isAccessibilitySize else { return .none }
-        return content.side(marksLargest: true, showsAmounts: false)
+        return content.side(marksLargest: true, showsAmounts: true)
     }
 
     /// 超大字号时排在罐子下面的几条小字。
     private func largeTextNotes(_ content: BillShareContent) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            ForEach([content.largest, content.frequent, content.recorded].compactMap { $0 }, id: \.label) { note in
+            ForEach(content.notes(marksLargest: true, showsAmounts: true), id: \.label) { note in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(note.label)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Text(note.value)
                         .font(.system(.body, design: .serif, weight: .semibold))
+                    if let detail = note.detail {
+                        Text(detail.text)
+                            .font(.system(.body, design: .serif, weight: .semibold))
+                    }
                 }
             }
         }
@@ -321,7 +338,7 @@ private struct BeanJarDetailContent: View {
                 edition.requiredDays.formatted(.number.locale(locale))
             )
         }
-        return content?.accessibilityText(marksLargest: true, showsAmounts: false) ?? headline
+        return content?.accessibilityText(marksLargest: true, showsAmounts: true) ?? headline
     }
 
     // MARK: - 去处

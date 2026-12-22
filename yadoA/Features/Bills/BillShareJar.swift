@@ -2,32 +2,37 @@ import CoreGraphics
 import Foundation
 import SwiftUI
 
-/// 分享图罐子里的一颗豆：一笔支出一颗，收入不算。
+/// 罐子里的一颗豆：记过账的一天。
 nonisolated struct BillShareBean: Identifiable, Equatable, Sendable {
-    /// 对应流水的 UUID。
-    let id: UUID
+    /// 哪一天 `YYYYMMDD`，也是这颗豆形状的种子。
+    let id: Int
 
-    /// 正数金额，只用来决定豆子大小。
+    /// 决定豆子大小的数，不带正负。看什么由 `BeanMeasure` 决定。
     let amount: Double
+
+    /// 是不是结余为负的一天，要上色；只有看结余时才会是。
+    var isNegative = false
 }
 
 /// 罐子里豆子的摆法：让豆子一颗颗落下、互相挤开，落稳后的位置就是画面。
 ///
 /// 坐标是罐子自己的画布（和 `BillJarDrawing` 的罐身同一套）。相同的账总是得到相同的摆法，
-/// 打开几次、预览和导出都一样。豆子多时要算几百毫秒，放到后台算。
+/// 打开几次、预览和导出都一样。算一罐要几毫秒，架上有很多罐，放到后台算。
 nonisolated enum BillJarLayout {
     /// 摆好的一颗豆。
     nonisolated struct Bean: Identifiable, Equatable, Sendable {
-        /// 对应流水的 UUID。
-        let id: UUID
+        /// 哪一天 `YYYYMMDD`。
+        let id: Int
         /// 豆子中心。
         var center: CGPoint
         /// 豆子大小（外接圆半径）。
         let radius: CGFloat
         /// 转了多少度。
         let degrees: Double
-        /// 是否是金额最大的一颗；它最后落下，停在豆堆最上面。
+        /// 是否是要标出来的最大一颗；它最后落下，停在豆堆最上面。
         let isLargest: Bool
+        /// 是不是结余为负的一天，要上色。
+        let isNegative: Bool
     }
 
     /// 罐子内壁左侧。
@@ -40,18 +45,22 @@ nonisolated enum BillJarLayout {
     private static let shoulder: CGFloat = 168
     /// 罐底圆角。
     private static let corner: CGFloat = 26
+    /// 一个月最多几天，也就是一罐最多几颗。
+    private static let fullCount: CGFloat = 31
+    /// 天天都记时豆子装到几成满。
+    private static let fullFill: CGFloat = 0.74
 
     /// 摆好一罐豆。
     ///
-    /// 豆子面积按金额开方，最小的也有最大的四成多，免得一笔房租把别的豆压得看不见；
-    /// 笔数越多罐子越满，到一百笔左右满八成，再多就整体缩小。
+    /// 豆子大小按数值开方，最小的也有最大的四成多，免得交房租那天把别的豆压得看不见；
+    /// 记的天数越多罐子越满，天天都记时满七成多。
     ///
     /// - Parameters:
-    ///   - beans: 这个月的全部支出。
-    ///   - largestID: 金额最大的那一笔；不在 `beans` 里时按金额挑。
+    ///   - beans: 这个月的全部豆子。
+    ///   - largestID: 要标出来的最大一颗；为 `nil` 时不标。
     ///   - seed: 笔迹种子，同一个月固定。
     /// - Returns: 每颗豆的位置，最大的一颗排在最后。
-    static func pack(_ beans: [BillShareBean], largestID: UUID?, seed: UInt64) -> [Bean] {
+    static func pack(_ beans: [BillShareBean], largestID: Int?, seed: UInt64) -> [Bean] {
         guard let largest = beans.first(where: { $0.id == largestID }) ?? beans.max(by: { $0.amount < $1.amount })
         else { return [] }
         var random = BillJarRandom(seed: seed)
@@ -66,13 +75,13 @@ nonisolated enum BillJarLayout {
             return CGFloat(0.42 + 0.58 * share.squareRoot())
         }
         let area = sizes.reduce(CGFloat.zero) { $0 + CGFloat.pi * $1 * $1 }
-        let fill = min(0.8, 0.2 + CGFloat(count) / 88 * 0.52)
+        let fill = min(1, CGFloat(count) / fullCount) * fullFill
         let room = (right - left) * (bottom - shoulder) * fill * 0.8
-        let unit = min(25, (room / area).squareRoot())
+        let unit = min(36, (room / area).squareRoot())
         let radii = sizes.map { max($0 * unit, 1.5) }
 
         // 起始位置：从罐底往上错开排成一列，后面的在更高处；最大的一颗最高，最后落下
-        let lift = min(4.5, 400 / CGFloat(count))
+        let lift = min(9, 400 / CGFloat(count))
         var centers: [CGPoint] = (0..<count).map { index in
             CGPoint(
                 x: left + 30 + random.unit() * (right - left - 60),
@@ -92,7 +101,8 @@ nonisolated enum BillJarLayout {
                 center: centers[index],
                 radius: radii[index],
                 degrees: degrees[index],
-                isLargest: index == count - 1
+                isLargest: ordered[index].id == largestID,
+                isNegative: ordered[index].isNegative
             )
         }
     }
@@ -103,45 +113,23 @@ nonisolated enum BillJarLayout {
     ///   - centers: 豆子中心，就地改成落稳后的位置。
     ///   - radii: 每颗豆的半径，和 `centers` 一一对应。
     private static func settle(_ centers: inout [CGPoint], radii: [CGFloat]) {
-        var order = Array(0..<centers.count)
-        // 几百颗豆要算上百万次，直接读写缓冲区，省掉每次取数组元素的检查
-        centers.withUnsafeMutableBufferPointer { centers in
-            radii.withUnsafeBufferPointer { radii in
-                order.withUnsafeMutableBufferPointer { order in
-                    settle(centers, radii: radii, order: order)
-                }
-            }
-        }
-    }
-
-    /// `settle(_:radii:)` 的计算部分。
-    ///
-    /// - Parameters:
-    ///   - centers: 豆子中心，就地修改。
-    ///   - radii: 每颗豆的半径。
-    ///   - order: 从高到低的次序，计算时反复更新。
-    private static func settle(
-        _ centers: UnsafeMutableBufferPointer<CGPoint>,
-        radii: UnsafeBufferPointer<CGFloat>,
-        order: UnsafeMutableBufferPointer<Int>
-    ) {
         let count = centers.count
-        let widest = radii.max() ?? 0
+        let widest = (radii.max() ?? 0) * 2
+        // 按高低排好，只和上下差不到一颗豆的邻居比，几百颗也不慢
+        var order = Array(0..<count)
         for step in 0..<800 {
             let fall: CGFloat = step < 680 ? 0.9 : 0.25
             for index in 0..<count { centers[index].y += fall }
             for _ in 0..<3 {
-                sortByHeight(order, centers: centers)
+                sortByHeight(&order, centers: centers)
                 for position in 0..<count {
                     let first = order[position]
-                    // 按高低排好，只和下面碰得到的邻居比，几百颗也不慢
-                    let farthest = radii[first] + widest
                     var next = position + 1
                     while next < count {
                         let second = order[next]
                         next += 1
                         let dy = centers[second].y - centers[first].y
-                        if dy > farthest { break }
+                        if dy > widest { break }
                         let dx = centers[second].x - centers[first].x
                         let reach = (radii[first] + radii[second]) * 0.985
                         let squared = dx * dx + dy * dy
@@ -162,10 +150,7 @@ nonisolated enum BillJarLayout {
     }
 
     /// 插入排序：每一步之间顺序几乎不变，比重新排快得多。
-    private static func sortByHeight(
-        _ order: UnsafeMutableBufferPointer<Int>,
-        centers: UnsafeMutableBufferPointer<CGPoint>
-    ) {
+    private static func sortByHeight(_ order: inout [Int], centers: [CGPoint]) {
         guard order.count > 1 else { return }
         for position in 1..<order.count {
             let moving = order[position]
@@ -288,19 +273,6 @@ nonisolated enum BillJarDrawing {
         }
         return path
     }()
-
-    /// 豆子画得比摆放时略小一点，挨着的两颗之间留一条缝。
-    static let beanScale: CGFloat = 0.97
-
-    /// 豆子反光的浓淡。
-    static let beanShineOpacity: CGFloat = 0.75
-
-    /// 豆子反光的线宽。
-    ///
-    /// - Parameter radius: 画出来的豆子大小。
-    static func beanShineWidth(radius: CGFloat) -> CGFloat {
-        max(0.6, radius * 0.1)
-    }
 
     /// 一颗豆的轮廓，中心在原点。
     ///

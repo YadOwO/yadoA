@@ -36,6 +36,20 @@ struct BillTotals: Equatable {
     }
 }
 
+extension BillTotals {
+    /// 一笔收支。
+    ///
+    /// - Parameters:
+    ///   - entryType: 收入还是支出。
+    ///   - amount: 正数金额。
+    init(entryType: BookkeepingEntryType, amount: Decimal) {
+        switch entryType {
+        case .income: self.init(income: amount, transactionCount: 1)
+        case .expense: self.init(expense: amount, transactionCount: 1)
+        }
+    }
+}
+
 /// 单个月份或年份的账单行。
 struct BillRowPresentation: Identifiable {
     /// 自然年月编码或自然年，保证同一列表中的标识稳定。
@@ -85,10 +99,7 @@ struct BillOverviewPresentation {
                   let bookkeeping = try? transaction.validatedPayload().bookkeepingAmount
             else { continue }
 
-            let entry = switch bookkeeping.entryType {
-            case .income: BillTotals(income: bookkeeping.amount, transactionCount: 1)
-            case .expense: BillTotals(expense: bookkeeping.amount, transactionCount: 1)
-            }
+            let entry = BillTotals(entryType: bookkeeping.entryType, amount: bookkeeping.amount)
             monthly[month, default: BillTotals()].add(entry)
             yearly[month.year, default: BillTotals()].add(entry)
             total.add(entry)
@@ -117,9 +128,9 @@ struct BillOverviewPresentation {
         yearlyTotals[year, default: BillTotals()]
     }
 
-    /// 豆架上装了豆子的罐子有几只：到这个月为止有支出的月份，规则同 `BeanShelfPresentation`。
+    /// 豆架上装了豆子的罐子有几只：到这个月为止记过账的月份，规则同 `BeanShelfPresentation`。
     var jarCount: Int {
-        monthlyTotals.filter { $0.key <= currentMonth && $0.value.expense > 0 }.count
+        monthlyTotals.filter { $0.key <= currentMonth && $0.value.transactionCount > 0 }.count
     }
 
     /// 月账单倒序展示；历史年展示全年，当前年截至当前月，并保留已记录的未来月份。

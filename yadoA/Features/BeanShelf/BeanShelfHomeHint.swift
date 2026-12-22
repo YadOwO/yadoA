@@ -43,9 +43,9 @@ struct BeanShelfHomeHint: Equatable {
         if today % 100 <= visibleDays {
             let previous = BillReportScope.month(month).previous
             var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(
-                from: previous.startDay, through: previous.endDay, entryType: .expense
+                from: previous.startDay, through: previous.endDay
             )
-            // 有一笔支出就有一罐，不用全读
+            // 记过一笔就有一罐，不用全读
             descriptor.fetchLimit = 1
             return descriptor
         }

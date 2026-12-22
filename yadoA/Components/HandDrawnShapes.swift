@@ -24,8 +24,8 @@ struct HandDrawnJitter {
 }
 
 extension UUID {
-    /// 由标识本身推出的笔迹种子，同一条数据每次都画成同一个样子；后台画图时也能用。
-    nonisolated var handDrawnSeed: UInt64 {
+    /// 由标识本身推出的笔迹种子，同一条数据每次都画成同一个样子。
+    var handDrawnSeed: UInt64 {
         let bytes = uuid
         return [bytes.0, bytes.1, bytes.2, bytes.3, bytes.4, bytes.5, bytes.6, bytes.7]
             .reduce(UInt64(0)) { $0 << 8 | UInt64($1) }

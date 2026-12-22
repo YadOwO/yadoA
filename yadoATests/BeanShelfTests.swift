@@ -20,7 +20,7 @@ struct BeanShelfTests {
 
     // MARK: - 架子
 
-    @Test("有支出的月份各一罐，这个月空着也在；只有收入的月份和以后的月份不上架，从新到旧")
+    @Test("记过账的月份各一罐，只有收入也算，这个月空着也在；以后的月份不上架，从新到旧")
     func shelfListsMonths() throws {
         let shelf = makeShelf([
             try expense("30", day: 20261102),
@@ -30,15 +30,14 @@ struct BeanShelfTests {
         ], now: date(2027, 1, 8))
 
         let months: [Int] = shelf.jars.map { $0.id }
-        #expect(months == [202701, 202611])
+        #expect(months == [202701, 202611, 202610])
         let years: [Int] = shelf.years.map { $0.year }
         #expect(years == [2027, 2026])
-        #expect(shelf.filledCount == 1)
+        #expect(shelf.filledCount == 2)
 
-        let november = try #require(shelf.jars.last)
-        let largest = try #require(november.beans.first { $0.id == november.largestID })
-        #expect(largest.amount == 900)
+        let november = try #require(shelf.jars.first { $0.id == 202611 })
         #expect(november.recordedDays == 2)
+        #expect(november.totals.expense == 930)
         #expect(november.closure == BeanJarClosure.closed)
         let current = try #require(shelf.jars.first)
         #expect(current.isCurrent)
@@ -56,21 +55,82 @@ struct BeanShelfTests {
         let now = date(2027, 1, 8)
         let overview = BillOverviewPresentation(transactions: transactions, now: now, calendar: calendar)
         #expect(overview.jarCount == makeShelf(transactions, now: now).filledCount)
-        #expect(overview.jarCount == 2)
+        #expect(overview.jarCount == 3)
     }
 
-    @Test("豆架和月度报告摆的是同一堆豆子")
-    func shelfMatchesReport() throws {
+    @Test("豆架、点开一罐和分享图摆的是同一堆豆子", arguments: BeanMeasure.allCases)
+    func shelfMatchesReport(measure: BeanMeasure) throws {
         let transactions = [
             try expense("30", day: 20261102),
             try expense("900", day: 20261105),
-            try expense("900", day: 20261105),
-            try expense("45", day: 20261105)
+            try expense("45", day: 20261105),
+            try income("9000", day: 20261110)
         ]
         let now = date(2026, 12, 13)
         let jar = try #require(makeShelf(transactions, now: now).jars.last)
-        let content = try #require(makeContent(transactions, month: HomeMonth(year: 2026, month: 11)!, now: now))
-        #expect(jar.pile == content.pile)
+        let month = HomeMonth(year: 2026, month: 11)!
+        let content = try #require(makeContent(transactions, month: month, now: now, measure: measure))
+        #expect(jar.pile(by: measure) == content.pile)
+    }
+
+    // MARK: - 豆子
+
+    @Test("一天一颗豆，换维度只改大小、不改颗数")
+    func measureOnlyChangesSize() throws {
+        let transactions = [
+            try expense("30", day: 20261102),
+            try expense("20", day: 20261102),
+            try expense("900", day: 20261105),
+            try income("9000", day: 20261110)
+        ]
+        let jar = try #require(makeShelf(transactions, now: date(2026, 12, 13)).jars.last)
+        for measure in BeanMeasure.allCases {
+            let days: [Int] = jar.pile(by: measure).beans.map { $0.id }
+            #expect(days == [20261102, 20261105, 20261110], "\(measure.rawValue)")
+        }
+        let counts: [Double] = jar.pile(by: .count).beans.map { $0.amount }
+        #expect(counts == [2, 1, 1])
+        let expenses: [Double] = jar.pile(by: .expense).beans.map { $0.amount }
+        #expect(expenses == [50, 900, 0])
+        let incomes: [Double] = jar.pile(by: .income).beans.map { $0.amount }
+        #expect(incomes == [0, 0, 9000])
+        #expect(jar.pile(by: .count).largestID == 20261102)
+        #expect(jar.pile(by: .expense).largestID == 20261105)
+        #expect(jar.pile(by: .income).largestID == 20261110)
+    }
+
+    @Test("看结余时只有为负的日子上色，收支相抵的不算；别的维度都不上色")
+    func onlyNegativeBalanceIsColored() throws {
+        let transactions = [
+            try expense("30", day: 20261102),
+            try expense("50", day: 20261103),
+            try income("50", day: 20261103),
+            try income("9000", day: 20261110),
+            try expense("100", day: 20261110)
+        ]
+        let jar = try #require(makeShelf(transactions, now: date(2026, 12, 13)).jars.last)
+        let balance = jar.pile(by: .balance)
+        let negatives: [Bool] = balance.beans.map { $0.isNegative }
+        #expect(negatives == [true, false, false])
+        let sizes: [Double] = balance.beans.map { $0.amount }
+        #expect(sizes == [30, 0, 8900])
+        #expect(balance.largestID == 20261110)
+        for measure in [BeanMeasure.count, .expense, .income] {
+            let isPlain = jar.pile(by: measure).beans.allSatisfy { !$0.isNegative }
+            #expect(isPlain, "\(measure.rawValue)")
+        }
+    }
+
+    @Test("这个月没有收入时，看收入没有最大的一颗")
+    func noPeakWithoutIncome() throws {
+        let transactions = [try expense("30", day: 20261102), try expense("50", day: 20261103)]
+        let jar = try #require(makeShelf(transactions, now: date(2026, 12, 13)).jars.last)
+        let pile = jar.pile(by: .income)
+        #expect(pile.largestID == nil)
+        let packed = BillJarLayout.pack(pile.beans, largestID: pile.largestID, seed: pile.seed)
+        #expect(packed.count == 2)
+        let marked = packed.filter { $0.isLargest }
+        #expect(marked.isEmpty)
     }
 
     @Test("跨年时年和月都从新到旧，这个月的在最前面")
@@ -88,7 +148,7 @@ struct BeanShelfTests {
     @Test("一个月一个月读出来的架子和一次算出来的一样，中间没记账的月份、坏日期都跳过")
     func storeMatchesDirectShelf() async throws {
         let container = try AccountDataContainer.inMemory().modelContainer
-        // 八个有支出的月份，超过先上架的一批；中间隔开几年
+        // 九个记过账的月份，超过先上架的一批；中间隔开几年
         var transactions = [
             try expense("5", day: 20230315),
             try income("9000", day: 20240110),
@@ -109,9 +169,9 @@ struct BeanShelfTests {
         #expect(store.isComplete)
         let shelf = try #require(store.shelf)
         #expect(shelf == makeShelf(transactions, now: now))
-        #expect(shelf.jars.count == 8)
+        #expect(shelf.jars.count == 9)
 
-        // 再记一笔：数据版本加一，重读后这个月多一颗
+        // 再记一天：数据版本加一，重读后这个月多一颗
         let before = store.dataVersion
         context.insert(try expense("16", day: 20270112))
         try context.save()
@@ -119,7 +179,7 @@ struct BeanShelfTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         await store.reload(container: container, calendar: calendar, now: now)
-        let beanCount = store.shelf?.jars.first?.beans.count
+        let beanCount = store.shelf?.jars.first?.recordedDays
         #expect(beanCount == 3)
     }
 
@@ -137,28 +197,6 @@ struct BeanShelfTests {
         await store.reload(container: container, calendar: calendar, now: date(2026, 12, 8))
         let months: [Int] = (store.shelf?.jars ?? []).map { $0.id }
         #expect(months == [202612, 202610])
-    }
-
-    // MARK: - 豆子图
-
-    @Test("豆子图画得出来、大小对，同一罐第二次直接用缓存，账变了要重画")
-    func pilePictureIsCached() async throws {
-        let beans = (0..<40).map { BillShareBean(id: UUID(), amount: Double(5 + $0)) }
-        let pile = BeanJarPileRequest(beans: beans, largestID: beans[39].id, seed: 190_001)
-        let request = BeanPilePictureRequest(pile: pile, skipsLargest: false, pixelWidth: 208)
-        let cache = BeanJarPileCache()
-        #expect(cache.cachedPicture(request) == nil)
-        let picture = try #require(await cache.picture(for: request))
-        #expect(picture.width == 208)
-        #expect(picture.height == 307)
-        #expect(cache.cachedPicture(request) != nil)
-
-        let fewer = BeanJarPileRequest(beans: Array(beans.dropLast()), largestID: beans[38].id, seed: 190_001)
-        let changed = BeanPilePictureRequest(pile: fewer, skipsLargest: false, pixelWidth: 208)
-        #expect(cache.cachedPicture(changed) == nil)
-        let empty = BeanJarPileRequest(beans: [], largestID: nil, seed: 190_002)
-        let nothing = await cache.picture(for: BeanPilePictureRequest(pile: empty, skipsLargest: false, pixelWidth: 208))
-        #expect(nothing == nil)
     }
 
     // MARK: - 特别版
@@ -210,7 +248,8 @@ struct BeanShelfTests {
         #expect(content.caption.contains("12"), "\(content.caption)")
         let side = content.side(marksLargest: true, showsAmounts: true)
         #expect(side == BeanJarScene.Side.tally(days: 10, total: 10))
-        #expect(!content.accessibilityText(marksLargest: true, showsAmounts: true).contains(content.largestAmount))
+        let largestAmount = try #require(content.largestAmount)
+        #expect(!content.accessibilityText(marksLargest: true, showsAmounts: true).contains(largestAmount.text))
     }
 
     @Test("封罐动画从开着盖走到封好，三步有先后")
@@ -366,14 +405,20 @@ struct BeanShelfTests {
     }
 
     /// 生成月度报告并取分享内容。
-    private func makeContent(_ transactions: [AccountTransaction], month: HomeMonth, now: Date) -> BillShareContent? {
+    private func makeContent(
+        _ transactions: [AccountTransaction],
+        month: HomeMonth,
+        now: Date,
+        measure: BeanMeasure = .expense
+    ) -> BillShareContent? {
         let locale = Locale(identifier: "zh-Hans")
         let report = BillReportPresentation(
             transactions: transactions, scope: .month(month), now: now, calendar: calendar, locale: locale
         )
         return BillShareContent(
             report: report,
-            text: BillReportText(locale: locale, calendar: calendar, currencyCode: "CNY")
+            text: BillReportText(locale: locale, calendar: calendar, currencyCode: "CNY"),
+            measure: measure
         )
     }
 

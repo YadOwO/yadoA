@@ -40,25 +40,27 @@ struct BeanJarEdition: Equatable {
     }
 }
 
-/// 豆架上的一罐：一个自然月的全部支出，一笔一颗豆。按年月当名字。
+/// 豆架上的一罐：一个自然月，记过账的一天一颗豆。按年月当名字。
 struct BeanShelfJar: Identifiable, Equatable {
     /// 哪个月。
     let month: HomeMonth
 
-    /// 这个月的每一笔支出，次序和月度报告一样。
-    let beans: [BillShareBean]
-
-    /// 金额最大的一笔；没有支出时为 `nil`。
-    let largestID: UUID?
-
-    /// 这个月有几天记过账，收入和支出都算。
-    let recordedDays: Int
+    /// 这个月记过账的日子，从早到晚；收入和支出都算。
+    let days: [BeanJarDay]
 
     /// 是不是这个月；这个月还没过完，盖子开着。
     let isCurrent: Bool
 
     /// 稳定标识 `YYYYMM`。
     var id: Int { month.value }
+
+    /// 这个月有几天记过账，也就是几颗豆。
+    var recordedDays: Int { days.count }
+
+    /// 这个月的收支。
+    var totals: BillTotals {
+        days.reduce(into: BillTotals()) { $0.add($1.totals) }
+    }
 
     /// 这个月的活动；没有时为 `nil`。
     var edition: BeanJarEdition? {
@@ -83,8 +85,10 @@ struct BeanShelfJar: Identifiable, Equatable {
     }
 
     /// 摆豆子要的数据。
-    var pile: BeanJarPileRequest {
-        BeanJarPileRequest(beans: beans, largestID: largestID, seed: UInt64(month.value))
+    ///
+    /// - Parameter measure: 大小看什么。
+    func pile(by measure: BeanMeasure) -> BeanJarPileRequest {
+        BeanJarPileRequest(month: month, days: days, measure: measure)
     }
 }
 
@@ -103,37 +107,21 @@ extension BeanShelfJar {
         dayCache: inout TransactionDay.DateCache
     ) {
         let scope = BillReportScope.month(month)
-        var expenses: [(day: Int, amount: Decimal, id: UUID)] = []
-        var days: Set<Int> = []
+        var totalsByDay: [Int: BillTotals] = [:]
         for transaction in transactions {
             let day = transaction.transactionDay
             guard scope.contains(day: day), dayCache.date(for: day) != nil,
                   let bookkeeping = try? transaction.validatedPayload().bookkeepingAmount
             else { continue }
-            days.insert(day)
-            if bookkeeping.entryType == .expense {
-                expenses.append((day, bookkeeping.amount, transaction.id))
-            }
+            totalsByDay[day, default: BillTotals()]
+                .add(BillTotals(entryType: bookkeeping.entryType, amount: bookkeeping.amount))
         }
-        expenses.sort { $0.day == $1.day ? $0.id.uuidString < $1.id.uuidString : $0.day < $1.day }
-        // 和月度报告「最大的几笔」同一个挑法：金额相同取日期晚的，再按标识
-        let largest = expenses.max {
-            if $0.amount != $1.amount { return $0.amount < $1.amount }
-            if $0.day != $1.day { return $0.day < $1.day }
-            return $0.id.uuidString > $1.id.uuidString
-        }
-        self.init(
-            month: month,
-            beans: expenses.map { BillShareBean(id: $0.id, amount: $0.amount.doubleValue) },
-            largestID: largest?.id,
-            recordedDays: days.count,
-            isCurrent: isCurrent
-        )
+        self.init(month: month, days: BeanJarDay.sorted(totalsByDay), isCurrent: isCurrent)
     }
 
-    /// 上不上架：有支出的月份各一罐，这个月空着也在。
+    /// 上不上架：记过账的月份各一罐，这个月空着也在。
     var belongsOnShelf: Bool {
-        isCurrent || !beans.isEmpty
+        isCurrent || !days.isEmpty
     }
 }
 
@@ -147,13 +135,13 @@ struct BeanShelfYear: Identifiable, Equatable {
 
     var id: Int { year }
 
-    /// 这一年一共几颗豆。
-    var beanCount: Int {
-        jars.reduce(0) { $0 + $1.beans.count }
+    /// 这一年架上各罐合起来的收支。
+    var totals: BillTotals {
+        jars.reduce(into: BillTotals()) { $0.add($1.totals) }
     }
 }
 
-/// 豆架的纯展示投影：有支出的月份各一罐，加上这个月的一罐（空着也在）；之后的月份不上架。
+/// 豆架的纯展示投影：记过账的月份各一罐，加上这个月的一罐（空着也在）；之后的月份不上架。
 ///
 /// 罐子都按账本现算，不另外存：改旧账、补记、导入之后，那个月的罐子跟着变。界面上用 `BeanShelfStore` 读好的一份。
 struct BeanShelfPresentation: Equatable {
@@ -200,6 +188,6 @@ struct BeanShelfPresentation: Equatable {
 
     /// 装了豆子的罐子有几只；这个月还空着时不算。
     var filledCount: Int {
-        jars.filter { !$0.beans.isEmpty }.count
+        jars.filter { !$0.days.isEmpty }.count
     }
 }
