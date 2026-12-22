@@ -144,7 +144,7 @@ struct DefaultBookkeepingAccountPersistenceTests {
         #expect(try repository.defaultResolution() == .valid(accountID))
     }
 
-    @Test("有流水账户不能永久删除，非零余额不能停用")
+    @Test("只删空账户的操作遇到流水时拒绝，非零余额不能停用")
     func lifecycleGuardsHistoryAndBalance() throws {
         let container = try AccountDataContainer.inMemory()
         let repository = LocalAccountRepository(container: container.modelContainer, defaults: LedgerTestDefaults.cny)

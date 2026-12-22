@@ -57,18 +57,29 @@ final class AccountLifecycleFlow: ObservableObject {
     /// 保存进行中时阻止重复提交。
     var isSaving: Bool { submissionState == .saving }
 
-    /// 更新接替者或无默认确认，不改变既有处置动作预期。
+    /// 更新接替者、无默认确认，以及彻底删除时流水的处理方式；不会把删除变成停用，反过来也不会。
+    ///
+    /// - Parameters:
+    ///   - replacementAccountID: 接替默认账户的账户；不需要或没选时为空。
+    ///   - allowsNoDefault: 用户是否确认继续且不设置默认账户。
+    ///   - transactions: 流水保留还是一并删除；为 `nil` 或当前动作不是彻底删除时保持不变。
     func update(
         replacementAccountID: UUID?,
-        allowsNoDefault: Bool
+        allowsNoDefault: Bool,
+        transactions: AccountTransactionDisposition? = nil
     ) {
         guard !isSaving else { return }
+        var action = expectation.action
+        if let transactions, case .deletePermanently = action {
+            action = .deletePermanently(transactions: transactions)
+        }
         expectation = AccountDisposalExpectation(
             accountID: expectation.accountID,
-            action: expectation.action,
+            action: action,
             expectedDefaultAccountID: expectation.expectedDefaultAccountID,
             replacementAccountID: replacementAccountID,
-            allowsNoDefault: allowsNoDefault
+            allowsNoDefault: allowsNoDefault,
+            expectedTransactionCount: expectation.expectedTransactionCount
         )
     }
 

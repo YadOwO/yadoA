@@ -103,8 +103,8 @@ struct TransferPersistenceTests {
         #expect(try context.fetchCount(FetchDescriptor<AccountTransaction>()) == 0)
     }
 
-    @Test("转入的账户也算有流水，不能被永久删除")
-    func incomingTransferBlocksPermanentDeletion() throws {
+    @Test("转入的账户也算有流水，删除时计入转账笔数")
+    func incomingTransferCountsAsTransaction() throws {
         let dataContainer = try AccountDataContainer.inMemory()
         let sourceID = UUID()
         let targetID = UUID()
@@ -117,7 +117,8 @@ struct TransferPersistenceTests {
         let plan = try LocalAccountRepository(container: dataContainer.modelContainer, defaults: LedgerTestDefaults.cny).disposalPlan(for: targetID)
 
         #expect(plan.transactionCount == 1)
-        #expect(!plan.canPermanentlyDelete)
+        #expect(plan.removalImpact.transferCount == 1)
+        #expect(plan.removalImpact.bookkeepingCount == 0)
     }
 
     @Test("保存失败时两边余额和流水一起回滚")

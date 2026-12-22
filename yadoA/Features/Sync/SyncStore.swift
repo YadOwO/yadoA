@@ -100,6 +100,8 @@ final class SyncStore {
 
     /// 取出一批待推送的变更：还没被服务端确认的台账，按裁决时钟从早到晚（同一时间按唯一键）。
     ///
+    /// 删除账户排在其他全部变更之后：彻底删除账户时，它的流水在同一次保存里改记到了别处，
+    /// 其他设备要先收到这些流水的变化，再收到账户的删除，否则会因为「账户还被流水引用」把账户恢复回来。
     /// 同步内容过大的记录跳过并计数；台账存在但业务记录已不在的（不应出现）跳过并记日志。
     /// 台账按页读取，每页 `limit + pendingFetchMargin` 条，被跳过的行太多、凑不满一批时再读下一页，
     /// 不会为了取一批而读出并排序全部待上传的台账。
@@ -113,10 +115,25 @@ final class SyncStore {
         let pageSize = max(limit, 0) + Self.pendingFetchMargin
         var items: [SyncPendingItem] = []
         var oversizedCount = 0
+        let accountTypeRawValue = SyncEntityType.account.rawValue
+        // 先取其他变更，取完了还没凑满一批，再取账户的删除
+        var takesAccountDeletions = false
         var offset = 0
         while items.count < limit {
+            let predicate: Predicate<SyncLedgerEntry>
+            if takesAccountDeletions {
+                predicate = #Predicate<SyncLedgerEntry> { entry in
+                    entry.revision != entry.pushedRevision
+                        && entry.isTombstone && entry.entityTypeRawValue == accountTypeRawValue
+                }
+            } else {
+                predicate = #Predicate<SyncLedgerEntry> { entry in
+                    entry.revision != entry.pushedRevision
+                        && (!entry.isTombstone || entry.entityTypeRawValue != accountTypeRawValue)
+                }
+            }
             var descriptor = FetchDescriptor<SyncLedgerEntry>(
-                predicate: #Predicate<SyncLedgerEntry> { entry in entry.revision != entry.pushedRevision },
+                predicate: predicate,
                 // 同一次保存登记的台账修改时间相同，再按唯一键排，分页读取的顺序才稳定
                 sortBy: [SortDescriptor(\SyncLedgerEntry.modifiedAt), SortDescriptor(\SyncLedgerEntry.key)]
             )
@@ -154,9 +171,14 @@ final class SyncStore {
                 }
                 items.append(SyncPendingItem(key: entry.key, revision: entry.revision, change: change))
             }
-            // 不满一页说明已经读到最后
-            guard entries.count == pageSize else { break }
-            offset += pageSize
+            if entries.count == pageSize {
+                offset += pageSize
+                continue
+            }
+            // 不满一页说明这一类已经读到最后
+            guard !takesAccountDeletions else { break }
+            takesAccountDeletions = true
+            offset = 0
         }
         return SyncPendingBatch(items: items, oversizedCount: oversizedCount)
     }

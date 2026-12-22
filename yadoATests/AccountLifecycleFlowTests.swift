@@ -53,6 +53,31 @@ struct AccountLifecycleFlowTests {
         #expect(flow.lastError == .repository(.expectedStateChanged))
     }
 
+    @Test("改流水处理方式只影响彻底删除，且保留确认时的流水数量")
+    func updatingDispositionKeepsAction() {
+        func makeFlow(_ action: AccountDisposalAction) -> AccountLifecycleFlow {
+            AccountLifecycleFlow(
+                expectation: AccountDisposalExpectation(
+                    accountID: UUID(),
+                    action: action,
+                    expectedDefaultAccountID: nil,
+                    replacementAccountID: nil,
+                    allowsNoDefault: false,
+                    expectedTransactionCount: 3
+                )
+            ) { _ in }
+        }
+
+        let removal = makeFlow(.deletePermanently(transactions: .keep))
+        removal.update(replacementAccountID: nil, allowsNoDefault: false, transactions: .delete)
+        #expect(removal.expectation.action == .deletePermanently(transactions: .delete))
+        #expect(removal.expectation.expectedTransactionCount == 3)
+
+        let deactivation = makeFlow(.deactivate)
+        deactivation.update(replacementAccountID: nil, allowsNoDefault: false, transactions: .delete)
+        #expect(deactivation.expectation.action == .deactivate)
+    }
+
     @Test("未知保存错误会保留可见错误状态")
     func unexpectedFailureIsExposed() {
         let expectation = AccountDisposalExpectation(
