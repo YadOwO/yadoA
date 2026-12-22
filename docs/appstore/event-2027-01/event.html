@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>新年第一罐 · App Store 活动图</title>
+<!-- 用法：event.html?v=a&s=card|detail 出单张图；render.sh 批量出。图里不放字、不放标志，三种语言共用。 -->
+<style>*{margin:0;padding:0}body{background:#F2EFE7;overflow:hidden}svg{display:block}</style></head><body><div id="root"></div>
+<script>
+const INK='#17181A',PAPER='#F2EFE7',SLIP='#FBF9F3',RED='#D5452B',HOT='#F0674C';
+let sd=7; const R=()=>(sd=(sd*16807)%2147483647)/2147483647, J=a=>(R()-.5)*2*a, f1=v=>v.toFixed(1), f2=v=>v.toFixed(2);
+function curve(p){ let d=`M${p[0].map(f1)}`; for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c; d+=`C${[b[0]+(c[0]-a[0])/6,b[1]+(c[1]-a[1])/6,c[0]-(e[0]-b[0])/6,c[1]-(e[1]-b[1])/6,c[0],c[1]].map(f1)}`} return d; }
+const P=(d,w=1.5,c=INK,o=1,x='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${f2(w)}" stroke-opacity="${o}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+function bean(x,y,r,c,rot){ const j=()=>J(r*.06); return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(rot)})"><path d="M${f1(-r*1.12+j())} ${f1(r*.05)}C${f1(-r*1.15)} ${f1(-r*.75+j())},${f1(-r*.45)} ${f1(-r*.92+j())},${f1(r*.1)} ${f1(-r*.84)}C${f1(r*.85)} ${f1(-r*.76+j())},${f1(r*1.22)} ${f1(-r*.2)},${f1(r*1.06)} ${f1(r*.34+j())}C${f1(r*.92)} ${f1(r*.85)},${f1(r*.46)} ${f1(r*.7+j())},${f1(r*.08)} ${f1(r*.6)}C${f1(-r*.36)} ${f1(r*.52+j())},${f1(-r*1.02)} ${f1(r*.94)},${f1(-r*1.12)} ${f1(r*.05)}Z" fill="${c}"/>${P(`M${f1(-r*.72)} ${f1(-r*.28)}Q${f1(-r*.5)} ${f1(-r*.6)} ${f1(-r*.08)} ${f1(-r*.6)}`,Math.max(.8,r*.1),PAPER,.75)}</g>`; }
+
+
+function ln(x1,y1,x2,y2,j=.7,n=0){ n=n||Math.max(2,Math.round(Math.hypot(x2-x1,y2-y1)/28)); let p=[]; for(let i=0;i<=n;i++){const t=i/n;p.push([x1+(x2-x1)*t+J(j),y1+(y2-y1)*t+J(j)])} return curve(p); }
+function pack(n,seed,fillMax=.56){ sd=seed; const xl=82,xr=278,yb=402,cr=26; let B=[]; for(let i=0;i<n;i++) B.push({q:.42+.58*Math.sqrt(R()<.12?.35+R()*.65:R()*.22),t:R()*360}); const area=B.reduce((s,b)=>s+Math.PI*b.q*b.q,0),k=Math.min(25,Math.sqrt(196*234*Math.min(fillMax,.16+n/88*.52)*.8/area)); B.forEach((b,i)=>{b.r=b.q*k;b.x=xl+30+R()*136;b.y=yb-10-i*4.5-R()*20});
+ for(let t=0;t<800;t++){ B.forEach(b=>b.y+=t<680?.9:.25); for(let z=0;z<3;z++){ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=B[i],b=B[j],dx=b.x-a.x,dy=b.y-a.y,m=(a.r+b.r)*.985,q=dx*dx+dy*dy;if(q<m*m&&q>0){const l=Math.sqrt(q),e=(m-l)/2/l;a.x-=dx*e;a.y-=dy*e;b.x+=dx*e;b.y+=dy*e}} B.forEach(b=>{const e=b.r+3.5;b.x=Math.max(xl+e,Math.min(xr-e,b.x));b.y=Math.min(yb-e,b.y);for(const cx of [xl+cr,xr-cr]){const cy=yb-cr;if(b.y>cy&&(cx<180?b.x<cx:b.x>cx)){const dx=b.x-cx,dy=b.y-cy,l=Math.hypot(dx,dy),m=Math.max(0,cr-e);if(l>m&&l>0){b.x=cx+dx/l*m;b.y=cy+dy/l*m}}}})}} return B; }
+const shape=(p,fill,w=2.2,c=INK)=>`<path d="${curve(p)}Z" fill="${fill}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
+function glass(){ sd=101; return P(curve([[104,150],[97,160],[84,174],[81,200],[82,260],[81,330],[82,376],[88,396],[108,405],[180,406],[252,405],[272,396],[278,376],[279,330],[278,260],[279,200],[276,174],[263,160],[256,150]].map(p=>[p[0]+J(.7),p[1]+J(.7)])),2.2)+P(curve([[92,200],[91,232],[92,264]]),1.4,INK,.35)+P(curve([[99,149],[140,151],[220,150],[261,149]]),1.6); }
+const lid=()=>{sd=57;return shape([[100,147],[96,143],[95.5,134],[97,126],[102,122.6],[140,121.6],[180,121.4],[220,121.8],[258,122.6],[263,126],[264.5,134],[264,143],[260,147],[220,147.8],[180,147.4],[140,147.8],[100,147]],PAPER)+[...Array(13)].map((_,i)=>P(`M${f1(108+i*12+J(.5))} ${f1(129+J(.8))}L${f1(108+i*12+J(.5))} ${f1(141+J(.8))}`,1.1,INK,.55)).join('')};
+
+const q=new URLSearchParams(location.search),v=q.get('v')||'a',s=q.get('s')||'card';
+const W=s==='card'?1920:1080,H=s==='card'?1080:1920;
+/* 红豆：最大的一颗 */
+const draw=(B,red=true)=>{sd=5;const m=B.reduce((a,b)=>b.r>a.r?b:a,B[0]);return B.map(b=>bean(b.x,b.y,b.r*.97,red&&b===m?RED:INK,b.t)).join('')};
+/* 封条和红印，不写字，印里是一颗豆 */
+function seal(){ let o=lid(); sd=8; const x=161,w=38;
+ o+=`<path d="M${x} 118.5L${x+w} 118L${x+w+.6} 246L${x-.4} 246.6Z" fill="${SLIP}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`+P(`M${x+3.5} 122V242M${x+w-3.5} 122V242`,.8,INK,.35);
+ [[180,150,-20],[180.5,175,25],[179.5,200,-8]].forEach(p=>o+=bean(p[0],p[1],6.2,INK,p[2]));
+ o+=`<g transform="translate(203 241) rotate(-9)"><rect x="-21" y="-21" width="42" height="42" rx="5.5" fill="${RED}"/><rect x="-17.4" y="-17.4" width="34.8" height="34.8" rx="3.4" fill="none" stroke="${PAPER}" stroke-width="1.3"/>${bean(0,1,9.5,PAPER,-24).replace(/stroke="#F2EFE7"/g,`stroke="${RED}"`)}</g>`; return o; }
+const openLid=(dx=14,dy=-34,r=-11)=>`<g transform="translate(${dx} ${dy}) rotate(${r} 180 134)">${lid()}</g>`;
+/* 罐子放在 (cx, 底线 y)，放大 k 倍 */
+const jar=(cx,y,k,inner)=>`<g transform="translate(${f1(cx-180*k)} ${f1(y-406*k)}) scale(${k})">${inner}</g>`;
+const shelf=(y,w=4)=>{sd=3;return P(ln(-40,y,W+40,y,1.6,14),w)};
+const loose=a=>a.map(b=>bean(b[0],b[1],b[2],b[4]||INK,b[3])).join('');
+const SCENE={
+ /* A 一颗颗走进罐子：封好的一罐，桌上还有几颗 */
+ a(){ const F=pack(64,31),c=s==='card';
+  if(c){ const y=850,k=2.45; return shelf(y)+jar(1330,y,k,draw(F)+glass()+seal())+loose([[170,y-17,24,8],[372,y-22,31,-12],[560,y-16,22,20],[700,y-26,36,4],[838,y-18,25,-18],[948,y-20,28,10]]); }
+  const y=1240,k=3.35; return shelf(y,4.6)+jar(560,y,k,draw(F)+glass()+seal())+loose([[96,y-24,33,-10],[1000,y-22,30,14]]); },
+ /* B 一年的豆架：第一罐封好了，后面的还空着 */
+ b(){ const F=pack(64,31),full=draw(F)+glass()+seal(),c=s==='card',nil=()=>`<g opacity=".42">${glass()}${lid()}</g>`; let o='';
+  if(c){ const y=742,k=2.12; o+=shelf(y); [400,884,1368,1852].forEach((x,i)=>o+=jar(x,y,k,i?nil():full)); return o; }
+  /* 手机屏幕更窄，左右各约 100 会被裁掉，顶上 200 是状态栏和关闭按钮：罐子都收在中间 */
+  const k=1.2; for(let r=0;r<4;r++){ const y=620+r*385; o+=shelf(y,3.6); for(let i=0;i<3;i++) o+=jar(255+i*285,y,k,r+i?nil():full); } return o; },
+ /* C 落豆：盖子掀着，豆子正往里掉 */
+ c(){ const F=pack(46,77),c=s==='card';
+  if(c){ const y=1010,k=2.7; return shelf(y)+jar(960,y,k,draw(F,false)+glass()+openLid(150,-14,24))+loose([[930,90,40,-20,RED],[1010,215,27,30],[880,290,30,-40],[985,400,24,15],[915,480,28,60],[965,590,25,-15]]); }
+  const y=1330,k=3.2; return shelf(y,4.6)+jar(500,y,k,draw(F,false)+glass()+openLid(62,-52,20))+loose([[330,96,50,-20,RED],[395,235,33,30],[350,350,37,-40],[450,470,30,15],[455,600,34,60],[525,730,30,-15],[480,850,31,35]]); } };
+root.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${PAPER}"/>${SCENE[v]()}</svg>`;
+</script></body></html>
