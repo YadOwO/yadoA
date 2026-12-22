@@ -60,6 +60,10 @@ struct BillShareTests {
         #expect(balance.totalLine.contains("7,760"), "\(balance.totalLine)")
         #expect(balance.peakAmount?.style == BeanJarScene.Note.Detail.Style.strong)
 
+        let surplus = try #require(makeContent(entries, scope: .month(Self.november), measure: .surplus))
+        #expect(surplus.peakAmount?.style == BeanJarScene.Note.Detail.Style.positive)
+        #expect(surplus.totalLine == balance.totalLine)
+
         let spending = [try expense("30", .dining, day: 20261102)]
         let negative = try #require(makeContent(spending, scope: .month(Self.november), measure: .balance))
         #expect(negative.peakAmount?.style == BeanJarScene.Note.Detail.Style.negative)

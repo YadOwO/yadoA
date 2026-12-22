@@ -4,14 +4,22 @@ import SwiftUI
 
 /// 罐子里的一颗豆：记过账的一天。
 nonisolated struct BillShareBean: Identifiable, Equatable, Sendable {
+    /// 看结余时豆子按哪边上色，颜色跟「设置 › 正负颜色」。
+    nonisolated enum Tint: Equatable, Sendable {
+        /// 结余为正。
+        case positive
+        /// 结余为负。
+        case negative
+    }
+
     /// 哪一天 `YYYYMMDD`，也是这颗豆形状的种子。
     let id: Int
 
     /// 决定豆子大小的数，不带正负。看什么由 `BeanMeasure` 决定。
     let amount: Double
 
-    /// 是不是结余为负的一天，要上色；只有看结余时才会是。
-    var isNegative = false
+    /// 上什么颜色；不上色时为 `nil`，只有看结余时才会有。
+    var tint: Tint?
 }
 
 /// 罐子里豆子的摆法：让豆子一颗颗落下、互相挤开，落稳后的位置就是画面。
@@ -31,8 +39,8 @@ nonisolated enum BillJarLayout {
         let degrees: Double
         /// 是否是要标出来的最大一颗；它最后落下，停在豆堆最上面。
         let isLargest: Bool
-        /// 是不是结余为负的一天，要上色。
-        let isNegative: Bool
+        /// 上什么颜色；不上色时为 `nil`。
+        let tint: BillShareBean.Tint?
     }
 
     /// 罐子内壁左侧。
@@ -102,7 +110,7 @@ nonisolated enum BillJarLayout {
                 radius: radii[index],
                 degrees: degrees[index],
                 isLargest: ordered[index].id == largestID,
-                isNegative: ordered[index].isNegative
+                tint: ordered[index].tint
             )
         }
     }

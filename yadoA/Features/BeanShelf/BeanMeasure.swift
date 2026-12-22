@@ -10,8 +10,10 @@ enum BeanMeasure: String, CaseIterable, Identifiable {
     case expense
     /// 那天进账多少。
     case income
-    /// 那天的收入减支出；为负的那几颗上色。
+    /// 那天的收入减支出，为负的那几颗上色。
     case balance
+    /// 同样是收入减支出，换成为正的那几颗上色。
+    case surplus
 
     /// 在本机保存的选择。
     static let storageKey = "beanShelf.measure"
@@ -21,18 +23,41 @@ enum BeanMeasure: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// 菜单里的名称。
+    /// 按钮上和读屏念的短名称；两种结余都叫「结余」。
     var titleKey: String {
         switch self {
         case .count: "bean.measure.count"
         case .expense: "bill.expense"
         case .income: "bill.income"
-        case .balance: "bill.balance"
+        case .balance, .surplus: "bill.balance"
         }
     }
 
+    /// 菜单里的名称；两种结余写明给哪边上色。
+    var menuTitleKey: String {
+        switch self {
+        case .count, .expense, .income: titleKey
+        case .balance: "bean.measure.balance"
+        case .surplus: "bean.measure.surplus"
+        }
+    }
+
+    /// 是不是在看结余。
+    var isBalance: Bool { self == .balance || self == .surplus }
+
     /// 是否把最大的一颗画成红豆。看结余时颜色只用来分正负，不再标红。
-    var marksLargestInRed: Bool { self != .balance }
+    var marksLargestInRed: Bool { !isBalance }
+
+    /// 一个结余要不要上色、按哪边上色；不上色时为 `nil`。
+    ///
+    /// - Parameter value: `value(of:)` 给出的数。
+    func tint(of value: Decimal) -> BillShareBean.Tint? {
+        switch self {
+        case .count, .expense, .income: nil
+        case .balance: value < 0 ? .negative : nil
+        case .surplus: value > 0 ? .positive : nil
+        }
+    }
 
     /// 一段时间的收支里要看的那个数；结余可能为负。
     ///
@@ -42,7 +67,7 @@ enum BeanMeasure: String, CaseIterable, Identifiable {
         case .count: Decimal(totals.transactionCount)
         case .expense: totals.expense
         case .income: totals.income
-        case .balance: totals.balance
+        case .balance, .surplus: totals.balance
         }
     }
 }
@@ -87,7 +112,7 @@ extension BeanJarPileRequest {
         self.init(
             beans: days.map { day in
                 let value = measure.value(of: day.totals)
-                return BillShareBean(id: day.id, amount: abs(value).doubleValue, isNegative: value < 0)
+                return BillShareBean(id: day.id, amount: abs(value).doubleValue, tint: measure.tint(of: value))
             },
             largestID: BeanJarDay.peak(in: days, by: measure)?.id,
             seed: UInt64(month.value)

@@ -113,7 +113,7 @@ struct BillShareContent: Identifiable {
         switch measure {
         case .count, .expense: text.format("bill.share.total", text.wholeMoney(totals.expense))
         case .income: text.format("bill.share.total.income", text.wholeMoney(totals.income))
-        case .balance: text.format("bill.share.total.balance", text.wholeMoney(totals.balance))
+        case .balance, .surplus: text.format("bill.share.total.balance", text.wholeMoney(totals.balance))
         }
     }
 
@@ -123,7 +123,7 @@ struct BillShareContent: Identifiable {
         case .count: "bean.peak.count"
         case .expense: "bill.report.fact.peakDay"
         case .income: "bean.peak.income"
-        case .balance: day.totals.balance < 0 ? "bean.peak.balance.lowest" : "bean.peak.balance.highest"
+        case .balance, .surplus: day.totals.balance < 0 ? "bean.peak.balance.lowest" : "bean.peak.balance.highest"
         }
         var note = Note(label: text.string(labelKey), value: text.dayTitle(day.id))
         if measure == .count {
@@ -143,10 +143,10 @@ struct BillShareContent: Identifiable {
     private static func peakAmount(_ day: BeanJarDay, measure: BeanMeasure, text: BillReportText) -> Note.Detail? {
         guard measure != .count else { return nil }
         let value = measure.value(of: day.totals)
-        let style: Note.Detail.Style = if value < 0 {
-            .negative
-        } else {
-            measure.marksLargestInRed ? .marked : .strong
+        let style: Note.Detail.Style = switch measure.tint(of: value) {
+        case .positive: .positive
+        case .negative: .negative
+        case nil: measure.marksLargestInRed ? .marked : .strong
         }
         return Note.Detail(text: text.wholeMoney(value), style: style)
     }

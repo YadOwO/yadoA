@@ -59,7 +59,7 @@ struct BeanShelfView: View {
         Menu {
             Picker(text("bean.measure.title"), selection: $measure) {
                 ForEach(BeanMeasure.allCases) { option in
-                    Text(text(option.titleKey)).tag(option)
+                    Text(text(option.menuTitleKey)).tag(option)
                 }
             }
         } label: {
@@ -73,7 +73,7 @@ struct BeanShelfView: View {
         }
         .foregroundStyle(.primary)
         .accessibilityLabel(text("bean.measure.title"))
-        .accessibilityValue(text(measure.titleKey))
+        .accessibilityValue(text(measure.menuTitleKey))
         .accessibilityIdentifier("bean-shelf-measure")
     }
 
@@ -284,9 +284,13 @@ private struct BeanShelfRow: View {
         }
     }
 
-    /// 和豆子一样，只有结余为负时上色。
+    /// 和豆子同一个规则上色：看结余时只给选的那一边上色。
     private func amountTone(_ jar: BeanShelfJar) -> AmountTone {
-        measure.value(of: jar.totals) < 0 ? .negative : .neutral
+        switch measure.tint(of: measure.value(of: jar.totals)) {
+        case .positive: .positive
+        case .negative: .negative
+        case nil: .neutral
+        }
     }
 
     /// 罐子脚下的线。高度按一层罐子的宽高比算，正好接在罐底。

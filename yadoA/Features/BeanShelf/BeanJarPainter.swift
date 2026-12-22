@@ -6,7 +6,9 @@ struct BeanJarPalette {
     let ink: Color
     /// 豆子：浅色下就是墨色，深色下比线条暗一些，一架子豆子才不刺眼。
     let bean: Color
-    /// 看结余时，结余为负的那几天；跟着「设置 › 正负颜色」。
+    /// 看结余时，结余为正的那几天；跟着「设置 › 正负颜色」。
+    let positive: Color
+    /// 看结余时，结余为负的那几天。
     let negative: Color
     /// 纸色：盖子的底、豆子上的反光。
     let paper: Color
@@ -22,6 +24,7 @@ struct BeanJarPalette {
         BeanJarPalette(
             ink: .primary,
             bean: Color(.beanInk),
+            positive: convention.color(for: .positive) ?? Color(.beanInk),
             negative: convention.color(for: .negative) ?? Color(.beanInk),
             paper: Color(.paperBackground),
             slip: Color(.paperSurface),
@@ -39,6 +42,7 @@ struct BeanJarPalette {
         return BeanJarPalette(
             ink: ink,
             bean: ink,
+            positive: convention.usesRed(for: .positive) == true ? red : green,
             negative: convention.usesRed(for: .negative) == true ? red : green,
             paper: Color(red: 0xF2 / 255, green: 0xEF / 255, blue: 0xE7 / 255),
             slip: Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF3 / 255),
@@ -158,10 +162,13 @@ struct BeanJarPainter {
         }
     }
 
-    /// 一颗豆的颜色：结余为负的上色，要标出来的最大一颗用红色，其余都一样。
+    /// 一颗豆的颜色：看结余时按正负上色，要标出来的最大一颗用红色，其余都一样。
     private func color(of bean: BillJarLayout.Bean, marksLargest: Bool) -> Color {
-        if bean.isNegative { return palette.negative }
-        return bean.isLargest && marksLargest ? palette.red : palette.bean
+        switch bean.tint {
+        case .positive: palette.positive
+        case .negative: palette.negative
+        case nil: bean.isLargest && marksLargest ? palette.red : palette.bean
+        }
     }
 
     /// 盖子；没盖上时斜着悬在罐口右上方。
