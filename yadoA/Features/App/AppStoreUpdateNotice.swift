@@ -20,7 +20,7 @@ nonisolated struct AppStoreRelease: Equatable, Identifiable, Sendable {
     /// 「开发」页预览弹层用的示例版本，不联网。
     static let preview = AppStoreRelease(
         version: "9.9.0",
-        releaseNotes: "· 图表可以左右滑动查看每一天\n· 清除数据移到设置的「数据」分组\n· 修复若干问题，提升稳定性",
+        releaseNotes: "· 豆架：一笔支出一颗豆，一个月一罐\n· 1 月有新年特别版的罐子\n· 月度报告可以分享成图片\n· 记过账的账户也能永久删除\n· 银行卡可以更换所属银行",
         storeURL: URL(string: "https://apps.apple.com/")!
     )
 }
@@ -442,7 +442,7 @@ struct AppUpdateNoticeModifier: ViewModifier {
 
 /// 「发现新版本」弹层：版本号、更新说明，以及「前往 App Store 更新」「稍后提醒」「跳过这个版本」。
 ///
-/// 半屏弹出，更新说明长时可以上拉到全屏或在弹层里滚动；颜色都用系统语义色，浅色、深色外观自动适配。
+/// 高度跟着内容走，一打开三个按钮都看得到；更新说明很长或字号很大、一屏放不下时，弹层最高到整屏，里面可以滚动；颜色都用系统语义色，浅色、深色外观自动适配。
 struct AppUpdateAvailableSheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
@@ -457,26 +457,16 @@ struct AppUpdateAvailableSheet: View {
     let onClose: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                header
+        VStack(spacing: 24) {
+            header
 
-                if let notes = release.releaseNotes {
-                    releaseNotes(notes)
-                }
-
-                actions
+            if let notes = release.releaseNotes {
+                releaseNotes(notes)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 32)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
+
+            actions
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .paperPage()
-        .presentationDetents(release.releaseNotes == nil ? [.medium] : [.medium, .large])
-        .presentationDragIndicator(.visible)
+        .lightConsentSheet()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("app-update-notice")
     }

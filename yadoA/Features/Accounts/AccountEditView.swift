@@ -121,11 +121,11 @@ private struct AccountEditFormView: View {
     /// 账户是否已经有流水：有流水的账户不能再改币种。打开页面时查一次，查到之前先当作有，币种这一行点不开。
     @State private var hasTransactions = true
 
+    /// 是否正在选所属机构；选好后置回 `false`，不管进到第几层都直接回到表单。
+    @State private var isPickingInstitution = false
+
     /// 编辑表单与保存动作共用的语言环境。
     let locale: Locale
-
-    /// 初始化时解析的机构名称，避免输入变化时重复遍历模板列表。
-    private let institution: String?
 
     /// 显式保存成功后的关闭动作。
     let onSaved: @MainActor () -> Void
@@ -143,23 +143,14 @@ private struct AccountEditFormView: View {
             )
         )
         self.locale = locale
-        institution = draft.accountType.flatMap { accountType in
-            guard accountType.showsInstitution else { return nil }
-            return AccountListPresentation.template(
-                id: draft.templateID,
-                accountType: accountType
-            )?.name(locale: locale)
-        }
         self.onSaved = onSaved
     }
 
     var body: some View {
         LedgerFormPage {
             LedgerCard(seed: 114) {
-                if let institution {
-                    LedgerFormRow(title: text("account.detail.institution")) {
-                        Text(institution)
-                    }
+                if flow.draft.accountType?.showsInstitution == true {
+                    institutionRow
                 }
 
                 if flow.draft.accountType?.showsEditableName ?? true {
@@ -200,7 +191,7 @@ private struct AccountEditFormView: View {
                 )
             }
 
-            Text(text(hasTransactions ? "account.edit.immutable_message_currency" : "account.edit.immutable_message"))
+            Text(footnote)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
@@ -258,10 +249,51 @@ private struct AccountEditFormView: View {
             }
         }
         .interactiveDismissDisabled(flow.isSaving)
+        .navigationDestination(isPresented: $isPickingInstitution) {
+            if let accountType = flow.draft.accountType {
+                AccountInstitutionPickerView(
+                    accountType: accountType,
+                    selectedTemplateID: flow.draft.templateID
+                ) { template in
+                    flow.draft.selectInstitution(template, locale: locale)
+                    isPickingInstitution = false
+                }
+            }
+        }
         .task {
             hasTransactions = (try? LocalAccountRepository(container: modelContext.container)
                 .hasTransactions(accountID: flow.draft.id)) ?? true
         }
+    }
+
+    /// 表单下方的说明：能换机构的账户先说明换了不影响余额和流水，再说明哪些内容不在这里改。
+    private var footnote: String {
+        let immutable = text(hasTransactions ? "account.edit.immutable_message_currency" : "account.edit.immutable_message")
+        guard flow.draft.accountType?.showsInstitution == true else { return immutable }
+        return [text("account.edit.institution_message"), immutable].joined(separator: "\n")
+    }
+
+    /// 所属机构一行，点了去换。机构已经下架、找不到模板时显示存的名称，也能换。
+    private var institutionRow: some View {
+        let template = AccountTemplate.template(id: flow.draft.templateID, matching: flow.draft.accountType)
+        return Button {
+            isPickingInstitution = true
+        } label: {
+            LedgerFormRow(title: text("account.detail.institution")) {
+                HStack(spacing: 8) {
+                    if let template {
+                        AccountTemplateIcon(template: template, size: 22)
+                    }
+                    Text(template?.name(locale: locale) ?? flow.draft.name)
+                    LedgerChevron()
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(flow.isSaving)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("account-edit-institution")
     }
 
     /// 按当前应用语言解析 String Catalog 文案。

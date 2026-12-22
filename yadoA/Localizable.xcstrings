@@ -3130,6 +3130,29 @@
         }
       }
     },
+    "account.edit.institution_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changing the institution doesn't affect the balance or entries."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换机构不影响余额和流水。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更換機構不影響餘額和收支紀錄。"
+          }
+        }
+      }
+    },
     "account.edit.save_error.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4233,19 +4256,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This account has entries, so it can only be deactivated, and its balance must be zero first. Adjust the balance to zero, then try again."
+            "value" : "The balance must be zero before you can deactivate this account. Adjust it to zero first. If you added the account by mistake, you can delete it instead."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个账户已有流水，只能停用，而且余额必须先归零。请先把余额调整为 0，再来停用。"
+            "value" : "余额归零后才能停用，请先把余额调整为 0。如果是添加错了，可以直接删除账户。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個帳戶已有收支紀錄，只能停用，而且餘額必須先歸零。請先把餘額調整為 0，再來停用。"
+            "value" : "餘額歸零後才能停用，請先把餘額調整為 0。如果是新增錯了，可以直接刪除帳戶。"
           }
         }
       }
@@ -4256,19 +4279,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This account has entries, so it can only be deactivated. Its history is kept, and you can restore it later from Account Management."
+            "value" : "Its history is kept, and you can restore the account later from Account Management."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个账户已有流水，只能停用。历史记录会保留，之后可以在“账户管理”里恢复。"
+            "value" : "停用后不再出现在账户列表里，历史记录会保留，之后可以在“账户管理”里恢复。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個帳戶已有收支紀錄，只能停用。歷史紀錄會保留，之後可以在“帳戶管理”裡恢復。"
+            "value" : "停用後不再出現在帳戶列表裡，歷史紀錄會保留，之後可以在“帳戶管理”裡恢復。"
           }
         }
       }
@@ -4296,6 +4319,77 @@
         }
       }
     },
+    "account.lifecycle.delete.irreversible" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can't be undone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除后无法恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除後無法復原。"
+          }
+        }
+      }
+    },
+    "account.lifecycle.delete.recurring" : {
+      "comment" : "Shown on the delete-account page when recurring rules use the account. %ld is the number of rules.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recurring entries on this account keep running with No Account (%ld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用这个账户的 %ld 个周期记账会继续记，改为不关联账户。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用這個帳戶的 %ld 個週期記帳會繼續記，改為不關聯帳戶。"
+          }
+        }
+      }
+    },
+    "account.lifecycle.delete.transfers" : {
+      "comment" : "Shown on the delete-account page when the account has transfers. %ld is the number of transfers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other accounts keep their balances. Transfers with them become balance adjustments (%ld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他账户的余额不变，和它们之间的 %ld 笔转账会改成余额调整。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他帳戶的餘額不變，和它們之間的 %ld 筆轉帳會改成餘額調整。"
+          }
+        }
+      }
+    },
     "account.lifecycle.delete_account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4319,25 +4413,163 @@
         }
       }
     },
-    "account.lifecycle.delete_warning" : {
+    "account.lifecycle.delete_with_entries.confirm_title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This account has no entries yet. Deleting it cannot be undone."
+            "value" : "Delete this account and its entries (%ld)?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个账户还没有任何流水，删除后无法恢复。"
+            "value" : "删除账户和 %ld 笔流水？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個帳戶還沒有任何收支紀錄，刪除後無法還原。"
+            "value" : "要刪除帳戶和 %ld 筆收支紀錄嗎？"
+          }
+        }
+      }
+    },
+    "account.lifecycle.delete_with_entries.submit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account and Entries (%ld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除账户和 %ld 笔流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除帳戶和 %ld 筆收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the entries too"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流水一起删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一併刪除收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.delete.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They also disappear from your totals"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收支统计里也不再有这些流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收支統計裡也不再有這些紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entries in this account: %ld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个账户有 %ld 笔流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個帳戶有 %ld 筆收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留流水"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留收支紀錄"
+          }
+        }
+      }
+    },
+    "account.lifecycle.entries.keep.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They move to No Account, and your totals stay the same"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "归到「不关联账户」，收支统计不变"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "歸到「不關聯帳戶」，收支統計不變"
           }
         }
       }
@@ -10255,6 +10487,30 @@
         }
       }
     },
+    "account.transfer.converted_note_format" : {
+      "comment" : "Note on a balance adjustment that used to be a transfer. %@ is the name of the other account, which has been deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfer with %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与「%@」的转账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與「%@」的轉帳"
+          }
+        }
+      }
+    },
     "account.transfer.delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15807,6 +16063,834 @@
         }
       }
     },
+    "bean.jar.current.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One bean per expense. The lid goes on when the month ends."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一笔支出一颗豆，这个月过完就盖上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一筆支出一顆豆，這個月過完就蓋上。"
+          }
+        }
+      }
+    },
+    "bean.jar.empty.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each expense you record drops in a bean."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记一笔支出，就放进一颗。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記一筆支出，就放進一顆。"
+          }
+        }
+      }
+    },
+    "bean.jar.empty.headline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No beans yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有豆。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有豆。"
+          }
+        }
+      }
+    },
+    "bean.jar.headline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beans in the jar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攒了 %@ 颗豆。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攢了 %@ 顆豆。"
+          }
+        }
+      }
+    },
+    "bean.jar.headline.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bean in the jar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攒了 %@ 颗豆。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攢了 %@ 顆豆。"
+          }
+        }
+      }
+    },
+    "bean.jar.report" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View %@ Report"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看 %@的报告"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看 %@的報告"
+          }
+        }
+      }
+    },
+    "bean.shelf.beans" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beans"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 颗豆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 顆豆"
+          }
+        }
+      }
+    },
+    "bean.shelf.beans.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bean"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 颗豆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 顆豆"
+          }
+        }
+      }
+    },
+    "bean.shelf.beans.short" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beans"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 顆"
+          }
+        }
+      }
+    },
+    "bean.shelf.beans.short.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bean"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 顆"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ days recorded, %2$@ beans in the jar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记满 %1$@ 天，攒了 %2$@ 颗豆。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記滿 %1$@ 天，攢了 %2$@ 顆豆。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.caption.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ days recorded, %2$@ bean in the jar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记满 %1$@ 天，攒了 %2$@ 颗豆。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記滿 %1$@ 天，攢了 %2$@ 顆豆。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.days.spoken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ days recorded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经记了 %1$@ 天，一共要记 %2$@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經記了 %1$@ 天，一共要記 %2$@ 天"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.days_left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days to go"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还差 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差 %@ 天"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.days_left.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ day to go"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还差 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差 %@ 天"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.headline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First jar of the year, sealed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，封好了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，封好了。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year edition"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年特别版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年特別版"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ more days to seal it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还差 %@ 天，贴上封条。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差 %@ 天，貼上封條。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.progress.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ more day to seal it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还差 %@ 天，贴上封条。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差 %@ 天，貼上封條。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.rule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record on 10 days in January and this jar becomes a New Year edition."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 月记满 10 天，这一罐就是新年特别版。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 月記滿 10 天，這一罐就是新年特別版。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.share.headline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First jar of the year,\nsealed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，\n封好了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，\n封好了。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.stamp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1st"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "封"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "封"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.strip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First jar of 2027"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐"
+          }
+        }
+      }
+    },
+    "bean.shelf.entry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ jars so far"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攒了 %@ 罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攢了 %@ 罐"
+          }
+        }
+      }
+    },
+    "bean.shelf.entry.edition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year jar: %@ days to go"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，还差 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，還差 %@ 天"
+          }
+        }
+      }
+    },
+    "bean.shelf.entry.edition.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year jar: %@ day to go"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，还差 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐，還差 %@ 天"
+          }
+        }
+      }
+    },
+    "bean.shelf.entry.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One bean per expense, one jar a month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一笔支出一颗豆，一个月一罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一筆支出一顆豆，一個月一罐"
+          }
+        }
+      }
+    },
+    "bean.shelf.entry.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ jar so far"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攒了 %@ 罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "攢了 %@ 罐"
+          }
+        }
+      }
+    },
+    "bean.shelf.first.import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used another app before? Import your records and past months get jars too."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用别的 App 记过账？导入后，以前的月份也会有罐子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用別的 App 記過帳？匯入後，以前的月份也會有罐子。"
+          }
+        }
+      }
+    },
+    "bean.shelf.first.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the month ends, this jar gets its lid.\nNext month, a new jar joins it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个月过完，这一罐就盖上。\n下个月会多一只新罐子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個月過完，這一罐就蓋上。\n下個月會多一只新罐子。"
+          }
+        }
+      }
+    },
+    "bean.shelf.hint.closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %@ jar is closed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@这一罐盖好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@這一罐蓋好了"
+          }
+        }
+      }
+    },
+    "bean.shelf.hint.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看看"
+          }
+        }
+      }
+    },
+    "bean.shelf.hint.sealed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your New Year jar is sealed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐封好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐封好了"
+          }
+        }
+      }
+    },
+    "bean.shelf.jars" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ jars"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 罐"
+          }
+        }
+      }
+    },
+    "bean.shelf.jars.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ jar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 罐"
+          }
+        }
+      }
+    },
+    "bean.shelf.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bean Shelf"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆架"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆架"
+          }
+        }
+      }
+    },
     "bill.balance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17712,6 +18796,236 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看這一年的年度報告"
+          }
+        }
+      }
+    },
+    "bill.share.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One bean per expense. The more spent, the bigger."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一笔支出一颗豆，花得越多，豆越大。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一筆支出一顆豆，花得越多，豆越大。"
+          }
+        }
+      }
+    },
+    "bill.share.frequent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most beans"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多的豆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多的豆"
+          }
+        }
+      }
+    },
+    "bill.share.frequent.value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 顆"
+          }
+        }
+      }
+    },
+    "bill.share.headline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ beans in the jar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，攒了 %2$@ 颗豆。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，攢了 %2$@ 顆豆。"
+          }
+        }
+      }
+    },
+    "bill.share.headline.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ bean in the jar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，攒了 %2$@ 颗豆。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，攢了 %2$@ 顆豆。"
+          }
+        }
+      }
+    },
+    "bill.share.largest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biggest bean"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大的一颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大的一顆"
+          }
+        }
+      }
+    },
+    "bill.share.option.amounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Amounts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示金額"
+          }
+        }
+      }
+    },
+    "bill.share.option.largest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark the Biggest Bean"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标出最大的一颗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標出最大的一顆"
+          }
+        }
+      }
+    },
+    "bill.share.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        }
+      }
+    },
+    "bill.share.total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ spent in all."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一共花了 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一共花了 %@。"
           }
         }
       }
@@ -38292,198 +39606,6 @@
         }
       }
     },
-    "onboarding.accounts.amount.accessibility" : {
-      "comment" : "首次引导账户余额输入的辅助标签；%@ 为账户名称",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balance for %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的余额"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的餘額"
-          }
-        }
-      }
-    },
-    "onboarding.accounts.amount.placeholder" : {
-      "comment" : "首次引导账户余额输入的占位文字",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Optional"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可不填"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可不填"
-          }
-        }
-      }
-    },
-    "onboarding.accounts.currency" : {
-      "comment" : "首次引导建账户一步里显示当前记账币种的一行，%@ 为币种名称加符号，例如「美元 US$」。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Currency: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记账币种：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記帳幣別：%@"
-          }
-        }
-      }
-    },
-    "onboarding.accounts.currency.change" : {
-      "comment" : "首次引导建账户一步里「更改记账币种」的按钮。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改"
-          }
-        }
-      }
-    },
-    "onboarding.accounts.done" : {
-      "comment" : "首次引导选好账户后继续",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That's All"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "就这些"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "就這些"
-          }
-        }
-      }
-    },
-    "onboarding.accounts.message" : {
-      "comment" : "首次引导建账户的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick the ones you use. Balances can wait. Add bank cards and other accounts later on the Accounts tab."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选几个常用的，余额可以先不填。银行卡等其他账户，之后在账户页添加。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選幾個常用的，餘額可以先不填。銀行卡等其他帳戶，之後在帳戶頁新增。"
-          }
-        }
-      }
-    },
-    "onboarding.accounts.none" : {
-      "comment" : "首次引导不选账户直接继续",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skip for Now"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先不建账户"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先不建立帳戶"
-          }
-        }
-      }
-    },
-    "onboarding.accounts.title" : {
-      "comment" : "首次引导建账户的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Where's your money?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的钱放在哪？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的錢放在哪？"
-          }
-        }
-      }
-    },
     "onboarding.continue" : {
       "comment" : "首次引导各行的继续按钮",
       "extractionState" : "manual",
@@ -38508,198 +39630,6 @@
         }
       }
     },
-    "onboarding.history.privacy" : {
-      "comment" : "首次引导上方灰色小字：本地承诺",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ledger stays on this device"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账本只存在这台设备上"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳本只存在這台裝置上"
-          }
-        }
-      }
-    },
-    "onboarding.history.revise.hint" : {
-      "comment" : "首次引导点灰色小字回去修改的辅助提示",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Go back and change this."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到这一行修改。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到這一行修改。"
-          }
-        }
-      }
-    },
-    "onboarding.insight.spending.caption" : {
-      "comment" : "首次引导分类排行卡上的总额说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spent in the last 7 days"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "近 7 天支出"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "近 7 天支出"
-          }
-        }
-      }
-    },
-    "onboarding.insight.subscriptions.note" : {
-      "comment" : "首次引导「要扣多少」卡片底部的说明：扣费提醒要自己开，试用到期会问留着还是取消",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get reminded before charges, and choose to keep or cancel when a trial is ending."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "扣费前可以提醒你；试用快结束时，问你留着还是去取消。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "扣款前可以提醒你；試用快結束時，問你留著還是去取消。"
-          }
-        }
-      }
-    },
-    "onboarding.insight.tab.spending" : {
-      "comment" : "首次引导财务演示标签：分类排行",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Where"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "花在哪"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "花在哪"
-          }
-        }
-      }
-    },
-    "onboarding.insight.tab.subscriptions" : {
-      "comment" : "首次引导财务演示标签：订阅",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What's Due"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要扣多少"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要扣多少"
-          }
-        }
-      }
-    },
-    "onboarding.insight.tab.worth" : {
-      "comment" : "首次引导财务演示标签：净资产",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What's Left"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还剩多少"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還剩多少"
-          }
-        }
-      }
-    },
-    "onboarding.insight.title" : {
-      "comment" : "首次引导财务演示的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See where it goes, what's due, and what's left"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "钱去哪了、要扣多少，\n还剩多少，都看得到"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "錢去哪了、要扣多少，\n還剩多少，都看得到"
-          }
-        }
-      }
-    },
     "onboarding.landing.hint" : {
       "comment" : "首次引导结束时语音记账入口旁的提示",
       "extractionState" : "manual",
@@ -38720,342 +39650,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點這裡，說一句話就能記一筆"
-          }
-        }
-      }
-    },
-    "onboarding.opening.enter" : {
-      "comment" : "首次引导开场唯一的按钮，进入产品",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter {app}"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "进入{app}"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "進入{app}"
-          }
-        }
-      }
-    },
-    "onboarding.plant.failed" : {
-      "comment" : "首次引导写入失败的提示",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't save. Try again."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没写进去，再点一次试试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒寫進去，再點一次試試。"
-          }
-        }
-      }
-    },
-    "onboarding.plant.note" : {
-      "comment" : "首次引导小结末尾的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can change any of these in Settings."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这些随时可以在设置里改。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這些隨時可以在設定裡改。"
-          }
-        }
-      }
-    },
-    "onboarding.plant.note.replay" : {
-      "comment" : "重看引导时小结下方的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is a replay. Your settings and accounts won't change."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这是重看，不会改动你现有的设置和账户。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這是重看，不會改動你現有的設定和帳戶。"
-          }
-        }
-      }
-    },
-    "onboarding.plant.replayDone" : {
-      "comment" : "重看引导最后一页的按钮",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写好了"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "寫好了"
-          }
-        }
-      }
-    },
-    "onboarding.plant.revise.hint" : {
-      "comment" : "首次引导小结行的辅助提示",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Go back and change this."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到这一行修改。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到這一行修改。"
-          }
-        }
-      }
-    },
-    "onboarding.plant.start" : {
-      "comment" : "首次引导最后一页的按钮：写入设置并去记第一笔",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record Your First Entry"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始记第一笔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開始記第一筆"
-          }
-        }
-      }
-    },
-    "onboarding.plant.title" : {
-      "comment" : "首次引导小结的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your First Page"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的第一页"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的第一頁"
-          }
-        }
-      }
-    },
-    "onboarding.privacy.local.body" : {
-      "comment" : "首次引导本地承诺第一条的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "By default, your entries and accounts stay only on this device. You can record entries and view charts offline."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账目和账户默认都只存在这台设备上，不联网也能记账、看图表。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳目和帳戶預設都只存在這台裝置上，不連網也能記帳、看圖表。"
-          }
-        }
-      }
-    },
-    "onboarding.privacy.local.title" : {
-      "comment" : "首次引导本地承诺第一条的标题；只写已实现的事实",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No account or network needed"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不用登录，不用联网"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不用登入，不用連網"
-          }
-        }
-      }
-    },
-    "onboarding.privacy.signIn" : {
-      "comment" : "首次引导本地承诺页底部：给已有芽豆账号的人的登录入口",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Have a Yado account? Sign In"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已有芽豆账号？登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已有芽豆帳號？登入"
-          }
-        }
-      }
-    },
-    "onboarding.privacy.sync.body" : {
-      "comment" : "首次引导本地承诺第二条的说明。只能写传输加密：隐私政策写明云端没有端到端加密，不能写成加密存储。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloud sync is off by default, and signing in uploads nothing. If you turn it on, data is encrypted in transit and used only for sync. Turn it off or delete your cloud data anytime."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "云同步默认关闭，登录也不会自动上传。开启后全程加密传输，只用于同步，随时可以关掉、删除云端数据。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "雲端同步預設關閉，登入也不會自動上傳。開啟後全程加密傳輸，只用於同步，隨時可以關掉、刪除雲端資料。"
-          }
-        }
-      }
-    },
-    "onboarding.privacy.sync.title" : {
-      "comment" : "首次引导本地承诺第二条的标题：云同步",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sync is your call"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同步由你决定"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同步由你決定"
-          }
-        }
-      }
-    },
-    "onboarding.privacy.title" : {
-      "comment" : "首次引导本地承诺的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your ledger lives on this device."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的账本，只存在这台设备上。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的帳本，只存在這台裝置上。"
           }
         }
       }
@@ -39128,78 +39722,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "午餐"
-          }
-        }
-      }
-    },
-    "onboarding.sample.subscription.ai" : {
-      "comment" : "首次引导示例订阅：AI 助手（通用叫法，不写真实品牌）",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI assistant"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 助手"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 助手"
-          }
-        }
-      }
-    },
-    "onboarding.sample.subscription.cloud" : {
-      "comment" : "首次引导示例订阅：云盘（通用叫法，不写真实品牌）",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloud storage"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "云盘"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "雲端硬碟"
-          }
-        }
-      }
-    },
-    "onboarding.sample.subscription.video" : {
-      "comment" : "首次引导示例订阅：视频会员（通用叫法，不写真实品牌）",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video streaming"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频会员"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "影音會員"
           }
         }
       }
@@ -39296,54 +39818,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在"
-          }
-        }
-      }
-    },
-    "onboarding.screenshot.footnote" : {
-      "comment" : "首次引导截图记账演示的页尾：之后去哪里打开",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is a sample. Turn it on later in Profile › Settings › Screenshot Bookkeeping. Setup takes about a minute."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这是示例。之后在「我的 › 设置 › 截图记账」打开，跟着几步设好，约 1 分钟。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這是範例。之後在「我的 › 設定 › 截圖記帳」開啟，跟著幾步設定好，約 1 分鐘。"
-          }
-        }
-      }
-    },
-    "onboarding.screenshot.message" : {
-      "comment" : "首次引导截图记账演示的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After you pay, stay on the receipt and double-tap the back of your phone. A few seconds later, a notification shows what was recorded. No need to open the app."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "付完款，停在付款结果页，敲两下手机背面。几秒后通知告诉你记了哪一笔，不用打开 App。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "付完款，停在付款結果頁，敲兩下手機背面。幾秒後通知會告訴你記了哪一筆，不用打開 App。"
           }
         }
       }
@@ -39660,54 +40134,6 @@
         }
       }
     },
-    "onboarding.signIn.later" : {
-      "comment" : "首次引导登录邀请：以后再说",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maybe Later"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以后再说"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以後再說"
-          }
-        }
-      }
-    },
-    "onboarding.signIn.note" : {
-      "comment" : "首次引导登录邀请下方的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signing in doesn't upload your ledger. Sync is up to you."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录不会上传账本，同不同步由你决定。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入不會上傳帳本，同不同步由你決定。"
-          }
-        }
-      }
-    },
     "onboarding.skip" : {
       "comment" : "首次引导右上角的跳过",
       "extractionState" : "manual",
@@ -39728,174 +40154,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "略過"
-          }
-        }
-      }
-    },
-    "onboarding.summary.account.signedIn" : {
-      "comment" : "首次引导小结：已登录账号；%@ 为昵称",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yado account: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆账号：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆帳號：%@"
-          }
-        }
-      }
-    },
-    "onboarding.summary.account.signedIn.noname" : {
-      "comment" : "首次引导小结：已登录但没有昵称",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yado account: signed in"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆账号：已登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆帳號：已登入"
-          }
-        }
-      }
-    },
-    "onboarding.summary.accounts" : {
-      "comment" : "首次引导小结：建的账户；%@ 为账户名称列表",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accounts: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账户：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳戶：%@"
-          }
-        }
-      }
-    },
-    "onboarding.summary.accounts.cloud" : {
-      "comment" : "首次引导小结：账户从云端同步",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accounts: synced from the cloud"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账户：已从云端同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳戶：已從雲端同步"
-          }
-        }
-      }
-    },
-    "onboarding.summary.accounts.none" : {
-      "comment" : "首次引导小结：没有建账户",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accounts: none yet"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账户：先不建"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳戶：先不建立"
-          }
-        }
-      }
-    },
-    "onboarding.summary.storage.cloud" : {
-      "comment" : "首次引导小结：账本已开启同步",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ledger: syncing to the cloud"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账本：已开启云同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳本：已開啟雲端同步"
-          }
-        }
-      }
-    },
-    "onboarding.summary.storage.local" : {
-      "comment" : "首次引导小结：账本存在哪里",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ledger: on this device only"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账本：只存在本机"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳本：只存在本機"
           }
         }
       }
@@ -40164,114 +40422,6 @@
         }
       }
     },
-    "onboarding.voice.footnote" : {
-      "comment" : "首次引导语音演示下方的说明；%lld 是未登录的免费试用次数；语音需要联网识别",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "This is an example and won't touch your ledger. Without signing in, you can try it %lld time for free; speech is recognized online."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "This is an example and won't touch your ledger. Without signing in, you can try it %lld times for free; speech is recognized online."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这是示例，不会写进你的账本。不登录可以免费试用 %lld 次，说的话要联网识别。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這是範例，不會寫進你的帳本。不登入可以免費試用 %lld 次，說的話要連網辨識。"
-          }
-        }
-      }
-    },
-    "onboarding.voice.message" : {
-      "comment" : "首次引导语音演示的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One sentence can add several entries, and delete or fix others too. Tap any result to see it."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一句话里可以同时记好几笔，也能顺手删掉、改掉。记好的每一笔，点一下就能查看。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一句話裡可以同時記好幾筆，也能順手刪掉、改掉。記好的每一筆，點一下就能查看。"
-          }
-        }
-      }
-    },
-    "onboarding.voice.play" : {
-      "comment" : "首次引导播放示例句的按钮",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Play the Example"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "说出示例句"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "說出範例句"
-          }
-        }
-      }
-    },
-    "onboarding.voice.segment.coffee" : {
-      "comment" : "首次引导示例句第三段：删除咖啡",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "delete this morning's coffee"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "早上那杯咖啡删掉"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "早上那杯咖啡刪掉"
-          }
-        }
-      }
-    },
     "onboarding.voice.segment.lunch" : {
       "comment" : "首次引导示例句第一段：新增午饭",
       "extractionState" : "manual",
@@ -40345,25 +40495,169 @@
       }
     },
     "onboarding.voice.title" : {
-      "comment" : "首次引导语音演示的标题",
+      "comment" : "首次引导「说一句」那一幕的标题，和「敲两下，就记好了」成对",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Say it once, log several"
+            "value" : "One sentence. Recorded."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "说一句，记好几笔"
+            "value" : "说一句，就记好了"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "說一句，記好幾筆"
+            "value" : "說一句，就記好了"
+          }
+        }
+      }
+    },
+    "onboarding.year.title" : {
+      "comment" : "首次引导「一年」那一幕的标题，分两行写",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep going, and\nsee your whole year"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直记下去，\n看见自己的一年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直記下去，\n看見自己的一年"
+          }
+        }
+      }
+    },
+    "onboarding.device.title" : {
+      "comment" : "首次引导最后一幕的标题；%@ 是设备名，iPhone 或 iPad",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only on this %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只存在这台 %@ 上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只存在這台 %@ 上"
+          }
+        }
+      }
+    },
+    "onboarding.device.message" : {
+      "comment" : "首次引导最后一幕的说明；必须与隐私政策一致",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By default, your entries stay only on this device. Record and view charts offline. Cloud sync is off until you turn it on."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账目默认只存在这台设备上，不联网也能记账、看图表。云同步默认关闭，开不开由你决定。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳目預設只存在這台裝置上，不連網也能記帳、看圖表。雲端同步預設關閉，開不開由你決定。"
+          }
+        }
+      }
+    },
+    "onboarding.device.open" : {
+      "comment" : "首次引导最后一幕的主按钮，点了进首页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open My Ledger"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开我的账本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開我的帳本"
+          }
+        }
+      }
+    },
+    "onboarding.device.signIn" : {
+      "comment" : "首次引导最后一幕：给已有芽豆账号的人的登录入口",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Have a Yado account? Sign In"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有芽豆账号？登录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有芽豆帳號？登入"
+          }
+        }
+      }
+    },
+    "onboarding.hint.advance" : {
+      "comment" : "首次引导底部的小字：引导自己会放，轻点可以快进",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to skip ahead"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点屏幕，快进"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輕點螢幕，快轉"
           }
         }
       }
@@ -43517,30 +43811,6 @@
         }
       }
     },
-    "screenshot.intro.footnote" : {
-      "comment" : "截图记账介绍（升级后弹一次）：演示下面的一句，说明这是示例、设置要多久、之后去哪里找",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is a sample. Setup takes about a minute. You can also find it later in Profile › Settings › Screenshot Bookkeeping."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这是示例。跟着几步设好，约 1 分钟；之后也能在「我的 › 设置 › 截图记账」打开。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這是範例。跟著幾步設定好，約 1 分鐘；之後也能在「我的 › 設定 › 截圖記帳」開啟。"
-          }
-        }
-      }
-    },
     "screenshot.intro.later" : {
       "comment" : "截图记账介绍（升级后弹一次）：关掉弹层，之后不再弹",
       "extractionState" : "manual",
@@ -43561,6 +43831,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以後再說"
+          }
+        }
+      }
+    },
+    "screenshot.intro.message" : {
+      "comment" : "截图记账介绍（升级后弹一次）：标题下面唯一的一句，只说这是什么功能，不写怎么用、去哪里设置",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot Bookkeeping: record a payment without opening the app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记账：付完款，不用打开 App 就能记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記帳：付完款，不用打開 App 就能記。"
           }
         }
       }

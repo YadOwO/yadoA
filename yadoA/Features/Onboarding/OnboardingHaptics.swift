@@ -5,8 +5,8 @@ import SwiftUI
 ///
 /// - 墨水写字时一层很轻的“笔尖划纸”纹理，长短跟着这一行的书写时长；
 /// - 豆子落到纸上是整段最重的一下，紧跟一次回弹的余震；
-/// - 记下一笔是清脆的一下，删掉一笔稍重稍闷；
-/// - 第一页每写出一行清单清脆的一下，芽跟着长一节时一小段笔尖纹理；豆子落到芽尖时同样是最重的一下；
+/// - 记下一笔、线首尾合上是清脆的一下；
+/// - 敲两下手机背面是两下短促的轻敲；一年的曲线每走过一个月是一下选择触感；
 /// - 撕下这页纸是一段由弱到强的纹理。
 ///
 /// 设备不支持 Core Haptics 或引擎启动失败时退回 `AppHaptics`；同样受设置里的触感开关控制。
@@ -107,17 +107,6 @@ final class OnboardingHaptics {
         play([transient(at: 0, intensity: 0.6, sharpness: 0.8)], fallback: .commit)
     }
 
-    /// 划掉一笔：划线开始时一下稍重稍闷，跟着一小段划过纸面的纹理。
-    ///
-    /// - Parameter duration: 划线的书写时长。
-    func strike(duration: Double) {
-        PromoRecording.core("onboarding.strike", ["duration": duration])
-        play([
-            transient(at: 0, intensity: 0.75, sharpness: 0.35),
-            continuous(at: 0.02, duration: duration, intensity: 0.3, sharpness: 0.2),
-        ], fallback: .destructive)
-    }
-
     /// 敲两下手机背面：两下短促的轻敲，间隔和真的轻点背面差不多。
     ///
     /// - Parameter interval: 两下之间隔多久，单位为秒，和演示里两圈波纹的间隔一致。
@@ -129,37 +118,10 @@ final class OnboardingHaptics {
         ], fallback: .tap)
     }
 
-    /// 一张卡片拍到纸上：比记一笔重、比豆子落定轻。
-    func slap() {
-        PromoRecording.core("onboarding.slap")
-        play([
-            transient(at: 0, intensity: 0.75, sharpness: 0.45),
-            transient(at: 0.09, intensity: 0.25, sharpness: 0.3),
-        ], fallback: .tap)
-    }
-
     /// 选择变化：翻卡、选中选项。
     func selection() {
         PromoRecording.core("onboarding.selection")
         play([transient(at: 0, intensity: 0.45, sharpness: 0.6)], fallback: .selection)
-    }
-
-    /// 一组小东西依次出现，每个一下，越往后越轻。
-    ///
-    /// - Parameters:
-    ///   - count: 个数。
-    ///   - interval: 相邻两个出现的间隔，单位为秒。
-    func ripple(count: Int, interval: Double) {
-        guard count > 0 else { return }
-        PromoRecording.core("onboarding.ripple", ["count": count, "interval": interval])
-        let events = (0..<count).map { index in
-            transient(
-                at: Double(index) * interval,
-                intensity: max(0.2, 0.5 - Float(index) * 0.06),
-                sharpness: 0.55
-            )
-        }
-        play(events, fallback: .selection)
     }
 
     /// 完成：整段引导里的成功提示，使用系统的成功触感。

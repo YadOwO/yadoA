@@ -17,7 +17,14 @@ struct AccountDetailView: View {
     @State private var isRestoreActionFailed = false
     @State private var isLifecyclePlanLoadFailed = false
     @State private var isLifecycleStateChanged = false
-    @State private var lifecyclePlan: AccountDisposalPlan?
+    @State private var lifecycleRequest: AccountLifecycleRequest?
+
+    /// 账户刚被删除，确认页收起后要离开这一页。
+    @State private var isAccountDeleted = false
+
+    @Environment(\.dismiss) private var dismiss
+    /// 右栏根页面关掉自己的动作；不是右栏根页面时为 nil。
+    @Environment(\.tabDetailClose) private var closeDetail
 
     /// 导航栈传入的稳定账户标识。
     let accountID: UUID
@@ -58,12 +65,13 @@ struct AccountDetailView: View {
                     isRestoreActionFailed = true
                 }
             },
-            onManageLifecycle: { accountID in
+            onManageLifecycle: { accountID, kind in
                 do {
-                    lifecyclePlan = try LocalAccountRepository(container: modelContext.container)
+                    let plan = try LocalAccountRepository(container: modelContext.container)
                         .disposalPlan(for: accountID, locale: locale)
+                    lifecycleRequest = AccountLifecycleRequest(plan: plan, kind: kind)
                 } catch {
-                    lifecyclePlan = nil
+                    lifecycleRequest = nil
                     isLifecyclePlanLoadFailed = true
                 }
             }
@@ -149,29 +157,40 @@ struct AccountDetailView: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .sheet(item: $lifecyclePlan) { plan in
+        .sheet(item: $lifecycleRequest, onDismiss: leaveIfDeleted) { request in
             NavigationStack {
                 AccountLifecycleSheet(
-                    plan: plan,
+                    request: request,
                     save: { expectation in
                         try LocalAccountRepository(container: modelContext.container)
-                            .dispose(expectation)
+                            .dispose(expectation, locale: locale)
                     },
                     onSaved: {
-                        lifecyclePlan = nil
+                        isAccountDeleted = request.kind == .delete
+                        lifecycleRequest = nil
                         queryRefreshToken = UUID()
                     },
                     onNeedsRefresh: {
-                        lifecyclePlan = nil
+                        lifecycleRequest = nil
                         queryRefreshToken = UUID()
                         isLifecycleStateChanged = true
                     }
                 )
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents(request.detents)
             .presentationDragIndicator(.visible)
         }
         .paperPage()
+    }
+
+    /// 确认页收起后，账户已删除就离开详情，不停在「账户不存在」的空页面上。
+    private func leaveIfDeleted() {
+        guard isAccountDeleted else { return }
+        if let closeDetail {
+            closeDetail()
+        } else {
+            dismiss()
+        }
     }
 
     /// 删除一笔转账并刷新详情；失败时提示，余额保持不变。
@@ -223,8 +242,8 @@ private struct AccountDetailQueryContent: View {
     /// 停用账户点击恢复后的回调。
     let onRestore: (UUID) -> Void
 
-    /// 启用账户打开删除/停用确认流程的回调。
-    let onManageLifecycle: (UUID) -> Void
+    /// 打开停用或删除确认页的回调。
+    let onManageLifecycle: (UUID, AccountLifecycleRequest.Kind) -> Void
 
     /// 创建仅查询目标 UUID 的详情内容。
     init(
@@ -235,7 +254,7 @@ private struct AccountDetailQueryContent: View {
         onEditAccount: @escaping (Account) -> Void,
         onSetDefault: @escaping (UUID) -> Void,
         onRestore: @escaping (UUID) -> Void,
-        onManageLifecycle: @escaping (UUID) -> Void
+        onManageLifecycle: @escaping (UUID, AccountLifecycleRequest.Kind) -> Void
     ) {
         let targetAccountID = accountID
         self.accountID = targetAccountID
@@ -397,22 +416,29 @@ private struct AccountDetailQueryContent: View {
                 }
             }
             if presentation.isActive {
-                // 没有流水的账户可以直接删除；记过账的只能停用，菜单按实际会发生的操作命名。
-                let canDelete = transactions.isEmpty
                 ToolbarItem(placement: .secondaryAction) {
-                    Button(role: canDelete ? .destructive : nil) {
-                        onManageLifecycle(account.id)
+                    Button {
+                        onManageLifecycle(account.id, .deactivate)
                     } label: {
                         Label(
-                            AccountLocalization.string(
-                                canDelete ? "account.lifecycle.delete_account" : "account.lifecycle.deactivate",
-                                locale: locale
-                            ),
-                            systemImage: canDelete ? "trash" : "pause.circle"
+                            AccountLocalization.string("account.lifecycle.deactivate", locale: locale),
+                            systemImage: "pause.circle"
                         )
                     }
-                    .accessibilityIdentifier("account-detail-lifecycle")
+                    .accessibilityIdentifier("account-detail-deactivate")
                 }
+            }
+            // 已停用的账户也能直接删除，不用先恢复
+            ToolbarItem(placement: .secondaryAction) {
+                Button(role: .destructive) {
+                    onManageLifecycle(account.id, .delete)
+                } label: {
+                    Label(
+                        AccountLocalization.string("account.lifecycle.delete_account", locale: locale),
+                        systemImage: "trash"
+                    )
+                }
+                .accessibilityIdentifier("account-detail-delete")
             }
         }
     }

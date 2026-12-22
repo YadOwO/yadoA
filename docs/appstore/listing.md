@@ -50,8 +50,35 @@ App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳�
 - **描述**：在「克制审美」一段后面加「敲两下截图记账（会员）」一段（中文三条、英文两条）；日常工具里加「导入其他记账 App 的账单，不需要会员」（英文放不下，只写在中文）；会员段补上截图记账、年度报告、导出为 Excel，「不需要会员」那句补上导入账单，并把「数据导出」写成「导出全部数据」，和会员的「导出为 Excel」分开。英文线上已 3998/4000，为放下新段落，删了开头第二段的最后一句、AI 点数和会员段里几处重复的半句，没有动审核必需的条款。
 - **关键词**：简繁各加「截屏记账、截图记账、自动记账」（繁体「截屏記帳、截圖記帳、自動記帳」），去掉「存钱、明细、提醒」（「省钱」还在）；英文加 `screenshot`，去掉 `cash,card`。
 - **不写「Beta」**：商店文字里写 beta 容易被审核按 2.2（测试版不上架）挑出来；App 里和官网照常标 Beta。
-- **先不写「不存相册」**：快捷指令「截屏」动作截的图进不进相册，苹果没有官方说法；维护者真机试过、确认最近项目里没多出截图后，再在描述里加「截图不存进相册」。
+- **「截图不存进相册」**：苹果对快捷指令「截屏」动作截的图进不进相册没有官方说法；2026-12-21 维护者用 TestFlight 1.5 (4) 真机试过，相册里没多出截图，描述的截图记账一段加上了这句。英文为了放下这句，删了「日常工具」里重复的 ledger currency settings（会员段「不需要会员」那句还有），通知那句缩成 shows the entry。
 - **锁屏**：写「手机锁着时要先解锁才会记」，不写「锁屏不触发」：Intent 要求解锁，面容 ID 当场解开时会接着记。
+
+## 2026-12-21 ASO 更新（随下个版本提审）
+
+目的是多拿搜索下载：12-10 到 12-20 的 123 次首次下载里有 101 次来自 App Store 搜索（包括看了帖子再搜名字的人）。宣传文本、描述、截图都不动，只改名称、副标题和关键词。
+
+- **名称**（简繁）把「极简丝滑记账」调成「丝滑极简记账」，字数不变，维护者 2026-12-21 同意：名称里有了连着的「极简记账」；改之前搜这个词找不到芽豆，可能是中间隔了「丝滑」。英文名称不动。
+- **副标题**从讲美感改成讲功能，维护者 2026-12-21 同意；美感留给截图和宣传文本。原来的「温润纸墨」「流畅跟手」几乎没人搜。
+- **简繁关键词**：去掉和副标题重复的「语音记账、订阅管理」，多数词去掉「记账」两个字，腾出的位置补「多币种、汇率、海外、留学生、流水账、导入、小组件」。
+- **英文关键词**：`voice`、`spending` 移到副标题，补 `simple`、`journal`、`currency`。
+- **英式英文关键词**改填简体中文，见「英式英文关键词」下面的说明。
+
+改之前的大致排名（2026-12-21，App Store 搜索接口，每个词最多看约 250 名，和手机上看到的可能差几名；上线两周后再查一次对比）：
+
+| 中国区 | 排名 | 中国区 | 排名 |
+| --- | --- | --- | --- |
+| 多账户记账 | 1 | 语音记账 | 20 |
+| 周期记账 | 3 | 信用卡记账 | 22 |
+| 小票记账 | 12 | 手账记账 | 23 |
+| 截图记账 | 14 | 个人记账 | 34 |
+| 外币记账 | 15 | 家庭记账 | 38 |
+| 订阅记账 | 15 | 日常记账 | 43 |
+| 拍照记账 | 17 | AI记账 | 209 |
+| 账户管理 | 19 | 自动记账 | 218 |
+
+没搜到：极简记账、订阅管理、多币种记账、海外记账、留学生记账、本地记账、导入账单、记账小组件、开销记录、自动续费管理。美区查了 17 个英文词，也都没搜到。
+
+如果两周后「截图记账」「周期记账」「外币记账」明显掉了，或英式英文那一栏的词一个都没出现，就把对应的改动退回去。
 
 ## 〇、怎么用
 
@@ -67,10 +94,10 @@ App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳�
 | 字段 | 苹果上限 | zh-Hans 字数 | en-US 字数 | zh-Hant 字数 | en-GB 字数 |
 | --- | --- | --- | --- | --- | --- |
 | 名称 | 30 | 23 | 27 | 23 | 27 |
-| 副标题 | 30 | 19 | 30 | 19 | 30 |
+| 副标题 | 30 | 17 | 30 | 17 | 30 |
 | 宣传文本 | 170 | 110 | 168 | 110 | 168 |
-| 描述 | 4000 | 1878 | 3995 | 1892 | 3995 |
-| 关键词 | 100 | 99 | 98 | 96 | 98 |
+| 描述 | 4000 | 1886 | 3996 | 1901 | 3996 |
+| 关键词 | 100 | 99 | 95 | 99 | 96 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
 
@@ -189,7 +216,7 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 
 <!-- field: zh-Hans name -->
 ```
-芽豆账本 - 极简丝滑记账·多账户收支账单软件
+芽豆账本 - 丝滑极简记账·多账户收支账单软件
 ```
 字数：23 / 30
 
@@ -197,9 +224,9 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 
 <!-- field: zh-Hans subtitle -->
 ```
-温润纸墨手账，流畅跟手的日常开销财务本
+语音记账·订阅管理·日常开销手账本
 ```
-字数：19 / 30
+字数：17 / 30
 
 ### 宣传文本
 
@@ -225,7 +252,7 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 【敲两下截图记账（会员）】
 · 付完款停在付款结果页，敲两下 iPhone 背面（或按操作按钮），后台自动记一笔，不用打开 App；通知告诉你记了哪一笔，点一下就能查看。
 · 识别方式二选一：本机识别不联网、不用 AI 点数，支持常见的付款结果页和账单详情页；AI 识别能认更多版式，每张消耗 AI 点数，需要登录、联网。
-· 同一张截图 24 小时内不会重复记，也不再扣点；手机锁着时要先解锁才会记。
+· 截图不存进相册；同一张截图 24 小时内不会重复记，也不再扣点；手机锁着时要先解锁才会记。
 
 【账户与净资产】
 · 现金、储蓄卡、信用卡、虚拟账户、投资、负债、债权，都可以建成账户，放在一处看。
@@ -271,17 +298,17 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 用户协议（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隐私政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1878 / 4000
+字数：1886 / 4000
 
 ### 关键词
 
 <!-- field: zh-Hans keywords -->
 ```
-记账app,个人记账,家庭记账,截屏记账,截图记账,自动记账,花销,消费,流水,余额,信用卡,银行卡,钱包,现金,订阅管理,周期记账,语音记账,AI记账,拍照记账,小票,图表,分类,备份,外币,省钱
+截图记账,周期记账,自动,截屏,AI,拍照,小票,外币,多币种,汇率,海外,留学生,个人,家庭,生活,信用卡,银行卡,钱包,现金,余额,流水账,消费,花销,明细,图表,分类,导入,小组件,备份,省钱
 ```
 字数：99 / 100
 
-选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、账本、语音记账、多账户、自动记账、记账软件、敲两下、收支、余额）；「家庭」「个人」与名称里的「记账」自动组合；为了上架，名称、副标题、关键词都不写「资产」，所以也没有「净资产」；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
+选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、账本、极简、丝滑、多账户、收支、账单、软件、语音、订阅、管理、日常、开销、手账）；「自动」「外币」「小票」这类词和名称里的「记账」自动组合，不用再带「记账」两个字，只有已经排在前面的「截图记账」「周期记账」保留整词；为了上架，名称、副标题、关键词都不写「资产」，所以也没有「净资产」；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
 
 ## 三、英文（en-US）
 
@@ -299,7 +326,7 @@ Yado Asset: Expense Tracker
 
 <!-- field: en-US subtitle -->
 ```
-Silky, Fluid Money & Net Worth
+Voice Spending Log & Net Worth
 ```
 字数：30 / 30
 
@@ -325,8 +352,8 @@ CRAFTED DESIGN & SILKY INTERACTION
 • Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
-• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows what was recorded.
-• Read it on device (offline, no AI points) or with AI (uses AI points).
+• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
+• Read it on device (offline, no AI points) or with AI (uses AI points). Screenshots aren't saved to Photos.
 
 ACCOUNTS AND NET WORTH
 • Cash, debit cards, credit cards, virtual accounts, investments, debts and receivables in one view.
@@ -340,7 +367,7 @@ CHARTS
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
 • Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
 • Recurring: rent and regular items log automatically when due. Up to 3, or unlimited with Yado Asset Plus.
-• Daily reminder, keyword/date search, custom categories, and ledger currency settings.
+• Daily reminder, keyword/date search and custom categories.
 • Foreign-currency entries (Yado Asset Plus): record in another currency, converted to your main currency.
 
 OPTIONAL VOICE ENTRY & YADO ASSISTANT
@@ -368,17 +395,17 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3995 / 4000
+字数：3996 / 4000
 
 ### 关键词
 
 <!-- field: en-US keywords -->
 ```
-ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receipt,voice,ai,minimal
+simple,minimal,screenshot,receipt,subscription,recurring,bill,income,ledger,journal,currency,ai
 ```
-字数：98 / 100
+字数：95 / 100
 
-选词的原则同中文：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的 Yado、Asset、AI、Expense、Tracker、Voice、Bookkeeping、Net、Worth（单复数算同一个词，所以也不写 expenses）；不写别家的商标；没有 budget，因为 App 没有预算功能。「net worth」中间的空格是词内的空格，不是逗号后的空格。
+选词的原则同中文：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的 Yado、Asset、Expense、Tracker、Voice、Spending、Log、Net、Worth（单复数算同一个词，所以也不写 expenses）；不写别家的商标；没有 budget，因为 App 没有预算功能。
 
 ## 三之二、繁體中文（zh-Hant）和英式英文（en-GB）
 
@@ -388,7 +415,7 @@ ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receip
 
 <!-- field: zh-Hant name -->
 ```
-芽豆帳本 - 極簡絲滑記帳·多帳戶收支帳單軟體
+芽豆帳本 - 絲滑極簡記帳·多帳戶收支帳單軟體
 ```
 字数：23 / 30
 
@@ -396,9 +423,9 @@ ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receip
 
 <!-- field: zh-Hant subtitle -->
 ```
-溫潤紙墨手帳，流暢跟手的日常開銷財務本
+語音記帳·訂閱管理·日常開銷手帳本
 ```
-字数：19 / 30
+字数：17 / 30
 
 ### 繁體宣傳文本
 
@@ -424,7 +451,7 @@ ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receip
 【敲兩下截圖記帳（會員）】
 · 付完款停在付款結果頁，敲兩下 iPhone 背面（或按動作按鈕），背景自動記一筆，不用開啟 App；通知告訴你記了哪一筆，點一下就能查看。
 · 辨識方式二選一：本機辨識不連網、不用 AI 點數，支援常見的付款結果頁和帳單詳情頁；AI 辨識能認更多版式，每張消耗 AI 點數，需要登入、連網。
-· 同一張截圖 24 小時內不會重複記，也不再扣點；手機鎖著時要先解鎖才會記。
+· 截圖不會存進相簿；同一張截圖 24 小時內不會重複記，也不再扣點；手機鎖著時要先解鎖才會記。
 
 【帳戶與淨資產】
 · 現金、金融卡、信用卡、虛擬帳戶、投資、負債、債權，都可以建成帳戶，放在一起看。
@@ -470,15 +497,15 @@ ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receip
 使用者條款（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隱私權政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1892 / 4000
+字数：1901 / 4000
 
 ### 繁體關鍵詞
 
 <!-- field: zh-Hant keywords -->
 ```
-記帳app,個人記帳,家庭記帳,截屏記帳,截圖記帳,自動記帳,花費,消費,餘額,信用卡,金融卡,錢包,現金,訂閱管理,週期記帳,語音記帳,AI記帳,拍照記帳,收據,圖表,分類,備份,外幣,省錢
+截圖記帳,週期記帳,自動,截屏,AI,拍照,收據,外幣,多幣別,匯率,海外,留學生,個人,家庭,生活,信用卡,金融卡,錢包,現金,餘額,流水帳,消費,花費,明細,圖表,分類,匯入,小工具,備份,省錢
 ```
-字数：96 / 100
+字数：99 / 100
 
 ### 英式英文名称
 
@@ -492,7 +519,7 @@ Yado Asset: Expense Tracker
 
 <!-- field: en-GB subtitle -->
 ```
-Silky, Fluid Money & Net Worth
+Voice Spending Log & Net Worth
 ```
 字数：30 / 30
 
@@ -518,8 +545,8 @@ CRAFTED DESIGN & SILKY INTERACTION
 • Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
-• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows what was recorded.
-• Read it on device (offline, no AI points) or with AI (uses AI points).
+• On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
+• Read it on device (offline, no AI points) or with AI (uses AI points). Screenshots aren't saved to Photos.
 
 ACCOUNTS AND NET WORTH
 • Cash, debit cards, credit cards, virtual accounts, investments, debts and receivables in one view.
@@ -533,7 +560,7 @@ CHARTS
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
 • Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
 • Recurring: rent and regular items log automatically when due. Up to 3, or unlimited with Yado Asset Plus.
-• Daily reminder, keyword/date search, custom categories, and ledger currency settings.
+• Daily reminder, keyword/date search and custom categories.
 • Foreign-currency entries (Yado Asset Plus): record in another currency, converted to your main currency.
 
 OPTIONAL VOICE ENTRY & YADO ASSISTANT
@@ -561,17 +588,21 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3995 / 4000
+字数：3996 / 4000
 
 ### 英式英文关键词
 
 <!-- field: en-GB keywords -->
 ```
-ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receipt,voice,ai,minimal
+极简记账,记账本,记账软件,订阅记账,手账本,账户管理,账单管理,开销记录,会员订阅,自动续费,本地记账,海外记账,留学生记账,多币种记账,记账小组件,AI记账本,语音记账本,导入账单,流水账
 ```
-字数：98 / 100
+字数：96 / 100
+
+这一栏故意填简体中文：中国大陆的商店支持简体中文和英式英文两种语言，业内普遍认为两种语言的关键词都会参与搜索（苹果只公布了每个商店支持哪些语言，没有明说这一点，所以当作一次试验）。不同语言的词不会跨语言组合，所以这里每个词都写完整，不靠名称里的「记账」去拼。代价是英国、新加坡等显示英式英文的商店只剩名称和副标题里的英文词。
 
 ## 三之三、1.5 版本更新说明（What's New）
+
+这一版写得太长，只作存档；以后照「三之四」的规矩写。
 
 提审 1.5 时直接复制到 App Store Connect 的「此版本的新增内容」（不计入第八节字段检查，但同样不写「Beta」「最」、不写 iPad）。对照 1.4.1（main 上 f12c73a）之后合进来的功能写：截图记账（会员）、导出为 Excel（会员）、导入账单改成不要会员、新手引导的截图记账演示、宽屏两栏细节、新版本提醒可稍后或跳过。
 
@@ -603,6 +634,51 @@ ledger,bookkeeping,screenshot,spending,income,bill,subscription,recurring,receip
 • New: Export to Excel (Yado Asset Plus): your records as a spreadsheet, ready for your computer.
 • Importing bills from other apps no longer needs Yado Asset Plus.
 • Onboarding now shows Screenshot Bookkeeping; refined two-column wide layout and interactions; update reminders can wait 3 days or skip a version.
+```
+
+## 三之四、1.6 版本更新说明（What's New）
+
+**版本号暂写 1.6，由维护者最后定。** 提审时直接复制到「此版本的新增内容」。对照 1.5（build 4，合并 `60d6d69`）之后合进 dev 的功能写，截至 2026-12-21 的 `93046ca`；提审前再有新功能合进来，按下面的规矩增减。
+
+没写的：首次引导改版（老用户看不到）、评分弹窗时机、问题修复。如果 1 月过后才上线，删掉「新年特别版」那一条。
+
+### 更新说明怎么写（1.6 起都照这样）
+
+App 里的「发现新版本」弹窗原样显示这段文字，写长了就是给用户添负担。维护者 2026-12-21 定的规矩：
+
+- 一个功能一行、一句话，只说有什么；不讲怎么用、不写设置路径和规则细节，想看的人自己进去看。
+- 只挑用户会在意的，三到五条；中文一行尽量不超过 18 个字，手机上不折行。
+- 小修小补合成一句，或者不写。
+- 会员功能仍然在后面标「（会员）」（英文 Yado Asset Plus），第一节第 3 条不能写的话同样适用。
+
+### 简体中文（zh-Hans）
+
+```
+· 豆架：一笔支出一颗豆，一个月一罐
+· 1 月有新年特别版的罐子
+· 月度报告可以分享成图片
+· 记过账的账户也能永久删除
+· 银行卡可以更换所属银行
+```
+
+### 繁體中文（zh-Hant）
+
+```
+· 豆架：一筆支出一顆豆，一個月一罐
+· 1 月有新年特別版的罐子
+· 月度報告可以分享成圖片
+· 記過帳的帳戶也能永久刪除
+· 銀行卡可以更換所屬銀行
+```
+
+### 英文（en-US / en-GB）
+
+```
+• Bean Shelf: a jar of beans for each month
+• A special New Year jar in January
+• Share your Monthly Report as an image
+• Permanently delete accounts that have entries
+• Change the bank on your cards
 ```
 
 ## 四、App 信息
@@ -786,10 +862,10 @@ LABELS = {"name": "名称", "subtitle": "副标题", "promo": "宣传文本", "d
 # 关键词里不能重复名称和副标题里的词（名称、副标题、关键词三个字段的词是合在一起搜的）
 # 中文按子串比较，英文按单词比较（单复数算同一个词）；「记账」「账本」这类单字级的重叠不查，只查整词
 NAME_WORDS = {
-    "zh-Hans": ["芽豆", "账本", "极简", "丝滑", "多账户", "收支", "账单", "软件", "纸墨", "手账", "流畅", "跟手", "日常", "开销", "财务"],
-    "zh-Hant": ["芽豆", "帳本", "極簡", "絲滑", "多帳戶", "收支", "帳單", "軟體", "紙墨", "手帳", "流暢", "跟手", "日常", "開銷", "財務"],
-    "en-US": ["yado", "asset", "expense", "tracker", "silky", "fluid", "money", "net", "worth"],
-    "en-GB": ["yado", "asset", "expense", "tracker", "silky", "fluid", "money", "net", "worth"],
+    "zh-Hans": ["芽豆", "账本", "极简", "丝滑", "多账户", "收支", "账单", "软件", "语音", "订阅", "管理", "日常", "开销", "手账"],
+    "zh-Hant": ["芽豆", "帳本", "極簡", "絲滑", "多帳戶", "收支", "帳單", "軟體", "語音", "訂閱", "管理", "日常", "開銷", "手帳"],
+    "en-US": ["yado", "asset", "expense", "tracker", "voice", "spending", "log", "net", "worth"],
+    "en-GB": ["yado", "asset", "expense", "tracker", "voice", "spending", "log", "net", "worth"],
 }
 # 文案里不能出现的写法（第一节第 3 条），按正则匹配、不分大小写
 BANNED = [
@@ -839,7 +915,8 @@ for lang, name, body in fields:
         print(f"关键词检查 {lang}：{'；'.join(bad) if bad else '通过'}")
 
 # 为了上架，简繁的名称、副标题、关键词（含备选名）都不写「资产」
-SEARCH_BANNED = {"zh-Hans": ["资产"], "zh-Hant": ["資產"]}
+# en-GB 的关键词栏填的是中文词，一起查
+SEARCH_BANNED = {"zh-Hans": ["资产"], "zh-Hant": ["資產"], "en-GB": ["资产", "資產"]}
 asset_hits = [(lang, name) for lang, name, body in fields
               if name.split("-alt")[0] in ("name", "subtitle", "keywords")
               and any(w in body for w in SEARCH_BANNED.get(lang, []))]
@@ -875,7 +952,7 @@ sys.exit(1 if problems else 0)
 EOF
 ```
 
-实际输出（2026-12-20 运行，退出码 0）：
+实际输出（2026-12-21 运行，退出码 0）：
 
 ```text
 字段 | 语言 | 字数 | 上限 | 是否超限
@@ -884,25 +961,25 @@ EOF
 名称（备选） | en-US | 24 | 30 | 未超限
 名称（备选） | en-US | 30 | 30 | 未超限
 名称 | zh-Hans | 23 | 30 | 未超限
-副标题 | zh-Hans | 19 | 30 | 未超限
+副标题 | zh-Hans | 17 | 30 | 未超限
 宣传文本 | zh-Hans | 110 | 170 | 未超限
-描述 | zh-Hans | 1878 | 4000 | 未超限
+描述 | zh-Hans | 1886 | 4000 | 未超限
 关键词 | zh-Hans | 99 | 100 | 未超限
 名称 | en-US | 27 | 30 | 未超限
 副标题 | en-US | 30 | 30 | 未超限
 宣传文本 | en-US | 168 | 170 | 未超限
-描述 | en-US | 3995 | 4000 | 未超限
-关键词 | en-US | 98 | 100 | 未超限
+描述 | en-US | 3996 | 4000 | 未超限
+关键词 | en-US | 95 | 100 | 未超限
 名称 | zh-Hant | 23 | 30 | 未超限
-副标题 | zh-Hant | 19 | 30 | 未超限
+副标题 | zh-Hant | 17 | 30 | 未超限
 宣传文本 | zh-Hant | 110 | 170 | 未超限
-描述 | zh-Hant | 1892 | 4000 | 未超限
-关键词 | zh-Hant | 96 | 100 | 未超限
+描述 | zh-Hant | 1901 | 4000 | 未超限
+关键词 | zh-Hant | 99 | 100 | 未超限
 名称 | en-GB | 27 | 30 | 未超限
 副标题 | en-GB | 30 | 30 | 未超限
 宣传文本 | en-GB | 168 | 170 | 未超限
-描述 | en-GB | 3995 | 4000 | 未超限
-关键词 | en-GB | 98 | 100 | 未超限
+描述 | en-GB | 3996 | 4000 | 未超限
+关键词 | en-GB | 96 | 100 | 未超限
 关键词检查 zh-Hans：通过
 关键词检查 en-US：通过
 关键词检查 zh-Hant：通过

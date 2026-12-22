@@ -325,19 +325,27 @@ extension Account {
         return names
     }
 
-    /// 将资料编辑草稿应用到现有账户（名称、备注、卡号后四位、「计入净资产」和外币币种），保留余额、类型、模板和创建时间。
+    /// 将资料编辑草稿应用到现有账户（所属机构、名称、备注、卡号后四位、「计入净资产」和外币币种），保留余额、类型和创建时间。
     ///
+    /// 机构只能换成同一账户类型的另一家；没换时不检查，老账户存着已经下架的模板编号也能照常改别的资料。
     /// 改币种只换符号、不换算余额；账户已经有流水时不能改，由调用方（`LocalAccountRepository`）先检查。
     /// - Parameters:
     ///   - draft: 已有账户资料编辑草稿。
     ///   - now: 注入的资料更新时间，便于确定性测试。
-    /// - Throws: 名称清理后为空时抛出 `AccountValidationError.emptyName`。
+    /// - Throws: 名称清理后为空时抛出 `AccountValidationError.emptyName`；
+    ///   换的机构不存在或类型不符时抛出 `AccountValidationError.invalidTemplate`。
     func applying(
         _ draft: AccountEditDraft,
         now: Date = .now
     ) throws {
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw AccountValidationError.emptyName }
+        if draft.templateID != templateID {
+            guard AccountTemplate.template(id: draft.templateID, matching: accountType) != nil else {
+                throw AccountValidationError.invalidTemplate
+            }
+            templateID = draft.templateID
+        }
 
         self.name = name
         note = Self.sanitizedOptionalText(draft.note)

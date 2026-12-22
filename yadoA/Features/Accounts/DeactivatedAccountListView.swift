@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 展示停用账户的只读入口；详情页保留历史并提供恢复操作。
+/// 展示停用账户的只读入口；详情页保留历史，可以恢复或彻底删除。
 struct DeactivatedAccountListView: View {
     @Environment(\.locale) private var locale
     @Query private var queriedAccounts: [Account]
@@ -31,6 +31,8 @@ struct DeactivatedAccountListView: View {
                         // 上级通过视图目标进入此列表，详情沿用同一种导航，避免值路由移除上级页面。
                         NavigationLink {
                             AccountDetailView(accountID: account.id)
+                                // 本列表可能是右栏根页面；删除账户后只返回列表，不能拿它的关闭动作把整栏关掉
+                                .environment(\.tabDetailClose, nil)
                         } label: {
                             AccountListRow(
                                 presentation: AccountListPresentation.row(

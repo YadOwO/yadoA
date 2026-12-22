@@ -77,14 +77,17 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 带着点开时从流水生成的草稿；`focus` 是行上点的金额或备注，打开后停在那一项，为空时不弹键盘。
     case editEntry(DiningExpenseEditDraft, focus: BookkeepingEntryFormField?)
 
+    /// 豆架上某个月的一罐：月初明细最上面「11月这一罐盖好了」那一行点进来，见 `BeanShelfHomeHint`。
+    case beanJar(HomeMonth)
+
     /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
     case subscription(UUID)
 
     /// 记一笔、改一笔的票据铺满右栏，两栏时右栏是它就收起语音麦克风：
-    /// 记一笔底部有保存栏；编辑小票末尾的「查看详情」也贴着底，都会被语音附属栏盖住。
+    /// 记一笔底部有保存栏；编辑小票末尾的「查看详情」也贴着底，都会被语音附属栏盖住。点开的一罐底部有「分享」。
     var hasOwnBottomBar: Bool {
         switch self {
-        case .expenseEntry, .repeatEntry, .editEntry:
+        case .expenseEntry, .repeatEntry, .editEntry, .beanJar:
             true
         case .search, .transactionDetail, .subscription:
             false
@@ -98,7 +101,7 @@ enum HomeRoute: Hashable, TabSplitRoute {
             transactionID
         case let .editEntry(draft, _):
             draft.id
-        case .expenseEntry, .repeatEntry, .search, .subscription:
+        case .expenseEntry, .repeatEntry, .search, .subscription, .beanJar:
             nil
         }
     }
@@ -158,6 +161,12 @@ enum ProfileRoute: Hashable, TabSplitRoute {
 
     /// 账单报告：账单里点一个月份进月度报告，点年度报告入口进年度报告（会员功能，入口处已判断）。
     case billReport(BillReportScope)
+
+    /// 豆架：每个月一罐，从账单页进来。
+    case beanShelf
+
+    /// 豆架上某个月的一罐，左右滑动看别的月份。
+    case beanJar(HomeMonth)
 
     /// 账单报告里点一个分类，看它在这一期的每一笔；沿用图表的分类明细页。
     /// `categoryID` 含收支方向前缀，例如 `expense.dining`。
@@ -222,12 +231,12 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 开发调试页面；只在 DEBUG 包有入口和页面。
     case developer
 
-    /// 意见反馈底部有输入栏、AI 记账说明底部有同意按钮，两栏时右栏最上面是它们就收起语音麦克风。
+    /// 意见反馈底部有输入栏、AI 记账说明底部有同意按钮、点开的一罐底部有「分享」，两栏时右栏最上面是它们就收起语音麦克风。
     var hasOwnBottomBar: Bool {
         switch self {
-        case .feedback, .aiProcessingConsent:
+        case .feedback, .aiProcessingConsent, .beanJar:
             true
-        case .bills, .billReport, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
+        case .bills, .billReport, .beanShelf, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
              .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiTraceConsent, .checkIn, .settings,
              .accountSecurity, .moreProducts, .developer:
             false
@@ -242,6 +251,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
             BillView()
         case let .billReport(scope):
             BillReportView(scope: scope)
+        case .beanShelf:
+            BeanShelfView()
+        case let .beanJar(month):
+            BeanJarPage(month: month)
         case let .billCategoryEntries(entryType, categoryID, period, anchorDay):
             CategoryEntriesView(entryType: entryType, categoryID: categoryID, period: period, anchorDay: anchorDay)
         case .categories:
@@ -336,6 +349,8 @@ struct AppTabView: View {
     @State private var isSplitExpanded = false
     /// 从小组件、控制中心按钮打开 App 时要去的地方。
     @State private var widgetRouter = WidgetLaunchRouter.shared
+    /// 从 App Store 活动页等外部链接打开 App 时要去的地方。
+    @State private var linkRouter = AppLinkRouter.shared
 
     /// 冷启动落在哪个 Tab：用户选的启动页面；Debug 构建截 App Store 宣传图时按截图场景指定。
     private static var launchTab: AppTab {
@@ -492,10 +507,12 @@ struct AppTabView: View {
             }
             selectedTab = .home
         }
-        // 引导盖在首页上，写入时首页不整棵重建，只在这里切到选好的启动页面；挂在 .id 外面，重排 Tab 时不会漏掉
+        // 引导盖在首页上，写入时首页不整棵重建，只在这里切到选好的启动页面；挂在 .id 外面，重排 Tab 时不会漏掉。
+        // 引导期间存着的外部链接在切完之后再打开，落点以链接为准
         .onChange(of: isOnboardingCompleted) { _, isCompleted in
             guard isCompleted else { return }
             selectedTab = startPage.tab
+            openPendingAppLink()
         }
         // 点了订阅提醒：冷启动时代理比这里先收到，出现时也看一次
         .onChange(of: notificationRouter.pendingSubscription, initial: true) { _, request in
@@ -508,6 +525,64 @@ struct AppTabView: View {
             guard link != nil, let link = widgetRouter.takePending() else { return }
             openFromWidget(link)
         }
+        // 点了外部链接（App Store 活动页）：同样先存着，根导航出现时取走；首次引导还没结束就等结束后再取
+        .onChange(of: linkRouter.pending, initial: true) { _, _ in
+            openPendingAppLink()
+        }
+    }
+
+    /// 打开存着的外部链接；首次引导没结束时先不取，避免落点被启动页面盖掉。
+    private func openPendingAppLink() {
+        guard isOnboardingCompleted, let link = linkRouter.pending else { return }
+        linkRouter.pending = nil
+        openAppLink(link)
+    }
+
+    /// 从外部链接打开豆架或某一罐：切到「我的」，路径里带上账单和豆架，返回时能看到它们。
+    ///
+    /// - Parameter link: 要去的地方。
+    private func openAppLink(_ link: AppLink) {
+        voice.isChatPresented = false
+        selectedTab = .profile
+        switch link {
+        case .beanShelf:
+            profilePath = [.bills, .beanShelf]
+        case let .beanJar(month):
+            profilePath = [.bills, .beanShelf, .beanJar(month)]
+        }
+    }
+
+    /// 豆架里点「看 11 月的报告」：在「我的」里接着往下推；从首页点开的一罐切到「我的」打开，报告里的分类明细只有那边有。
+    ///
+    /// - Parameters:
+    ///   - month: 哪个月。
+    ///   - tab: 这一罐开在哪个 Tab。
+    private func openBeanJarReport(_ month: HomeMonth, from tab: AppTab) {
+        let route = ProfileRoute.billReport(.month(month))
+        if tab == .profile {
+            guard profilePath.last != route else { return }
+            profilePath.append(route)
+        } else {
+            selectedTab = .profile
+            profilePath = [.bills, route]
+        }
+    }
+
+    /// 活动页里点「记一笔」：切到记账页打开表单；表单已经开着时只切过去。从首页点开的一罐换成表单。
+    private func openEntryFromBeanShelf() {
+        selectedTab = .home
+        guard !isEditingHomeEntry else { return }
+        homePath = TabSplitPath.opening(HomeRoute.expenseEntry)
+    }
+
+    /// 豆架里去别的页面的动作。
+    ///
+    /// - Parameter tab: 豆架开在哪个 Tab。
+    private func beanShelfNavigation(from tab: AppTab) -> BeanShelfNavigationAction {
+        BeanShelfNavigationAction(
+            openReport: { openBeanJarReport($0, from: tab) },
+            openEntry: { openEntryFromBeanShelf() }
+        )
     }
 
     /// 点订阅提醒进来：切到「我的」，打开订阅页再推入这条订阅的详情；订阅已经删了就停在订阅页。
@@ -526,7 +601,11 @@ struct AppTabView: View {
 
     /// 记账页上是不是开着记一笔表单（单栏时推进去的，或两栏时的右栏）；开着时小组件不替换它，免得填到一半的内容没了。
     private var isEditingHomeEntry: Bool {
-        homePath.contains { $0.hasOwnBottomBar }
+        homePath.contains { route in
+            // 点开的一罐也有底栏，但没有要填的东西
+            if case .beanJar = route { return false }
+            return route.hasOwnBottomBar
+        }
     }
 
     /// 按小组件、控制中心按钮的意思打开记账页。
@@ -629,6 +708,8 @@ struct AppTabView: View {
             HomeEntryEditPage(draft: draft, initialFocus: focus) {
                 homePath = TabSplitPath.opening(HomeRoute.transactionDetail(draft.id))
             }
+        case let .beanJar(month):
+            BeanJarPage(month: month)
         case let .subscription(subscriptionID):
             // 首页「今天/明天/几天后扣费」那行点开的订阅详情
             UserSubscriptionDetailView(subscriptionID: subscriptionID)
@@ -654,6 +735,7 @@ struct AppTabView: View {
             } destination: { route in
                 homeDestination(route)
             }
+            .environment(\.beanShelfNavigation, beanShelfNavigation(from: .home))
         case .charts:
             NavigationStack(path: $chartsPath) {
                 ChartView {
@@ -706,6 +788,7 @@ struct AppTabView: View {
             } destination: { route in
                 route.destination
             }
+            .environment(\.beanShelfNavigation, beanShelfNavigation(from: .profile))
             // 二级页面拿它回到「我的」：单栏时返回，两栏时右栏换回占位
             .environment(\.profileRootReturn, ProfileRootReturnAction { toast in
                 profilePath = []

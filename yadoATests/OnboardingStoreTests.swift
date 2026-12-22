@@ -1,5 +1,5 @@
 import Foundation
-import SwiftData
+import SwiftUI
 import Testing
 @testable import yadoA
 
@@ -11,51 +11,220 @@ struct OnboardingStoreTests {
         let suiteName = "OnboardingStoreTests.\(name)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
-        // 账本为空时账本币种取决于模拟器地区；先存好 CNY，用例才不受地区影响
-        defaults.set("CNY", forKey: BookkeepingCurrency.storageKey)
         return defaults
     }
 
-    @Test("未登录时只在第一页之前邀请登录一次；已登录时问同步、不再邀请；第一页总是最后一行；云端已有账户时跳过建账户")
-    func sequenceFollowsSignInAndCloudAccounts() throws {
+    // MARK: - 顺序
+
+    @Test("五幕依次放；已登录时最后多一幕问同步")
+    func sequenceAsksSyncOnlyWhenSignedIn() throws {
         let store = OnboardingStore(defaults: try makeDefaults("sequence"), showsScreenshotDemo: true)
 
-        let signedOut: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .screenshot, .insight, .accounts, .signIn, .plant]
+        let signedOut: [OnboardingStep] = [.opening, .voiceDemo, .screenshot, .year, .device]
         #expect(store.sequence(isSignedIn: false) == signedOut)
-        let signedIn: [OnboardingStep] = [.opening, .privacy, .account, .voiceDemo, .screenshot, .insight, .accounts, .plant]
-        #expect(store.sequence(isSignedIn: true) == signedIn)
-
-        store.draft.hasCloudAccounts = true
-        #expect(!store.sequence(isSignedIn: true).contains(.accounts))
+        #expect(store.sequence(isSignedIn: true) == signedOut + [.account])
     }
 
-    @Test("重看引导走完演示、建账户和第一页，跳过账号和登录邀请")
-    func replaySkipsAccountAndLanding() throws {
-        let store = OnboardingStore(mode: .replay, defaults: try makeDefaults("replay"), showsScreenshotDemo: true)
+    @Test("重看和离线模式都不问同步，不管是否登录")
+    func replayAndOfflineSkipAccount() throws {
+        let expected: [OnboardingStep] = [.opening, .voiceDemo, .screenshot, .year, .device]
 
-        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .screenshot, .insight, .accounts, .plant]
-        #expect(store.sequence(isSignedIn: false) == expected)
-        #expect(store.sequence(isSignedIn: true) == expected)
+        let replay = OnboardingStore(mode: .replay, defaults: try makeDefaults("replay"), showsScreenshotDemo: true)
+        #expect(replay.sequence(isSignedIn: true) == expected)
+
+        let offline = OnboardingStore(defaults: try makeDefaults("offline"), showsScreenshotDemo: true)
+        offline.setOffline(true)
+        #expect(offline.sequence(isSignedIn: true) == expected)
     }
 
-    @Test("离线模式（没同意隐私政策）跳过账号和登录邀请，不管是否登录")
-    func offlineSkipsAccountAndSignIn() throws {
-        let store = OnboardingStore(defaults: try makeDefaults("offline"), showsScreenshotDemo: true)
-        store.setOffline(true)
-
-        let expected: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .screenshot, .insight, .accounts, .plant]
-        #expect(store.sequence(isSignedIn: false) == expected)
-        #expect(store.sequence(isSignedIn: true) == expected)
-    }
-
-    @Test("iPad 没有轻点背面：首次引导、重看都不出现截图记账那一行，其余不变")
+    @Test("iPad 没有轻点背面：不出现敲两下那一幕，其余不变")
     func screenshotDemoOnlyOnPhone() throws {
         let store = OnboardingStore(defaults: try makeDefaults("ipad"), showsScreenshotDemo: false)
-        let signedOut: [OnboardingStep] = [.opening, .privacy, .voiceDemo, .insight, .accounts, .signIn, .plant]
-        #expect(store.sequence(isSignedIn: false) == signedOut)
 
-        let replay = OnboardingStore(mode: .replay, defaults: try makeDefaults("ipad-replay"), showsScreenshotDemo: false)
-        #expect(!replay.sequence(isSignedIn: false).contains(.screenshot))
+        let expected: [OnboardingStep] = [.opening, .voiceDemo, .year, .device]
+        #expect(store.sequence(isSignedIn: false) == expected)
+    }
+
+    @Test("前几幕自己往下放，最后两幕等用户点按钮")
+    func onlyLastStepsWaitForUser() {
+        let waiting = OnboardingStep.allCases.filter { !$0.playsAutomatically }
+        #expect(waiting == [.device, .account])
+    }
+
+    @Test("一路放到最后一幕，再往下就是结束")
+    func advancesToEnd() throws {
+        let store = OnboardingStore(defaults: try makeDefaults("advance"), showsScreenshotDemo: true)
+        var steps = [store.step]
+        while store.advance(isSignedIn: false) {
+            steps.append(store.step)
+        }
+
+        #expect(steps == [.opening, .voiceDemo, .screenshot, .year, .device])
+    }
+
+    @Test("在最后一幕登录后往下问同步，答完就结束")
+    func signInOnLastStepAsksSync() throws {
+        let store = OnboardingStore(defaults: try makeDefaults("signIn"), showsScreenshotDemo: true)
+        while store.advance(isSignedIn: false) {}
+        #expect(store.step == .device)
+
+        store.draft.accountOutcome = .signedIn
+        #expect(store.advance(isSignedIn: true))
+        #expect(store.step == .account)
+        #expect(!store.advance(isSignedIn: true))
+    }
+
+    @Test("停在问同步那一幕时切到离线模式，退回前一幕")
+    func offlineMovesAwayFromAccount() throws {
+        let store = OnboardingStore(defaults: try makeDefaults("offline-account"), showsScreenshotDemo: true)
+        while store.advance(isSignedIn: true) {}
+        #expect(store.step == .account)
+
+        store.setOffline(true)
+
+        #expect(store.step == .device)
+    }
+
+    // MARK: - 进度
+
+    @Test("中途退出后从保存的那一幕继续，草稿保留")
+    func resumesFromSavedProgress() throws {
+        let defaults = try makeDefaults("resume")
+        let store = OnboardingStore(defaults: defaults, showsScreenshotDemo: true)
+        store.advance(isSignedIn: false)
+        store.advance(isSignedIn: false)
+        store.draft.accountOutcome = .signedIn
+
+        let resumed = OnboardingStore(defaults: defaults, showsScreenshotDemo: true)
+        #expect(resumed.step == .screenshot)
+        #expect(resumed.draft == store.draft)
+
+        // 换到没有轻点背面的设备上，接着往后放
+        #expect(OnboardingStore(defaults: defaults, showsScreenshotDemo: false).step == .year)
+    }
+
+    @Test("旧版本存的进度里有已经去掉的行时，从开场重来")
+    func progressWithRemovedStepRestartsFromOpening() throws {
+        let defaults = try makeDefaults("removedStep")
+        let json = #"{"step":"privacy","draft":{"accounts":[],"balances":{},"hasAnsweredAccounts":false,"hasCloudAccounts":false},"answered":["opening"]}"#
+        defaults.set(Data(json.utf8), forKey: OnboardingStore.progressKey)
+
+        #expect(OnboardingStore(defaults: defaults).step == .opening)
+    }
+
+    @Test("旧版本停在还保留着的那一行时，进度照样读得出来")
+    func progressFromOldVersionStillDecodes() throws {
+        let defaults = try makeDefaults("oldProgress")
+        let json = #"{"step":"voiceDemo","draft":{"accounts":["cash"],"balances":{},"hasAnsweredAccounts":false,"hasCloudAccounts":false},"answered":["opening","privacy"]}"#
+        defaults.set(Data(json.utf8), forKey: OnboardingStore.progressKey)
+
+        #expect(OnboardingStore(defaults: defaults).step == .voiceDemo)
+    }
+
+    @Test("走完或跳过：标记完成、清掉进度，不动启动页面和账本币种")
+    func completeOnlyMarksCompleted() throws {
+        let defaults = try makeDefaults("complete")
+        let store = OnboardingStore(defaults: defaults)
+        store.advance(isSignedIn: false)
+        #expect(defaults.data(forKey: OnboardingStore.progressKey) != nil)
+
+        store.complete()
+
+        #expect(OnboardingStore.isCompleted(in: defaults))
+        #expect(defaults.data(forKey: OnboardingStore.progressKey) == nil)
+        #expect(defaults.string(forKey: AppStartPage.storageKey) == nil)
+        #expect(defaults.string(forKey: BookkeepingCurrency.storageKey) == nil)
+    }
+
+    @Test("重看引导不存进度，也不改完成标记")
+    func replayWritesNothing() throws {
+        let defaults = try makeDefaults("replayWrites")
+        let store = OnboardingStore(mode: .replay, defaults: defaults)
+        store.advance(isSignedIn: false)
+        store.complete()
+
+        #expect(defaults.data(forKey: OnboardingStore.progressKey) == nil)
+        #expect(!OnboardingStore.isCompleted(in: defaults))
+    }
+
+    // MARK: - 画面
+
+    @Test("最后一幕按用户手里的设备画：普通 iPhone、合上和展开的 iPhone Duo、iPad")
+    func detectsDeviceShape() {
+        func shape(_ width: CGFloat, _ height: CGFloat) -> OnboardingDeviceShape {
+            .detect(idiom: .phone, screen: CGSize(width: width, height: height))
+        }
+        #expect(shape(393, 852) == .phone)
+        #expect(shape(440, 956) == .phone)
+        #expect(shape(375, 667) == .phone)
+        #expect(shape(466, 678) == .foldClosed)
+        #expect(shape(951, 669) == .foldOpen(isWide: true))
+        #expect(shape(669, 951) == .foldOpen(isWide: false))
+        #expect(OnboardingDeviceShape.detect(idiom: .pad, screen: CGSize(width: 834, height: 1194)) == .pad(isWide: false))
+        #expect(OnboardingDeviceShape.detect(idiom: .pad, screen: CGSize(width: 1194, height: 834)) == .pad(isWide: true))
+    }
+
+    @Test("各种形状都取一样多的点，墨线才能从一种变成另一种；十二个月正好落在点上")
+    func inkShapesShareTheSamePoints() {
+        let frame = CGRect(x: 20, y: 20, width: 200, height: 300)
+        let rule = OnboardingInkGeometry.points(along: HandDrawnRule(seed: 3).path(in: frame), width: 2)
+        let box = OnboardingInkGeometry.points(along: HandDrawnBox(cornerRadius: 28, seed: 9).path(in: frame), width: 2)
+        let phone = OnboardingInkGeometry.points(along: ScreenshotBookkeepingDemo.phoneOutline(width: 393, scale: 1.3), width: 2)
+
+        let count = OnboardingInkGeometry.segments + 1
+        #expect(rule.count == count)
+        #expect(box.count == count)
+        #expect(phone.count == count)
+        #expect(OnboardingInkGeometry.segments % (OnboardingYearSamples.amounts.count - 1) == 0)
+        // 手绘的偏移只有一两点，不会画出框外
+        #expect(box.allSatisfy { frame.insetBy(dx: -4, dy: -4).contains(CGPoint(x: $0.x, y: $0.y)) })
+    }
+
+    @Test("一年的示例：十二个月都有金额和笔数，都在刻度以内；十二月以外用去年")
+    func yearSamplesAreConsistent() throws {
+        #expect(OnboardingYearSamples.amounts.count == 12)
+        #expect(OnboardingYearSamples.counts.count == 12)
+        #expect(OnboardingYearSamples.heights.allSatisfy { (0...1).contains($0) })
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let december = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 21)))
+        let january = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 5)))
+        #expect(OnboardingYearSamples.year(now: december, calendar: calendar) == 2026)
+        #expect(OnboardingYearSamples.year(now: january, calendar: calendar) == 2026)
+    }
+
+    @Test("拖着豆子时不换幕，松手后再停 2.6 秒")
+    func scrubbingPostponesNextStep() async throws {
+        let story = OnboardingStory()
+        let plot = OnboardingYearSamples.plotFrame
+        let values = OnboardingYearSamples.heights
+        story.plotFrame = plot
+        story.growYear(values: values, duration: 0.01)
+        story.reach(month: values.count - 1)
+
+        // 折线没画完时拖不动
+        let movedTooEarly = story.scrub(toX: plot.minX, values: values)
+        #expect(!movedTooEarly)
+        #expect(story.month == values.count - 1)
+
+        story.finishYear()
+        let holding = Task { () async throws -> Double in
+            try await story.hold(1)
+            return story.now
+        }
+        // 让 hold 先开始计时，再拖到一月
+        try await Task.sleep(for: .milliseconds(100))
+        let moved = story.scrub(toX: plot.minX, values: values)
+        #expect(moved)
+        #expect(story.month == 0)
+
+        // 拖着的时间超过原本的 1 秒，也不能结束
+        try await Task.sleep(for: .milliseconds(1200))
+        let releasedAt = story.now
+        story.endScrub()
+        let finishedAt = try await holding.value
+        #expect(finishedAt >= releasedAt + 2.6)
     }
 
     @Test("截图记账演示的通知和真正截图记账发的同一句：已记 1 笔，后面带账户")
@@ -70,341 +239,12 @@ struct OnboardingStoreTests {
         #expect(text.hasSuffix("（储蓄卡）"))
     }
 
-    @Test("停在账号这一行时切到离线模式，换到后面第一个没答过的行")
-    func offlineMovesAwayFromAccountStep() throws {
-        let store = OnboardingStore(defaults: try makeDefaults("offline-account"))
-        store.advance(isSignedIn: true)
-        store.advance(isSignedIn: true)
-        #expect(store.step == .account)
-
-        store.setOffline(true)
-
-        #expect(store.step == .voiceDemo)
-    }
-
-    @Test("中途退出后从保存的那一行继续，草稿保留")
-    func resumesFromSavedProgress() throws {
-        let defaults = try makeDefaults("resume")
-        let store = OnboardingStore(defaults: defaults)
-        store.advance(isSignedIn: false)
-        store.advance(isSignedIn: false)
-        store.draft.accounts = [.cash]
-
-        let resumed = OnboardingStore(defaults: defaults)
-        #expect(resumed.step == .voiceDemo)
-        #expect(resumed.draft.accounts == [.cash])
-        #expect(resumed.answered == [.opening, .privacy])
-    }
-
-    @Test("旧版本存的进度里有已经去掉的行（启动页面）时解不出来，从开场重来")
-    func progressWithRemovedStepRestartsFromOpening() throws {
-        let defaults = try makeDefaults("removedStep")
-        let json = #"{"step":"startPage","draft":{"accounts":[],"balances":{},"hasAnsweredAccounts":false,"hasCloudAccounts":false},"answered":["opening","privacy"]}"#
-        defaults.set(Data(json.utf8), forKey: OnboardingStore.progressKey)
-
-        let store = OnboardingStore(defaults: defaults)
-
-        #expect(store.step == .opening)
-        #expect(store.answered.isEmpty)
-    }
-
-    @Test("在隐私页登录后往下写到账号那一行问同步，答完接着演示")
-    func signInOnPrivacyAsksSyncNext() throws {
-        let store = OnboardingStore(defaults: try makeDefaults("privacySignIn"))
-        store.advance(isSignedIn: false)
-        #expect(store.step == .privacy)
-
-        store.draft.accountOutcome = .signedIn
-        store.advance(isSignedIn: true)
-        #expect(store.step == .account)
-
-        store.advance(isSignedIn: true)
-        #expect(store.step == .voiceDemo)
-        #expect(store.answered == [.opening, .privacy, .account])
-    }
-
-    @Test("回到前面改完后，直接回到原来写到的那一行")
-    func revisionReturnsToFirstUnansweredStep() throws {
-        let store = OnboardingStore(defaults: try makeDefaults("revision"))
-        while store.step != .plant {
-            store.advance(isSignedIn: true)
-        }
-
-        store.goBack(to: .insight)
-        #expect(store.step == .insight)
-        #expect(store.isGoingBack)
-
-        store.advance(isSignedIn: true)
-        #expect(store.step == .plant)
-    }
-
-    @Test("在登录邀请里登录后跳到账号那一行补问同步（之前没答过这一行），答完直接到第一页")
-    func signInRevisitsAccountThenReturnsToFirstPage() throws {
-        let store = OnboardingStore(defaults: try makeDefaults("revisit"))
-        while store.step != .signIn {
-            store.advance(isSignedIn: false)
-        }
-        #expect(!store.answered.contains(.account))
-
-        store.revisit(.account)
-        #expect(store.step == .account)
-        #expect(!store.isGoingBack)
-        #expect(store.sequence(isSignedIn: true).contains(.account))
-
-        store.advance(isSignedIn: true)
-        #expect(store.step == .plant)
-    }
-
-    @Test("跳过只标记完成，不写入任何草稿")
-    func skipWritesNothing() throws {
-        let defaults = try makeDefaults("skip")
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.accounts = [.cash]
-
-        store.skip()
-
-        #expect(OnboardingStore.isCompleted(in: defaults))
-        #expect(defaults.data(forKey: OnboardingStore.progressKey) == nil)
-        #expect(defaults.string(forKey: AppStartPage.storageKey) == nil)
-    }
-
-    @Test("第一页点按钮时一次写入账户，第一个账户成为默认记账账户；启动页面不写，保持默认")
-    func commitWritesEverything() throws {
-        let defaults = try makeDefaults("commit")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.accounts = [.wechat, .cash, .huabei]
-        store.draft.balances = [
-            OnboardingAccountOption.wechat.rawValue: "1050.5",
-            OnboardingAccountOption.huabei.rawValue: "2300",
-        ]
-
-        try store.commit(container: container, locale: Locale(identifier: "en_US"))
-
-        let repository = LocalAccountRepository(container: container, defaults: LedgerTestDefaults.cny)
-        let accounts = try repository.accounts()
-        #expect(accounts.count == 3)
-        let wechat = try #require(accounts.first { $0.templateID == "virtualAccount.wechat" })
-        #expect(wechat.balance == Decimal(string: "1050.5"))
-        #expect(accounts.first { $0.typeRawValue == AccountType.cash.rawValue }?.balance == 0)
-        #expect(accounts.first { $0.templateID == "creditCard.huabei" }?.balance == 2300)
-        #expect(try repository.defaultResolution() == .valid(wechat.id))
-        #expect(defaults.string(forKey: AppStartPage.storageKey) == nil)
-        #expect(OnboardingStore.isCompleted(in: defaults))
-        #expect(defaults.data(forKey: OnboardingStore.progressKey) == nil)
-        #expect(store.isCommitted)
-    }
-
-    @Test("写入失败时什么都不写，可以再点一次")
-    func failedCommitWritesNothing() throws {
-        let defaults = try makeDefaults("failedCommit")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.accounts = [.cash, .alipay]
-        store.draft.balances = [OnboardingAccountOption.alipay.rawValue: "1.234"]
-
-        #expect(throws: AccountValidationError.invalidAmount) {
-            try store.commit(container: container, locale: Locale(identifier: "en_US"))
-        }
-
-        #expect(try LocalAccountRepository(container: container, defaults: LedgerTestDefaults.cny).accounts().isEmpty)
-        #expect(defaults.string(forKey: AppStartPage.storageKey) == nil)
-        #expect(!OnboardingStore.isCompleted(in: defaults))
-        #expect(!store.isCommitted)
-    }
-
-    @Test("开启同步后云端已有账户时，写入时不再建账户")
-    func commitSkipsAccountsWhenCloudHasThem() throws {
-        let defaults = try makeDefaults("cloudAccounts")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.syncChoice = .cloud
-        store.draft.hasCloudAccounts = true
-        store.draft.accounts = [.cash]
-
-        try store.commit(container: container, locale: Locale(identifier: "en_US"))
-
-        #expect(try LocalAccountRepository(container: container, defaults: LedgerTestDefaults.cny).accounts().isEmpty)
-        #expect(OnboardingStore.isCompleted(in: defaults))
-    }
-
-    @Test("重看引导点按钮时不写入任何数据")
-    func replayCommitWritesNothing() throws {
-        let defaults = try makeDefaults("replayCommit")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(mode: .replay, defaults: defaults)
-        store.draft.accounts = [.cash]
-
-        try store.commit(container: container, locale: Locale(identifier: "en_US"))
-
-        #expect(try LocalAccountRepository(container: container, defaults: LedgerTestDefaults.cny).accounts().isEmpty)
-        #expect(!OnboardingStore.isCompleted(in: defaults))
-    }
-
-    @Test("余额没填或是合法金额才能继续")
-    func validatesBalances() {
-        let locale = Locale(identifier: "en_US")
-        #expect(OnboardingAccountOption.isValidAmount("", locale: locale))
-        #expect(OnboardingAccountOption.isValidAmount("12.5", locale: locale))
-        #expect(!OnboardingAccountOption.isValidAmount("1.234", locale: locale))
-    }
-
-    @Test("小结写明账本存在哪里，并按回答列出其余各行")
-    func summaryListsAnswers() {
-        let locale = Locale(identifier: "zh-Hans")
-        var draft = OnboardingDraft()
-        draft.accountOutcome = .signedIn
-        draft.syncChoice = .cloud
-        draft.accounts = [.wechat, .cash]
-        draft.hasAnsweredAccounts = true
-
-        let items = OnboardingSummary.items(draft: draft, displayName: "小豆", locale: locale)
-
-        let texts: [String] = ["账本：已开启云同步", "芽豆账号：小豆", "账户：微信和现金"]
-        #expect(items.map(\.text) == texts)
-        let steps: [OnboardingStep] = [.account, .account, .accounts]
-        #expect(items.map(\.step) == steps)
-    }
-
-    @Test("没登录时小结里「账本只存在本机」点回登录邀请，没有账号那一行")
-    func summaryWithoutSignInPointsToInvitation() {
-        let locale = Locale(identifier: "zh-Hans")
-        var draft = OnboardingDraft()
-        draft.hasAnsweredAccounts = true
-
-        let items = OnboardingSummary.items(draft: draft, displayName: nil, locale: locale)
-
-        let texts: [String] = ["账本：只存在本机", "账户：先不建"]
-        #expect(items.map(\.text) == texts)
-        let steps: [OnboardingStep] = [.signIn, .accounts]
-        #expect(items.map(\.step) == steps)
-    }
-
-    @Test("草稿选了币种：写入时账户按它建，本机存的值也跟着改")
-    func commitCreatesAccountsInDraftCurrency() throws {
-        let defaults = try makeDefaults("commitUSD")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.currencyCode = "USD"
-        store.draft.accounts = [.cash, .wechat]
-        store.draft.balances = [OnboardingAccountOption.wechat.rawValue: "12.5"]
-
-        try store.commit(container: container, locale: Locale(identifier: "en_US"))
-
-        let context = container.makeManualSaveContext()
-        let accounts = try context.fetch(FetchDescriptor<Account>())
-        #expect(accounts.count == 2)
-        #expect(accounts.allSatisfy { $0.currencyCode == "USD" })
-        #expect(accounts.first { $0.templateID == "virtualAccount.wechat" }?.balance == Decimal(string: "12.5"))
-        #expect(defaults.string(forKey: BookkeepingCurrency.storageKey) == "USD")
-        #expect(try BookkeepingCurrency.current(in: context, defaults: defaults) == "USD")
-    }
-
-    @Test("草稿选了没有小数的币种：余额带小数时拒绝写入，存的值和账户都不变")
-    func commitRejectsDecimalBalanceForZeroDigitCurrency() throws {
-        let defaults = try makeDefaults("commitJPYDecimal")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.currencyCode = "JPY"
-        store.draft.accounts = [.cash]
-        store.draft.balances = [OnboardingAccountOption.cash.rawValue: "100.5"]
-
-        #expect(throws: AccountValidationError.invalidAmount) {
-            try store.commit(container: container, locale: Locale(identifier: "en_US"))
-        }
-
-        #expect(try container.makeManualSaveContext().fetchCount(FetchDescriptor<Account>()) == 0)
-        // 存的值恢复成写入前的样子
-        #expect(defaults.string(forKey: BookkeepingCurrency.storageKey) == "CNY")
-        #expect(!store.isCommitted)
-    }
-
-    @Test("本机已有账户时不写币种：账本币种以已有账户为准")
-    func commitKeepsLedgerCurrencyWhenAccountsExist() throws {
-        let defaults = try makeDefaults("commitExisting")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        try LocalAccountRepository(container: container, defaults: defaults).save(
-            AccountDraft(id: UUID(), accountType: .cash, name: "已有现金", amountText: "1"),
-            locale: Locale(identifier: "en_US")
-        )
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.currencyCode = "USD"
-        store.draft.accounts = [.wechat]
-
-        try store.commit(container: container, locale: Locale(identifier: "en_US"))
-
-        let accounts = try container.makeManualSaveContext().fetch(FetchDescriptor<Account>())
-        #expect(accounts.count == 2)
-        #expect(accounts.allSatisfy { $0.currencyCode == "CNY" })
-        #expect(defaults.string(forKey: BookkeepingCurrency.storageKey) == "CNY")
-    }
-
-    @Test("云端已有账户时不写币种")
-    func commitKeepsStoredCurrencyWhenCloudHasAccounts() throws {
-        let defaults = try makeDefaults("commitCloudCurrency")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(defaults: defaults)
-        store.draft.syncChoice = .cloud
-        store.draft.hasCloudAccounts = true
-        store.draft.currencyCode = "USD"
-
-        try store.commit(container: container, locale: Locale(identifier: "en_US"))
-
-        #expect(defaults.string(forKey: BookkeepingCurrency.storageKey) == "CNY")
-    }
-
-    @Test("重看引导不写币种")
-    func replayCommitDoesNotWriteCurrency() throws {
-        let defaults = try makeDefaults("replayCurrency")
-        let container = try AccountDataContainer.inMemory().modelContainer
-        let store = OnboardingStore(mode: .replay, defaults: defaults)
-        store.draft.currencyCode = "USD"
-        store.draft.accounts = [.cash]
-
-        try store.commit(container: container, locale: Locale(identifier: "en_US"))
-
-        #expect(try container.makeManualSaveContext().fetchCount(FetchDescriptor<Account>()) == 0)
-        #expect(defaults.string(forKey: BookkeepingCurrency.storageKey) == "CNY")
-    }
-
-    @Test("旧进度里没有币种字段时能解码，币种为空")
-    func oldProgressWithoutCurrencyStillDecodes() throws {
-        let json = #"{"step":"accounts","draft":{"accounts":["cash"],"balances":{},"hasAnsweredAccounts":false,"hasCloudAccounts":false},"answered":[]}"#
-        let progress = try JSONDecoder().decode(OnboardingProgress.self, from: Data(json.utf8))
-        #expect(progress.draft.currencyCode == nil)
-        #expect(progress.draft.accounts == [.cash])
-    }
-
-    @Test("「要扣多少」的示例：每月约不算试用中的，票据依次是今天扣、已扣章、试用中")
-    func subscriptionSamplesMatchSubscriptionPage() throws {
-        let locale = Locale(identifier: "zh-Hans")
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
-        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 10)))
-
-        let samples = OnboardingInsightSamples.subscriptions(locale: locale, calendar: calendar, currencyCode: "CNY", now: now)
-
-        #expect(OnboardingInsightSamples.subscriptionMonthlyTotal == 46)
-        #expect(OnboardingInsightSamples.subscriptionYearlyTotal == 552)
-        #expect(samples.count == OnboardingInsightSamples.subscriptionCount)
-        let titles: [String] = ["视频会员", "云盘", "AI 助手"]
-        #expect(samples.map(\.title) == titles)
-        let statuses: [SubscriptionTicketVisualStatus] = [
-            .dueToday(label: "今天扣"),
-            .paidStamp(title: "已扣", dateText: "12.06"),
-            .pill(label: "试用中"),
-        ]
-        #expect(samples.map(\.status) == statuses)
-        #expect(samples[0].subtitle.hasPrefix("每月 · "))
-        #expect(samples[2].subtitle.hasPrefix("试用至 "))
-    }
-
-    @Test("演示的结果提示与语音记账同一套文案")
+    @Test("演示的结果提示与语音记账同一套文案，只记两笔、不删")
     func voiceDemoSummaryMatchesVoiceBookkeeping() {
         let locale = Locale(identifier: "zh-Hans")
         let text = VoiceSessionSummary.text(forItems: OnboardingSamples.summaryItems(locale: locale, currencyCode: "CNY"), locale: locale)
 
         #expect(text.contains("已记 2 笔"))
-        #expect(text.contains("已删除"))
+        #expect(!text.contains("已删除"))
     }
 }

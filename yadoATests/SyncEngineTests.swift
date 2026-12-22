@@ -678,6 +678,46 @@ struct SyncEngineTests {
         }
     }
 
+    @Test("彻底删除有流水的账户：删除排在流水之后上传，另一台设备逐条拉取也不会把账户恢复回来")
+    func removedAccountStaysRemovedOnOtherDevice() async throws {
+        try await withEnvironment { environment in
+            let deviceA = try environment.makeDevice()
+            let deviceB = try environment.makeDevice()
+            let accountID = UUID()
+            try saveAccount(id: accountID, in: deviceA.container)
+            let draft = DiningExpenseDraft(accountID: accountID, amountText: "30", transactionDay: 20261020)
+            try LocalExpenseRepository(container: deviceA.container).save(draft)
+            await deviceA.engine.synchronize()
+            await deviceB.engine.synchronize()
+
+            let accounts = LocalAccountRepository(container: deviceA.container, defaults: LedgerTestDefaults.cny)
+            try accounts.dispose(
+                AccountDisposalExpectation(
+                    accountID: accountID,
+                    action: .deletePermanently(transactions: .keep),
+                    expectedDefaultAccountID: accountID,
+                    replacementAccountID: nil,
+                    allowsNoDefault: true
+                )
+            )
+            let batch = try SyncStore(container: deviceA.container).pendingBatch()
+            #expect(batch.items.last?.change.recordID == accountID)
+            #expect(batch.items.contains { $0.change.recordID == draft.id })
+            await deviceA.engine.synchronize()
+
+            // 每页只有一条：账户的删除单独成页，应用时流水必须已经改记到别处
+            await environment.server.setPageLimit(1)
+            await deviceB.engine.synchronize()
+            await deviceB.engine.synchronize()
+
+            let contextB = ModelContext(deviceB.container)
+            #expect(try contextB.account(id: accountID) == nil)
+            #expect(try contextB.transaction(id: draft.id)?.accountID == Account.unlinkedID)
+            let remoteRecord = await environment.server.record(.account, accountID)
+            #expect(remoteRecord?.isDeleted == true)
+        }
+    }
+
     @Test("远端删除分类并指定迁移目标：本地仍引用它的流水迁到目标分类，并作为修改推送")
     func remoteCategoryDeletionMigratesTransactions() async throws {
         try await withEnvironment { environment in

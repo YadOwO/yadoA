@@ -99,7 +99,7 @@ extension View {
         modifier(LightConsentCardModifier())
     }
 
-    /// 把同意小卡做成贴底的弹层，高度随内容，不再一打开就占满整屏。
+    /// 把同意小卡做成贴底的弹层，高度随内容，不再一打开就占满整屏；「发现新版本」弹层也用它。
     ///
     /// 内容比屏幕还高时（字号很大）弹层最高到整屏，里面可以滚动。
     func lightConsentSheet() -> some View {

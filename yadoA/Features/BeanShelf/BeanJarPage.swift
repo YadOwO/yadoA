@@ -1,0 +1,413 @@
+import SwiftData
+import SwiftUI
+
+/// 点开豆架上的一罐：大罐子和几条小字，左右滑动看别的月份，下面能进那个月的报告、能分享。
+///
+/// 活动月份（`BeanJarEdition`）还没记满时，这一页就是活动页：右边一天一笔，按钮是「记一笔」；
+/// 记满后第一次打开时，盖子落下、贴上封条、盖上红印。
+struct BeanJarPage: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+
+    /// 全部收支，用来排出有哪些罐子可以滑过去。
+    @Query(AccountTransaction.bookkeepingEntriesDescriptor()) private var transactions: [AccountTransaction]
+
+    /// 打开时停在哪个月；架上没有这个月时停在这个月的罐子。
+    let month: HomeMonth
+
+    var body: some View {
+        // 翻页状态放在里面一层：滑动时不用把整本账重新归一遍
+        BeanJarPager(
+            jars: BeanShelfPresentation(transactions: transactions, calendar: calendar, locale: locale).jars,
+            initialMonth: month
+        )
+    }
+}
+
+/// 左右翻的一排罐子，从早到晚。
+private struct BeanJarPager: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+
+    /// 架上全部罐子，从早到晚。
+    let jars: [BeanShelfJar]
+
+    /// 正在看的月份 `YYYYMM`。
+    @State private var selection: Int
+
+    /// - Parameters:
+    ///   - jars: 架上全部罐子，从早到晚。
+    ///   - initialMonth: 打开时停在哪个月。
+    init(jars: [BeanShelfJar], initialMonth: HomeMonth) {
+        self.jars = jars
+        _selection = State(initialValue: initialMonth.value)
+    }
+
+    var body: some View {
+        // 要看的月份不在架上（例如那个月的账删光了）时，停在最后一只，也就是这个月的
+        let index = jars.firstIndex { $0.id == selection } ?? max(jars.count - 1, 0)
+        let shownID = jars.indices.contains(index) ? jars[index].id : selection
+        TabView(selection: Binding(get: { shownID }, set: { selection = $0 })) {
+            ForEach(Array(jars.enumerated()), id: \.element.id) { offset, jar in
+                Group {
+                    // 只备好左右各一罐，月份多时不用一次全读出来
+                    if abs(offset - index) <= 1 {
+                        BeanJarDetailView(jar: jar, isSelected: offset == index)
+                    } else {
+                        Color.clear
+                    }
+                }
+                .tag(jar.id)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .paperPage()
+        .navigationTitle(jars.indices.contains(index) ? title(jars[index].month) : "")
+        .navigationBarTitleDisplayMode(.inline)
+        .appHaptic(.selection, trigger: selection)
+    }
+
+    /// 「2026年11月」。
+    private func title(_ month: HomeMonth) -> String {
+        month.formatted(locale: locale, calendar: calendar)
+    }
+}
+
+/// 一个月的罐子。
+private struct BeanJarDetailView: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 去月度报告、去记一笔；由根导航提供，取不到时不显示这两个入口。
+    @Environment(\.beanShelfNavigation) private var navigation
+
+    /// 这个月的收支，写「最大的一颗」「最多的豆」用。
+    @Query private var transactions: [AccountTransaction]
+    /// 自定义分类，解析分类名称。
+    @Query private var categories: [BookkeepingCategory]
+
+    /// 哪一罐。
+    let jar: BeanShelfJar
+
+    /// 是不是正停在这一页；封罐动画等滑到了才播。
+    let isSelected: Bool
+
+    /// 封罐动画的进度；1 是封好了的样子。
+    @State private var ceremony: CGFloat = 1
+
+    /// 红印落下的次数，用来震一下。
+    @State private var stampCount = 0
+
+    /// 正在分享的图；不为空时打开分享页。
+    @State private var shareContent: BillShareContent?
+
+    /// 大罐子最宽画到多宽，宽屏上不再放大。
+    private static let maxSceneWidth: CGFloat = 480
+    /// 整张图里露出的上沿和下沿：上面留出悬着的盖子，下面到桌面线。
+    private static let sceneTop: CGFloat = 78
+    private static let sceneBottom: CGFloat = 418
+    /// 封罐动画的时长。
+    private static let ceremonyDuration: Double = 1.9
+
+    /// - Parameters:
+    ///   - jar: 哪一罐。
+    ///   - isSelected: 是不是正停在这一页。
+    init(jar: BeanShelfJar, isSelected: Bool) {
+        self.jar = jar
+        self.isSelected = isSelected
+        let scope = BillReportScope.month(jar.month)
+        _transactions = Query(AccountTransaction.bookkeepingEntriesDescriptor(from: scope.startDay, through: scope.endDay))
+        _categories = Query()
+        // 还没播过封罐动画的特别版先开着盖，免得一打开先闪一下封好的样子
+        let waitsForCeremony = jar.edition != nil && !BeanJarCeremonyStore.hasPlayed(jar.id)
+        _ceremony = State(initialValue: waitsForCeremony ? 0 : 1)
+    }
+
+    var body: some View {
+        let text = BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
+        let content = BillShareContent(
+            report: BillReportPresentation(
+                transactions: transactions,
+                scope: .month(jar.month),
+                calendar: calendar,
+                locale: locale,
+                catalog: BookkeepingCategoryCatalog(categories: categories)
+            ),
+            text: text
+        )
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                heading
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                scene(content)
+                if dynamicTypeSize.isAccessibilitySize, let content, !jar.isSealed {
+                    largeTextNotes(content)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 20)
+                }
+                if !jar.beans.isEmpty, let navigation {
+                    reportLink(text: text) { navigation.openReport(jar.month) }
+                        .padding(.horizontal, 24)
+                        .padding(.top, 14)
+                }
+            }
+            .padding(.bottom, 24)
+            .frame(maxWidth: Self.maxSceneWidth)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(content) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("bean-jar-\(jar.id)")
+        .task(id: isSelected && jar.isSealed) { await playCeremonyIfNeeded() }
+        .task(id: isSelected) {
+            // 看过这一罐了，首页那一行不用再提醒
+            if isSelected { BeanShelfHomeHint.markJarOpened(jar) }
+        }
+        .appHaptic(.landing, trigger: stampCount)
+        .sheet(item: $shareContent) { content in
+            BillShareView(content: content)
+        }
+    }
+
+    // MARK: - 文字
+
+    /// 标题和一句说明。
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(headline)
+                .font(.system(.title, design: .serif, weight: .bold))
+            Text(caption)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("bean-jar-headline")
+    }
+
+    /// 「攒了 95 颗豆。」；活动页是「还差 3 天，贴上封条。」，封好后是「新年第一罐，封好了。」。
+    private var headline: String {
+        if jar.isSealed { return shelfText.string("bean.shelf.edition.headline") }
+        if let daysLeft = jar.daysLeftToSeal { return shelfText.counted("bean.shelf.edition.progress", daysLeft) }
+        if jar.beans.isEmpty { return shelfText.string("bean.jar.empty.headline") }
+        return shelfText.counted("bean.jar.headline", jar.beans.count)
+    }
+
+    /// 标题下面的一句说明。
+    private var caption: String {
+        if jar.isSealed, let edition = jar.edition {
+            return String(
+                format: shelfText.string(jar.beans.count == 1 ? "bean.shelf.edition.caption.one" : "bean.shelf.edition.caption"),
+                locale: locale,
+                edition.requiredDays.formatted(.number.locale(locale)),
+                jar.beans.count.formatted(.number.locale(locale))
+            )
+        }
+        if jar.daysLeftToSeal != nil { return shelfText.string("bean.shelf.edition.rule") }
+        if jar.beans.isEmpty { return shelfText.string("bean.jar.empty.caption") }
+        if jar.isCurrent { return shelfText.string("bean.jar.current.caption") }
+        return shelfText.string("bill.share.caption")
+    }
+
+    /// 文案工具。
+    private var shelfText: BeanShelfText {
+        BeanShelfText(locale: locale, calendar: calendar)
+    }
+
+    // MARK: - 罐子
+
+    /// 大罐子，按页面宽度放大。
+    private func scene(_ content: BillShareContent?) -> some View {
+        let height = Self.sceneBottom - Self.sceneTop
+        return BeanJarPileReader(request: jar.pile) { beans in
+            GeometryReader { proxy in
+                let scale = proxy.size.width / BeanJarScene.size.width
+                BeanJarScene(
+                    beans: beans,
+                    palette: .app,
+                    marksLargest: marksLargest,
+                    closure: jar.closure,
+                    side: side(content),
+                    ceremony: ceremony,
+                    scale: scale
+                )
+                .offset(y: -Self.sceneTop * scale)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            }
+        }
+        .aspectRatio(BeanJarScene.size.width / height, contentMode: .fit)
+        .clipped()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText(content))
+        .accessibilityAddTraits(.isImage)
+        .accessibilityIdentifier("bean-jar-scene")
+    }
+
+    /// 普通罐子标出最大的一颗；活动页和特别版不标，红色只留给封条上的印。
+    private var marksLargest: Bool {
+        !jar.isSealed && jar.daysLeftToSeal == nil
+    }
+
+    /// 罐子右边写什么。超大字号时小字改排到罐子下面。
+    private func side(_ content: BillShareContent?) -> BeanJarScene.Side {
+        if let edition = jar.edition, jar.isSealed || jar.daysLeftToSeal != nil {
+            return .tally(days: jar.recordedDays, total: edition.requiredDays)
+        }
+        guard let content, !dynamicTypeSize.isAccessibilitySize else { return .none }
+        return content.side(marksLargest: true, showsAmounts: false)
+    }
+
+    /// 超大字号时排在罐子下面的几条小字。
+    private func largeTextNotes(_ content: BillShareContent) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach([content.largest, content.frequent, content.recorded].compactMap { $0 }, id: \.label) { note in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(note.label)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text(note.value)
+                        .font(.system(.body, design: .serif, weight: .semibold))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// 读屏念的罐子：活动念记了几天，其余念小字上写的。
+    private func accessibilityText(_ content: BillShareContent?) -> String {
+        if let edition = jar.edition, jar.isSealed || jar.daysLeftToSeal != nil {
+            return String(
+                format: shelfText.string("bean.shelf.edition.days.spoken"),
+                locale: locale,
+                min(jar.recordedDays, edition.requiredDays).formatted(.number.locale(locale)),
+                edition.requiredDays.formatted(.number.locale(locale))
+            )
+        }
+        return content?.accessibilityText(marksLargest: true, showsAmounts: false) ?? headline
+    }
+
+    // MARK: - 去处
+
+    /// 「看 11月 的报告 ›」。
+    private func reportLink(text: BillReportText, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Text(text.format("bean.jar.report", text.monthTitle(jar.month)))
+                        .font(.system(.callout, design: .serif, weight: .semibold))
+                    Spacer(minLength: 8)
+                    LedgerChevron()
+                }
+                .frame(minHeight: 48)
+                HandDrawnRule(seed: UInt64(jar.id))
+                    .stroke(Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                    .frame(height: 3)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("bean-jar-report")
+    }
+
+    /// 页底的按钮：活动还没记满、这个月还没有豆时是「记一笔」，其余是「分享」。
+    @ViewBuilder
+    private func actionBar(_ content: BillShareContent?) -> some View {
+        if let content, jar.daysLeftToSeal == nil {
+            Button(shelfText.string("bill.share.title")) { shareContent = content }
+                .buttonStyle(OnboardingPrimaryButtonStyle())
+                .accessibilityIdentifier("bean-jar-share")
+                .ledgerBottomBar()
+        } else if jar.isCurrent, let navigation {
+            Button(shelfText.string("expense.entry.action")) { navigation.openEntry() }
+                .buttonStyle(OnboardingPrimaryButtonStyle())
+                .accessibilityIdentifier("bean-jar-add-entry")
+                .ledgerBottomBar()
+        }
+    }
+
+    // MARK: - 封罐
+
+    /// 特别版第一次被看到时播一遍封罐；每个活动只播一次，开了「减弱动态效果」时直接是封好的样子。
+    /// 动画真正开始时才记为播过，开始前就离开的话下次还会播。
+    private func playCeremonyIfNeeded() async {
+        guard isSelected, jar.isSealed else { return }
+        guard !BeanJarCeremonyStore.hasPlayed(jar.id) else {
+            ceremony = 1
+            return
+        }
+        guard !reduceMotion else {
+            BeanJarCeremonyStore.markPlayed(jar.id)
+            ceremony = 1
+            stampCount += 1
+            return
+        }
+        ceremony = 0
+        // 等推入页面的动画停下来，先看清开着盖的罐子
+        do {
+            try await Task.sleep(for: .milliseconds(700))
+        } catch {
+            return
+        }
+        BeanJarCeremonyStore.markPlayed(jar.id)
+        withAnimation(.linear(duration: Self.ceremonyDuration)) { ceremony = 1 }
+        // 红印盖到纸上的那一刻震一下
+        try? await Task.sleep(for: .milliseconds(Int(Self.ceremonyDuration * 1000) - 60))
+        guard !Task.isCancelled else { return }
+        stampCount += 1
+    }
+}
+
+/// 封罐动画播过没有，按活动月份记在这台设备上。
+enum BeanJarCeremonyStore {
+    /// 存储键。
+    static let key = "beanShelf.ceremony.playedMonths"
+
+    /// 这一罐的封罐动画播过没有。
+    ///
+    /// - Parameters:
+    ///   - month: 活动月份 `YYYYMM`。
+    ///   - defaults: 存储，测试传入隔离的实例。
+    static func hasPlayed(_ month: Int, defaults: UserDefaults = .standard) -> Bool {
+        (defaults.array(forKey: key) as? [Int] ?? []).contains(month)
+    }
+
+    /// 记下这一罐播过了。
+    ///
+    /// - Parameters:
+    ///   - month: 活动月份 `YYYYMM`。
+    ///   - defaults: 存储，测试传入隔离的实例。
+    static func markPlayed(_ month: Int, defaults: UserDefaults = .standard) {
+        guard !hasPlayed(month, defaults: defaults) else { return }
+        defaults.set((defaults.array(forKey: key) as? [Int] ?? []) + [month], forKey: key)
+    }
+}
+
+// MARK: - 去别的页面
+
+/// 豆架里去月度报告、去记一笔的动作：由持有导航路径的根导航提供。点开一罐可能在「我的」，也可能在记账页，各自知道怎么走。
+struct BeanShelfNavigationAction {
+    /// 打开某个月的月度报告。
+    let openReport: (HomeMonth) -> Void
+
+    /// 打开记一笔。
+    let openEntry: () -> Void
+}
+
+/// `BeanShelfNavigationAction` 的环境键。
+private nonisolated struct BeanShelfNavigationKey: EnvironmentKey {
+    static var defaultValue: BeanShelfNavigationAction? { nil }
+}
+
+extension EnvironmentValues {
+    /// 豆架里去别的页面的动作；「我的」和记账两个 Tab 里有值，别处为 `nil`。
+    nonisolated var beanShelfNavigation: BeanShelfNavigationAction? {
+        get { self[BeanShelfNavigationKey.self] }
+        set { self[BeanShelfNavigationKey.self] = newValue }
+    }
+}

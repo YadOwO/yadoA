@@ -3,11 +3,22 @@ import SwiftData
 
 /// 账户生命周期处置方式。
 enum AccountDisposalAction: Equatable, Sendable {
-    /// 永久删除没有任何账户流水的账户。
+    /// 永久删除没有任何账户流水、也没有周期记账规则的启用账户，否则拒绝；语音删除账户用它，撤销时能原样插回。
     case delete
+
+    /// 彻底删除账户，不要求没有流水、余额为零或启用中；流水和周期记账按 `AccountRemoval` 的规则处理。
+    case deletePermanently(transactions: AccountTransactionDisposition)
 
     /// 保留账户与历史流水，仅改变日常可用性。
     case deactivate
+
+    /// 是否只能对启用中的账户执行；已停用的账户不用恢复就可以彻底删除。
+    var requiresActiveAccount: Bool {
+        switch self {
+        case .delete, .deactivate: true
+        case .deletePermanently: false
+        }
+    }
 }
 
 /// 本地账户写入边界产生的错误。
@@ -24,7 +35,7 @@ enum AccountRepositoryError: Error, Equatable {
     /// 账户类型未知或当前不具备默认资格。
     case invalidDefaultCandidate(UUID)
 
-    /// 目标账户仍有任意类型流水，不能永久删除。
+    /// 目标账户仍有任意类型流水，不能永久删除；`.delete` 删除时账户还有周期记账规则也抛这个错误。
     case accountHasTransactions(UUID)
 
     /// 有历史账户余额必须精确为零后才能停用。
@@ -59,6 +70,9 @@ struct AccountDisposalExpectation: Equatable, Sendable {
 
     /// 没有接替候选时用户是否明确确认继续无默认。
     let allowsNoDefault: Bool
+
+    /// 确认时看到的流水总数；提交时数量变了（例如刚同步来几笔）要求重新确认。为 `nil` 时不检查。
+    var expectedTransactionCount: Int? = nil
 }
 
 /// 账户管理界面展示的处置预检快照；最终提交仍必须重新读取。
@@ -81,14 +95,14 @@ struct AccountDisposalPlan: Identifiable, Equatable, Sendable {
     /// 可作为默认接替者的值类型候选。
     let replacementCandidates: [AccountCandidate]
 
+    /// 彻底删除时会影响到的收支、转账和周期记账。
+    let removalImpact: AccountRemovalImpact
+
     /// 余额的币种：外币账户是它自己的币种；为空时按账本币种显示。
     var balanceCurrencyCode: String? = nil
 
     /// `sheet(item:)` 使用目标账户 UUID 作为稳定标识。
     var id: UUID { accountID }
-
-    /// 没有流水时可以永久删除。
-    var canPermanentlyDelete: Bool { transactionCount == 0 }
 
     /// 余额为零时可以停用。
     var canDeactivate: Bool { balance == .zero }
@@ -473,20 +487,28 @@ final class LocalAccountRepository {
             transactionCount: try transactionCount(for: accountID, in: context),
             defaultAccountID: defaultAccountID,
             replacementCandidates: candidates,
+            removalImpact: try AccountRemoval.impact(of: accountID, in: context),
             balanceCurrencyCode: account.balanceCurrencyCode
         )
     }
 
     /// 在最终边界重新校验并原子执行永久删除或停用。
+    ///
+    /// - Parameters:
+    ///   - expectation: 确认界面提交的处置预期。
+    ///   - locale: 彻底删除时，转账改成余额调整的备注使用的语言环境。
+    ///   - now: 停用时间。
+    /// - Throws: 账户不存在、状态与确认时不同、不满足约束或保存失败时抛出错误，数据保持不变。
     func dispose(
         _ expectation: AccountDisposalExpectation,
+        locale: Locale = .current,
         now: Date = .now
     ) throws {
         let context = makeContext()
         guard let account = try context.managedAccount(id: expectation.accountID) else {
             throw AccountRepositoryError.accountNotFound(expectation.accountID)
         }
-        guard account.isActive else {
+        guard account.isActive || !expectation.action.requiresActiveAccount else {
             throw AccountRepositoryError.accountDeactivated(expectation.accountID)
         }
 
@@ -509,21 +531,36 @@ final class LocalAccountRepository {
             allowsNoDefault: expectation.allowsNoDefault
         )
         let transactionCount = try transactionCount(for: account.id, in: context)
+        if let expectedCount = expectation.expectedTransactionCount, expectedCount != transactionCount {
+            throw AccountRepositoryError.expectedStateChanged
+        }
 
         switch expectation.action {
         case .delete:
             guard transactionCount == 0 else {
                 throw AccountRepositoryError.accountHasTransactions(account.id)
             }
+            // 周期记账规则也算引用：删掉账户后规则指向空账户、不再入账；这条路径要能撤销，所以不改记，直接拒绝
+            let impact = try AccountRemoval.impact(of: account.id, in: context)
+            guard impact.recurringRuleCount == 0 else {
+                throw AccountRepositoryError.accountHasTransactions(account.id)
+            }
         case .deactivate:
             guard account.balance == .zero else {
                 throw AccountRepositoryError.nonZeroBalance(account.id)
             }
+        case .deletePermanently:
+            break
         }
 
         try persistChanges(in: context) {
             switch expectation.action {
             case .delete:
+                context.delete(account)
+            case let .deletePermanently(disposition):
+                try AccountRemoval.detachReferences(
+                    to: account, transactions: disposition, locale: locale, now: now, in: context
+                )
                 context.delete(account)
             case .deactivate:
                 account.deactivatedAt = now

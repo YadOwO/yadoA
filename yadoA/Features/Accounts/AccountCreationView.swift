@@ -450,7 +450,8 @@ private struct AccountRegionTemplatesView: View {
     }
 }
 
-private struct AccountTemplateIcon: View {
+/// 机构的图标：有官方标志的用标志，没有的用通用符号。新建账户和更换机构的列表共用。
+struct AccountTemplateIcon: View {
     let template: AccountTemplate
 
     /// 图标边长。
