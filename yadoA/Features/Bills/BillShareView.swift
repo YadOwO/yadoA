@@ -11,6 +11,9 @@ struct BillShareView: View {
     /// 图上的文字和豆子。
     let content: BillShareContent
 
+    /// 结余为负的豆子用什么颜色。
+    @AppStorage(AmountColorConvention.storageKey) private var convention: AmountColorConvention = .regionDefault()
+
     /// 摆好的豆子，打开后在后台算好。
     @State private var beans: [BillJarLayout.Bean] = []
 
@@ -65,7 +68,13 @@ struct BillShareView: View {
 
     /// 按当前开关画的图。
     private var shareImage: BillShareImage {
-        BillShareImage(content: content, beans: beans, marksLargest: marksLargest, showsAmounts: showsAmounts)
+        BillShareImage(
+            content: content,
+            beans: beans,
+            marksLargest: marksLargest,
+            showsAmounts: showsAmounts,
+            convention: convention
+        )
     }
 
     /// 缩小显示的图，和导出的是同一个视图。
@@ -85,12 +94,14 @@ struct BillShareView: View {
         .accessibilityIdentifier("bill-share-preview")
     }
 
-    /// 两个开关。
+    /// 两个开关；豆子都一样大时没有最大的一颗可标。
     private var options: some View {
         LedgerCard(seed: 83) {
-            Toggle(AccountLocalization.string("bill.share.option.largest", locale: locale), isOn: $marksLargest)
-                .ledgerCardRow()
-                .accessibilityIdentifier("bill-share-option-largest")
+            if content.peak != nil {
+                Toggle(AccountLocalization.string("bill.share.option.largest", locale: locale), isOn: $marksLargest)
+                    .ledgerCardRow()
+                    .accessibilityIdentifier("bill-share-option-largest")
+            }
             Toggle(AccountLocalization.string("bill.share.option.amounts", locale: locale), isOn: $showsAmounts)
                 .ledgerCardRow()
                 .accessibilityIdentifier("bill-share-option-amounts")

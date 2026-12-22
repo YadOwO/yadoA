@@ -43,9 +43,9 @@ struct BeanShelfHomeHint: Equatable {
         if today % 100 <= visibleDays {
             let previous = BillReportScope.month(month).previous
             var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(
-                from: previous.startDay, through: previous.endDay, entryType: .expense
+                from: previous.startDay, through: previous.endDay
             )
-            // 有一笔支出就有一罐，不用全读
+            // 记过一笔就有一罐，不用全读
             descriptor.fetchLimit = 1
             return descriptor
         }
@@ -117,12 +117,12 @@ struct BeanShelfHomeHint: Equatable {
     /// 打开了豆架：说明用户感兴趣，下个月初照常提醒；架上已经盖好的都算看到了。
     ///
     /// - Parameters:
-    ///   - jars: 架上全部罐子，从早到晚。
+    ///   - jars: 架上的罐子，从新到旧。
     ///   - defaults: 存储，测试传入隔离的实例。
     static func markShelfOpened(_ jars: [BeanShelfJar], defaults: UserDefaults = .standard) {
         defaults.set(0, forKey: offeredKey)
         // 这个月刚封好的特别版不算，要点开看过封罐才算
-        if let latest = jars.last(where: { !$0.isCurrent }) {
+        if let latest = jars.first(where: { !$0.isCurrent }) {
             markSeen(latest, defaults: defaults)
         }
     }

@@ -6,22 +6,40 @@ import SwiftUI
 struct BeanJarScene: View, Animatable {
     /// 一条小字：小标题、衬线大字、下面一行说明。
     struct Note: Equatable {
-        /// 小标题，例如「最多的豆」。
+        /// 下面一行说明。
+        struct Detail: Equatable {
+            /// 说明的样子。
+            enum Style: Equatable {
+                /// 小字，例如日期。
+                case plain
+                /// 衬线大字，例如金额。
+                case strong
+                /// 衬线大字，和红豆一个颜色。
+                case marked
+                /// 衬线大字，和结余为负的豆子一个颜色。
+                case negative
+            }
+
+            /// 写什么，例如「11月11日」「¥1,150」。
+            let text: String
+            /// 什么样子。
+            var style = Style.plain
+        }
+
+        /// 小标题，例如「花得最多的一天」。
         let label: String
-        /// 衬线字，例如「餐饮 31 颗」。
+        /// 衬线字，例如「11月11日」。
         let value: String
-        /// 说明，例如「11月11日」；没有时为 `nil`。
-        var detail: String?
-        /// 说明是不是金额；是时用红色大字。
-        var isDetailAmount = false
+        /// 说明；没有时为 `nil`。
+        var detail: Detail?
     }
 
     /// 罐子右边写什么。
     enum Side: Equatable {
         /// 什么都不写。
         case none
-        /// 几条小字。`largest` 有值时从红豆拉一条线过来。
-        case notes(largest: Note?, frequent: Note?, recorded: Note)
+        /// 几条小字。`peak` 是最大的一颗，有值时从那颗豆拉一条线过来。
+        case notes(peak: Note?, largest: Note?, frequent: Note?)
         /// 一天一笔，写满 `total` 笔；没记到的是淡的。
         case tally(days: Int, total: Int)
     }
@@ -63,11 +81,11 @@ struct BeanJarScene: View, Animatable {
     var body: some View {
         ZStack(alignment: .topLeading) {
             drawing
-            if case let .notes(largest, frequent, recorded) = side {
+            if case let .notes(peak, largest, frequent) = side {
                 let slots = noteSlots
+                if let peak { placed(peak, at: slots.peak) }
                 if let largest { placed(largest, at: slots.largest) }
                 if let frequent { placed(frequent, at: slots.frequent) }
-                placed(recorded, at: slots.recorded)
             }
         }
         .frame(width: Self.size.width * scale, height: Self.size.height * scale, alignment: .topLeading)
@@ -93,24 +111,24 @@ struct BeanJarScene: View, Animatable {
         }
     }
 
-    /// 三条小字各自的高度：最大的一颗跟着红豆的高度走，另外两条排在它下面；
-    /// 豆子少、红豆很低时改放到上面，免得压到桌面线。
-    private var noteSlots: (largest: CGFloat, frequent: CGFloat, recorded: CGFloat) {
-        guard hasLargestNote, let center = largestCenter else { return (172, 250, 314) }
-        let largest = max(172, min(center.y - 34, 322))
-        if largest <= 240 {
-            return (largest, largest + 76, largest + 140)
+    /// 三条小字各自的高度：最大的一颗跟着那颗豆的高度走，另外两条排在它下面；
+    /// 豆子少、那颗豆很低时改放到上面，免得压到桌面线。
+    private var noteSlots: (peak: CGFloat, largest: CGFloat, frequent: CGFloat) {
+        guard hasPeakNote, let center = largestCenter else { return (172, 236, 312) }
+        let peak = max(172, min(center.y - 34, 322))
+        if peak <= 218 {
+            return (peak, peak + 76, peak + 152)
         }
-        if largest <= 300 {
+        if peak <= 300 {
             // 半罐左右：上面一条，下面一条
-            return (largest, largest - 66, largest + 76)
+            return (peak, peak - 76, peak + 76)
         }
-        return (largest, largest - 132, largest - 68)
+        return (peak, peak - 142, peak - 66)
     }
 
     /// 有没有「最大的一颗」那一条。
-    private var hasLargestNote: Bool {
-        if case let .notes(largest, _, _) = side { return largest != nil }
+    private var hasPeakNote: Bool {
+        if case let .notes(peak, _, _) = side { return peak != nil }
         return false
     }
 
@@ -145,17 +163,17 @@ struct BeanJarScene: View, Animatable {
         .accessibilityHidden(true)
     }
 
-    /// 从红豆拉到右边小字的一条细线。
+    /// 从最大的一颗拉到右边小字的一条细线；那颗豆没标红时线用墨色。
     private func drawLeader(in context: GraphicsContext, painter: BeanJarPainter) {
-        guard hasLargestNote, let bean = beans.last(where: \.isLargest), let center = largestCenter else { return }
+        guard hasPeakNote, let bean = beans.last(where: \.isLargest), let center = largestCenter else { return }
         let radius = bean.radius
-        let noteY = noteSlots.largest
+        let noteY = noteSlots.peak
         let line = BillJarDrawing.curve([
             CGPoint(x: center.x + radius * 0.5, y: center.y - radius * Self.jarScale - 4),
             CGPoint(x: center.x + radius * 0.8 + 5, y: noteY + 5),
             CGPoint(x: Self.noteX - 6, y: noteY - 3)
         ])
-        context.stroke(line, with: .color(palette.red), style: painter.pen(1.4))
+        context.stroke(line, with: .color(marksLargest ? palette.red : palette.ink), style: painter.pen(1.4))
     }
 
     /// 一天一笔：记过的是墨色粗线，没记到的淡而细。
@@ -192,19 +210,28 @@ struct BeanJarNoteView: View {
             Text(note.value)
                 .font(valueFont)
             if let detail = note.detail {
-                if note.isDetailAmount {
-                    Text(detail)
-                        .font(valueFont)
-                        .foregroundStyle(palette.red)
-                } else {
-                    Text(detail)
-                        .font(.system(size: 12 * scale))
-                        .foregroundStyle(palette.ink.opacity(0.7))
-                }
+                Text(detail.text)
+                    .font(font(of: detail.style))
+                    .foregroundStyle(color(of: detail.style))
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
+    }
+
+    /// 说明那一行的字体。
+    private func font(of style: BeanJarScene.Note.Detail.Style) -> Font {
+        style == .plain ? .system(size: 12 * scale) : valueFont
+    }
+
+    /// 说明那一行的颜色。
+    private func color(of style: BeanJarScene.Note.Detail.Style) -> Color {
+        switch style {
+        case .plain: palette.ink.opacity(0.7)
+        case .strong: palette.ink
+        case .marked: palette.red
+        case .negative: palette.negative
+        }
     }
 
     /// 衬线大字。

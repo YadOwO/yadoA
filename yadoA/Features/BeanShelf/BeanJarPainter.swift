@@ -2,8 +2,12 @@ import SwiftUI
 
 /// 画罐子用的几种颜色。App 里跟着深浅色外观走，分享图永远是浅色纸面。
 struct BeanJarPalette {
-    /// 墨色：线条和豆子。
+    /// 墨色：线条和字。
     let ink: Color
+    /// 豆子：浅色下就是墨色，深色下比线条暗一些，一架子豆子才不刺眼。
+    let bean: Color
+    /// 看结余时，结余为负的那几天；跟着「设置 › 正负颜色」。
+    let negative: Color
     /// 纸色：盖子的底、豆子上的反光。
     let paper: Color
     /// 封条的纸，比纸面亮一点。
@@ -12,20 +16,35 @@ struct BeanJarPalette {
     let red: Color
 
     /// App 里用的颜色。
-    static let app = BeanJarPalette(
-        ink: .primary,
-        paper: Color(.paperBackground),
-        slip: Color(.paperSurface),
-        red: Color(.ledgerRed)
-    )
+    ///
+    /// - Parameter convention: 用户选的正负颜色。
+    static func app(_ convention: AmountColorConvention) -> BeanJarPalette {
+        BeanJarPalette(
+            ink: .primary,
+            bean: Color(.beanInk),
+            negative: convention.color(for: .negative) ?? Color(.beanInk),
+            paper: Color(.paperBackground),
+            slip: Color(.paperSurface),
+            red: Color(.ledgerRed)
+        )
+    }
 
-    /// 分享图用的颜色：写死，和浅色下的纸色、墨色、账本红一致。
-    static let share = BeanJarPalette(
-        ink: Color(red: 0x17 / 255, green: 0x18 / 255, blue: 0x1A / 255),
-        paper: Color(red: 0xF2 / 255, green: 0xEF / 255, blue: 0xE7 / 255),
-        slip: Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF3 / 255),
-        red: Color(red: 0xD5 / 255, green: 0x45 / 255, blue: 0x2B / 255)
-    )
+    /// 分享图用的颜色：写死，和浅色下的纸色、墨色、账本红、账本绿一致。
+    ///
+    /// - Parameter convention: 用户选的正负颜色。
+    static func share(_ convention: AmountColorConvention) -> BeanJarPalette {
+        let ink = Color(red: 0x17 / 255, green: 0x18 / 255, blue: 0x1A / 255)
+        let red = Color(red: 0xD5 / 255, green: 0x45 / 255, blue: 0x2B / 255)
+        let green = Color(red: 0x2E / 255, green: 0x7D / 255, blue: 0x52 / 255)
+        return BeanJarPalette(
+            ink: ink,
+            bean: ink,
+            negative: convention.usesRed(for: .negative) == true ? red : green,
+            paper: Color(red: 0xF2 / 255, green: 0xEF / 255, blue: 0xE7 / 255),
+            slip: Color(red: 0xFB / 255, green: 0xF9 / 255, blue: 0xF3 / 255),
+            red: red
+        )
+    }
 }
 
 /// 盖子、封条和红印各盖到了哪一步，都是 0 到 1。
@@ -92,7 +111,7 @@ extension Locale {
 /// 坐标都是罐子自己的画布（和 `BillJarDrawing` 同一套），调用方先把画布缩放、平移好。
 struct BeanJarPainter {
     /// 颜色。
-    var palette: BeanJarPalette = .app
+    let palette: BeanJarPalette
 
     /// 线条加粗几倍：罐子缩得很小时线要画粗一点才看得清。
     var thickness: CGFloat = 1
@@ -127,14 +146,22 @@ struct BeanJarPainter {
             local.translateBy(x: bean.center.x, y: bean.center.y)
             local.rotate(by: .degrees(bean.degrees))
             let radius = bean.radius * 0.97
-            let color = bean.isLargest && marksLargest ? palette.red : palette.ink
-            local.fill(BillJarDrawing.bean(radius: radius, seed: bean.id.handDrawnSeed), with: .color(color))
+            local.fill(
+                BillJarDrawing.bean(radius: radius, seed: UInt64(bean.id)),
+                with: .color(color(of: bean, marksLargest: marksLargest))
+            )
             local.stroke(
                 BillJarDrawing.beanShine(radius: radius),
                 with: .color(palette.paper.opacity(0.75)),
                 style: StrokeStyle(lineWidth: max(0.6, radius * 0.1), lineCap: .round)
             )
         }
+    }
+
+    /// 一颗豆的颜色：结余为负的上色，要标出来的最大一颗用红色，其余都一样。
+    private func color(of bean: BillJarLayout.Bean, marksLargest: Bool) -> Color {
+        if bean.isNegative { return palette.negative }
+        return bean.isLargest && marksLargest ? palette.red : palette.bean
     }
 
     /// 盖子；没盖上时斜着悬在罐口右上方。

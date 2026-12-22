@@ -16069,19 +16069,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One bean per expense. The lid goes on when the month ends."
+            "value" : "A bean for each day you log. The lid goes on when the month ends."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一笔支出一颗豆，这个月过完就盖上。"
+            "value" : "一天一颗豆，这个月过完就盖上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一筆支出一顆豆，這個月過完就蓋上。"
+            "value" : "一天一顆豆，這個月過完就蓋上。"
           }
         }
       }
@@ -16092,19 +16092,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each expense you record drops in a bean."
+            "value" : "Log something today and the first bean drops in."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "记一笔支出，就放进一颗。"
+            "value" : "记一天账，就放进一颗。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "記一筆支出，就放進一顆。"
+            "value" : "記一天帳，就放進一顆。"
           }
         }
       }
@@ -16201,6 +16201,150 @@
         }
       }
     },
+    "bean.measure.count" : {
+      "comment" : "豆子大小看那天记了几笔",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "笔数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筆數"
+          }
+        }
+      }
+    },
+    "bean.measure.title" : {
+      "comment" : "豆架右上角的菜单：豆子的大小看什么",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bean Size"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆子大小"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆子大小"
+          }
+        }
+      }
+    },
+    "bean.peak.balance.highest" : {
+      "comment" : "最大的一颗豆：看结余，那天是正的",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Best Balance Day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结余最多的一天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結餘最多的一天"
+          }
+        }
+      }
+    },
+    "bean.peak.balance.lowest" : {
+      "comment" : "最大的一颗豆：看结余，那天是负的",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lowest Balance Day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结余最少的一天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結餘最少的一天"
+          }
+        }
+      }
+    },
+    "bean.peak.count" : {
+      "comment" : "最大的一颗豆：看笔数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busiest Day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记得最多的一天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記得最多的一天"
+          }
+        }
+      }
+    },
+    "bean.peak.income" : {
+      "comment" : "最大的一颗豆：看收入",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biggest Income Day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进账最多的一天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進帳最多的一天"
+          }
+        }
+      }
+    },
     "bean.shelf.beans" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16247,52 +16391,6 @@
         }
       }
     },
-    "bean.shelf.beans.short" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ beans"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 颗"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 顆"
-          }
-        }
-      }
-    },
-    "bean.shelf.beans.short.one" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ bean"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 颗"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 顆"
-          }
-        }
-      }
-    },
     "bean.shelf.edition.caption" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16300,29 +16398,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ days recorded, %2$@ beans in the jar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记满 %1$@ 天，攒了 %2$@ 颗豆。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記滿 %1$@ 天，攢了 %2$@ 顆豆。"
-          }
-        }
-      }
-    },
-    "bean.shelf.edition.caption.one" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ days recorded, %2$@ bean in the jar."
           }
         },
         "zh-Hans" : {
@@ -16592,6 +16667,53 @@
         }
       }
     },
+    "bean.shelf.entries" : {
+      "comment" : "豆架上一个月或一年一共几笔",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 筆"
+          }
+        }
+      }
+    },
+    "bean.shelf.entries.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 筆"
+          }
+        }
+      }
+    },
     "bean.shelf.entry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16667,19 +16789,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One bean per expense, one jar a month"
+            "value" : "One bean a day, one jar a month"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一笔支出一颗豆，一个月一罐"
+            "value" : "一天一颗豆，一个月一罐"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一筆支出一顆豆，一個月一罐"
+            "value" : "一天一顆豆，一個月一罐"
           }
         }
       }
@@ -18800,48 +18922,94 @@
         }
       }
     },
-    "bill.share.caption" : {
+    "bill.share.caption.balance" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One bean per expense. The more spent, the bigger."
+            "value" : "A bean a day. Colored ones: spent more than earned."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一笔支出一颗豆，花得越多，豆越大。"
+            "value" : "一天一颗豆，花得比赚得多的带颜色。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一筆支出一顆豆，花得越多，豆越大。"
+            "value" : "一天一顆豆，花得比賺得多的帶顏色。"
           }
         }
       }
     },
-    "bill.share.frequent" : {
+    "bill.share.caption.count" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Most beans"
+            "value" : "A bean a day. The more you log, the bigger."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最多的豆"
+            "value" : "一天一颗豆，记得越多，豆越大。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最多的豆"
+            "value" : "一天一顆豆，記得越多，豆越大。"
+          }
+        }
+      }
+    },
+    "bill.share.caption.expense" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bean a day. The more spent, the bigger."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天一颗豆，花得越多，豆越大。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天一顆豆，花得越多，豆越大。"
+          }
+        }
+      }
+    },
+    "bill.share.caption.income" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bean a day. The more earned, the bigger."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天一颗豆，进账越多，豆越大。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天一顆豆，進帳越多，豆越大。"
           }
         }
       }
@@ -18858,13 +19026,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ %2$@ 颗"
+            "value" : "%1$@ %2$@ 笔"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ %2$@ 顆"
+            "value" : "%1$@ %2$@ 筆"
           }
         }
       }
@@ -18911,29 +19079,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@，攢了 %2$@ 顆豆。"
-          }
-        }
-      }
-    },
-    "bill.share.largest" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Biggest bean"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最大的一颗"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最大的一顆"
           }
         }
       }
@@ -19026,6 +19171,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一共花了 %@。"
+          }
+        }
+      }
+    },
+    "bill.share.total.balance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance: %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结余 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結餘 %@。"
+          }
+        }
+      }
+    },
+    "bill.share.total.income" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ earned in all."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一共进账 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一共進帳 %@。"
           }
         }
       }
