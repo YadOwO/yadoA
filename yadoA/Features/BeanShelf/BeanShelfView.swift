@@ -390,24 +390,30 @@ struct BeanShelfText {
     }
 }
 
-/// 账单页汇总框下面的入口：三只小罐子站在线上，「豆架 / 攒了 7 罐」。
+/// 账单页汇总框下面的入口：最近的三罐站在线上，「豆架 / 攒了 7 罐」。罐子和豆架第一层一样，也从新到旧。
 struct BeanShelfEntryRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
 
-    /// 装了豆子的罐子有几只。
-    let jarCount: Int
+    /// 最多放几罐。
+    static let visibleJars = 3
 
-    /// 这个月的活动还差几天；没有活动或已经封好时为 `nil`。
-    let daysLeftToSeal: Int?
+    /// 豆子的大小看什么，在豆架上选。
+    @AppStorage(BeanMeasure.storageKey) private var measure = BeanMeasure.standard
+
+    /// 最近的几罐，从新到旧，第一只是这个月的。
+    let jars: [BeanShelfJar]
+
+    /// 装了豆子的罐子一共有几只。
+    let jarCount: Int
 
     var body: some View {
         NavigationLink(value: ProfileRoute.beanShelf) {
             VStack(spacing: 0) {
                 HStack(alignment: .bottom, spacing: 18) {
                     HStack(alignment: .bottom, spacing: 5) {
-                        ForEach(0..<min(max(jarCount, 1), 3), id: \.self) { index in
-                            BeanJarIcon(height: 48, index: index)
+                        ForEach(jars) { jar in
+                            BeanJarIcon(height: 48, jar: jar, measure: measure)
                         }
                     }
                     .padding(.leading, 8)
@@ -445,7 +451,7 @@ struct BeanShelfEntryRow: View {
 
     /// 活动进行中写还差几天；平时写攒了几罐，一罐都没有时说这是什么。
     private var subtitle: String {
-        if let daysLeftToSeal { return text.counted("bean.shelf.entry.edition", daysLeftToSeal) }
+        if let daysLeftToSeal = jars.first?.daysLeftToSeal { return text.counted("bean.shelf.entry.edition", daysLeftToSeal) }
         guard jarCount > 0 else { return text.string("bean.shelf.entry.empty") }
         return text.counted("bean.shelf.entry", jarCount)
     }

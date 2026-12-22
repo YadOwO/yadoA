@@ -58,6 +58,29 @@ struct BeanShelfTests {
         #expect(overview.jarCount == 3)
     }
 
+    @Test("账单页入口的小罐子就是豆架最前面的三罐，没记过账时只有这个月的空罐子")
+    func entryJarsMatchShelf() throws {
+        let transactions = [
+            try expense("30", day: 20260902),
+            try income("9000", day: 20261010),
+            try expense("30", day: 20261102),
+            try expense("45", day: 20261102),
+            try expense("30", day: 20261202),
+            try expense("12", day: 20270301)
+        ]
+        let now = date(2026, 12, 13)
+        let overview = BillOverviewPresentation(transactions: transactions, now: now, calendar: calendar)
+        let jars = overview.latestJars(3)
+        #expect(jars == Array(makeShelf(transactions, now: now).jars.prefix(3)))
+        let months: [Int] = jars.map { $0.id }
+        #expect(months == [202612, 202611, 202610])
+
+        let empty = BillOverviewPresentation(transactions: [], now: now, calendar: calendar).latestJars(3)
+        let emptyMonths: [Int] = empty.map { $0.id }
+        #expect(emptyMonths == [202612])
+        #expect(empty.first?.days.isEmpty == true)
+    }
+
     @Test("豆架、点开一罐和分享图摆的是同一堆豆子", arguments: BeanMeasure.allCases)
     func shelfMatchesReport(measure: BeanMeasure) throws {
         let transactions = [
