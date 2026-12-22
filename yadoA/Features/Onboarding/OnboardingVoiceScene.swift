@@ -27,6 +27,8 @@ struct OnboardingVoiceScene: View {
                 microphone
                     .opacity(director.isMicVisible ? 1 : 0)
             }
+            // 卡片出现之前也占满整个画布，麦克风从一开始就在正中，不会等卡片出来再挪位置
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 16)
             .padding(.bottom, OnboardingStageMetrics.size.height - 546)
         }

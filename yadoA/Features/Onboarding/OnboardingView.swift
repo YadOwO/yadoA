@@ -318,7 +318,7 @@ struct OnboardingView: View {
                 alignment: .leading
             )
             .frame(maxWidth: .infinity)
-            .padding(.top, Self.topBarHeight)
+            .padding(.top, layout.origin.y - Self.titleHeight)
             .id(store.step)
             .transition(stepTransition)
         }
@@ -434,7 +434,9 @@ struct OnboardingView: View {
         let top = Self.topBarHeight + Self.titleHeight
         let bottom: CGFloat = isManual ? 74 : 30
         let scale = max(OnboardingStageMetrics.scale(in: CGSize(width: size.width, height: size.height - top - bottom)), 0.3)
-        let origin = CGPoint(x: (size.width - OnboardingStageMetrics.size.width * scale) / 2, y: top)
+        // 屏幕比画布高出很多时（iPad），标题和画面一起往下挪，上下留白一样多
+        let spare = max(size.height - top - bottom - OnboardingStageMetrics.size.height * scale, 0)
+        let origin = CGPoint(x: (size.width - OnboardingStageMetrics.size.width * scale) / 2, y: top + spare / 2)
         let screen = CGSize(
             width: size.width + insets.leading + insets.trailing,
             height: size.height + insets.top + insets.bottom
