@@ -20,7 +20,7 @@ nonisolated struct AppStoreRelease: Equatable, Identifiable, Sendable {
     /// 「开发」页预览弹层用的示例版本，不联网。
     static let preview = AppStoreRelease(
         version: "9.9.0",
-        releaseNotes: "· 图表可以左右滑动查看每一天\n· 清除数据移到设置的「数据」分组\n· 修复若干问题，提升稳定性",
+        releaseNotes: "· 豆架：一笔支出一颗豆，一个月一罐\n· 1 月记满 10 天，有新年特别版的罐子\n· 月度报告可以分享成图片\n· 记过账的账户也能永久删除\n· 银行卡可以更换所属银行",
         storeURL: URL(string: "https://apps.apple.com/")!
     )
 }
