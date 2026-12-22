@@ -118,20 +118,38 @@ extension View {
     }
 }
 
-/// 以系统 UIKit 分享面板呈现备份文件，支持保存到 Files 或分享给其他目标。
+/// 以系统 UIKit 分享面板呈现备份文件或一张图，支持保存到 Files、相册或分享给其他目标。
 ///
-/// 账本打不开时的阻断页（`LocalDataBootstrapView`）也用它分享原始账本文件的 zip。
+/// 账本打不开时的阻断页（`LocalDataBootstrapView`）也用它分享原始账本文件的 zip；月度报告用它分享图片。
 struct DataExportShareSheet: UIViewControllerRepresentable {
-    /// 已生成的备份文件地址。
-    let url: URL
+    /// 要分享的内容：文件地址或图片。
+    private let items: [Any]
 
-    /// 用户真正存好或发出文件时调用；点了取消或在文件选择器里取消不会调用。
-    let onCompleted: () -> Void
+    /// 用户真正存好或发出时调用；点了取消或在文件选择器里取消不会调用。
+    private let onCompleted: () -> Void
+
+    /// 分享一个已生成的文件。
+    ///
+    /// - Parameters:
+    ///   - url: 文件地址。
+    ///   - onCompleted: 真正存好或发出后调用。
+    init(url: URL, onCompleted: @escaping () -> Void) {
+        items = [url]
+        self.onCompleted = onCompleted
+    }
+
+    /// 分享一张图片。
+    ///
+    /// - Parameter image: 已导出的图片；「存储图像」需要 `NSPhotoLibraryAddUsageDescription`。
+    init(image: UIImage) {
+        items = [image]
+        onCompleted = {}
+    }
 
     /// 创建系统分享面板，并在系统报告「已完成」时通知调用方。
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(
-            activityItems: [url],
+            activityItems: items,
             applicationActivities: nil
         )
         let onCompleted = onCompleted

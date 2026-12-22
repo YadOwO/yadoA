@@ -91,6 +91,9 @@ struct BillReportEntry: Identifiable, Equatable {
     /// 正数金额。
     let amount: Decimal
 
+    /// 分类名称；分享图只写分类，不写备注。
+    let categoryTitle: String
+
     /// 主行、副行文字，与首页流水同一写法。
     let lines: BookkeepingEntryLines
 
@@ -269,6 +272,9 @@ struct BillReportPresentation {
     /// 金额最大的几笔支出，从大到小。
     let largestExpenses: [BillReportEntry]
 
+    /// 这一期的每一笔支出，分享图里一笔一颗豆；按日期排，次序稳定。
+    let expenseBeans: [BillShareBean]
+
     /// 记得最多的支出分类；没有支出时为 `nil`。
     let mostFrequentExpense: BillReportFrequentCategory?
 
@@ -407,10 +413,15 @@ struct BillReportPresentation {
                     accountID: entry.accountID,
                     transactionDay: entry.day,
                     amount: entry.amount,
+                    categoryTitle: title,
                     lines: BookkeepingEntryLines(note: entry.note, categoryTitle: title),
                     symbolName: symbolName
                 )
             }
+
+        self.expenseBeans = currentExpenses
+            .sorted { $0.day == $1.day ? $0.id.uuidString < $1.id.uuidString : $0.day < $1.day }
+            .map { BillShareBean(id: $0.id, amount: $0.amount.doubleValue) }
 
         self.mostFrequentExpense = Dictionary(grouping: currentExpenses, by: \.categoryID)
             .compactMap { categoryID, entries -> BillReportFrequentCategory? in
