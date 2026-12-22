@@ -17,7 +17,7 @@ final class PrivacyAgreementUITests: XCTestCase {
         XCTAssertTrue(app.buttons["privacy-agreement-decline"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["privacy-agreement-links"].firstMatch.exists)
         // 选择之前引导不显示
-        XCTAssertFalse(app.buttons["onboarding-enter"].exists)
+        XCTAssertFalse(app.buttons["onboarding-skip"].exists)
     }
 
     @MainActor
@@ -29,8 +29,8 @@ final class PrivacyAgreementUITests: XCTestCase {
         agree.tap()
 
         waitForDisappearance(of: app.buttons["privacy-agreement-agree"])
-        // 开场动画播完后才出现进入按钮
-        XCTAssertTrue(app.buttons["onboarding-enter"].waitForExistence(timeout: 15))
+        // 开场动画播完、自己放到第二幕后出现「跳过」
+        XCTAssertTrue(app.buttons["onboarding-skip"].waitForExistence(timeout: 15))
 
         app.terminate()
         let relaunched = launchPrivacyAgreementInEnglish(reset: false)

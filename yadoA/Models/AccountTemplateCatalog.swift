@@ -1,6 +1,6 @@
 import Foundation
 
-/// 某个地区建账户时列出的机构：常用钱包、银行、信用卡发卡机构和首次引导里的快捷账户。
+/// 某个地区建账户时列出的机构：常用钱包、银行和信用卡发卡机构。
 ///
 /// 只决定「列出哪些」。模板本身（名称、图标）在 `AccountTemplate.all` 里统一登记，不随地区变：
 /// 账户靠模板编号找名称和图标，换了地区或出国以后，老账户照样显示原来的机构。
@@ -13,9 +13,6 @@ struct AccountTemplateLineup: Sendable {
 
     /// 信用账户可选的机构代码（发卡机构、先买后付或银行），按显示顺序；末尾会自动补上「其他」。
     let creditCodes: [String]
-
-    /// 首次引导里现金之后列出的快捷账户模板编号，只放不用再选机构、名字也不用改的钱包或先买后付。
-    let onboardingTemplateIDs: [String]
 }
 
 extension AccountTemplate {
@@ -222,16 +219,14 @@ extension AccountTemplate {
     private static let mainlandLineup = AccountTemplateLineup(
         walletCodes: ["wechat", "alipay"],
         bankCodes: ["icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"],
-        creditCodes: ["huabei", "baitiao", "suning", "icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"],
-        onboardingTemplateIDs: ["virtualAccount.wechat", "virtualAccount.alipay", "creditCard.huabei"]
+        creditCodes: ["huabei", "baitiao", "suning", "icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"]
     )
 
     /// 没有单独定制的地区：只列跨国钱包，银行和信用卡选「其他」。
     private static let internationalLineup = AccountTemplateLineup(
         walletCodes: ["paypal", "revolut", "wise"],
         bankCodes: [],
-        creditCodes: [],
-        onboardingTemplateIDs: ["virtualAccount.paypal"]
+        creditCodes: []
     )
 
     /// 计划上线的地区各自的列表，键为两位大写地区代码。
@@ -240,62 +235,52 @@ extension AccountTemplate {
         "HK": AccountTemplateLineup(
             walletCodes: ["octopus", "payme", "bocpay"],
             bankCodes: ["hsbc", "hangseng", "bochk", "sc", "bea", "dbs", "citi", "za", "mox"],
-            creditCodes: ["hsbc", "hangseng", "bochk", "sc", "citi", "bea", "dbs", "amex"],
-            onboardingTemplateIDs: ["virtualAccount.octopus", "virtualAccount.payme"]
+            creditCodes: ["hsbc", "hangseng", "bochk", "sc", "citi", "bea", "dbs", "amex"]
         ),
         "TW": AccountTemplateLineup(
             walletCodes: ["linepay", "jkopay", "easycard", "ipass"],
             bankCodes: ["ctbc", "cathay", "esun", "taishin", "fubon", "mega", "firstbank", "chunghwapost"],
-            creditCodes: ["ctbc", "cathay", "esun", "taishin", "fubon", "sinopac", "firstbank", "mega"],
-            onboardingTemplateIDs: ["virtualAccount.linepay", "virtualAccount.jkopay", "virtualAccount.easycard"]
+            creditCodes: ["ctbc", "cathay", "esun", "taishin", "fubon", "sinopac", "firstbank", "mega"]
         ),
         "US": AccountTemplateLineup(
             walletCodes: ["paypal", "venmo", "cashapp"],
             bankCodes: ["chase", "bofa", "wellsfargo", "citi", "usbank", "capitalone", "pnc", "chime"],
-            creditCodes: ["chase", "amex", "citi", "capitalone", "discover", "bofa", "wellsfargo", "applecard"],
-            onboardingTemplateIDs: ["virtualAccount.paypal", "virtualAccount.venmo"]
+            creditCodes: ["chase", "amex", "citi", "capitalone", "discover", "bofa", "wellsfargo", "applecard"]
         ),
         "CA": AccountTemplateLineup(
             walletCodes: ["paypal"],
             bankCodes: ["rbc", "td", "scotiabank", "bmo", "cibc", "nbc", "desjardins", "tangerine"],
-            creditCodes: ["rbc", "td", "scotiabank", "bmo", "cibc", "amex", "pcfinancial", "tangerine"],
-            onboardingTemplateIDs: ["virtualAccount.paypal"]
+            creditCodes: ["rbc", "td", "scotiabank", "bmo", "cibc", "amex", "pcfinancial", "tangerine"]
         ),
         "GB": AccountTemplateLineup(
             walletCodes: ["paypal", "revolut", "wise"],
             bankCodes: ["barclays", "hsbc", "lloyds", "natwest", "santander", "nationwide", "halifax", "monzo", "starling"],
-            creditCodes: ["amex", "barclaycard", "hsbc", "lloyds", "natwest", "santander", "capitalone", "klarna"],
-            onboardingTemplateIDs: ["virtualAccount.paypal", "virtualAccount.revolut"]
+            creditCodes: ["amex", "barclaycard", "hsbc", "lloyds", "natwest", "santander", "capitalone", "klarna"]
         ),
         "AU": AccountTemplateLineup(
             walletCodes: ["paypal"],
             bankCodes: ["commbank", "westpac", "anz", "nab", "ing", "macquarie", "bendigo", "ubank"],
-            creditCodes: ["commbank", "westpac", "anz", "nab", "amex", "afterpay", "zip"],
-            onboardingTemplateIDs: ["virtualAccount.paypal", "creditCard.afterpay"]
+            creditCodes: ["commbank", "westpac", "anz", "nab", "amex", "afterpay", "zip"]
         ),
         "NZ": AccountTemplateLineup(
             walletCodes: ["paypal"],
             bankCodes: ["anz", "asb", "westpac", "bnz", "kiwibank", "tsb"],
-            creditCodes: ["anz", "asb", "westpac", "bnz", "kiwibank", "amex", "afterpay"],
-            onboardingTemplateIDs: ["virtualAccount.paypal"]
+            creditCodes: ["anz", "asb", "westpac", "bnz", "kiwibank", "amex", "afterpay"]
         ),
         "SG": AccountTemplateLineup(
             walletCodes: ["paylah", "grabpay", "shopeepay", "ezlink"],
             bankCodes: ["dbs", "posb", "ocbc", "uob", "sc", "citi", "hsbc", "trust"],
-            creditCodes: ["dbs", "ocbc", "uob", "citi", "sc", "hsbc", "amex", "trust"],
-            onboardingTemplateIDs: ["virtualAccount.paylah", "virtualAccount.grabpay"]
+            creditCodes: ["dbs", "ocbc", "uob", "citi", "sc", "hsbc", "amex", "trust"]
         ),
         "JP": AccountTemplateLineup(
             walletCodes: ["paypay", "suica", "rakutenpay", "dbarai"],
             bankCodes: ["mufg", "smbc", "mizuho", "yucho", "rakutenbank", "sbi", "resona", "paypaybank"],
-            creditCodes: ["rakutencard", "smcc", "jcb", "aeon", "epos", "dcard", "saison", "amex"],
-            onboardingTemplateIDs: ["virtualAccount.paypay", "virtualAccount.suica"]
+            creditCodes: ["rakutencard", "smcc", "jcb", "aeon", "epos", "dcard", "saison", "amex"]
         ),
         "KR": AccountTemplateLineup(
             walletCodes: ["kakaopay", "naverpay", "tosspay"],
             bankCodes: ["kb", "shinhan", "woori", "hana", "nh", "ibk", "kakaobank", "tossbank"],
-            creditCodes: ["shinhancard", "samsungcard", "kbcard", "hyundaicard", "lottecard", "hanacard", "wooricard", "bccard"],
-            onboardingTemplateIDs: ["virtualAccount.kakaopay", "virtualAccount.naverpay"]
+            creditCodes: ["shinhancard", "samsungcard", "kbcard", "hyundaicard", "lottecard", "hanacard", "wooricard", "bccard"]
         )
     ]
 }

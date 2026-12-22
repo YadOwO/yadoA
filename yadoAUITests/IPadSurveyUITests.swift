@@ -539,71 +539,37 @@ final class IPadSurveyUITests: XCTestCase {
 
     // MARK: - 全屏和特殊页面
 
-    /// 首次引导：前 3 页（开场、本地承诺、语音演示）和最后 1 页（第一页）。
+    /// 首次引导：自己往下放，每一幕放到差不多时截一张；iPad 上没有敲两下那一幕。
     @MainActor
     func testOnboarding() throws {
         let app = launch(["--ui-testing-onboarding"])
-        let enter = app.buttons["onboarding-enter"].firstMatch
-        guard waitEnabledHittable(enter, timeout: 25) else {
-            note("20-onboarding-1-opening", "没有等到引导开场按钮")
+        let skip = app.buttons["onboarding-skip"].firstMatch
+        guard waitExists(skip, timeout: 25) else {
+            note("20-onboarding-1-voice", "开场放完后没有等到「跳过」")
             return
         }
-        shot("20-onboarding-1-opening", in: app)
+        Thread.sleep(forTimeInterval: 5.5)
+        shot("20-onboarding-1-voice", in: app)
 
-        enter.tap()
-        let continueButton = { app.buttons["继续"].firstMatch }
-        guard waitEnabledHittable(continueButton(), timeout: 12) else {
-            note("20-onboarding-2-privacy", "进入引导第 2 页后没有等到继续按钮")
+        let year = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "一直记下去")).firstMatch
+        guard waitExists(year, timeout: 20) else {
+            note("20-onboarding-2-year", "没有等到「一直记下去」那一幕")
             return
         }
-        shot("20-onboarding-2-privacy", in: app)
-        continueButton().tap()
-
-        let play = app.buttons["onboarding-voice-play"].firstMatch
-        guard waitEnabledHittable(play, timeout: 12) else {
-            note("20-onboarding-3-voice-demo", "没有等到引导第 3 页语音演示")
-            return
-        }
-        shot("20-onboarding-3-voice-demo", in: app)
-        play.tap()
-
-        // 演示播完，主按钮从「处理中」换成「继续」。
-        guard waitEnabledHittable(continueButton(), timeout: 30) else {
-            note("20-onboarding-4-first-page", "语音演示后没有等到继续按钮")
-            return
-        }
-        continueButton().tap()
-
-        // 洞察页（自动翻卡），点继续。
-        guard waitEnabledHittable(continueButton(), timeout: 12) else {
-            note("20-onboarding-4-first-page", "洞察页没有等到继续按钮")
-            return
-        }
-        continueButton().tap()
-
-        // 建账户页。
-        let accountsDone = app.buttons["onboarding-accounts-done"].firstMatch
-        if waitEnabledHittable(accountsDone, timeout: 12) {
-            accountsDone.tap()
-        } else {
-            note("20-onboarding-4-first-page", "建账户页没有等到继续按钮")
-            return
-        }
-
-        // 登录邀请页（未登录时出现）。
-        let signInLater = app.buttons["onboarding-sign-in-later"].firstMatch
-        if waitExists(signInLater, timeout: 8) {
-            if waitHittable(signInLater, timeout: 3) {
-                signInLater.tap()
-            }
-        }
+        Thread.sleep(forTimeInterval: 4)
+        shot("20-onboarding-2-year", in: app)
 
         let finish = app.buttons["onboarding-finish"].firstMatch
-        if waitEnabledHittable(finish, timeout: 40) {
-            shot("20-onboarding-4-first-page", in: app)
-        } else {
-            note("20-onboarding-4-first-page", "没有等到最后一页（第一页）写完")
+        guard waitEnabledHittable(finish, timeout: 30) else {
+            note("20-onboarding-3-device", "没有等到最后一幕的按钮")
+            return
         }
+        Thread.sleep(forTimeInterval: 1)
+        shot("20-onboarding-3-device", in: app)
+
+        finish.tap()
+        Thread.sleep(forTimeInterval: 2)
+        shot("20-onboarding-4-home", in: app)
     }
 
     /// 中国大陆地区的隐私政策同意卡。
