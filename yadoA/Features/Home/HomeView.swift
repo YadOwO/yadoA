@@ -85,6 +85,9 @@ private struct HomeQueryContent: View {
     /// 在豆架上看过的最晚一罐，看过就不再提醒。
     @AppStorage(BeanShelfHomeHint.seenKey) private var seenBeanJarMonth = 0
 
+    /// 月初那句写过、还没被理会的一罐；一直没理会，以后每个月都不写。
+    @AppStorage(BeanShelfHomeHint.offeredKey) private var offeredBeanJarMonth = 0
+
     /// 用户选的启动页面：订阅那一行只写在启动页上，记账页不是启动页时不写。
     @AppStorage(AppStartPage.storageKey) private var startPage: AppStartPage = .home
 
@@ -405,7 +408,13 @@ extension HomeQueryContent {
     private func beanShelfHint(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> BeanShelfHomeHint? {
         if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
         let today = TransactionDay.encode(.now, calendar: environmentCalendar)
-        guard let hint = BeanShelfHomeHint.make(entries: beanShelfEntries, seenMonth: seenBeanJarMonth, today: today),
+        let hint = BeanShelfHomeHint.make(
+            entries: beanShelfEntries,
+            seenMonth: seenBeanJarMonth,
+            offeredMonth: offeredBeanJarMonth,
+            today: today
+        )
+        guard let hint,
               month.value == today / 100 || month == hint.month
         else { return nil }
         return hint

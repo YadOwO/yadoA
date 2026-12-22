@@ -5,6 +5,7 @@ import SwiftUI
 /// 记账页明细最上面的一行：「11月这一罐盖好了　看看 ›」。
 ///
 /// 月初头三天提醒上个月的罐子盖好了；活动月份记满的那天起三天，提醒特别版封好了。看过那一罐就不再写。
+/// 月初那句写过一次、用户没理会，以后每个月都不写，哪天自己打开过豆架再恢复：只想记账的人最多见到一次。
 /// 和订阅提示共用一个位置，同时只写一句，先后见 `HomeQueryContent`。
 struct BeanShelfHomeHint: Equatable {
     /// 为什么写这一行。
@@ -20,6 +21,9 @@ struct BeanShelfHomeHint: Equatable {
 
     /// 看过的最晚一罐，存成 `YYYYMM`。
     static let seenKey = "beanShelf.homeHint.seenMonth"
+
+    /// 月初那句最近一次写的是哪一罐，存成 `YYYYMM`；之后打开过豆架就清零。
+    static let offeredKey = "beanShelf.homeHint.offeredMonth"
 
     /// 点开哪一罐。
     let month: HomeMonth
@@ -62,14 +66,22 @@ struct BeanShelfHomeHint: Equatable {
     /// - Parameters:
     ///   - entries: `descriptor(now:calendar:)` 读到的流水。
     ///   - seenMonth: 看过的最晚一罐 `YYYYMM`。
+    ///   - offeredMonth: 月初那句写过、还没被理会的一罐 `YYYYMM`；没有时为 0。
     ///   - today: 今天的 `YYYYMMDD`。
     /// - Returns: 要写的那一行；没有时为 `nil`。
-    static func make(entries: [AccountTransaction], seenMonth: Int, today: Int) -> BeanShelfHomeHint? {
+    static func make(
+        entries: [AccountTransaction],
+        seenMonth: Int,
+        offeredMonth: Int,
+        today: Int
+    ) -> BeanShelfHomeHint? {
         guard let month = HomeMonth(value: today / 100) else { return nil }
         if today % 100 <= visibleDays {
             let previous = BillReportScope.month(month).previous
             guard case let .month(previousMonth) = previous,
                   previousMonth.value > seenMonth,
+                  // 以前写过别的月份、一直没理会：不再打扰
+                  offeredMonth == 0 || offeredMonth == previousMonth.value,
                   entries.contains(where: { previous.contains(day: $0.transactionDay) })
             else { return nil }
             return BeanShelfHomeHint(month: previousMonth, kind: .closed)
@@ -89,9 +101,40 @@ struct BeanShelfHomeHint: Equatable {
     /// - Parameters:
     ///   - jar: 看过的罐子。
     ///   - defaults: 存储，测试传入隔离的实例。
-    static func markSeen(_ jar: BeanShelfJar, defaults: UserDefaults = .standard) {
+    private static func markSeen(_ jar: BeanShelfJar, defaults: UserDefaults = .standard) {
         guard !jar.isCurrent || jar.isSealed, jar.month.value > defaults.integer(forKey: seenKey) else { return }
         defaults.set(jar.month.value, forKey: seenKey)
+    }
+
+    /// 月初那句写出来了，记下是哪一罐。特别版封好只会有一次，不用记。
+    ///
+    /// - Parameter defaults: 存储，测试传入隔离的实例。
+    func markOffered(defaults: UserDefaults = .standard) {
+        guard kind == .closed else { return }
+        defaults.set(month.value, forKey: Self.offeredKey)
+    }
+
+    /// 打开了豆架：说明用户感兴趣，下个月初照常提醒；架上已经盖好的都算看到了。
+    ///
+    /// - Parameters:
+    ///   - jars: 架上全部罐子，从早到晚。
+    ///   - defaults: 存储，测试传入隔离的实例。
+    static func markShelfOpened(_ jars: [BeanShelfJar], defaults: UserDefaults = .standard) {
+        defaults.set(0, forKey: offeredKey)
+        // 这个月刚封好的特别版不算，要点开看过封罐才算
+        if let latest = jars.last(where: { !$0.isCurrent }) {
+            markSeen(latest, defaults: defaults)
+        }
+    }
+
+    /// 点开了一罐：同样说明感兴趣，这一罐也算看过了。
+    ///
+    /// - Parameters:
+    ///   - jar: 点开的罐子。
+    ///   - defaults: 存储，测试传入隔离的实例。
+    static func markJarOpened(_ jar: BeanShelfJar, defaults: UserDefaults = .standard) {
+        defaults.set(0, forKey: offeredKey)
+        markSeen(jar, defaults: defaults)
     }
 }
 
@@ -125,6 +168,7 @@ struct BeanShelfHomeHintRow: View {
         .navigationLinkIndicatorVisibility(.hidden)
         .accessibilityLabel(title)
         .accessibilityIdentifier("home-bean-jar")
+        .onAppear { hint.markOffered() }
     }
 
     /// 「11月这一罐盖好了」；特别版写「新年第一罐封好了」。

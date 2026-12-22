@@ -140,28 +140,28 @@ struct BeanShelfTests {
     @Test("月初头三天提醒上个月的罐子盖好了，看过或过了三天就没有")
     func closedHint() throws {
         let entries = [try expense("30", day: 20261220)]
-        let first = BeanShelfHomeHint.make(entries: entries, seenMonth: 0, today: 20270101)
+        let first = BeanShelfHomeHint.make(entries: entries, seenMonth: 0, offeredMonth: 0, today: 20270101)
         #expect(first == BeanShelfHomeHint(month: Self.december, kind: .closed))
-        let third = BeanShelfHomeHint.make(entries: entries, seenMonth: 0, today: 20270103)
+        let third = BeanShelfHomeHint.make(entries: entries, seenMonth: 0, offeredMonth: 0, today: 20270103)
         #expect(third != nil)
-        let fourth = BeanShelfHomeHint.make(entries: entries, seenMonth: 0, today: 20270104)
+        let fourth = BeanShelfHomeHint.make(entries: entries, seenMonth: 0, offeredMonth: 0, today: 20270104)
         #expect(fourth == nil)
-        let seen = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, today: 20270101)
+        let seen = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270101)
         #expect(seen == nil)
-        let empty = BeanShelfHomeHint.make(entries: [], seenMonth: 0, today: 20270101)
+        let empty = BeanShelfHomeHint.make(entries: [], seenMonth: 0, offeredMonth: 0, today: 20270101)
         #expect(empty == nil)
     }
 
     @Test("一月记满的那天起三天提醒封好了")
     func sealedHint() throws {
         let entries = try (3...12).map { try expense("20", day: 20270100 + $0) }
-        let sameDay = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, today: 20270112)
+        let sameDay = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270112)
         #expect(sameDay == BeanShelfHomeHint(month: Self.january, kind: .sealed))
-        let third = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, today: 20270114)
+        let third = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270114)
         #expect(third != nil)
-        let later = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, today: 20270115)
+        let later = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270115)
         #expect(later == nil)
-        let notYet = BeanShelfHomeHint.make(entries: Array(entries.dropLast()), seenMonth: 202612, today: 20270112)
+        let notYet = BeanShelfHomeHint.make(entries: Array(entries.dropLast()), seenMonth: 202612, offeredMonth: 0, today: 20270112)
         #expect(notYet == nil)
     }
 
@@ -174,12 +174,62 @@ struct BeanShelfTests {
         let jars = makeShelf(transactions, now: date(2027, 1, 2)).jars
 
         let current = try #require(jars.last)
-        BeanShelfHomeHint.markSeen(current, defaults: defaults)
+        BeanShelfHomeHint.markJarOpened(current, defaults: defaults)
         #expect(defaults.integer(forKey: BeanShelfHomeHint.seenKey) == 0)
-        BeanShelfHomeHint.markSeen(jars[1], defaults: defaults)
+        BeanShelfHomeHint.markJarOpened(jars[1], defaults: defaults)
         #expect(defaults.integer(forKey: BeanShelfHomeHint.seenKey) == 202612)
-        BeanShelfHomeHint.markSeen(jars[0], defaults: defaults)
+        BeanShelfHomeHint.markJarOpened(jars[0], defaults: defaults)
         #expect(defaults.integer(forKey: BeanShelfHomeHint.seenKey) == 202612)
+    }
+
+    @Test("月初那句没理会，以后每个月都不写；打开过豆架才恢复")
+    func ignoredHintStaysQuiet() throws {
+        let suiteName = "BeanShelfTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        /// 按现在记着的状态，某一天要写的那一行。
+        func hint(_ entries: [AccountTransaction], today: Int) -> BeanShelfHomeHint? {
+            BeanShelfHomeHint.make(
+                entries: entries,
+                seenMonth: defaults.integer(forKey: BeanShelfHomeHint.seenKey),
+                offeredMonth: defaults.integer(forKey: BeanShelfHomeHint.offeredKey),
+                today: today
+            )
+        }
+        let february = [try expense("30", day: 20270210)]
+        let march = [try expense("30", day: 20270310)]
+        let april = [try expense("30", day: 20270410)]
+
+        let first = try #require(hint(february, today: 20270301))
+        first.markOffered(defaults: defaults)
+        // 同一个月初的三天里照常写
+        let nextDay = hint(february, today: 20270302)
+        #expect(nextDay == first)
+        // 一直没理会，下个月初不写
+        let ignored = hint(march, today: 20270401)
+        #expect(ignored == nil)
+
+        // 自己打开过豆架，再下个月初恢复
+        let jars = makeShelf(march, now: date(2027, 4, 15)).jars
+        BeanShelfHomeHint.markShelfOpened(jars, defaults: defaults)
+        let restored = hint(april, today: 20270501)
+        #expect(restored != nil)
+    }
+
+    @Test("打开豆架时盖好的那一罐算看过，刚封好的特别版要点开才算")
+    func openingShelfMarksClosedJar() throws {
+        let suiteName = "BeanShelfTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var transactions = try (1...10).map { try expense("20", day: 20270100 + $0) }
+        transactions.append(try expense("30", day: 20261202))
+        let jars = makeShelf(transactions, now: date(2027, 1, 10)).jars
+
+        BeanShelfHomeHint.markShelfOpened(jars, defaults: defaults)
+        #expect(defaults.integer(forKey: BeanShelfHomeHint.seenKey) == 202612)
+        let sealed = try #require(jars.last)
+        BeanShelfHomeHint.markJarOpened(sealed, defaults: defaults)
+        #expect(defaults.integer(forKey: BeanShelfHomeHint.seenKey) == 202701)
     }
 
     // MARK: - 外部链接
