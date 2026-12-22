@@ -138,7 +138,7 @@ struct ScreenshotIntroModifier: ViewModifier {
     }
 }
 
-/// 截图记账介绍的弹层：内容就是引导里「敲两下，就记好了」那一页，顶上一行「新功能」，底部「去设置」「以后再说」。
+/// 截图记账介绍的弹层：引导里「敲两下，就记好了」那一页的标题和演示，加一句说明，顶上一行「新功能」，底部「去设置」「以后再说」。
 ///
 /// 「去设置」在弹层里推到截图记账设置页（和「我的 › 设置 › 截图记账」同一页）；非会员在那一页看到「开通会员后添加」，
 /// 这里不另做推销，只在标题下贴「会员」和 Beta 说清楚。
@@ -177,7 +177,7 @@ struct ScreenshotIntroSheet: View {
         .onDisappear { haptics.stop() }
     }
 
-    /// 「新功能」、标题、会员和 Beta、说明、演示、页尾一句；按钮一开始就在，随时能关。
+    /// 「新功能」、标题、会员和 Beta、一句说明、演示；怎么用看演示，怎么设置进设置页再说。按钮一开始就在，随时能关。
     private var page: some View {
         OnboardingPage {
             HStack(spacing: 6) {
@@ -206,7 +206,7 @@ struct ScreenshotIntroSheet: View {
             .padding(.top, 10)
             .onboardingReveal(isDetailVisible)
 
-            Text(text("onboarding.screenshot.message"))
+            Text(text("screenshot.intro.message"))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -216,13 +216,6 @@ struct ScreenshotIntroSheet: View {
             ScreenshotBookkeepingDemo(haptics: haptics, isActive: isDetailVisible)
                 .padding(.top, 14)
                 .onboardingReveal(isDetailVisible, delay: 0.15)
-
-            Text(text("screenshot.intro.footnote"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 16)
-                .onboardingReveal(isDetailVisible, delay: 0.3)
         } actions: {
             Button(text("screenshot.intro.setup")) {
                 isShowingSetup = true
