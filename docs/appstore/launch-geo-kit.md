@@ -6,7 +6,7 @@
 ## 快速执行清单（建议顺序）
 
 - [ ] 提交目录站（建竞品对照，AI 搜索最常引用）：[AlternativeTo](https://alternativeto.net/manage-item/add/)、[SaaSHub](https://www.saashub.com/submit)、[AppRaven](https://appraven.net/)
-- [ ] 发 1.5 截屏记账技术干货帖：[Reddit `r/shortcuts`](https://www.reddit.com/r/shortcuts/submit) + [V2EX `/go/apple`](https://www.v2ex.com/new/apple)（见第七节，附 66 秒视频）
+- [ ] 发 1.5 截屏记账技术干货帖：[Reddit `r/shortcuts`](https://www.reddit.com/r/shortcuts/submit)（见第七节，附 66 秒视频）。V2EX 注册不了，不发，稿子只留着备用
 - [ ] 隔 1~2 天发版本更新 / 英文首发帖：Reddit `r/iosapps`、小红书、即刻
 - [ ] Google Search Console 手动「请求编入索引」：`https://my.yado1225.top/zh/works/yadoa/screenshot/`、`https://my.yado1225.top/works/yadoa/screenshot/`、`https://my.yado1225.top/zh/blog/iphone-back-tap-screenshot-bookkeeping/`、`https://my.yado1225.top/blog/iphone-back-tap-screenshot-bookkeeping/`
 
@@ -20,7 +20,7 @@
 - **FAQ（英文）**：`https://my.yado1225.top/works/yadoa/faq/`
 - **FAQ（中文）**：`https://my.yado1225.top/zh/works/yadoa/faq/`
 - **支持邮箱**：`yado.support@gmail.com`
-- **平台**：`iPhone (iOS 18+)`
+- **平台**：`iPhone、iPad (iOS / iPadOS 18+)`
 - **配图**：直接用 `yadoA/docs/appstore/out/` 里的上架截图，或官网 OG 图 `yado_run/public/og/yadoa.png`
 
 ---
@@ -48,6 +48,8 @@
 ---
 
 ## 二、V2EX 首发帖（中文，建议今天或明天发）
+
+> 2026-12-22：V2EX 注册不了，这篇不发，只作备用。
 
 - **推荐节点**：`/go/apple` 或 `/go/create`
 - **建议**：正文克制讲清楚痛点和隐私边界，不用营销口吻；配 2~3 张截图（语音记账、账户与净资产、首页账本）。
@@ -260,6 +262,8 @@ App Store: https://apps.apple.com/app/id6835818369
 ```
 
 ### 3. V2EX（`/go/apple`，中文分享帖）
+
+> 2026-12-22：V2EX 注册不了，这篇不发，只作备用。
 
 - **标题**：`给芽豆账本 1.5 加了「敲背面两下截屏记账」：快捷指令后台记完，支持本机离线识别和 AI 识别二选一`
 - **正文**：
