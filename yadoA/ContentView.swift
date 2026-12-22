@@ -86,7 +86,7 @@ struct ContentView: View {
             .environment(signInPresentation)
             // 联网接口返回 426 时弹出升级提示
             .modifier(AppUpdatePromptModifier())
-            // App Store 有新版本时弹出说明（弹过后 3 天内不再弹，可跳过这个版本）；等允许联网、引导、同意卡和登录页都结束后再查
+            // App Store 有新版本时弹出说明（每次回到前台都看一次，弹过后 3 天内不再弹，可跳过这个版本）；等允许联网、引导、同意卡和登录页都结束后再查
             .modifier(AppUpdateNoticeModifier(canCheck: canCheckForUpdate))
             // 升级上来的老用户弹一次截图记账介绍（只在 iPhone 上）；同样等引导、同意卡和登录页都结束，不需要联网
             .modifier(ScreenshotIntroModifier(canShow: canShowScreenshotIntro))

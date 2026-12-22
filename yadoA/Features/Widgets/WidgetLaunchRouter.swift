@@ -25,7 +25,7 @@ final class WidgetLaunchRouter {
     func receive(_ link: WidgetLink) {
         pending = link
         // 从小组件、控制中心按钮来是为了马上记一笔，这次不弹「发现新版本」
-        AppUpdateNotice.shared.suppressForThisLaunch()
+        AppUpdateNotice.shared.suppressForThisVisit()
     }
 
     /// 收下打开 App 时带来的 URL；不是小组件的 URL 时不处理。
