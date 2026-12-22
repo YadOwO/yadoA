@@ -1,6 +1,6 @@
 # 芽豆账本 App Store 上架资料
 
-整理日期：2026-11-26；2026-12-01 补上订阅管理和记账币种；2026-12-08 补上会员（见下面的「2026-12-08 会员更新」）；2026-12-09 做了一轮搜索优化（见「2026-12-09 ASO 更新」）；2026-12-20 随 1.5 补上「敲两下截屏记账」ASO 与更新说明（见「2026-12-20 1.5 截屏记账 ASO 更新」）。
+整理日期：2026-11-26；2026-12-01 补上订阅管理和记账币种；2026-12-08 补上会员（见下面的「2026-12-08 会员更新」）；2026-12-09 做了一轮搜索优化（见「2026-12-09 ASO 更新」）；2026-12-20 随 1.5 补上「敲两下截屏记账」ASO 与更新说明（见「2026-12-20 1.5 截屏记账 ASO 更新」）；2026-12-22 补满 1.6 简繁副标题，备好 `es-MX`（先不用，见「2026-12-22 ASO 补强」）。
 
 依据：yadoA `dev` 上的代码、yado_run `dev` 上的法律文档（`src/content/legal/yadoa/` 下的用户协议、隐私政策、第三方信息共享清单）、yado_ai `dev` 上的点数和内购配置。
 
@@ -80,24 +80,32 @@ App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳�
 
 如果两周后「截图记账」「周期记账」「外币记账」明显掉了，或英式英文那一栏的词一个都没出现，就把对应的改动退回去。
 
+## 2026-12-22 ASO 补强（随 1.6 提审）
+
+在 12-21 方向不变（保留维护者已定的名称、宣传文本、描述、截图）的基础上，补掉两个明显的词库空位：
+
+- **简繁副标题填满高权重字数**：从 17/30 扩到 29/30，把原先挤在低权重关键词栏的 `AI`、`自动`、`截图记账`、`多币种`（繁中 `多幣別`）提进副标题，名称不动。「语音记账」（中国区排第 20）和「截图记账」（排第 14）都保留连着的整词，不拆开。
+- **简繁关键词回填 1.5 新卖点**：腾出的位置补 `快捷指令、轻点背面、续费、本地、离线、导出、Excel`（繁中按台湾用语写 `捷徑、輕點背面、續訂、本機、離線、匯出、Excel`），去掉同义或低转化的「花销、生活、明细、省钱」。
+- **备好 `es-MX`（墨西哥西班牙语），1.6 先不填进后台**（维护者 2026-12-22 同意）：App 没有西语界面，墨西哥区没上架，只有美区的西语用户会看到，还要另配截图；等美区英文词有起色再说。原来的打算：美区 App Store 同时索引 `en-US` 与 `es-MX`。`es-MX` 展示字段写合规西语，关键词栏填第二套不与 `en-US` 重复的英文长尾词（`bookkeeping,money,finance,wallet,cash,card,bank,export,excel,offline,private,widget,shortcut,tracker`，100/100），白拿一倍美区词库，且不影响英/澳/新/港的 `en-GB`。
+
 ## 〇、怎么用
 
 - 每个字段（名称、副标题、宣传文本、描述、关键词）都单独放在一个代码块里，整块复制粘贴，不要连标题和「字数」那一行一起选。
 - 每个代码块上一行有一条看不见的注释，写着语言和字段名，第八节的脚本靠它找到文案，不要删。
 - 改了文案，要重跑第八节的脚本，再把下面的总表、各字段后面的「字数」和第八节贴出来的输出一起改成新数字。
 - 字数按苹果的算法：用 Python 的 `len()` 数字符，一个汉字算 1，空格、标点、换行都算。
-- 先写的是简体中文（zh-Hans）和英文（en-US）两套，2026-12-02 又加了繁体中文（zh-Hant）和英式英文（en-GB），见「三之二」。
+- 先写的是简体中文（zh-Hans）和英文（en-US）两套，2026-12-02 又加了繁体中文（zh-Hant）和英式英文（en-GB），2026-12-22 新增墨西哥西班牙语（es-MX）扩充美区词库，见「三之二」。
 - 截图、App 审核说明、App 隐私问卷（已在 [app-store-privacy-labels.md](../rules/app-store-privacy-labels.md) 第二节）、App 内购买商品的上架资料都不在这份文档里。
 
 ### 总表
 
-| 字段 | 苹果上限 | zh-Hans 字数 | en-US 字数 | zh-Hant 字数 | en-GB 字数 |
-| --- | --- | --- | --- | --- | --- |
-| 名称 | 30 | 23 | 27 | 23 | 27 |
-| 副标题 | 30 | 17 | 30 | 17 | 30 |
-| 宣传文本 | 170 | 110 | 168 | 110 | 168 |
-| 描述 | 4000 | 1886 | 3996 | 1901 | 3996 |
-| 关键词 | 100 | 99 | 95 | 99 | 96 |
+| 字段 | 苹果上限 | zh-Hans 字数 | en-US 字数 | zh-Hant 字数 | en-GB 字数 | es-MX 字数 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 名称 | 30 | 23 | 27 | 23 | 27 | 28 |
+| 副标题 | 30 | 29 | 30 | 29 | 30 | 29 |
+| 宣传文本 | 170 | 110 | 168 | 110 | 168 | 148 |
+| 描述 | 4000 | 1886 | 3996 | 1901 | 3996 | 2641 |
+| 关键词 | 100 | 100 | 95 | 98 | 96 | 100 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
 
@@ -193,7 +201,7 @@ Yado Asset - Voice Bookkeeping
 | --- | --- |
 | 「不投广告」「没有广告」「无广告」这类保证 | 已从引导页和隐私政策删掉（yado_run `85c9824`、yadoA `8e3835c`，后者是 2026-11-17 的提交），维护者要求相关的全部下掉。隐私政策现在写的是「以后如果加入广告，会先更新本政策」。上架页文字里一个字都不提广告 |
 | 「端到端加密」 | 云同步传输中走 HTTPS 加密，服务器上加密保存，但密钥在服务器、服务器自己能解开，不是端到端加密（[app-store-privacy-labels.md](../rules/app-store-privacy-labels.md) 第一节） |
-| iPad、横屏 | iPhone 只支持竖屏；iPad 版正在适配，发布前不写 iPad（仓库根目录 `AGENTS.md`） |
+| iPad、横屏 | iPad 已经支持，后台也有 iPad 截图，但现有文案都按 iPhone 写，先不加；要写时连同第八节脚本里的 `ipad` 一起放开。iPhone 只支持竖屏 |
 | 「最」「第一」「唯一」「首个」「国家级」「顶级」「100%」这类绝对化用语 | 中国《广告法》禁止；中文文案里连「最近」这样带「最」字的词也不用，省得被机器筛到 |
 | 单独写「免费」 | App 有内购和会员。要说基础功能时写「基础记账不登录也能用」「不需要会员」。「免费」只用在点数上（「签到免费领点数」），不能用来形容 App、功能或版本，也不写「免费版」；订阅和周期记账的上限写成「未开通会员时至多 3 个」 |
 | 把会员功能写成人人可用 | 截图记账、分类统计、资产分析、年度报告、外币记账、导出为 Excel、不限个数的订阅管理和周期记账要标「（会员）」（英文 Yado Asset Plus）。会员功能以会员计划 [2026-12-08-001-feat-membership-plan.md](../plans/2026-12-08-001-feat-membership-plan.md) 第五节为准，不写以后才做的功能 |
@@ -224,9 +232,9 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 
 <!-- field: zh-Hans subtitle -->
 ```
-语音记账·订阅管理·日常开销手账本
+AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 ```
-字数：17 / 30
+字数：29 / 30
 
 ### 宣传文本
 
@@ -304,11 +312,11 @@ AI 记账（语音、打字、拍小票）要联网，会消耗 AI 点数。没�
 
 <!-- field: zh-Hans keywords -->
 ```
-截图记账,周期记账,自动,截屏,AI,拍照,小票,外币,多币种,汇率,海外,留学生,个人,家庭,生活,信用卡,银行卡,钱包,现金,余额,流水账,消费,花销,明细,图表,分类,导入,小组件,备份,省钱
+周期记账,截屏,拍照,小票,外币,汇率,海外,留学生,个人,家庭,信用卡,银行卡,钱包,现金,余额,流水账,消费,图表,分类,导入,导出,Excel,小组件,备份,快捷指令,轻点背面,续费,本地,离线
 ```
-字数：99 / 100
+字数：100 / 100
 
-选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、账本、极简、丝滑、多账户、收支、账单、软件、语音、订阅、管理、日常、开销、手账）；「自动」「外币」「小票」这类词和名称里的「记账」自动组合，不用再带「记账」两个字，只有已经排在前面的「截图记账」「周期记账」保留整词；为了上架，名称、副标题、关键词都不写「资产」，所以也没有「净资产」；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
+选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、账本、极简、丝滑、多账户、收支、账单、软件、AI、语音、自动、截图、订阅、管理、多币种、日常、开销、手账）；「截屏」「外币」「小票」「本地」「离线」这类词和名称/副标题里的「记账」自动组合，「续费」与副标题里的「自动」组合，不用再带重复字，只保留排名靠前的整词「周期记账」；为了上架，名称、副标题、关键词都不写「资产」，所以也没有「净资产」；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
 
 ## 三、英文（en-US）
 
@@ -423,9 +431,9 @@ simple,minimal,screenshot,receipt,subscription,recurring,bill,income,ledger,jour
 
 <!-- field: zh-Hant subtitle -->
 ```
-語音記帳·訂閱管理·日常開銷手帳本
+AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 ```
-字数：17 / 30
+字数：29 / 30
 
 ### 繁體宣傳文本
 
@@ -503,9 +511,9 @@ simple,minimal,screenshot,receipt,subscription,recurring,bill,income,ledger,jour
 
 <!-- field: zh-Hant keywords -->
 ```
-截圖記帳,週期記帳,自動,截屏,AI,拍照,收據,外幣,多幣別,匯率,海外,留學生,個人,家庭,生活,信用卡,金融卡,錢包,現金,餘額,流水帳,消費,花費,明細,圖表,分類,匯入,小工具,備份,省錢
+週期記帳,截屏,拍照,收據,外幣,匯率,海外,留學生,個人,家庭,信用卡,金融卡,錢包,現金,餘額,流水帳,消費,圖表,分類,匯入,匯出,Excel,小工具,備份,捷徑,輕點背面,續訂,本機,離線
 ```
-字数：99 / 100
+字数：98 / 100
 
 ### 英式英文名称
 
@@ -600,6 +608,82 @@ Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 
 这一栏故意填简体中文：中国大陆的商店支持简体中文和英式英文两种语言，业内普遍认为两种语言的关键词都会参与搜索（苹果只公布了每个商店支持哪些语言，没有明说这一点，所以当作一次试验）。不同语言的词不会跨语言组合，所以这里每个词都写完整，不靠名称里的「记账」去拼。代价是英国、新加坡等显示英式英文的商店只剩名称和副标题里的英文词。
 
+### 墨西哥西班牙语（es-MX，扩充美区词库）
+
+2026-12-22 写好，**1.6 先不填进后台**，原因见「2026-12-22 ASO 补强」。美区 App Store 同时索引 `en-US` 与 `es-MX`。展示给墨西哥和美区西语用户的名称、副标题、宣传文本和描述按自然西语撰写；关键词栏填第二套英文长尾词（不与 `en-US` 重复，并放入 `tracker` 供本栏内自由组合如 `money tracker`、`finance tracker`、`offline tracker`）。
+
+#### es-MX 名称
+
+<!-- field: es-MX name -->
+```
+Yado Asset: Gastos y Cuentas
+```
+字数：28 / 30
+
+#### es-MX 副标题
+
+<!-- field: es-MX subtitle -->
+```
+Registro por voz y patrimonio
+```
+字数：29 / 30
+
+#### es-MX 宣传文本
+
+<!-- field: es-MX promo -->
+```
+Un registro de gastos minimalista para iPhone con cuentas y patrimonio neto. Registra por voz o captura (Plus). El libro básico funciona sin cuenta.
+```
+字数：148 / 170
+
+#### es-MX 描述
+
+<!-- field: es-MX description -->
+```
+Yado Asset es una app minimalista y fluida de control de gastos, cuentas y patrimonio neto para iPhone.
+
+Inspirada en el papel y la tinta, ofrece un diseño sereno en modo claro y oscuro, transiciones suaves y widgets de inicio, bloqueo y Centro de Control.
+
+REGISTRO POR CAPTURA (YADO ASSET PLUS)
+• En una pantalla de pago, toca dos veces la parte trasera del iPhone (o el botón de Acción) para registrar el gasto en segundo plano; una notificación muestra el movimiento.
+• Elige reconocimiento en el dispositivo (sin conexión ni puntos IA) o con IA (usa puntos IA). Las capturas no se guardan en Fotos.
+
+CUENTAS Y PATRIMONIO NETO
+• Reúne efectivo, tarjetas de débito y crédito, cuentas virtuales, inversiones, deudas y cobros pendientes en un solo lugar.
+• La pestaña Cuentas calcula tu patrimonio neto sin suscripción.
+• Análisis patrimonial (Yado Asset Plus): evolución, nivel de deuda, composición y resumen.
+
+GRÁFICAS, SUSCRIPCIONES Y MONEDAS
+• Ingresos y gastos por semana, mes o año sin suscripción; desglose por categoría con Yado Asset Plus.
+• Suscripciones y movimientos periódicos con recordatorios antes del cobro (hasta 3 de cada tipo sin Plus; ilimitados con Yado Asset Plus).
+• Moneda principal configurable; movimientos en moneda extranjera con conversión automática (Yado Asset Plus).
+
+ENTRADA POR VOZ Y ASISTENTE YADO
+• Mantén pulsado el micrófono y di varios gastos en una frase, o escribe y escanea recibos en el Asistente Yado.
+
+PRIVACIDAD Y CONTROL
+• El registro básico funciona sin iniciar sesión y tus datos permanecen en el iPhone por defecto.
+• La sincronización en la nube está desactivada hasta que la actives. La voz se transcribe con iOS y el audio no se envía a los servidores de Yado.
+• Bloqueo con Face ID o código, exportación completa y restauración local.
+
+PUNTOS IA Y YADO ASSET PLUS (SUSCRIPCIÓN AUTORRENOVABLE)
+• Sin cuenta puedes probar 5 registros con IA por dispositivo; después inicia sesión para usar puntos IA (regalo de bienvenida, registro diario, paquetes que no caducan o 300 puntos mensuales con Plus).
+• Yado Asset Plus (mensual o anual; precios visibles en la app antes de comprar) incluye 300 puntos IA al mes sin acumulación, registro por captura, categorías, análisis patrimonial, informe anual, moneda extranjera, exportación a Excel y suscripciones/periódicos ilimitados.
+• El cargo se realiza a tu cuenta de Apple al confirmar y se renueva automáticamente salvo cancelación al menos 24 horas antes del fin del periodo en los ajustes de App Store.
+
+Términos de uso (EULA): https://my.yado1225.top/legal/yadoa/terms/
+Política de privacidad: https://my.yado1225.top/legal/yadoa/privacy/
+```
+字数：2641 / 4000
+
+#### es-MX 关键词
+
+<!-- field: es-MX keywords -->
+```
+bookkeeping,money,finance,wallet,cash,card,bank,export,excel,offline,private,widget,shortcut,tracker
+```
+字数：100 / 100
+
 ## 三之三、1.5 版本更新说明（What's New）
 
 这一版写得太长，只作存档；以后照「三之四」的规矩写。
@@ -654,7 +738,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 ### 简体中文（zh-Hans）
 
 ```
-· 豆架：一笔支出一颗豆，一个月一罐
+· 豆架：一天一颗豆，一个月一罐
 · 1 月有新年特别版的罐子
 · 月度报告可以分享成图片
 · 记过账的账户也能永久删除
@@ -664,7 +748,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 ### 繁體中文（zh-Hant）
 
 ```
-· 豆架：一筆支出一顆豆，一個月一罐
+· 豆架：一天一顆豆，一個月一罐
 · 1 月有新年特別版的罐子
 · 月度報告可以分享成圖片
 · 記過帳的帳戶也能永久刪除
@@ -862,10 +946,11 @@ LABELS = {"name": "名称", "subtitle": "副标题", "promo": "宣传文本", "d
 # 关键词里不能重复名称和副标题里的词（名称、副标题、关键词三个字段的词是合在一起搜的）
 # 中文按子串比较，英文按单词比较（单复数算同一个词）；「记账」「账本」这类单字级的重叠不查，只查整词
 NAME_WORDS = {
-    "zh-Hans": ["芽豆", "账本", "极简", "丝滑", "多账户", "收支", "账单", "软件", "语音", "订阅", "管理", "日常", "开销", "手账"],
-    "zh-Hant": ["芽豆", "帳本", "極簡", "絲滑", "多帳戶", "收支", "帳單", "軟體", "語音", "訂閱", "管理", "日常", "開銷", "手帳"],
+    "zh-Hans": ["芽豆", "账本", "极简", "丝滑", "多账户", "收支", "账单", "软件", "ai", "语音", "自动", "截图", "订阅", "管理", "多币种", "日常", "开销", "手账"],
+    "zh-Hant": ["芽豆", "帳本", "極簡", "絲滑", "多帳戶", "收支", "帳單", "軟體", "ai", "語音", "自動", "截圖", "訂閱", "管理", "多幣別", "日常", "開銷", "手帳"],
     "en-US": ["yado", "asset", "expense", "tracker", "voice", "spending", "log", "net", "worth"],
     "en-GB": ["yado", "asset", "expense", "tracker", "voice", "spending", "log", "net", "worth"],
+    "es-MX": ["yado", "asset", "gastos", "cuentas", "registro", "voz", "patrimonio"],
 }
 # 文案里不能出现的写法（第一节第 3 条），按正则匹配、不分大小写
 BANNED = [
@@ -906,7 +991,7 @@ for lang, name, body in fields:
         bad = []
         if ", " in body or "，" in body or "\n" in body:
             bad.append("逗号后有空格、用了中文逗号或换行了")
-        if lang.startswith("en"):
+        if lang.startswith(("en", "es")):
             tokens = {t.rstrip("s") for t in re.split(r"[,\s]+", body.lower())}
             bad += [f"重复了名称或副标题里的「{w}」" for w in NAME_WORDS[lang] if w.rstrip("s") in tokens]
         else:
@@ -934,6 +1019,7 @@ LINKS = {
     "zh-Hant": ["https://my.yado1225.top/zh/legal/yadoa/terms/", "https://my.yado1225.top/zh/legal/yadoa/privacy/"],
     "en-US": ["https://my.yado1225.top/legal/yadoa/terms/", "https://my.yado1225.top/legal/yadoa/privacy/"],
     "en-GB": ["https://my.yado1225.top/legal/yadoa/terms/", "https://my.yado1225.top/legal/yadoa/privacy/"],
+    "es-MX": ["https://my.yado1225.top/legal/yadoa/terms/", "https://my.yado1225.top/legal/yadoa/privacy/"],
 }
 for lang, name, body in fields:
     if name == "description":
@@ -952,7 +1038,7 @@ sys.exit(1 if problems else 0)
 EOF
 ```
 
-实际输出（2026-12-21 运行，退出码 0）：
+实际输出（2026-12-22 运行，退出码 0）：
 
 ```text
 字段 | 语言 | 字数 | 上限 | 是否超限
@@ -961,40 +1047,47 @@ EOF
 名称（备选） | en-US | 24 | 30 | 未超限
 名称（备选） | en-US | 30 | 30 | 未超限
 名称 | zh-Hans | 23 | 30 | 未超限
-副标题 | zh-Hans | 17 | 30 | 未超限
+副标题 | zh-Hans | 29 | 30 | 未超限
 宣传文本 | zh-Hans | 110 | 170 | 未超限
 描述 | zh-Hans | 1886 | 4000 | 未超限
-关键词 | zh-Hans | 99 | 100 | 未超限
+关键词 | zh-Hans | 100 | 100 | 未超限
 名称 | en-US | 27 | 30 | 未超限
 副标题 | en-US | 30 | 30 | 未超限
 宣传文本 | en-US | 168 | 170 | 未超限
 描述 | en-US | 3996 | 4000 | 未超限
 关键词 | en-US | 95 | 100 | 未超限
 名称 | zh-Hant | 23 | 30 | 未超限
-副标题 | zh-Hant | 17 | 30 | 未超限
+副标题 | zh-Hant | 29 | 30 | 未超限
 宣传文本 | zh-Hant | 110 | 170 | 未超限
 描述 | zh-Hant | 1901 | 4000 | 未超限
-关键词 | zh-Hant | 99 | 100 | 未超限
+关键词 | zh-Hant | 98 | 100 | 未超限
 名称 | en-GB | 27 | 30 | 未超限
 副标题 | en-GB | 30 | 30 | 未超限
 宣传文本 | en-GB | 168 | 170 | 未超限
 描述 | en-GB | 3996 | 4000 | 未超限
 关键词 | en-GB | 96 | 100 | 未超限
+名称 | es-MX | 28 | 30 | 未超限
+副标题 | es-MX | 29 | 30 | 未超限
+宣传文本 | es-MX | 148 | 170 | 未超限
+描述 | es-MX | 2641 | 4000 | 未超限
+关键词 | es-MX | 100 | 100 | 未超限
 关键词检查 zh-Hans：通过
 关键词检查 en-US：通过
 关键词检查 zh-Hant：通过
 关键词检查 en-GB：通过
+关键词检查 es-MX：通过
 资产检查：未发现
 禁用词检查：未发现
 链接检查 zh-Hans：通过
 链接检查 en-US：通过
 链接检查 zh-Hant：通过
 链接检查 en-GB：通过
+链接检查 es-MX：通过
 人工确认 zh-Hans description：…数，每日签到也能免费领取，也可以在 …
 人工确认 zh-Hans description：…永不过期；签到等免费获得的点数有有效…
 人工确认 en-US description：…n gives free points,…
 人工确认 en-US description：…expire; free points …
 人工确认 en-GB description：…n gives free points,…
 人工确认 en-GB description：…expire; free points …
-共 24 个字段，0 处问题
+共 29 个字段，0 处问题
 ```

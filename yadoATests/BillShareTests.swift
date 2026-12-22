@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 月度分享图：豆子只来自支出，摆法稳定且都在罐子里，文字不带备注。
+/// 月度分享图：记过账的一天一颗豆，摆法稳定且都在罐子里，文字不带备注。
 @Suite("月度分享图", .serialized)
 @MainActor
 struct BillShareTests {
@@ -21,50 +21,89 @@ struct BillShareTests {
 
     private static let november = HomeMonth(year: 2026, month: 11)!
 
-    @Test("一笔支出一颗豆，收入和上个月的不算；最大的一颗只写分类和日期，不写备注")
-    func contentUsesExpensesOnly() throws {
+    @Test("记过账的一天一颗豆，上个月的不算；最大的一笔只写分类和日期，不写备注")
+    func contentCountsRecordedDays() throws {
         let content = try #require(makeContent(try transactions(), scope: .month(Self.november)))
         #expect(content.id == 202611)
-        #expect(content.beans.count == 4)
-        let largest = try #require(content.beans.first { $0.id == content.largestID })
-        #expect(largest.amount == 1150)
+        let days: [Int] = content.pile.beans.map { $0.id }
+        #expect(days == [20261102, 20261110, 20261111, 20261120])
+        #expect(content.pile.largestID == 20261111)
         #expect(content.headline.contains("4"), "\(content.headline)")
         #expect(content.totalLine.contains("1,240"), "\(content.totalLine)")
-        #expect(content.largestAmount.contains("1,150"), "\(content.largestAmount)")
-        #expect(!content.largest.value.contains("体检"), "\(content.largest.value)")
-        #expect(content.largest.detail?.contains("11") == true)
+
+        let peak = try #require(content.peak)
+        #expect(peak.value.contains("11"), "\(peak.value)")
+        #expect(peak.detail == nil)
+        #expect(content.peakAmount?.text.contains("1,150") == true)
+        let largest = try #require(content.largest)
+        #expect(!largest.value.contains("体检"), "\(largest.value)")
+        #expect(largest.detail?.text.contains("11") == true)
+        #expect(content.largestAmount?.text.contains("1,150") == true)
         #expect(content.frequent?.value.contains("3") == true)
-        #expect(content.recorded.value.contains("4"), "\(content.recorded.value)")
+    }
+
+    @Test("看什么，总数和最大的一天就写什么")
+    func contentFollowsMeasure() throws {
+        let entries = try transactions()
+        let count = try #require(makeContent(entries, scope: .month(Self.november), measure: .count))
+        // 11 月 2 日记了两笔；笔数不是金额，不用打开「显示金额」
+        #expect(count.pile.largestID == 20261102)
+        #expect(count.peak?.detail?.text.contains("2") == true)
+        #expect(count.peakAmount == nil)
+
+        let income = try #require(makeContent(entries, scope: .month(Self.november), measure: .income))
+        #expect(income.pile.largestID == 20261110)
+        #expect(income.totalLine.contains("9,000"), "\(income.totalLine)")
+        #expect(income.peakAmount?.style == BeanJarScene.Note.Detail.Style.marked)
+
+        let balance = try #require(makeContent(entries, scope: .month(Self.november), measure: .balance))
+        #expect(balance.totalLine.contains("7,760"), "\(balance.totalLine)")
+        #expect(balance.peakAmount?.style == BeanJarScene.Note.Detail.Style.strong)
+
+        let surplus = try #require(makeContent(entries, scope: .month(Self.november), measure: .surplus))
+        #expect(surplus.peakAmount?.style == BeanJarScene.Note.Detail.Style.positive)
+        #expect(surplus.totalLine == balance.totalLine)
+
+        let spending = [try expense("30", .dining, day: 20261102)]
+        let negative = try #require(makeContent(spending, scope: .month(Self.november), measure: .balance))
+        #expect(negative.peakAmount?.style == BeanJarScene.Note.Detail.Style.negative)
+        #expect(negative.peak?.label != balance.peak?.label)
     }
 
     @Test("读屏文字跟着两个开关走，默认不念金额")
     func accessibilityFollowsOptions() throws {
         let content = try #require(makeContent(try transactions(), scope: .month(Self.november)))
+        let peak = try #require(content.peak)
+        let amount = try #require(content.peakAmount).text
         let standard = content.accessibilityText(marksLargest: true, showsAmounts: false)
-        #expect(standard.contains(content.largest.value))
-        #expect(!standard.contains(content.largestAmount))
+        #expect(standard.contains(peak.label))
+        #expect(!standard.contains(amount))
         #expect(!standard.contains(content.totalLine))
 
         let withAmounts = content.accessibilityText(marksLargest: true, showsAmounts: true)
-        #expect(withAmounts.contains(content.largestAmount))
+        #expect(withAmounts.contains(amount))
         #expect(withAmounts.contains(content.totalLine))
 
-        let withoutLargest = content.accessibilityText(marksLargest: false, showsAmounts: true)
-        #expect(!withoutLargest.contains(content.largestAmount))
-        #expect(!withoutLargest.contains(content.largest.label))
+        let withoutPeak = content.accessibilityText(marksLargest: false, showsAmounts: false)
+        #expect(!withoutPeak.contains(peak.label))
     }
 
-    @Test("年度报告、没有支出的月份没有分享图")
-    func contentRequiresMonthlyExpenses() throws {
+    @Test("年度报告、没记过账的月份没有分享图；只有收入的月份有，不写支出那两条")
+    func contentRequiresRecordedMonth() throws {
         let salary = [try income("1000", .salary, day: 20261110)]
-        #expect(makeContent(salary, scope: .month(Self.november)) == nil)
-        #expect(makeContent(try transactions(), scope: .year(2026)) == nil)
+        let onlyIncome = try #require(makeContent(salary, scope: .month(Self.november), measure: .income))
+        #expect(onlyIncome.largest == nil)
+        #expect(onlyIncome.frequent == nil)
+        let isEmptyMonthMissing = makeContent([], scope: .month(Self.november)) == nil
+        #expect(isEmptyMonthMissing)
+        let isYearMissing = makeContent(try transactions(), scope: .year(2026)) == nil
+        #expect(isYearMissing)
     }
 
-    @Test("豆子都在罐子里，相同的账摆法相同，最大的一颗最大、排在最后", arguments: [1, 6, 88, 320])
+    @Test("豆子都在罐子里，相同的账摆法相同，最大的一颗最大、排在最后", arguments: [1, 6, 20, 31])
     func packStaysInsideJar(count: Int) throws {
         let beans = (0..<count).map { index in
-            BillShareBean(id: UUID(), amount: index == count / 2 ? 2000 : Double(5 + index % 60))
+            BillShareBean(id: 20261101 + index, amount: index == count / 2 ? 2000 : Double(5 + index % 60))
         }
         let largestID = beans[count / 2].id
         let packed = BillJarLayout.pack(beans, largestID: largestID, seed: 202611)
@@ -86,7 +125,7 @@ struct BillShareTests {
         #expect(outside.isEmpty, "\(outside.count) 颗在罐子外")
     }
 
-    @Test("没有支出时是空罐子")
+    @Test("没记过账时是空罐子")
     func packHandlesEmpty() {
         #expect(BillJarLayout.pack([], largestID: nil, seed: 1).isEmpty)
     }
@@ -106,7 +145,11 @@ struct BillShareTests {
     }
 
     /// 生成报告并取分享内容。
-    private func makeContent(_ transactions: [AccountTransaction], scope: BillReportScope) -> BillShareContent? {
+    private func makeContent(
+        _ transactions: [AccountTransaction],
+        scope: BillReportScope,
+        measure: BeanMeasure = .expense
+    ) -> BillShareContent? {
         let locale = Locale(identifier: "zh-Hans")
         let report = BillReportPresentation(
             transactions: transactions,
@@ -117,7 +160,8 @@ struct BillShareTests {
         )
         return BillShareContent(
             report: report,
-            text: BillReportText(locale: locale, calendar: calendar, currencyCode: "CNY")
+            text: BillReportText(locale: locale, calendar: calendar, currencyCode: "CNY"),
+            measure: measure
         )
     }
 

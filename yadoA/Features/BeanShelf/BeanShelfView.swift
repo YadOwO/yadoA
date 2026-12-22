@@ -1,27 +1,38 @@
 import SwiftData
 import SwiftUI
 
-/// 豆架：每个月一罐，一层三罐，新的一年在最上面。从账单页进来，点一罐看里面。
+/// 豆架：每个月一罐，一层三罐，年和月都从新到旧，这个月的在左上角。从账单页进来，点一罐看里面。
 ///
+/// 记过账的一天一颗豆；豆子的大小看什么（`BeanMeasure`）在右上角选，点开一罐和分享图跟着变。
 /// 所有人免费。这个月的罐子开着盖，过完自动盖上；活动月份记满了就贴上封条（`BeanJarEdition`）。
 struct BeanShelfView: View {
     @Environment(\.locale) private var locale
-    @Environment(\.calendar) private var calendar
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// 全部收支；一共攒了几罐要看整本账。
-    @Query(AccountTransaction.bookkeepingEntriesDescriptor()) private var transactions: [AccountTransaction]
+    /// 豆子的大小看什么。
+    @AppStorage(BeanMeasure.storageKey) private var measure = BeanMeasure.standard
+
+    /// 架上的罐子，和点开的一罐共用。
+    private let store = BeanShelfStore.shared
 
     var body: some View {
-        let shelf = BeanShelfPresentation(transactions: transactions, calendar: calendar, locale: locale)
+        let jars = store.shelf?.jars ?? []
+        let years = store.shelf?.years ?? []
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 34) {
-                ForEach(shelf.years) { year in
-                    BeanShelfYearSection(year: year, columns: columns)
+            // 一层一层地懒加载，几年的罐子也只画屏幕附近的几层
+            LazyVStack(alignment: .leading, spacing: 6) {
+                ForEach(years) { year in
+                    BeanShelfYearSection(
+                        year: year,
+                        measure: measure,
+                        columns: columns,
+                        isFirst: year.id == years.first?.id
+                    )
                 }
-                if shelf.jars.count == 1 {
+                if store.isComplete, jars.count == 1 {
                     firstJarNote
+                        .padding(.top, 20)
                 }
             }
             .padding(.horizontal, 16)
@@ -31,8 +42,35 @@ struct BeanShelfView: View {
         .paperPage()
         .navigationTitle(text("bean.shelf.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { measureMenu }
+        }
         .accessibilityIdentifier("bean-shelf")
-        .onAppear { BeanShelfHomeHint.markShelfOpened(shelf.jars) }
+        .refreshesBeanShelf()
+        .task(id: store.isComplete) {
+            guard store.isComplete, let shelf = store.shelf else { return }
+            BeanShelfHomeHint.markShelfOpened(shelf.jars)
+        }
+        .appHaptic(.selection, trigger: measure)
+    }
+
+    /// 右上角选豆子的大小看什么，按钮上写着现在看的。
+    private var measureMenu: some View {
+        Menu {
+            Picker(text("bean.measure.title"), selection: $measure) {
+                ForEach(BeanMeasure.allCases) { option in
+                    Text(text(option.menuTitleKey)).tag(option)
+                }
+            }
+        } label: {
+            // 标题加图标：iPhone Duo 外屏把工具栏竖排在侧边时只有带图标的按钮能竖排
+            Label(text(measure.titleKey), systemImage: "slider.horizontal.3")
+                .labelStyle(.titleAndIcon)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityLabel(text("bean.measure.title"))
+        .accessibilityValue(text(measure.menuTitleKey))
+        .accessibilityIdentifier("bean-shelf-measure")
     }
 
     /// 一层几罐；超大字号时少放一罐，标签才写得下。
@@ -82,26 +120,41 @@ private struct BeanShelfImportLabelStyle: LabelStyle {
 private struct BeanShelfYearSection: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
 
     /// 哪一年和里面的罐子。
     let year: BeanShelfYear
 
+    /// 豆子的大小看什么。
+    let measure: BeanMeasure
+
     /// 一层几罐。
     let columns: Int
 
+    /// 是不是最上面的一年；其余和上一年隔开一些。
+    let isFirst: Bool
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            header
+        // 不套 VStack：每一层都直接放在外面的 LazyVStack 里，滚到才画
+        Section {
             ForEach(rows) { row in
-                BeanShelfRow(row: row, columns: columns)
+                BeanShelfRow(row: row, measure: measure, columns: columns)
             }
+        } header: {
+            header
+                .padding(.top, topSpacing)
         }
     }
 
-    /// 「2026年」和「7 罐 · 502 颗豆」。
+    /// 标题上面多留的空。
+    private var topSpacing: CGFloat {
+        isFirst ? 0 : 26
+    }
+
+    /// 「2026年」和「7 罐 · ¥63,204」。
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(BeanShelfText(locale: locale, calendar: calendar).yearTitle(year.year))
+            Text(shelfText.yearTitle(year.year))
                 .font(.system(.title3, design: .serif, weight: .semibold))
             Spacer(minLength: 8)
             Text(summary)
@@ -114,10 +167,14 @@ private struct BeanShelfYearSection: View {
         .accessibilityIdentifier("bean-shelf-year-\(year.year)")
     }
 
-    /// 几罐、几颗豆。
+    /// 几罐、这一年合计多少。
     private var summary: String {
-        let text = BeanShelfText(locale: locale, calendar: calendar)
-        return [text.jars(year.jars.count), text.beans(year.beanCount)].joined(separator: " · ")
+        [shelfText.jars(year.jars.count), shelfText.amount(measure, of: year.totals)].joined(separator: " · ")
+    }
+
+    /// 文案工具。
+    private var shelfText: BeanShelfText {
+        BeanShelfText(locale: locale, calendar: calendar, currencyCode: currencyCode)
     }
 
     /// 按一层几罐切开。
@@ -128,10 +185,11 @@ private struct BeanShelfYearSection: View {
     }
 }
 
-/// 一层：几只罐子站在一块手绘的木板上，下面写月份和颗数。
+/// 一层：几只罐子站在一条手绘的线上，下面一行写月份和这个月多少。
 private struct BeanShelfRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
 
     /// 一层里的罐子。
     struct Row: Identifiable {
@@ -144,11 +202,14 @@ private struct BeanShelfRow: View {
     /// 这一层的罐子。
     let row: Row
 
+    /// 豆子的大小看什么。
+    let measure: BeanMeasure
+
     /// 一层最多几罐；不满时右边空着。
     let columns: Int
 
-    /// 木板的厚度。
-    private static let plankHeight: CGFloat = 9
+    /// 罐子脚下那条线占的高度。
+    private static let ruleHeight: CGFloat = 3
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -164,30 +225,38 @@ private struct BeanShelfRow: View {
             }
             ForEach(row.jars.count..<max(columns, row.jars.count), id: \.self) { _ in
                 Color.clear
-                    .aspectRatio(BeanJarView.Viewport.shelf.aspectRatio, contentMode: .fit)
+                    .aspectRatio(viewport.aspectRatio, contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
             }
         }
-        .background(alignment: .top) { plank }
+        .background(alignment: .top) { rule }
+    }
+
+    /// 这一层的格子多高：有罐子开着盖时上面多留一些。
+    private var viewport: BeanJarView.Viewport {
+        row.jars.contains { $0.closure == .open } ? .openShelf : .shelf
     }
 
     /// 一只罐子和它的标签。
     private func cell(_ jar: BeanShelfJar) -> some View {
         VStack(spacing: 0) {
             BeanJarView(
-                pile: jar.pile,
+                pile: jar.pile(by: measure),
                 closure: jar.closure,
                 seal: jar.isSealed ? BeanJarSeal(locale: locale) : nil,
-                viewport: .shelf
+                viewport: viewport
             )
             Color.clear
-                .frame(height: Self.plankHeight + 7)
-            Text(shelfText.monthTitle(jar.month))
-                .font(.system(.subheadline, design: .serif, weight: .semibold))
-            detail(jar)
-                .font(.caption2)
-                .padding(.top, 2)
+                .frame(height: Self.ruleHeight + 5)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(shelfText.monthTitle(jar.month))
+                    .font(.system(.footnote, design: .serif, weight: .semibold))
+                    .layoutPriority(1)
+                detail(jar)
+                    .font(.caption2)
+            }
+            .padding(.horizontal, 2)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
@@ -195,7 +264,7 @@ private struct BeanShelfRow: View {
         .contentShape(Rectangle())
     }
 
-    /// 月份下面的小字：特别版写红字，进行中的活动写还差几天，其余写颗数。
+    /// 月份右边的小字：特别版写红字，进行中的活动写还差几天，其余写这个月多少。
     @ViewBuilder
     private func detail(_ jar: BeanShelfJar) -> some View {
         if jar.isSealed {
@@ -205,31 +274,46 @@ private struct BeanShelfRow: View {
             Text(shelfText.daysLeft(daysLeft))
                 .foregroundStyle(Color(.ledgerRed))
         } else {
-            Text(shelfText.beans(jar.beans.count, isShort: true))
+            Text(shelfText.amount(measure, of: jar.totals))
+                .amountTone(amountTone(jar))
                 .foregroundStyle(.secondary)
         }
     }
 
-    /// 罐子脚下的木板：两条横线，两头封口。高度按一层罐子的宽高比算，正好接在罐底。
-    private var plank: some View {
+    /// 和豆子同一个规则上色：看结余时只给选的那一边上色。
+    private func amountTone(_ jar: BeanShelfJar) -> AmountTone {
+        switch measure.tint(of: measure.value(of: jar.totals)) {
+        case .positive: .positive
+        case .negative: .negative
+        case nil: .neutral
+        }
+    }
+
+    /// 罐子脚下的线。高度按一层罐子的宽高比算，正好接在罐底。
+    private var rule: some View {
         VStack(spacing: 0) {
             Color.clear
-                .aspectRatio(BeanJarView.Viewport.shelf.aspectRatio * CGFloat(columns), contentMode: .fit)
-            BeanShelfPlank(seed: UInt64(row.id))
-                .stroke(Color.primary, style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
-                .frame(height: Self.plankHeight)
+                .aspectRatio(viewport.aspectRatio * CGFloat(columns), contentMode: .fit)
+            HandDrawnRule(seed: UInt64(row.id))
+                .stroke(Color.primary, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                .frame(height: Self.ruleHeight)
         }
         .accessibilityHidden(true)
     }
 
     /// 文案工具。
     private var shelfText: BeanShelfText {
-        BeanShelfText(locale: locale, calendar: calendar)
+        BeanShelfText(locale: locale, calendar: calendar, currencyCode: currencyCode)
     }
 
-    /// 读屏念「2026年11月, 95 颗豆」，特别版和进行中的活动多念一句。
+    /// 读屏念「2026年11月, 26 颗豆, 支出, ¥6,277」，特别版和进行中的活动多念一句。
     private func accessibilityLabel(_ jar: BeanShelfJar) -> String {
-        var parts = [jar.month.formatted(locale: locale, calendar: calendar), shelfText.beans(jar.beans.count)]
+        var parts = [
+            jar.month.formatted(locale: locale, calendar: calendar),
+            shelfText.beans(jar.recordedDays),
+            shelfText.string(measure.titleKey),
+            shelfText.amount(measure, of: jar.totals)
+        ]
         if jar.isSealed {
             parts.append(shelfText.string("bean.shelf.edition.label"))
         } else if let daysLeft = jar.daysLeftToSeal {
@@ -239,34 +323,13 @@ private struct BeanShelfRow: View {
     }
 }
 
-/// 一块侧面看的薄木板：上下两条手绘横线，两头用短线封住。
-private struct BeanShelfPlank: Shape {
-    /// 笔迹种子，每一层略有不同。
-    let seed: UInt64
-
-    func path(in rect: CGRect) -> Path {
-        var random = BillJarRandom(seed: seed)
-        /// 一条略有起伏的横线。
-        func line(from start: CGFloat, to end: CGFloat, y: CGFloat) -> Path {
-            let points = (0...5).map { index in
-                CGPoint(x: start + (end - start) * CGFloat(index) / 5, y: y + random.jitter(0.6))
-            }
-            return BillJarDrawing.curve(points)
-        }
-        var path = line(from: rect.minX, to: rect.maxX, y: rect.minY + 1)
-        path.addPath(line(from: rect.minX + 2, to: rect.maxX - 2, y: rect.maxY - 1))
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY + 1))
-        path.addLine(to: CGPoint(x: rect.minX + 2, y: rect.maxY - 1))
-        path.move(to: CGPoint(x: rect.maxX, y: rect.minY + 1))
-        path.addLine(to: CGPoint(x: rect.maxX - 2, y: rect.maxY - 1))
-        return path
-    }
-}
-
-/// 豆架各处的文案：月份、罐数、颗数和还差几天，数字按当前语言格式化，英文分单复数。
+/// 豆架各处的文案：月份、罐数、颗数、金额和还差几天，数字按当前语言格式化，英文分单复数。
 struct BeanShelfText {
     let locale: Locale
     let calendar: Calendar
+
+    /// 账本币种；不写金额的地方留空。
+    var currencyCode = ""
 
     /// 取一条文案。
     func string(_ key: String) -> String {
@@ -291,13 +354,19 @@ struct BeanShelfText {
         counted("bean.shelf.jars", count)
     }
 
-    /// 「95 颗豆」；豆架上每一罐下面只写「95 颗」。
+    /// 「26 颗豆」。
+    func beans(_ count: Int) -> String {
+        counted("bean.shelf.beans", count)
+    }
+
+    /// 一个月或一年在这个维度上一共多少：看笔数写「95 笔」，其余写取整的金额。
     ///
     /// - Parameters:
-    ///   - count: 颗数。
-    ///   - isShort: 是否用短的写法。
-    func beans(_ count: Int, isShort: Bool = false) -> String {
-        counted(isShort ? "bean.shelf.beans.short" : "bean.shelf.beans", count)
+    ///   - measure: 看什么。
+    ///   - totals: 这段时间的收支。
+    func amount(_ measure: BeanMeasure, of totals: BillTotals) -> String {
+        guard measure != .count else { return counted("bean.shelf.entries", totals.transactionCount) }
+        return report.wholeMoney(measure.value(of: totals))
     }
 
     /// 「还差 3 天」。
@@ -315,30 +384,36 @@ struct BeanShelfText {
         report.periodTitle(.year(year))
     }
 
-    /// 月份、年份的写法和账单报告一致；这里用不到金额，币种留空。
+    /// 月份、年份、金额的写法和账单报告一致。
     private var report: BillReportText {
-        BillReportText(locale: locale, calendar: calendar, currencyCode: "")
+        BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
     }
 }
 
-/// 账单页汇总框下面的入口：三只小罐子站在线上，「豆架 / 攒了 7 罐」。
+/// 账单页汇总框下面的入口：最近的三罐站在线上，「豆架 / 攒了 7 罐」。罐子和豆架第一层一样，也从新到旧。
 struct BeanShelfEntryRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
 
-    /// 装了豆子的罐子有几只。
-    let jarCount: Int
+    /// 最多放几罐。
+    static let visibleJars = 3
 
-    /// 这个月的活动还差几天；没有活动或已经封好时为 `nil`。
-    let daysLeftToSeal: Int?
+    /// 豆子的大小看什么，在豆架上选。
+    @AppStorage(BeanMeasure.storageKey) private var measure = BeanMeasure.standard
+
+    /// 最近的几罐，从新到旧，第一只是这个月的。
+    let jars: [BeanShelfJar]
+
+    /// 装了豆子的罐子一共有几只。
+    let jarCount: Int
 
     var body: some View {
         NavigationLink(value: ProfileRoute.beanShelf) {
             VStack(spacing: 0) {
                 HStack(alignment: .bottom, spacing: 18) {
                     HStack(alignment: .bottom, spacing: 5) {
-                        ForEach(0..<min(max(jarCount, 1), 3), id: \.self) { index in
-                            BeanJarIcon(height: 48, index: index)
+                        ForEach(jars) { jar in
+                            BeanJarIcon(height: 48, jar: jar, measure: measure)
                         }
                     }
                     .padding(.leading, 8)
@@ -376,7 +451,7 @@ struct BeanShelfEntryRow: View {
 
     /// 活动进行中写还差几天；平时写攒了几罐，一罐都没有时说这是什么。
     private var subtitle: String {
-        if let daysLeftToSeal { return text.counted("bean.shelf.entry.edition", daysLeftToSeal) }
+        if let daysLeftToSeal = jars.first?.daysLeftToSeal { return text.counted("bean.shelf.entry.edition", daysLeftToSeal) }
         guard jarCount > 0 else { return text.string("bean.shelf.entry.empty") }
         return text.counted("bean.shelf.entry", jarCount)
     }

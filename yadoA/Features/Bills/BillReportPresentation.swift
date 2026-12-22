@@ -263,17 +263,14 @@ struct BillReportPresentation {
     /// 日均按几天算：没过完的一期算到今天，还没开始的为 0，其余按整期天数。
     let elapsedDays: Int
 
-    /// 这一期里有几天记过收支。
-    let recordedDays: Int
+    /// 这一期记过账的每一天，从早到晚；分享图里一天一颗豆。
+    let days: [BeanJarDay]
 
     /// 支出最多的一天；没有支出时为 `nil`。
     let peakExpenseDay: BillReportDayAmount?
 
     /// 金额最大的几笔支出，从大到小。
     let largestExpenses: [BillReportEntry]
-
-    /// 这一期的每一笔支出，分享图里一笔一颗豆；按日期排，次序稳定。
-    let expenseBeans: [BillShareBean]
 
     /// 记得最多的支出分类；没有支出时为 `nil`。
     let mostFrequentExpense: BillReportFrequentCategory?
@@ -389,7 +386,7 @@ struct BillReportPresentation {
         } else {
             self.sameTime = nil
         }
-        self.recordedDays = Set(current.map(\.day)).count
+        self.days = BeanJarDay.sorted(Dictionary(grouping: current, by: \.day).mapValues { Self.totals(of: $0) })
 
         let dailyExpense = Dictionary(grouping: currentExpenses, by: \.day)
             .mapValues { $0.reduce(Decimal.zero) { $0 + $1.amount } }
@@ -418,10 +415,6 @@ struct BillReportPresentation {
                     symbolName: symbolName
                 )
             }
-
-        self.expenseBeans = currentExpenses
-            .sorted { $0.day == $1.day ? $0.id.uuidString < $1.id.uuidString : $0.day < $1.day }
-            .map { BillShareBean(id: $0.id, amount: $0.amount.doubleValue) }
 
         self.mostFrequentExpense = Dictionary(grouping: currentExpenses, by: \.categoryID)
             .compactMap { categoryID, entries -> BillReportFrequentCategory? in
@@ -492,6 +485,9 @@ struct BillReportPresentation {
     }
 
     // MARK: - 派生结论
+
+    /// 这一期里有几天记过收支。
+    var recordedDays: Int { days.count }
 
     /// 收入里存下的比例（结余 ÷ 收入）；没有收入时为 `nil`，结余为负时是负数。
     var savingsRate: Double? {
@@ -579,10 +575,7 @@ struct BillReportPresentation {
     /// 一组收支的合计与笔数。
     private static func totals(of entries: [Entry]) -> BillTotals {
         entries.reduce(into: BillTotals()) { totals, entry in
-            switch entry.entryType {
-            case .income: totals.add(BillTotals(income: entry.amount, transactionCount: 1))
-            case .expense: totals.add(BillTotals(expense: entry.amount, transactionCount: 1))
-            }
+            totals.add(BillTotals(entryType: entry.entryType, amount: entry.amount))
         }
     }
 

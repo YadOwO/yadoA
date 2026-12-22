@@ -56,6 +56,9 @@ private struct BillReportContent: View {
     /// 正在分享的月度图；不为空时打开分享页。
     @State private var shareContent: BillShareContent?
 
+    /// 分享图里豆子的大小看什么，和豆架用同一个选择。
+    @AppStorage(BeanMeasure.storageKey) private var beanMeasure = BeanMeasure.standard
+
     /// 以这一期建查询：读上一期第一天到这一期最后一天的收支。
     ///
     /// - Parameters:
@@ -194,13 +197,13 @@ private struct BillReportContent: View {
 
     // MARK: - 分享
 
-    /// 右上角的分享按钮，只有记过支出的月度报告才有；年度报告没有分享图。
+    /// 右上角的分享按钮，只有记过账的月度报告才有；年度报告没有分享图。
     @ToolbarContentBuilder
     private func shareToolbar(report: BillReportPresentation, text: BillReportText) -> some ToolbarContent {
-        if !scope.isYear, !report.largestExpenses.isEmpty {
+        if !scope.isYear, !report.days.isEmpty {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(text.string("bill.share.title"), systemImage: "square.and.arrow.up") {
-                    shareContent = BillShareContent(report: report, text: text)
+                    shareContent = BillShareContent(report: report, text: text, measure: beanMeasure)
                 }
                 .accessibilityIdentifier("bill-report-share")
             }

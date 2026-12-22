@@ -45,19 +45,19 @@ final class ScreenshotBookkeepingRouter {
         guard request == nil else { throw ScreenshotBookkeepingError.alreadyEditing }
         request = try ScreenshotBookkeepingRequest(data: data)
         // 截图记账打开了 App，这次不弹「发现新版本」，免得挡住记账
-        AppUpdateNotice.shared.suppressForThisLaunch()
+        AppUpdateNotice.shared.suppressForThisVisit()
     }
 
     /// 请求根视图打开登录页；冷启动时保留到根视图出现。
     func requestSignIn() {
         isSignInRequested = true
-        AppUpdateNotice.shared.suppressForThisLaunch()
+        AppUpdateNotice.shared.suppressForThisVisit()
     }
 
     /// 请求根视图打开会员页；冷启动时保留到根视图出现。
     func requestMembership() {
         isMembershipRequested = true
-        AppUpdateNotice.shared.suppressForThisLaunch()
+        AppUpdateNotice.shared.suppressForThisVisit()
     }
 }
 

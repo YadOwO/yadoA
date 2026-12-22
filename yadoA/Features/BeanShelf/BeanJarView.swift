@@ -5,13 +5,13 @@ struct BeanJarPileRequest: Equatable {
     /// 全部豆子。
     let beans: [BillShareBean]
 
-    /// 金额最大的一颗。
-    let largestID: UUID?
+    /// 最大的一颗；都一样大（例如这个月没有收入）时为 `nil`。
+    let largestID: Int?
 
     /// 摆法的种子，同一个月固定。
     let seed: UInt64
 
-    /// 小图标用的示意豆子，不对应真实流水。
+    /// 小图标用的示意豆子，不对应真实的日子。
     ///
     /// - Parameters:
     ///   - count: 几颗。
@@ -19,10 +19,7 @@ struct BeanJarPileRequest: Equatable {
     static func sample(count: Int, seed: UInt64) -> BeanJarPileRequest {
         var random = BillJarRandom(seed: seed)
         let beans = (0..<count).map { index in
-            BillShareBean(
-                id: UUID(uuid: (UInt8(seed & 0xFF), UInt8(index & 0xFF), 7, 11, 13, 17, 19, 23, 0, 0, 0, 0, 0, 0, 0, 0)),
-                amount: Double(10 + random.unit() * 90)
-            )
+            BillShareBean(id: Int(seed) * 100 + index, amount: Double(10 + random.unit() * 90))
         }
         return BeanJarPileRequest(beans: beans, largestID: nil, seed: seed)
     }
@@ -89,16 +86,22 @@ struct BeanJarPileReader<Content: View>: View {
 struct BeanJarView: View {
     /// 罐子坐标里要露出的范围。
     enum Viewport {
-        /// 豆架上的一格：左右留白，上面留出悬着的盖子，底边正好是罐底。
+        /// 豆架上的一格：左右只留一条缝，底边正好是罐底。
         case shelf
+        /// 豆架上有罐子开着盖的那一层：上面多留一些，放悬着的盖子。
+        case openShelf
         /// 小图标：贴着盖好的罐子裁。
         case icon
+        /// 开着盖的小图标：上面多留一些，放悬着的盖子。
+        case openIcon
 
         /// 罐子坐标里的矩形。
         var rect: CGRect {
             switch self {
-            case .shelf: CGRect(x: 40, y: 62, width: 280, height: 345)
+            case .shelf: CGRect(x: 62, y: 96, width: 236, height: 311)
+            case .openShelf: CGRect(x: 62, y: 66, width: 236, height: 341)
             case .icon: CGRect(x: 76, y: 114, width: 208, height: 293)
+            case .openIcon: CGRect(x: 76, y: 60, width: 208, height: 347)
             }
         }
 
@@ -108,8 +111,8 @@ struct BeanJarView: View {
         /// 线条加粗几倍，罐子越小越粗。
         var thickness: CGFloat {
             switch self {
-            case .shelf: 1.55
-            case .icon: 3.2
+            case .shelf, .openShelf: 1.3
+            case .icon, .openIcon: 3.2
             }
         }
     }
@@ -126,6 +129,9 @@ struct BeanJarView: View {
     /// 露出的范围。
     let viewport: Viewport
 
+    /// 结余为负的豆子用什么颜色。
+    @AppStorage(AmountColorConvention.storageKey) private var convention: AmountColorConvention = .regionDefault()
+
     var body: some View {
         BeanJarPileReader(request: pile) { beans in
             Canvas { context, size in
@@ -133,7 +139,7 @@ struct BeanJarView: View {
                 let scale = size.width / rect.width
                 context.scaleBy(x: scale, y: scale)
                 context.translateBy(x: -rect.minX, y: -rect.minY)
-                let painter = BeanJarPainter(thickness: viewport.thickness, seal: seal)
+                let painter = BeanJarPainter(palette: .app(convention), thickness: viewport.thickness, seal: seal)
                 painter.draw(in: context, beans: beans, marksLargest: false, closure: closure)
             }
         }
@@ -142,23 +148,53 @@ struct BeanJarView: View {
     }
 }
 
-/// 入口旁边的小罐子图标，里面是示意的豆子。
+/// 入口旁边的小罐子图标：给了豆架上的一罐就画那一罐，没给时是示意的豆子。
 struct BeanJarIcon: View {
-    /// 图标的高度。
+    @Environment(\.locale) private var locale
+
+    /// 罐子盖好时的高度；开着盖的会更高一些，罐身还是一样大。
     let height: CGFloat
 
-    /// 第几只，决定里面有多少豆子、怎么摆。
-    var index = 0
+    /// 里面的豆子。
+    private let pile: BeanJarPileRequest
 
-    /// 每只图标里的豆子数。
-    private static let counts = [34, 26, 34]
+    /// 盖子的样子。
+    private let closure: BeanJarClosure
+
+    /// 示意的罐子，不对应真实的月份。
+    ///
+    /// - Parameter height: 罐子的高度。
+    init(height: CGFloat) {
+        self.height = height
+        pile = .sample(count: 22, seed: 41)
+        closure = .closed
+    }
+
+    /// 豆架上的一罐，盖子和特别版的封条都和架上一样。
+    ///
+    /// - Parameters:
+    ///   - height: 罐子盖好时的高度。
+    ///   - jar: 哪一罐。
+    ///   - measure: 豆子的大小看什么。
+    init(height: CGFloat, jar: BeanShelfJar, measure: BeanMeasure) {
+        self.height = height
+        pile = jar.pile(by: measure)
+        closure = jar.closure
+    }
 
     var body: some View {
-        BeanJarView(
-            pile: .sample(count: Self.counts[index % Self.counts.count], seed: UInt64(41 + index)),
-            closure: .closed,
-            viewport: .icon
-        )
-        .frame(width: height * BeanJarView.Viewport.icon.aspectRatio, height: height)
+        let scale = height / BeanJarView.Viewport.icon.rect.height
+        BeanJarView(pile: pile, closure: closure, seal: seal, viewport: viewport)
+            .frame(width: viewport.rect.width * scale, height: viewport.rect.height * scale)
+    }
+
+    /// 特别版封条上的字；普通罐子为 `nil`。
+    private var seal: BeanJarSeal? {
+        closure == .sealed ? BeanJarSeal(locale: locale) : nil
+    }
+
+    /// 开着盖的要多露出上面一截。
+    private var viewport: BeanJarView.Viewport {
+        closure == .open ? .openIcon : .icon
     }
 }
