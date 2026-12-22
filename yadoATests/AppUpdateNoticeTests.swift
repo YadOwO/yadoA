@@ -243,6 +243,22 @@ struct AppUpdateNoticeTests {
         #expect(notice.pendingRelease == nil)
     }
 
+    @Test("开发页预览的示例版本不会在回到前台时自动再弹")
+    func doesNotRequeuePreviewRelease() async throws {
+        let defaults = try Self.isolatedDefaults()
+        let notice = Self.makeNotice(defaults: defaults, log: RequestLog(), remoteVersion: "1.2.0")
+        // 先查一次记下查询时间，下一次判断不再查，示例版本留在内存里
+        await notice.checkIfNeeded(now: Self.day(0))
+
+        notice.presentPreview()
+        notice.presentedRelease = nil
+        notice.endVisit()
+
+        await notice.checkIfNeeded(now: Self.day(0).addingTimeInterval(60))
+        #expect(notice.pendingRelease == nil)
+        #expect(notice.availableRelease?.version == AppStoreRelease.preview.version)
+    }
+
     @Test("中途被取消不算查过：不记查询时间，同一次启动里再判断照常弹")
     func retriesAfterCancellation() async throws {
         let defaults = try Self.isolatedDefaults()

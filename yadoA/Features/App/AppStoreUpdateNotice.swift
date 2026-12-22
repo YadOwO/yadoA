@@ -332,6 +332,8 @@ final class AppUpdateNotice {
         pendingRelease = nil
         let isUpgradePromptedThisVisit = (upgradePrompt ?? .shared).hasPrompted && !isUpgradePromptFromEarlierVisit
         guard let release = availableRelease,
+              // 「开发」页的示例版本只在点预览时弹出，从不自动排队
+              release != .preview,
               presentedRelease == nil,
               !isSuppressedThisVisit,
               defaults.string(forKey: Self.skippedVersionKey) != release.version,
