@@ -602,6 +602,8 @@ Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 
 ## 三之三、1.5 版本更新说明（What's New）
 
+这一版写得太长，只作存档；以后照「三之四」的规矩写。
+
 提审 1.5 时直接复制到 App Store Connect 的「此版本的新增内容」（不计入第八节字段检查，但同样不写「Beta」「最」、不写 iPad）。对照 1.4.1（main 上 f12c73a）之后合进来的功能写：截图记账（会员）、导出为 Excel（会员）、导入账单改成不要会员、新手引导的截图记账演示、宽屏两栏细节、新版本提醒可稍后或跳过。
 
 ### 简体中文（zh-Hans）
@@ -632,6 +634,51 @@ Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 • New: Export to Excel (Yado Asset Plus): your records as a spreadsheet, ready for your computer.
 • Importing bills from other apps no longer needs Yado Asset Plus.
 • Onboarding now shows Screenshot Bookkeeping; refined two-column wide layout and interactions; update reminders can wait 3 days or skip a version.
+```
+
+## 三之四、1.6 版本更新说明（What's New）
+
+**版本号暂写 1.6，由维护者最后定。** 提审时直接复制到「此版本的新增内容」。对照 1.5（build 4，合并 `60d6d69`）之后合进 dev 的功能写，截至 2026-12-21 的 `93046ca`；提审前再有新功能合进来，按下面的规矩增减。
+
+没写的：首次引导改版（老用户看不到）、评分弹窗时机、问题修复。如果 1 月过后才上线，删掉「新年特别版」那一条。
+
+### 更新说明怎么写（1.6 起都照这样）
+
+App 里的「发现新版本」弹窗原样显示这段文字，写长了就是给用户添负担。维护者 2026-12-21 定的规矩：
+
+- 一个功能一行、一句话，只说有什么；不讲怎么用、不写设置路径和规则细节，想看的人自己进去看。
+- 只挑用户会在意的，三到五条；中文一行尽量不超过 18 个字，手机上不折行。
+- 小修小补合成一句，或者不写。
+- 会员功能仍然在后面标「（会员）」（英文 Yado Asset Plus），第一节第 3 条不能写的话同样适用。
+
+### 简体中文（zh-Hans）
+
+```
+· 豆架：一笔支出一颗豆，一个月一罐
+· 1 月有新年特别版的罐子
+· 月度报告可以分享成图片
+· 记过账的账户也能永久删除
+· 银行卡可以更换所属银行
+```
+
+### 繁體中文（zh-Hant）
+
+```
+· 豆架：一筆支出一顆豆，一個月一罐
+· 1 月有新年特別版的罐子
+· 月度報告可以分享成圖片
+· 記過帳的帳戶也能永久刪除
+· 銀行卡可以更換所屬銀行
+```
+
+### 英文（en-US / en-GB）
+
+```
+• Bean Shelf: a jar of beans for each month
+• A special New Year jar in January
+• Share your Monthly Report as an image
+• Permanently delete accounts that have entries
+• Change the bank on your cards
 ```
 
 ## 四、App 信息
