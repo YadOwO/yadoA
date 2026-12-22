@@ -46,18 +46,22 @@ struct OnboardingVoiceScene: View {
             .padding(.bottom, 6)
             .opacity(director.isDayVisible ? 1 : 0)
 
-            ForEach(director.rows) { row in
-                let mark = director.marks[row.id]
-                HomeOverviewRowContent(row: row, mark: mark?.kind, markToken: mark?.token)
-                    .padding(.vertical, 9)
-                    .background(alignment: .bottom) {
-                        HandDrawnRule(seed: row.id.handDrawnSeed)
-                            .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
-                            .frame(height: 3)
-                            .opacity(row.id == director.rows.last?.id ? 0 : 1)
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(director.rows) { row in
+                    let mark = director.marks[row.id]
+                    HomeOverviewRowContent(row: row, mark: mark?.kind, markToken: mark?.token)
+                        .padding(.vertical, 9)
+                        .background(alignment: .bottom) {
+                            HandDrawnRule(seed: row.id.handDrawnSeed)
+                                .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                                .frame(height: 3)
+                                .opacity(row.id == director.rows.last?.id ? 0 : 1)
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
+            // 新的一行从横线底下长出来，不从日期上面穿过
+            .clipped()
         }
     }
 
@@ -76,7 +80,8 @@ struct OnboardingVoiceScene: View {
                 Text(summary)
                     .font(.subheadline.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 6)))
+                    // 卡片先长高，字再出来
+                    .transition(.opacity.animation(.easeOut(duration: 0.25).delay(reduceMotion ? 0 : 0.2)))
             }
         }
         .padding(14)
@@ -96,14 +101,14 @@ struct OnboardingVoiceScene: View {
             let isActive = director.activeSegment == index
             sentence = sentence + Text(visible)
                 .foregroundStyle(isActive ? Color(.ledgerRed) : Color.primary)
-                .fontWeight(isActive ? .semibold : .regular)
         }
         return sentence
             .font(.body)
+            // 只换颜色，不做字形过渡，免得整句闪一下
+            .contentTransition(.identity)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .animation(.easeOut(duration: 0.2), value: director.activeSegment)
     }
 
     /// 按住说话：和这台设备上真正的麦克风一个样子，Tab Bar 上方的一条，或一颗圆按钮。

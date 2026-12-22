@@ -392,7 +392,8 @@ struct ScreenshotBookkeepingDemo: View {
                     }
                     .frame(height: 3)
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                // 按文字宽度排：墨线正好压在这几个字下面，英文也不会被截断
+                .fixedSize()
             }
         }
         .frame(maxWidth: .infinity)

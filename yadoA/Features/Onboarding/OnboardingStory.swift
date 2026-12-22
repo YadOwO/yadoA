@@ -296,11 +296,13 @@ final class OnboardingStory {
         beanAt = { _ in (center, radius) }
     }
 
-    /// 豆子跳到另一处，大小跟着变，到位时压扁一下。
+    /// 豆子跳到另一处，大小跟着变，到位时压扁一下；停在半空时把 `squash` 调小，免得像撞在什么东西上。
     ///
     /// - Returns: 用时，单位为秒。
     @discardableResult
-    func hop(to center: CGPoint, radius: Double, height: Double, duration: Double, ripple: Double = 0) -> Double {
+    func hop(
+        to center: CGPoint, radius: Double, height: Double, duration: Double, squash: Double = 1, ripple: Double = 0
+    ) -> Double {
         isMoving = true
         guard !isStill else {
             beanAt = { _ in (center, radius) }
@@ -319,7 +321,7 @@ final class OnboardingStory {
                 origin.radius + (radius - origin.radius) * eased
             )
         }
-        land(at: start + duration, x: center.x, squash: 1, ripple: ripple)
+        land(at: start + duration, x: center.x, squash: squash, ripple: ripple)
         return duration
     }
 

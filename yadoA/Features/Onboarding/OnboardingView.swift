@@ -116,7 +116,9 @@ struct OnboardingView: View {
             Color(.paperBackground)
                 .ignoresSafeArea()
 
+            // 画布伸到安全区外，这里收回来，免得把整层撑高、把底部的按钮推出屏幕
             scenery(layout: layout, proxy: proxy)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
@@ -150,7 +152,7 @@ struct OnboardingView: View {
         let insets = proxy.safeAreaInsets
         return ZStack(alignment: .topLeading) {
             if store.step == .opening {
-                launchMark(layout: layout, size: proxy.size)
+                launchMark(layout: layout, start: launchMarkCenter(in: proxy))
                     .transition(.opacity)
                 stage(layout) { openingName }
                     .transition(stepTransition)
@@ -206,14 +208,27 @@ struct OnboardingView: View {
     }
 
     /// 启动屏上的 A：第一帧和启动屏一样大、在同一处，再升上去给产品名让位。
-    private func launchMark(layout: OnboardingStageLayout, size: CGSize) -> some View {
+    private func launchMark(layout: OnboardingStageLayout, start: CGPoint) -> some View {
         let isRaised = director.isMarkRaised
         return Image(.launchMark)
             .scaleEffect(isRaised ? 1.28 * layout.scale : 1)
             .position(
-                x: isRaised ? layout.origin.x + OnboardingStageMetrics.size.width / 2 * layout.scale : size.width / 2,
-                y: isRaised ? layout.origin.y + 104 * layout.scale : size.height / 2
+                x: isRaised ? layout.origin.x + OnboardingStageMetrics.size.width / 2 * layout.scale : start.x,
+                y: isRaised ? layout.origin.y + 104 * layout.scale : start.y
             )
+    }
+
+    /// 启动屏上那个 A 的中心，安全区坐标。
+    ///
+    /// 普通 iPhone 和 iPad 上启动屏按安全区居中，和这里一致。iPhone Duo 的状态条竖在屏幕侧边，启动屏却不避开它，
+    /// 仍按顶部有状态栏来排：横向在整块屏幕居中，纵向低 39 点（两块屏幕实测相同）；不补上，交接时 A 会跳一下。
+    private func launchMarkCenter(in proxy: GeometryProxy) -> CGPoint {
+        let insets = proxy.safeAreaInsets
+        let hasSideBar = insets.leading != insets.trailing
+        return CGPoint(
+            x: (proxy.size.width + insets.trailing - insets.leading) / 2,
+            y: proxy.size.height / 2 + (hasSideBar ? 39 : 0)
+        )
     }
 
     /// 产品名，写在地面上方。
@@ -238,6 +253,8 @@ struct OnboardingView: View {
             phoneScale: OnboardingDirector.screenshotScale,
             wait: director.story.wait(_:)
         )
+        // 三步小字离屏幕边 24 点，手机仍在正中
+        .padding(.horizontal, 24)
         .padding(.top, OnboardingDirector.screenshotTop)
         .opacity(director.isScreenshotDemoActive ? 1 : 0)
     }

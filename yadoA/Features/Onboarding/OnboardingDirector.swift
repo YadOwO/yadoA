@@ -337,8 +337,8 @@ final class OnboardingDirector {
         ]
         let interval = 0.55
         for (index, row) in samples.enumerated() {
+            activeSegment = index
             animate(.spring(duration: 0.45, bounce: 0.2)) {
-                activeSegment = index
                 rows.insert(row, at: 0)
                 marks[row.id] = HomeRowMark(transactionID: row.id, kind: .added)
             }
@@ -348,8 +348,8 @@ final class OnboardingDirector {
         if !story.isStill { haptics.tick() }
         try await story.wait(interval)
         if !story.isStill { haptics.tick() }
+        activeSegment = nil
         animate(.spring(duration: 0.4, bounce: 0.15)) {
-            activeSegment = nil
             summary = VoiceSessionSummary.text(
                 forItems: OnboardingSamples.summaryItems(locale: locale, currencyCode: currencyCode),
                 locale: locale
@@ -365,7 +365,7 @@ final class OnboardingDirector {
             .phoneOutline(width: OnboardingStageMetrics.size.width, scale: Self.screenshotScale)
             .applying(CGAffineTransform(translationX: 0, y: Self.screenshotTop))
         // 先停在手机右边露半个身子，等会儿才绕到背后
-        story.hop(to: CGPoint(x: 350, y: 206), radius: 11, height: 40, duration: 0.8)
+        story.hop(to: CGPoint(x: 350, y: 206), radius: 11, height: 40, duration: 0.8, squash: 0.35)
         try await story.wait(
             story.morph(to: OnboardingInkGeometry.points(along: outline, width: 1.9), duration: 0.9, stagger: 0.35)
         )
@@ -378,7 +378,7 @@ final class OnboardingDirector {
         story.fadeLine(to: 0, duration: 0.3)
         // 演示在 1.55 秒敲第一下，豆子正好这时候碰到手机背面
         try await story.wait(1.15)
-        story.hop(to: CGPoint(x: 210, y: 206), radius: 11, height: 16, duration: 0.4)
+        story.hop(to: CGPoint(x: 210, y: 206), radius: 11, height: 16, duration: 0.4, squash: 0.35)
         // 演示约 4.1 秒放完
         try await story.wait(3)
         try await story.hold(1.6)

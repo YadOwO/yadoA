@@ -104,7 +104,7 @@ struct OnboardingYearScene: View {
                 .frame(width: 3, height: plot.height)
                 .offset(x: x(ofMonth: director.story.month) - 1.5, y: plot.minY)
                 .opacity(director.story.canScrub ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: director.story.month)
+                .animation(reduceMotion || !director.story.canScrub ? nil : .easeOut(duration: 0.16), value: director.story.month)
         }
         .font(.system(.caption2, design: .serif).monospacedDigit())
         .foregroundStyle(.secondary)
