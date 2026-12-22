@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// 和图表 Tab 分工：图表是自己翻着看（选支出或收入、看走势），报告直接把结论写出来——收入支出放一起、和上一期比、挑出变化最大的地方。
 /// 从上往下：一句话小结 → 结余框和上一期对比 → 花钱的节奏（月）或每个月（年）→ 钱花在哪 → 钱从哪来 → 几个数 → 最大的几笔（月）。
-/// 顶部左右箭头翻到上一期、下一期。所有数字都在本机算，不调用 AI。
+/// 顶部左右箭头翻到上一期、下一期；月度报告右上角可以把这个月分享成一张图（`BillShareView`）。所有数字都在本机算，不调用 AI。
 struct BillReportView: View {
     /// 正在看的这一期；左右箭头改它。
     @State private var scope: BillReportScope
@@ -52,6 +52,9 @@ private struct BillReportContent: View {
 
     /// 点开的那一笔；不为空时推入记账详情。
     @State private var openedTransactionID: UUID?
+
+    /// 正在分享的月度图；不为空时打开分享页。
+    @State private var shareContent: BillShareContent?
 
     /// 以这一期建查询：读上一期第一天到这一期最后一天的收支。
     ///
@@ -182,7 +185,26 @@ private struct BillReportContent: View {
         .navigationDestination(item: $openedTransactionID) { transactionID in
             BookkeepingTransactionDetailView(transactionID: transactionID)
         }
+        .toolbar { shareToolbar(report: report, text: text) }
+        .sheet(item: $shareContent) { content in
+            BillShareView(content: content)
+        }
         .sensoryFeedback(.selection, trigger: scope)
+    }
+
+    // MARK: - 分享
+
+    /// 右上角的分享按钮，只有记过支出的月度报告才有；年度报告没有分享图。
+    @ToolbarContentBuilder
+    private func shareToolbar(report: BillReportPresentation, text: BillReportText) -> some ToolbarContent {
+        if !scope.isYear, !report.largestExpenses.isEmpty {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(text.string("bill.share.title"), systemImage: "square.and.arrow.up") {
+                    shareContent = BillShareContent(report: report, text: text)
+                }
+                .accessibilityIdentifier("bill-report-share")
+            }
+        }
     }
 
     // MARK: - 顶部翻页
@@ -467,6 +489,11 @@ struct BillReportText {
     /// 月份短名称：「11月」「Nov」。
     func monthTitle(_ month: HomeMonth) -> String {
         formatted(day: month.value * 100 + 1, template: "MMM")
+    }
+
+    /// 月份全称，写在分享图标题里：「十一月」「November」。
+    func fullMonthTitle(_ month: HomeMonth) -> String {
+        formatted(day: month.value * 100 + 1, template: "MMMM")
     }
 
     /// 某一天：「11月18日」「Nov 18」。
