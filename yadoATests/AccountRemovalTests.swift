@@ -118,6 +118,30 @@ struct AccountRemovalTests {
         #expect(try reloaded.account(id: Account.unlinkedID)?.isActive == true)
     }
 
+    @Test("有周期记账的账户不能走可撤销的删除：账户和规则都不变")
+    func undoableDeletionRejectsAccountWithRecurringRules() throws {
+        let ledger = try Ledger()
+        let ruleID = UUID()
+        let context = ModelContext(ledger.container)
+        context.insert(
+            RecurringRule(
+                id: ruleID, entryTypeRawValue: BookkeepingEntryType.expense.rawValue, accountID: ledger.cardID,
+                categoryKey: ExpenseCategory.dining.rawValue, amount: 10, note: nil,
+                frequencyRawValue: RecurringFrequency.monthly.rawValue, anchorDay: 20270101, nextDueDay: 20270101,
+                endDay: nil, pausedAt: nil, createdAt: .now, updatedAt: .now
+            )
+        )
+        try context.save()
+
+        #expect(throws: AccountRepositoryError.accountHasTransactions(ledger.cardID)) {
+            try ledger.accounts.dispose(ledger.accounts.disposalExpectation(for: ledger.cardID, action: .delete))
+        }
+
+        let reloaded = ledger.container.makeManualSaveContext()
+        #expect(try reloaded.account(id: ledger.cardID) != nil)
+        #expect(try reloaded.recurringRule(id: ruleID)?.accountID == ledger.cardID)
+    }
+
     @Test("已停用的账户不用恢复就能彻底删除")
     func deactivatedAccountCanBeRemoved() throws {
         let ledger = try Ledger()

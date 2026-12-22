@@ -3,7 +3,7 @@ import SwiftData
 
 /// 账户生命周期处置方式。
 enum AccountDisposalAction: Equatable, Sendable {
-    /// 永久删除没有任何账户流水的启用账户，有流水时拒绝；语音删除账户用它，撤销时能原样插回。
+    /// 永久删除没有任何账户流水、也没有周期记账规则的启用账户，否则拒绝；语音删除账户用它，撤销时能原样插回。
     case delete
 
     /// 彻底删除账户，不要求没有流水、余额为零或启用中；流水和周期记账按 `AccountRemoval` 的规则处理。
@@ -35,7 +35,7 @@ enum AccountRepositoryError: Error, Equatable {
     /// 账户类型未知或当前不具备默认资格。
     case invalidDefaultCandidate(UUID)
 
-    /// 目标账户仍有任意类型流水，不能永久删除。
+    /// 目标账户仍有任意类型流水，不能永久删除；`.delete` 删除时账户还有周期记账规则也抛这个错误。
     case accountHasTransactions(UUID)
 
     /// 有历史账户余额必须精确为零后才能停用。
@@ -538,6 +538,11 @@ final class LocalAccountRepository {
         switch expectation.action {
         case .delete:
             guard transactionCount == 0 else {
+                throw AccountRepositoryError.accountHasTransactions(account.id)
+            }
+            // 周期记账规则也算引用：删掉账户后规则指向空账户、不再入账；这条路径要能撤销，所以不改记，直接拒绝
+            let impact = try AccountRemoval.impact(of: account.id, in: context)
+            guard impact.recurringRuleCount == 0 else {
                 throw AccountRepositoryError.accountHasTransactions(account.id)
             }
         case .deactivate:

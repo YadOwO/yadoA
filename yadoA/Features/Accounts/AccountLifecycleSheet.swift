@@ -19,6 +19,14 @@ struct AccountLifecycleRequest: Identifiable {
 
     /// `sheet(item:)` 使用目标账户 UUID 作为稳定标识。
     var id: UUID { plan.id }
+
+    /// 确认页的高度：删除页要选流水怎么处理，内容比停用多，直接用全高，按钮不会被挡在下面。
+    var detents: Set<PresentationDetent> {
+        switch kind {
+        case .deactivate: [.medium, .large]
+        case .delete: [.large]
+        }
+    }
 }
 
 /// 账户删除/停用的最终确认界面。

@@ -398,6 +398,8 @@ struct ScreenshotBookkeepingDemo: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
+        // 文字按原宽排，字号再大一行放不下；这行只是装饰（旁白不读），上面的手机画面字号也是固定的，引导舞台同样用这个字号
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
     // MARK: - 演示

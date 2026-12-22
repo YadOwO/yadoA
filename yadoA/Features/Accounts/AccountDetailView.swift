@@ -177,8 +177,7 @@ struct AccountDetailView: View {
                     }
                 )
             }
-            // 删除页要选流水怎么处理，内容比停用多，直接用全高，按钮不会被挡在下面
-            .presentationDetents(request.kind == .delete ? [.large] : [.medium, .large])
+            .presentationDetents(request.detents)
             .presentationDragIndicator(.visible)
         }
         .paperPage()
