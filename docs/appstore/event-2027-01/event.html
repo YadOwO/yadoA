@@ -11,7 +11,8 @@ function bean(x,y,r,c,rot){ const j=()=>J(r*.06); return `<g transform="translat
 
 
 function ln(x1,y1,x2,y2,j=.7,n=0){ n=n||Math.max(2,Math.round(Math.hypot(x2-x1,y2-y1)/28)); let p=[]; for(let i=0;i<=n;i++){const t=i/n;p.push([x1+(x2-x1)*t+J(j),y1+(y2-y1)*t+J(j)])} return curve(p); }
-function pack(n,seed,fillMax=.56){ sd=seed; const xl=82,xr=278,yb=402,cr=26; let B=[]; for(let i=0;i<n;i++) B.push({q:.42+.58*Math.sqrt(R()<.12?.35+R()*.65:R()*.22),t:R()*360}); const area=B.reduce((s,b)=>s+Math.PI*b.q*b.q,0),k=Math.min(25,Math.sqrt(196*234*Math.min(fillMax,.16+n/88*.52)*.8/area)); B.forEach((b,i)=>{b.r=b.q*k;b.x=xl+30+R()*136;b.y=yb-10-i*4.5-R()*20});
+/* 和 App 里 BillJarLayout.pack 同一套大小：一天一颗，最多 31 颗，天天都记时约七成四满 */
+function pack(n,seed){ sd=seed; const xl=82,xr=278,yb=402,cr=26; let B=[]; for(let i=0;i<n;i++) B.push({q:.42+.58*Math.sqrt(R()<.12?.35+R()*.65:R()*.22),t:R()*360}); const area=B.reduce((s,b)=>s+Math.PI*b.q*b.q,0),k=Math.min(36,Math.sqrt(196*234*Math.min(1,n/31)*.74*.8/area)); B.forEach((b,i)=>{b.r=b.q*k;b.x=xl+30+R()*136;b.y=yb-10-i*9-R()*20});
  for(let t=0;t<800;t++){ B.forEach(b=>b.y+=t<680?.9:.25); for(let z=0;z<3;z++){ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const a=B[i],b=B[j],dx=b.x-a.x,dy=b.y-a.y,m=(a.r+b.r)*.985,q=dx*dx+dy*dy;if(q<m*m&&q>0){const l=Math.sqrt(q),e=(m-l)/2/l;a.x-=dx*e;a.y-=dy*e;b.x+=dx*e;b.y+=dy*e}} B.forEach(b=>{const e=b.r+3.5;b.x=Math.max(xl+e,Math.min(xr-e,b.x));b.y=Math.min(yb-e,b.y);for(const cx of [xl+cr,xr-cr]){const cy=yb-cr;if(b.y>cy&&(cx<180?b.x<cx:b.x>cx)){const dx=b.x-cx,dy=b.y-cy,l=Math.hypot(dx,dy),m=Math.max(0,cr-e);if(l>m&&l>0){b.x=cx+dx/l*m;b.y=cy+dy/l*m}}}})}} return B; }
 const shape=(p,fill,w=2.2,c=INK)=>`<path d="${curve(p)}Z" fill="${fill}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
 function glass(){ sd=101; return P(curve([[104,150],[97,160],[84,174],[81,200],[82,260],[81,330],[82,376],[88,396],[108,405],[180,406],[252,405],[272,396],[278,376],[279,330],[278,260],[279,200],[276,174],[263,160],[256,150]].map(p=>[p[0]+J(.7),p[1]+J(.7)])),2.2)+P(curve([[92,200],[91,232],[92,264]]),1.4,INK,.35)+P(curve([[99,149],[140,151],[220,150],[261,149]]),1.6); }
@@ -33,16 +34,16 @@ const shelf=(y,w=4)=>{sd=3;return P(ln(-40,y,W+40,y,1.6,14),w)};
 const loose=a=>a.map(b=>bean(b[0],b[1],b[2],b[4]||INK,b[3])).join('');
 const SCENE={
  /* A 一颗颗走进罐子：封好的一罐，桌上还有几颗 */
- a(){ const F=pack(64,31),c=s==='card';
+ a(){ const F=pack(24,31),c=s==='card';
   if(c){ const y=850,k=2.45; return shelf(y)+jar(1330,y,k,draw(F)+glass()+seal())+loose([[170,y-17,24,8],[372,y-22,31,-12],[560,y-16,22,20],[700,y-26,36,4],[838,y-18,25,-18],[948,y-20,28,10]]); }
   const y=1240,k=3.35; return shelf(y,4.6)+jar(560,y,k,draw(F)+glass()+seal())+loose([[96,y-24,33,-10],[1000,y-22,30,14]]); },
  /* B 一年的豆架：第一罐封好了，后面的还空着 */
- b(){ const F=pack(64,31),full=draw(F)+glass()+seal(),c=s==='card',nil=()=>`<g opacity=".42">${glass()}${lid()}</g>`; let o='';
+ b(){ const F=pack(24,31),full=draw(F)+glass()+seal(),c=s==='card',nil=()=>`<g opacity=".42">${glass()}${lid()}</g>`; let o='';
   if(c){ const y=742,k=2.12; o+=shelf(y); [400,884,1368,1852].forEach((x,i)=>o+=jar(x,y,k,i?nil():full)); return o; }
   /* 手机屏幕更窄，左右各约 100 会被裁掉，顶上 200 是状态栏和关闭按钮：罐子都收在中间 */
   const k=1.2; for(let r=0;r<4;r++){ const y=620+r*385; o+=shelf(y,3.6); for(let i=0;i<3;i++) o+=jar(255+i*285,y,k,r+i?nil():full); } return o; },
  /* C 落豆：盖子掀着，豆子正往里掉 */
- c(){ const F=pack(46,77),c=s==='card';
+ c(){ const F=pack(20,77),c=s==='card';
   if(c){ const y=1010,k=2.7; return shelf(y)+jar(960,y,k,draw(F,false)+glass()+openLid(150,-14,24))+loose([[930,90,40,-20,RED],[1010,215,27,30],[880,290,30,-40],[985,400,24,15],[915,480,28,60],[965,590,25,-15]]); }
   const y=1330,k=3.2; return shelf(y,4.6)+jar(500,y,k,draw(F,false)+glass()+openLid(62,-52,20))+loose([[330,96,50,-20,RED],[395,235,33,30],[350,350,37,-40],[450,470,30,15],[455,600,34,60],[525,730,30,-15],[480,850,31,35]]); } };
 root.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${PAPER}"/>${SCENE[v]()}</svg>`;

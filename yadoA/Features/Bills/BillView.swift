@@ -83,7 +83,7 @@ struct BillView: View {
                     }
                 }
 
-                BeanShelfEntryRow(jarCount: presentation.jarCount, daysLeftToSeal: daysLeftToSeal(in: presentation.currentMonth))
+                BeanShelfEntryRow(jars: presentation.latestJars(BeanShelfEntryRow.visibleJars), jarCount: presentation.jarCount)
 
                 if totals.transactionCount == 0 {
                     ContentUnavailableView {
@@ -115,17 +115,6 @@ struct BillView: View {
         .navigationTitle(AccountLocalization.string("bill.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
         .membershipFeaturePreview(.yearReport, isPresented: $isPresentingYearReportPreview)
-    }
-
-    /// 这个月有活动、还没记满时还差几天，写在豆架入口上；其余为 `nil`。
-    ///
-    /// - Parameter month: 这个月。
-    private func daysLeftToSeal(in month: HomeMonth) -> Int? {
-        guard let edition = BeanJarEdition.edition(for: month) else { return nil }
-        let scope = BillReportScope.month(month)
-        let days = Set(transactions.lazy.map { $0.transactionDay }.filter { scope.contains(day: $0) })
-        let daysLeft = edition.daysLeft(recordedDays: days.count)
-        return daysLeft > 0 ? daysLeft : nil
     }
 
     /// 汇总框底部「2026 年度报告 ›」：会员直接推入，非会员打开功能演示。

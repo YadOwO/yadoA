@@ -70,6 +70,8 @@ struct BillOverviewPresentation {
     let total: BillTotals
     /// 月份对应的精确汇总。
     private let monthlyTotals: [HomeMonth: BillTotals]
+    /// 每个月里各业务日的汇总，豆架入口的小罐子用。
+    private let dailyTotals: [HomeMonth: [Int: BillTotals]]
     /// 年份对应的精确汇总。
     private let yearlyTotals: [Int: BillTotals]
     /// 标题格式化使用的公历。
@@ -89,6 +91,7 @@ struct BillOverviewPresentation {
         let calendar = TransactionDay.gregorianCalendar(basedOn: sourceCalendar, locale: locale)
         let currentMonth = HomeMonth.containing(now, calendar: calendar)
         var monthly: [HomeMonth: BillTotals] = [:]
+        var daily: [HomeMonth: [Int: BillTotals]] = [:]
         var yearly: [Int: BillTotals] = [:]
         var total = BillTotals()
         var dayCache = TransactionDay.DateCache(calendar: calendar)
@@ -101,6 +104,7 @@ struct BillOverviewPresentation {
 
             let entry = BillTotals(entryType: bookkeeping.entryType, amount: bookkeeping.amount)
             monthly[month, default: BillTotals()].add(entry)
+            daily[month, default: [:]][transaction.transactionDay, default: BillTotals()].add(entry)
             yearly[month.year, default: BillTotals()].add(entry)
             total.add(entry)
         }
@@ -108,6 +112,7 @@ struct BillOverviewPresentation {
         self.currentMonth = currentMonth
         self.availableYears = Set(yearly.keys).union([currentMonth.year]).sorted(by: >)
         self.monthlyTotals = monthly
+        self.dailyTotals = daily
         self.yearlyTotals = yearly
         self.total = total
         self.calendar = calendar
@@ -131,6 +136,23 @@ struct BillOverviewPresentation {
     /// 豆架上装了豆子的罐子有几只：到这个月为止记过账的月份，规则同 `BeanShelfPresentation`。
     var jarCount: Int {
         monthlyTotals.filter { $0.key <= currentMonth && $0.value.transactionCount > 0 }.count
+    }
+
+    /// 豆架最前面的几罐，从新到旧，第一只是这个月的；和豆架第一层一样，规则同 `BeanShelfPresentation`。
+    ///
+    /// - Parameter limit: 最多几罐。
+    func latestJars(_ limit: Int) -> [BeanShelfJar] {
+        Set(dailyTotals.keys).union([currentMonth])
+            .filter { $0 <= currentMonth }
+            .sorted(by: >)
+            .prefix(limit)
+            .map { month in
+                BeanShelfJar(
+                    month: month,
+                    days: BeanJarDay.sorted(dailyTotals[month] ?? [:]),
+                    isCurrent: month == currentMonth
+                )
+            }
     }
 
     /// 月账单倒序展示；历史年展示全年，当前年截至当前月，并保留已记录的未来月份。
