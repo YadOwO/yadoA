@@ -79,6 +79,12 @@ private struct HomeQueryContent: View {
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
     @Query private var recurringRules: [RecurringRule]
 
+    /// 月初看上个月有没有支出、活动月份看记了几天，决定写不写「11月这一罐盖好了」；平时是空的。
+    @Query private var beanShelfEntries: [AccountTransaction]
+
+    /// 在豆架上看过的最晚一罐，看过就不再提醒。
+    @AppStorage(BeanShelfHomeHint.seenKey) private var seenBeanJarMonth = 0
+
     /// 用户选的启动页面：订阅那一行只写在启动页上，记账页不是启动页时不写。
     @AppStorage(AppStartPage.storageKey) private var startPage: AppStartPage = .home
 
@@ -137,6 +143,7 @@ private struct HomeQueryContent: View {
         _areAmountsVisible = areAmountsVisible
         self.onRepeatEntry = onRepeatEntry
         _categories = Query()
+        _beanShelfEntries = Query(BeanShelfHomeHint.descriptor())
     }
 
     /// 存储中的分类设置与预置默认值合并后的目录。
@@ -314,6 +321,8 @@ private struct HomeQueryContent: View {
                     .frame(maxHeight: geometry.size.height * 0.5)
                 }
 
+                let charge = subscriptionHint(in: activeMonth)
+                let jar = beanShelfHint(in: activeMonth, subscriptionHint: charge)
                 HomeOverviewList(
                     monthPresentation: monthPresentation,
                     monthNavigator: monthNavigator,
@@ -321,7 +330,8 @@ private struct HomeQueryContent: View {
                     rowMarks: rowMarks,
                     scrollRequest: scrollRequest,
                     bottomClearance: VoiceMicPlacement.usesCornerDock ? 0 : addButtonClearance,
-                    subscriptionHint: subscriptionHint(in: activeMonth),
+                    subscriptionHint: jar == nil ? charge : nil,
+                    beanShelfHint: jar,
                     areAmountsVisible: areAmountsVisible,
                     onOpenLedgerFindings: openLedgerFindings,
                     rowActions: HomeRowActions(
@@ -382,6 +392,23 @@ extension HomeQueryContent {
             ledgerCurrencyCode: mainCurrencyCode,
             latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         )
+    }
+
+    /// 明细最上面那一句「11月这一罐盖好了」。看的是本月，或月初打开时停在刚盖好的那个月才写。
+    ///
+    /// 同时只写一句：今天、明天要扣费的订阅更急，让它先写；其余的订阅提示让给豆架，过三天或看过就还回去。
+    ///
+    /// - Parameters:
+    ///   - month: 正在看的月份。
+    ///   - subscriptionHint: 这时要写的订阅提示。
+    /// - Returns: 要写的那一句；没有时为 `nil`。
+    private func beanShelfHint(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> BeanShelfHomeHint? {
+        if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
+        let today = TransactionDay.encode(.now, calendar: environmentCalendar)
+        guard let hint = BeanShelfHomeHint.make(entries: beanShelfEntries, seenMonth: seenBeanJarMonth, today: today),
+              month.value == today / 100 || month == hint.month
+        else { return nil }
+        return hint
     }
 
     /// 打开「账本里像订阅」的候选清单；现在的这些都算看过了，明细上面那一句不再写。

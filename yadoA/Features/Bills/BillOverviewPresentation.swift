@@ -117,6 +117,11 @@ struct BillOverviewPresentation {
         yearlyTotals[year, default: BillTotals()]
     }
 
+    /// 豆架上装了豆子的罐子有几只：到这个月为止有支出的月份，规则同 `BeanShelfPresentation`。
+    var jarCount: Int {
+        monthlyTotals.filter { $0.key <= currentMonth && $0.value.expense > 0 }.count
+    }
+
     /// 月账单倒序展示；历史年展示全年，当前年截至当前月，并保留已记录的未来月份。
     func monthlyRows(for year: Int) -> [BillRowPresentation] {
         let latestRecordedMonth = monthlyTotals.keys.filter { $0.year == year }.map(\.month).max() ?? 1

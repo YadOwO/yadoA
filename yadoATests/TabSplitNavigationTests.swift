@@ -595,11 +595,12 @@ struct TabSplitNavigationTests {
         #expect(TabSplitLayout.showsRootAccessory(path: [ProfileRoute.aiPoints, .aiModelTier], isExpanded: true))
     }
 
-    @Test("记一笔、再记一笔和右栏的编辑小票铺满右栏，搜索和详情没有")
+    @Test("记一笔、再记一笔、右栏的编辑小票和点开的一罐自带底栏，搜索和详情没有")
     func homeRoutesReportOwnBottomBar() {
         #expect(HomeRoute.expenseEntry.hasOwnBottomBar)
         #expect(HomeRoute.repeatEntry(DiningExpenseDraft(transactionDay: 20_261_123)).hasOwnBottomBar)
         #expect(HomeRoute.editEntry(Self.editDraft, focus: .amount).hasOwnBottomBar)
+        #expect(HomeRoute.beanJar(HomeMonth(year: 2026, month: 11)!).hasOwnBottomBar)
         #expect(!HomeRoute.search.hasOwnBottomBar)
         #expect(!HomeRoute.transactionDetail(Self.transactionID).hasOwnBottomBar)
     }
@@ -614,21 +615,22 @@ struct TabSplitNavigationTests {
         #expect(HomeRoute.subscription(Self.transactionID).transactionID == nil)
     }
 
-    @Test("账户的二级页面都没有底栏，“我的”只有意见反馈和 AI 记账说明有")
+    @Test("账户的二级页面都没有底栏，“我的”只有意见反馈、AI 记账说明和点开的一罐有")
     func otherRoutesReportOwnBottomBar() {
         #expect(!AccountsRoute.detail(Self.transactionID).hasOwnBottomBar)
         #expect(!AccountsRoute.transactionDetail(Self.transactionID).hasOwnBottomBar)
         #expect(!AccountsRoute.assetAnalysis.hasOwnBottomBar)
         #expect(!AccountsRoute.itemValuation.hasOwnBottomBar)
 
-        let withBottomBar: Set<ProfileRoute> = [.feedback, .aiProcessingConsent]
+        let jar = ProfileRoute.beanJar(HomeMonth(year: 2026, month: 11)!)
+        let withBottomBar: Set<ProfileRoute> = [.feedback, .aiProcessingConsent, jar]
         let allProfileRoutes: [ProfileRoute] = [
             .bills, .billReport(.month(HomeMonth(year: 2026, month: 11)!)), .billReport(.year(2026)),
             .billCategoryEntries(entryType: .expense, categoryID: "expense.dining", period: .month, anchorDay: 20261101),
             .categories, .recurringRules, .subscriptions, .subscriptionDetail(Self.transactionID),
             .subscriptionDetail(Self.transactionID, expandsCancelGuide: true), .sync, .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries,
             .aiModelTier, .aiTraceConsent, .aiProcessingConsent, .checkIn, .settings, .accountSecurity, .feedback,
-            .moreProducts, .developer
+            .moreProducts, .developer, .beanShelf, jar
         ]
         for route in allProfileRoutes {
             #expect(route.hasOwnBottomBar == withBottomBar.contains(route))

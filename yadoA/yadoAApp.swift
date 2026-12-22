@@ -292,7 +292,10 @@ struct yadoAApp: App {
             }
             // 点小组件打开 App：挂在最外层，冷启动、应用锁还没解开时也先收下，根导航出现后再跳
             .onOpenURL { url in
-                WidgetLaunchRouter.shared.receive(url: url)
+                if !WidgetLaunchRouter.shared.receive(url: url) {
+                    // App Store 活动页等外部链接
+                    AppLinkRouter.shared.receive(url: url)
+                }
             }
             // 允许联网后问一次是不是 TestFlight 包，决定显示不显示每句话的耗时（`VoiceTimingFeature.isSummaryVisible`）
             .task(id: privacyAgreement.allowsNetwork) {
