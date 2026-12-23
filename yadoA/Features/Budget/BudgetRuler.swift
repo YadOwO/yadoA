@@ -103,6 +103,7 @@ private struct BudgetRulerTargetBehavior: ScrollTargetBehavior {
 /// 用系统的横向滚动，惯性、停靠和系统返回手势的先后都交给系统。
 struct BudgetRuler: View {
     @Environment(\.locale) private var locale
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
 
     /// 刻度。
     let scale: BudgetRulerScale
@@ -179,6 +180,7 @@ struct BudgetRuler: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AccountLocalization.string("budget.ruler.accessibility", locale: locale))
+        .accessibilityValue(amount.formattedCurrency(locale: locale, currencyCode: currencyCode))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: amount += scale.step

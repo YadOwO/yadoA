@@ -725,11 +725,16 @@ struct BudgetView: View {
     /// 从看预算换到定预算：坡收回成尺子上的一条直线。
     private func beginSetting(categoryKey: String?) {
         prepareSetting(categoryKey: categoryKey)
+        // 读屏逐日查看没有松手事件，在这里清掉临时状态，回到看预算时从今天看起
+        scrubDay = nil
+        pullAmount = 0
         withAnimation(reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.84)) {
             stage = .setting(categoryKey: categoryKey)
             line.ruler = 1
             line.unfold = 1
             line.spent = 0
+            line.pull = 0
+            line.scrub = 0
         }
     }
 
