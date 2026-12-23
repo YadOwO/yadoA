@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 「我的 → 头像右上角 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
-/// 昨天漏签（测补签卡）；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
+/// 昨天漏签（测补签卡）；记账礼包与评分测试：当作这个月已记满、重新开一次、让评分弹窗能再弹一次；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
 /// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
 /// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
@@ -28,6 +28,15 @@ struct DeveloperView: View {
     @State private var isPickingLineAvatar = false
     /// 线条头像选择页最近一次选中的头像 ID，只在本页显示，不保存。
     @State private var pickedLineAvatarID: String?
+
+    /// 当作这个月已经记满天数，不用真的记七天就有记账礼包，见 `LedgerGiftDebug`。
+    @AppStorage(LedgerGiftDebug.fullMonthKey) private var treatsLedgerMonthAsFull = false
+
+    /// 评分弹窗记下的状态文字；评分状态存在 UserDefaults 里，每次操作后重新取。
+    @State private var reviewPromptDescription = ""
+
+    /// 最近一次记账礼包、评分测试操作的结果，显示在这一组的脚注里。
+    @State private var ledgerGiftToolResult: String?
 
     /// 是否正在服务端重置签到；期间重置按钮不可点。
     @State private var isResettingCheckIn = false
@@ -88,6 +97,7 @@ struct DeveloperView: View {
             // 签到测试只给连 dev 的包：服务端只有 dev 环境开放重置接口，DebugProd 连的是线上
             if AppEnvironment.current == .dev, let aiPoints {
                 checkInToolsSection(aiPoints)
+                ledgerGiftToolsSection(aiPoints)
             }
 
             // 模拟地区也只给连 dev 的包：DebugProd 连的是线上数据，改账本币种会同步到线上
@@ -245,6 +255,108 @@ struct DeveloperView: View {
         }
         // 礼包规则来自签到状态，进本页时拉一次，没拿到时只显示清空
         .task { await aiPoints.refreshCheckInStatus() }
+    }
+
+    /// 记账礼包与评分弹窗测试：当作记满、重新开一次、让评分能再弹一次。
+    ///
+    /// - Parameter aiPoints: 当前账号的 AI 点数与礼包状态。
+    private func ledgerGiftToolsSection(_ aiPoints: AIPointsStore) -> some View {
+        let isSignedIn = authStore.userID != nil
+        return Section {
+            infoRow("developer.ledgerGift.status", value: ledgerGiftDescription(aiPoints))
+            infoRow("developer.reviewPrompt.status", value: reviewPromptDescription)
+
+            Toggle(text("developer.ledgerGift.full"), isOn: $treatsLedgerMonthAsFull)
+                .disabled(!isSignedIn)
+                .accessibilityIdentifier("developer-ledger-gift-full")
+
+            Button(text("developer.ledgerGift.reset"), role: .destructive) {
+                resetLedgerGift(aiPoints)
+            }
+            .disabled(!isSignedIn || isResettingCheckIn)
+            .accessibilityIdentifier("developer-ledger-gift-reset")
+
+            Button(text("developer.reviewPrompt.reset")) {
+                resetReviewPrompt(recordedDayCount: 0, resultKey: "developer.reviewPrompt.done.reset")
+            }
+            .accessibilityIdentifier("developer-review-prompt-reset")
+
+            // 差一天到保底：再记一笔就弹；这时天数也够看完罐子、分享完月度图就弹
+            Button(text("developer.reviewPrompt.almost")) {
+                resetReviewPrompt(
+                    recordedDayCount: ReviewPromptPolicy.entryDayThreshold - 1,
+                    resultKey: "developer.reviewPrompt.done.almost"
+                )
+            }
+            .accessibilityIdentifier("developer-review-prompt-almost")
+        } header: {
+            Text(text("developer.section.ledgerGift"))
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if let ledgerGiftToolResult {
+                    Text(ledgerGiftToolResult)
+                        .foregroundStyle(.primary)
+                }
+                Text(text("developer.ledgerGift.footer"))
+            }
+        }
+        // 进本页、拨动开关后重新数一遍，不沿用已经数过的月份，关掉开关才会变回真实情况
+        .task(id: treatsLedgerMonthAsFull) {
+            reviewPromptDescription = Self.describeReviewPrompt()
+            await recountLedgerGift(aiPoints)
+        }
+    }
+
+    /// 重新数哪几个月记满了，再查有没有能开的记账礼包。
+    private func recountLedgerGift(_ aiPoints: AIPointsStore) async {
+        let earned = await LedgerGift.earnedMonths(known: [], context: modelContext)
+        guard !Task.isCancelled else { return }
+        await aiPoints.refreshLedgerGift(earnedMonths: earned)
+    }
+
+    /// 清掉记账礼包的打开记录，首页重新提示；服务端把它和签到一起清空。
+    private func resetLedgerGift(_ aiPoints: AIPointsStore) {
+        isResettingCheckIn = true
+        ledgerGiftToolResult = nil
+        Task {
+            let result = await aiPoints.resetCheckInForTesting(AICheckInResetOptions(streak: 0))
+            isResettingCheckIn = false
+            switch result {
+            case .success:
+                LedgerGiftHomeHint.resetForTesting()
+                await recountLedgerGift(aiPoints)
+                ledgerGiftToolResult = text("developer.ledgerGift.done.reset")
+            case let .failure(error):
+                ledgerGiftToolResult = AccountLocalization.formatted(
+                    "developer.checkIn.failed",
+                    value: String(describing: error),
+                    locale: locale
+                )
+            }
+        }
+    }
+
+    /// 让评分弹窗能再弹一次。
+    ///
+    /// - Parameters:
+    ///   - recordedDayCount: 记过账的天数设成几天。
+    ///   - resultKey: 完成后在脚注里显示的文案。
+    private func resetReviewPrompt(recordedDayCount: Int, resultKey: String) {
+        ReviewPromptStore.shared.resetForTesting(recordedDayCount: recordedDayCount)
+        reviewPromptDescription = Self.describeReviewPrompt()
+        ledgerGiftToolResult = text(resultKey)
+    }
+
+    /// 记账礼包状态的原始描述：哪几个月记满了、现在能开哪个月的。
+    private func ledgerGiftDescription(_ aiPoints: AIPointsStore) -> String {
+        let earned = aiPoints.ledgerGiftEarnedMonths.joined(separator: ", ")
+        return "earned: \(earned.isEmpty ? "—" : earned), open: \(aiPoints.ledgerGift?.checkInDate ?? "—")"
+    }
+
+    /// 评分弹窗状态的原始描述：记过几天账、什么时候弹过。
+    private static func describeReviewPrompt() -> String {
+        let policy = ReviewPromptStore.shared.policy
+        return "days: \(policy.recordedDayCount), prompted: \(policy.promptedAt?.formatted() ?? "—")"
     }
 
     /// 地区测试：把 App 当成在别的国家或地区使用（语言不变），看默认币种、金额写法、正负颜色等是否正常；

@@ -179,6 +179,20 @@ final class ReviewPromptStore {
         isRequestPending = false
     }
 
+    #if DEBUG
+    /// 忘掉弹过没有，并把记过账的天数设成指定值；「开发」页测试用。
+    ///
+    /// - Parameter recordedDayCount: 记过账的天数；今天还没算进去，再记一笔就加一天。
+    func resetForTesting(recordedDayCount: Int = 0) {
+        defaults.removeObject(forKey: Self.promptedAtKey)
+        defaults.removeObject(forKey: Self.lastRecordedDayKey)
+        defaults.removeObject(forKey: Self.hasBackgroundEntriesKey)
+        defaults.set(recordedDayCount, forKey: Self.recordedDayCountKey)
+        hasSeenFinishedJar = false
+        isRequestPending = false
+    }
+    #endif
+
     /// 到了时机就标记待弹。
     private func requestIfNeeded(at moment: ReviewPromptPolicy.Moment) {
         guard isEnabled, policy.shouldPrompt(at: moment) else { return }

@@ -49,6 +49,9 @@ enum LedgerGift {
         context: ModelContext,
         calendar: Calendar = .current
     ) async -> Int {
+        #if DEBUG
+        if LedgerGiftDebug.treatsCurrentMonthAsFull, interval.contains(.now) { return requiredDays }
+        #endif
         let gregorian = TransactionDay.gregorianCalendar(basedOn: calendar)
         var count = 0
         var cursor = interval.start
@@ -124,6 +127,19 @@ enum LedgerGift {
         return (try? context.fetch(descriptor))?.first?.savedAt
     }
 }
+
+#if DEBUG
+/// 「开发」页测记账礼包用的开关，只在开发包里有。
+nonisolated enum LedgerGiftDebug {
+    /// 「当作这个月已记满」的存储键。
+    static let fullMonthKey = "developer.ledgerGift.treatsCurrentMonthAsFull"
+
+    /// 不用真的记满天数，这个月就当作记满了；能不能开仍由服务端定。
+    static var treatsCurrentMonthAsFull: Bool {
+        UserDefaults.standard.bool(forKey: fullMonthKey)
+    }
+}
+#endif
 
 /// 打开页面、回到前台、记完账时看看有没有记账礼包；没登录时什么也不做。
 private struct LedgerGiftRefresher: ViewModifier {
@@ -204,6 +220,14 @@ nonisolated enum LedgerGiftHomeHint {
         defaults.set(now.timeIntervalSince1970, forKey: shownAtKey)
         defaults.set(month, forKey: monthKey)
     }
+
+    #if DEBUG
+    /// 忘掉写过哪个月的，首页可以重新写；「开发」页测试用。
+    static func resetForTesting(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: monthKey)
+        defaults.removeObject(forKey: shownAtKey)
+    }
+    #endif
 }
 
 /// 首页那一行的样子，和豆架那一行一致：小礼盒、衬线字、右边「开启 ›」。

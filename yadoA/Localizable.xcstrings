@@ -31308,6 +31308,121 @@
         }
       }
     },
+    "developer.ledgerGift.done.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift reset. Open it again from the Ledger tab."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "礼包已重置，回记账页可以再开一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "禮包已重設，回記帳頁可以再開一次。"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev environment only. To go through it all: turn on the switch, reset the gift and the rating prompt, then open the gift from the Ledger tab. Before the 6th of a month, the server won’t open that month’s gift. TestFlight builds never show the rating prompt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 环境可用。从头走一遍：打开开关，重置礼包和评分，再回记账页开礼包。每月 6 号之前服务端不给开当月的礼包。TestFlight 包不会显示评分弹窗。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 環境可用。從頭走一遍：打開開關，重設禮包和評分，再回記帳頁開禮包。每月 6 號之前伺服器不給開當月的禮包。TestFlight 包不會顯示評分彈窗。"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treat This Month as Complete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当作这个月已记满 7 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當作這個月已記滿 7 天"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Logging Gift (Clears Check-ins)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "礼包重新开一次（会清空签到记录）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "禮包重新開一次（會清空簽到紀錄）"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.status" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包"
+          }
+        }
+      }
+    },
     "developer.lineAvatar.open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31690,6 +31805,121 @@
         }
       }
     },
+    "developer.reviewPrompt.almost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Logged Days to 13 (Next Entry Prompts)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账天数设为 13 天（再记一笔就弹评分）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳天數設為 13 天（再記一筆就彈評分）"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.done.almost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set to 13 days. Log one entry, or view a finished jar, to see the prompt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已设为 13 天。再记一笔，或看完一罐盖好的豆子，就会弹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已設為 13 天。再記一筆，或看完一罐蓋好的豆子，就會彈。"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.done.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating prompt reset. It appears after you collect the next gift."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评分已重置，下次收下记账礼包后会弹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評分已重設，下次收下記帳禮包後會彈。"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Rating Prompt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评分重新弹一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評分重新彈一次"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.status" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating prompt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评分弹窗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評分彈窗"
+          }
+        }
+      }
+    },
     "developer.section.account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31802,6 +32032,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "節日裝飾"
+          }
+        }
+      }
+    },
+    "developer.section.ledgerGift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging Gift & Rating Testing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包与评分测试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包與評分測試"
           }
         }
       }
