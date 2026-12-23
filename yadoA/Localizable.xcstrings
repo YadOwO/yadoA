@@ -38662,6 +38662,30 @@
         }
       }
     },
+    "membership.gift.join_note_format" : {
+      "comment" : "会员页：用着送的会员时，开通按钮下面的说明；%@ 是送的会员到期日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your gifted membership runs until %@. Subscribe now and the unused days are saved for later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送的会员到 %@；现在开通，没用完的天数会存着。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送的會員到 %@；現在開通，沒用完的天數會存著。"
+          }
+        }
+      }
+    },
     "membership.guest.join_note" : {
       "comment" : "未登录、还不是会员时，会员页档位和开通按钮下面的小字",
       "extractionState" : "manual",

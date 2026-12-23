@@ -322,9 +322,12 @@ struct MembershipSheet: View {
     // MARK: - 底部
 
     /// 固定在底部：会员显示到期日和管理订阅，非会员显示两档价格和开通按钮（不登录也能开通）。
+    /// 用着送的会员时没有订阅，也显示价格和开通按钮；价格没查到时只写到期日。
     private func footer(store: MembershipStore) -> some View {
-        VStack(spacing: 12) {
-            if let membership = store.membership {
+        /// 用着送的会员，而且有档位可买
+        let isBuyableGift = store.membership?.isGift == true && !store.offers.isEmpty
+        return VStack(spacing: 12) {
+            if let membership = store.membership, !isBuyableGift {
                 memberFooter(membership, store: store)
             } else if store.offers.isEmpty {
                 if store.isLoading {
@@ -348,7 +351,7 @@ struct MembershipSheet: View {
             } else {
                 purchaseFooter(store: store)
             }
-            finePrint(isMember: store.isMember)
+            finePrint(showsRenewalTerms: !store.isMember || isBuyableGift)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
@@ -393,6 +396,8 @@ struct MembershipSheet: View {
             }
             if !authStore.isAuthenticated {
                 quietNote(text("membership.guest.join_note"))
+            } else if let membership = store.membership, membership.isGift, let expiresAt = membership.expiresAt {
+                quietNote(String(format: text("membership.gift.join_note_format"), locale: locale, Self.dateText(expiresAt, locale: locale)))
             }
         }
     }
@@ -625,9 +630,11 @@ struct MembershipSheet: View {
     }
 
     /// 小字：自动续费说明；全部权益、使用条款、隐私政策。
-    private func finePrint(isMember: Bool) -> some View {
+    ///
+    /// - Parameter showsRenewalTerms: 是否写自动续费说明；页面上有开通按钮时必须写。
+    private func finePrint(showsRenewalTerms: Bool) -> some View {
         VStack(spacing: 5) {
-            if !isMember {
+            if showsRenewalTerms {
                 Text(text("membership.fine"))
                     .fixedSize(horizontal: false, vertical: true)
             }
