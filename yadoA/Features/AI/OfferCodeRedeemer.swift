@@ -9,7 +9,8 @@ import SwiftUI
 /// 码对不对、能不能兑都由 Apple 判断和提示，这里只管兑换成功以后的事。
 ///
 /// 兑换来的交易有两条路过来：iOS 27 起兑换框直接把交易给出来；iOS 18～26 只能等 StoreKit 的交易更新
-/// （`AIPointsShop.startObservingTransactions`）。两条都交给 `receive(_:result:)`，同一次兑换只报一次结果。
+/// （`AIPointsShop.startObservingTransactions`，交给 `receive(_:result:)`）。两条路同一次兑换只报一次结果。
+/// 交易更新里的续订等不是兑换码换来的会员交易忽略，不当作这次兑换的。
 /// 兑换框关掉以后才报结果，免得开通仪式和提示在 Apple 的界面底下播完。
 @Observable
 final class OfferCodeRedeemer {
@@ -43,7 +44,7 @@ final class OfferCodeRedeemer {
         let wasMember: Bool
 
         /// 新开通会员时要不要准备开通仪式：只有会员页会播，别的页面用轻提示。
-        let startsCeremony: Bool
+        var startsCeremony: Bool
 
         /// 兑换框关掉的时刻；还开着时为 nil。
         var closedAt: Date?
@@ -137,21 +138,41 @@ final class OfferCodeRedeemer {
         }
     }
 
+    /// 打开兑换框的页面已经离开，晚到的交易不再准备开通仪式，否则仪式会留在共享的会员状态里，下次打开会员页才播。
+    ///
+    /// - Parameter sessionID: 页面打开的那一次兑换；不是正在进行的这次时什么都不做。
+    func cancelCeremony(for sessionID: UUID) {
+        guard session?.id == sessionID else { return }
+        session?.startsCeremony = false
+    }
+
     /// 兑换框直接给出了交易（iOS 27 起）：上传入账，再当作收到的交易处理。
     ///
     /// - Parameter transaction: 兑换来的交易。
     func redeemed(_ transaction: AIStoreTransaction) async {
         let result = await deliver(transaction)
-        await receive(transaction, result: result)
+        await accept(transaction, result: result)
         await refreshMembership()
     }
 
-    /// 收到一笔已经传过的交易：正在兑换（或刚关掉兑换框）时当作这次兑换来的，否则不管。
+    /// 收到一笔交易更新里已经传过的交易：正在兑换（或刚关掉兑换框）时当作这次兑换来的，否则不管。
+    /// 续订等不是兑换码换来的会员交易一律忽略。
     ///
     /// - Parameters:
     ///   - transaction: 交易。
     ///   - result: 上传结果。
     func receive(_ transaction: AIStoreTransaction, result: AIPointsShop.DeliveryResult) async {
+        // 点数包不按 isOfferCode 过滤：还没确认各系统版本都会给消耗型商品填 offer，过滤错了会丢掉到账提示
+        if MembershipStore.period(forProductID: transaction.productID) != nil, !transaction.isOfferCode { return }
+        await accept(transaction, result: result)
+    }
+
+    /// 把一笔交易记到正在进行的兑换上；兑换框已经关掉时直接报结果。
+    ///
+    /// - Parameters:
+    ///   - transaction: 交易。
+    ///   - result: 上传结果。
+    private func accept(_ transaction: AIStoreTransaction, result: AIPointsShop.DeliveryResult) async {
         // 同一笔交易正从另一条路上传，由那边报结果
         guard result != .deferred(nil), let session else { return }
         if let closedAt = session.closedAt, now().timeIntervalSince(closedAt) > Self.arrivalWindow {
@@ -251,6 +272,11 @@ private struct OfferCodeSheetModifier: ViewModifier {
                     sessionID = redeemer?.open(startsCeremony: startsCeremony)
                 } else {
                     Task { await redeemer?.close() }
+                }
+            }
+            .onDisappear {
+                if let sessionID {
+                    redeemer?.cancelCeremony(for: sessionID)
                 }
             }
             .onChange(of: redeemer?.redemption) { _, redemption in
