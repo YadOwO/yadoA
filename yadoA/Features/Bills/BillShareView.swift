@@ -26,6 +26,9 @@ struct BillShareView: View {
     /// 导出好、正要分享的图；不为空时弹出系统分享面板。
     @State private var exportedImage: BillShareExport?
 
+    /// 存进相册后的轻提示；发给别的 App 时由那个 App 自己说。
+    @State private var toast: AppToast?
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -41,6 +44,7 @@ struct BillShareView: View {
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity)
             }
+            .appToast($toast)
             .paperPage()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Button(AccountLocalization.string("bill.share.title", locale: locale), action: export)
@@ -61,7 +65,11 @@ struct BillShareView: View {
         .presentationSizing(.form)
         .task { await layoutBeans() }
         .sheet(item: $exportedImage) { export in
-            DataExportShareSheet(image: export.image) {
+            DataExportShareSheet(image: export.image) { activityType in
+                if activityType == .saveToCameraRoll {
+                    AppHaptics.play(.success)
+                    toast = .success(AccountLocalization.string("bill.share.saved", locale: locale))
+                }
                 // 愿意分享出去，是请用户评分的好时候；等本页关掉再弹
                 ReviewPromptStore.shared.recordShare()
             }

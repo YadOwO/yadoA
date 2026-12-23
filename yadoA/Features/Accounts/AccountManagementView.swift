@@ -10,6 +10,8 @@ struct AccountManagementView: View {
     @Query private var preferences: [BookkeepingPreference]
     @State private var isPresentingDefaultSelection = false
     @State private var isPresentingCreation = false
+    /// 导出备份之后的轻提示。
+    @State private var toast: AppToast?
 
     /// 已停用账户的数量；为 0 时隐藏入口。
     private var deactivatedAccountCount: Int {
@@ -115,12 +117,15 @@ struct AccountManagementView: View {
             }
 
             LedgerCard(seed: 118) {
-                DataExportEntryView(container: modelContext.container)
+                DataExportEntryView(container: modelContext.container) {
+                    toast = .success(AccountLocalization.string("account.management.export.done", locale: locale))
+                }
                 DataImportEntryView(container: modelContext.container)
             }
         }
         .buttonStyle(.plain)
         .labelStyle(LedgerCardRowLabelStyle())
+        .appToast($toast)
         .navigationTitle(AccountLocalization.string("account.management.title", locale: locale))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -156,8 +161,16 @@ struct DataExportEntryView: View {
     /// 上次备份时间戳；写入发生在导出流程里，这里只负责观察并刷新小字。
     @AppStorage(BackupReminderStore.lastExportedAtKey) private var lastExportedAt: Double?
 
+    /// 备份真正存好或发出后调用，由所在页面弹轻提示。
+    private let onExported: () -> Void
+
     /// 使用当前应用容器创建导出流程；流程初始化时清扫上次残留文件。
-    init(container: ModelContainer) {
+    ///
+    /// - Parameters:
+    ///   - container: 当前应用容器。
+    ///   - onExported: 备份真正存好或发出后调用。
+    init(container: ModelContainer, onExported: @escaping () -> Void) {
+        self.onExported = onExported
         _flow = StateObject(
             wrappedValue: DataExportFlow(
                 service: BackupExportService(container: container)
@@ -189,6 +202,10 @@ struct DataExportEntryView: View {
         }
         .disabled(flow.isPreparing)
         .accessibilityIdentifier("account-management-export-data")
-        .dataExportPresentation(flow: flow, isPresentingConfirmation: $isPresentingConfirmation)
+        .dataExportPresentation(
+            flow: flow,
+            isPresentingConfirmation: $isPresentingConfirmation,
+            onExported: onExported
+        )
     }
 }

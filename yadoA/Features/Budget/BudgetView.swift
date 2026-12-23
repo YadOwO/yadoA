@@ -5,7 +5,50 @@ import SwiftUI
 ///
 /// 每月总预算人人免费，给分类单独设预算是会员功能；会员到期后已经设好的分类预算照常显示、可以取消，要改要加先看功能演示。
 /// 从「我的」进来，设过以后点首页的汇总框也进来。规则见 `docs/rules/budget-rules.md`。
+///
+/// 这一层只读库、算好这个月要画的内容，交给 `BudgetPage`：拖尺子、拉豆子时页面每一帧都在变，
+/// 这个月的流水不用跟着一遍遍重新加。
 struct BudgetView: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+
+    @Query private var budgets: [SpendingBudget]
+    @Query private var categories: [BookkeepingCategory]
+    /// 本月的收支。
+    @Query private var monthTransactions: [AccountTransaction]
+
+    /// 刚存好、查询还没刷新出来的总预算。
+    @State private var savedTotal: Decimal?
+
+    /// 手势提示看过没有，存在本机。
+    static let gestureTipKey = "budget.tip.used"
+
+    init(now: Date = .now) {
+        let month = HomeMonth.containing(now, calendar: .current)
+        _monthTransactions = Query(HomeOverviewPresentation.descriptor(for: month))
+    }
+
+    var body: some View {
+        let catalog = BookkeepingCategoryCatalog(categories: categories)
+        BudgetPage(
+            presentation: BudgetMonthPresentation(
+                budgets: budgets,
+                savedTotal: savedTotal,
+                transactions: monthTransactions,
+                calendar: calendar,
+                locale: locale,
+                catalog: catalog
+            ),
+            budgets: budgets,
+            catalog: catalog,
+            monthTransactions: monthTransactions,
+            savedTotal: $savedTotal
+        )
+    }
+}
+
+/// 预算页的内容和手势，见 `BudgetView`。
+private struct BudgetPage: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.ledgerCurrencyCode) private var currencyCode
@@ -17,10 +60,20 @@ struct BudgetView: View {
     /// 会员：分类预算只给会员，没注入时不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
-    @Query private var budgets: [SpendingBudget]
-    @Query private var categories: [BookkeepingCategory]
-    /// 本月的收支。
-    @Query private var monthTransactions: [AccountTransaction]
+    /// 这个月要画的内容。
+    let presentation: BudgetMonthPresentation
+
+    /// 全部预算。
+    let budgets: [SpendingBudget]
+
+    /// 分类目录。
+    let catalog: BookkeepingCategoryCatalog
+
+    /// 本月的收支，刚存好预算时重新算一次进度用。
+    let monthTransactions: [AccountTransaction]
+
+    /// 刚存好、查询还没刷新出来的总预算。
+    @Binding var savedTotal: Decimal?
 
     /// 页面现在在做什么。
     private enum Stage: Equatable {
@@ -50,9 +103,6 @@ struct BudgetView: View {
     /// 尺子上标的参照。
     @State private var reference = BudgetReference()
 
-    /// 刚存好、查询还没刷新出来的总预算。
-    @State private var savedTotal: Decimal?
-
     /// 正把豆子往下拉时，假设再花多少；没在拉时为 0。
     @State private var pullAmount: Decimal = 0
 
@@ -73,13 +123,8 @@ struct BudgetView: View {
     @State private var isFailed = false
     @State private var isPresentingFeaturePreview = false
 
-    /// 手势提示看过没有，存在本机。
-    static let gestureTipKey = "budget.tip.used"
-
-    init(now: Date = .now) {
-        let month = HomeMonth.containing(now, calendar: .current)
-        _monthTransactions = Query(HomeOverviewPresentation.descriptor(for: month))
-    }
+    /// 整数部分最多输几位：够日元、越南盾这类数字大的币种用，首页那行小字也还写得下。
+    private static let maximumIntegerDigits = 9
 
     /// 分类预算是否对当前用户锁着。
     private var isCategoryLocked: Bool {
@@ -91,19 +136,7 @@ struct BudgetView: View {
         BillReportText(locale: locale, calendar: calendar, currencyCode: currencyCode)
     }
 
-    private var catalog: BookkeepingCategoryCatalog {
-        BookkeepingCategoryCatalog(categories: categories)
-    }
-
     var body: some View {
-        let presentation = BudgetMonthPresentation(
-            budgets: budgets,
-            savedTotal: savedTotal,
-            transactions: monthTransactions,
-            calendar: calendar,
-            locale: locale,
-            catalog: catalog
-        )
         ScrollView {
             VStack(spacing: 0) {
                 ZStack(alignment: .topLeading) {
@@ -149,6 +182,10 @@ struct BudgetView: View {
         .onChange(of: budgets.first(where: \.isTotal)?.amount) { _, stored in
             // 查询刷新出来了，改用库里的
             if stored != nil { savedTotal = nil }
+        }
+        .onChange(of: isTyping) { _, isTyping in
+            // 输完了：数字太小、挤在零旁边时换一套细一点的刻度
+            if !isTyping { scale = scale.fitted(to: amount) }
         }
         .confirmationDialog(
             text.string("budget.remove.title"),
@@ -276,10 +313,10 @@ struct BudgetView: View {
             let digits = BookkeepingCurrency.inputFractionDigits(for: currencyCode)
             let separator = locale.decimalSeparator ?? "."
             guard isTyping,
-                  newText.count <= 12,
                   let normalized = AccountAmountParser.normalizedLiveAmountText(
                       newText, decimalSeparator: separator, fractionDigits: digits
-                  )
+                  ),
+                  normalized.prefix(while: { $0 != "." }).count <= Self.maximumIntegerDigits
             else { return }
             typedText = normalized.replacingOccurrences(of: ".", with: separator)
             let number = normalized.hasSuffix(".") ? String(normalized.dropLast()) : normalized
@@ -377,7 +414,7 @@ struct BudgetView: View {
         .accessibilityHidden(true)
         .overlay(alignment: .top) {
             if stage != .overview {
-                BudgetRuler(scale: scale, references: references, amount: $amount, offset: $rulerOffset)
+                BudgetRuler(scale: $scale, references: references, amount: $amount, offset: $rulerOffset)
                     .frame(height: BudgetLineCanvas.height - BudgetLineCanvas.rulerY - 20)
                     .padding(.top, BudgetLineCanvas.rulerY + 20)
                     .transition(.opacity)
@@ -743,15 +780,7 @@ struct BudgetView: View {
     /// - Parameter status: 刚存好的总预算算出来的进度；为 `nil` 时用现在的。
     private func showOverview(_ status: BudgetMonthStatus? = nil) {
         isTyping = false
-        let target = status ?? BudgetMonthPresentation(
-            budgets: budgets,
-            savedTotal: savedTotal,
-            transactions: monthTransactions,
-            calendar: calendar,
-            locale: locale,
-            catalog: catalog
-        ).status
-        guard let target else { return }
+        guard let target = status ?? presentation.status else { return }
         withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.8)) {
             stage = .overview
             line.ruler = 0
@@ -765,7 +794,7 @@ struct BudgetView: View {
     /// 定下来：存好，再回到看预算。
     private func confirm(categoryKey: String?) {
         guard amount > 0 else { return }
-        let isFirstTotal = categoryKey == nil && !budgets.contains(where: \.isTotal)
+        let previous = budgets.first { $0.categoryKey == categoryKey }?.amount
         do {
             try LocalBudgetRepository(container: modelContext.container).setBudget(amount, categoryKey: categoryKey)
         } catch {
@@ -774,12 +803,16 @@ struct BudgetView: View {
             return
         }
         AppHaptics.play(.landing)
+        // 金额没改就只是回去看，不用说改好了
+        if previous != amount {
+            showToast(previous == nil ? "budget.toast.set" : "budget.toast.changed", categoryKey: categoryKey)
+        }
         guard categoryKey == nil else {
             showOverview()
             return
         }
-        if budgets.first(where: \.isTotal)?.amount != amount { savedTotal = amount }
-        if isFirstTotal { drawnMonth = 0 }
+        if previous != amount { savedTotal = amount }
+        if previous == nil { drawnMonth = 0 }
         showOverview(BudgetMonthPresentation(
             budgets: budgets,
             savedTotal: amount,
@@ -809,12 +842,27 @@ struct BudgetView: View {
             return
         }
         AppHaptics.play(.destructive)
+        showToast("budget.toast.removed", categoryKey: categoryKey)
         if categoryKey == nil {
             savedTotal = nil
             close()
         } else if stage != .overview {
             showOverview()
         }
+    }
+
+    /// 弹一条轻提示；分类预算写上是哪个分类的。取消总预算会关掉这一页，所以交给 `AppToastCenter`。
+    ///
+    /// - Parameters:
+    ///   - key: 总预算的文案；分类的是它后面加 `.category_format`。
+    ///   - categoryKey: 哪个支出分类；`nil` 是每月总预算。
+    private func showToast(_ key: String, categoryKey: String?) {
+        guard let categoryKey else {
+            AppToastCenter.shared.show(.success(text.string(key)))
+            return
+        }
+        let title = catalog.resolvedItem(direction: .expense, key: categoryKey).title(locale: locale)
+        AppToastCenter.shared.show(.success(text.format("\(key).category_format", title)))
     }
 
     /// 关掉这一页；两栏时右栏根页面要经过容器关。

@@ -61,6 +61,9 @@ struct CategoryManagementView: View {
     /// 有流水的分类等待选择迁移或一并删除。
     @State private var deletionWithTransactions: CategoryDeletionRequest?
 
+    /// 新增分类后的轻提示：新的排在最后，列表长时落在屏幕外。
+    @State private var toast: AppToast?
+
     /// 最近一次写操作是否失败。
     @State private var isOperationFailed = false
 
@@ -101,6 +104,7 @@ struct CategoryManagementView: View {
         .animation(.default, value: items.map(\.id))
         // 宽屏（iPad、iPhone Duo 两栏的右栏）收窄成阅读宽度居中，不铺满整栏
         .readableListWidth()
+        .appToast($toast)
         // 支出 / 收入切换固定在导航栏下方：紧贴标题，分类很多时向下滚动也随时能切换
         .paperTopBar {
             LedgerSwitch(
@@ -140,7 +144,9 @@ struct CategoryManagementView: View {
         }
         .sheet(item: $editorRoute) { route in
             NavigationStack {
-                CategoryEditView(route: route)
+                CategoryEditView(route: route) { name in
+                    toast = .success(String(format: text("category.management.added"), locale: locale, name))
+                }
             }
         }
         .sheet(item: $deletionWithTransactions) { request in

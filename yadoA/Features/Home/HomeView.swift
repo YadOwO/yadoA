@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 
@@ -78,6 +79,11 @@ private struct HomeQueryContent: View {
 
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
     @Query private var recurringRules: [RecurringRule]
+
+    /// 今天；跨过零点或第二天回到前台时换成新的，首页的豆子、每天约多少跟着走。
+    @State private var today = Date.now
+
+    @Environment(\.scenePhase) private var scenePhase
 
     /// 预算：设了每月总预算时，本月的汇总框就是预算。
     @Query private var budgets: [SpendingBudget]
@@ -301,6 +307,12 @@ private struct HomeQueryContent: View {
             isFindingsPresented: $isLedgerFindingsPresented
         )
         .membershipSheet(isPresented: $isRetentionMembershipPresented)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshToday() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            refreshToday()
+        }
         .refreshesLedgerGift()
         .fullScreenCover(item: $openingLedgerGift) { gift in
             CheckInGiftOpeningView(
@@ -310,6 +322,12 @@ private struct HomeQueryContent: View {
                 onClose: { openingLedgerGift = nil }
             )
         }
+    }
+
+    /// 日子换了才更新 `today`，同一天里回到前台不用重新算首页。
+    private func refreshToday() {
+        let now = Date.now
+        if !environmentCalendar.isDate(now, inSameDayAs: today) { today = now }
     }
 
     /// 当前月份的汇总和明细；由按月查询的 `HomeMonthQuery` 交来这个月的投影。
@@ -333,6 +351,7 @@ private struct HomeQueryContent: View {
                         budget: budgets.first(where: \.isTotal)?.amount,
                         month: activeMonth,
                         spent: monthPresentation.expenseTotal,
+                        now: today,
                         calendar: environmentCalendar
                     ),
                     areAmountsVisible: $areAmountsVisible

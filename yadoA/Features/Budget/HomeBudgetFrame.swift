@@ -3,16 +3,47 @@ import SwiftUI
 /// 首页汇总框上的预算：两层墨线（线在底下、豆子在装饰上面）共用同一份进度，由汇总框持有。
 ///
 /// 平时直接画成现在的样子，记一笔时黑线短一截；第一次定好预算和每个月第一次打开时，
-/// 从胶带那里画满一圈，再把花掉的那段变淡，豆子走到今天。
+/// 从胶带那里画满一圈，再把花掉的那段变淡，豆子走到今天。之后每天第一次看到时，豆子从上次的位置滚到今天。
 enum HomeBudgetFrameStore {
     /// 上次画满一圈是哪个月，存成 `YYYYMM`；第一次定好预算时清零。
     static let drawnMonthKey = "budget.home.drawnMonth"
+
+    /// 上次看到时豆子站在哪天，存成 `YYYYMMDD`。
+    static let beanDayKey = "budget.home.beanDay"
 
     /// 画满一圈要多久。
     static let drawDuration = 0.9
 
     /// 花掉的那段变淡、豆子走到今天要多久。
     static let settleDuration = 0.95
+
+    /// 豆子从上次的位置滚到今天要多久。
+    static let rollDuration = 0.9
+
+    /// 豆子上次停在这个月的几号，今天要从那里滚过来。
+    ///
+    /// - Parameters:
+    ///   - stored: `beanDayKey` 里存的那天。
+    ///   - today: 今天，`YYYYMMDD`。
+    /// - Returns: 几号；没存过、是上个月的、或今天已经走过时为 `nil`。
+    static func previousBeanDay(stored: Int, today: Int) -> Int? {
+        stored / 100 == today / 100 && stored < today ? stored % 100 : nil
+    }
+
+    #if DEBUG
+    /// 首页的画圈、引导小卡和预算页的手势提示都当作没看过；「开发」页测试用。
+    static func resetTipsForTesting(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: drawnMonthKey)
+        defaults.removeObject(forKey: beanDayKey)
+        defaults.removeObject(forKey: HomeBudgetGuideCard.seenKey)
+        defaults.removeObject(forKey: BudgetView.gestureTipKey)
+    }
+
+    /// 把豆子退回昨天，回到首页再走一格；1 号退到起笔的地方。「开发」页测试用。
+    static func moveBeanBackForTesting(now: Date = .now, defaults: UserDefaults = .standard) {
+        defaults.set(TransactionDay.encode(now, calendar: .current) - 1, forKey: beanDayKey)
+    }
+    #endif
 }
 
 /// 汇总框里预算那两行小字：支出下面写还能花多少，收入下面写每天约多少。

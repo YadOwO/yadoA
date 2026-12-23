@@ -125,6 +125,9 @@ enum AppToastPlacement: Equatable {
     /// 所修饰视图的顶部（通常是导航栏下方），从上方滑入。弹起的键盘挡不住，页面和弹层默认用这个。
     case top
 
+    /// 离所修饰视图的顶部一条导航栏的高度；提示挂在根导航外面、量不到导航栏时用，见 `AppToastCenter`。
+    case belowNavigationBar
+
     /// 浮在所修饰视图的上方，底边离它 `spacing`，从下方浮起；用于登录页按钮区这类贴底的操作区。
     case above(spacing: CGFloat)
 }
@@ -230,8 +233,8 @@ private struct AppToastPresenter: ViewModifier {
                     }
                 }
                 // 顶部的离屏幕边缘留出余量；按钮区上方的最宽和按钮区对齐
-                .padding(.horizontal, placement == .top ? 24 : 0)
-                .padding(.top, placement == .top ? 8 : 0)
+                .padding(.horizontal, isAtTop ? 24 : 0)
+                .padding(.top, topPadding)
                 .alignmentGuide(.top) { dimensions in
                     if case let .above(spacing) = placement {
                         return dimensions[.bottom] + spacing
@@ -251,7 +254,21 @@ private struct AppToastPresenter: ViewModifier {
 
     /// 出现时的位移方向：顶部的从上方滑下，按钮区上方的从下方浮起。
     private var entryOffset: CGFloat {
-        placement == .top ? -8 : 8
+        isAtTop ? -8 : 8
+    }
+
+    /// 是不是从顶部出来的。
+    private var isAtTop: Bool {
+        placement == .top || placement == .belowNavigationBar
+    }
+
+    /// 离顶边多远；导航栏高 44pt。
+    private var topPadding: CGFloat {
+        switch placement {
+        case .top: 8
+        case .belowNavigationBar: 44 + 8
+        case .above: 0
+        }
     }
 
     /// 收起这一条；已经被新提示替换时不动。

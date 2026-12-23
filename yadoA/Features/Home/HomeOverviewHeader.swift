@@ -74,6 +74,21 @@ struct HomeOverviewHeader: View {
     /// 这次打开以后已经画过的月份；万一本机存不下来，也不会一直停在空白上。
     @State private var playedBudgetMonth: Int?
 
+    /// 上次看到时豆子站在哪天；今天第一次看到时从那里滚过来。
+    @AppStorage(HomeBudgetFrameStore.beanDayKey) private var lastBeanDay = 0
+
+    /// 预算引导看过没有，只弹一次。
+    @AppStorage(HomeBudgetGuideCard.seenKey) private var didSeeBudgetGuide = false
+
+    /// 是否正从框上弹出预算引导。
+    @State private var isBudgetGuidePresented = false
+
+    /// 画圈、滚豆子、弹引导这一串是不是正在走。
+    @State private var isPlayingBudget = false
+
+    /// 首页是否正显示在屏幕上；在别的 Tab 上定好预算时不在看不见的地方画。
+    @State private var isOnScreen = false
+
     /// 记账页是不是启动页，是的话框上贴着胶带。
     private var isStartPage: Bool { startPage == .home }
 
@@ -152,12 +167,22 @@ struct HomeOverviewHeader: View {
                     .padding(StartPageDecorationLayout.outsets(isEnabled: isStartPage))
             }
         }
-        .task(id: budget?.month) { await playBudgetIntroIfNeeded() }
+        // 每天、每次回到首页看一次
+        .task(id: budget?.dayValue) { await playBudgetSequence() }
         .onChange(of: drawnBudgetMonth) { _, month in
             guard month == 0 else { return }
             playedBudgetMonth = nil
-            // 宽屏两栏时首页一直在左边，在右边第一次定好预算也画一圈
-            Task { await playBudgetIntroIfNeeded() }
+            // 宽屏两栏时首页一直在左边，在右边第一次定好预算也画一圈；不在屏幕上时等回来再画
+            guard isOnScreen else { return }
+            Task { await playBudgetSequence() }
+        }
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .popover(isPresented: $isBudgetGuidePresented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            HomeBudgetGuideCard { isBudgetGuidePresented = false }
+                // 真正弹出来才算看过，弹不出来下次还有机会
+                .onAppear { didSeeBudgetGuide = true }
+                .presentationCompactAdaptation(.popover)
         }
         // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角
         .overlay(alignment: .topTrailing) {
@@ -190,15 +215,57 @@ struct HomeOverviewHeader: View {
     }
 
     /// 现在该画成什么样：正在重画时画到哪算哪；轮到重画、还没开始的那一下先空着，不闪一下画好的样子。
+    /// 豆子今天还没滚过时同样先站在上次的位置。
     private func displayedValues(of budget: BudgetMonthStatus) -> BudgetFrameValues {
         if let budgetIntro { return budgetIntro }
-        if !reduceMotion, needsBudgetIntro(budget) { return .blank }
+        guard !reduceMotion else { return BudgetFrameValues(budget) }
+        if needsBudgetIntro(budget) { return .blank }
+        if let day = previousBeanDay(budget) { return BudgetFrameValues(budget, beanOn: day) }
         return BudgetFrameValues(budget)
     }
 
     /// 这个月是不是还没画过那一圈；重新定预算会把本机记录清零，那时再画一次。
     private func needsBudgetIntro(_ budget: BudgetMonthStatus) -> Bool {
         drawnBudgetMonth != budget.month.value && playedBudgetMonth != budget.month.value
+    }
+
+    /// 豆子上次停在几号；今天已经走过、或隔了月份时为 `nil`。
+    private func previousBeanDay(_ budget: BudgetMonthStatus) -> Int? {
+        HomeBudgetFrameStore.previousBeanDay(stored: lastBeanDay, today: budget.dayValue)
+    }
+
+    /// 首页露出来以后依次走：该画圈就画一圈，今天还没走过就让豆子滚到今天，第一次有预算时弹出引导。
+    private func playBudgetSequence() async {
+        guard budget != nil, !isPlayingBudget else { return }
+        isPlayingBudget = true
+        defer { isPlayingBudget = false }
+        await playBudgetIntroIfNeeded()
+        await rollBeanIfNeeded()
+        guard !didSeeBudgetGuide,
+              (try? await Task.sleep(for: .milliseconds(350))) != nil,
+              budget != nil, isOnScreen
+        else { return }
+        isBudgetGuidePresented = true
+    }
+
+    /// 今天第一次看到时，豆子从上次的位置沿着框滚到今天。
+    private func rollBeanIfNeeded() async {
+        guard !Task.isCancelled, let budget else { return }
+        let previous = previousBeanDay(budget)
+        guard let previous, !reduceMotion else {
+            lastBeanDay = budget.dayValue
+            return
+        }
+        budgetIntro = BudgetFrameValues(budget, beanOn: previous)
+        lastBeanDay = budget.dayValue
+        defer { budgetIntro = nil }
+        // 等页面出来站稳了再滚，不然看不见
+        guard (try? await Task.sleep(for: .milliseconds(450))) != nil else { return }
+        withAnimation(.easeInOut(duration: HomeBudgetFrameStore.rollDuration)) {
+            budgetIntro = BudgetFrameValues(self.budget ?? budget)
+        }
+        guard (try? await Task.sleep(for: .seconds(HomeBudgetFrameStore.rollDuration))) != nil else { return }
+        AppHaptics.play(.selection)
     }
 
     /// 第一次定好预算、每个月第一次看到时，从胶带那里画满一圈，再把花掉的那段变淡、豆子走到今天。

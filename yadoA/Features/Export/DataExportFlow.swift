@@ -124,24 +124,31 @@ final class DataExportFlow: ObservableObject {
     /// 系统分享面板报告「真正完成」（存好文件或发出去，不含取消）时调用。
     ///
     /// 面板还开着（`.sharing`）时只做标记，等 `finishSharing` 再记录；回调晚于面板关闭到达时直接记录。
-    func markShareCompleted() {
+    ///
+    /// - Returns: 这一下是不是记录了一次备份。
+    @discardableResult
+    func markShareCompleted() -> Bool {
         if case .sharing = state {
             isShareCompletionPending = true
-        } else {
-            recordBackup()
+            return false
         }
+        recordBackup()
+        return true
     }
 
     /// 分享面板关闭后删除临时文件并回到空闲状态；分享曾真正完成时记录一次备份。
-    func finishSharing() {
+    ///
+    /// - Returns: 这一下是不是记录了一次备份。
+    @discardableResult
+    func finishSharing() -> Bool {
         if case let .sharing(url) = state {
             removeExportedFile(url)
         }
         state = .idle
-        if isShareCompletionPending {
-            recordBackup()
-        }
+        guard isShareCompletionPending else { return false }
         isShareCompletionPending = false
+        recordBackup()
+        return true
     }
 
     /// 关闭失败提示，不执行导出也不写入文件。

@@ -104,13 +104,17 @@ final class FeedbackConversation {
     }
 
     /// 加载更早的一页，接在最前面。
-    func loadOlder() async {
-        guard hasOlder, !isLoadingOlder, let oldest = messages.first?.seq else { return }
+    ///
+    /// - Returns: 没加载出来时为 false，页面提示一句；没有更早的、正在加载时不算失败。
+    @discardableResult
+    func loadOlder() async -> Bool {
+        guard hasOlder, !isLoadingOlder, let oldest = messages.first?.seq else { return true }
         isLoadingOlder = true
         defer { isLoadingOlder = false }
-        guard let page = try? await api.fetchMessages(before: oldest) else { return }
+        guard let page = try? await api.fetchMessages(before: oldest) else { return false }
         merge(page.messages)
         hasOlder = page.nextBefore != nil
+        return true
     }
 
     /// 发送一条消息：先显示在对话末尾，服务端确认后并入已保存的消息；失败时留在原处等用户重发或删除。

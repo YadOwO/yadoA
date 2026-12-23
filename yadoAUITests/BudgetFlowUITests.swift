@@ -42,7 +42,34 @@ final class BudgetFlowUITests: XCTestCase {
         sleep(1)
         keepScreenshot("04-typed")
 
+        // 比尺子长得多的数：换一套刻度，数字不变，接着拖也从这个数开始
+        type("250000", in: app)
+        sleep(1)
+        XCTAssertTrue(amount.label.contains("250,000"), amount.label)
+        keepScreenshot("04b-typed-large")
+        ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        sleep(1)
+        let dragged = Int(amount.label.filter(\.isNumber)) ?? 0
+        XCTAssertTrue((200_000 ... 600_000).contains(dragged), amount.label)
+        // 一直往右甩：到头就换刻度，没有上限
+        for _ in 0 ..< 6 {
+            ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.3)).press(
+                forDuration: 0.02,
+                thenDragTo: ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.3)),
+                withVelocity: .fast,
+                thenHoldForDuration: 0
+            )
+        }
+        sleep(2)
+        XCTAssertGreaterThan(Int(amount.label.filter(\.isNumber)) ?? 0, 3_000_000, amount.label)
+        keepScreenshot("04c-flung")
+        type("6000", in: app)
+        XCTAssertTrue(amount.label.contains("6,000"), amount.label)
+        sleep(1)
+
         confirm.tap()
+        XCTAssertTrue(app.staticTexts["Budget set"].waitForExistence(timeout: 2))
         keepScreenshot("05-morphing")
         XCTAssertTrue(app.descendants(matching: .any)["budget-chart"].waitForExistence(timeout: 3))
         sleep(2)
@@ -53,8 +80,15 @@ final class BudgetFlowUITests: XCTestCase {
         keepScreenshot("07-home-drawing")
         let link = app.buttons["home-budget-link"]
         XCTAssertTrue(link.waitForExistence(timeout: 3))
-        sleep(3)
-        keepScreenshot("08-home-with-budget")
+        // 第一次有预算：框画完以后弹出引导，只弹一次
+        let guide = app.buttons["home-budget-guide-dismiss"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 6))
+        sleep(1)
+        keepScreenshot("08-home-guide")
+        guide.tap()
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 3))
+        sleep(1)
+        keepScreenshot("08b-home-with-budget")
         link.tap()
         let chart = app.descendants(matching: .any)["budget-chart"]
         XCTAssertTrue(chart.waitForExistence(timeout: 3))
@@ -81,6 +115,9 @@ final class BudgetFlowUITests: XCTestCase {
         let remove = app.buttons["budget-remove-confirm"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 3))
         remove.tap()
+        // 这一页关掉了，提示弹在回到的首页上
+        XCTAssertTrue(app.staticTexts["Budget removed"].waitForExistence(timeout: 2))
+        keepScreenshot("12-removed")
         XCTAssertTrue(app.staticTexts["home-summary-expense"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["home-budget-link"].exists)
     }
@@ -105,6 +142,7 @@ final class BudgetFlowUITests: XCTestCase {
         sleep(1)
         keepScreenshot("20-category-ruler")
         app.buttons["budget-confirm"].tap()
+        XCTAssertTrue(app.staticTexts["Dining budget set"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.buttons["budget-category-dining"].waitForExistence(timeout: 4))
         sleep(2)
         keepScreenshot("21-category-overview")
@@ -123,7 +161,13 @@ final class BudgetFlowUITests: XCTestCase {
             let prefix = isDark ? "4" : "3"
             let link = app.buttons["home-budget-link"]
             XCTAssertTrue(link.waitForExistence(timeout: 5))
-            sleep(4)
+            let guide = app.buttons["home-budget-guide-dismiss"]
+            XCTAssertTrue(guide.waitForExistence(timeout: 6))
+            sleep(1)
+            keepScreenshot("\(prefix)0-home-guide")
+            guide.tap()
+            XCTAssertTrue(guide.waitForNonExistence(timeout: 3))
+            sleep(1)
             keepScreenshot("\(prefix)0-home")
             link.tap()
             let chart = app.descendants(matching: .any)["budget-chart"]
@@ -150,6 +194,17 @@ final class BudgetFlowUITests: XCTestCase {
     }
 
     // MARK: - 工具
+
+    /// 点大号金额，清空后重新输入，再收起键盘。
+    @MainActor
+    private func type(_ text: String, in app: XCUIApplication) {
+        app.buttons["budget-amount"].tap()
+        let field = app.textFields["budget-amount-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14) + text)
+        app.toolbars.buttons.element(boundBy: app.toolbars.buttons.count - 1).tap()
+        XCTAssertTrue(app.buttons["budget-amount"].waitForExistence(timeout: 3))
+    }
 
     /// 用预算夹具启动：本月每天一笔支出，没有预算。环境变量 `BUDGET_UI_LANGUAGE` 可以换语言截图。
     @MainActor
