@@ -158,6 +158,43 @@ struct LedgerGiftTests {
         #expect(api.statusCalls == 2)
     }
 
+    @Test("退出登录后刷新签到状态时，记账礼包一起清掉")
+    func signOutClearsGift() async {
+        let api = LedgerGiftFakeAPI()
+        let defaults = UserDefaults(suiteName: "LedgerGiftTests.\(UUID().uuidString)") ?? .standard
+        var userID: String? = "user"
+        let store = AIPointsStore(api: api, defaults: defaults, currentUserID: { userID })
+        await store.refreshLedgerGift(earnedMonths: ["2026-12"])
+        #expect(store.ledgerGift != nil)
+
+        userID = nil
+        await store.refreshCheckInStatus()
+        #expect(store.ledgerGift == nil)
+        #expect(store.ledgerGiftEarnedMonths.isEmpty)
+    }
+
+    @Test("开礼包之前发出的刷新晚回来时丢弃，领过的礼包不会重新出现")
+    func staleStatusRefreshDoesNotRestoreOpenedGift() async throws {
+        let api = LedgerGiftFakeAPI()
+        let store = makeStore(api: api)
+        await store.refreshLedgerGift(earnedMonths: ["2026-12"])
+        let gift = try #require(store.ledgerGift)
+
+        // 记满的月份变了，再发一次请求并挂起
+        let gate = AsyncSaveGate()
+        api.statusGate = gate
+        let staleRefresh = Task { await store.refreshLedgerGift(earnedMonths: ["2026-11", "2026-12"]) }
+        while !gate.hasStarted {
+            await Task.yield()
+        }
+
+        _ = await store.openGift(gift)
+        gate.resume()
+        await staleRefresh.value
+        #expect(store.ledgerGift == nil)
+        #expect(store.ledgerGiftStatus?.openableMonths.contains("2026-12") == false)
+    }
+
     @Test("按服务端契约解码")
     func decodesContract() throws {
         let status = try JSONDecoder().decode(
@@ -234,12 +271,18 @@ private final class LedgerGiftFakeAPI: AIBillingFetching {
     /// 查状态的次数。
     private(set) var statusCalls = 0
 
+    /// 不为空时，查状态挂起到用例恢复，模拟晚回来的请求。
+    var statusGate: AsyncSaveGate?
+
     /// 依次打开过的月份。
     private(set) var openedMonths: [String] = []
 
     func fetchLedgerGiftStatus() async throws -> AILedgerGiftStatus {
         let index = min(statusCalls, statusResults.count - 1)
         statusCalls += 1
+        if let statusGate {
+            await statusGate.wait()
+        }
         return try statusResults[index].get()
     }
 
