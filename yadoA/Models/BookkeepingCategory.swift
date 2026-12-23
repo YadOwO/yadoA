@@ -172,7 +172,14 @@ enum BookkeepingCategoryKey {
 
     /// 由「方向 + key」派生确定性的 UUID，让各设备上的同一预置分类拥有相同行标识。
     static func presetID(direction: BookkeepingEntryType, key: String) -> UUID {
-        let digest = SHA256.hash(data: Data("yadoA.category.\(direction.rawValue).\(key)".utf8))
+        derivedID(name: "yadoA.category.\(direction.rawValue).\(key)")
+    }
+
+    /// 由一个名字派生确定性的 UUID：同一个名字在各设备上得到同一个标识。
+    ///
+    /// - Parameter name: 带用途前缀的名字，例如 `yadoA.category.expense.dining`。
+    static func derivedID(name: String) -> UUID {
+        let digest = SHA256.hash(data: Data(name.utf8))
         var bytes = Array(digest.prefix(16))
         // 标记为 RFC 4122 变体、版本 5 风格的名字派生 UUID。
         bytes[6] = (bytes[6] & 0x0F) | 0x50

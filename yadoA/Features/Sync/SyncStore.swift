@@ -413,6 +413,7 @@ final class SyncStore {
         models += try context.fetch(FetchDescriptor<BookkeepingPreference>()) as [any PersistentModel]
         models += try context.fetch(FetchDescriptor<RecurringRule>()) as [any PersistentModel]
         models += try context.fetch(FetchDescriptor<UserSubscription>()) as [any PersistentModel]
+        models += try context.fetch(FetchDescriptor<SpendingBudget>()) as [any PersistentModel]
         var registeredCount = 0
         for model in models {
             guard let record = try SyncPayloadCoder.record(for: model) else { continue }

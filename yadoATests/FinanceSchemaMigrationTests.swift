@@ -707,11 +707,62 @@ struct FinanceSchemaMigrationTests {
         #expect(reread.startDay == 20261118)
     }
 
+    @Test("V7 库迁到 V8 后原有数据不变，没有预算，可以写入预算")
+    func migratesV7StoreToV8WithoutBudgets() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let storeURL = directory.appending(path: "accounts.store")
+        let ruleID = UUID()
+        let timestamp = Date(timeIntervalSince1970: 1_797_000_000)
+
+        do {
+            let configuration = ModelConfiguration(
+                "FinanceSchemaV9",
+                schema: FinanceSchemaV7.schema,
+                url: storeURL,
+                cloudKitDatabase: .none
+            )
+            let legacy = try ModelContainer(for: FinanceSchemaV7.schema, configurations: [configuration])
+            let context = ModelContext(legacy)
+            context.insert(RecurringRule(
+                id: ruleID,
+                entryTypeRawValue: BookkeepingEntryType.expense.rawValue,
+                accountID: UUID(),
+                categoryKey: ExpenseCategory.dining.rawValue,
+                amount: 18,
+                note: "早餐",
+                frequencyRawValue: RecurringFrequency.monthly.rawValue,
+                anchorDay: 20261201,
+                nextDueDay: 20270101,
+                endDay: nil,
+                pausedAt: nil,
+                createdAt: timestamp,
+                updatedAt: timestamp
+            ))
+            try context.save()
+        }
+
+        let reopened = try AccountDataContainer.fileBacked(storeURL: storeURL)
+        let context = ModelContext(reopened.modelContainer)
+        let rule = try #require(try context.fetch(FetchDescriptor<RecurringRule>()).first)
+        #expect(rule.id == ruleID)
+        #expect(rule.amount == 18)
+        #expect(try context.fetchCount(FetchDescriptor<SpendingBudget>()) == 0)
+
+        try LocalBudgetRepository(container: reopened.modelContainer).setBudget(6_000, categoryKey: nil)
+        let verify = ModelContext(reopened.modelContainer)
+        let budget = try #require(try verify.fetch(FetchDescriptor<SpendingBudget>()).first)
+        #expect(budget.amount == 6_000)
+        #expect(budget.isTotal)
+    }
+
     /// 防止新增版本时忘记同步更新当前 schema，或迁移计划与容器各自指向不同版本。
     ///
-    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V7（15.0.0）七个版本、六步迁移，
-    /// V7 包含全部 8 个顶层模型；带迁移计划的内存容器也必须能正常创建。
-    @Test("当前 schema 指向迁移计划里的最新版本 15.0.0")
+    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V8（16.0.0）八个版本、七步迁移，
+    /// V8 包含全部 9 个顶层模型；带迁移计划的内存容器也必须能正常创建。
+    @Test("当前 schema 指向迁移计划里的最新版本 16.0.0")
     func currentSchemaIsLatestVersionedSchema() throws {
         #expect(FinanceSchemaV1.versionIdentifier == Schema.Version(9, 0, 0))
         #expect(FinanceSchemaV2.versionIdentifier == Schema.Version(10, 0, 0))
@@ -720,11 +771,12 @@ struct FinanceSchemaMigrationTests {
         #expect(FinanceSchemaV5.versionIdentifier == Schema.Version(13, 0, 0))
         #expect(FinanceSchemaV6.versionIdentifier == Schema.Version(14, 0, 0))
         #expect(FinanceSchemaV7.versionIdentifier == Schema.Version(15, 0, 0))
+        #expect(FinanceSchemaV8.versionIdentifier == Schema.Version(16, 0, 0))
 
         let latest = try #require(FinanceMigrationPlan.schemas.last)
-        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV7.self))
-        #expect(FinanceMigrationPlan.schemas.count == 7)
-        #expect(FinanceMigrationPlan.stages.count == 6)
+        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV8.self))
+        #expect(FinanceMigrationPlan.schemas.count == 8)
+        #expect(FinanceMigrationPlan.stages.count == 7)
         #expect(
             Set(AccountDataContainer.schema.entities.map(\.name)) == [
                 "Account",
@@ -735,6 +787,7 @@ struct FinanceSchemaMigrationTests {
                 "SyncLedgerEntry",
                 "AIChatTurnRecord",
                 "UserSubscription",
+                "SpendingBudget",
             ]
         )
 

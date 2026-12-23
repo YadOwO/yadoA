@@ -91,6 +91,9 @@ struct yadoAApp: App {
                         forKey: BackupReminderStore.snoozedUntilKey
                     )
                 }
+                // 首页预算框画过哪个月、预算页手势提示看过没有，隔离启动时都当作第一次。
+                UserDefaults.standard.removeObject(forKey: HomeBudgetFrameStore.drawnMonthKey)
+                UserDefaults.standard.removeObject(forKey: BudgetView.gestureTipKey)
                 // 启动页面偏好同样存在 UserDefaults 里，隔离启动时恢复为记账页，保证自动化落点与 Tab 顺序稳定。
                 UserDefaults.standard.removeObject(forKey: AppStartPage.storageKey)
                 // 首次引导会盖住首页，自动化默认跳过；显式传入参数时从头演示引导
@@ -110,6 +113,9 @@ struct yadoAApp: App {
                 }
                 if ProcessInfo.processInfo.arguments.contains("--ui-testing-bookkeeping-search-fixture") {
                     try HomeUITestFixture.seedBookkeepingSearch(in: container.modelContainer)
+                }
+                if BudgetUITestFixture.isEnabled {
+                    try BudgetUITestFixture.seed(in: container.modelContainer)
                 }
                 if AIChatUITestFixture.isEnabled {
                     try AIChatUITestFixture.seed(in: container.modelContainer)

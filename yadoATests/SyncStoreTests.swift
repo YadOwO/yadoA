@@ -488,6 +488,8 @@ struct SyncStoreTests {
                 model = try context.recurringRule(id: entry.recordID)
             case .subscription:
                 model = try context.userSubscription(id: entry.recordID)
+            case .budget:
+                model = try context.spendingBudget(id: entry.recordID)
             }
             guard let model, let record = try SyncPayloadCoder.record(for: model) else { continue }
             if record.payload.count <= SyncContractLimits.maxPayloadBytes {

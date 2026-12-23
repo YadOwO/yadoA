@@ -1045,6 +1045,7 @@ struct MembershipPerk: Identifiable, Equatable {
                 MembershipPerk(id: "yearReport", symbol: "doc.text.magnifyingglass", titleKey: "membership.perk.yearReport.title", detailKey: "membership.perk.yearReport.detail", titleNumber: nil),
             ]),
             Group(titleKey: "membership.group.manage", perks: [
+                MembershipPerk(id: "categoryBudgets", symbol: "gauge.with.needle", titleKey: "membership.perk.categoryBudgets.title", detailKey: "membership.perk.categoryBudgets.detail", titleNumber: nil),
                 MembershipPerk(id: "subscriptions", symbol: "creditcard", titleKey: "membership.perk.subscriptions.title", detailKey: "membership.perk.subscriptions.detail", titleNumber: nil),
                 MembershipPerk(id: "recurring", symbol: "arrow.triangle.2.circlepath", titleKey: "membership.perk.recurring.title", detailKey: "membership.perk.recurring.detail", titleNumber: nil),
                 MembershipPerk(id: "foreignCurrency", symbol: "globe", titleKey: "membership.perk.foreignCurrency.title", detailKey: "membership.perk.foreignCurrency.detail", titleNumber: nil),

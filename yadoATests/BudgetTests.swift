@@ -1,0 +1,257 @@
+import CoreGraphics
+import Foundation
+import SwiftData
+import Testing
+@testable import yadoA
+
+/// 每月预算：进度怎么算、尺子怎么停、怎么存，以及同步、备份和清空。
+@Suite("预算", .serialized)
+@MainActor
+struct BudgetTests {
+    /// 固定用上海时区的公历。
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return calendar
+    }()
+
+    /// 2026 年 12 月某一天的中午。
+    private static func date(_ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: 12))!
+    }
+
+    /// 一笔支出。
+    private static func expense(_ amount: Decimal, day: Int, category: ExpenseCategory = .dining) throws -> AccountTransaction {
+        try AccountTransaction.validatingExpense(
+            id: UUID(),
+            accountID: UUID(),
+            category: category,
+            amount: amount,
+            currencyCode: "CNY",
+            transactionDay: day,
+            savedAt: date(1)
+        )
+    }
+
+    private static func status(budget: Decimal, spent: Decimal, day: Int) throws -> BudgetMonthStatus {
+        let month = try #require(HomeMonth(value: 202612))
+        return try #require(BudgetMonthStatus(budget: budget, month: month, spent: spent, now: date(day), calendar: calendar))
+    }
+
+    // MARK: - 进度
+
+    @Test("还能花、还剩几天、每天约多少：今天也算一天")
+    func remainingAndDailyAllowance() throws {
+        let status = try Self.status(budget: 6_000, spent: 3_862.5, day: 22)
+        #expect(status.remaining == 2_137.5)
+        #expect(status.daysLeft == 10)
+        #expect(status.dailyAllowance() == 213.75)
+        #expect(status.dailyAllowance(afterSpending: 800) == 133.75)
+        #expect(status.dailyAllowance(afterSpending: 9_999) == 0)
+        #expect(!status.isOver)
+    }
+
+    @Test("没设预算、看的不是本月时，首页和没有预算一样")
+    func noStatusWithoutBudgetOrOutsideCurrentMonth() throws {
+        let december = try #require(HomeMonth(value: 202612))
+        let november = try #require(HomeMonth(value: 202611))
+        #expect(BudgetMonthStatus(budget: nil, month: december, spent: 0, now: Self.date(5), calendar: Self.calendar) == nil)
+        #expect(BudgetMonthStatus(budget: 0, month: december, spent: 0, now: Self.date(5), calendar: Self.calendar) == nil)
+        #expect(BudgetMonthStatus(budget: 100, month: november, spent: 0, now: Self.date(5), calendar: Self.calendar) == nil)
+    }
+
+    @Test("照现在的速度几号花完：撑得到月底、月初、已经花超时都不写")
+    func runsOutDay() throws {
+        // 22 天花了 4842.5，每天约 220，剩下 1157.5 还能花五天多
+        #expect(try Self.status(budget: 6_000, spent: 4_842.5, day: 22).runsOutDay == 28)
+        #expect(try Self.status(budget: 6_000, spent: 3_862.5, day: 22).runsOutDay == nil)
+        #expect(try Self.status(budget: 6_000, spent: 3_000, day: 2).runsOutDay == nil)
+        #expect(try Self.status(budget: 6_000, spent: 6_500, day: 22).runsOutDay == nil)
+    }
+
+    @Test("每天剩多少：以前按实际花的，以后平均花到月底；提前记的算在今天")
+    func remainingByDay() throws {
+        let presentation = BudgetMonthPresentation(
+            budgets: [SpendingBudget(categoryKey: nil, amount: 1_000, createdAt: .now, updatedAt: .now)],
+            transactions: [
+                try Self.expense(100, day: 20261201),
+                try Self.expense(200, day: 20261203),
+                // 提前记在月底的房租，今天就当花掉了
+                try Self.expense(300, day: 20261230),
+                // 别的月份不算
+                try Self.expense(999, day: 20261130),
+            ],
+            now: Self.date(11),
+            calendar: Self.calendar
+        )
+        #expect(presentation.dailySpent.count == 11)
+        #expect(presentation.status?.spent == 600)
+        #expect(presentation.remaining(onDay: 0) == 1_000)
+        #expect(presentation.remaining(onDay: 2) == 900)
+        #expect(presentation.remaining(onDay: 3) == 700)
+        #expect(presentation.remaining(onDay: 11) == 400)
+        // 剩 400，还有 20 天，21 号刚好一半
+        #expect(presentation.remaining(onDay: 21) == 200)
+        #expect(presentation.remaining(onDay: 31) == 0)
+    }
+
+    @Test("分类预算各算各的，删掉的分类不出现，没设过的可以选")
+    func categoryStatuses() throws {
+        let missing = BookkeepingCategoryKey.customKey(for: UUID())
+        let presentation = BudgetMonthPresentation(
+            budgets: [
+                SpendingBudget(categoryKey: ExpenseCategory.shopping.rawValue, amount: 100, createdAt: .now, updatedAt: .now),
+                SpendingBudget(categoryKey: ExpenseCategory.dining.rawValue, amount: 500, createdAt: .now, updatedAt: .now),
+                SpendingBudget(categoryKey: missing, amount: 500, createdAt: .now, updatedAt: .now),
+            ],
+            transactions: [
+                try Self.expense(120, day: 20261205),
+                try Self.expense(130, day: 20261206, category: .shopping),
+            ],
+            now: Self.date(11),
+            calendar: Self.calendar
+        )
+        #expect(presentation.status == nil)
+        let keys = presentation.categories.map(\.key)
+        #expect(keys == ["dining", "shopping"])
+        #expect(presentation.categories.first?.remaining == 380)
+        #expect(presentation.categories.last?.isOver == true)
+        #expect(!presentation.availableCategories.contains { $0.key == "dining" })
+        #expect(presentation.availableCategories.contains { $0.key == "transportation" })
+    }
+
+    @Test("参照：上个月花了多少、有支出的月份平均多少")
+    func reference() throws {
+        let month = try #require(HomeMonth(value: 202612))
+        #expect(BudgetReference.dayRange(before: month) == 20260901 ... 20261131)
+        let entries = [
+            try Self.expense(300, day: 20261110),
+            try Self.expense(100, day: 20261010, category: .shopping),
+        ]
+        let total = BudgetReference(transactions: entries, month: month, categoryKey: nil)
+        #expect(total.lastMonth == 300)
+        #expect(total.average == 200)
+        let shopping = BudgetReference(transactions: entries, month: month, categoryKey: "shopping")
+        #expect(shopping.lastMonth == nil)
+        // 只有一个月，不写平均
+        #expect(shopping.average == nil)
+    }
+
+    // MARK: - 尺子
+
+    @Test("一小格多少钱跟着金额走，日元这类数字大的一格也大", arguments: [
+        (Decimal(5_480), Decimal(100)), (Decimal(1_000), Decimal(20)), (Decimal(100_000), Decimal(2_000)), (Decimal(30), Decimal(2)),
+    ])
+    func rulerStep(typical: Decimal, step: Decimal) {
+        #expect(BudgetRulerScale(typicalAmount: typical).step == step)
+    }
+
+    @Test("松手停在半小格上，离参照不到一格就吸过去，读出来就是参照那个数")
+    func rulerSnapping() {
+        let scale = BudgetRulerScale(typicalAmount: 5_480)
+        let references: [Decimal] = [5_483]
+        #expect(scale.offset(of: 6_000) == 600)
+        #expect(scale.snappedOffset(603, references: references) == 605)
+        let snapped = scale.snappedOffset(552, references: references)
+        #expect(snapped == scale.offset(of: 5_483))
+        #expect(scale.amount(atOffset: snapped, references: references) == 5_483)
+        #expect(scale.amount(atOffset: 605, references: references) == 6_050)
+        #expect(scale.amount(atOffset: -20, references: references) == 0)
+        #expect(scale.tickCount(for: 200_000) >= 2_000)
+        #expect(scale.tickCount(for: 200_000) % BudgetRulerScale.ticksPerMajor == 0)
+    }
+
+    @Test("贴着胶带时，墨线从胶带右边起笔、到左边收笔；没有胶带就是整整一圈")
+    func frameRangeSkipsTape() {
+        let size = CGSize(width: 347, height: 122)
+        #expect(BudgetFrameInk.range(in: size, cornerRadius: 22, hasTape: false) == 0 ... 1)
+        let range = BudgetFrameInk.range(in: size, cornerRadius: 22, hasTape: true)
+        #expect(range.lowerBound > 0.05 && range.lowerBound < 0.08)
+        #expect(range.upperBound < 1 && range.upperBound > 0.97)
+    }
+
+    // MARK: - 保存
+
+    @Test("设、改、取消：同一项只有一条，不合法的金额和不存在的分类不收")
+    func repository() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let repository = LocalBudgetRepository(container: container)
+        try repository.setBudget(6_000, categoryKey: nil)
+        try repository.setBudget(5_500, categoryKey: nil)
+        try repository.setBudget(1_800, categoryKey: "dining")
+        #expect(throws: BudgetRepositoryError.invalidAmount) { try repository.setBudget(0, categoryKey: nil) }
+        #expect(throws: BudgetRepositoryError.categoryUnavailable("nope")) { try repository.setBudget(1, categoryKey: "nope") }
+
+        let stored = try ModelContext(container).fetch(FetchDescriptor<SpendingBudget>())
+        #expect(stored.count == 2)
+        #expect(stored.first(where: \.isTotal)?.amount == 5_500)
+        #expect(stored.first(where: \.isTotal)?.id == SpendingBudget.totalID)
+
+        try repository.removeBudget(categoryKey: nil)
+        let left = try ModelContext(container).fetch(FetchDescriptor<SpendingBudget>())
+        #expect(left.map(\.categoryKey) == ["dining"])
+    }
+
+    @Test("删掉一个分类，只管它的预算也跟着取消")
+    func deletingCategoryRemovesItsBudget() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        try LocalCategoryRepository(container: container).ensurePresets()
+        let repository = LocalBudgetRepository(container: container)
+        try repository.setBudget(6_000, categoryKey: nil)
+        try repository.setBudget(500, categoryKey: "shopping")
+        try LocalCategoryRepository(container: container).delete(
+            key: "shopping", direction: .expense, transactions: .migrate(to: "dining")
+        )
+        let left = try ModelContext(container).fetch(FetchDescriptor<SpendingBudget>())
+        #expect(left.count == 1)
+        #expect(left.first?.isTotal == true)
+    }
+
+    // MARK: - 备份、同步、清空
+
+    @Test("同步和备份的内容往返不变；标识和分类对不上、金额不合法时不收")
+    func payloadRoundTrip() throws {
+        let timestamp = Date(timeIntervalSince1970: 1_797_000_000)
+        let budget = SpendingBudget(categoryKey: "dining", amount: 1_800, createdAt: timestamp, updatedAt: timestamp)
+        let record = try #require(try SyncPayloadCoder.record(for: budget))
+        #expect(record.entityType == .budget)
+        #expect(record.recordID == SpendingBudget.id(categoryKey: "dining"))
+
+        let dto = try BackupFileEncoding.makeDecoder().decode(BackupBudget.self, from: record.payload)
+        let restored = try dto.validatedBudget()
+        #expect(restored.id == budget.id)
+        #expect(restored.amount == 1_800)
+        #expect(restored.categoryKey == "dining")
+
+        let mismatched = Data("""
+        {"id":"\(UUID().uuidString.lowercased())","categoryKey":"dining","amount":"10"}
+        """.utf8)
+        let invalid = try BackupFileEncoding.makeDecoder().decode(BackupBudget.self, from: mismatched)
+        #expect(throws: BackupImportError.invalidContent) { try invalid.validatedBudget() }
+        let zero = Data("""
+        {"id":"\(SpendingBudget.totalID.uuidString.lowercased())","categoryKey":null,"amount":"0"}
+        """.utf8)
+        let empty = try BackupFileEncoding.makeDecoder().decode(BackupBudget.self, from: zero)
+        #expect(throws: BackupImportError.invalidContent) { try empty.validatedBudget() }
+    }
+
+    @Test("新增同步类型后格式版本加了 1，旧版本跳过的预算升级后会重新拉回来")
+    func syncSchemaVersionCoversBudgets() {
+        // 预算是第 3 版加的；以后再加类型，版本号只会更大
+        #expect(SyncEngine.currentSchemaVersion >= 3)
+        #expect(SyncEntityType.allCases.count == 7)
+    }
+
+    @Test("只有预算时也算有数据，清空后预算没了")
+    func resetClearsBudgets() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let suite = "budget.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try LocalBudgetRepository(container: container).setBudget(6_000, categoryKey: nil)
+        let service = LocalDataResetService(container: container, defaults: defaults)
+        #expect(try service.hasData())
+        try service.eraseAll()
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<SpendingBudget>()) == 0)
+    }
+}

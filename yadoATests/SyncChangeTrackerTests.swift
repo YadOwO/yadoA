@@ -272,6 +272,7 @@ struct SyncChangeTrackerTests {
             "HomeDesignPreview.swift",
             "AIChatUITestFixture.swift",
             "BackupReminderUITestFixture.swift",
+            "BudgetUITestFixture.swift",
             "AppStoreScreenshotFixture.swift",
         ]
         let enumerator = try #require(FileManager.default.enumerator(at: sourceRoot, includingPropertiesForKeys: nil))
