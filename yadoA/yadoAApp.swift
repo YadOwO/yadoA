@@ -26,6 +26,8 @@ struct yadoAApp: App {
     @State private var aiPointsShop: AIPointsShop
     /// 会员：谁是会员、会员页的档位与价格、购买和恢复购买；会员交易经 `aiPointsShop` 上传入账。
     @State private var membership: MembershipStore
+    /// 兑换码：打开 Apple 的兑换框，兑换来的会员和点数入账后告诉打开它的页面。
+    @State private var offerCodes: OfferCodeRedeemer
     /// App 前后台状态；回到前台时刷新会员状态（可能在别处续费、取消或退款了）。
     @Environment(\.scenePhase) private var scenePhase
     /// 意见反馈的未读回复数，“我的”入口和 Tab 角标共用；凭证与账号取自 `authStore`。
@@ -50,6 +52,7 @@ struct yadoAApp: App {
         _aiPointsShop = State(initialValue: aiPointsShop)
         let membership = Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed)
         _membership = State(initialValue: membership)
+        _offerCodes = State(initialValue: OfferCodeRedeemer(shop: aiPointsShop, membership: membership))
         // 快捷指令在后台拉起 App 截图记账时没有界面环境，从这里取同一份状态
         ScreenshotAutoBookkeepingDependencies.shared.register(
             authStore: authStore,
@@ -91,6 +94,8 @@ struct yadoAApp: App {
                         forKey: BackupReminderStore.snoozedUntilKey
                     )
                 }
+                // 首页预算框画过哪个月、预算页手势提示看过没有，隔离启动时都当作第一次。
+                HomeBudgetFrameStore.resetTipsForTesting()
                 // 启动页面偏好同样存在 UserDefaults 里，隔离启动时恢复为记账页，保证自动化落点与 Tab 顺序稳定。
                 UserDefaults.standard.removeObject(forKey: AppStartPage.storageKey)
                 // 首次引导会盖住首页，自动化默认跳过；显式传入参数时从头演示引导
@@ -110,6 +115,9 @@ struct yadoAApp: App {
                 }
                 if ProcessInfo.processInfo.arguments.contains("--ui-testing-bookkeeping-search-fixture") {
                     try HomeUITestFixture.seedBookkeepingSearch(in: container.modelContainer)
+                }
+                if BudgetUITestFixture.isEnabled {
+                    try BudgetUITestFixture.seed(in: container.modelContainer)
                 }
                 if AIChatUITestFixture.isEnabled {
                     try AIChatUITestFixture.seed(in: container.modelContainer)
@@ -269,14 +277,21 @@ struct yadoAApp: App {
             .environment(aiPoints)
             .environment(aiPointsShop)
             .environment(membership)
+            .environment(offerCodes)
             .environment(feedback)
             .environment(seriesCatalog)
             .environment(dataLinks)
             .environment(appLock)
             .modifier(AppDisplayPreferencesModifier())
             // 付了款还没入账的交易：启动时开始监听交易更新，并在启动和每次换账号登录后补传
-            // 会员交易也从这里来（例如系统弹出的回归优惠里开通的），上传后马上重新判断会员，不等回到前台
-            .task { aiPointsShop.startObservingTransactions { await membership.refresh() } }
+            // 会员交易也从这里来（例如系统弹出的回归优惠里开通的），上传后马上重新判断会员，不等回到前台；
+            // iOS 18～26 兑换码换来的交易也只从这里来，先交给兑换码那边报结果
+            .task {
+                aiPointsShop.startObservingTransactions { transaction, result in
+                    await offerCodes.receive(transaction, result: result)
+                    await membership.refresh()
+                }
+            }
             .task(id: authStore.userID) { await aiPointsShop.processUnfinishedTransactions() }
             // 会员状态：启动、换账号、同意隐私政策后、回到前台时各刷新一次
             .task(id: MembershipRefreshTrigger(userID: authStore.userID, allowsNetwork: privacyAgreement.allowsNetwork)) {

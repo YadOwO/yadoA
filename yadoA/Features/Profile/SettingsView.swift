@@ -178,7 +178,9 @@ struct SettingsView: View {
                 }
 
                 ProfileSettingsSection("profile.section.data") {
-                    DataExportEntryView(container: modelContext.container)
+                    DataExportEntryView(container: modelContext.container) {
+                        toast = .success(text("account.management.export.done"))
+                    }
                         .labelStyle(ProfileExportLabelStyle())
 
                     ProfileSettingsRowDivider()

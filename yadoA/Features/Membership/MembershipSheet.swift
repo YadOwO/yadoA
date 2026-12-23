@@ -83,6 +83,12 @@ struct MembershipSheet: View {
     /// 是否打开全部权益。
     @State private var isShowingAllPerks = false
 
+    /// 是否打开 Apple 的兑换框。
+    @State private var isRedeemingCode = false
+
+    /// 兑换码的轻提示；新开通会员时播开通仪式，不弹它。
+    @State private var toast: AppToast?
+
     /// 是否点了「收下」，舞台正在淡出。
     @State private var isLeaving = false
 
@@ -109,6 +115,8 @@ struct MembershipSheet: View {
                     .transition(.identity)
                 } else {
                     content(store: store)
+                        .offerCodeSheet(isPresented: $isRedeemingCode, startsCeremony: true) { toast = $0 }
+                        .appToast($toast, placement: .belowNavigationBar)
                         .transition(.asymmetric(insertion: .opacity, removal: .opacity.combined(with: .scale(scale: 0.96))))
                 }
             }
@@ -202,9 +210,9 @@ struct MembershipSheet: View {
     /// 顶栏以下内容的最大高度，比最高的 iPhone 内容区略高。
     private static let maxContentHeight: CGFloat = 880
 
-    /// 顶栏：左边关闭，右边恢复购买。
+    /// 顶栏：左边关闭，右边兑换码和恢复购买。
     private func topBar(store: MembershipStore) -> some View {
-        HStack {
+        HStack(spacing: 18) {
             Button {
                 dismiss()
             } label: {
@@ -216,7 +224,14 @@ struct MembershipSheet: View {
                     .background(Circle().fill(MembershipInk.label.opacity(0.09)))
             }
             .accessibilityIdentifier("membership-close")
-            Spacer()
+            Spacer(minLength: 0)
+            // 会员也留着：「随时可兑」的码可以给现有会员免下一期
+            Button(text("offerCode.action")) {
+                isRedeemingCode = true
+            }
+            .font(.subheadline)
+            .foregroundStyle(MembershipInk.secondary)
+            .accessibilityIdentifier("membership-redeem-code")
             // 登录与否都能恢复购买：会员跟着 Apple 账号，不登录也能解锁本机的会员功能
             Button(text("ai.store.restore")) {
                 Task { await store.restore() }
@@ -1045,6 +1060,7 @@ struct MembershipPerk: Identifiable, Equatable {
                 MembershipPerk(id: "yearReport", symbol: "doc.text.magnifyingglass", titleKey: "membership.perk.yearReport.title", detailKey: "membership.perk.yearReport.detail", titleNumber: nil),
             ]),
             Group(titleKey: "membership.group.manage", perks: [
+                MembershipPerk(id: "categoryBudgets", symbol: "gauge.with.needle", titleKey: "membership.perk.categoryBudgets.title", detailKey: "membership.perk.categoryBudgets.detail", titleNumber: nil),
                 MembershipPerk(id: "subscriptions", symbol: "creditcard", titleKey: "membership.perk.subscriptions.title", detailKey: "membership.perk.subscriptions.detail", titleNumber: nil),
                 MembershipPerk(id: "recurring", symbol: "arrow.triangle.2.circlepath", titleKey: "membership.perk.recurring.title", detailKey: "membership.perk.recurring.detail", titleNumber: nil),
                 MembershipPerk(id: "foreignCurrency", symbol: "globe", titleKey: "membership.perk.foreignCurrency.title", detailKey: "membership.perk.foreignCurrency.detail", titleNumber: nil),

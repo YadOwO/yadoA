@@ -579,6 +579,22 @@ final class MembershipStore {
         notice = membership != nil ? .restored : .nothingToRestore
     }
 
+    /// 兑换码刚开通了会员：和买的一样准备开通仪式，会员页开着时调用。
+    ///
+    /// - Parameters:
+    ///   - transaction: 兑换来的会员交易。
+    ///   - result: 这笔交易的上传结果；未登录时不看它。
+    func welcomeRedeemed(_ transaction: AIStoreTransaction, result: AIPointsShop.DeliveryResult) async {
+        switchAccountIfNeeded()
+        if ownerKey == nil {
+            // 和未登录开通一样：本机靠 StoreKit 的有效订阅解锁，马上结束交易，登录后从有效订阅里上传认领
+            await transaction.finish()
+            await handleGuestPurchase()
+        } else {
+            await handlePurchaseDelivery(result, transaction: transaction)
+        }
+    }
+
     // MARK: - 挽留优惠
 
     /// 用挽留优惠续费（触点一「继续续费」、触点二「换成年卡」）：先向服务端要签名，再带着签名向 StoreKit 购买。

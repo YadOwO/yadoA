@@ -606,7 +606,7 @@ enum FinanceSchemaV6: VersionedSchema {
 /// 本地财务库第七版：订阅加试用结束日（`UserSubscription.trialEndDay`），
 /// 记下曾经是试用的订阅哪天结束试用，算累计已付时跳过试用期，不再把试用开始那天当成一次推算扣费。
 ///
-/// 只加一个可空字段，从 V6 轻量迁移即可，老订阅没有试用结束日，仍按原样推算。它是当前最新版本，`models` 直接引用顶层模型。
+/// 只加一个可空字段，从 V6 轻量迁移即可，老订阅没有试用结束日，仍按原样推算。V8 只新增模型，所以本版本仍直接引用顶层模型。
 enum FinanceSchemaV7: VersionedSchema {
     /// 版本号，比 V6 的 14.0.0 大。
     static let versionIdentifier = Schema.Version(15, 0, 0)
@@ -631,6 +631,34 @@ enum FinanceSchemaV7: VersionedSchema {
     }
 }
 
+/// 本地财务库第八版：新增每月预算（`SpendingBudget`）。
+///
+/// 只多一个模型，原有模型都没改，从 V7 轻量迁移即可。它是当前最新版本，`models` 直接引用顶层模型。
+enum FinanceSchemaV8: VersionedSchema {
+    /// 版本号，比 V7 的 15.0.0 大。
+    static let versionIdentifier = Schema.Version(16, 0, 0)
+
+    /// 本版本包含的全部顶层模型：V7 的 8 个加上预算。
+    static var models: [any PersistentModel.Type] {
+        [
+            Account.self,
+            AccountTransaction.self,
+            BookkeepingPreference.self,
+            BookkeepingCategory.self,
+            RecurringRule.self,
+            SyncLedgerEntry.self,
+            AIChatTurnRecord.self,
+            UserSubscription.self,
+            SpendingBudget.self,
+        ]
+    }
+
+    /// 本版本的 Schema 实例，供容器配置和迁移测试建库使用。
+    static var schema: Schema {
+        Schema(versionedSchema: Self.self)
+    }
+}
+
 /// 本地财务库的迁移计划，`AccountDataContainer` 的文件容器和内存容器都按它打开。
 ///
 /// 以后的版本只往 `schemas` 末尾追加，已发布的版本不替换、不删除；
@@ -646,6 +674,7 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             FinanceSchemaV5.self,
             FinanceSchemaV6.self,
             FinanceSchemaV7.self,
+            FinanceSchemaV8.self,
         ]
     }
 
@@ -664,6 +693,8 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: FinanceSchemaV5.self, toVersion: FinanceSchemaV6.self),
             // V7 只给订阅加一个可空字段（试用结束日），轻量迁移
             .lightweight(fromVersion: FinanceSchemaV6.self, toVersion: FinanceSchemaV7.self),
+            // V8 只新增预算模型，轻量迁移
+            .lightweight(fromVersion: FinanceSchemaV7.self, toVersion: FinanceSchemaV8.self),
         ]
     }
 }

@@ -230,6 +230,7 @@ final class BackupImportService {
                 + context.fetchCount(FetchDescriptor<AccountTransaction>())
                 + context.fetchCount(FetchDescriptor<UserSubscription>())
                 + context.fetchCount(FetchDescriptor<RecurringRule>())
+                + context.fetchCount(FetchDescriptor<SpendingBudget>())
             plan = BackupImportPlan(
                 backup: backup,
                 replacesExistingData: existingCount > 0,
@@ -303,6 +304,12 @@ final class BackupImportService {
             )
             try replace(
                 with: records.subscriptions,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
+            )
+            try replace(
+                with: records.budgets,
                 in: context,
                 id: { $0.id },
                 overwrite: { $0.overwrite(with: $1) }
@@ -417,6 +424,9 @@ extension BackupImportService {
 
         /// 备份中的订阅；旧备份没有这一项时为空，恢复后本机的订阅也会被清空。
         let subscriptions: [UserSubscription]
+
+        /// 备份中的每月预算；旧备份没有这一项时为空，恢复后本机的预算也会被清空。
+        let budgets: [SpendingBudget]
     }
 
     /// 校验整份备份并转换为持久化模型；任何一条记录不合法都整体失败。
@@ -480,6 +490,12 @@ extension BackupImportService {
             guard subscriptionIDs.insert(subscription.id).inserted else { throw BackupImportError.invalidContent }
             return try subscription.validatedSubscription()
         }
+
+        var budgetIDs = Set<UUID>()
+        let budgets = try backup.budgets.map { budget in
+            guard budgetIDs.insert(budget.id).inserted else { throw BackupImportError.invalidContent }
+            return try budget.validatedBudget()
+        }
         try reconcileBalances(
             of: accounts,
             withOpeningBalanceFrom: backup.accounts,
@@ -490,7 +506,8 @@ extension BackupImportService {
             transactions: transactions,
             categories: categories,
             recurringRules: recurringRules,
-            subscriptions: subscriptions
+            subscriptions: subscriptions,
+            budgets: budgets
         )
     }
 
@@ -862,6 +879,24 @@ extension BackupSubscription {
         subscription.setForeignAmount(foreign?.validated)
         subscription.priceHistory = priceHistory
         return subscription
+    }
+}
+
+extension BackupBudget {
+    /// 校验并转换为尚未插入 context 的预算；恢复备份和应用同步记录共用。
+    ///
+    /// 不要求它管的分类存在：分类删了以后预算页不显示它，分类恢复了还在。
+    ///
+    /// - Returns: 已校验的预算。
+    /// - Throws: 标识和分类对不上、分类格式或金额不合法时抛出 `BackupImportError.invalidContent`。
+    @MainActor
+    func validatedBudget() throws -> SpendingBudget {
+        guard id == SpendingBudget.id(categoryKey: categoryKey),
+              categoryKey.map({ BookkeepingCategoryKey.isValid($0, direction: .expense) }) ?? true,
+              let amount = BackupImportService.decimal(from: amount),
+              SpendingBudget.isValid(amount: amount)
+        else { throw BackupImportError.invalidContent }
+        return SpendingBudget(categoryKey: categoryKey, amount: amount, createdAt: createdAt, updatedAt: updatedAt)
     }
 }
 

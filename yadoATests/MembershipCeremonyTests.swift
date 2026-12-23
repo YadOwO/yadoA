@@ -45,7 +45,7 @@ struct MembershipCeremonyTests {
     func unlockedPerksSkipPoints() {
         let ids = MembershipCeremonyView.unlockedPerks(monthlyPoints: 300).map(\.id)
         let expected: [String] = [
-            "screenshot", "breakdown", "analysis", "yearReport", "subscriptions", "recurring", "foreignCurrency", "excelExport",
+            "screenshot", "breakdown", "analysis", "yearReport", "categoryBudgets", "subscriptions", "recurring", "foreignCurrency", "excelExport",
         ]
         #expect(ids == expected)
     }

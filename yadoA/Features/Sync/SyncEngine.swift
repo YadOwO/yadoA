@@ -40,7 +40,9 @@ final class SyncEngine {
     }
 
     /// 当前的同步格式版本；以后新增同步类型时加 1，旧版本客户端升级后会重新全量同步，补回之前忽略的类型。
-    static let currentSchemaVersion = 2
+    ///
+    /// 3：新增每月预算（`SyncEntityType.budget`）。
+    static let currentSchemaVersion = 3
 
     /// 本地修改后等待多久再同步，合并连续的保存。
     static let localChangeDebounce: Duration = .seconds(2)

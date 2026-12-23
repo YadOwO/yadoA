@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>预算 · 一条墨线</title>
+<style>
+@font-face { font-family:"NY"; src:url("file:///System/Library/Fonts/NewYork.ttf"); font-weight:400 900; }
+body { --paper:#F2EFE7; --slip:#FBF9F3; --ink:#17181A; --l2:rgba(60,60,67,.66); --l3:rgba(60,60,67,.16); --blob:#E1DED6; --red:#D5452B; --sh:rgba(0,0,0,.09); }
+body.dark { --paper:#101112; --slip:#1B1C1E; --ink:#F2EFE7; --l2:rgba(235,235,245,.64); --l3:rgba(235,235,245,.18); --blob:#26272A; --red:#F0674C; --sh:rgba(0,0,0,.5); }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#DCD9D1; color:#1d1c1a; font-family:-apple-system,"PingFang SC",sans-serif; min-height:100vh; display:flex; gap:56px; justify-content:center; align-items:center; padding:28px; }
+body.dark { background:#2a2a2c; color:#e8e6e0; }
+body.solo { padding:0; display:block; } .solo .side { display:none; } .solo .phone { border-radius:0; box-shadow:none; }
+.side { width:310px; } .side h1 { font-size:22px; margin-bottom:10px; } .side h3 { font-size:13px; margin:20px 0 8px; opacity:.6; font-weight:600; }
+.side p { font-size:13.5px; line-height:1.75; opacity:.85; margin-bottom:8px; } .btns { display:flex; flex-wrap:wrap; gap:8px; }
+.b { font:inherit; font-size:13px; padding:7px 13px; border:0; border-radius:15px; background:#fff; color:#1d1c1a; box-shadow:0 0 0 1px #bbb inset; cursor:pointer; } .b.on { background:#1d1c1a; color:#fff; }
+#hap { display:inline-block; font-size:13px; padding:5px 12px; border-radius:13px; background:rgba(128,128,128,.18); transition:transform .12s; } #hap.hit { transform:scale(1.12); }
+.phone { width:393px; height:852px; flex:none; position:relative; overflow:hidden; border-radius:54px; background:var(--paper); color:var(--ink); box-shadow:0 0 0 9px #1a1a1a,0 20px 50px rgba(0,0,0,.25); user-select:none; -webkit-user-select:none; }
+.st { position:absolute; top:19px; left:52px; right:32px; display:flex; justify-content:space-between; font-weight:600; font-size:16px; } .st i { width:25px; height:12px; border-radius:4px; background:currentColor; margin-top:4px; }
+.isl { position:absolute; top:11px; left:50%; width:122px; height:36px; margin-left:-61px; border-radius:18px; background:#000; z-index:9; }
+#ink0 { position:absolute; inset:0; width:393px; height:852px; }
+#ink { position:absolute; inset:0; width:393px; height:852px; overflow:visible; pointer-events:none; z-index:3; }
+.v { position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity .32s; } .v.on { opacity:1; pointer-events:auto; }
+.s { font-family:"NY","Songti SC",serif; font-variant-numeric:tabular-nums; } .l2 { color:var(--l2); } .red { color:var(--red) !important; }
+.nav { position:absolute; top:58px; left:16px; right:16px; height:44px; display:flex; align-items:center; justify-content:space-between; font-weight:600; font-size:17px; }
+.rb { width:44px; height:44px; border-radius:22px; background:var(--slip); border:0; color:inherit; display:grid; place-items:center; box-shadow:0 1px 6px var(--sh); cursor:pointer; } .rb:active,.go:active { transform:scale(.96); }
+svg.i { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.go { position:absolute; left:28px; right:28px; bottom:74px; height:54px; border:0; border-radius:27px; background:var(--ink); color:var(--paper); font:600 17px -apple-system,"PingFang SC"; cursor:pointer; }
+.no { position:absolute; left:0; right:0; bottom:28px; text-align:center; font-size:15px; padding:10px; color:var(--l2); cursor:pointer; }
+/* 定预算 */
+#dial .q { position:absolute; top:148px; width:100%; text-align:center; font-size:21px; font-weight:600; }
+#dNum { position:absolute; top:196px; width:100%; text-align:center; font-size:66px; font-weight:600; letter-spacing:-.02em; cursor:pointer; background:none; border:0; outline:0; color:inherit; }
+#dSub { position:absolute; top:288px; width:100%; text-align:center; font-size:15px; } #rul { position:absolute; left:0; top:360px; width:393px; height:220px; touch-action:none; cursor:grab; }
+/* 首页 */
+.cols { position:absolute; left:40px; right:36px; top:134px; display:grid; grid-template-columns:1fr 1fr; gap:12px; cursor:pointer; } .cols small { font-size:13px; color:var(--l2); display:block; } .cols b { font-size:28px; font-weight:500; display:block; margin:3px 0 6px; } .cols em { font-style:normal; font-size:13px; }
+#card.none em { visibility:hidden; }
+#list { position:absolute; left:20px; right:20px; top:282px; } .day { display:flex; align-items:baseline; gap:8px; font-size:16.5px; font-weight:600; padding-bottom:9px; border-bottom:1.4px solid var(--ink); margin-top:4px; } .day small { font-size:12.5px; font-weight:400; color:var(--l2); }
+.it { display:flex; align-items:center; height:60px; border-bottom:1px solid var(--l3); overflow:hidden; } .it .bl { width:34px; height:34px; border-radius:47% 53% 50% 50%/52% 46% 54% 48%; background:var(--blob); display:grid; place-items:center; margin-right:13px; } .it div { flex:1; font-size:16px; font-weight:500; line-height:1.3; } .it div small { display:block; font-size:12.5px; font-weight:400; color:var(--l2); } .it.new { animation:nw .5s cubic-bezier(.3,1.2,.5,1); } @keyframes nw { from { height:0; opacity:0; } }
+/* 预算页 */
+#det .hd { position:absolute; left:28px; right:28px; top:122px; } #det .hd small { font-size:15px; } #det .hd b { display:block; font-size:50px; font-weight:600; letter-spacing:-.02em; line-height:1.2; } #det .hd p { font-size:15px; margin-top:4px; }
+#ch { position:absolute; left:0; top:252px; width:393px; height:262px; touch-action:none; cursor:grab; } #tip { position:absolute; top:516px; width:100%; text-align:center; font-size:13px; transition:opacity .3s; }
+.ct { position:absolute; left:24px; right:24px; top:560px; display:flex; justify-content:space-between; font-size:17px; font-weight:600; } .ct span { font:500 14.5px -apple-system,"PingFang SC"; cursor:pointer; }
+.cr { position:absolute; left:24px; right:24px; height:50px; display:flex; justify-content:space-between; align-items:center; font-size:16px; cursor:pointer; } .cr span:last-child { font-size:15.5px; }
+</style></head><body>
+<div class="phone" id="ph">
+  <div class="isl"></div><svg id="ink0"></svg>
+  <div class="v" id="dial"><div class="q s" id="dQ"></div><input class="s" id="dNum" inputmode="numeric" readonly><div class="l2" id="dSub"></div><div id="rul"></div><button class="go" id="ok">就这么定</button><div class="no" id="nope">先不设</div></div>
+  <div class="v" id="home"><div class="nav s"><span style="width:44px"></span><span id="hM">2026年12月</span><button class="rb"><svg class="i" width="22" height="22"><path d="M11 4V18M4 11H18"/></svg></button></div>
+    <div class="cols" id="card"><div><small>支出</small><b class="s" id="hS"></b><em id="hL"></em></div><div><small>收入</small><b class="s">¥12,686.20</b><em class="l2" id="hD"></em></div></div>
+    <div id="list"></div></div>
+  <div class="v" id="det"><div class="nav s"><button class="rb" id="bk"><svg class="i" width="22" height="22"><path d="M14 5L8 11L14 17"/></svg></button><span id="xT">12月预算</span><button class="rb" id="ed"><svg class="i" width="22" height="22"><path d="M5 17L6 13L15 4L18 7L9 16Z"/></svg></button></div>
+    <div class="hd"><small class="l2" id="xL"></small><b class="s" id="xN"></b><p class="l2" id="xP"></p></div><div id="ch"></div><div class="l2" id="tip">往下拉豆子，试试再花一笔；左右滑，看每一天</div>
+    <div class="ct s">分类<span id="add">＋ 单独设一个</span></div><div id="cats"></div></div>
+  <svg id="ink"></svg>
+  <div class="st"><span>9:41</span><i></i></div>
+</div>
+<div class="side"><h1>预算 · 一条墨线</h1>
+<p>这个月的预算就是一条墨线。<b>黑的是还能花的，淡的是花掉的。</b>豆子是今天：站在黑线上就不用慌，掉到淡的那段，就是花快了。</p>
+<h3>页面</h3><div class="btns"><button class="b" data-v="dial">① 定预算</button><button class="b" data-v="home">② 首页</button><button class="b" data-v="det">③ 预算页</button></div>
+<h3>试一试</h3><div class="btns"><button class="b" id="a1">记一笔 ¥86</button><button class="b" id="a2">花一大笔 ¥980</button><button class="b" id="a3">新的一个月</button><button class="b" id="a0">重来</button></div>
+<h3>首页两种样子</h3><div class="btns"><button class="b on" data-k="A">A 框就是预算（推荐）</button><button class="b" data-k="B">B 框里一条线</button></div>
+<h3>首页装饰（App 里现有的）</h3><div class="btns"><button class="b" id="dc">胶带、垫纸、会员印</button><button class="b" id="xm">圣诞</button></div>
+<h3>查看</h3><div class="btns"><button class="b" id="slow">慢放 4 倍</button><button class="b" id="dk">深色</button></div>
+<h3>触感</h3><span id="hap">—</span></div>
+<script>
+const $=q=>document.querySelector(q), A=q=>[...document.querySelectorAll(q)], cl=(v,a,b)=>Math.max(a,Math.min(b,v)), lp=(a,b,t)=>a+(b-a)*t;
+const yen=(v,d=2)=>(v<0?'−':'')+'¥'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const DAYS0=[96,142,58,210,388,265,74,126,92,155,480,232,68,88,119,203,341,176,105,214,170.5,60], LAST=31, CX=196.5;
+const CATS0=[{n:'餐饮',s:1286,b:1800,l:1642},{n:'购物',s:1038,b:1000,l:1320},{n:'交通',s:264,b:500,l:412}], MORE=[{n:'娱乐',s:176,b:0,l:300}];
+let days,today,cats,more,budget,none=false,deco=0,xmas=false,stitch=false,view,kind='A',slow=1,edit=null,val=0,vel=0,drag=null,used=false;
+/* 弹簧：k 刚度、c 阻尼 */
+const sp=(x,k=120,c=20)=>({x,v:0,to:x,k,c}); const P={m:sp(1,90,17),s:sp(0,46,13),t:sp(0,40,12),pull:sp(0,260,13),scr:sp(0,170,24),d:sp(1,30,11),b:sp(6000,90,19)};
+const total=()=>days.reduce((a,b)=>a+b,0), cum=d=>{ let s=0; for(let i=0;i<days.length;i++) s+=days[i]*cl(d-i,0,1); return s; };
+let hT; function hap(t){ const e=$('#hap'); e.textContent=t; e.classList.add('hit'); clearTimeout(hT); hT=setTimeout(()=>e.classList.remove('hit'),110); }
+const wob=(u,k=1)=>(Math.sin(u*17+1)+Math.sin(u*41+2.3)*.5)*.75*k;
+/* ---- 三种形状：u 从 0 到 1，沿着预算走 ---- */
+const FR={x:20,y:118,w:353,h:122,r:22}; const fh=()=>kind=='B'?136:122;
+/* 有胶带时，胶带就是墨线的接头：从它右边起笔，绕一圈到左边收笔，头尾都不会被盖住 */
+function framePt(u,raw){ const {x,y,w,r}=FR,h=fh(),a=Math.PI*r/2,seg=[w-2*r,a,h-2*r,a,w-2*r,a,h-2*r,a]; const all=seg.reduce((p,q)=>p+q,0),g=deco&&!raw?56:0; let l=g+u*(all-g),i=0; while(i<7&&l>seg[i]) l-=seg[i++];
+  const arc=(cx,cy,s)=>{ const g=s+l/r; return [cx+Math.cos(g)*r,cy+Math.sin(g)*r]; }, H=Math.PI/2; let p=[[x+r+l,y],0,[x+w,y+r+l],0,[x+w-r-l,y+h],0,[x,y+h-r-l],0][i];
+  if(i==1)p=arc(x+w-r,y+r,-H); if(i==3)p=arc(x+w-r,y+h-r,0); if(i==5)p=arc(x+r,y+h-r,H); if(i==7)p=arc(x+r,y+r,Math.PI); return [p[0]+wob(u),p[1]+wob(u+.3)]; }
+const barPt=u=>[40+u*313,232+wob(u)], homePt=u=>kind=='A'?framePt(u):barPt(u);
+const PX=.1, RY=428, dialPt=u=>[lp(Math.max(-12,CX-val*PX),CX,u),RY+wob(u,.8)];
+const G={l:30,r:363,t:290,b:466}, X=d=>lp(G.l,G.r,d/LAST), Y=r=>lp(G.b,G.t,r/P.b.x);
+const spent=()=>P.s.x*P.b.x, rem=()=>P.b.x-spent(), cumS=d=>{ const T=total(); return T?cum(d)*spent()/T:0; };
+function slopePt(u){ const s=cl(P.s.x,0,1); if(u<=s||s>=1){ const d=(s?cl(u/s,0,1):0)*today; return [X(d),Y(P.b.x-cumS(d))+wob(u,.5)]; } const q=(u-s)/(1-s),r=rem()-P.pull.x; return [lp(X(today),X(LAST),q),lp(Y(r),Y(0),q)+wob(u,.5)*Math.sin(q*Math.PI)]; }
+const shape=u=>view=='dial'?dialPt(u):view=='home'?homePt(u):slopePt(u);
+const remAt=d=>d<=today?P.b.x-cumS(d):Math.max(0,rem())*(LAST-d)/(LAST-today);
+function beanPt(){ if(view=='dial') return dialPt(1); if(view=='home') return homePt(cl(P.t.x,0,1)); if(Math.abs(P.scr.x)>.02){ const d=cl(today+P.scr.x,0,LAST); return [X(d),Y(remAt(d))]; } return [X(today),Y(rem()-P.pull.x)]; }
+const N=240; let from=null, fromB=null, rot=0, lastBx=null; const cur=u=>{ const b=shape(u); if(!from) return b; const i=u*N,j=Math.min(N-1,Math.floor(i)),f=i-j,a=[lp(from[j][0],from[j+1][0],f),lp(from[j][1],from[j+1][1],f)]; return [lp(a[0],b[0],P.m.x),lp(a[1],b[1],P.m.x)]; };
+const curB=()=>{ const b=beanPt(); return fromB?[lp(fromB[0],b[0],P.m.x),lp(fromB[1],b[1],P.m.x)]:b; };
+function go(v,target){ from=Array.from({length:N+1},(_,i)=>cur(i/N)); fromB=curB(); view=v; P.m.x=0; P.m.v=0; P.m.to=1; P.pull.to=P.scr.to=P.pull.x=P.scr.x=0;
+  if(v=='dial'){ edit=target||null; val=edit?(edit.b||edit.l):budget; vel=0; P.s.to=0; } else P.s.to=total()/budget; ui(); }
+function ui(){ ['dial','home','det'].forEach(i=>$('#'+i).classList.toggle('on',i==view)); A('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==view)); A('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k==kind)); if(view=='dial') $('#dQ').textContent=edit?`${edit.n}，每个月打算花多少`:'每个月打算花多少';
+  $('#cats').innerHTML=cats.map((c,i)=>`<div class="cr" style="top:${584+i*56}px" data-c="${i}"><span>${c.n}</span><span class="s ${c.s>c.b?'red':''}">${c.s>c.b?'超了 '+yen(c.s-c.b,0):'还剩 '+yen(c.b-c.s,0)}</span></div>`).join(''); A('.cr').forEach(e=>e.onclick=()=>go('dial',cats[e.dataset.c])); $('#add').style.visibility=more.length&&cats.length<4?'visible':'hidden'; }
+const IC={餐饮:'M5 3V8Q5 10 7 10M7 3V17M9 3V8Q9 10 7 10M13 17V3Q16 5 16 10H13',交通:'M4 4H16V14H4ZM4 10H16M7 14V16M13 14V16',购物:'M4 7H16L15 17H5ZM7 7Q7 3 10 3Q13 3 13 7'};
+const item=(n,c,a,w='')=>`<div class="it ${w}"><span class="bl"><svg class="i" style="stroke-width:1.6" width="20" height="20"><path d="${IC[c]}"/></svg></span><div>${n}<small>${c}</small></div><span class="s">−${yen(a)}</span></div>`;
+function reset(){ none=false; days=[...DAYS0]; today=22; cats=CATS0.map(c=>({...c,p:0})); more=MORE.map(c=>({...c,p:0})); budget=6000; val=6000; P.t.to=today/LAST; P.b.to=budget; P.d.to=1; $('#hM').textContent='2026年12月'; $('#list').innerHTML='<div class="day s">2026/12/22 <small>星期二</small></div><div id="td">'+item('午饭','餐饮',32)+item('打车','交通',28)+'</div><div class="day s" style="margin-top:26px">2026/12/21 <small>星期一</small></div>'+item('超市','购物',126.4)+item('晚饭','餐饮',44.1); }
+function add(n,c,a){ days[today-1]+=a; const k=cats.find(x=>x.n==c); if(k) k.s+=a; P.s.to=total()/budget; $('#td')?.insertAdjacentHTML('afterbegin',item(n,c,a,'new')); hap(total()>budget?'咚，花超了':'嗒，落下一笔'); ui(); }
+/* ---- 画 ---- */
+const path=p=>p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(''), run=(a,b,n=110)=>b-a<.0005?[]:Array.from({length:n+1},(_,i)=>cur(lp(a,b,i/n)));
+const pl=(d,c,w,o=1,x='')=>d?`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`:'';
+const tx=(s,x,y,z,o={})=>`<text x="${x}" y="${y}" font-size="${z}" text-anchor="${o.a||'middle'}" fill="${o.c||'var(--l2)'}" opacity="${o.o??1}" ${o.s?'class="s"':''}>${s}</text>`;
+const BEAN='M-7.8 .4C-8 -5.2,-3.1 -6.4,.7 -5.9C6 -5.3,8.5 -1.4,7.4 2.4C6.4 6,3.2 4.9,.6 4.2C-2.5 3.6,-7.1 6.6,-7.8 .4Z';
+const NOTES=()=>edit?[[edit.l,'上个月']]:[[5480,'上个月'],[4920,'三个月平均']];
+const BX=(k=0)=>path(Array.from({length:161},(_,i)=>{ const p=framePt(i/160,1),c=[FR.x+FR.w/2,FR.y+fh()/2]; return [p[0]-Math.sign(p[0]-c[0])*Math.min(k,Math.abs(p[0]-c[0])),p[1]-Math.sign(p[1]-c[1])*Math.min(k,Math.abs(p[1]-c[1]))]; }))+'Z';
+/* 现在 App 里真实有的装饰：尺寸照 StartPageDecoration、ChristmasDecoration、MembershipSeal */
+function under(o){ if(!deco) return ''; return `<path d="${BX()}" transform="translate(6 7)" fill="var(--ink)" opacity="${.24*o}"/><path d="${BX()}" fill="var(--paper)" opacity="${o}"/>`+(stitch?pl(BX(6),'var(--ink)',1,.28*o,'stroke-dasharray="3 6"'):''); }
+function over(o){ if(!deco) return ''; const {x,y,w}=FR,b=y+fh(); let h=`<path d="M0 0H56L53 3L56 6L52.6 9L56 12L53 15L56 18H0L3 15L0 12L3.4 9L0 6L3 3Z" transform="translate(${x+22} ${y-9}) rotate(-5 28 9)" fill="var(--ink)" opacity="${.45*o}"/>`;
+ h+=`<g opacity="${o}" transform="translate(${x+w-48} ${y-13}) rotate(-9 15 15)"><rect width="30" height="30" rx="6" fill="var(--red)"/><path d="M8 16L13.5 21L23 10" stroke="var(--paper)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+ if(xmas){ const L=x+w-67-186,q=(a,c)=>`${L+a} ${y-14+c}`; h+=`<path opacity="${o}" d="M${q(0,15)}C${q(8,6)} ${q(26,9)} ${q(40,6)}C${q(70,0)} ${q(110,1)} ${q(140,4)}C${q(160,5)} ${q(178,7)} ${q(186,15)}C${q(182,21)} ${q(172,19)} ${q(166,17)}C${q(156,24)} ${q(146,20)} ${q(138,17)}C${q(122,21)} ${q(108,18)} ${q(92,17)}C${q(80,25)} ${q(66,20)} ${q(58,17)}C${q(40,20)} ${q(10,21)} ${q(0,15)}Z" fill="#fff" stroke="var(--ink)" stroke-width="1.2"/>`;
+  const C=['var(--red)','#2E7D52','#E0A93B'],n=6,sg=(w-44)/n; for(let i=0;i<n;i++){ const X0=x+22+i*sg; h+=pl(`M${X0} ${b}Q${X0+sg/2} ${b+18} ${X0+sg} ${b}`,'var(--ink)',1.1,.7*o); h+=`<ellipse cx="${X0+sg/2}" cy="${b+16}" rx="4" ry="6" fill="${C[i%3]}" stroke="var(--ink)" stroke-width=".8" opacity="${o}"/>`; } } return h; }
+function draw(){ let h='';const I='var(--ink)',R='var(--red)',s=P.s.x,on=cl(P.m.x,0,1);
+ if(view=='dial'){ const a=Math.floor((val-2100)/100),b=a+43; for(let i=Math.max(0,a);i<=b;i++){ const x=CX+(i*100-val)*PX,k=i%10==0,m=i%5==0,o=on*cl(1.15-Math.abs(x-CX)/190,0,1); h+=pl(`M${x} ${RY+20}V${RY+(k?42:m?34:29)}`,I,k?1.8:1.2,o*(k?.9:.4)); if(k) h+=tx((i*100).toLocaleString(),x,RY+64,13,{o,s:1}); }
+  const ns=NOTES(); ns.forEach(([v,t],i)=>{ const x=CX+(v-val)*PX,o=on*cl(1.2-Math.abs(x-CX)/170,0,1),y=RY-30-i*24; h+=pl(`M${x} ${RY-9}V${y+5}`,I,1.2,o*.45)+tx(t+' '+yen(v,0),cl(x,58,335),y,12.5,{o}); }); }
+ if(view=='home'&&kind=='B'){ h+=pl(path(Array.from({length:161},(_,i)=>framePt(i/160,1)))+'Z',I,1.5,.85*on); }
+ if(view=='det'){ h+=pl(`M${G.l-4} ${G.b}H${G.r+4}`,I,1.1,.22*on); const y0=G.b+22; h+=tx('1日',G.l,y0,12,{o:on});
+  const d=Math.abs(P.scr.x)>.02?cl(today+P.scr.x,0,LAST):today, day=Math.max(1,Math.round(d)); const zd=today+rem()/(spent()/today), warn=rem()>0&&zd<LAST-.8&&P.pull.x<5&&d==today; if(!(warn&&zd>26)) h+=tx('31日',G.r,y0,12,{o:on}); if(d>3&&d<28.5&&curB()[1]<G.b-4) h+=tx(day==today?'今天':day+'日',X(d),y0,12,{o:on,c:I}); const bp=curB(); h+=pl(`M${X(d)} ${bp[1]+11}V${G.b}`,I,1,.25*on,'stroke-dasharray="1 5"');
+  h+=pl(`M${X(0)} ${Y(P.b.x)}L${X(LAST)} ${G.b}`,I,1,.28*on,'stroke-dasharray="1 6"');
+  const pace=spent()/today, z=today+rem()/pace; if(rem()>0&&z<LAST-.8&&P.pull.x<5&&d==today){ h+=pl(`M${X(today)} ${Y(rem())}L${X(z)} ${G.b}`,R,1.5,on*.9,'stroke-dasharray="2 6"')+pl(`M${X(z)} ${G.b-5}V${G.b+5}`,R,1.8,on)+tx(Math.ceil(z)+'日花完',X(z),y0,12,{o:on,c:R}); }
+  if(P.pull.x>4){ h+=pl(`M${X(today)} ${Y(rem())}V${bp[1]-10}`,R,1.6,on,'stroke-dasharray="3 5"')+tx('−'+yen(Math.round(P.pull.x/10)*10,0),X(today)-12,(Y(rem())+bp[1])/2+4,14,{a:'end',c:R,s:1}); } }
+ FR.w=deco?347:353; stitch=none; $('#ink0').innerHTML=view=='home'?under(on):'';
+ if(none&&view=='home'){ $('#ink').innerHTML=pl(BX(),I,1.5,.85)+over(1); words(); return; }
+ const d=cl(P.d.x,0,1), se=cl(s,0,1); h+=pl(path(run(0,Math.min(se,d))),I,2,.17);
+ if(view=='det'&&s>1&&today){ let k=1; for(let i=0;i<=200;i++) if(P.b.x-cumS(today*i/200)<0){ k=i/200; break; } h+=pl(path(run(k,1,50)),R,2.6); } else if(s>1) h+=pl(path(run(0,cl(s-1,0,1))),R,2.6);
+ if(!(view=='det'&&rem()-P.pull.x<0)) h+=pl(path(run(se>0?se+.0008:0,d)),I,view=='home'?2.3:2.9);
+ if(view=='det') cats.forEach((c,i)=>{ const y=584+i*56+50,a=24,b=369,w=t=>y+wob(t+i,.7),ln=(p,q)=>path(Array.from({length:21},(_,j)=>{const t=lp(p,q,j/20);return [lp(a,b,t),w(t)]})); c.p+=((c.s/c.b)-c.p)*.09; const g=cl(c.p,0,1); h+=pl(ln(0,1),I,1.6,.17*on); if(c.s>c.b) h+=pl(ln(0,cl(c.p-1,0,1)),R,2.2,on); else h+=pl(ln(g,1),I,2.2,on); });
+ if(view=='home') h+=over(on); const b=curB(); if(lastBx) rot+=(b[0]-lastBx[0])*7; lastBx=b; rot=lp(rot,Math.round(rot/360)*360,.07); const tilt=view=='det'&&!drag?18:0; h+=`<g transform="translate(${b[0].toFixed(1)} ${b[1].toFixed(1)}) rotate(${(rot+tilt).toFixed(1)}) scale(${view=='home'?1:1.35})"><path d="${BEAN}" fill="${view=='det'&&rem()-P.pull.x<0?R:I}" stroke="var(--paper)" stroke-width="2.6" paint-order="stroke"/></g>`;
+ $('#ink').innerHTML=h; words(); }
+function words(){ const r=rem(),left=LAST-today+1,B=P.b.x; 
+ if(view=='dial'){ const e=$('#dNum'); if(e.readOnly) e.value=yen(Math.round(val/50)*50,0); $('#dSub').textContent=val<25?'左右拖动尺子':`平均每天 ${yen(val/30,0)}`; }
+ $('#hS').textContent=yen(none||view=='dial'?total():spent()); $('#card').classList.toggle('none',none); $('#hL').textContent=r<-.5?'超了 '+yen(-r):'还能花 '+yen(Math.max(0,r)); $('#hL').className=r<-.5?'red':''; $('#hD').textContent=r<0?`这个月还有 ${left} 天`:`每天约 ${yen(r/left,0)}`;
+ $('#xT').textContent=(today==1?'1':'12')+'月预算'; const L=$('#xL'),M=$('#xN'),Q=$('#xP'); M.className='s'; const pu=Math.round(P.pull.x/10)*10;
+ if(Math.abs(P.scr.x)>.3){ const d=cl(Math.round(today+P.scr.x),1,LAST); L.textContent=`${today==1?1:12}月${d}日`+(d>today?'，照这条线花':''); M.textContent=yen(remAt(d),d>today?0:2); Q.textContent=d>today?'到那天还剩这么多':`那天花了 ${yen(days[d-1])}`; }
+ else if(pu>0&&drag){ const n=r-pu; L.textContent=`要是再花 ${yen(pu,0)}`; M.textContent=n<0?'超 '+yen(-n):yen(n); if(n<0) M.className='s red'; Q.textContent=n<0?'这个月就不够了':`之后每天约 ${yen(n/left,0)}，比现在少 ${yen(pu/left,0)}`; }
+ else if(r<-.5){ L.textContent='这个月超了'; M.textContent=yen(-r); M.className='s red'; Q.textContent=`还有 ${left} 天。下个月会重新画一条线。`; }
+ else { L.textContent='还能花'; M.textContent=yen(Math.max(0,r)); Q.textContent=`到月底还有 ${left} 天，每天约 ${yen(Math.max(0,r)/left,0)}`; } $('#tip').style.opacity=used||r<0?0:1; }
+/* ---- 手势 ---- */
+let tick=0,mag=null; function dialMove(nv){ const o=val; val=cl(nv,0,60000); const k=Math.round(val/100); if(k!=tick){ tick=k; hap(k%10==0?'嗒':'·'); } for(const [v] of NOTES()) if((o-v)*(val-v)<0){ hap('咔，经过上个月的线'); } }
+const rl=$('#rul'); rl.onpointerdown=e=>{ rl.setPointerCapture(e.pointerId); drag={x:e.clientX,v:val,t:performance.now()}; vel=0; mag=null; }; rl.onpointermove=e=>{ if(!drag) return; const n=performance.now(),o=val; dialMove(drag.v-(e.clientX-drag.x)/PX); vel=lp(vel,(val-o)/Math.max(8,n-drag.t)*1000,.5); drag.t=n; }; rl.onpointerup=rl.onpointercancel=()=>{ if(drag&&performance.now()-drag.t>80) vel=0; drag=null; mag=1; };
+const ch=$('#ch'); ch.onpointerdown=e=>{ ch.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,a:null,k:0}; }; ch.onpointermove=e=>{ if(!drag) return; const dx=e.clientX-drag.x,dy=e.clientY-drag.y; if(!drag.a){ if(Math.hypot(dx,dy)<6) return; drag.a=Math.abs(dx)>Math.abs(dy)?'x':'y'; used=true; if(drag.a=='y') hap('绷紧'); }
+  if(drag.a=='y'){ if(rem()<0) return; const v=Math.max(0,dy-6)*P.b.x/(G.b-G.t)*.8, c=Math.min(v,rem()+P.b.x*.06); P.pull.x=P.pull.to=c; P.pull.v=0; const k=Math.floor(c/100); if(k!=drag.k){ hap(c>rem()?'咚，不够了':'·'); drag.k=k; } } else { const v=cl(dx/(G.r-G.l)*LAST,-today+1,LAST-today); P.scr.x=P.scr.to=v; P.scr.v=0; const k=Math.round(v); if(k!=drag.k){ hap('·'); drag.k=k; } } };
+ch.onpointerup=ch.onpointercancel=()=>{ if(drag?.a) hap(drag.a=='y'?'弹回去':'嗒'); drag=null; P.pull.to=0; P.scr.to=0; };
+$('#dNum').onclick=()=>{ const e=$('#dNum'); if(!e.readOnly) return; e.readOnly=false; e.value=Math.round(val); e.select(); }; $('#dNum').onblur=()=>{ const e=$('#dNum'); if(e.readOnly) return; val=cl(+e.value.replace(/[^\d.]/g,'')||0,0,60000); e.readOnly=true; }; $('#dNum').onkeydown=e=>{ if(e.key=='Enter') e.target.blur(); };
+$('#ok').onclick=()=>{ const v=Math.max(100,Math.round(val/50)*50); hap('咚，定下来了'); if(edit){ edit.b=v; edit.p=0; if(!cats.includes(edit)){ cats.push(edit); more=more.filter(c=>c!=edit); } go('det'); } else { none=false; budget=v; P.b.to=P.b.x=v; P.s.x=0; P.t.x=0; P.t.to=today/LAST; go('home'); } };
+$('#nope').onclick=()=>{ if(edit) return go('det'); none=true; go('home'); }; $('#card').onclick=()=>go(none?'dial':'det'); $('#bk').onclick=()=>go('home'); $('#ed').onclick=()=>go('dial'); $('#add').onclick=()=>more[0]&&go('dial',more[0]);
+A('[data-v]').forEach(b=>b.onclick=()=>{ if(b.dataset.v!='dial') none=false; go(b.dataset.v); }); A('[data-k]').forEach(b=>b.onclick=()=>{ const k=b.dataset.k; if(view!='home'){ kind=k; go('home'); return; } from=Array.from({length:N+1},(_,i)=>cur(i/N)); fromB=curB(); kind=k; P.m.x=P.m.v=0; ui(); });
+$('#a1').onclick=()=>{ if(view=='dial') go('home'); add('火锅','餐饮',86); }; $('#a2').onclick=()=>{ if(view=='dial') go('home'); add('耳机','购物',980); }; $('#a0').onclick=()=>{ reset(); used=false; go('dial'); P.t.x=0; };
+$('#a3').onclick=()=>{ reset(); days=[0]; today=1; cats.forEach(c=>c.s=0); $('#hM').textContent='2027年1月'; $('#list').innerHTML='<div class="l2" style="text-align:center;margin-top:70px;font-size:15px">新的一个月，重新画一条线。</div>'; go('home'); P.s.x=P.s.to=0; P.d.x=0; P.d.v=0; P.t.to=1/LAST; hap('沙——画一圈'); };
+$('#slow').onclick=e=>{ slow=slow==1?4:1; e.target.classList.toggle('on',slow==4); }; $('#dc').onclick=e=>{ deco=deco?0:1; if(!deco){ xmas=false; $('#xm').classList.remove('on'); } e.target.classList.toggle('on',!!deco); }; $('#xm').onclick=e=>{ xmas=!xmas; if(xmas){ deco=1; $('#dc').classList.add('on'); } e.target.classList.toggle('on',xmas); }; $('#dk').onclick=e=>{ document.body.classList.toggle('dark'); e.target.classList.toggle('on'); };
+function step(dt){ for(const k in P){ const p=P[k]; p.v+=((p.to-p.x)*p.k-p.v*p.c)*dt; p.x+=p.v*dt; if(Math.abs(p.to-p.x)<1e-4&&Math.abs(p.v)<1e-3){ p.x=p.to; p.v=0; } }
+ if(view=='dial'&&!drag){ if(Math.abs(vel)>60){ dialMove(val+vel*dt); vel*=Math.exp(-3.2*dt); } else { vel=0; let g=Math.round(val/50)*50; for(const [v] of NOTES()) if(Math.abs(val-v)<90) g=v; if(mag) val+=(g-val)*Math.min(1,dt*14); } } }
+let T0; function loop(t){ const dt=Math.min(.04,(t-(T0||t))/1000)/slow; T0=t; for(let i=0;i<4;i++) step(dt/4); draw(); requestAnimationFrame(loop); }
+const q=new URLSearchParams(location.search); reset(); view=q.get('v')||'dial'; if(q.has('solo')) document.body.classList.add('solo'); if(q.has('dark')) $('#dk').click(); if(q.get('k')) kind=q.get('k'); deco=q.has('deco')?1:0; xmas=q.has('xmas'); 
+if(q.has('big')) add('手机','购物',+q.get('big')); P.s.x=P.s.to=view=='dial'?0:total()/budget; P.t.x=P.t.to; cats.forEach(c=>c.p=c.s/c.b); ui();
+if(q.has('pull')){ drag={a:'y'}; P.pull.x=P.pull.to=+q.get('pull'); } if(q.has('scr')){ drag={a:'x'}; P.scr.x=P.scr.to=+q.get('scr'); } if(q.has('still')){ for(let i=0;i<30;i++) draw(); } else requestAnimationFrame(loop);
+</script></body></html>

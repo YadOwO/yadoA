@@ -16,6 +16,9 @@ struct DataExportPresentation: ViewModifier {
     /// 准备备份文件期间是否在入口行右侧转圈；自己在按钮里转圈的入口（备份提醒卡片）传 `false`。
     var showsProgress = true
 
+    /// 备份真正存好或发出、分享面板收起后调用。
+    var onExported: () -> Void = {}
+
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .trailing) {
@@ -70,8 +73,12 @@ struct DataExportPresentation: ViewModifier {
                     flow.dismissFailure()
                 }
             }
-            .sheet(item: shareItemBinding, onDismiss: flow.finishSharing) { item in
-                DataExportShareSheet(url: item.url, onCompleted: flow.markShareCompleted)
+            .sheet(item: shareItemBinding, onDismiss: {
+                if flow.finishSharing() { onExported() }
+            }) { item in
+                DataExportShareSheet(url: item.url) {
+                    if flow.markShareCompleted() { onExported() }
+                }
             }
     }
 
@@ -103,16 +110,19 @@ extension View {
     ///   - flow: 这个入口持有的导出流程。
     ///   - isPresentingConfirmation: 是否显示导出确认弹窗。
     ///   - showsProgress: 准备备份文件期间是否在行尾转圈。
+    ///   - onExported: 备份真正存好或发出、分享面板收起后调用，例如弹一条轻提示。
     func dataExportPresentation(
         flow: DataExportFlow,
         isPresentingConfirmation: Binding<Bool>,
-        showsProgress: Bool = true
+        showsProgress: Bool = true,
+        onExported: @escaping () -> Void = {}
     ) -> some View {
         modifier(
             DataExportPresentation(
                 flow: flow,
                 isPresentingConfirmation: isPresentingConfirmation,
-                showsProgress: showsProgress
+                showsProgress: showsProgress,
+                onExported: onExported
             )
         )
     }
@@ -125,8 +135,8 @@ struct DataExportShareSheet: UIViewControllerRepresentable {
     /// 要分享的内容：文件地址或图片。
     private let items: [Any]
 
-    /// 用户真正存好或发出时调用；点了取消或在文件选择器里取消不会调用。
-    private let onCompleted: () -> Void
+    /// 用户真正存好或发出时调用，参数是选了哪一项；点了取消或在文件选择器里取消不会调用。
+    private let onCompleted: (UIActivity.ActivityType?) -> Void
 
     /// 分享一个已生成的文件。
     ///
@@ -135,15 +145,17 @@ struct DataExportShareSheet: UIViewControllerRepresentable {
     ///   - onCompleted: 真正存好或发出后调用。
     init(url: URL, onCompleted: @escaping () -> Void) {
         items = [url]
-        self.onCompleted = onCompleted
+        self.onCompleted = { _ in onCompleted() }
     }
 
     /// 分享一张图片。
     ///
-    /// - Parameter image: 已导出的图片；「存储图像」需要 `NSPhotoLibraryAddUsageDescription`。
-    init(image: UIImage) {
+    /// - Parameters:
+    ///   - image: 已导出的图片；「存储图像」需要 `NSPhotoLibraryAddUsageDescription`。
+    ///   - onCompleted: 真正存好或发出后调用，参数是选了哪一项，例如「存储图像」。
+    init(image: UIImage, onCompleted: @escaping (UIActivity.ActivityType?) -> Void) {
         items = [image]
-        onCompleted = {}
+        self.onCompleted = onCompleted
     }
 
     /// 创建系统分享面板，并在系统报告「已完成」时通知调用方。
@@ -153,9 +165,9 @@ struct DataExportShareSheet: UIViewControllerRepresentable {
             applicationActivities: nil
         )
         let onCompleted = onCompleted
-        controller.completionWithItemsHandler = { _, completed, _, _ in
+        controller.completionWithItemsHandler = { activityType, completed, _, _ in
             guard completed else { return }
-            Task { @MainActor in onCompleted() }
+            Task { @MainActor in onCompleted(activityType) }
         }
         return controller
     }

@@ -4,12 +4,13 @@ import SwiftUI
 // 礼盒用纸色上的淡色块加墨线描边，与“我的”页的签到气泡一个画风；颜色都用系统语义色或资源里的动态色，浅色和深色外观都能看清。
 
 extension AICheckInGiftTier {
-    /// 礼包的主色：周礼包账本绿、月礼包靛蓝、年度礼包橙色；都是随外观切换的动态色。
+    /// 礼包的主色：周礼包账本绿、月礼包靛蓝、年度礼包橙色、记账礼包账本红；都是随外观切换的动态色。
     var tint: Color {
         switch self {
         case .weekly: Color(.ledgerGreen)
         case .monthly: .indigo
         case .yearly: .orange
+        case .ledger: Color(.ledgerRed)
         case .unknown: .accentColor
         }
     }

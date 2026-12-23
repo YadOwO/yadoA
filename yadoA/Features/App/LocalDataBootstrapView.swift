@@ -129,6 +129,8 @@ struct LocalDataBootstrapView<Content: View>: View {
     @State private var isShowingExportFailure = false
     /// 打不开邮件时，是否弹窗显示求助邮箱供拷贝。
     @State private var isShowingMailFallback = false
+    /// 拷贝了邮箱、导出了文件之后的轻提示。
+    @State private var toast: AppToast?
     private let content: () -> Content
 
     /// 创建使用生产文件容器的引导视图。
@@ -231,6 +233,7 @@ struct LocalDataBootstrapView<Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .readableContentWidth()
         }
+        .appToast($toast)
         .alert(
             AccountLocalization.string("local_data.export.confirm.title", locale: locale),
             isPresented: $isConfirmingRawExport
@@ -256,6 +259,7 @@ struct LocalDataBootstrapView<Content: View>: View {
         ) {
             Button(AccountLocalization.string("local_data.support.mail.copy_address", locale: locale)) {
                 UIPasteboard.general.string = AuthConfig.supportEmail
+                toast = .success(AccountLocalization.string("local_data.support.mail.copied", locale: locale))
             }
             Button(AccountLocalization.string("common.close", locale: locale), role: .cancel) {}
         } message: {
@@ -268,7 +272,9 @@ struct LocalDataBootstrapView<Content: View>: View {
             )
         }
         .sheet(item: $rawExportItem, onDismiss: { LocalDataRawExport.removeExports() }) { item in
-            DataExportShareSheet(url: item.url, onCompleted: {})
+            DataExportShareSheet(url: item.url) {
+                toast = .success(AccountLocalization.string("local_data.export.done", locale: locale))
+            }
         }
     }
 

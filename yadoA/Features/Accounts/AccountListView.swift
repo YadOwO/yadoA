@@ -22,6 +22,10 @@ struct AccountListView: View {
     /// 隐私政策同意状态；读它是为了允许或禁止联网时重绘估值。预览中没有注入时为 nil。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
     @State private var isPresentingCreation = false
+    /// 这次新建账户之前有哪些账户，页面收起后据此找出新的；没保存过时为空。
+    @State private var accountIDsBeforeCreation: Set<UUID>?
+    /// 转账之后的轻提示。
+    @State private var toast: AppToast?
     /// 会员：资产分析页只给会员，非会员点汇总卡片先打开会员功能演示。没注入时不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
     @Environment(\.showsChristmasDecoration) private var showsChristmas
@@ -33,7 +37,7 @@ struct AccountListView: View {
     @State private var transferDraft: TransferDraft?
     /// 账户列表当前是否显示在屏幕上；切到别的 Tab 或进入详情时不播放语音改动提示。
     @State private var isVisible = false
-    /// 正在播放的语音改动提示；到期后清除。
+    /// 正在播放的改动提示（语音改了账户、刚新建了账户）；到期后清除。
     @State private var voiceMark: AccountListVoiceMark?
     /// 用户确认过「确实多还了」、不再提示欠款为负的账户，逗号分隔的 UUID。
     @AppStorage(NegativeDebtHint.dismissedStorageKey) private var dismissedNegativeDebtIDs = ""
@@ -86,6 +90,7 @@ struct AccountListView: View {
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
         .refreshesBalanceHistory()
+        .appToast($toast)
         // 出现时刷新一次物品估值；5 分钟内不重复拉由 store 负责
         .task { await refreshItemValuation() }
         // 用户正看着账户页时语音改了账户：在这些账户的名称和金额下补一道笔迹，并把第一个滚到可见处
@@ -95,8 +100,9 @@ struct AccountListView: View {
             guard !accountIDs.isEmpty else { return }
             showVoiceMark(AccountListVoiceMark(accountIDs: accountIDs))
         }
-        .sheet(isPresented: $isPresentingCreation) {
+        .sheet(isPresented: $isPresentingCreation, onDismiss: markCreatedAccounts) {
             AccountCreationView { draft in
+                accountIDsBeforeCreation = Set(queriedAccounts.map(\.id))
                 // 独占写入 context 的失败回滚不会影响 SwiftUI 环境中的其他修改。
                 let repository = LocalAccountRepository(container: modelContext.container)
                 try repository.save(draft, locale: locale)
@@ -121,6 +127,8 @@ struct AccountListView: View {
                     },
                     onSaved: {
                         transferDraft = nil
+                        // 转账不改净资产，变的两个余额可能都在屏幕外，说一声
+                        toast = .success(AccountLocalization.string("account.transfer.save_succeeded", locale: locale))
                     }
                 )
             }
@@ -173,6 +181,15 @@ struct AccountListView: View {
     private func refreshItemValuation() async {
         await dataLinks?.refreshLinks()
         await dataLinks?.refreshItemValueIfStale()
+    }
+
+    /// 新建账户的页面收起后，把新账户滚到看得见的地方，在名称和金额下补一道笔迹；没建成时什么都不做。
+    private func markCreatedAccounts() {
+        guard let before = accountIDsBeforeCreation else { return }
+        accountIDsBeforeCreation = nil
+        let created = Set(queriedAccounts.map(\.id)).subtracting(before)
+        guard !created.isEmpty else { return }
+        showVoiceMark(AccountListVoiceMark(accountIDs: created))
     }
 
     /// 播放一次语音改动提示，到期后只清除这一次，不影响之后的新提示。

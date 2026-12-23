@@ -22,6 +22,8 @@ struct BeanJarPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .paperPage()
         .refreshesBeanShelf()
+        // 看完盖好的一罐往回走，是请用户评分的好时候；看的时候不打扰
+        .onDisappear { ReviewPromptStore.shared.finishJarViewing() }
     }
 }
 
@@ -164,6 +166,8 @@ private struct BeanJarDetailContent: View {
     private static let sceneBottom: CGFloat = 418
     /// 封罐动画的时长。
     private static let ceremonyDuration: Double = 1.9
+    /// 停在一罐上多久算好好看过，评分弹窗据此判断；比封罐动画长一点。
+    private static let jarSeenDelay: Duration = .seconds(3)
 
     /// - Parameters:
     ///   - jar: 哪一罐。
@@ -193,7 +197,10 @@ private struct BeanJarDetailContent: View {
                         .padding(.top, 20)
                 }
                 if !jar.days.isEmpty, let navigation {
-                    reportLink(text: text) { navigation.openReport(jar.month) }
+                    reportLink(text: text) {
+                        ReviewPromptStore.shared.discardSeenJar()
+                        navigation.openReport(jar.month)
+                    }
                         .padding(.horizontal, 24)
                         .padding(.top, 14)
                 }
@@ -209,7 +216,13 @@ private struct BeanJarDetailContent: View {
         .task(id: isSelected && jar.isSealed) { await playCeremonyIfNeeded() }
         .task(id: isSelected) {
             // 看过这一罐了，首页那一行不用再提醒
-            if isSelected { BeanShelfHomeHint.markJarOpened(jar) }
+            guard isSelected else { return }
+            BeanShelfHomeHint.markJarOpened(jar)
+            // 盖好的（或封好的）一罐停下来看了一会儿才算看过，随手翻过去的不算
+            guard !jar.days.isEmpty, !jar.isCurrent || jar.isSealed,
+                  (try? await Task.sleep(for: Self.jarSeenDelay)) != nil
+            else { return }
+            ReviewPromptStore.shared.markFinishedJarSeen()
         }
         .appHaptic(.landing, trigger: stampCount)
         .sheet(item: $shareContent) { content in
@@ -383,7 +396,10 @@ private struct BeanJarDetailContent: View {
                 .accessibilityIdentifier("bean-jar-share")
                 .ledgerBottomBar()
         } else if jar.isCurrent, let navigation {
-            Button(shelfText.string("expense.entry.action")) { navigation.openEntry() }
+            Button(shelfText.string("expense.entry.action")) {
+                ReviewPromptStore.shared.discardSeenJar()
+                navigation.openEntry()
+            }
                 .buttonStyle(OnboardingPrimaryButtonStyle())
                 .accessibilityIdentifier("bean-jar-add-entry")
                 .ledgerBottomBar()

@@ -221,6 +221,11 @@ final class BackupExportService {
             return lhs.id.uuidString < rhs.id.uuidString
         }
 
+        let budgets = try context.fetch(FetchDescriptor<SpendingBudget>()).sorted { lhs, rhs in
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+
         let preference = try context.canonicalBookkeepingPreference()
         return BackupFile(
             exportedAt: exportedAt,
@@ -233,7 +238,8 @@ final class BackupExportService {
             bookkeepingPreference: preference.map(BackupBookkeepingPreference.init),
             categories: categories.map(BackupCategory.init),
             recurringRules: recurringRules.map(BackupRecurringRule.init),
-            subscriptions: subscriptions.map(BackupSubscription.init)
+            subscriptions: subscriptions.map(BackupSubscription.init),
+            budgets: budgets.map(BackupBudget.init)
         )
     }
 

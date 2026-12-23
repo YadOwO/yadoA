@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// “我的 › 每日签到”：连签天数与今天的签到、本月补签卡，待开的礼包，各档礼包还差几天，按月翻看的签到日历，以及签到规则。
@@ -13,6 +14,7 @@ struct CheckInView: View {
     /// 点数充值，这里只用它折算礼包价值；预览中没有注入时为 nil。
     @Environment(AIPointsShop.self) private var shop: AIPointsShop?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.modelContext) private var modelContext
 
     /// 日历正在显示的月份；还没拿到签到状态时为 nil。
     @State private var displayedMonth: CheckInCalendarMonth?
@@ -38,6 +40,9 @@ struct CheckInView: View {
     /// 刚签到得到、等庆祝结束后要开的礼包。
     @State private var pendingGift: AICheckInGift?
 
+    /// 这个月记过账的天数，数到够拿记账礼包为止；还没数完时为 nil。
+    @State private var ledgerDayCount: Int?
+
     /// 正在开的礼包，非空时弹出开礼包的整屏。
     @State private var openingGift: AICheckInGift?
 
@@ -47,8 +52,8 @@ struct CheckInView: View {
                 streakCard
 
                 if let status {
-                    if !status.gifts.isEmpty {
-                        giftsSection(status.gifts)
+                    if let gifts = points?.unopenedGifts, !gifts.isEmpty {
+                        giftsSection(gifts)
                     }
                     if !status.giftTiers.isEmpty {
                         milestonesSection(status)
@@ -71,6 +76,8 @@ struct CheckInView: View {
         .navigationTitle(text("checkIn.title"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await reload() }
+        .refreshesLedgerGift()
+        .task { ledgerDayCount = await LedgerGift.recordedDays(in: LedgerGift.months().current, context: modelContext) }
         .task(id: authStore.isAuthenticated) { await reload() }
         // 在后台准备点数价值，只影响礼包里的「价值 ¥X」；不放进 reload()，免得拖慢签到状态和日历
         .task(id: authStore.isAuthenticated) { await shop?.refreshIfNeeded() }
@@ -365,10 +372,10 @@ struct CheckInView: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    /// 礼包行的说明：连签几天获得；开过一次的再写还能开几次。
+    /// 礼包行的说明：怎么得到的；开过一次的再写还能开几次。
     private func giftDetail(_ gift: AICheckInGift) -> String {
         let earned = AccountLocalization.formatted(
-            "checkIn.gift.earned",
+            gift.tier.earnedKey,
             value: gift.streak.formatted(.number.locale(locale)),
             locale: locale
         )
@@ -381,44 +388,67 @@ struct CheckInView: View {
         return "\(earned) · \(left)"
     }
 
-    // MARK: - 连签礼包进度
+    // MARK: - 礼包进度
 
-    /// 各档礼包：规则和离下一个还差几天。
+    /// 各档连签礼包和记账礼包：规则和离下一个还差几天。
     private func milestonesSection(_ status: AICheckInStatus) -> some View {
         ProfileSettingsSection("checkIn.milestones.section") {
             ForEach(Array(status.giftTiers.enumerated()), id: \.offset) { index, rule in
                 if index > 0 {
                     ProfileSettingsRowDivider()
                 }
-                milestoneRow(rule, status: status)
+                milestoneRow(
+                    tier: rule.tier,
+                    trailing: daysLeftText(rule, status: status),
+                    detail: ruleText(rule),
+                    progress: rule.progress(streak: status.streak)
+                )
+            }
+            if let ledgerDayCount {
+                ProfileSettingsRowDivider()
+                milestoneRow(
+                    tier: .ledger,
+                    trailing: ledgerProgressText(days: ledgerDayCount),
+                    detail: AccountLocalization.formatted(
+                        "checkIn.milestone.ledger.rule",
+                        value: LedgerGift.requiredDays.formatted(.number.locale(locale)),
+                        locale: locale
+                    ),
+                    progress: Double(ledgerDayCount) / Double(LedgerGift.requiredDays)
+                )
             }
         }
     }
 
     /// 一档礼包的进度行。
-    private func milestoneRow(_ rule: AICheckInGiftRule, status: AICheckInStatus) -> some View {
-        let progress = rule.progress(streak: status.streak)
-        return HStack(alignment: .top, spacing: 14) {
-            CheckInGiftBox(tier: rule.tier)
+    ///
+    /// - Parameters:
+    ///   - tier: 礼包档位。
+    ///   - trailing: 右边写的进度，例如“再签 3 天”。
+    ///   - detail: 名称下面的规则。
+    ///   - progress: 进度条，0 到 1。
+    private func milestoneRow(tier: AICheckInGiftTier, trailing: String, detail: String, progress: Double) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            CheckInGiftBox(tier: tier)
                 .frame(width: 40, height: 40)
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(text(rule.tier.titleKey))
+                    Text(text(tier.titleKey))
                         .font(.body.weight(.semibold))
                     Spacer(minLength: 8)
-                    Text(daysLeftText(rule, status: status))
+                    Text(trailing)
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(rule.tier.tint)
+                        .foregroundStyle(tier.tint)
                         .multilineTextAlignment(.trailing)
                 }
 
-                Text(ruleText(rule))
+                Text(detail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                CheckInProgressBar(progress: progress, tint: rule.tier.tint, seed: rule.tier.artSeed)
+                CheckInProgressBar(progress: progress, tint: tier.tint, seed: tier.artSeed)
                     .frame(height: 8)
                     .animation(reduceMotion ? nil : .snappy, value: progress)
             }
@@ -436,6 +466,16 @@ struct CheckInView: View {
         }
         return AccountLocalization.formatted(
             "checkIn.milestone.daysLeft",
+            value: days.formatted(.number.locale(locale)),
+            locale: locale
+        )
+    }
+
+    /// 记账礼包的进度：“本月已记 3 天”，记满后“本月已记满”。
+    private func ledgerProgressText(days: Int) -> String {
+        guard days < LedgerGift.requiredDays else { return text("checkIn.milestone.ledger.done") }
+        return AccountLocalization.formatted(
+            "checkIn.milestone.ledger.days",
             value: days.formatted(.number.locale(locale)),
             locale: locale
         )
@@ -530,6 +570,7 @@ struct CheckInView: View {
         if !status.giftTiers.isEmpty {
             lines.append(text("checkIn.rules.streak"))
             lines.append(text("checkIn.rules.gifts"))
+            lines.append(text("checkIn.rules.ledgerGift"))
         }
         if let protection = status.protection, protection.isEnabled {
             lines.append(

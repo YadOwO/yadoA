@@ -461,6 +461,9 @@ nonisolated enum AICheckInGiftTier: String, Decodable, Equatable, Hashable, Send
     /// 年度礼包：每连签 365 天一个，可以开两次。
     case yearly
 
+    /// 记账礼包：一个月里有 7 天记过账就送一个，和连签无关。有没有由本机账本和服务端一起定（`LedgerGift`），不在签到状态里返回。
+    case ledger
+
     /// 客户端还不认识的档位。
     case unknown
 
@@ -477,6 +480,7 @@ nonisolated enum AICheckInGiftTier: String, Decodable, Equatable, Hashable, Send
         case "check_in_gift_weekly": self = .weekly
         case "check_in_gift_monthly": self = .monthly
         case "check_in_gift_yearly": self = .yearly
+        case "ledger_gift": self = .ledger
         default: return nil
         }
     }
@@ -487,6 +491,7 @@ nonisolated enum AICheckInGiftTier: String, Decodable, Equatable, Hashable, Send
         case .weekly: "check_in_gift_weekly"
         case .monthly: "check_in_gift_monthly"
         case .yearly: "check_in_gift_yearly"
+        case .ledger: "ledger_gift"
         case .unknown: nil
         }
     }
@@ -497,8 +502,14 @@ nonisolated enum AICheckInGiftTier: String, Decodable, Equatable, Hashable, Send
         case .weekly: "checkIn.gift.weekly"
         case .monthly: "checkIn.gift.monthly"
         case .yearly: "checkIn.gift.yearly"
+        case .ledger: "checkIn.gift.ledger"
         case .unknown: "checkIn.gift.other"
         }
+    }
+
+    /// 礼包来历的本地化 key，带一个天数，例如“连签 7 天获得”“当月记账 7 天获得”。
+    var earnedKey: String {
+        self == .ledger ? "checkIn.gift.earned.ledger" : "checkIn.gift.earned"
     }
 
     /// 点数明细里打开这档礼包的标题 key，例如“签到周礼包”。
@@ -507,6 +518,7 @@ nonisolated enum AICheckInGiftTier: String, Decodable, Equatable, Hashable, Send
         case .weekly: "ai.entry.grant.weeklyGift"
         case .monthly: "ai.entry.grant.monthlyGift"
         case .yearly: "ai.entry.grant.yearlyGift"
+        case .ledger: "ai.entry.grant.ledgerGift"
         case .unknown: "ai.entry.grant"
         }
     }
@@ -520,10 +532,10 @@ nonisolated struct AICheckInGift: Decodable, Equatable, Hashable, Identifiable, 
     /// 礼包档位。
     let tier: AICheckInGiftTier
 
-    /// 得到礼包时的连签天数。
+    /// 得到礼包时的连签天数；记账礼包为当月记过账的天数。
     let streak: Int
 
-    /// 得到礼包的签到日，`YYYY-MM-DD`。
+    /// 得到礼包的签到日，`YYYY-MM-DD`；记账礼包为所属的月份，`YYYY-MM`。
     let checkInDate: String
 
     /// 一共可以打开几次。
@@ -684,6 +696,64 @@ nonisolated struct AICheckInGiftOpenResult: Decodable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         gift = try container.decode(AICheckInGift.self, forKey: .gift)
         seq = try container.decode(Int.self, forKey: .seq)
+        points = try container.decode(Int.self, forKey: .points)
+        isDuplicate = try container.decode(Bool.self, forKey: .isDuplicate)
+        balance = try container.decode(Int.self, forKey: .balance)
+        createdAt = try AICheckInTime.decode(.createdAt, in: container)
+        expiresAt = try AICheckInTime.decode(.expiresAt, in: container)
+    }
+}
+
+// MARK: - 记账礼包
+
+/// 记账礼包的状态，`GET /v1/billing/ledger-gift` 的响应。
+///
+/// 服务端只知道哪个月没领过，不知道有没有记满；记没记满由 `LedgerGift` 按本机账本算。
+nonisolated struct AILedgerGiftStatus: Decodable, Equatable, Sendable {
+    /// 还没领过、现在可以开的月份，`YYYY-MM`，最多是这个月和上个月；这个月日子还不够时不列。
+    let openableMonths: [String]
+
+    /// 点数的有效期（天），从打开时刻起算。
+    let validDays: Int
+}
+
+/// 打开记账礼包的结果，`POST /v1/billing/ledger-gift/open` 的响应。
+nonisolated struct AILedgerGiftOpenResult: Decodable, Equatable, Sendable {
+    /// 哪个月的礼包，`YYYY-MM`。
+    let month: String
+
+    /// 送的点数。
+    let points: Int
+
+    /// 这个月的早已打开过时为 true，此时点数和时间是当时的值，没有重复入账。
+    let isDuplicate: Bool
+
+    /// 当前余额；重复打开时也是服务端此刻的余额。
+    let balance: Int
+
+    /// 打开（到账）时刻。
+    let createdAt: Date
+
+    /// 这次点数的过期时刻。
+    let expiresAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case month, points, isDuplicate, balance, createdAt, expiresAt
+    }
+
+    /// 逐字段创建，供测试使用。
+    init(month: String, points: Int, isDuplicate: Bool, balance: Int, createdAt: Date, expiresAt: Date) {
+        self.month = month
+        self.points = points
+        self.isDuplicate = isDuplicate
+        self.balance = balance
+        self.createdAt = createdAt
+        self.expiresAt = expiresAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        month = try container.decode(String.self, forKey: .month)
         points = try container.decode(Int.self, forKey: .points)
         isDuplicate = try container.decode(Bool.self, forKey: .isDuplicate)
         balance = try container.decode(Int.self, forKey: .balance)

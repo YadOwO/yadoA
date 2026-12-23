@@ -332,6 +332,10 @@ final class LocalCategoryRepository {
             try context.migrateRecurringRules(categoryKey: key, direction: direction, to: BookkeepingCategoryKey.other)
             row.replacementKey = nil
         }
+        // 分类没了，只管它的预算也跟着取消；流水迁去的分类不接手这笔预算
+        if direction == .expense, let budget = try context.spendingBudget(id: SpendingBudget.id(categoryKey: key)) {
+            context.delete(budget)
+        }
         row.deletedAt = now
         row.updatedAt = now
         try context.saveOrRollback(beforeSave: beforeSave)

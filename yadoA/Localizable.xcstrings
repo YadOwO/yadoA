@@ -4966,6 +4966,30 @@
         }
       }
     },
+    "account.management.export.done" : {
+      "comment" : "备份存好或发出后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup exported"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份已导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備份已匯出"
+          }
+        }
+      }
+    },
     "account.management.export.error" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12597,6 +12621,30 @@
         }
       }
     },
+    "ai.entry.grant.ledgerGift" : {
+      "comment" : "明细中打开记账礼包的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包"
+          }
+        }
+      }
+    },
     "ai.entry.grant.weeklyGift" : {
       "comment" : "明细中打开签到周礼包的标题",
       "extractionState" : "manual",
@@ -19200,6 +19248,30 @@
         }
       }
     },
+    "bill.share.saved" : {
+      "comment" : "分享图存进相册后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存到相册"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存到相簿"
+          }
+        }
+      }
+    },
     "bill.share.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24972,6 +25044,1206 @@
         }
       }
     },
+    "budget.category.add" : {
+      "comment" : "给一个分类单独设预算",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Category"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单独设一个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單獨設一個"
+          }
+        }
+      }
+    },
+    "budget.category.left_format" : {
+      "comment" : "分类预算还剩多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還剩 %@"
+          }
+        }
+      }
+    },
+    "budget.category.over_format" : {
+      "comment" : "分类预算超了多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超了 %@"
+          }
+        }
+      }
+    },
+    "budget.category.title" : {
+      "comment" : "预算页分类预算的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categories"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類"
+          }
+        }
+      }
+    },
+    "budget.chart.accessibility" : {
+      "comment" : "读屏：预算页的坡，上下轻扫一天天看",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Money left, day by day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天还剩多少"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天還剩多少"
+          }
+        }
+      }
+    },
+    "budget.edit" : {
+      "comment" : "预算页右上角：改总预算",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改預算"
+          }
+        }
+      }
+    },
+    "budget.failed" : {
+      "comment" : "预算保存失败",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没保存上，请再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有儲存成功，請再試一次。"
+          }
+        }
+      }
+    },
+    "budget.guide.bean" : {
+      "comment" : "首页预算引导：豆子是什么",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bean is today and moves a step each day. On the bold part, you’re doing fine. On the faint part, you’re spending too fast."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆子是今天，每天往前走一步。站在浓的那段，花得不快；落在淡的那段，就是花快了。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆子是今天，每天往前走一步。站在濃的那段，花得不快；落在淡的那段，就是花快了。"
+          }
+        }
+      }
+    },
+    "budget.guide.line" : {
+      "comment" : "首页预算引导：线是什么",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bold line is what you can still spend. It fades a little with every expense."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浓的线是还能花的，每花一笔就淡掉一截。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "濃的線是還能花的，每花一筆就淡掉一截。"
+          }
+        }
+      }
+    },
+    "budget.guide.title" : {
+      "comment" : "首页预算引导小卡的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Frame Is Your Budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这圈线就是你的预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這圈線就是你的預算"
+          }
+        }
+      }
+    },
+    "budget.home.daily_format" : {
+      "comment" : "首页汇总框：每天约多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ a day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天约 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天約 %@"
+          }
+        }
+      }
+    },
+    "budget.home.days_left_format" : {
+      "comment" : "首页汇总框：花超后还有几天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days left: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个月还有 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個月還有 %@ 天"
+          }
+        }
+      }
+    },
+    "budget.home.hint" : {
+      "comment" : "读屏：点汇总框打开预算",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟預算"
+          }
+        }
+      }
+    },
+    "budget.home.left_format" : {
+      "comment" : "首页汇总框：还能花多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还能花 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還能花 %@"
+          }
+        }
+      }
+    },
+    "budget.home.over_format" : {
+      "comment" : "首页汇总框：花超多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超了 %@"
+          }
+        }
+      }
+    },
+    "budget.left" : {
+      "comment" : "预算页大字上面的小标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left to spend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还能花"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還能花"
+          }
+        }
+      }
+    },
+    "budget.left.detail_format" : {
+      "comment" : "剩几天、每天约多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days left: %1$@ · about %2$@ a day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到月底还有 %1$@ 天，每天约 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到月底還有 %1$@ 天，每天約 %2$@"
+          }
+        }
+      }
+    },
+    "budget.over" : {
+      "comment" : "花超时大字上面的小标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over budget this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个月超了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個月超了"
+          }
+        }
+      }
+    },
+    "budget.over.detail_format" : {
+      "comment" : "花超时的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days left: %@. A fresh line starts next month."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有 %@ 天。下个月会重新画一条线。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還有 %@ 天。下個月會重新畫一條線。"
+          }
+        }
+      }
+    },
+    "budget.pull.detail_format" : {
+      "comment" : "往下拉豆子：之后每天约多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then about %1$@ a day, %2$@ less than now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之后每天约 %1$@，比现在少 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後每天約 %1$@，比現在少 %2$@"
+          }
+        }
+      }
+    },
+    "budget.pull.short_detail" : {
+      "comment" : "往下拉豆子：不够花了的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That's more than you have left this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个月就不够了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個月就不夠了"
+          }
+        }
+      }
+    },
+    "budget.pull.short_format" : {
+      "comment" : "往下拉豆子：不够花了",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Short by %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超 %@"
+          }
+        }
+      }
+    },
+    "budget.pull.title_format" : {
+      "comment" : "往下拉豆子：假设再花多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you spend %@ more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要是再花 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要是再花 %@"
+          }
+        }
+      }
+    },
+    "budget.remove" : {
+      "comment" : "取消一条预算",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove This Budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消这个预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消這個預算"
+          }
+        }
+      }
+    },
+    "budget.remove.message" : {
+      "comment" : "取消总预算的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category budgets are kept and come back if you set a monthly budget again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类预算会留着，以后再设每月预算时还在。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類預算會留著，以後再設每月預算時還在。"
+          }
+        }
+      }
+    },
+    "budget.remove.title" : {
+      "comment" : "取消总预算的确认",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove your monthly budget?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消每月预算？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消每月預算？"
+          }
+        }
+      }
+    },
+    "budget.ruler.accessibility" : {
+      "comment" : "读屏：定预算的尺子",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月預算"
+          }
+        }
+      }
+    },
+    "budget.runs_out_format" : {
+      "comment" : "照现在的速度哪天花完，参数是日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gone by %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@花完"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@花完"
+          }
+        }
+      }
+    },
+    "budget.scrub.future_detail" : {
+      "comment" : "左右滑：以后某一天还剩多少的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What should be left by then"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到那天还剩这么多"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到那天還剩這麼多"
+          }
+        }
+      }
+    },
+    "budget.scrub.future_title_format" : {
+      "comment" : "左右滑：以后某一天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, if you follow the line"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，照这条线花"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，照這條線花"
+          }
+        }
+      }
+    },
+    "budget.scrub.past_detail_format" : {
+      "comment" : "左右滑：过去某一天花了多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent %@ that day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那天花了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那天花了 %@"
+          }
+        }
+      }
+    },
+    "budget.set.amount.hint" : {
+      "comment" : "读屏：金额可以点开输入",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Double-tap to type an amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点两下，直接输入金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點兩下，直接輸入金額"
+          }
+        }
+      }
+    },
+    "budget.set.average_format" : {
+      "comment" : "尺子上的参照：前几个月平均支出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近几个月平均 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近幾個月平均 %@"
+          }
+        }
+      }
+    },
+    "budget.set.category_format" : {
+      "comment" : "定分类预算时的问句，参数是分类名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: how much each month?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，每个月打算花多少"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，每個月打算花多少"
+          }
+        }
+      }
+    },
+    "budget.set.confirm" : {
+      "comment" : "定预算的主按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就这么定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就這麼定"
+          }
+        }
+      }
+    },
+    "budget.set.daily_format" : {
+      "comment" : "定预算时金额下面一行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ a day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均每天 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均每天 %@"
+          }
+        }
+      }
+    },
+    "budget.set.hint" : {
+      "comment" : "定预算、金额为零时的提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag the ruler left or right"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右拖动尺子"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右拖動尺子"
+          }
+        }
+      }
+    },
+    "budget.set.last_month_format" : {
+      "comment" : "尺子上的参照：上个月的支出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last month %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上个月 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上個月 %@"
+          }
+        }
+      }
+    },
+    "budget.set.skip" : {
+      "comment" : "定预算页：先不设",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先不设"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先不設"
+          }
+        }
+      }
+    },
+    "budget.set.total" : {
+      "comment" : "定总预算时的问句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much do you plan to spend each month?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个月打算花多少"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個月打算花多少"
+          }
+        }
+      }
+    },
+    "budget.tip" : {
+      "comment" : "预算页手势提示，用过一次就不再显示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pull the bean down to try a purchase, or slide sideways to see each day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "往下拉豆子，试试再花一笔；左右滑，看每一天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "往下拉豆子，試試再花一筆；左右滑，看每一天"
+          }
+        }
+      }
+    },
+    "budget.title" : {
+      "comment" : "预算页标题与“我的”入口",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預算"
+          }
+        }
+      }
+    },
+    "budget.title.month_format" : {
+      "comment" : "预算页标题，参数是月份短名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@預算"
+          }
+        }
+      }
+    },
+    "budget.toast.changed" : {
+      "comment" : "改了总预算后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget updated"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预算改好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預算改好了"
+          }
+        }
+      }
+    },
+    "budget.toast.changed.category_format" : {
+      "comment" : "改了分类预算后的轻提示，参数是分类名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ budget updated"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@预算改好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@預算改好了"
+          }
+        }
+      }
+    },
+    "budget.toast.removed" : {
+      "comment" : "取消总预算后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget removed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预算已取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預算已取消"
+          }
+        }
+      }
+    },
+    "budget.toast.removed.category_format" : {
+      "comment" : "取消分类预算后的轻提示，参数是分类名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ budget removed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@预算已取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@預算已取消"
+          }
+        }
+      }
+    },
+    "budget.toast.set" : {
+      "comment" : "总预算第一次定好后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget set"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预算定好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預算定好了"
+          }
+        }
+      }
+    },
+    "budget.toast.set.category_format" : {
+      "comment" : "分类预算定好后的轻提示，参数是分类名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ budget set"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@预算定好了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@預算定好了"
+          }
+        }
+      }
+    },
+    "budget.today" : {
+      "comment" : "预算页横轴上的今天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
     "category.delete.action" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25543,6 +26815,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增分類"
+          }
+        }
+      }
+    },
+    "category.management.added" : {
+      "comment" : "新增分类后的轻提示，参数是分类名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加「%@」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已新增「%@」"
           }
         }
       }
@@ -27058,6 +28354,54 @@
         }
       }
     },
+    "checkIn.gift.earned.ledger" : {
+      "comment" : "记账礼包的来历，%@ 为当月记过账的天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For logging on %@ days in a month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当月记账 %@ 天获得"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當月記帳 %@ 天獲得"
+          }
+        }
+      }
+    },
+    "checkIn.gift.ledger" : {
+      "comment" : "每月记账满 7 天得到的礼包名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging Gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包"
+          }
+        }
+      }
+    },
     "checkIn.gift.monthly" : {
       "comment" : "连签 30 天得到的礼包名称",
       "extractionState" : "manual",
@@ -27370,6 +28714,78 @@
         }
       }
     },
+    "checkIn.milestone.ledger.days" : {
+      "comment" : "记账礼包进度，%@ 为这个月记过账的天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days logged: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已记 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已記 %@ 天"
+          }
+        }
+      }
+    },
+    "checkIn.milestone.ledger.done" : {
+      "comment" : "记账礼包进度：这个月记满了",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已记满"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已記滿"
+          }
+        }
+      }
+    },
+    "checkIn.milestone.ledger.rule" : {
+      "comment" : "记账礼包规则，%@ 为一个月要记过账的天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log on %@ days in a month · random points"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月记账满 %@ 天 · 随机点数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月記帳滿 %@ 天 · 隨機點數"
+          }
+        }
+      }
+    },
     "checkIn.milestone.maxValue" : {
       "comment" : "签到页礼包里程碑规则末尾的最高价值（这档礼包所有开启次数的点数上限合计折算），%@ 为已按当地货币格式化的金额",
       "extractionState" : "manual",
@@ -27497,19 +28913,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streak Gifts"
+            "value" : "Gifts"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "连签礼包"
+            "value" : "礼包进度"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連簽禮包"
+            "value" : "禮包進度"
           }
         }
       }
@@ -28049,19 +29465,43 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gifts never expire. Their points are valid from the moment you open them."
+            "value" : "Streak gifts never expire. Points from any gift are valid from the moment you open it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "礼包不会过期，什么时候开都行；点数的有效期从打开时算起。"
+            "value" : "连签礼包不会过期，什么时候开都行；礼包点数的有效期从打开时算起。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "禮包不會過期，什麼時候開都行；點數的有效期限從開啟時算起。"
+            "value" : "連簽禮包不會過期，什麼時候開都行；禮包點數的有效期限從開啟時算起。"
+          }
+        }
+      }
+    },
+    "checkIn.rules.ledgerGift" : {
+      "comment" : "签到规则：记账礼包",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The logging gift doesn't depend on check-ins. You can get one each month, and it can be opened until the end of the next month."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包和签到无关，每月一个，下个月底前都能开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包和簽到無關，每月一個，下個月底前都能開。"
           }
         }
       }
@@ -29804,6 +31244,78 @@
         }
       }
     },
+    "developer.budget.done" : {
+      "comment" : "开发页：预算测试按钮点完后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done. Check the Ledger tab."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好了，回记账页看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好了，回記帳頁看"
+          }
+        }
+      }
+    },
+    "developer.budget.moveBean" : {
+      "comment" : "开发页：豆子退回昨天，回首页再走一步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roll the Bean Again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆子重新走一步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "豆子重新走一步"
+          }
+        }
+      }
+    },
+    "developer.budget.resetTips" : {
+      "comment" : "开发页：预算的画圈和引导重新来一遍",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Budget Guide Again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预算引导重新弹一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預算引導重新彈一次"
+          }
+        }
+      }
+    },
     "developer.checkIn.cardUsed" : {
       "comment" : "开发页签到测试：昨天漏签且本月补签卡已用；%@ 为连签天数",
       "extractionState" : "manual",
@@ -30152,6 +31664,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一直顯示"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.done.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift reset. Open it again from the Ledger tab."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "礼包已重置，回记账页可以再开一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "禮包已重設，回記帳頁可以再開一次。"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev environment only. To go through it all: turn on the switch, reset the gift and the rating prompt, then open the gift from the Ledger tab. Before the 6th of a month, the server won’t open that month’s gift. TestFlight builds never show the rating prompt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 环境可用。从头走一遍：打开开关，重置礼包和评分，再回记账页开礼包。每月 6 号之前服务端不给开当月的礼包。TestFlight 包不会显示评分弹窗。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 環境可用。從頭走一遍：打開開關，重設禮包和評分，再回記帳頁開禮包。每月 6 號之前伺服器不給開當月的禮包。TestFlight 包不會顯示評分彈窗。"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treat This Month as Complete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当作这个月已记满 7 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當作這個月已記滿 7 天"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Logging Gift (Clears Check-ins)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "礼包重新开一次（会清空签到记录）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "禮包重新開一次（會清空簽到紀錄）"
+          }
+        }
+      }
+    },
+    "developer.ledgerGift.status" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包"
           }
         }
       }
@@ -30538,6 +32165,121 @@
         }
       }
     },
+    "developer.reviewPrompt.almost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Logged Days to 13 (Next Entry Prompts)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账天数设为 13 天（再记一笔就弹评分）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳天數設為 13 天（再記一筆就彈評分）"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.done.almost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set to 13 days. Log one entry, or view a finished jar, to see the prompt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已设为 13 天。再记一笔，或看完一罐盖好的豆子，就会弹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已設為 13 天。再記一筆，或看完一罐蓋好的豆子，就會彈。"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.done.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating prompt reset. It appears after you collect the next gift."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评分已重置，下次收下记账礼包后会弹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評分已重設，下次收下記帳禮包後會彈。"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Rating Prompt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评分重新弹一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評分重新彈一次"
+          }
+        }
+      }
+    },
+    "developer.reviewPrompt.status" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating prompt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评分弹窗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評分彈窗"
+          }
+        }
+      }
+    },
     "developer.section.account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30650,6 +32392,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "節日裝飾"
+          }
+        }
+      }
+    },
+    "developer.section.ledgerGift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging Gift & Rating Testing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包与评分测试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包與評分測試"
           }
         }
       }
@@ -33319,6 +35084,30 @@
         }
       }
     },
+    "feedback.loadOlder.failed" : {
+      "comment" : "更早的反馈消息没加载出来",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load earlier messages"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没加载出来，请再试一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "載入失敗，請再試一次"
+          }
+        }
+      }
+    },
     "feedback.message.delete" : {
       "comment" : "发送失败的反馈消息菜单：删除",
       "extractionState" : "manual",
@@ -33742,6 +35531,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇月份"
+          }
+        }
+      }
+    },
+    "home.ledgerGift.hint" : {
+      "comment" : "首页明细最上面一行：有记账礼包可以开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your logging gift is here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包到了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包到了"
           }
         }
       }
@@ -37089,6 +38902,54 @@
         }
       }
     },
+    "membership.perk.categoryBudgets.detail" : {
+      "comment" : "会员权益",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separate monthly limits for dining, shopping, and more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "餐饮、购物单独设每月预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "餐飲、購物單獨設每月預算"
+          }
+        }
+      }
+    },
+    "membership.perk.categoryBudgets.title" : {
+      "comment" : "会员权益",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category budgets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類預算"
+          }
+        }
+      }
+    },
     "membership.perk.excelExport.detail" : {
       "comment" : "会员权益说明：导出为 Excel",
       "extractionState" : "manual",
@@ -38069,6 +39930,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分類統計"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBudgets.detail" : {
+      "comment" : "会员功能演示：分类预算",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your monthly budget is free. Members can also set one for each category."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月总预算免费用，会员还能给每个分类单独设。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月總預算免費用，會員還能給每個分類單獨設。"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBudgets.point1" : {
+      "comment" : "会员功能演示：分类预算的要点",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See which category is running out first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪一类快花完了，一眼看得到"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪一類快花完了，一眼看得到"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBudgets.point2" : {
+      "comment" : "会员功能演示：分类预算的要点",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set limits only for the categories you care about"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只给想管的分类设，其他不用管"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只給想管的分類設，其他不用管"
+          }
+        }
+      }
+    },
+    "membership.preview.categoryBudgets.title" : {
+      "comment" : "会员功能演示：分类预算",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category Budgets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类预算"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類預算"
           }
         }
       }
@@ -39768,6 +41725,174 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歡迎成為會員"
+          }
+        }
+      }
+    },
+    "offerCode.action" : {
+      "comment" : "打开 Apple 兑换框的按钮（会员页顶栏、AI 点数页）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redeem Code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換碼"
+          }
+        }
+      }
+    },
+    "offerCode.toast.failed" : {
+      "comment" : "兑换没有完成的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't redeem the code. Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换没完成，请稍后再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換沒完成，請稍後再試"
+          }
+        }
+      }
+    },
+    "offerCode.toast.membershipRedeemed" : {
+      "comment" : "现有会员用兑换码兑换成功的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功"
+          }
+        }
+      }
+    },
+    "offerCode.toast.membershipStarted" : {
+      "comment" : "用兑换码新开通会员的轻提示（不在会员页时）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. Membership is active."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，会员已开通"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，會員已開通"
+          }
+        }
+      }
+    },
+    "offerCode.toast.points_format" : {
+      "comment" : "用兑换码兑到点数的轻提示，%@ 是入账的点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. %@ points added."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，%@ 点已到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，%@ 點已入帳"
+          }
+        }
+      }
+    },
+    "offerCode.toast.pointsAfterSignIn" : {
+      "comment" : "没登录时兑到点数的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. Sign in to get your points."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，登录后点数到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，登入後點數入帳"
+          }
+        }
+      }
+    },
+    "offerCode.toast.pointsDelayed" : {
+      "comment" : "兑到点数但服务端暂时没确认的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. Points will arrive shortly."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，点数稍后到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，點數稍後入帳"
           }
         }
       }
@@ -58432,6 +60557,30 @@
         }
       }
     },
+    "local_data.export.done" : {
+      "comment" : "导出原始账本文件后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger file exported"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本文件已导出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本檔案已匯出"
+          }
+        }
+      }
+    },
     "local_data.export.error.title" : {
       "comment" : "导出原始账本文件失败时弹窗的标题。",
       "extractionState" : "manual",
@@ -58476,6 +60625,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到帳本檔案，或裝置儲存空間不足。原始檔案沒有被更動。"
+          }
+        }
+      }
+    },
+    "local_data.support.mail.copied" : {
+      "comment" : "拷贝求助邮箱后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email address copied"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邮箱地址已拷贝"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子郵件地址已複製"
           }
         }
       }
@@ -58548,6 +60721,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只有下一次冷啟動會模擬帳本打不開，錯誤代碼為 NSCocoa-134110/NSCocoa-640，那次啟動內重試也一直失敗。原始帳本檔案不會被更動。開啟後把 App 從背景滑掉再重新開啟即可看到，再下一次啟動自動恢復正常。"
+          }
+        }
+      }
+    },
+    "developer.section.budget" : {
+      "comment" : "开发页：预算测试",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget Testing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预算测试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預算測試"
           }
         }
       }

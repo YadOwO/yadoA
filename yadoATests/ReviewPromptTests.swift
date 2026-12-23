@@ -2,151 +2,205 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 验证系统评分弹窗的时机：累计笔数门槛、同一版本只弹一次、两次之间的最短间隔，计数和待弹状态，以及后台截图记账留到打开 App 再判断。
+/// 验证系统评分弹窗的时机：一共只弹一次、收下记账礼包后弹、别的时候各自的天数门槛，以及后台截图记账留到打开 App 再判断。
 @Suite("评分弹窗")
 @MainActor
 struct ReviewPromptTests {
     // MARK: - 判定规则
 
-    @Test("门槛是 5 笔、间隔 120 天")
-    func usesAgreedThresholds() {
-        #expect(ReviewPromptPolicy.entryThreshold == 5)
-        #expect(ReviewPromptPolicy.minimumInterval == 120 * 24 * 60 * 60)
+    @Test("没弹过时：收下记账礼包就弹，看完罐子或分享要 7 天，记完一笔要 14 天", arguments: [
+        (0, false, false), (6, false, false), (7, true, false), (13, true, false), (14, true, true), (60, true, true),
+    ])
+    func requiresRecordedDays(days: Int, achievement: Bool, entry: Bool) {
+        let policy = ReviewPromptPolicy(recordedDayCount: days)
+        #expect(policy.shouldPrompt(at: .ledgerGift))
+        #expect(policy.shouldPrompt(at: .achievement) == achievement)
+        #expect(policy.shouldPrompt(at: .entry) == entry)
     }
 
-    @Test("没弹过时累计笔数达到门槛才弹")
-    func requiresEntryThreshold() {
-        let now = Self.day(0)
-        #expect(!ReviewPromptPolicy(successfulEntryCount: 0).shouldPrompt(currentVersion: "1.1", now: now))
-        #expect(!ReviewPromptPolicy(successfulEntryCount: 4).shouldPrompt(currentVersion: "1.1", now: now))
-        #expect(ReviewPromptPolicy(successfulEntryCount: 5).shouldPrompt(currentVersion: "1.1", now: now))
-        #expect(ReviewPromptPolicy(successfulEntryCount: 30).shouldPrompt(currentVersion: "1.1", now: now))
+    @Test("弹过就不再弹，什么时候都一样")
+    func promptsOnlyOnce() {
+        let policy = ReviewPromptPolicy(recordedDayCount: 500, promptedAt: Self.day(0))
+        #expect(!policy.shouldPrompt(at: .ledgerGift))
+        #expect(!policy.shouldPrompt(at: .achievement))
+        #expect(!policy.shouldPrompt(at: .entry))
     }
 
-    @Test("同一个营销版本弹过就不再弹，过多久都一样")
-    func skipsSameVersion() {
-        let policy = ReviewPromptPolicy(successfulEntryCount: 50, lastPromptedAt: Self.day(0), lastPromptedVersion: "1.1")
-        #expect(!policy.shouldPrompt(currentVersion: "1.1", now: Self.day(400)))
-    }
+    // MARK: - 记天数
 
-    @Test("换了版本也要距上次满 120 天才弹")
-    func requiresMinimumInterval() {
-        let policy = ReviewPromptPolicy(successfulEntryCount: 50, lastPromptedAt: Self.day(0), lastPromptedVersion: "1.1")
-        #expect(!policy.shouldPrompt(currentVersion: "1.2", now: Self.day(119)))
-        #expect(policy.shouldPrompt(currentVersion: "1.2", now: Self.day(120)))
-    }
-
-    @Test("读不到本机版本号时不弹")
-    func skipsEmptyVersion() {
-        #expect(!ReviewPromptPolicy(successfulEntryCount: 50).shouldPrompt(currentVersion: "", now: Self.day(0)))
-    }
-
-    // MARK: - 计数与待弹
-
-    @Test("累计到第 5 笔时标记待弹，0 笔不计数")
-    func marksPendingAtThreshold() throws {
-        let store = try Self.makeStore(version: "1.1")
-
-        store.recordSuccessfulEntries(3, now: Self.day(0))
+    @Test("同一天记多少笔都只算一天，0 笔不算")
+    func countsEachDayOnce() throws {
+        let store = try Self.makeStore()
         store.recordSuccessfulEntries(0, now: Self.day(0))
-        #expect(store.policy.successfulEntryCount == 3)
+        #expect(store.policy.recordedDayCount == 0)
+
+        store.recordSuccessfulEntries(30, now: Self.day(0))
+        store.recordSuccessfulEntries(1, now: Self.day(0))
+        store.recordBackgroundEntry(now: Self.day(0))
+        #expect(store.policy.recordedDayCount == 1)
         #expect(!store.isRequestPending)
 
-        store.recordSuccessfulEntries(2, now: Self.day(1))
-        #expect(store.policy.successfulEntryCount == 5)
+        // 中间空几天没关系，不要求连续
+        store.recordSuccessfulEntries(1, now: Self.day(5))
+        #expect(store.policy.recordedDayCount == 2)
+    }
+
+    @Test("一直没碰上有成就感的时候，第 14 天记完一笔才待弹")
+    func entryPromptsAtFourteenDays() throws {
+        let store = try Self.makeStore()
+        Self.recordDays(13, in: store)
+        #expect(!store.isRequestPending)
+
+        store.recordSuccessfulEntries(1, now: Self.day(13))
         #expect(store.isRequestPending)
     }
 
-    @Test("弹出后记下时间和版本，同一版本之后再记账不再待弹")
-    func markPromptedStopsSameVersion() throws {
-        let defaults = try Self.isolatedDefaults()
-        let store = ReviewPromptStore(defaults: defaults, currentVersion: "1.1", isEnabled: true)
-        store.recordSuccessfulEntries(5, now: Self.day(0))
-        #expect(store.isRequestPending)
+    // MARK: - 有成就感的时候
 
+    @Test("看完盖好的一罐，离开时才待弹；没停下来看的不弹")
+    func jarPromptsAfterLeaving() throws {
+        let store = try Self.makeStore()
+        Self.recordDays(7, in: store)
+
+        store.finishJarViewing()
+        #expect(!store.isRequestPending)
+
+        store.markFinishedJarSeen()
+        #expect(!store.isRequestPending)
+        store.finishJarViewing()
+        #expect(store.isRequestPending)
+    }
+
+    @Test("从罐子页接着去看报告、去记一笔时不弹")
+    func discardedJarDoesNotPrompt() throws {
+        let store = try Self.makeStore()
+        Self.recordDays(7, in: store)
+        store.markFinishedJarSeen()
+        store.discardSeenJar()
+        store.finishJarViewing()
+        #expect(!store.isRequestPending)
+    }
+
+    @Test("没记满 7 天时看完罐子不弹，这次看过的也不留到以后")
+    func jarNeedsEnoughDays() throws {
+        let store = try Self.makeStore()
+        Self.recordDays(6, in: store)
+        store.markFinishedJarSeen()
+        store.finishJarViewing()
+        #expect(!store.isRequestPending)
+
+        store.recordSuccessfulEntries(1, now: Self.day(6))
+        store.finishJarViewing()
+        #expect(!store.isRequestPending)
+    }
+
+    @Test("分享图存好或发出后，记满 7 天的待弹")
+    func sharePromptsAtSevenDays() throws {
+        let store = try Self.makeStore()
+        Self.recordDays(6, in: store)
+        store.recordShare()
+        #expect(!store.isRequestPending)
+
+        store.recordSuccessfulEntries(1, now: Self.day(6))
+        store.recordShare()
+        #expect(store.isRequestPending)
+    }
+
+    // MARK: - 记账礼包
+
+    @Test("收下记账礼包就待弹，不用另外记满天数")
+    func ledgerGiftPrompts() throws {
+        let store = try Self.makeStore()
+        store.recordLedgerGiftCollected()
+        #expect(store.isRequestPending)
+    }
+
+    // MARK: - 弹出与放弃
+
+    @Test("弹过以后，下个月的礼包、分享、记账都不再待弹，重开 App 也一样")
+    func markPromptedStopsForever() throws {
+        let defaults = try Self.isolatedDefaults()
+        let store = ReviewPromptStore(defaults: defaults, isEnabled: true)
+        store.recordLedgerGiftCollected()
         store.markPrompted(now: Self.day(0))
         #expect(!store.isRequestPending)
-        #expect(store.policy.lastPromptedVersion == "1.1")
-        #expect(store.policy.lastPromptedAt == Self.day(0))
+        #expect(store.policy.promptedAt == Self.day(0))
 
-        store.recordSuccessfulEntries(1, now: Self.day(200))
-        #expect(!store.isRequestPending)
-
-        // 升级到新版本：满 120 天后再记一笔才待弹
-        let upgraded = ReviewPromptStore(defaults: defaults, currentVersion: "1.2", isEnabled: true)
-        upgraded.recordSuccessfulEntries(1, now: Self.day(100))
-        #expect(!upgraded.isRequestPending)
-        upgraded.recordSuccessfulEntries(1, now: Self.day(121))
-        #expect(upgraded.isRequestPending)
+        let relaunched = ReviewPromptStore(defaults: defaults, isEnabled: true)
+        Self.recordDays(200, in: relaunched)
+        relaunched.recordShare()
+        relaunched.recordLedgerGiftCollected()
+        #expect(!relaunched.isRequestPending)
     }
 
-    @Test("等不到合适时机放弃时不记为弹过，下次记账成功还会待弹")
+    @Test("旧版本弹过的人升级后也不再弹")
+    func honorsPromptFromOlderVersions() throws {
+        let defaults = try Self.isolatedDefaults()
+        defaults.set(Self.day(0), forKey: "reviewPrompt.lastPromptedAt")
+        let store = ReviewPromptStore(defaults: defaults, isEnabled: true)
+        store.recordLedgerGiftCollected()
+        #expect(!store.isRequestPending)
+    }
+
+    @Test("等不到合适时机放弃时不记为弹过，下次还会待弹")
     func cancelPendingKeepsEligibility() throws {
-        let store = try Self.makeStore(version: "1.1")
-        store.recordSuccessfulEntries(5, now: Self.day(0))
+        let store = try Self.makeStore()
+        Self.recordDays(14, in: store)
         store.cancelPending()
         #expect(!store.isRequestPending)
-        #expect(store.policy.lastPromptedAt == nil)
+        #expect(store.policy.promptedAt == nil)
 
-        store.recordSuccessfulEntries(1, now: Self.day(0))
+        store.recordSuccessfulEntries(1, now: Self.day(13))
         #expect(store.isRequestPending)
     }
 
-    @Test("未启用（UI 自动化）时不计数也不待弹")
-    func disabledStoreIgnoresEntries() throws {
-        let store = try ReviewPromptStore(defaults: Self.isolatedDefaults(), currentVersion: "1.1", isEnabled: false)
-        store.recordSuccessfulEntries(10, now: Self.day(0))
-        store.recordBackgroundEntry()
-        store.evaluateBackgroundEntries(now: Self.day(0))
-        #expect(store.policy.successfulEntryCount == 0)
+    @Test("未启用（UI 自动化）时不记天数也不待弹")
+    func disabledStoreIgnoresEverything() throws {
+        let store = try ReviewPromptStore(defaults: Self.isolatedDefaults(), isEnabled: false)
+        Self.recordDays(20, in: store)
+        store.recordBackgroundEntry(now: Self.day(20))
+        store.evaluateBackgroundEntries()
+        store.recordShare()
+        store.recordLedgerGiftCollected()
+        #expect(store.policy.recordedDayCount == 0)
         #expect(!store.isRequestPending)
     }
 
     // MARK: - 后台截图记账
 
-    @Test("后台记满 5 笔不会马上待弹，打开 App 时才待弹")
+    @Test("后台记满 14 天不会马上待弹，打开 App 时才待弹，且只判断一次")
     func backgroundEntriesWaitForForeground() throws {
-        let store = try Self.makeStore(version: "1.6")
-        for _ in 0..<5 { store.recordBackgroundEntry() }
-        #expect(store.policy.successfulEntryCount == 5)
+        let store = try Self.makeStore()
+        for offset in 0..<14 { store.recordBackgroundEntry(now: Self.day(offset)) }
+        #expect(store.policy.recordedDayCount == 14)
         #expect(!store.isRequestPending)
 
-        store.evaluateBackgroundEntries(now: Self.day(0))
+        store.evaluateBackgroundEntries()
         #expect(store.isRequestPending)
-    }
-
-    @Test("后台没记满 5 笔时打开 App 不弹，之后在 App 里记的接着累计")
-    func backgroundEntriesShareCount() throws {
-        let store = try Self.makeStore(version: "1.6")
-        for _ in 0..<4 { store.recordBackgroundEntry() }
-        store.evaluateBackgroundEntries(now: Self.day(0))
+        store.cancelPending()
+        store.evaluateBackgroundEntries()
         #expect(!store.isRequestPending)
-
-        store.recordSuccessfulEntries(1, now: Self.day(0))
-        #expect(store.isRequestPending)
     }
 
-    @Test("没在后台记过账时，单纯打开 App 不弹；后台记过的也只判断一次")
+    @Test("没在后台记过账时，单纯打开 App 不弹")
     func openingAppAloneDoesNotPrompt() throws {
-        let store = try Self.makeStore(version: "1.6")
-        store.recordSuccessfulEntries(5, now: Self.day(0))
+        let store = try Self.makeStore()
+        Self.recordDays(14, in: store)
         store.cancelPending()
-        store.evaluateBackgroundEntries(now: Self.day(0))
-        #expect(!store.isRequestPending)
-
-        store.recordBackgroundEntry()
-        store.evaluateBackgroundEntries(now: Self.day(0))
-        #expect(store.isRequestPending)
-        store.cancelPending()
-        store.evaluateBackgroundEntries(now: Self.day(0))
+        store.evaluateBackgroundEntries()
         #expect(!store.isRequestPending)
     }
 
     // MARK: - 辅助
 
     /// 用独立存储创建一个启用的评分状态。
-    private static func makeStore(version: String) throws -> ReviewPromptStore {
-        try ReviewPromptStore(defaults: isolatedDefaults(), currentVersion: version, isEnabled: true)
+    private static func makeStore() throws -> ReviewPromptStore {
+        try ReviewPromptStore(defaults: isolatedDefaults(), isEnabled: true)
+    }
+
+    /// 从基准日起连着几天，每天记一笔。
+    private static func recordDays(_ count: Int, in store: ReviewPromptStore) {
+        for offset in 0..<count { store.recordSuccessfulEntries(1, now: day(offset)) }
     }
 
     /// 基准时间往后第几天。

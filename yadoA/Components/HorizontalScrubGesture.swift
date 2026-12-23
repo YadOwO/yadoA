@@ -31,11 +31,26 @@ struct HorizontalScrubGesture: UIGestureRecognizerRepresentable {
 
 /// 只认横向滑动的识别器：手指挪开一小段后，横向为主才开始，竖向为主就放弃。
 ///
+/// 打开 `recognizesPullDown` 后往下拉也认，往上推仍然放弃、交给页面滚动；预算页拉豆子用它。
+///
 /// 页面滚动、侧滑返回这类拖动都要等它判断完方向，所以在图表上横着滑不会带着页面一起动，
 /// 竖着滑也只比平时晚几个点开始滚动。
 final class HorizontalScrubGestureRecognizer: UIGestureRecognizer {
     /// 判断方向前手指至少要挪开的距离，与系统拖动开始前的容差相近。
     private static let decisionDistance: CGFloat = 8
+
+    /// 往下拉时是否也接手。
+    var recognizesPullDown = false
+
+    /// 这次滑动是不是往下拉；开始以后才有意义。
+    private(set) var isPullingDown = false
+
+    /// 手指从按下到现在挪开了多少。
+    var translation: CGPoint {
+        guard let startLocation else { return .zero }
+        let current = location(in: view)
+        return CGPoint(x: current.x - startLocation.x, y: current.y - startLocation.y)
+    }
 
     /// 手指按下的位置；还没按下时为 `nil`。
     private var startLocation: CGPoint?
@@ -59,7 +74,14 @@ final class HorizontalScrubGestureRecognizer: UIGestureRecognizer {
             let horizontal = location.x - startLocation.x
             let vertical = location.y - startLocation.y
             guard hypot(horizontal, vertical) >= Self.decisionDistance else { return }
-            state = abs(horizontal) > abs(vertical) ? .began : .failed
+            if abs(horizontal) > abs(vertical) {
+                state = .began
+            } else if recognizesPullDown, vertical > 0 {
+                isPullingDown = true
+                state = .began
+            } else {
+                state = .failed
+            }
         case .began, .changed:
             state = .changed
         default:
@@ -80,6 +102,7 @@ final class HorizontalScrubGestureRecognizer: UIGestureRecognizer {
     override func reset() {
         super.reset()
         startLocation = nil
+        isPullingDown = false
     }
 
     /// 其他拖动（页面滚动、侧滑返回）都等这个识别器先判断方向：它放弃了才轮到它们。

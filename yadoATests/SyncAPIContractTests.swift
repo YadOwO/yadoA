@@ -98,7 +98,7 @@ struct SyncAPIContractTests {
              "payload": {"name": "现金"}, "serverVersion": 41},
             {"entityType": "transaction", "recordId": "3f1c8a52-6f0b-4a3e-9d55-2c7b1e0f4a10",
              "modifiedAt": "2026-10-22T08:30:00.000Z", "isDeleted": true, "payload": null, "serverVersion": 42},
-            {"entityType": "budget", "recordId": "7d2b6c1e-4f3a-4b8e-9a0d-5e6f7a8b9c0d",
+            {"entityType": "future_record", "recordId": "7d2b6c1e-4f3a-4b8e-9a0d-5e6f7a8b9c0d",
              "modifiedAt": "2026-10-22T08:30:00.000Z", "isDeleted": false, "payload": {}, "serverVersion": 43}
           ],
           "nextSince": 43,
@@ -125,7 +125,7 @@ struct SyncAPIContractTests {
 
         let unknown = page.changes[2]
         #expect(unknown.entityType == nil)
-        #expect(unknown.entityTypeRawValue == "budget")
+        #expect(unknown.entityTypeRawValue == "future_record")
     }
 
     @Test("推送响应解码：stale 带回服务端版本，resetRequired 时结果为空")

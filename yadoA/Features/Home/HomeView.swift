@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 
@@ -79,6 +80,14 @@ private struct HomeQueryContent: View {
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
     @Query private var recurringRules: [RecurringRule]
 
+    /// 今天；跨过零点或第二天回到前台时换成新的，首页的豆子、每天约多少跟着走。
+    @State private var today = Date.now
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// 预算：设了每月总预算时，本月的汇总框就是预算。
+    @Query private var budgets: [SpendingBudget]
+
     /// 月初看上个月有没有支出、活动月份看记了几天，决定写不写「11月这一罐盖好了」；平时是空的。
     @Query private var beanShelfEntries: [AccountTransaction]
 
@@ -87,6 +96,21 @@ private struct HomeQueryContent: View {
 
     /// 月初那句写过、还没被理会的一罐；一直没理会，以后每个月都不写。
     @AppStorage(BeanShelfHomeHint.offeredKey) private var offeredBeanJarMonth = 0
+
+    /// 当前账号的点数与礼包，看有没有能开的记账礼包；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+
+    /// 点数充值，开礼包时折算价值；预览中没有注入时为 nil。
+    @Environment(AIPointsShop.self) private var aiPointsShop: AIPointsShop?
+
+    /// 「记账礼包到了」那一句写过的是哪个月的礼包，`YYYY-MM`。
+    @AppStorage(LedgerGiftHomeHint.monthKey) private var ledgerGiftHintMonth = ""
+
+    /// 那一句第一次写出来的时刻（距 1970 年的秒数）。
+    @AppStorage(LedgerGiftHomeHint.shownAtKey) private var ledgerGiftHintShownAt = 0.0
+
+    /// 正在开的记账礼包，非空时弹出开礼包的整屏。
+    @State private var openingLedgerGift: AICheckInGift?
 
     /// 用户选的启动页面：订阅那一行只写在启动页上，记账页不是启动页时不写。
     @AppStorage(AppStartPage.storageKey) private var startPage: AppStartPage = .home
@@ -283,6 +307,27 @@ private struct HomeQueryContent: View {
             isFindingsPresented: $isLedgerFindingsPresented
         )
         .membershipSheet(isPresented: $isRetentionMembershipPresented)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshToday() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            refreshToday()
+        }
+        .refreshesLedgerGift()
+        .fullScreenCover(item: $openingLedgerGift) { gift in
+            CheckInGiftOpeningView(
+                gift: gift,
+                pointValue: aiPointsShop?.pointValue,
+                onOpen: { await aiPoints?.openGift($0) ?? .failure(.notSignedIn) },
+                onClose: { openingLedgerGift = nil }
+            )
+        }
+    }
+
+    /// 日子换了才更新 `today`，同一天里回到前台不用重新算首页。
+    private func refreshToday() {
+        let now = Date.now
+        if !environmentCalendar.isDate(now, inSameDayAs: today) { today = now }
     }
 
     /// 当前月份的汇总和明细；由按月查询的 `HomeMonthQuery` 交来这个月的投影。
@@ -302,6 +347,13 @@ private struct HomeQueryContent: View {
             VStack(spacing: 0) {
                 let header = HomeOverviewHeader(
                     monthPresentation: monthPresentation,
+                    budget: BudgetMonthStatus(
+                        budget: budgets.first(where: \.isTotal)?.amount,
+                        month: activeMonth,
+                        spent: monthPresentation.expenseTotal,
+                        now: today,
+                        calendar: environmentCalendar
+                    ),
                     areAmountsVisible: $areAmountsVisible
                 )
                 // 关了自动续费的会员到期前 7 天，汇总框上面放一张「留下来」小卡；没有时不占位置
@@ -325,7 +377,8 @@ private struct HomeQueryContent: View {
                 }
 
                 let charge = subscriptionHint(in: activeMonth)
-                let jar = beanShelfHint(in: activeMonth, subscriptionHint: charge)
+                let gift = ledgerGiftHint(in: activeMonth, subscriptionHint: charge)
+                let jar = gift == nil ? beanShelfHint(in: activeMonth, subscriptionHint: charge) : nil
                 HomeOverviewList(
                     monthPresentation: monthPresentation,
                     monthNavigator: monthNavigator,
@@ -333,8 +386,10 @@ private struct HomeQueryContent: View {
                     rowMarks: rowMarks,
                     scrollRequest: scrollRequest,
                     bottomClearance: VoiceMicPlacement.usesCornerDock ? 0 : addButtonClearance,
-                    subscriptionHint: jar == nil ? charge : nil,
+                    subscriptionHint: gift == nil && jar == nil ? charge : nil,
                     beanShelfHint: jar,
+                    ledgerGiftHint: gift,
+                    onOpenLedgerGift: { openingLedgerGift = $0 },
                     areAmountsVisible: areAmountsVisible,
                     onOpenLedgerFindings: openLedgerFindings,
                     rowActions: HomeRowActions(
@@ -395,6 +450,26 @@ extension HomeQueryContent {
             ledgerCurrencyCode: mainCurrencyCode,
             latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         )
+    }
+
+    /// 明细最上面那一句「记账礼包到了」；看的是本月才写，写出来三天没开就不再写，礼包还在「每日签到」里等着。
+    ///
+    /// 今天、明天要扣费的订阅更急，让它先写；其余的提示让给礼包，打开了就还回去。
+    ///
+    /// - Parameters:
+    ///   - month: 正在看的月份。
+    ///   - subscriptionHint: 这时要写的订阅提示。
+    /// - Returns: 能开的记账礼包；没有或不该写时为 `nil`。
+    private func ledgerGiftHint(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> AICheckInGift? {
+        if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
+        let now = Date.now
+        guard let gift = aiPoints?.ledgerGift,
+              month == HomeMonth.containing(now, calendar: environmentCalendar, locale: locale),
+              LedgerGiftHomeHint.isVisible(
+                  month: gift.checkInDate, shownMonth: ledgerGiftHintMonth, shownAt: ledgerGiftHintShownAt, now: now
+              )
+        else { return nil }
+        return gift
     }
 
     /// 明细最上面那一句「11月这一罐盖好了」。看的是本月，或月初打开时停在刚盖好的那个月才写。

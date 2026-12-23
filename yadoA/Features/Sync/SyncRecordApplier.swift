@@ -302,6 +302,11 @@ enum SyncRecordApplier {
                 context.delete(subscription)
                 models.didDelete(.subscription, id: recordID)
             }
+        case .budget:
+            if let budget = try models.budget(id: recordID) {
+                context.delete(budget)
+                models.didDelete(.budget, id: recordID)
+            }
         }
         if let entry = ledger.removeValue(forKey: key) {
             context.delete(entry)
@@ -376,7 +381,37 @@ enum SyncRecordApplier {
                 in: context,
                 models: models
             )
+        case .budget:
+            return try upsertBudget(
+                decoder.decode(BackupBudget.self, from: payload),
+                recordID: recordID,
+                in: context,
+                models: models
+            )
         }
+    }
+
+    /// 写入预算；字段按与备份导入相同的规则校验，不要求它管的分类已在本地（可能在同批稍后写入）。
+    private static func upsertBudget(
+        _ dto: BackupBudget,
+        recordID: UUID,
+        in context: ModelContext,
+        models: SyncLocalModelIndex
+    ) throws -> SpendingBudget {
+        guard dto.id == recordID else { throw InvalidRecord() }
+        let validated: SpendingBudget
+        do {
+            validated = try dto.validatedBudget()
+        } catch is BackupImportError {
+            throw InvalidRecord()
+        }
+        if let budget = try models.budget(id: recordID) {
+            budget.overwrite(with: validated)
+            return budget
+        }
+        context.insert(validated)
+        models.didInsert(validated, entityType: .budget, id: recordID)
+        return validated
     }
 
     /// 写入订阅；字段按与备份导入相同的规则校验，不要求它管理的周期记账规则已在本地（可能在同批稍后写入）。
@@ -701,6 +736,11 @@ final class SyncLocalModelIndex {
         try model(.subscription, id: id) as? UserSubscription
     }
 
+    /// 按 UUID 取预算。
+    func budget(id: UUID) throws -> SpendingBudget? {
+        try model(.budget, id: id) as? SpendingBudget
+    }
+
     /// 记下刚插入 context 的模型。
     func didInsert(_ model: any PersistentModel, entityType: SyncEntityType, id: UUID) {
         let key = SyncLedgerEntry.key(entityType: entityType, recordID: id)
@@ -730,6 +770,8 @@ final class SyncLocalModelIndex {
             return try context.recurringRule(id: id)
         case .subscription:
             return try context.userSubscription(id: id)
+        case .budget:
+            return try context.spendingBudget(id: id)
         }
     }
 
@@ -760,6 +802,12 @@ final class SyncLocalModelIndex {
             return try context.fetch(
                 FetchDescriptor<UserSubscription>(
                     predicate: #Predicate<UserSubscription> { subscription in ids.contains(subscription.id) }
+                )
+            )
+        case .budget:
+            return try context.fetch(
+                FetchDescriptor<SpendingBudget>(
+                    predicate: #Predicate<SpendingBudget> { budget in ids.contains(budget.id) }
                 )
             )
         case .preference:

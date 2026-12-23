@@ -14,42 +14,21 @@ struct CheckInGuideCard: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "leaf.fill")
-                    .foregroundStyle(Color(.ledgerGreen))
-                    .accessibilityHidden(true)
-                Text(text("checkIn.guide.title"))
-                    .font(.system(.headline, design: .serif))
-                    .accessibilityAddTraits(.isHeader)
-            }
-
+        GuideCard(
+            title: text("checkIn.guide.title"),
+            accessibilityIdentifier: "check-in-guide",
+            onDismiss: onDismiss
+        ) {
+            Image(systemName: "leaf.fill")
+                .foregroundStyle(Color(.ledgerGreen))
+        } content: {
             Text(message)
-                .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(giftsLine)
-                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Spacer()
-                Button(action: onDismiss) {
-                    Text(text("checkIn.guide.dismiss"))
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 6)
-                        .onAccentForeground()
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .accessibilityIdentifier("check-in-guide-dismiss")
-            }
         }
-        .padding(18)
-        .frame(width: 280, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("check-in-guide")
     }
 
     /// “每天点一下芽豆，领取随机 AI 点数，24 小时内有效。”；不写具体能领多少点。

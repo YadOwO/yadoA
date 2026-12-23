@@ -205,6 +205,9 @@ struct AIStoreTransaction: Sendable {
     /// 购买时带的 appAccountToken（服务端给每个账号的标识）；在 App Store 商品页直接购买等没带时为 nil。
     let appAccountToken: UUID?
 
+    /// 是否是用兑换码换来的交易。
+    let isOfferCode: Bool
+
     /// 结束这笔交易；只能在服务端入账成功（或确定永远入不了账）之后调用，否则 StoreKit 不会再交付它。
     let finish: @Sendable () async -> Void
 
@@ -214,12 +217,14 @@ struct AIStoreTransaction: Sendable {
         productID: String,
         signedTransaction: String,
         appAccountToken: UUID? = nil,
+        isOfferCode: Bool = false,
         finish: @escaping @Sendable () async -> Void
     ) {
         self.id = id
         self.productID = productID
         self.signedTransaction = signedTransaction
         self.appAccountToken = appAccountToken
+        self.isOfferCode = isOfferCode
         self.finish = finish
     }
 }
@@ -630,13 +635,14 @@ final class AIStoreKitClient: AIStoreKitProviding {
     ///
     /// - Parameter verification: StoreKit 的校验结果。
     /// - Returns: 待入账的交易；没通过校验时为 nil。
-    private static func storeTransaction(from verification: VerificationResult<Transaction>) -> AIStoreTransaction? {
+    static func storeTransaction(from verification: VerificationResult<Transaction>) -> AIStoreTransaction? {
         guard case let .verified(transaction) = verification else { return nil }
         return AIStoreTransaction(
             id: transaction.id,
             productID: transaction.productID,
             signedTransaction: verification.jwsRepresentation,
             appAccountToken: transaction.appAccountToken,
+            isOfferCode: transaction.offer?.type == .code,
             finish: { await transaction.finish() }
         )
     }
