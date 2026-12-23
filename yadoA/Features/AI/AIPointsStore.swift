@@ -61,6 +61,9 @@ final class AIPointsStore {
     /// 哪几个月的记账礼包还没领过；未登录、还没查到或没有记满的月份（不用查）时为 nil。
     private(set) var ledgerGiftStatus: AILedgerGiftStatus?
 
+    /// 记账礼包状态被本机开礼包、409 或重置改写的次数；用来丢弃改写之前发出、改写之后才回来的刷新结果。刷新自己写入时不递增。
+    private var ledgerGiftStatusVersion = 0
+
     /// 本机账本记满了天数的月份，`YYYY-MM`，从旧到新；由 `LedgerGiftRefresher` 算好交来。
     private(set) var ledgerGiftEarnedMonths: [String] = []
 
@@ -376,11 +379,13 @@ final class AIPointsStore {
         }
     }
 
-    /// 刷新签到状态；未登录时清空。失败时保留上一次拿到的状态，不影响余额和 `failure`。
+    /// 刷新签到状态；未登录时把签到状态和记账礼包状态一起清空。失败时保留上一次拿到的状态，不影响余额和 `failure`。
     func refreshCheckInStatus() async {
         guard isNetworkAllowed() else { return }
         guard let owner = currentOwnerKey() else {
             checkInStatus = nil
+            ledgerGiftStatus = nil
+            ledgerGiftEarnedMonths = []
             return
         }
         adopt(owner)
@@ -503,6 +508,7 @@ final class AIPointsStore {
     /// 换上本机记满了天数的月份，需要时查一次服务端哪几个月还没领过。
     ///
     /// 没有记满的月份时不发请求；查到过、记满的月份也没变时不重复查。查询失败时不改状态，下次再查。
+    /// 等待期间本机开礼包、409 或重置改写过礼包状态时，这次结果丢弃。
     ///
     /// - Parameter earnedMonths: 本机账本记满了天数的月份，`YYYY-MM`，从旧到新。
     func refreshLedgerGift(earnedMonths: [String]) async {
@@ -513,7 +519,11 @@ final class AIPointsStore {
             return
         }
         guard ledgerGiftStatus == nil || ledgerGiftEarnedMonths != earnedMonths else { return }
-        guard let status = try? await api.fetchLedgerGiftStatus(), isCurrentOwner(owner) else { return }
+        let version = ledgerGiftStatusVersion
+        guard let status = try? await api.fetchLedgerGiftStatus(),
+              isCurrentOwner(owner),
+              ledgerGiftStatusVersion == version
+        else { return }
         ledgerGiftStatus = status
         ledgerGiftEarnedMonths = earnedMonths
     }
@@ -540,6 +550,7 @@ final class AIPointsStore {
                 expiresAt: result.expiresAt
             )
             guard isCurrentOwner(owner) else { return .success(opened) }
+            ledgerGiftStatusVersion += 1
             if let status = ledgerGiftStatus {
                 ledgerGiftStatus = AILedgerGiftStatus(
                     openableMonths: status.openableMonths.filter { $0 != result.month },
@@ -552,6 +563,7 @@ final class AIPointsStore {
             let apiError = error as? AIBillingAPIError ?? .network
             // 409：这个月的已经开不了了，清掉状态，下次重新查
             if apiError == .invalidContract, isCurrentOwner(owner) {
+                ledgerGiftStatusVersion += 1
                 ledgerGiftStatus = nil
             }
             return .failure(apiError)
@@ -597,6 +609,7 @@ final class AIPointsStore {
             checkInStatusVersion += 1
             checkInStatus = status
             // 服务端顺带清掉了记账礼包的打开记录，重新查
+            ledgerGiftStatusVersion += 1
             ledgerGiftStatus = nil
             await refresh()
             return .success(status)

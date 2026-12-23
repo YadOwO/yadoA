@@ -161,7 +161,7 @@ final class ReviewPromptStore {
         requestIfNeeded(at: .achievement)
     }
 
-    /// 月度分享图真正存好或发出后调用：到了时机就标记待弹，等分享页关掉再弹。
+    /// 月度分享图真正存好或发出过、分享页关掉时调用：到了时机就标记待弹。
     func recordShare() {
         requestIfNeeded(at: .achievement)
     }

@@ -261,7 +261,10 @@ struct LedgerGiftHomeHintRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(text("home.ledgerGift.hint"))
         .accessibilityIdentifier("home-ledger-gift")
-        .onAppear { LedgerGiftHomeHint.markShown(month: gift.checkInDate) }
+        // 开完上个月的礼包后，同一行会换成这个月的，它要重新开始自己的三天计时
+        .onChange(of: gift.checkInDate, initial: true) { _, month in
+            LedgerGiftHomeHint.markShown(month: month)
+        }
     }
 
     /// 按应用当前语言解析文案。
