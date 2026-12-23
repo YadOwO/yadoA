@@ -14,6 +14,9 @@ struct CategoryEditView: View {
     /// 打开方式：新增或编辑。
     let route: CategoryEditorRoute
 
+    /// 新增保存成功后调用，参数是新分类的名称；页面随后关闭。
+    private let onCreated: (String) -> Void
+
     /// 名称输入框的当前内容。
     @State private var name: String
 
@@ -26,9 +29,12 @@ struct CategoryEditView: View {
     /// 是否正在打开图标选择页。
     @State private var isPickingSymbol = false
 
-    /// - Parameter route: 新增或编辑的目标。
-    init(route: CategoryEditorRoute) {
+    /// - Parameters:
+    ///   - route: 新增或编辑的目标。
+    ///   - onCreated: 新增保存成功后调用，参数是新分类的名称。
+    init(route: CategoryEditorRoute, onCreated: @escaping (String) -> Void = { _ in }) {
         self.route = route
+        self.onCreated = onCreated
         switch route {
         case .create:
             _name = State(initialValue: "")
@@ -191,6 +197,7 @@ struct CategoryEditView: View {
                     direction: direction,
                     locale: locale
                 )
+                onCreated(name.trimmingCharacters(in: .whitespacesAndNewlines))
             case let .edit(item):
                 try repository.update(
                     key: item.key,

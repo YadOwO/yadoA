@@ -62,22 +62,37 @@ struct BudgetFrameValues: Equatable {
     /// 今天在这个月里的位置，0 到 1。
     var day: Double
 
+    /// 豆子离站定还差几圈，往前走时从负数滚到 0。
+    var roll: Double = 0
+
     /// - Parameter status: 总预算的进度。
     init(_ status: BudgetMonthStatus) {
         spent = status.spentFraction
         day = status.dayFraction
     }
 
+    /// 豆子还站在前几天、没走到今天的样子。
+    ///
+    /// - Parameters:
+    ///   - status: 总预算的进度。
+    ///   - day: 豆子还站在几号。
+    init(_ status: BudgetMonthStatus, beanOn day: Int) {
+        self.init(status)
+        self.day = Double(day) / Double(max(status.dayCount, 1))
+        roll = -1
+    }
+
     /// 新的一个月刚开始画的样子：什么都还没有。
-    static let blank = BudgetFrameValues(drawn: 0, spent: 0, day: 0)
+    static let blank = BudgetFrameValues(drawn: 0, spent: 0, day: 0, roll: -2)
 
     /// 画完一圈、还没往下扣的样子。
-    static let full = BudgetFrameValues(drawn: 1, spent: 0, day: 0)
+    static let full = BudgetFrameValues(drawn: 1, spent: 0, day: 0, roll: -2)
 
-    private init(drawn: Double, spent: Double, day: Double) {
+    private init(drawn: Double, spent: Double, day: Double, roll: Double) {
         self.drawn = drawn
         self.spent = spent
         self.day = day
+        self.roll = roll
     }
 }
 
@@ -110,12 +125,13 @@ struct BudgetFrameInk: View, Animatable {
     /// 画布比框大一圈：线会抖出去一点，豆子有一半在框外。
     private static let bleed: CGFloat = 12
 
-    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { AnimatablePair(values.drawn, AnimatablePair(values.spent, values.day)) }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
+        get { AnimatablePair(AnimatablePair(values.drawn, values.spent), AnimatablePair(values.day, values.roll)) }
         set {
-            values.drawn = newValue.first
-            values.spent = newValue.second.first
-            values.day = newValue.second.second
+            values.drawn = newValue.first.first
+            values.spent = newValue.first.second
+            values.day = newValue.second.first
+            values.roll = newValue.second.second
         }
     }
 
@@ -166,7 +182,7 @@ struct BudgetFrameInk: View, Animatable {
             case .bean:
                 // 取这一段的末端就是豆子的位置；正好在起点时线段是空的，往前挪一点点
                 guard let center = part(0, max(values.day, 0.0005)).currentPoint else { return }
-                BudgetInkStyle.drawBean(in: context, at: center, scale: 1.05, rotation: .degrees(18))
+                BudgetInkStyle.drawBean(in: context, at: center, scale: 1.05, rotation: .degrees(18 + values.roll * 360))
             }
         }
         .padding(-Self.bleed)

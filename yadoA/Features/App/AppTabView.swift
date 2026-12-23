@@ -465,6 +465,8 @@ struct AppTabView: View {
 
     var body: some View {
         tabView
+        // 页面关掉以后才弹的轻提示，见 `AppToastCenter`
+        .appToastCenterHost()
         // 会话、计时与弹层挂在 .id 外面，重排 Tab 时不会重建
         .voiceBookkeepingHost(voice)
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它

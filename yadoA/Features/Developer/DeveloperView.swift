@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 「我的 → 头像右上角 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
-/// 昨天漏签（测补签卡）；记账礼包与评分测试：当作这个月已记满、重新开一次、让评分弹窗能再弹一次；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
+/// 昨天漏签（测补签卡）；记账礼包与评分测试：当作这个月已记满、重新开一次、让评分弹窗能再弹一次；预算测试：首页的引导和豆子再走一遍；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
 /// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
 /// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
@@ -99,6 +99,8 @@ struct DeveloperView: View {
                 checkInToolsSection(aiPoints)
                 ledgerGiftToolsSection(aiPoints)
             }
+
+            budgetToolsSection
 
             // 模拟地区也只给连 dev 的包：DebugProd 连的是线上数据，改账本币种会同步到线上
             if AppEnvironment.current == .dev {
@@ -304,6 +306,25 @@ struct DeveloperView: View {
         .task(id: treatsLedgerMonthAsFull) {
             reviewPromptDescription = Self.describeReviewPrompt()
             await recountLedgerGift(aiPoints)
+        }
+    }
+
+    /// 预算测试：首页画圈、引导小卡重新来一遍，豆子再走一格。
+    private var budgetToolsSection: some View {
+        Section {
+            Button(text("developer.budget.resetTips")) {
+                HomeBudgetFrameStore.resetTipsForTesting()
+                AppToastCenter.shared.show(.success(text("developer.budget.done")))
+            }
+            .accessibilityIdentifier("developer-budget-reset-tips")
+
+            Button(text("developer.budget.moveBean")) {
+                HomeBudgetFrameStore.moveBeanBackForTesting()
+                AppToastCenter.shared.show(.success(text("developer.budget.done")))
+            }
+            .accessibilityIdentifier("developer-budget-move-bean")
+        } header: {
+            Text(text("developer.section.budget"))
         }
     }
 

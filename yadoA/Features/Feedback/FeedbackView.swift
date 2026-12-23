@@ -137,6 +137,9 @@ private struct FeedbackChatView: View {
     /// 输入框里的文字。
     @Binding var draft: String
 
+    /// 更早的消息没加载出来时的轻提示。
+    @State private var toast: AppToast?
+
     /// 点了发送失败的消息后，等待选择重发或删除的那一条。
     @State private var failedMessage: FeedbackConversation.OutgoingMessage?
 
@@ -172,6 +175,7 @@ private struct FeedbackChatView: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .overlay { stateOverlay }
+            .appToast($toast)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 FeedbackInputBar(
                     draft: $draft,
@@ -244,7 +248,10 @@ private struct FeedbackChatView: View {
         Button {
             let anchorID = conversation.messages.first?.id.uuidString
             Task {
-                await conversation.loadOlder()
+                guard await conversation.loadOlder() else {
+                    toast = .error(text("feedback.loadOlder.failed"))
+                    return
+                }
                 if let anchorID {
                     proxy.scrollTo(anchorID, anchor: .top)
                 }

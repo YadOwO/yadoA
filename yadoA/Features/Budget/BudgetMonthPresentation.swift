@@ -35,6 +35,9 @@ struct BudgetMonthStatus: Equatable {
     /// 今天在这个月里的位置，最后一天是 1。
     var dayFraction: Double { Double(today) / Double(max(dayCount, 1)) }
 
+    /// 今天，`YYYYMMDD`。
+    var dayValue: Int { month.value * 100 + today }
+
     /// 从今天起每天约能花多少。
     ///
     /// - Parameter extra: 假设今天再花掉多少。

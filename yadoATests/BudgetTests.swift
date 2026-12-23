@@ -157,8 +157,42 @@ struct BudgetTests {
         #expect(scale.amount(atOffset: snapped, references: references) == 5_483)
         #expect(scale.amount(atOffset: 605, references: references) == 6_050)
         #expect(scale.amount(atOffset: -20, references: references) == 0)
-        #expect(scale.tickCount(for: 200_000) >= 2_000)
-        #expect(scale.tickCount(for: 200_000) % BudgetRulerScale.ticksPerMajor == 0)
+    }
+
+    @Test("金额快到头或挤在零旁边时换一套刻度，回到尺子前半段；放得下就不换")
+    func rulerRefits() {
+        let scale = BudgetRulerScale(typicalAmount: 1_000)
+        #expect(scale.step == 20)
+        #expect(scale.maximumAmount == 12_000)
+        #expect(scale.fitted(to: 9_000) == scale)
+        #expect(scale.fitted(to: 0) == scale)
+        #expect(BudgetRulerScale.tickCount % BudgetRulerScale.ticksPerMajor == 0)
+        for amount in [Decimal(12_000), 80_000, 999_999_999, 40, 1] {
+            let fitted = scale.fitted(to: amount)
+            #expect(amount <= fitted.maximumAmount)
+            // 换过一次就稳定下来，不会来回换
+            #expect(fitted.fitted(to: amount) == fitted || amount < 10)
+        }
+        #expect(scale.fitted(to: 80_000).step == 2_000)
+        #expect(scale.fitted(to: 40).step == 2)
+    }
+
+    @Test("一个大刻度到一万时数字写成「5万」「50K」，小的照常写全")
+    func rulerTitles() {
+        let small = BudgetRulerScale(typicalAmount: 5_480)
+        #expect(small.title(ofMajor: 12, locale: Locale(identifier: "zh-Hans")) == "12,000")
+        let large = BudgetRulerScale(typicalAmount: 80_000)
+        #expect(large.title(ofMajor: 0, locale: Locale(identifier: "zh-Hans")) == "0")
+        #expect(large.title(ofMajor: 5, locale: Locale(identifier: "zh-Hans")) == "10万")
+        #expect(large.title(ofMajor: 5, locale: Locale(identifier: "en")) == "100K")
+    }
+
+    @Test("豆子从上次停的那天走到今天：没存过、隔了月份、今天走过了都不走")
+    func previousBeanDay() {
+        #expect(HomeBudgetFrameStore.previousBeanDay(stored: 20261219, today: 20261222) == 19)
+        #expect(HomeBudgetFrameStore.previousBeanDay(stored: 20261222, today: 20261222) == nil)
+        #expect(HomeBudgetFrameStore.previousBeanDay(stored: 20261130, today: 20261201) == nil)
+        #expect(HomeBudgetFrameStore.previousBeanDay(stored: 0, today: 20261222) == nil)
     }
 
     @Test("贴着胶带时，墨线从胶带右边起笔、到左边收笔；没有胶带就是整整一圈")
