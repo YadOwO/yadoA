@@ -44,7 +44,7 @@ struct AnnouncementTests {
     }
 
     /// 一个不下载视频的公告状态。
-    private func makeStore(_ defaults: UserDefaults, version: String = "1.7", isExistingUser: Bool = true) -> AnnouncementStore {
+    private func makeStore(_ defaults: UserDefaults, version: String = "1.8", isExistingUser: Bool = true) -> AnnouncementStore {
         let store = AnnouncementStore(defaults: defaults, currentVersion: version, loadMedia: { _ in .none })
         store.rememberFirstVersion(isOnboardingCompleted: isExistingUser)
         return store
@@ -89,7 +89,7 @@ struct AnnouncementTests {
     func decodesPage() throws {
         let json = """
         {"items":[
-          {"id":"3f0e8a52-7f0b-4c55-9f5c-0d6f3c1b2a11","type":"feature","minVersion":"1.7","title":"A","body":null,
+          {"id":"3f0e8a52-7f0b-4c55-9f5c-0d6f3c1b2a11","type":"feature","minVersion":"1.8","title":"A","body":null,
            "media":{"light":{"videoUrl":"https://a.example/a.mp4","imageUrl":"https://a.example/a.png"},"dark":null},
            "action":{"kind":"page","page":"budget"},"gift":null},
           {"id":"3f0e8a52-7f0b-4c55-9f5c-0d6f3c1b2a12","type":"party","minVersion":null,"title":"B","body":"b","media":null,

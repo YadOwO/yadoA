@@ -1,6 +1,6 @@
 # 服务端公告弹层（新功能介绍、重要通知）
 
-2026-12-23 用户定的：分类型、无声短视频、版式选 A；同日追加：祝福和礼物、按名单发送、看谁看了点了什么（见「追加」，和前面不一致的以「追加」为准）。样稿 `docs/prototypes/2026-12-23-announcement.html`（版式、文案语气以 A 和「重要通知」为准）。随 1.7 发（原定 1.8，用户当天改的）。
+2026-12-23 用户定的：分类型、无声短视频、版式选 A；同日追加：祝福和礼物、按名单发送、看谁看了点了什么（见「追加」，和前面不一致的以「追加」为准）。样稿 `docs/prototypes/2026-12-23-announcement.html`（版式、文案语气以 A 和「重要通知」为准）。随 1.8 发，不为它推迟 1.7。
 
 ## 要做什么
 
@@ -44,11 +44,11 @@
 
 **表** `announcements`（迁移 0009）：`id`（uuid，由后台生成）、`product`、`type`、`min_version`、`ends_at`、`texts`、`media`、`action`（后三个是 jsonb，写入前用 Zod 校验）、`created_at`、`created_by`、`stopped_at`、`stopped_by`。
 
-**给 App 的接口**：`GET /v1/announcements/{product}?version=1.7&language=zh-Hans`，公开，不用登录，写法照 `modules/exchange-rates`（nginx 按 IP 限流，响应可缓存 1 分钟）。
+**给 App 的接口**：`GET /v1/announcements/{product}?version=1.8&language=zh-Hans`，公开，不用登录，写法照 `modules/exchange-rates`（nginx 按 IP 限流，响应可缓存 1 分钟）。
 
 ```json
 { "items": [{
-  "id": "…", "type": "feature", "minVersion": "1.7",
+  "id": "…", "type": "feature", "minVersion": "1.8",
   "title": "预算，就是一条墨线", "body": "浓的是还能花的，淡的是花掉的。",
   "media": { "light": { "videoUrl": "…", "imageUrl": "…" }, "dark": null },
   "action": { "kind": "page", "page": "budget" }
@@ -86,7 +86,7 @@
 ## 三、yadoA
 
 - **`AnnouncementStore`**：请求、挑一条、记「看过」。每次回到前台检查，两次成功检查至少隔 30 分钟；失败不提示，下次再查。
-- **老用户怎么算**：本机记一个「首次使用的版本」。1.7 第一次启动时，引导已完成的记为 0，没完成的记为当前版本。公告的最低版本大于它才弹新功能，所以新装 1.9 的人不会看到 1.9 的介绍，升到 1.10 时才会看到。
+- **老用户怎么算**：本机记一个「首次使用的版本」。1.8 第一次启动时，引导已完成的记为 0，没完成的记为当前版本。公告的最低版本大于它才弹新功能，所以新装 1.9 的人不会看到 1.9 的介绍，升到 1.10 时才会看到。
 - **谁先弹**：现在「发现新版本」和截图记账介绍靠延时错开（2 秒、4 秒）。改成共用一个「这次打开弹过没有」的记录：公告先判断，最多等 5 秒，有结论后才轮到它们。
 - **弹层**：`AnnouncementSheet`，用现有的 `lightConsentSheet()`、`OnboardingPrimaryButtonStyle`、`HandDrawnBox`；高度跟内容走，iPad 上限宽。
 - **视频**：先下载到缓存目录再弹，最多等 10 秒。没下完、下载失败、开了「减弱动态效果」或「低数据模式」时显示静态图；静态图也没有就只显示文字。用 `AVPlayerLooper` 循环，静音，不碰音频会话，不打断用户正在听的歌。弹层关掉就停，下次启动清掉旧文件。
@@ -103,8 +103,8 @@
 1. hub：表、接口、上传、测试 → dev。
 2. console：公告页 → dev，发一条测试公告。
 3. yadoA：客户端 → dev，用 dev 的公告真机验收。
-4. 上线：hub 两台（先备份，跑迁移 0009）→ console（含 nginx）→ App 1.7。
-5. 1.7 上架后发第一条新功能。旧版 App 不会请求公告，不受影响。
+4. 上线：hub 两台（先备份，跑迁移 0009）→ console（含 nginx）→ App 1.8。
+5. 1.8 上架后发第一条新功能。旧版 App 不会请求公告，不受影响。
 
 隐私政策不用改：请求不含账号和设备标识，IP 访问日志现有条款已经写了。发版前再核对一遍。
 
@@ -142,7 +142,7 @@
 
 - 隐私政策（yado_run）加一段：登录用户看过哪些公告、点了什么会记在账号下，注销时删除。前面写的「隐私政策不用改」作废。
 - App Store Connect 的 App 隐私：「产品交互」加上「分析」用途，和 `PrivacyInfo.xcprivacy` 一致。
-- 发布顺序：yado_ai（迁移 0024）→ yado_hub（迁移 0009）→ yado_console（含 nginx）→ App 1.7；前三个美国、广州都要发。
+- 发布顺序：yado_ai（迁移 0024）→ yado_hub（迁移 0009）→ yado_console（含 nginx）→ App 1.8；前三个美国、广州都要发。
 
 ## 这次不做
 
