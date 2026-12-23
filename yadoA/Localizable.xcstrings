@@ -12526,6 +12526,30 @@
         }
       }
     },
+    "ai.entry.grant.announcementGift" : {
+      "comment" : "公告礼物到账的点数明细标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift from Us"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芽豆送的礼物"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芽豆送的禮物"
+          }
+        }
+      }
+    },
     "ai.entry.grant.dailyCheckIn" : {
       "comment" : "明细中每日签到赠送的标题",
       "extractionState" : "manual",
@@ -14895,6 +14919,462 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "幫助改進 AI"
+          }
+        }
+      }
+    },
+    "announcement.action.page" : {
+      "comment" : "公告弹层主按钮：打开 App 里的一页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a Look"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去看看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去看看"
+          }
+        }
+      }
+    },
+    "announcement.action.web" : {
+      "comment" : "公告弹层主按钮：打开网页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learn More"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看详情"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看詳情"
+          }
+        }
+      }
+    },
+    "announcement.gift.claim" : {
+      "comment" : "公告弹层主按钮：领礼物",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claim"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "领取"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "領取"
+          }
+        }
+      }
+    },
+    "announcement.gift.done.membership" : {
+      "comment" : "领到会员后的轻提示，%@ 是到期日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membership active until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员已开通，到 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員已開通，到 %@"
+          }
+        }
+      }
+    },
+    "announcement.gift.done.membershipSaved" : {
+      "comment" : "公告礼物到账的轻提示：正在订阅，会员天数先存着",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days saved for when your subscription ends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天会员已存好，订阅结束后接上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天會員已存好，訂閱結束後接上"
+          }
+        }
+      }
+    },
+    "announcement.gift.done.points" : {
+      "comment" : "领到点数后的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld points added"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 点已到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 點已入帳"
+          }
+        }
+      }
+    },
+    "announcement.gift.ended" : {
+      "comment" : "公告礼物已经结束",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This gift has ended."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这份礼物已经结束了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這份禮物已經結束了"
+          }
+        }
+      }
+    },
+    "announcement.gift.failed" : {
+      "comment" : "公告礼物没领到，可以再点",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t claim it. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没领到，请再试一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒領到，請再試一次"
+          }
+        }
+      }
+    },
+    "announcement.gift.membership" : {
+      "comment" : "公告礼物：送的会员天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days of membership"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天会员"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天會員"
+          }
+        }
+      }
+    },
+    "announcement.gift.membership.detail" : {
+      "comment" : "公告礼物：送的会员带多少点数、到期不续费",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %lld points\nNever renews or charges"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 %lld 点\n到期不扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 %lld 點\n到期不扣款"
+          }
+        }
+      }
+    },
+    "announcement.gift.membership.detail.member" : {
+      "comment" : "公告礼物：现在就是会员的人，送的会员带多少点数、接在后面",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %lld points\nAdded after your current membership"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 %lld 点\n接在现在的会员后面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 %lld 點\n接在目前的會員後面"
+          }
+        }
+      }
+    },
+    "announcement.gift.points" : {
+      "comment" : "公告礼物：送的点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld points"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 點"
+          }
+        }
+      }
+    },
+    "announcement.gift.points.detail" : {
+      "comment" : "公告礼物：点数从领取时起有效几天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid for %lld days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天内有效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天內有效"
+          }
+        }
+      }
+    },
+    "announcement.gift.signIn" : {
+      "comment" : "公告弹层主按钮：没登录时领礼物",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In to Claim"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后领取"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後領取"
+          }
+        }
+      }
+    },
+    "announcement.kind.feature" : {
+      "comment" : "公告弹层顶上的小字：新功能",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新功能"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新功能"
+          }
+        }
+      }
+    },
+    "announcement.kind.gift" : {
+      "comment" : "公告弹层顶上的小字：礼物",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "礼物"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "禮物"
+          }
+        }
+      }
+    },
+    "announcement.kind.greeting" : {
+      "comment" : "公告弹层顶上的小字：节日祝福",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Greetings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "祝福"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "祝福"
+          }
+        }
+      }
+    },
+    "announcement.kind.notice" : {
+      "comment" : "公告弹层顶上的小字：通知",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
+          }
+        }
+      }
+    },
+    "announcement.ok" : {
+      "comment" : "公告弹层：关掉",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
           }
         }
       }
@@ -31173,6 +31653,54 @@
         }
       }
     },
+    "developer.app.previewAnnouncement.feature" : {
+      "comment" : "开发页：预览新功能公告",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview Feature Announcement"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览新功能公告"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預覽新功能公告"
+          }
+        }
+      }
+    },
+    "developer.app.previewAnnouncement.gift" : {
+      "comment" : "开发页：预览祝福和礼物公告",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview Gift Announcement"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览礼物公告"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預覽禮物公告"
+          }
+        }
+      }
+    },
     "developer.app.previewScreenshotIntro" : {
       "comment" : "开发页：预览升级后弹一次的截图记账介绍，不改「看过」标记",
       "extractionState" : "manual",
@@ -38134,6 +38662,30 @@
         }
       }
     },
+    "membership.gift.join_note_format" : {
+      "comment" : "会员页：用着送的会员时，开通按钮下面的说明；%@ 是送的会员到期日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your gifted membership runs until %@. Subscribe now and the unused days are saved for later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送的会员到 %@；现在开通，没用完的天数会存着。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送的會員到 %@；現在開通，沒用完的天數會存著。"
+          }
+        }
+      }
+    },
     "membership.guest.join_note" : {
       "comment" : "未登录、还不是会员时，会员页档位和开通按钮下面的小字",
       "extractionState" : "manual",
@@ -38394,6 +38946,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會員到 %@，到期自動續訂"
+          }
+        }
+      }
+    },
+    "membership.member.savedGift_format" : {
+      "comment" : "会员页：公告里送的会员天数先存着，订阅结束后接上",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld gifted days saved, starting when your subscription ends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另存 %lld 天会员，订阅结束后接上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另存 %lld 天會員，訂閱結束後接上"
           }
         }
       }

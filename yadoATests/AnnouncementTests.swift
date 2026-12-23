@@ -1,0 +1,353 @@
+import Foundation
+import Testing
+@testable import yadoA
+
+/// 验证公告：解析响应、谁能看到、弹几次、一次打开只弹一条、上报和补报、领礼物。
+@Suite("公告")
+@MainActor
+struct AnnouncementTests {
+    // MARK: - 假的服务器
+
+    /// 按设定返回公告、记下收到的事件。
+    private final class FakeAPI: AnnouncementFetching {
+        var items: [Announcement] = []
+        var fetchCount = 0
+        var isOnline = true
+        var claimError: AnnouncementClaimError?
+        var events: [String] = []
+
+        func fetch(language: String, isSignedIn: Bool) async throws -> [Announcement] {
+            fetchCount += 1
+            guard isOnline else { throw URLError(.notConnectedToInternet) }
+            return items
+        }
+
+        func report(_ event: AnnouncementEvent, id: UUID, version: String, isSignedIn: Bool) async -> Bool {
+            guard isOnline else { return false }
+            events.append("\(event.rawValue)-\(isSignedIn ? "user" : "guest")")
+            return true
+        }
+
+        func claim(id: UUID) async throws -> AnnouncementGiftResult {
+            if let claimError { throw claimError }
+            return AnnouncementGiftResult(points: 60, membershipDays: 0, membershipExpiresAt: nil)
+        }
+    }
+
+    /// 现在。
+    private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    /// 每个用例一份隔离的本机存储。
+    private func makeDefaults() throws -> UserDefaults {
+        let suiteName = "AnnouncementTests.\(UUID().uuidString)"
+        return try #require(UserDefaults(suiteName: suiteName))
+    }
+
+    /// 一个不下载视频的公告状态。
+    private func makeStore(_ defaults: UserDefaults, version: String = "1.8", isExistingUser: Bool = true) -> AnnouncementStore {
+        let store = AnnouncementStore(defaults: defaults, currentVersion: version, loadMedia: { _ in .none })
+        store.rememberFirstVersion(isOnboardingCompleted: isExistingUser)
+        return store
+    }
+
+    /// 看一次；有该弹的就弹出来并记为看过。
+    ///
+    /// - Returns: 弹出的公告标题；没弹时为 nil。
+    private func open(
+        _ store: AnnouncementStore,
+        _ api: FakeAPI,
+        userID: String? = nil,
+        isSuppressed: Bool = false,
+        at time: Date? = nil
+    ) async -> String? {
+        let date = time ?? Self.now
+        let audience = AnnouncementAudience(userID: userID, api: api)
+        await store.check(audience: audience, language: "zh-Hans", isDark: false, isSuppressed: { isSuppressed }, now: date)
+        store.presentPending()
+        guard let presented = store.presented else { return nil }
+        store.markShown(presented, now: date)
+        return presented.announcement.title
+    }
+
+    /// 关掉弹层，切到后台，这次打开结束。
+    private func leave(_ store: AnnouncementStore) {
+        store.presented = nil
+        store.endVisit()
+    }
+
+    private static let notice = Announcement(id: UUID(), kind: .notice, title: "通知", body: "正文")
+    private static let gift = Announcement(
+        id: UUID(),
+        kind: .gift,
+        title: "礼物",
+        gift: Announcement.Gift(points: 60, pointsValidDays: 30, membershipDays: 0)
+    )
+
+    // MARK: - 解析
+
+    @Test("解析响应：不认识的类型按通知，不认识的页面和非 https 网页当作没有按钮，坏掉的一条只跳过它自己")
+    func decodesPage() throws {
+        let json = """
+        {"items":[
+          {"id":"3f0e8a52-7f0b-4c55-9f5c-0d6f3c1b2a11","type":"feature","minVersion":"1.8","title":"A","body":null,
+           "media":{"light":{"videoUrl":"https://a.example/a.mp4","imageUrl":"https://a.example/a.png"},"dark":null},
+           "action":{"kind":"page","page":"budget"},"gift":null},
+          {"id":"3f0e8a52-7f0b-4c55-9f5c-0d6f3c1b2a12","type":"party","minVersion":null,"title":"B","body":"b","media":null,
+           "action":{"kind":"page","page":"moon"},"gift":null},
+          {"id":"3f0e8a52-7f0b-4c55-9f5c-0d6f3c1b2a13","type":"notice","minVersion":null,"title":"C","body":"c","media":null,
+           "action":{"kind":"web","url":"http://a.example"},"gift":null},
+          {"id":"bad","type":"notice"}
+        ]}
+        """
+        let items = try JSONDecoder().decode(AnnouncementAPI.Page.self, from: Data(json.utf8)).items
+        #expect(items.count == 3)
+        let first = try #require(items.first)
+        #expect(first.kind == .feature)
+        #expect(first.action == .page(.budget))
+        let media = try #require(first.media)
+        // 没有深色时用浅色
+        #expect(media.clip(isDark: true) == media.light)
+        #expect(items[1].kind == .notice)
+        #expect(items[1].action == nil)
+        #expect(items[2].action == nil)
+    }
+
+    @Test("解析领到的礼物，带到期时刻")
+    func decodesGiftResult() throws {
+        let json = #"{"points":0,"pointsExpiresAt":null,"membershipDays":7,"membershipPoints":300,"membershipExpiresAt":"2027-01-08T00:00:00.000Z","balance":10}"#
+        let result = try JSONDecoder().decode(AnnouncementGiftResult.self, from: Data(json.utf8))
+        #expect(result.membershipDays == 7)
+        #expect(result.membershipPoints == 300)
+        #expect(result.membershipExpiresAt == Date(timeIntervalSince1970: 1_799_366_400))
+
+        // 不带毫秒的写法也认
+        let wholeSecondJSON = #"{"points":0,"membershipDays":7,"membershipPoints":300,"membershipExpiresAt":"2027-01-08T00:00:00Z"}"#
+        let wholeSecond = try JSONDecoder().decode(AnnouncementGiftResult.self, from: Data(wholeSecondJSON.utf8))
+        #expect(wholeSecond.membershipExpiresAt == Date(timeIntervalSince1970: 1_799_366_400))
+    }
+
+    // MARK: - 弹给谁、弹几次
+
+    @Test("普通公告只弹一次，下次打开、重启后都不再弹")
+    func plainAnnouncementShowsOnce() async throws {
+        let defaults = try makeDefaults()
+        let api = FakeAPI()
+        api.items = [Self.notice]
+        let store = makeStore(defaults)
+        #expect(await open(store, api) == "通知")
+        leave(store)
+        #expect(await open(store, api) == nil)
+        #expect(await open(makeStore(defaults), api) == nil)
+    }
+
+    @Test("一次打开只弹一条，第二条留到下次打开")
+    func showsOnePerVisit() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.notice, Self.gift]
+        #expect(await open(store, api) == "通知")
+        store.presented = nil
+        #expect(store.hasPresentedThisVisit)
+        #expect(await open(store, api) == nil)
+        leave(store)
+        #expect(await open(store, api) == "礼物")
+    }
+
+    @Test("新功能只弹给更新上来的老用户；新装的等到下一个版本的介绍才弹")
+    func featureIsForUpgradedUsers() async throws {
+        let feature = Announcement(id: UUID(), kind: .feature, minVersion: "1.9", title: "新功能")
+        let api = FakeAPI()
+        api.items = [feature]
+        #expect(await open(makeStore(try makeDefaults(), version: "1.9"), api) == "新功能")
+
+        let newUserDefaults = try makeDefaults()
+        #expect(await open(makeStore(newUserDefaults, version: "1.9", isExistingUser: false), api) == nil)
+        api.items = [Announcement(id: UUID(), kind: .feature, minVersion: "1.10", title: "下一个")]
+        // 引导做完以后再启动，不会改成老用户
+        #expect(await open(makeStore(newUserDefaults, version: "1.10"), api) == "下一个")
+    }
+
+    @Test("没领的礼物隔天再提醒，一共三次；领到后不再弹")
+    func giftRemindsUntilClaimed() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift]
+        let day: TimeInterval = 24 * 60 * 60
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        leave(store)
+        #expect(await open(store, api, userID: "u1", at: Self.now + day / 2) == nil)
+        #expect(await open(store, api, userID: "u1", at: Self.now + day) == "礼物")
+        leave(store)
+        #expect(await open(store, api, userID: "u1", at: Self.now + day * 2) == "礼物")
+        leave(store)
+        #expect(await open(store, api, userID: "u1", at: Self.now + day * 3) == nil)
+
+        // 另一个账号各记各的；领到后就不再提醒
+        #expect(await open(store, api, userID: "u2", at: Self.now + day * 3) == "礼物")
+        let presented = try #require(store.presented)
+        let result = try await store.claim(presented)
+        #expect(result.points == 60)
+        leave(store)
+        #expect(await open(store, api, userID: "u2", at: Self.now + day * 9) == nil)
+    }
+
+    @Test("没登录时看过礼物，点「登录后领取」，登录后马上再弹")
+    func giftShowsAgainAfterSignIn() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift]
+        #expect(await open(store, api) == "礼物")
+        store.allowPresentingAfterSignIn()
+        store.presented = nil
+        #expect(await open(store, api, userID: "u1") == "礼物")
+    }
+
+    @Test("点了「登录后领取」却没登录：这次打开不再弹别的；之后真的登录了才再弹")
+    func cancelledSignInDoesNotShowAnother() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift, Self.notice]
+        #expect(await open(store, api) == "礼物")
+        store.allowPresentingAfterSignIn()
+        store.presented = nil
+        #expect(await open(store, api) == nil)
+        #expect(store.hasPresentedThisVisit)
+        #expect(await open(store, api, userID: "u1") == "礼物")
+    }
+
+    @Test("登录领到礼物后退出登录，不再提醒；换个账号照样能领")
+    func claimedGiftStaysQuietAfterSignOut() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift]
+        #expect(await open(store, api) == "礼物")
+        store.allowPresentingAfterSignIn()
+        store.presented = nil
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        let presented = try #require(store.presented)
+        _ = try await store.claim(presented)
+        leave(store)
+
+        let later = Self.now + 86_400 * 2
+        #expect(await open(store, api, at: later) == nil)
+        #expect(await open(store, api, userID: "u2", at: later) == "礼物")
+    }
+
+    @Test("公告还开着就切到后台，回来仍算这次弹过；关掉后再切走才清掉")
+    func keepsVisitFlagWhilePresented() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.notice]
+        #expect(await open(store, api) == "通知")
+        store.endVisit()
+        #expect(store.hasPresentedThisVisit)
+        store.presented = nil
+        store.endVisit()
+        #expect(!store.hasPresentedThisVisit)
+    }
+
+    @Test("从小组件进来的不弹，也不算看过；断网时不弹，恢复后照常")
+    func skipsWhenSuppressedOrOffline() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.notice]
+        #expect(await open(store, api, isSuppressed: true) == nil)
+        leave(store)
+        #expect(await open(store, api) == "通知")
+
+        let offline = makeStore(try makeDefaults())
+        api.isOnline = false
+        #expect(await open(offline, api) == nil)
+        #expect(!offline.isDeciding)
+        leave(offline)
+        api.isOnline = true
+        #expect(await open(offline, api) == "通知")
+    }
+
+    @Test("短时间内反复打开不重复向服务器取；换了账号马上重新取")
+    func reusesRecentFetch() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        _ = await open(store, api)
+        _ = await open(store, api, at: Self.now + 60)
+        #expect(api.fetchCount == 1)
+        _ = await open(store, api, userID: "u1", at: Self.now + 60)
+        #expect(api.fetchCount == 2)
+        _ = await open(store, api, userID: "u1", at: Self.now + 3600)
+        #expect(api.fetchCount == 3)
+    }
+
+    // MARK: - 领取和上报
+
+    @Test("网络失败可以再领；已经结束的不再弹")
+    func claimErrors() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift]
+        _ = await open(store, api, userID: "u1")
+        let presented = try #require(store.presented)
+        api.claimError = .retryable
+        await #expect(throws: AnnouncementClaimError.retryable) { try await store.claim(presented) }
+        api.claimError = .ended
+        await #expect(throws: AnnouncementClaimError.ended) { try await store.claim(presented) }
+        leave(store)
+        #expect(await open(store, api, userID: "u1", at: Self.now + 86_400 * 2) == nil)
+    }
+
+    @Test("事件没报出去的留着，下次打开按先后补报；换了账号的不记到别人头上")
+    func queuesEventsUntilOnline() async throws {
+        let defaults = try makeDefaults()
+        let store = makeStore(defaults)
+        let api = FakeAPI()
+        api.items = [Self.notice]
+        #expect(await open(store, api) == "通知")
+        await settle()
+        #expect(api.events == ["shown-guest"])
+
+        api.isOnline = false
+        let presented = try #require(store.presented)
+        store.report(.dismiss, for: presented)
+        await settle()
+        leave(store)
+        #expect(api.events == ["shown-guest"])
+        api.isOnline = true
+        _ = await open(store, api, userID: "u1")
+        await settle()
+        // 没登录时做的事不报成 u1 做的，直接丢掉
+        #expect(api.events == ["shown-guest"])
+
+        store.report(.primary, for: presented)
+        await settle()
+        #expect(api.events == ["shown-guest", "primary-user"])
+    }
+
+    @Test("开发页预览不记看过、不上报、不真的领")
+    func previewLeavesNoTrace() async throws {
+        let store = makeStore(try makeDefaults())
+        store.presentPreview(.previewGift)
+        let presented = try #require(store.presented)
+        store.markShown(presented)
+        store.report(.primary, for: presented)
+        let result = try await store.claim(presented)
+        #expect(result.points == 60)
+        #expect(store.canShow(presented.announcement, userID: nil, now: Self.now))
+    }
+
+    @Test("到账的轻提示：单独送的和会员带的点数合成一个数；正在订阅的写天数先存着")
+    func doneMessage() {
+        let locale = Locale(identifier: "zh-Hans")
+        let saved = AnnouncementGiftResult(points: 60, membershipDays: 7, membershipPoints: 300, membershipExpiresAt: nil)
+        #expect(AnnouncementModifier.message(for: saved, locale: locale) == "360 点已到账\n7 天会员已存好，订阅结束后接上")
+        let started = AnnouncementGiftResult(points: 0, membershipDays: 7, membershipPoints: 300, membershipExpiresAt: Self.now)
+        let lines = AnnouncementModifier.message(for: started, locale: locale).split(separator: "\n")
+        #expect(lines.first == "300 点已到账")
+        #expect(lines.last?.hasPrefix("会员已开通，到 ") == true)
+    }
+
+    /// 让排着的上报任务跑完。
+    private func settle() async {
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+    }
+}

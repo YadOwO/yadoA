@@ -175,6 +175,34 @@ struct MembershipStoreTests {
         #expect(info?.pointsRecipient == .currentAccount)
     }
 
+    @Test("公告里送的会员：算会员，但不写会续费；同时有自己的订阅时按订阅算")
+    func giftedMembershipDoesNotRenew() {
+        var gifted = cache(expiresAt: Self.now.addingTimeInterval(3600))
+        gifted.period = nil
+        gifted.isGift = true
+        gifted.savedGiftDays = 7
+        let giftOnly = membership(MembershipStore.state(
+            isSignedIn: true,
+            cache: gifted,
+            entitlements: [],
+            foreignTransactionIDs: [],
+            now: Self.now
+        ))
+        #expect(giftOnly?.isGift == true)
+        #expect(giftOnly?.willAutoRenew == false)
+
+        let withSubscription = membership(MembershipStore.state(
+            isSignedIn: true,
+            cache: gifted,
+            entitlements: [entitlement(token: Self.token)],
+            foreignTransactionIDs: [],
+            now: Self.now
+        ))
+        #expect(withSubscription?.isGift == false)
+        #expect(withSubscription?.willAutoRenew == true)
+        #expect(withSubscription?.savedGiftDays == 7)
+    }
+
     @Test("缓存已到期：StoreKit 里当前账号的有效订阅照样算会员（例如刚续费、还没刷新）")
     func entitlementOfThisAccountCounts() {
         let state = MembershipStore.state(

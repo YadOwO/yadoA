@@ -166,6 +166,15 @@ struct DeveloperView: View {
                     ScreenshotIntroNotice.shared.presentPreview()
                 }
                 .accessibilityIdentifier("developer-preview-screenshot-intro")
+                // 管理后台发的公告；示例写死在 App 里，不联网、不上报、不真的发礼物
+                Button(text("developer.app.previewAnnouncement.feature")) {
+                    AnnouncementStore.shared.presentPreview(.previewFeature)
+                }
+                .accessibilityIdentifier("developer-preview-announcement-feature")
+                Button(text("developer.app.previewAnnouncement.gift")) {
+                    AnnouncementStore.shared.presentPreview(.previewGift)
+                }
+                .accessibilityIdentifier("developer-preview-announcement-gift")
                 Button(text("settings.onboarding.replay")) {
                     onboardingReplay = OnboardingStore(mode: .replay)
                 }

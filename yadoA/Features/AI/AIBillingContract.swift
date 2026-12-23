@@ -1122,6 +1122,9 @@ extension AICreditEntry {
     /// 新用户赠送的原因标签，与 yado_ai `shared/billing/wallet.ts` 一致。
     static let initialGrantReason = "initial_grant"
 
+    /// 公告礼物的原因标签，与 yado_ai `ANNOUNCEMENT_GIFT_REASON` 一致。
+    static let announcementGiftReason = "announcement_gift"
+
     /// 每日签到赠送的原因标签，与 yado_ai 签到发放写入的流水 reason 一致。
     static let dailyCheckInReason = "daily_check_in"
 
@@ -1191,6 +1194,8 @@ extension AICreditEntry {
                 "ai.entry.grant.initial"
             } else if reason == dailyCheckInReason {
                 "ai.entry.grant.dailyCheckIn"
+            } else if reason == announcementGiftReason {
+                "ai.entry.grant.announcementGift"
             } else if let giftTier = AICheckInGiftTier(entryReason: reason) {
                 giftTier.entryTitleKey
             } else {
