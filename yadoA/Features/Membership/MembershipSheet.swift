@@ -532,7 +532,10 @@ struct MembershipSheet: View {
                     }
                 )
             }
-            if keepCard == nil {
+            if membership.isGift {
+                // 送的会员没有订阅可管理
+                EmptyView()
+            } else if keepCard == nil {
                 Button {
                     isManagingSubscriptions = true
                 } label: {

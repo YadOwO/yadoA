@@ -559,6 +559,23 @@ struct AppTabView: View {
             profilePath = [.bills, .beanShelf]
         case let .beanJar(month):
             profilePath = [.bills, .beanShelf, .beanJar(month)]
+        case let .announcementPage(page):
+            profilePath = Self.profilePath(for: page)
+        }
+    }
+
+    /// 公告里的页面在「我的」里的路径；会员页是弹层，不在这里打开，路径为空。
+    ///
+    /// - Parameter page: 公告里填的页面。
+    private static func profilePath(for page: AnnouncementPage) -> [ProfileRoute] {
+        switch page {
+        case .budget: [.budget]
+        case .beanShelf: [.bills, .beanShelf]
+        case .bills: [.bills]
+        case .subscriptions: [.subscriptions]
+        case .aiPoints: [.aiPoints]
+        case .checkIn: [.checkIn]
+        case .membership: []
         }
     }
 

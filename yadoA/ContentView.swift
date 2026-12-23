@@ -19,6 +19,8 @@ struct ContentView: View {
     @State private var onboarding: OnboardingStore? = OnboardingStore.isCompleted() ? nil : OnboardingStore()
     /// 截图记账因为不是会员打开了 App 时，在根视图上打开会员页。
     @State private var isPresentingMembership = false
+    /// 登录状态；预览中没有注入时为 nil，按没登录处理。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
     /// 隐私政策同意状态；预览中没有注入时为 nil，按允许联网处理。
     @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
 
@@ -86,6 +88,12 @@ struct ContentView: View {
             .environment(signInPresentation)
             // 联网接口返回 426 时弹出升级提示
             .modifier(AppUpdatePromptModifier())
+            // 管理后台发的公告：比下面两个先决定，弹过公告这次就不弹它们
+            .modifier(AnnouncementModifier(
+                canCheck: canCheckForUpdate,
+                openPage: openAnnouncementPage,
+                signIn: { signInPresentation.present() }
+            ))
             // App Store 有新版本时弹出说明（每次回到前台都看一次，弹过后 3 天内不再弹，可跳过这个版本）；等允许联网、引导、同意卡和登录页都结束后再查
             .modifier(AppUpdateNoticeModifier(canCheck: canCheckForUpdate))
             // 升级上来的老用户弹一次截图记账介绍（只在 iPhone 上）；同样等引导、同意卡和登录页都结束，不需要联网
@@ -94,6 +102,20 @@ struct ContentView: View {
             .widgetSnapshotPublishing()
             // 最外层注入账本币种，引导浮层、截图记账、所有 Tab 和它们的弹层都读得到
             .modifier(LedgerCurrencyModifier())
+    }
+
+    /// 打开公告里「去看看」的页面：会员页从根视图弹出，签到要先登录，其余交给根导航。
+    ///
+    /// - Parameter page: 要打开的页面。
+    private func openAnnouncementPage(_ page: AnnouncementPage) {
+        switch page {
+        case .membership:
+            isPresentingMembership = true
+        case .checkIn where authStore?.isAuthenticated != true:
+            signInPresentation.requestSignIn(reason: .checkIn)
+        default:
+            AppLinkRouter.shared.pending = .announcementPage(page)
+        }
     }
 
     /// 能不能弹截图记账介绍：首次引导、隐私政策同意卡和登录页都不在屏幕上，隐私政策也已经选过。

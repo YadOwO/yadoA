@@ -382,6 +382,11 @@ final class AppUpdateNotice {
         pendingRelease = nil
     }
 
+    /// 这次打开已经弹过公告：不再弹，下次打开重新判断。
+    func postponeToNextVisit() {
+        pendingRelease = nil
+    }
+
     /// App 从前台退到后台，这次打开结束：「这次不弹」到此为止，待弹的版本也撤掉，下次回到前台重新判断。
     ///
     /// 要在退到后台时调用，不能等回到前台：点小组件回来时，跳转可能比「已回到前台」先到，那时再清会把刚记下的「这次不弹」清掉。
@@ -469,7 +474,12 @@ struct AppUpdateNoticeModifier: ViewModifier {
                 await notice.checkIfNeeded(after: Self.settleDelay)
                 // 查到时用户可能已经打开了记账页、聊天页等弹层，从根视图弹不出来：等它们都关掉再弹
                 while notice.pendingRelease != nil, !Task.isCancelled {
-                    if LaunchPopupTiming.isScreenFree {
+                    // 公告先弹；弹过公告，这次就不再叠一个
+                    if AnnouncementStore.shared.hasPresentedThisVisit {
+                        notice.postponeToNextVisit()
+                        break
+                    }
+                    if !AnnouncementStore.shared.isDeciding, LaunchPopupTiming.isScreenFree {
                         notice.presentPending()
                         break
                     }

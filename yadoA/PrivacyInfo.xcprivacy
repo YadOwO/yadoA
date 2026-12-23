@@ -116,7 +116,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- 使用数据：AI 点数的获得和消耗记录、签到日期 -->
+		<!-- 使用数据：AI 点数的获得和消耗记录、签到日期；登录用户看过哪些公告、点了什么（用来看公告有没有人看，所以多一个「分析」用途） -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeProductInteraction</string>
@@ -127,6 +127,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<!-- 购买项目：App 内购买点数的交易编号、商品、购买与退款时间、点数（付款由 Apple 处理，我们收不到付款信息） -->

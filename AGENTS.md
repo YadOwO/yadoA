@@ -81,6 +81,14 @@
 - 升级后弹一次的功能介绍弹层也照这个风格。
 - 各版本的文案和细则在 `docs/appstore/listing.md`（「更新说明怎么写」）。
 
+## 公告
+
+- 管理后台（yado_console「公告」）发布、存在 yado_hub，打开 App 时弹出：新功能、通知、祝福、礼物。代码在 `Features/Announcements/`，版式照 `docs/prototypes/2026-12-23-announcement.html`。
+- 一次打开最多弹一个：需要更新（426）> 公告 >「发现新版本」> 截图记账介绍。新加启动后自己弹的东西，要先看 `AnnouncementStore.shared` 的 `isDeciding` 和 `hasPresentedThisVisit`。
+- 新功能用公告介绍，不再为某个功能单独写一次性的介绍弹层。
+- 「去看看」能打开的页面在 `AnnouncementPage`，新加时同步 yado_console 的 `APP_PAGES`，写明从哪个版本开始支持。
+- 看过哪些只记在本机；登录用户看到了、点了什么会报给 yado_hub，没登录的只报总数，不带账号和设备标识。
+
 ## 操作反馈
 
 - 用户做完一个会改东西的操作（保存、取消、导出、拷贝等），要能看出来成没成。页面上看不出变化时弹一条轻提示（`AppToast`），一句短话；失败也要说，不能用 `try?` 吞掉。
