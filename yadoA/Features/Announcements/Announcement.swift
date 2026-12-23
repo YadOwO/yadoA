@@ -204,8 +204,6 @@ nonisolated struct AnnouncementGiftResult: Decodable, Equatable, Sendable {
         membershipDays = try container.decode(Int.self, forKey: .membershipDays)
         membershipPoints = try container.decodeIfPresent(Int.self, forKey: .membershipPoints) ?? 0
         let rawDate = try container.decodeIfPresent(String.self, forKey: .membershipExpiresAt)
-        membershipExpiresAt = rawDate.flatMap {
-            try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
-        }
+        membershipExpiresAt = rawDate.flatMap(AIBillingTimestamp.parse)
     }
 }

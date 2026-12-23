@@ -119,6 +119,11 @@ struct AnnouncementTests {
         #expect(result.membershipDays == 7)
         #expect(result.membershipPoints == 300)
         #expect(result.membershipExpiresAt == Date(timeIntervalSince1970: 1_799_366_400))
+
+        // 不带毫秒的写法也认
+        let wholeSecondJSON = #"{"points":0,"membershipDays":7,"membershipPoints":300,"membershipExpiresAt":"2027-01-08T00:00:00Z"}"#
+        let wholeSecond = try JSONDecoder().decode(AnnouncementGiftResult.self, from: Data(wholeSecondJSON.utf8))
+        #expect(wholeSecond.membershipExpiresAt == Date(timeIntervalSince1970: 1_799_366_400))
     }
 
     // MARK: - 弹给谁、弹几次
@@ -195,6 +200,50 @@ struct AnnouncementTests {
         store.allowPresentingAfterSignIn()
         store.presented = nil
         #expect(await open(store, api, userID: "u1") == "礼物")
+    }
+
+    @Test("点了「登录后领取」却没登录：这次打开不再弹别的；之后真的登录了才再弹")
+    func cancelledSignInDoesNotShowAnother() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift, Self.notice]
+        #expect(await open(store, api) == "礼物")
+        store.allowPresentingAfterSignIn()
+        store.presented = nil
+        #expect(await open(store, api) == nil)
+        #expect(store.hasPresentedThisVisit)
+        #expect(await open(store, api, userID: "u1") == "礼物")
+    }
+
+    @Test("登录领到礼物后退出登录，不再提醒；换个账号照样能领")
+    func claimedGiftStaysQuietAfterSignOut() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift]
+        #expect(await open(store, api) == "礼物")
+        store.allowPresentingAfterSignIn()
+        store.presented = nil
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        let presented = try #require(store.presented)
+        _ = try await store.claim(presented)
+        leave(store)
+
+        let later = Self.now + 86_400 * 2
+        #expect(await open(store, api, at: later) == nil)
+        #expect(await open(store, api, userID: "u2", at: later) == "礼物")
+    }
+
+    @Test("公告还开着就切到后台，回来仍算这次弹过；关掉后再切走才清掉")
+    func keepsVisitFlagWhilePresented() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.notice]
+        #expect(await open(store, api) == "通知")
+        store.endVisit()
+        #expect(store.hasPresentedThisVisit)
+        store.presented = nil
+        store.endVisit()
+        #expect(!store.hasPresentedThisVisit)
     }
 
     @Test("从小组件进来的不弹，也不算看过；断网时不弹，恢复后照常")

@@ -218,6 +218,17 @@ nonisolated enum AuthConfig {
     /// 芽豆公共服务在当前环境的地址，供发请求用。
     static var hubServiceURL: URL { url(hubServiceEndpoint, name: "hubServiceEndpoint") }
 
+    /// 当前环境下某个服务器地区的芽豆公共服务地址，供未登录时发请求用（没登录时取公告、报公告事件）。
+    ///
+    /// 未登录时没有登录时定下的地区，地区按 App Store 地区现算，见 `ServerRegion.resolvedFromStorefront(read:)`。
+    /// dev 环境只有一套服务，忽略地区。
+    ///
+    /// - Parameter region: 服务器地区。
+    /// - Returns: 地址（不含路径）。
+    static func hubServiceURL(for region: ServerRegion) -> URL {
+        url(values(for: AppEnvironment.current, region: region).hubServiceEndpoint, name: "hubServiceEndpoint")
+    }
+
     /// 当前环境是否提供“帮助改进 AI”；为 false 时没有入口和页面，也不会带上报头。
     static var isAITraceConsentAvailable: Bool { current.isAITraceConsentAvailable }
 

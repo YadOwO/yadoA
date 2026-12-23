@@ -121,13 +121,21 @@ struct AnnouncementAPI: AnnouncementFetching {
     }
 
     /// 构造请求：有请求体的是 POST，没有的是 GET；登录时带 token。
+    ///
+    /// 登录后连账号所在的服务器；没登录时本机没存地区，按 App Store 地区现算该连哪套，不存下来。
     private func makeRequest(
         path: String,
         query: [URLQueryItem] = [],
         body: Body? = nil,
         isSignedIn: Bool
     ) async throws -> URLRequest {
-        var url = AuthConfig.hubServiceURL.appending(path: "v1/announcements/\(path)")
+        let baseURL: URL
+        if isSignedIn {
+            baseURL = AuthConfig.hubServiceURL
+        } else {
+            baseURL = AuthConfig.hubServiceURL(for: await GuestAITrial.resolveRegion())
+        }
+        var url = baseURL.appending(path: "v1/announcements/\(path)")
         if !query.isEmpty {
             url.append(queryItems: query)
         }

@@ -3,7 +3,9 @@ import Observation
 
 /// 谁在看公告：登录的账号和对应的网络接口。
 struct AnnouncementAudience {
-    /// 当前登录账号；没登录时为 nil。
+    /// 当前登录账号的账号键「服务器地区:用户 ID」（`ServerRegion.accountKey(for:)`）；没登录时为 nil。
+    ///
+    /// 两套服务器的老账号用户 ID 相同，所以要带地区；只用来区分本机的记录，不发给服务器。
     let userID: String?
 
     /// 网络接口。
@@ -46,7 +48,8 @@ final class AnnouncementStore {
         let id: UUID
         let event: AnnouncementEvent
         let version: String
-        /// 是哪个账号做的；没登录时为 nil。换了账号就不再报，免得记到别人头上。
+        /// 是哪个账号做的，存账号键「服务器地区:用户 ID」（`ServerRegion.accountKey(for:)`）；没登录时为 nil。
+        /// 换了账号就不再报，免得记到别人头上；只在本机比较用，不发给服务器。
         let userID: String?
     }
 
@@ -75,8 +78,11 @@ final class AnnouncementStore {
     /// 正在显示的一条；非 nil 时弹出弹层。
     var presented: Presentation?
 
-    /// 这次打开已经弹过公告；退到后台后清掉。
+    /// 这次打开已经弹过公告；退到后台后清掉，但弹层还开着就切走的不清，回来仍算弹过。
     private(set) var hasPresentedThisVisit = false
+
+    /// 没登录时点了「登录后领取」，真的登录后可以再弹一次；没登录成不算。
+    private var canPresentAgainAfterSignIn = false
 
     /// 是不是还没决定这次弹不弹公告；「发现新版本」和截图记账介绍要等它有结论。
     var isDeciding: Bool { activeCheckCount > 0 || pending != nil }
@@ -152,6 +158,7 @@ final class AnnouncementStore {
     }
 
     /// 记录的键：普通公告每台设备只看一次；礼物是送给账号的，每个账号各记各的，没登录时看过、登录后还会再弹。
+    /// 领到以后没登录的那份也一起记为完成，退出登录后不再提醒。
     private static func recordKey(_ announcement: Announcement, userID: String?) -> String {
         guard announcement.gift != nil else { return announcement.id.uuidString }
         return "\(announcement.id.uuidString)|\(userID ?? "guest")"
@@ -182,7 +189,9 @@ final class AnnouncementStore {
         if delay > .zero {
             try? await Task.sleep(for: delay)
         }
-        guard !Task.isCancelled, presented == nil, !hasPresentedThisVisit else { return }
+        guard !Task.isCancelled, presented == nil,
+              !hasPresentedThisVisit || (canPresentAgainAfterSignIn && audience.userID != nil)
+        else { return }
         pending = nil
         let items = await fetchItems(audience: audience, language: language, now: now)
         guard !Task.isCancelled else { return }
@@ -217,6 +226,7 @@ final class AnnouncementStore {
         self.pending = nil
         presented = pending
         hasPresentedThisVisit = true
+        canPresentAgainAfterSignIn = false
     }
 
     /// 这次不弹了：退到后台，或等的时候变成不能弹。
@@ -226,7 +236,9 @@ final class AnnouncementStore {
 
     /// App 退到后台，这次打开结束。
     func endVisit() {
-        hasPresentedThisVisit = false
+        // 弹层还开着就切走的，回来时它还在，仍算这次弹过
+        hasPresentedThisVisit = presented != nil
+        canPresentAgainAfterSignIn = false
         pending = nil
     }
 
@@ -237,7 +249,7 @@ final class AnnouncementStore {
     ///   - now: 当前时间，测试可以指定。
     func markShown(_ presentation: Presentation, now: Date = .now) {
         guard !presentation.isPreview else { return }
-        update(presentation.announcement) { record in
+        update(presentation.announcement, userID: audience?.userID) { record in
             record.shownCount += 1
             record.lastShownAt = now
             record.isFinished = presentation.announcement.gift == nil || record.shownCount >= Self.giftPresentationLimit
@@ -263,9 +275,9 @@ final class AnnouncementStore {
         Task { await flushEvents() }
     }
 
-    /// 没登录时点了「登录后领取」：登录后要接着弹，不算这次已经弹过。
+    /// 没登录时点了「登录后领取」：真的登录后可以接着再弹一次；没登录就回来的，这次仍算弹过。
     func allowPresentingAfterSignIn() {
-        hasPresentedThisVisit = false
+        canPresentAgainAfterSignIn = true
     }
 
     /// 领礼物。成功或已经结束的不再弹；网络失败的可以再点，不会重复入账。
@@ -287,10 +299,15 @@ final class AnnouncementStore {
         guard let audience, audience.userID != nil else { throw AnnouncementClaimError.retryable }
         do {
             let result = try await audience.api.claim(id: presentation.announcement.id)
-            finish(presentation.announcement)
+            finish(presentation.announcement, userID: audience.userID)
+            // 没登录的那份也记为完成，免得退出登录后又提醒已经领过的；带上时刻，免得记录太多时最先被丢掉
+            update(presentation.announcement, userID: nil) { record in
+                record.isFinished = true
+                record.lastShownAt = .now
+            }
             return result
         } catch AnnouncementClaimError.ended {
-            finish(presentation.announcement)
+            finish(presentation.announcement, userID: audience.userID)
             throw AnnouncementClaimError.ended
         }
     }
@@ -304,14 +321,14 @@ final class AnnouncementStore {
 
     // MARK: - 本机记录和补报
 
-    /// 记为不用再弹。
-    private func finish(_ announcement: Announcement) {
-        update(announcement) { $0.isFinished = true }
+    /// 把某个账号的记录记为不用再弹；`userID` 为 nil 时是没登录的那份。
+    private func finish(_ announcement: Announcement, userID: String?) {
+        update(announcement, userID: userID) { $0.isFinished = true }
     }
 
-    /// 改一条观看记录并保存；太多时丢掉最早看的。
-    private func update(_ announcement: Announcement, change: (inout Record) -> Void) {
-        let key = Self.recordKey(announcement, userID: audience?.userID)
+    /// 改某个账号的一条观看记录并保存，`userID` 为 nil 时是没登录的那份；太多时丢掉最早看的。
+    private func update(_ announcement: Announcement, userID: String?, change: (inout Record) -> Void) {
+        let key = Self.recordKey(announcement, userID: userID)
         var record = records[key] ?? Record()
         change(&record)
         records[key] = record

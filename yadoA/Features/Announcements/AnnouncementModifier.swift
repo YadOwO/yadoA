@@ -138,8 +138,10 @@ struct AnnouncementModifier: ViewModifier {
             guard let authStore else { throw ServiceAuthError.notSignedIn }
             return try await authStore.accessTokenForHubService()
         })
+        // 本机记录按「服务器地区:用户 ID」区分：两套服务器的老账号用户 ID 相同
+        let accountKey: String? = trigger.userID.map { ServerRegion.current.accountKey(for: $0) }
         await store.check(
-            audience: AnnouncementAudience(userID: trigger.userID, api: api),
+            audience: AnnouncementAudience(userID: accountKey, api: api),
             language: BillImportFlowContext.languageTag(for: locale),
             isDark: colorScheme == .dark,
             isSuppressed: { Self.isSuppressed },
