@@ -195,12 +195,11 @@ struct BudgetTests {
         #expect(HomeBudgetFrameStore.previousBeanDay(stored: 0, today: 20261222) == nil)
     }
 
-    @Test("贴着胶带时，墨线从胶带右边起笔、到左边收笔；没有胶带就是整整一圈")
-    func frameRangeSkipsTape() {
+    @Test("墨线从左上角起笔，收笔停在起点前面，不盖住起点")
+    func frameRangeStopsAtStart() {
         let size = CGSize(width: 347, height: 122)
-        #expect(BudgetFrameInk.range(in: size, cornerRadius: 22, hasTape: false) == 0 ... 1)
-        let range = BudgetFrameInk.range(in: size, cornerRadius: 22, hasTape: true)
-        #expect(range.lowerBound > 0.05 && range.lowerBound < 0.08)
+        let range = BudgetFrameInk.range(in: size, cornerRadius: 22)
+        #expect(range.lowerBound == 0)
         #expect(range.upperBound < 1 && range.upperBound > 0.97)
     }
 
