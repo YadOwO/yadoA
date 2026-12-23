@@ -160,7 +160,7 @@ extension Announcement {
     static let previewFeature = Announcement(
         id: UUID(),
         kind: .feature,
-        minVersion: "1.8",
+        minVersion: "1.7",
         title: "预算，就是一条墨线",
         body: "浓的是还能花的，淡的是花掉的。",
         action: .page(.budget)
