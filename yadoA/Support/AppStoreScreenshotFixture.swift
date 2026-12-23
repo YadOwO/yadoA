@@ -842,6 +842,8 @@ private final class DemoBillingAPI: AIBillingFetching {
 
     func fetchCheckInHistory(month: String) async throws -> AICheckInMonth { throw AIBillingAPIError.network }
     func openCheckInGift(id: String, seq: Int) async throws -> AICheckInGiftOpenResult { throw AIBillingAPIError.network }
+    func fetchLedgerGiftStatus() async throws -> AILedgerGiftStatus { throw AIBillingAPIError.network }
+    func openLedgerGift(month: String) async throws -> AILedgerGiftOpenResult { throw AIBillingAPIError.network }
     func resetCheckInForTesting(_ options: AICheckInResetOptions) async throws -> AICheckInStatus { throw AIBillingAPIError.network }
 }
 

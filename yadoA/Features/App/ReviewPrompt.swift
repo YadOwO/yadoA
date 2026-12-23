@@ -6,63 +6,73 @@ import UIKit
 
 /// 系统评分弹窗的判定规则：只看本机记下的状态，不碰界面，方便测试。
 ///
-/// - 只在成功记上流水后才考虑弹（语音和 AI 对话、手动记账、截图记账都算）：累计笔数达到 `entryThreshold` 才弹第一次；
-/// - 弹过之后，同一个营销版本不再弹，而且距上次弹出至少隔 `minimumInterval`；
-/// - 系统自己还会限流（一年最多 3 次，用户在系统设置里关掉就不弹），这里只是让 App 不去频繁请求。
+/// - **一共只弹一次**：弹过就不再弹，换版本、过多久都一样；想再评的人从设置里进；
+/// - 主要在收下记账礼包时弹（一个月记满 7 天才有，见 `LedgerGift`）。礼包是记账送的，评不评分都给，礼包页面上不能提评分；
+/// - 也在别的有成就感的时候弹：记过 `achievementDayThreshold` 天账以后，看完盖好的一罐豆子，或把一个月的图分享出去；
+/// - 都没碰上的（例如没登录、领不了礼包），记过 `entryDayThreshold` 天账后记完一笔时弹。
+///
+/// 天数按「记过账的天数」算，同一天记多少笔都只算一天。
 nonisolated struct ReviewPromptPolicy: Equatable, Sendable {
-    /// 第一次弹之前，累计成功记上的笔数要达到多少。
-    static let entryThreshold = 5
+    /// 在什么时候考虑弹。
+    enum Moment: Sendable {
+        /// 刚收下记账礼包的点数；拿到礼包本身就说明记满了天数，不再另设门槛。
+        case ledgerGift
+        /// 看完盖好的一罐，或分享了一个月的图。
+        case achievement
+        /// 刚记完一笔。
+        case entry
+    }
 
-    /// 两次弹出之间至少隔多久：120 天。
-    static let minimumInterval: TimeInterval = 120 * 24 * 60 * 60
+    /// 看完罐子、分享之后弹，要先记过几天账。
+    static let achievementDayThreshold = 7
 
-    /// 累计成功记上的笔数（语音、AI 对话、手动和截图记账合计，只算新记的收支）。
-    var successfulEntryCount = 0
+    /// 记完一笔时弹，要先记过几天账。
+    static let entryDayThreshold = 14
 
-    /// 上次请求系统弹窗的时间；还没弹过时为 nil。
-    var lastPromptedAt: Date?
+    /// 记过账的天数（语音、AI 对话、手动和截图记账都算，看的是动手记的那天，不是账上写的日期）。
+    var recordedDayCount = 0
 
-    /// 上次请求系统弹窗时的营销版本号；还没弹过时为 nil。
-    var lastPromptedVersion: String?
+    /// 请求过系统弹窗的时间；还没弹过时为 nil。
+    var promptedAt: Date?
 
     /// 现在是否可以请求系统评分弹窗。
     ///
-    /// - Parameters:
-    ///   - currentVersion: 本机营销版本号；为空时不弹（读不到版本号就没法判断「同一版本只弹一次」）。
-    ///   - now: 当前时间。
-    /// - Returns: 笔数达到门槛、这个版本没弹过、距上次弹出已满 `minimumInterval` 时为 true。
-    func shouldPrompt(currentVersion: String, now: Date) -> Bool {
-        guard !currentVersion.isEmpty, successfulEntryCount >= Self.entryThreshold else { return false }
-        guard lastPromptedVersion != currentVersion else { return false }
-        if let lastPromptedAt, now.timeIntervalSince(lastPromptedAt) < Self.minimumInterval {
-            return false
+    /// - Parameter moment: 现在是什么时候，决定要先记过几天账。
+    /// - Returns: 从没弹过、天数达到这个时候的门槛时为 true。
+    func shouldPrompt(at moment: Moment) -> Bool {
+        guard promptedAt == nil else { return false }
+        return switch moment {
+        case .ledgerGift: true
+        case .achievement: recordedDayCount >= Self.achievementDayThreshold
+        case .entry: recordedDayCount >= Self.entryDayThreshold
         }
-        return true
     }
 }
 
-/// 系统评分弹窗的全局状态：记下成功记账的笔数，到时机时标记「待弹」，由语音记账的根导航挑合适的时候真正弹出。
+/// 系统评分弹窗的全局状态：记下记过账的天数，到时机时标记「待弹」，由语音记账的根导航挑合适的时候真正弹出。
 ///
-/// - 由成功记上的流水触发：AI 记账顺利结束的一轮（`VoiceSession.onTurnFinished`）、手动记账保存成功（`DiningExpenseEntryView`）
+/// - 收下记账礼包、关掉礼包页之后（`recordLedgerGiftCollected`，由 `CheckInGiftOpeningView` 调用）；
+/// - 有成就感的时候：看完盖好的一罐后离开（`finishJarViewing`，由 `BeanJarPage` 调用），或月度分享图真正存好、发出（`recordShare`，由 `BillShareView` 调用）；
+/// - 成功记上的流水：AI 记账顺利结束的一轮（`VoiceSession.onTurnFinished`）、手动记账保存成功（`DiningExpenseEntryView`）
 ///   和后台截图记账（`ScreenshotBookkeepingIntent`）；导入账单、周期记账自动入账、出错、充值购买、注销等场景都不会触发。
-/// - 后台截图记账时用户在别的 App 里，只计数并留个记号，等打开 App 再判断（`evaluateBackgroundEntries`）。
+/// - 后台截图记账时用户在别的 App 里，只记天数并留个记号，等打开 App 再判断（`evaluateBackgroundEntries`）。
 /// - 状态存在 UserDefaults 里，换账号、清数据都不清，跟着这台设备上的 App 走。
-/// - 真正弹出后才记下弹出时间和版本（`markPrompted`）；等不到合适的时机、放弃这次时不记，下次记账成功再判断。
-/// - UI 自动化（`--ui-testing-in-memory`）下不计数也不弹，免得系统弹窗挡住用例。
+/// - 真正弹出后才记下弹出时间（`markPrompted`），以后不再弹；等不到合适的时机、放弃这次时不记，下次再判断。
+/// - UI 自动化（`--ui-testing-in-memory`）下不记天数也不弹，免得系统弹窗挡住用例。
 @MainActor
 @Observable
 final class ReviewPromptStore {
     /// 应用内唯一的评分状态。
     static let shared = ReviewPromptStore()
 
-    /// 累计成功笔数的存储键。
-    nonisolated static let entryCountKey = "reviewPrompt.successfulEntryCount"
+    /// 记过账的天数的存储键。
+    nonisolated static let recordedDayCountKey = "reviewPrompt.recordedDayCount"
 
-    /// 上次弹出时间的存储键。
-    nonisolated static let lastPromptedAtKey = "reviewPrompt.lastPromptedAt"
+    /// 最近一次算进天数的是哪天（`YYYYMMDD`）的存储键。
+    nonisolated static let lastRecordedDayKey = "reviewPrompt.lastRecordedDay"
 
-    /// 上次弹出时营销版本号的存储键。
-    nonisolated static let lastPromptedVersionKey = "reviewPrompt.lastPromptedVersion"
+    /// 弹出时间的存储键；沿用旧版本的键，以前弹过的人也不再弹。
+    nonisolated static let promptedAtKey = "reviewPrompt.lastPromptedAt"
 
     /// 「后台记过账、还没在打开 App 时判断过」的存储键。
     nonisolated static let hasBackgroundEntriesKey = "reviewPrompt.hasBackgroundEntries"
@@ -70,85 +80,117 @@ final class ReviewPromptStore {
     /// 是否有一次待弹的评分请求；根导航看到后稍等片刻、确认没有打断用户再弹。
     private(set) var isRequestPending = false
 
+    /// 这次打开罐子页，有没有好好看过一罐盖好的；离开那一页时才用来判断，看的时候不打扰。
+    @ObservationIgnored private var hasSeenFinishedJar = false
+
     /// 保存计数和弹出记录。
     private let defaults: UserDefaults
 
-    /// 本机营销版本号。
-    private let currentVersion: String
-
-    /// 是否计数、弹出；UI 自动化下为 false。
+    /// 是否记天数、弹出；UI 自动化下为 false。
     private let isEnabled: Bool
 
     /// 创建评分状态。
     ///
     /// - Parameters:
     ///   - defaults: 保存状态的存储，测试传入隔离实例。
-    ///   - currentVersion: 本机营销版本号。
-    ///   - isEnabled: 是否计数、弹出；nil 时按启动参数判断，UI 自动化下不启用。
+    ///   - isEnabled: 是否记天数、弹出；nil 时按启动参数判断，UI 自动化下不启用。
     init(
         defaults: UserDefaults = .standard,
-        currentVersion: String = AppVersion.marketingVersion,
         isEnabled: Bool? = nil
     ) {
         self.defaults = defaults
-        self.currentVersion = currentVersion
         self.isEnabled = isEnabled ?? !ProcessInfo.processInfo.arguments.contains("--ui-testing-in-memory")
     }
 
     /// 当前存下的判定状态。
     var policy: ReviewPromptPolicy {
         ReviewPromptPolicy(
-            successfulEntryCount: defaults.integer(forKey: Self.entryCountKey),
-            lastPromptedAt: defaults.object(forKey: Self.lastPromptedAtKey) as? Date,
-            lastPromptedVersion: defaults.string(forKey: Self.lastPromptedVersionKey)
+            recordedDayCount: defaults.integer(forKey: Self.recordedDayCountKey),
+            promptedAt: defaults.object(forKey: Self.promptedAtKey) as? Date
         )
     }
 
-    /// 在 App 里记账成功后调用（AI 记账顺利结束一轮、手动记账保存成功）：累加新记的笔数，到时机时标记待弹。
+    /// 在 App 里记账成功后调用（AI 记账顺利结束一轮、手动记账保存成功）：把今天算进记过账的天数，到时机时标记待弹。
     ///
     /// - Parameters:
     ///   - count: 这次成功新记的收支笔数；为 0（只查询、只改账户、出错等）时什么也不做。
     ///   - now: 当前时间，测试可以指定。
     func recordSuccessfulEntries(_ count: Int, now: Date = .now) {
         guard isEnabled, count > 0 else { return }
-        defaults.set(policy.successfulEntryCount + count, forKey: Self.entryCountKey)
-        if policy.shouldPrompt(currentVersion: currentVersion, now: now) {
-            isRequestPending = true
-        }
+        countRecordedDay(now)
+        requestIfNeeded(at: .entry)
     }
 
-    /// 后台截图记账成功后调用：只累加一笔并留个记号，不标记待弹——这时用户在付款的 App 里，弹了也看不到。
-    func recordBackgroundEntry() {
+    /// 后台截图记账成功后调用：只记天数并留个记号，不标记待弹——这时用户在付款的 App 里，弹了也看不到。
+    ///
+    /// - Parameter now: 当前时间，测试可以指定。
+    func recordBackgroundEntry(now: Date = .now) {
         guard isEnabled else { return }
-        defaults.set(policy.successfulEntryCount + 1, forKey: Self.entryCountKey)
+        countRecordedDay(now)
         defaults.set(true, forKey: Self.hasBackgroundEntriesKey)
     }
 
     /// 打开 App 或回到前台时调用：上次判断之后在后台记过账，且到了时机，就标记待弹。
     ///
     /// 没在后台记过账时什么也不做，单纯打开 App 不会弹。
-    ///
-    /// - Parameter now: 当前时间，测试可以指定。
-    func evaluateBackgroundEntries(now: Date = .now) {
+    func evaluateBackgroundEntries() {
         guard isEnabled, defaults.bool(forKey: Self.hasBackgroundEntriesKey) else { return }
         defaults.removeObject(forKey: Self.hasBackgroundEntriesKey)
-        if policy.shouldPrompt(currentVersion: currentVersion, now: now) {
-            isRequestPending = true
-        }
+        requestIfNeeded(at: .entry)
     }
 
-    /// 系统评分弹窗已经请求过：记下时间和版本，清掉待弹。
+    /// 打开了记账礼包、点数已经到账，正要关掉礼包页时调用：没弹过就标记待弹，等礼包页关掉再弹。
+    func recordLedgerGiftCollected() {
+        requestIfNeeded(at: .ledgerGift)
+    }
+
+    /// 好好看过一罐盖好的（或封好的特别版）时调用：先留个记号，等离开那一页再判断。
+    func markFinishedJarSeen() {
+        hasSeenFinishedJar = true
+    }
+
+    /// 从罐子页接着去看报告、去记一笔时调用：用户还有事要做，这次不弹。
+    func discardSeenJar() {
+        hasSeenFinishedJar = false
+    }
+
+    /// 离开罐子页时调用：刚才好好看过一罐盖好的，且到了时机，就标记待弹。
+    func finishJarViewing() {
+        guard hasSeenFinishedJar else { return }
+        hasSeenFinishedJar = false
+        requestIfNeeded(at: .achievement)
+    }
+
+    /// 月度分享图真正存好或发出后调用：到了时机就标记待弹，等分享页关掉再弹。
+    func recordShare() {
+        requestIfNeeded(at: .achievement)
+    }
+
+    /// 系统评分弹窗已经请求过：记下时间，清掉待弹，以后不再弹。
     ///
     /// - Parameter now: 当前时间，测试可以指定。
     func markPrompted(now: Date = .now) {
-        defaults.set(now, forKey: Self.lastPromptedAtKey)
-        defaults.set(currentVersion, forKey: Self.lastPromptedVersionKey)
+        defaults.set(now, forKey: Self.promptedAtKey)
         isRequestPending = false
     }
 
-    /// 一直等不到合适的时机，或用户又开始手动记下一笔，放弃这次：只清掉待弹，不记弹出，下次记账成功再判断。
+    /// 一直等不到合适的时机，或用户又开始手动记下一笔，放弃这次：只清掉待弹，不记弹出，下次再判断。
     func cancelPending() {
         isRequestPending = false
+    }
+
+    /// 到了时机就标记待弹。
+    private func requestIfNeeded(at moment: ReviewPromptPolicy.Moment) {
+        guard isEnabled, policy.shouldPrompt(at: moment) else { return }
+        isRequestPending = true
+    }
+
+    /// 把今天算进记过账的天数；同一天只算一次。
+    private func countRecordedDay(_ now: Date) {
+        let today = TransactionDay.encode(now, calendar: TransactionDay.gregorianCalendar(basedOn: .current))
+        guard defaults.integer(forKey: Self.lastRecordedDayKey) != today else { return }
+        defaults.set(today, forKey: Self.lastRecordedDayKey)
+        defaults.set(policy.recordedDayCount + 1, forKey: Self.recordedDayCountKey)
     }
 }
 
@@ -157,13 +199,13 @@ final class ReviewPromptStore {
 /// 弹窗是系统的 `requestReview`（iOS 16 起可用，最低 iOS 18 不用做版本判断），外观、浅色深色都由系统处理；
 /// 系统也可能这次不显示，App 无从得知，照样记为弹过。
 struct ReviewPromptModifier: ViewModifier {
-    /// 记账成功后等多久再弹：让入账动画、结果卡片或轻提示先显示出来。
+    /// 到时机后等多久再弹：让入账动画、结果卡片或轻提示先显示出来，礼包页关掉、离开罐子页时等动画停下。
     static let initialDelay: Duration = .milliseconds(1500)
 
     /// 时机不合适时，两次查看的间隔。
     static let retryInterval: Duration = .seconds(2)
 
-    /// 最多查看几次；一直不合适（约半分钟）就放弃这次，下次记账成功再说。
+    /// 最多查看几次；一直不合适（约半分钟）就放弃这次，下次再说。
     static let maxAttempts = 15
 
     /// 请求系统评分弹窗。

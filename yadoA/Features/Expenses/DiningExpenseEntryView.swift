@@ -67,7 +67,7 @@ struct DiningExpenseEntryView: View {
                 id: flow.draft.id,
                 transactionDay: flow.draft.transactionDay
             )
-            // 手动记上的也给评分弹窗计数；到时机时等本页关掉、不打断用户再弹
+            // 手动记上的也给评分弹窗算一天；到时机时等本页关掉、不打断用户再弹
             ReviewPromptStore.shared.recordSuccessfulEntries(1)
             finishEntry()
         } prepareInitialDraft: {

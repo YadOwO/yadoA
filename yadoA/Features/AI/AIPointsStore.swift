@@ -58,6 +58,12 @@ final class AIPointsStore {
     /// 签到状态被本机签到、开礼包或重置改写的次数；用来丢弃改写之前发出、改写之后才回来的刷新结果。刷新自己写入时不递增。
     private var checkInStatusVersion = 0
 
+    /// 哪几个月的记账礼包还没领过；未登录、还没查到或没有记满的月份（不用查）时为 nil。
+    private(set) var ledgerGiftStatus: AILedgerGiftStatus?
+
+    /// 本机账本记满了天数的月份，`YYYY-MM`，从旧到新；由 `LedgerGiftRefresher` 算好交来。
+    private(set) var ledgerGiftEarnedMonths: [String] = []
+
     /// 在本机看过签到引导的账号。按账号保存：换个账号登录，第一次看到签到气泡时再说明一次。
     private var checkInGuideShownUserIDs: Set<String>
 
@@ -283,9 +289,16 @@ final class AIPointsStore {
         checkInStatus.map { !$0.checkedIn } ?? false
     }
 
-    /// 还没开完的礼包，按发放先后；状态没拿到时为空。
+    /// 还没开完的礼包：签到得到的按发放先后，记账礼包排在最后；状态没拿到时为空。
     var unopenedGifts: [AICheckInGift] {
-        checkInStatus?.gifts.filter { !$0.isFinished } ?? []
+        (checkInStatus?.gifts.filter { !$0.isFinished } ?? []) + [ledgerGift].compactMap(\.self)
+    }
+
+    /// 现在能开的记账礼包：本机记满了、服务端也没领过的月份；两个月都能开时先给早的那个。
+    var ledgerGift: AICheckInGift? {
+        guard let ledgerGiftStatus else { return nil }
+        return ledgerGiftEarnedMonths.first { ledgerGiftStatus.openableMonths.contains($0) }
+            .map { LedgerGift.gift(month: $0) }
     }
 
     /// 保存看过签到引导的账号的本机偏好键。
@@ -451,7 +464,7 @@ final class AIPointsStore {
         }
     }
 
-    /// 打开一次签到礼包，开的是它的下一次（`nextSeq`）。
+    /// 打开一次礼包，开的是它的下一次（`nextSeq`）；记账礼包走自己的接口。
     ///
     /// 成功时用服务端返回的余额更新，把这次的点数按过期时间插入批次，并更新待开列表（开完的移除，年度礼包开过一次的留着）。
     /// 这一次早已开过（网络重发）时不在本机写余额和批次，改为重新拉一次钱包。礼包不存在或状态已变时重新拉签到状态，界面按最新列表显示。
@@ -464,6 +477,9 @@ final class AIPointsStore {
         adopt(owner)
         isOpeningGift = true
         defer { isOpeningGift = false }
+        if gift.tier == .ledger {
+            return await openLedgerGift(gift, owner: owner)
+        }
         do {
             let result = try await api.openCheckInGift(id: gift.id, seq: gift.nextSeq)
             guard isCurrentOwner(owner) else { return .success(result) }
@@ -472,21 +488,7 @@ final class AIPointsStore {
                 checkInStatusVersion += 1
                 self.checkInStatus = checkInStatus.replacingGifts(gifts)
             }
-            if result.isDuplicate {
-                // 这一次早就入过账：本机批次里有没有它说不准，余额和批次都交给刷新；
-                // 这里不登记写入，免得把正在进行的刷新当成过期结果丢掉
-                await refresh()
-            } else {
-                noteAppliedWrite(beginWrite())
-                balance = result.balance
-                failure = nil
-                insertGrantLot(
-                    points: result.points,
-                    reason: result.gift.tier.entryReason,
-                    createdAt: result.createdAt,
-                    expiresAt: result.expiresAt
-                )
-            }
+            await applyGiftGrant(result)
             return .success(result)
         } catch {
             let apiError = error as? AIBillingAPIError ?? .network
@@ -495,6 +497,85 @@ final class AIPointsStore {
                 await refreshCheckInStatus()
             }
             return .failure(apiError)
+        }
+    }
+
+    /// 换上本机记满了天数的月份，需要时查一次服务端哪几个月还没领过。
+    ///
+    /// 没有记满的月份时不发请求；查到过、记满的月份也没变时不重复查。查询失败时不改状态，下次再查。
+    ///
+    /// - Parameter earnedMonths: 本机账本记满了天数的月份，`YYYY-MM`，从旧到新。
+    func refreshLedgerGift(earnedMonths: [String]) async {
+        guard isNetworkAllowed(), let owner = currentOwnerKey() else { return }
+        adopt(owner)
+        guard !earnedMonths.isEmpty else {
+            ledgerGiftEarnedMonths = []
+            return
+        }
+        guard ledgerGiftStatus == nil || ledgerGiftEarnedMonths != earnedMonths else { return }
+        guard let status = try? await api.fetchLedgerGiftStatus(), isCurrentOwner(owner) else { return }
+        ledgerGiftStatus = status
+        ledgerGiftEarnedMonths = earnedMonths
+    }
+
+    /// 打开记账礼包。成功时更新余额和批次，这个月的不再列为能开；早已开过（网络重发、别的设备开的）时改为重新拉一次钱包。
+    ///
+    /// - Parameters:
+    ///   - gift: 要打开的记账礼包，月份在 `checkInDate` 里。
+    ///   - owner: 发起时的账号键。
+    /// - Returns: 换算成和签到礼包一样的打开结果，开礼包的整屏直接用。
+    private func openLedgerGift(
+        _ gift: AICheckInGift,
+        owner: String
+    ) async -> Result<AICheckInGiftOpenResult, AIBillingAPIError> {
+        do {
+            let result = try await api.openLedgerGift(month: gift.checkInDate)
+            let opened = AICheckInGiftOpenResult(
+                gift: LedgerGift.gift(month: result.month, isOpened: true),
+                seq: 1,
+                points: result.points,
+                isDuplicate: result.isDuplicate,
+                balance: result.balance,
+                createdAt: result.createdAt,
+                expiresAt: result.expiresAt
+            )
+            guard isCurrentOwner(owner) else { return .success(opened) }
+            if let status = ledgerGiftStatus {
+                ledgerGiftStatus = AILedgerGiftStatus(
+                    openableMonths: status.openableMonths.filter { $0 != result.month },
+                    validDays: status.validDays
+                )
+            }
+            await applyGiftGrant(opened)
+            return .success(opened)
+        } catch {
+            let apiError = error as? AIBillingAPIError ?? .network
+            // 409：这个月的已经开不了了，清掉状态，下次重新查
+            if apiError == .invalidContract, isCurrentOwner(owner) {
+                ledgerGiftStatus = nil
+            }
+            return .failure(apiError)
+        }
+    }
+
+    /// 礼包开出的点数入账：用服务端返回的余额，把这一批插进批次；这一次早就入过账时改为重新拉一次钱包。
+    ///
+    /// - Parameter result: 打开结果。
+    private func applyGiftGrant(_ result: AICheckInGiftOpenResult) async {
+        if result.isDuplicate {
+            // 这一次早就入过账：本机批次里有没有它说不准，余额和批次都交给刷新；
+            // 这里不登记写入，免得把正在进行的刷新当成过期结果丢掉
+            await refresh()
+        } else {
+            noteAppliedWrite(beginWrite())
+            balance = result.balance
+            failure = nil
+            insertGrantLot(
+                points: result.points,
+                reason: result.gift.tier.entryReason,
+                createdAt: result.createdAt,
+                expiresAt: result.expiresAt
+            )
         }
     }
 
@@ -515,6 +596,8 @@ final class AIPointsStore {
             guard isCurrentOwner(owner) else { return .success(status) }
             checkInStatusVersion += 1
             checkInStatus = status
+            // 服务端顺带清掉了记账礼包的打开记录，重新查
+            ledgerGiftStatus = nil
             await refresh()
             return .success(status)
         } catch {
@@ -691,6 +774,8 @@ final class AIPointsStore {
         lots = []
         failure = nil
         checkInStatus = nil
+        ledgerGiftStatus = nil
+        ledgerGiftEarnedMonths = []
         isCheckingIn = false
         isOpeningGift = false
         ownerKey = nil

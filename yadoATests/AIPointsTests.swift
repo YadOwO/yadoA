@@ -401,6 +401,8 @@ struct AIPointsTests {
         #expect(AICheckInGiftTier(entryReason: "check_in_gift_weekly") == .weekly)
         #expect(AICheckInGiftTier(entryReason: AICreditEntry.dailyCheckInReason) == nil)
         #expect(AICheckInGiftTier.yearly.entryReason == "check_in_gift_yearly")
+        #expect(AICheckInGiftTier(entryReason: "ledger_gift") == .ledger)
+        #expect(AICheckInGiftTier.ledger.entryReason == "ledger_gift")
         let entry = Self.entry(kind: .grant, points: 36, reason: "check_in_gift_monthly", product: "yadoa")
         #expect(entry.titleKey == "ai.entry.grant.monthlyGift")
         #expect(entry.symbol == "gift")
@@ -445,6 +447,9 @@ struct AIPointsTests {
             "checkIn.opening.open", "checkIn.opening.openAgain", "checkIn.opening.collect", "checkIn.opening.validUntil",
             "checkIn.opening.announcement", "checkIn.guide.title", "checkIn.guide.message", "checkIn.guide.gifts",
             "checkIn.guide.dismiss", "ai.entry.grant.monthlyGift", "ai.entry.grant.yearlyGift",
+            "ai.entry.grant.ledgerGift", "checkIn.gift.ledger", "checkIn.gift.earned.ledger", "home.ledgerGift.hint",
+            "checkIn.milestone.ledger.days", "checkIn.milestone.ledger.done", "checkIn.milestone.ledger.rule",
+            "checkIn.rules.ledgerGift",
         ]
         for key in keys {
             for locale in [english, simplifiedChinese] {
@@ -656,6 +661,16 @@ struct AIPointsTests {
         #expect(open.value(forHTTPHeaderField: "Content-Type") == "application/json")
         let openBody = try #require(open.httpBody)
         #expect(try JSONDecoder().decode([String: Int].self, from: openBody) == ["seq": 2])
+
+        let ledgerStatus = api.makeURLRequest(.ledgerGiftStatus, token: "abc")
+        #expect(ledgerStatus.httpMethod == "GET")
+        #expect(ledgerStatus.url?.absoluteString == "https://example.invalid/v1/billing/ledger-gift?product=yadoa")
+
+        let ledgerOpen = api.makeURLRequest(.openLedgerGift(month: "2026-12"), token: "abc")
+        #expect(ledgerOpen.httpMethod == "POST")
+        #expect(ledgerOpen.url?.absoluteString == "https://example.invalid/v1/billing/ledger-gift/open")
+        let ledgerBody = try #require(ledgerOpen.httpBody)
+        #expect(try JSONDecoder().decode([String: String].self, from: ledgerBody) == ["product": "yadoa", "month": "2026-12"])
 
         let reset = api.makeURLRequest(
             .devResetCheckIn(AICheckInResetOptions(streak: 6, missedYesterday: true, cardUsed: false)),
@@ -2180,6 +2195,14 @@ private final class FakeAIBillingAPI: AIBillingFetching {
         let index = min(openRequests.count, openResults.count - 1)
         openRequests.append((id: id, seq: seq))
         return try openResults[index].get()
+    }
+
+    func fetchLedgerGiftStatus() async throws -> AILedgerGiftStatus {
+        throw AIBillingAPIError.network
+    }
+
+    func openLedgerGift(month: String) async throws -> AILedgerGiftOpenResult {
+        throw AIBillingAPIError.network
     }
 
     func resetCheckInForTesting(_ options: AICheckInResetOptions) async throws -> AICheckInStatus {

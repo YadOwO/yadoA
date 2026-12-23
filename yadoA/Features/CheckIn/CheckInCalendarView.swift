@@ -50,23 +50,29 @@ struct CheckInCalendarView: View {
         VStack(spacing: 14) {
             header
 
-            LazyVGrid(columns: columns, spacing: 4) {
-                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
-                    Text(symbol)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityHidden(true)
+            VStack(spacing: 4) {
+                // 星期单独一行，不和日期放进同一个网格：两边的编号重了，1 到 6 号会画不出来
+                HStack(spacing: 4) {
+                    ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
+                        Text(symbol)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
+                    }
                 }
 
-                ForEach(0..<month.leadingBlankCount(firstWeekday: firstWeekday), id: \.self) { _ in
-                    Color.clear
-                        .frame(height: 42)
-                        .accessibilityHidden(true)
-                }
+                LazyVGrid(columns: columns, spacing: 4) {
+                    // 空格用负数编号，同样不和日期重
+                    ForEach(-month.leadingBlankCount(firstWeekday: firstWeekday)..<0, id: \.self) { _ in
+                        Color.clear
+                            .frame(height: 42)
+                            .accessibilityHidden(true)
+                    }
 
-                ForEach(1...month.dayCount, id: \.self) { day in
-                    dayCell(day)
+                    ForEach(1...month.dayCount, id: \.self) { day in
+                        dayCell(day)
+                    }
                 }
             }
             .id(month)

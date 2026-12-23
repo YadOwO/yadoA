@@ -61,7 +61,10 @@ struct BillShareView: View {
         .presentationSizing(.form)
         .task { await layoutBeans() }
         .sheet(item: $exportedImage) { export in
-            DataExportShareSheet(image: export.image)
+            DataExportShareSheet(image: export.image) {
+                // 愿意分享出去，是请用户评分的好时候；等本页关掉再弹
+                ReviewPromptStore.shared.recordShare()
+            }
                 .presentationDetents([.medium, .large])
         }
     }

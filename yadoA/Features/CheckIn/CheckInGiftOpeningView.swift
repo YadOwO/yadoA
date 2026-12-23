@@ -10,6 +10,7 @@ import SwiftUI
 /// 失败时摇头并在下方给出原因，网络这类问题可以再点，
 /// 礼包已不存在或已在别处开过（服务端 404、409）时不再让重试，按钮换成关闭，回到列表看最新状态。
 /// 开启「减弱动态效果」时不起伏、不晃、不转、不闪、不震、不撒彩纸，盒盖淡出、数字直接显示、印章淡入；开启「减弱闪烁光」时不闪屏。
+/// 记账礼包（每月记满 7 天送的）和周礼包一样开；收下后关掉本页，由 `ReviewPromptStore` 决定要不要请用户评分，本页上不提评分。
 /// 触感受设置里的触感开关控制，同样一级比一级重：蓄力时一串由轻到重的点按，开盖时一下重击（月、年还有余震和噼啪声），
 /// 数字停下时一下成功，年度礼包盖章时再一下。
 struct CheckInGiftOpeningView: View {
@@ -183,7 +184,7 @@ struct CheckInGiftOpeningView: View {
 
     /// 右上角的关闭按钮；晃动等结果时隐藏，免得开到一半关掉。
     private var closeButton: some View {
-        Button(action: onClose) {
+        Button(action: close) {
             Image(systemName: "xmark")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
@@ -213,10 +214,10 @@ struct CheckInGiftOpeningView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// 标题下的一行：连签几天获得；能开几次的礼包加上“第几次，共几次”。
+    /// 标题下的一行：怎么得到的；能开几次的礼包加上“第几次，共几次”。
     private var subtitle: String {
         let earned = AccountLocalization.formatted(
-            "checkIn.gift.earned",
+            gift.tier.earnedKey,
             value: gift.streak.formatted(.number.locale(locale)),
             locale: locale
         )
@@ -513,7 +514,7 @@ struct CheckInGiftOpeningView: View {
                 LedgerSubmitButton(title: text("checkIn.opening.openAgain"), isSaving: false, action: prepareNextOpen)
                     .accessibilityIdentifier("check-in-gift-open-again")
             } else {
-                LedgerSubmitButton(title: text("checkIn.opening.collect"), isSaving: false, action: onClose)
+                LedgerSubmitButton(title: text("checkIn.opening.collect"), isSaving: false, action: close)
                     .accessibilityIdentifier("check-in-gift-collect")
             }
         }
@@ -543,6 +544,14 @@ struct CheckInGiftOpeningView: View {
     }
 
     // MARK: - 交互
+
+    /// 关掉整屏；记账礼包的点数已经到手时告诉评分弹窗，等本页关掉后再判断。
+    private func close() {
+        if gift.tier == .ledger, case .revealed = phase {
+            ReviewPromptStore.shared.recordLedgerGiftCollected()
+        }
+        onClose()
+    }
 
     /// 打开：同时开始晃动和请求，两者都结束后揭晓；失败时回到待开并显示原因。
     private func open() {

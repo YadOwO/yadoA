@@ -80,6 +80,19 @@ protocol AIBillingFetching {
     /// - Throws: `AIBillingAPIError`；礼包不存在（404）或状态已变（409）时为 `.invalidContract`。
     func openCheckInGift(id: String, seq: Int) async throws -> AICheckInGiftOpenResult
 
+    /// 查询哪几个月的记账礼包还没领过、现在可以开。
+    ///
+    /// - Returns: 记账礼包的状态。
+    /// - Throws: `AIBillingAPIError`。
+    func fetchLedgerGiftStatus() async throws -> AILedgerGiftStatus
+
+    /// 打开某个月的记账礼包；每个账号每月一个，网络重发时服务端返回当时的结果，不重复入账。
+    ///
+    /// - Parameter month: 哪个月的礼包，`YYYY-MM`。
+    /// - Returns: 打开结果。
+    /// - Throws: `AIBillingAPIError`；这个月的现在开不了（409）时为 `.invalidContract`。
+    func openLedgerGift(month: String) async throws -> AILedgerGiftOpenResult
+
     /// 开发测试用：清空当前账号的签到、礼包和打开记录，再补出截至昨天的连签，已入账的点数保留。
     ///
     /// 只有 dev 环境的服务端开放这个接口，线上没有（返回 404），App 里只有 dev 包的「开发」页调用。
@@ -126,6 +139,12 @@ final class AIBillingAPI: AIBillingFetching {
 
         /// `POST /v1/billing/check-in/gifts/{id}/open`：打开一次签到礼包。
         case openCheckInGift(id: String, seq: Int)
+
+        /// `GET /v1/billing/ledger-gift`：哪几个月的记账礼包可以开。
+        case ledgerGiftStatus
+
+        /// `POST /v1/billing/ledger-gift/open`：打开某个月的记账礼包。
+        case openLedgerGift(month: String)
 
         /// `POST /v1/billing/check-in/dev-reset`：开发测试用的重置签到，只有 dev 环境开放。
         case devResetCheckIn(AICheckInResetOptions)
@@ -189,6 +208,8 @@ final class AIBillingAPI: AIBillingFetching {
             case .checkInStatus, .checkIn: "v1/billing/check-in"
             case .checkInHistory: "v1/billing/check-in/history"
             case let .openCheckInGift(id, _): "v1/billing/check-in/gifts/\(id)/open"
+            case .ledgerGiftStatus: "v1/billing/ledger-gift"
+            case .openLedgerGift: "v1/billing/ledger-gift/open"
             case .devResetCheckIn: "v1/billing/check-in/dev-reset"
             case .storeCatalog: "v1/store/catalog"
             case .submitPurchase: "v1/store/purchases"
@@ -200,7 +221,7 @@ final class AIBillingAPI: AIBillingFetching {
         /// 查询参数；余额和流水都要带本产品代号，服务端缺这个参数时返回 400；商品列表在拿得到商店地区时再带上 `storefront`。
         var queryItems: [URLQueryItem] {
             switch self {
-            case .wallet, .checkInStatus, .membership:
+            case .wallet, .checkInStatus, .ledgerGiftStatus, .membership:
                 return [URLQueryItem(name: "product", value: AIBillingAPI.product)]
             case let .storeCatalog(storefront):
                 var items = [URLQueryItem(name: "product", value: AIBillingAPI.product)]
@@ -222,7 +243,7 @@ final class AIBillingAPI: AIBillingFetching {
                     items.append(URLQueryItem(name: "cursor", value: cursor))
                 }
                 return items
-            case .models, .checkIn, .openCheckInGift, .devResetCheckIn, .submitPurchase, .retentionOfferSignature:
+            case .models, .checkIn, .openCheckInGift, .openLedgerGift, .devResetCheckIn, .submitPurchase, .retentionOfferSignature:
                 return []
             }
         }
@@ -230,18 +251,19 @@ final class AIBillingAPI: AIBillingFetching {
         /// HTTP 方法；签到、打开礼包、重置签到、上传交易和要挽留优惠签名是 POST。
         var httpMethod: String {
             switch self {
-            case .checkIn, .openCheckInGift, .devResetCheckIn, .submitPurchase, .retentionOfferSignature: "POST"
+            case .checkIn, .openCheckInGift, .openLedgerGift, .devResetCheckIn, .submitPurchase, .retentionOfferSignature: "POST"
             default: "GET"
             }
         }
 
-        /// 请求体：签到带本产品代号和是否用补签卡，打开礼包带要开第几次，重置签到带本产品代号和重置选项，上传交易带本产品代号和签名交易，
+        /// 请求体：签到带本产品代号和是否用补签卡，打开礼包带要开第几次，打开记账礼包带本产品代号和月份，重置签到带本产品代号和重置选项，上传交易带本产品代号和签名交易，
         /// 要挽留优惠签名带本产品代号、商品 ID 和优惠 ID；其余没有。
         var httpBody: Data? {
             switch self {
             case let .checkIn(useCard):
                 try? JSONEncoder().encode(CheckInBody(product: AIBillingAPI.product, useCard: useCard))
             case let .openCheckInGift(_, seq): try? JSONEncoder().encode(["seq": seq])
+            case let .openLedgerGift(month): try? JSONEncoder().encode(["product": AIBillingAPI.product, "month": month])
             case let .devResetCheckIn(options):
                 try? JSONEncoder().encode(
                     DevResetCheckInBody(
@@ -327,6 +349,14 @@ final class AIBillingAPI: AIBillingFetching {
 
     func openCheckInGift(id: String, seq: Int) async throws -> AICheckInGiftOpenResult {
         try await send(.openCheckInGift(id: id, seq: seq))
+    }
+
+    func fetchLedgerGiftStatus() async throws -> AILedgerGiftStatus {
+        try await send(.ledgerGiftStatus)
+    }
+
+    func openLedgerGift(month: String) async throws -> AILedgerGiftOpenResult {
+        try await send(.openLedgerGift(month: month))
     }
 
     func resetCheckInForTesting(_ options: AICheckInResetOptions) async throws -> AICheckInStatus {

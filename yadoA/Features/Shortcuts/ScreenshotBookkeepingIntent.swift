@@ -47,7 +47,7 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         let locale = ScreenshotAutoBookkeeper.appLocale()
         let outcome = await ScreenshotAutoBookkeeper.record(data)
         if case .recorded(_, .some, _) = outcome {
-            // 记上了流水：给评分弹窗计一笔，等用户打开 App 再判断弹不弹
+            // 记上了流水：给评分弹窗算一天，等用户打开 App 再判断弹不弹
             ReviewPromptStore.shared.recordBackgroundEntry()
         }
         switch outcome {
