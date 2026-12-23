@@ -29,6 +29,12 @@ struct AIPointsView: View {
     /// 本机是否还有对话记录；没有时清空入口置灰。页面出现时重新读取。
     @State private var hasChatHistory = true
 
+    /// 是否打开 Apple 的兑换框。
+    @State private var isRedeemingCode = false
+
+    /// 兑换码的轻提示。
+    @State private var toast: AppToast?
+
     /// 本次进入页面后是否刚清空过对话记录；清空成功后入口改成“已清空”，作为成功反馈。
     @State private var didClearChatHistory = false
 
@@ -54,6 +60,8 @@ struct AIPointsView: View {
         // 宽屏（iPad、iPhone Duo 两栏的右栏）居中排成阅读宽度，不铺满整栏
         .readableContentWidth()
         .paperPage()
+        .offerCodeSheet(isPresented: $isRedeemingCode) { toast = $0 }
+        .appToast($toast)
         .navigationTitle(text("ai.points.title"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
@@ -256,13 +264,22 @@ struct AIPointsView: View {
 
     // MARK: - 点数明细
 
-    /// 点数明细入口：每一笔点数的增减放在单独一页（`AICreditEntriesView`），本页只留余额和设置。
+    /// 点数明细入口：每一笔点数的增减放在单独一页（`AICreditEntriesView`），本页只留余额和设置；下面一行打开 Apple 的兑换框。
     private var entriesSection: some View {
         ProfileSettingsSection(nil, seed: "ai.entries") {
             NavigationLink(value: ProfileRoute.aiCreditEntries) {
                 ProfileSettingsRow(titleKey: "ai.entries.title", symbol: "list.bullet.rectangle")
             }
             .accessibilityIdentifier("ai-points-entries")
+
+            ProfileSettingsRowDivider()
+
+            Button {
+                isRedeemingCode = true
+            } label: {
+                ProfileSettingsRow(titleKey: "offerCode.action", symbol: "ticket")
+            }
+            .accessibilityIdentifier("ai-points-redeem-code")
         }
     }
 

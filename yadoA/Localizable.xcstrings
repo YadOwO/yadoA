@@ -41729,6 +41729,174 @@
         }
       }
     },
+    "offerCode.action" : {
+      "comment" : "打开 Apple 兑换框的按钮（会员页顶栏、AI 点数页）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redeem Code"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換碼"
+          }
+        }
+      }
+    },
+    "offerCode.toast.failed" : {
+      "comment" : "兑换没有完成的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't redeem the code. Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换没完成，请稍后再试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換沒完成，請稍後再試"
+          }
+        }
+      }
+    },
+    "offerCode.toast.membershipRedeemed" : {
+      "comment" : "现有会员用兑换码兑换成功的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功"
+          }
+        }
+      }
+    },
+    "offerCode.toast.membershipStarted" : {
+      "comment" : "用兑换码新开通会员的轻提示（不在会员页时）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. Membership is active."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，会员已开通"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，會員已開通"
+          }
+        }
+      }
+    },
+    "offerCode.toast.points_format" : {
+      "comment" : "用兑换码兑到点数的轻提示，%@ 是入账的点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. %@ points added."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，%@ 点已到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，%@ 點已入帳"
+          }
+        }
+      }
+    },
+    "offerCode.toast.pointsAfterSignIn" : {
+      "comment" : "没登录时兑到点数的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. Sign in to get your points."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，登录后点数到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，登入後點數入帳"
+          }
+        }
+      }
+    },
+    "offerCode.toast.pointsDelayed" : {
+      "comment" : "兑到点数但服务端暂时没确认的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code redeemed. Points will arrive shortly."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换成功，点数稍后到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兌換成功，點數稍後入帳"
+          }
+        }
+      }
+    },
     "onboarding.account.localContinue" : {
       "comment" : "首次引导登录或同步没成功时继续的按钮",
       "extractionState" : "manual",
