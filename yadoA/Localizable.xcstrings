@@ -15019,6 +15019,30 @@
         }
       }
     },
+    "announcement.gift.done.membershipSaved" : {
+      "comment" : "公告礼物到账的轻提示：正在订阅，会员天数先存着",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days saved for when your subscription ends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天会员已存好，订阅结束后接上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天會員已存好，訂閱結束後接上"
+          }
+        }
+      }
+    },
     "announcement.gift.done.points" : {
       "comment" : "领到点数后的轻提示",
       "extractionState" : "manual",
@@ -15116,25 +15140,49 @@
       }
     },
     "announcement.gift.membership.detail" : {
-      "comment" : "公告礼物：送的会员到期不续费",
+      "comment" : "公告礼物：送的会员带多少点数、到期不续费",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Never renews or charges"
+            "value" : "Includes %lld points\nNever renews or charges"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到期不扣费"
+            "value" : "含 %lld 点\n到期不扣费"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到期不扣款"
+            "value" : "含 %lld 點\n到期不扣款"
+          }
+        }
+      }
+    },
+    "announcement.gift.membership.detail.member" : {
+      "comment" : "公告礼物：现在就是会员的人，送的会员带多少点数、接在后面",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes %lld points\nAdded after your current membership"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 %lld 点\n接在现在的会员后面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含 %lld 點\n接在目前的會員後面"
           }
         }
       }
@@ -38874,6 +38922,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "會員到 %@，到期自動續訂"
+          }
+        }
+      }
+    },
+    "membership.member.savedGift_format" : {
+      "comment" : "会员页：公告里送的会员天数先存着，订阅结束后接上",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld gifted days saved, starting when your subscription ends"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另存 %lld 天会员，订阅结束后接上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另存 %lld 天會員，訂閱結束後接上"
           }
         }
       }

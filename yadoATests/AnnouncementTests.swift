@@ -114,9 +114,10 @@ struct AnnouncementTests {
 
     @Test("解析领到的礼物，带到期时刻")
     func decodesGiftResult() throws {
-        let json = #"{"points":0,"pointsExpiresAt":null,"membershipDays":7,"membershipExpiresAt":"2027-01-08T00:00:00.000Z","balance":10}"#
+        let json = #"{"points":0,"pointsExpiresAt":null,"membershipDays":7,"membershipPoints":300,"membershipExpiresAt":"2027-01-08T00:00:00.000Z","balance":10}"#
         let result = try JSONDecoder().decode(AnnouncementGiftResult.self, from: Data(json.utf8))
         #expect(result.membershipDays == 7)
+        #expect(result.membershipPoints == 300)
         #expect(result.membershipExpiresAt == Date(timeIntervalSince1970: 1_799_366_400))
     }
 
@@ -283,11 +284,15 @@ struct AnnouncementTests {
         #expect(store.canShow(presented.announcement, userID: nil, now: Self.now))
     }
 
-    @Test("到账的轻提示：点数和会员各一行")
+    @Test("到账的轻提示：单独送的和会员带的点数合成一个数；正在订阅的写天数先存着")
     func doneMessage() {
         let locale = Locale(identifier: "zh-Hans")
-        let result = AnnouncementGiftResult(points: 60, membershipDays: 7, membershipExpiresAt: nil)
-        #expect(AnnouncementModifier.message(for: result, locale: locale) == "60 点已到账\n7 天会员")
+        let saved = AnnouncementGiftResult(points: 60, membershipDays: 7, membershipPoints: 300, membershipExpiresAt: nil)
+        #expect(AnnouncementModifier.message(for: saved, locale: locale) == "360 点已到账\n7 天会员已存好，订阅结束后接上")
+        let started = AnnouncementGiftResult(points: 0, membershipDays: 7, membershipPoints: 300, membershipExpiresAt: Self.now)
+        let lines = AnnouncementModifier.message(for: started, locale: locale).split(separator: "\n")
+        #expect(lines.first == "300 点已到账")
+        #expect(lines.last?.hasPrefix("会员已开通，到 ") == true)
     }
 
     /// 让排着的上报任务跑完。

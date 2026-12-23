@@ -232,16 +232,14 @@ struct MembershipProfileBand: View {
         locale: Locale,
         calendar: Calendar
     ) -> [Column] {
-        var columns: [Column] = []
-        // 公告里送的会员没有每月点数
-        if membership?.isGift != true {
-            columns.append(Column(
+        var columns = [
+            Column(
                 // 未登录开通的会员：点数登录后才发，标题直接写「登录后到账」
                 titleKey: membership?.pointsRecipient == .afterSignIn ? "membership.band.points.afterSignIn" : "membership.band.points",
                 value: "\(monthlyPoints)",
                 unit: AccountLocalization.string("membership.points.unit", locale: locale)
-            ))
-        }
+            )
+        ]
         if let period = membership?.period {
             columns.append(
                 Column(

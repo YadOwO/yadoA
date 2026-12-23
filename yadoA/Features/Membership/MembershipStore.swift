@@ -87,8 +87,11 @@ final class MembershipStore {
         /// 每月点数发到哪里。
         var pointsRecipient: PointsRecipient = .currentAccount
 
-        /// 是不是公告里送的：不会自动续费，也没有每月点数。
+        /// 是不是公告里送的：没有订阅，不会自动续费。
         var isGift = false
+
+        /// 公告里送的、先存着的会员天数：现在这份订阅结束后自动接上；没有时为 0。
+        var savedGiftDays = 0
     }
 
     /// 开通成功后欢迎页要显示的内容。
@@ -868,6 +871,9 @@ final class MembershipStore {
 
         /// 服务端认定的会员是公告里送的，不是 App Store 订阅；旧版本存的缓存没有，为 nil。
         var isGift: Bool? = nil
+
+        /// 公告里送的、先存着的会员天数；旧版本存的缓存没有，为 nil。
+        var savedGiftDays: Int? = nil
     }
 
     /// 公告里送的会员没有 App Store 商品，服务端的商品 ID 固定是这个；和 yado_ai `GIFT_MEMBERSHIP_PRODUCT_ID` 一致。
@@ -975,6 +981,7 @@ final class MembershipStore {
         cache.period = membership?.period?.rawValue
         cache.isSandbox = membership?.isSandbox ?? false
         cache.isGift = membership?.productID == Self.giftProductID
+        cache.savedGiftDays = membership?.savedGiftDays
     }
 
     /// 按缓存和 StoreKit 的有效订阅算出当前状态。
@@ -1026,7 +1033,8 @@ final class MembershipStore {
                     willAutoRenew: latestMine?.willAutoRenew ?? (isGift ? false : nil),
                     period: cache?.period.flatMap(AIMembershipPeriod.init(rawValue:)),
                     isSandbox: cache?.isSandbox ?? false,
-                    isGift: isGift
+                    isGift: isGift,
+                    savedGiftDays: cache?.savedGiftDays ?? 0
                 )
             )
         }

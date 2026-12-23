@@ -235,18 +235,29 @@ nonisolated struct AIMembershipStatus: Decodable, Equatable, Sendable {
     /// 当月会员点数的发放情况；没有时为 nil。
     let monthGrant: AIMembershipGrant?
 
+    /// 公告里送的、因为有订阅先存着的会员天数；订阅结束后自动接上，没有时为 0。
+    let savedGiftDays: Int
+
     private enum CodingKeys: String, CodingKey {
         case productID = "productId"
-        case period, expiresAt, environment, monthGrant
+        case period, expiresAt, environment, monthGrant, savedGiftDays
     }
 
     /// 逐字段创建，供测试和预览使用。
-    init(productID: String, period: AIMembershipPeriod?, expiresAt: Date, isSandbox: Bool = false, monthGrant: AIMembershipGrant? = nil) {
+    init(
+        productID: String,
+        period: AIMembershipPeriod?,
+        expiresAt: Date,
+        isSandbox: Bool = false,
+        monthGrant: AIMembershipGrant? = nil,
+        savedGiftDays: Int = 0
+    ) {
         self.productID = productID
         self.period = period
         self.expiresAt = expiresAt
         self.isSandbox = isSandbox
         self.monthGrant = monthGrant
+        self.savedGiftDays = savedGiftDays
     }
 
     init(from decoder: Decoder) throws {
@@ -260,6 +271,7 @@ nonisolated struct AIMembershipStatus: Decodable, Equatable, Sendable {
         self.expiresAt = expiresAt
         isSandbox = ((try? container.decodeIfPresent(String.self, forKey: .environment)) ?? nil) == "Sandbox"
         monthGrant = (try? container.decodeIfPresent(AIMembershipGrant.self, forKey: .monthGrant)) ?? nil
+        savedGiftDays = max(((try? container.decodeIfPresent(Int.self, forKey: .savedGiftDays)) ?? nil) ?? 0, 0)
     }
 }
 

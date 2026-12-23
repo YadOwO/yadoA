@@ -275,7 +275,14 @@ final class AnnouncementStore {
     /// - Throws: `AnnouncementClaimError`。
     func claim(_ presentation: Presentation) async throws -> AnnouncementGiftResult {
         if presentation.isPreview, let gift = presentation.announcement.gift {
-            return AnnouncementGiftResult(points: gift.points, membershipDays: gift.membershipDays, membershipExpiresAt: nil)
+            // 预览按「不是会员、领了马上开始」显示
+            let hasMembership = gift.membershipDays > 0
+            return AnnouncementGiftResult(
+                points: gift.points,
+                membershipDays: gift.membershipDays,
+                membershipPoints: hasMembership ? MembershipStore.defaultMonthlyPoints : 0,
+                membershipExpiresAt: hasMembership ? Date.now.addingTimeInterval(TimeInterval(gift.membershipDays) * 86_400) : nil
+            )
         }
         guard let audience, audience.userID != nil else { throw AnnouncementClaimError.retryable }
         do {

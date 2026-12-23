@@ -485,7 +485,8 @@ struct MembershipSheet: View {
         .accessibilityIdentifier(isYearly ? "membership-plan-year" : "membership-plan-month")
     }
 
-    /// 会员的底部：到期日、是否自动续费、管理订阅；点数不发到当前账号时（未登录、绑定在另一个账号）加一句说明。
+    /// 会员的底部：到期日、是否自动续费、管理订阅；点数不发到当前账号时（未登录、绑定在另一个账号）加一句说明，
+    /// 有送的会员先存着时写还存着几天。
     ///
     /// 有挽留优惠时（设计稿 `docs/prototypes/2026-12-20-retention-offers.html`）：关了自动续费的，到期日那行变小变淡，
     /// 下面一张「留下来」的手绘框，「管理订阅」退成一行字，免得两个大按钮抢；月付满 3 个月的，到期日下面多一行「换成年卡」。
@@ -509,6 +510,9 @@ struct MembershipSheet: View {
             }
             if let note = Self.pointsRecipientNote(membership.pointsRecipient, monthlyPoints: store.monthlyPoints, locale: locale) {
                 quietNote(note)
+            }
+            if membership.savedGiftDays > 0 {
+                quietNote(String(format: text("membership.member.savedGift_format"), locale: locale, membership.savedGiftDays))
             }
             if let keepCard {
                 MembershipKeepCard(
