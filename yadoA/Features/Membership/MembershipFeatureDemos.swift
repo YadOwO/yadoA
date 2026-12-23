@@ -302,6 +302,69 @@ private func playStacking(count: Int, limit: Int, shownCount: Binding<Int>, redu
     }
 }
 
+// MARK: - 分类预算
+
+/// 分类预算的演示：三个分类各一条墨线，先是满的，再扣到各自花掉的地方；停一会儿「购物」又花一笔，线扣完、从头画出一截红的，循环。
+struct CategoryBudgetsFeatureDemo: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.ledgerCurrencyCode) private var currencyCode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 放到第几步：0 还没花，1 花到各自的位置，2 购物花超。
+    @State private var step = 0
+
+    /// 示例：分类、每月预算、两步各花了多少，按人民币写。
+    private static let samples: [(category: ExpenseCategory, budget: Decimal, spent: [Decimal])] = [
+        (.dining, 1_800, [0, 1_280, 1_280]),
+        (.shopping, 1_000, [0, 760, 1_120]),
+        (.transportation, 500, [0, 210, 210]),
+    ]
+
+    var body: some View {
+        FeatureDemoFrame(seed: 61, tap: FeatureDemoTap()) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(AccountLocalization.string("budget.category.title", locale: locale))
+                    .font(.system(.headline, design: .serif))
+                ForEach(statuses) { status in
+                    BudgetCategoryRow(category: status, currencyCode: currencyCode) {}
+                }
+            }
+        }
+        .task { await play() }
+    }
+
+    /// 这一步每个分类的样子，金额换成账本币种。
+    private var statuses: [BudgetCategoryStatus] {
+        Self.samples.map { sample in
+            BudgetCategoryStatus(
+                key: sample.category.rawValue,
+                title: BookkeepingCategoryCatalog.presets
+                    .resolvedItem(direction: .expense, key: sample.category.rawValue)
+                    .title(locale: locale),
+                budget: MembershipFeatureSamples.amount(sample.budget, currencyCode: currencyCode),
+                spent: sample.spent[step] == 0
+                    ? 0
+                    : MembershipFeatureSamples.amount(sample.spent[step], currencyCode: currencyCode)
+            )
+        }
+    }
+
+    /// 循环播放；减弱动态效果时直接停在最后一步。
+    private func play() async {
+        guard !reduceMotion else {
+            step = 2
+            return
+        }
+        while await featureDemoPause(0.7) {
+            withAnimation(.easeInOut(duration: 0.4)) { step = 1 }
+            guard await featureDemoPause(1.8) else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { step = 2 }
+            guard await featureDemoPause(2.6) else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { step = 0 }
+        }
+    }
+}
+
 // MARK: - 外币
 
 /// 外币记账的演示：记账页的金额和币种按钮，“手指”点币种，金额换成美元、欧元、日元，下面一行跟着折算；

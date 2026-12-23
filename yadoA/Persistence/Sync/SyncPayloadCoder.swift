@@ -50,6 +50,8 @@ enum SyncPayloadCoder {
             (.recurringRule, rule.id)
         case let subscription as UserSubscription:
             (.subscription, subscription.id)
+        case let budget as SpendingBudget:
+            (.budget, budget.id)
         default:
             nil
         }
@@ -74,6 +76,8 @@ enum SyncPayloadCoder {
             return try makeRecord(.recurringRule, id: rule.id, dto: BackupRecurringRule(rule))
         case let subscription as UserSubscription:
             return try makeRecord(.subscription, id: subscription.id, dto: BackupSubscription(subscription))
+        case let budget as SpendingBudget:
+            return try makeRecord(.budget, id: budget.id, dto: BackupBudget(budget))
         default:
             return nil
         }

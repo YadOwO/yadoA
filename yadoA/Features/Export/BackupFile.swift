@@ -52,6 +52,9 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
     /// 全部订阅，包含已取消的；旧文件没有这一项时为空。
     let subscriptions: [BackupSubscription]
 
+    /// 每月预算，包含总预算和分类预算；旧文件没有这一项时为空。
+    let budgets: [BackupBudget]
+
     /// 从完整业务快照构造备份信封。
     init(
         formatVersion: Int = BackupFormatVersion.current,
@@ -63,7 +66,8 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
         bookkeepingPreference: BackupBookkeepingPreference?,
         categories: [BackupCategory] = [],
         recurringRules: [BackupRecurringRule] = [],
-        subscriptions: [BackupSubscription] = []
+        subscriptions: [BackupSubscription] = [],
+        budgets: [BackupBudget] = []
     ) {
         self.formatVersion = formatVersion
         self.exportedAt = exportedAt
@@ -75,6 +79,7 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
         self.categories = categories
         self.recurringRules = recurringRules
         self.subscriptions = subscriptions
+        self.budgets = budgets
     }
 
     /// 从备份 JSON 解码信封。
@@ -96,6 +101,7 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
         categories = try container.decodeIfPresent([BackupCategory].self, forKey: .categories) ?? []
         recurringRules = try container.decodeIfPresent([BackupRecurringRule].self, forKey: .recurringRules) ?? []
         subscriptions = try container.decodeIfPresent([BackupSubscription].self, forKey: .subscriptions) ?? []
+        budgets = try container.decodeIfPresent([BackupBudget].self, forKey: .budgets) ?? []
     }
 }
 
@@ -540,6 +546,62 @@ nonisolated struct BackupRecurringRule: Codable, Equatable, Sendable {
     }
 }
 
+/// 备份中的预算快照；字段与 `SpendingBudget` 的持久化列一一镜像，也是同步类型 `budget` 的内容。
+nonisolated struct BackupBudget: Codable, Equatable, Sendable {
+    /// 预算的稳定标识，由分类推出。
+    let id: UUID
+
+    /// 管哪个支出分类；`nil` 是每月总预算。
+    let categoryKey: String?
+
+    /// 每月金额的字符串表达（`Decimal.description`），按账本币种。
+    let amount: String
+
+    /// 第一次设的时间。
+    let createdAt: Date
+
+    /// 最近一次修改时间。
+    let updatedAt: Date
+
+    /// 从持久化预算生成值快照。
+    init(_ budget: SpendingBudget) {
+        id = budget.id
+        categoryKey = budget.categoryKey
+        amount = budget.amount.description
+        createdAt = budget.createdAt
+        updatedAt = budget.updatedAt
+    }
+
+    /// 编码预算快照；没有分类时写 JSON `null`。
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id.backupJSONString, forKey: .id)
+        try container.encode(categoryKey, forKey: .categoryKey)
+        try container.encode(amount, forKey: .amount)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(updatedAt, forKey: .updatedAt)
+    }
+
+    /// 从备份 JSON 解码预算快照；标识严格解码，其余字段缺省时使用安全默认值，由校验拦下。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        categoryKey = try container.decodeIfPresent(String.self, forKey: .categoryKey)
+        amount = try container.decodeIfPresent(String.self, forKey: .amount) ?? ""
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .distantPast
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
+    }
+
+    /// 稳定 JSON 键名。
+    enum CodingKeys: String, CodingKey {
+        case id
+        case categoryKey
+        case amount
+        case createdAt
+        case updatedAt
+    }
+}
+
 /// 备份中的订阅快照；字段与 `UserSubscription` 的持久化列一一镜像，也是同步类型 `subscription` 的内容。
 nonisolated struct BackupSubscription: Codable, Equatable, Sendable {
     /// 订阅的稳定标识；不得重新生成。
@@ -858,6 +920,7 @@ extension BackupFile {
         case categories
         case recurringRules
         case subscriptions
+        case budgets
     }
 }
 

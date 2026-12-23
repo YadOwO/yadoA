@@ -80,14 +80,17 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 豆架上某个月的一罐：月初明细最上面「11月这一罐盖好了」那一行点进来，见 `BeanShelfHomeHint`。
     case beanJar(HomeMonth)
 
+    /// 每月预算：设了预算以后点首页的汇总框进来。
+    case budget
+
     /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
     case subscription(UUID)
 
     /// 记一笔、改一笔的票据铺满右栏，两栏时右栏是它就收起语音麦克风：
-    /// 记一笔底部有保存栏；编辑小票末尾的「查看详情」也贴着底，都会被语音附属栏盖住。点开的一罐底部有「分享」。
+    /// 记一笔底部有保存栏；编辑小票末尾的「查看详情」也贴着底，都会被语音附属栏盖住。点开的一罐底部有「分享」，定预算时底部有「就这么定」。
     var hasOwnBottomBar: Bool {
         switch self {
-        case .expenseEntry, .repeatEntry, .editEntry, .beanJar:
+        case .expenseEntry, .repeatEntry, .editEntry, .beanJar, .budget:
             true
         case .search, .transactionDetail, .subscription:
             false
@@ -101,7 +104,7 @@ enum HomeRoute: Hashable, TabSplitRoute {
             transactionID
         case let .editEntry(draft, _):
             draft.id
-        case .expenseEntry, .repeatEntry, .search, .subscription, .beanJar:
+        case .expenseEntry, .repeatEntry, .search, .subscription, .beanJar, .budget:
             nil
         }
     }
@@ -161,6 +164,9 @@ enum ProfileRoute: Hashable, TabSplitRoute {
 
     /// 账单报告：账单里点一个月份进月度报告，点年度报告入口进年度报告（会员功能，入口处已判断）。
     case billReport(BillReportScope)
+
+    /// 每月预算：没设过时进去就是定预算。
+    case budget
 
     /// 豆架：每个月一罐，从账单页进来。
     case beanShelf
@@ -231,10 +237,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 开发调试页面；只在 DEBUG 包有入口和页面。
     case developer
 
-    /// 意见反馈底部有输入栏、AI 记账说明底部有同意按钮、点开的一罐底部有「分享」，两栏时右栏最上面是它们就收起语音麦克风。
+    /// 意见反馈底部有输入栏、AI 记账说明底部有同意按钮、点开的一罐底部有「分享」、定预算时底部有「就这么定」，两栏时右栏最上面是它们就收起语音麦克风。
     var hasOwnBottomBar: Bool {
         switch self {
-        case .feedback, .aiProcessingConsent, .beanJar:
+        case .feedback, .aiProcessingConsent, .beanJar, .budget:
             true
         case .bills, .billReport, .beanShelf, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
              .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiTraceConsent, .checkIn, .settings,
@@ -251,6 +257,8 @@ enum ProfileRoute: Hashable, TabSplitRoute {
             BillView()
         case let .billReport(scope):
             BillReportView(scope: scope)
+        case .budget:
+            BudgetView()
         case .beanShelf:
             BeanShelfView()
         case let .beanJar(month):
@@ -602,9 +610,13 @@ struct AppTabView: View {
     /// 记账页上是不是开着记一笔表单（单栏时推进去的，或两栏时的右栏）；开着时小组件不替换它，免得填到一半的内容没了。
     private var isEditingHomeEntry: Bool {
         homePath.contains { route in
-            // 点开的一罐也有底栏，但没有要填的东西
-            if case .beanJar = route { return false }
-            return route.hasOwnBottomBar
+            switch route {
+            case .beanJar, .budget:
+                // 点开的一罐、预算页也有底栏，但没有填到一半会丢的账
+                false
+            default:
+                route.hasOwnBottomBar
+            }
         }
     }
 
@@ -710,6 +722,8 @@ struct AppTabView: View {
             }
         case let .beanJar(month):
             BeanJarPage(month: month)
+        case .budget:
+            BudgetView()
         case let .subscription(subscriptionID):
             // 首页「今天/明天/几天后扣费」那行点开的订阅详情
             UserSubscriptionDetailView(subscriptionID: subscriptionID)

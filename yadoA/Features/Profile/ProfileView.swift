@@ -111,6 +111,13 @@ struct ProfileView: View {
 
                         ProfileSettingsRowDivider()
 
+                        TabRouteLink(value: ProfileRoute.budget, selectionOutset: -4) {
+                            ProfileSettingsRow(titleKey: "budget.title", symbol: "gauge.with.needle")
+                        }
+                        .accessibilityIdentifier("profile-budget")
+
+                        ProfileSettingsRowDivider()
+
                         TabRouteLink(value: ProfileRoute.recurringRules, selectionOutset: -4) {
                             ProfileSettingsRow(titleKey: "recurring.title", symbol: "repeat")
                         }

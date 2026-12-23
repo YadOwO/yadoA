@@ -79,6 +79,9 @@ private struct HomeQueryContent: View {
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
     @Query private var recurringRules: [RecurringRule]
 
+    /// 预算：设了每月总预算时，本月的汇总框就是预算。
+    @Query private var budgets: [SpendingBudget]
+
     /// 月初看上个月有没有支出、活动月份看记了几天，决定写不写「11月这一罐盖好了」；平时是空的。
     @Query private var beanShelfEntries: [AccountTransaction]
 
@@ -302,6 +305,12 @@ private struct HomeQueryContent: View {
             VStack(spacing: 0) {
                 let header = HomeOverviewHeader(
                     monthPresentation: monthPresentation,
+                    budget: BudgetMonthStatus(
+                        budget: budgets.first(where: \.isTotal)?.amount,
+                        month: activeMonth,
+                        spent: monthPresentation.expenseTotal,
+                        calendar: environmentCalendar
+                    ),
                     areAmountsVisible: $areAmountsVisible
                 )
                 // 关了自动续费的会员到期前 7 天，汇总框上面放一张「留下来」小卡；没有时不占位置

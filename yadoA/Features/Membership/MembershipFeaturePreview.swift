@@ -25,6 +25,9 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 设置里的「导出为 Excel」：记录导成一张 xlsx 表格。备份导出和恢复、从其他 App 导入都免费。
     case excelExport
 
+    /// 预算页的分类预算：给餐饮、购物这些单独设每月预算。每月总预算免费。
+    case categoryBudgets
+
     var id: String { rawValue }
 
     /// 演示页大标题的本地化键。
@@ -37,7 +40,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     var pointKeys: [String] {
         let count = switch self {
         case .categoryBreakdown, .assetAnalysis, .subscriptions, .foreignCurrency, .yearReport, .excelExport: 3
-        case .recurringRules: 2
+        case .recurringRules, .categoryBudgets: 2
         }
         return (1 ... count).map { "membership.preview.\(rawValue).point\($0)" }
     }
@@ -47,7 +50,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
         switch self {
         case .subscriptions: MembershipLimits.freeSubscriptions
         case .recurringRules: MembershipLimits.freeRecurringRules
-        case .categoryBreakdown, .assetAnalysis, .foreignCurrency, .yearReport, .excelExport: nil
+        case .categoryBreakdown, .assetAnalysis, .foreignCurrency, .yearReport, .excelExport, .categoryBudgets: nil
         }
     }
 }
@@ -222,6 +225,8 @@ struct MembershipFeaturePreviewSheet: View {
             YearReportFeatureDemo()
         case .excelExport:
             ExcelExportFeatureDemo()
+        case .categoryBudgets:
+            CategoryBudgetsFeatureDemo()
         }
     }
 

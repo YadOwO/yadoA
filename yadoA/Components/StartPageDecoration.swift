@@ -55,6 +55,9 @@ private struct StartPageDecoration: ViewModifier {
     /// 垫纸与胶带的笔迹种子。
     let seed: UInt64
 
+    /// 是否画缝线；设了预算的首页汇总框不画，缝线和花掉后变淡的墨线放在一起分不清。
+    let showsStitch: Bool
+
     /// 缝线距离汇总框边缘的内缩量。
     private static let stitchInset: CGFloat = 6
 
@@ -68,13 +71,13 @@ private struct StartPageDecoration: ViewModifier {
                         style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [3, 6])
                     )
                     .padding(Self.stitchInset)
-                    .opacity(isEnabled ? 1 : 0)
+                    .opacity(isEnabled && showsStitch ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
             // 左上角贴一段胶带，一半压在框上、一半落在纸面上。
             .overlay(alignment: .topLeading) {
-                tape(seed: seed, angle: -5).offset(x: 22, y: -9)
+                tape(seed: seed, angle: -5).offset(x: StartPageDecorationLayout.tapeLeading, y: -9)
             }
             .background {
                 HandDrawnBox(cornerRadius: cornerRadius, seed: seed &+ 1)
@@ -95,7 +98,7 @@ private struct StartPageDecoration: ViewModifier {
     private func tape(seed: UInt64, angle: Double) -> some View {
         HandDrawnTape(seed: seed)
             .fill(Color.accentColor.opacity(0.45))
-            .frame(width: 56, height: 18)
+            .frame(width: StartPageDecorationLayout.tapeWidth, height: 18)
             .rotationEffect(.degrees(angle))
             .opacity(isEnabled ? 1 : 0)
             .allowsHitTesting(false)
@@ -109,6 +112,12 @@ private struct StartPageDecoration: ViewModifier {
 nonisolated enum StartPageDecorationLayout {
     /// 垫纸相对汇总框向右下错开的距离。
     static let backingOffset = CGSize(width: 6, height: 7)
+
+    /// 胶带左端离汇总框左边的距离，正好是框的圆角大小，也就是墨线起笔的地方。
+    static let tapeLeading: CGFloat = 22
+
+    /// 胶带的长度。首页设了预算时胶带是墨线的接头，见 `BudgetFrameInk`。
+    static let tapeWidth: CGFloat = 56
 
     /// 汇总框上方给胶带留的高度。
     static let tapeClearance: CGFloat = 6
@@ -130,8 +139,19 @@ extension View {
     ///   - isEnabled: 当前页面是否为启动页面，为 `false` 时不显示任何装饰。
     ///   - cornerRadius: 汇总框的圆角。
     ///   - seed: 装饰的笔迹种子，不同页面传不同的值。
-    func startPageDecoration(isEnabled: Bool, cornerRadius: CGFloat, seed: UInt64) -> some View {
-        modifier(StartPageDecoration(isEnabled: isEnabled, cornerRadius: cornerRadius, seed: seed))
+    ///   - showsStitch: 是否画框内侧那圈缝线。
+    func startPageDecoration(
+        isEnabled: Bool,
+        cornerRadius: CGFloat,
+        seed: UInt64,
+        showsStitch: Bool = true
+    ) -> some View {
+        modifier(StartPageDecoration(
+            isEnabled: isEnabled,
+            cornerRadius: cornerRadius,
+            seed: seed,
+            showsStitch: showsStitch
+        ))
     }
 }
 
