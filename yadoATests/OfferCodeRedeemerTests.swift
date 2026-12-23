@@ -54,8 +54,14 @@ struct OfferCodeRedeemerTests {
     }
 
     /// 造一笔没带 appAccountToken 的交易（兑换码换来的都不带）。
-    private func transaction(_ id: UInt64, productID: String) -> AIStoreTransaction {
-        AIStoreTransaction(id: id, productID: productID, signedTransaction: "jws-\(id)", finish: {})
+    private func transaction(_ id: UInt64, productID: String, isOfferCode: Bool = true) -> AIStoreTransaction {
+        AIStoreTransaction(
+            id: id,
+            productID: productID,
+            signedTransaction: "jws-\(id)",
+            isOfferCode: isOfferCode,
+            finish: {}
+        )
     }
 
     @Test("兑换框还开着时交易就到了：先不报，关掉后才报到账的点数")
@@ -101,6 +107,53 @@ struct OfferCodeRedeemerTests {
         await redeemer.receive(transaction(2, productID: Self.monthlyID), result: .deferred(.otherAccount))
         #expect(redeemer.redemption == nil)
         #expect(probe.welcomedIDs.isEmpty)
+    }
+
+    @Test("兑换框开着时到的续订等会员交易（不是兑换码换来的）：不算这次兑换的，之后兑换码的交易照常认")
+    func ignoresNonCodeMembership() async {
+        let probe = Probe()
+        let redeemer = makeRedeemer(probe)
+        _ = redeemer.open(startsCeremony: true)
+        let renewal = transaction(1, productID: Self.monthlyID, isOfferCode: false)
+        await redeemer.receive(renewal, result: .deferred(.otherAccount))
+        await redeemer.close()
+        #expect(redeemer.redemption == nil)
+        #expect(probe.welcomedIDs.isEmpty)
+
+        probe.now += 5
+        await redeemer.receive(transaction(2, productID: Self.monthlyID), result: .deferred(.otherAccount))
+        #expect(redeemer.redemption?.outcome == .membership(isNew: true))
+        #expect(probe.welcomedIDs == [2])
+    }
+
+    @Test("兑换框直接给出的会员交易：不按是不是兑换码过滤")
+    func directMembershipIsNotFiltered() async {
+        let probe = Probe()
+        probe.deliveryResult = .deferred(.otherAccount)
+        let redeemer = makeRedeemer(probe)
+        _ = redeemer.open(startsCeremony: false)
+        await redeemer.redeemed(transaction(1, productID: Self.monthlyID, isOfferCode: false))
+        await redeemer.close()
+        #expect(redeemer.redemption?.outcome == .membership(isNew: true))
+    }
+
+    @Test("打开兑换框的页面离开后交易才到：不准备开通仪式；旧的那次取消不影响新开的兑换")
+    func cancelledCeremony() async {
+        let probe = Probe()
+        let redeemer = makeRedeemer(probe)
+        let leftID = redeemer.open(startsCeremony: true)
+        await redeemer.close()
+        redeemer.cancelCeremony(for: leftID)
+        probe.now += 5
+        await redeemer.receive(transaction(1, productID: Self.monthlyID), result: .deferred(.otherAccount))
+        #expect(probe.welcomedIDs.isEmpty)
+
+        let oldID = redeemer.open(startsCeremony: true)
+        _ = redeemer.open(startsCeremony: true)
+        redeemer.cancelCeremony(for: oldID)
+        await redeemer.receive(transaction(2, productID: Self.monthlyID), result: .deferred(.otherAccount))
+        await redeemer.close()
+        #expect(probe.welcomedIDs == [2])
     }
 
     @Test("在会员页兑换会员：原来不是会员时准备开通仪式，刷新把会员状态先改了也认得出是新开通")
