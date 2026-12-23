@@ -319,7 +319,7 @@ struct VoiceSessionTests {
         await fixture.session.send("午饭 28，咖啡 15")
 
         #expect(fixture.session.latestTurn?.successfulCreatedEntryCount == 2)
-        #expect(store.policy.successfulEntryCount == 2)
+        #expect(store.policy.recordedDayCount == 1)
     }
 
     @Test("评分计数：没写入就失败、追问、已写入后失败都不算")
@@ -352,7 +352,7 @@ struct VoiceSessionTests {
         #expect(interrupted.session.latestTurn?.isPartiallyCompleted == true)
         #expect(interrupted.session.latestTurn?.successfulCreatedEntryCount == 0)
 
-        #expect(store.policy.successfulEntryCount == 0)
+        #expect(store.policy.recordedDayCount == 0)
     }
 
     @Test("评分计数：撤销后的一轮不算")
@@ -372,7 +372,7 @@ struct VoiceSessionTests {
         let suiteName = "VoiceSessionTests.reviewPrompt.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
-        return ReviewPromptStore(defaults: defaults, currentVersion: "1.1", isEnabled: true)
+        return ReviewPromptStore(defaults: defaults, isEnabled: true)
     }
 
     @Test("引导新建账户的一轮：要新建账户、不提供手动记账，不进入上下文，再说一次同样的请求")

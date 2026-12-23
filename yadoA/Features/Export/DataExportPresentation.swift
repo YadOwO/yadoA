@@ -140,10 +140,12 @@ struct DataExportShareSheet: UIViewControllerRepresentable {
 
     /// 分享一张图片。
     ///
-    /// - Parameter image: 已导出的图片；「存储图像」需要 `NSPhotoLibraryAddUsageDescription`。
-    init(image: UIImage) {
+    /// - Parameters:
+    ///   - image: 已导出的图片；「存储图像」需要 `NSPhotoLibraryAddUsageDescription`。
+    ///   - onCompleted: 真正存好或发出后调用。
+    init(image: UIImage, onCompleted: @escaping () -> Void) {
         items = [image]
-        onCompleted = {}
+        self.onCompleted = onCompleted
     }
 
     /// 创建系统分享面板，并在系统报告「已完成」时通知调用方。

@@ -35,6 +35,12 @@ struct HomeOverviewList: View {
     /// 明细最上面那一句「11月这一罐盖好了」，见 `BeanShelfHomeHint`；和订阅提示同时只有一个。
     var beanShelfHint: BeanShelfHomeHint?
 
+    /// 明细最上面那一句「记账礼包到了」要开的礼包，见 `LedgerGiftHomeHint`；和其他提示同时只有一个。
+    var ledgerGiftHint: AICheckInGift?
+
+    /// 点了「记账礼包到了」那一句：打开礼包。
+    var onOpenLedgerGift: (AICheckInGift) -> Void = { _ in }
+
     /// 首页现在是否显示金额（汇总框的眼睛）；藏着时订阅那一行不写金额。
     var areAmountsVisible = false
 
@@ -72,7 +78,7 @@ struct HomeOverviewList: View {
                         }
                     } else {
                         List {
-                            // 订阅扣费、账本里像订阅的支出，或上个月的罐子盖好了：一行墨色小字，不垫卡片
+                            // 订阅扣费、账本里像订阅的支出、记账礼包到了，或上个月的罐子盖好了：一行墨色小字，不垫卡片
                             if hasHint {
                                 Section {
                                     hintRow
@@ -196,13 +202,15 @@ struct HomeOverviewList: View {
 
     /// 明细最上面有没有要写的一句。
     private var hasHint: Bool {
-        subscriptionHint != nil || beanShelfHint != nil
+        ledgerGiftHint != nil || subscriptionHint != nil || beanShelfHint != nil
     }
 
     /// 明细最上面的那一句。
     @ViewBuilder
     private var hintRow: some View {
-        if let beanShelfHint {
+        if let ledgerGiftHint {
+            LedgerGiftHomeHintRow(gift: ledgerGiftHint) { onOpenLedgerGift(ledgerGiftHint) }
+        } else if let beanShelfHint {
             BeanShelfHomeHintRow(hint: beanShelfHint)
         } else if let subscriptionHint {
             subscriptionHintRow(subscriptionHint)

@@ -12597,6 +12597,30 @@
         }
       }
     },
+    "ai.entry.grant.ledgerGift" : {
+      "comment" : "明细中打开记账礼包的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包"
+          }
+        }
+      }
+    },
     "ai.entry.grant.weeklyGift" : {
       "comment" : "明细中打开签到周礼包的标题",
       "extractionState" : "manual",
@@ -28042,6 +28066,54 @@
         }
       }
     },
+    "checkIn.gift.earned.ledger" : {
+      "comment" : "记账礼包的来历，%@ 为当月记过账的天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For logging on %@ days in a month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当月记账 %@ 天获得"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當月記帳 %@ 天獲得"
+          }
+        }
+      }
+    },
+    "checkIn.gift.ledger" : {
+      "comment" : "每月记账满 7 天得到的礼包名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging Gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包"
+          }
+        }
+      }
+    },
     "checkIn.gift.monthly" : {
       "comment" : "连签 30 天得到的礼包名称",
       "extractionState" : "manual",
@@ -28354,6 +28426,78 @@
         }
       }
     },
+    "checkIn.milestone.ledger.days" : {
+      "comment" : "记账礼包进度，%@ 为这个月记过账的天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days logged: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已记 %@ 天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已記 %@ 天"
+          }
+        }
+      }
+    },
+    "checkIn.milestone.ledger.done" : {
+      "comment" : "记账礼包进度：这个月记满了",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已记满"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月已記滿"
+          }
+        }
+      }
+    },
+    "checkIn.milestone.ledger.rule" : {
+      "comment" : "记账礼包规则，%@ 为一个月要记过账的天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log on %@ days in a month · random points"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月记账满 %@ 天 · 随机点数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月記帳滿 %@ 天 · 隨機點數"
+          }
+        }
+      }
+    },
     "checkIn.milestone.maxValue" : {
       "comment" : "签到页礼包里程碑规则末尾的最高价值（这档礼包所有开启次数的点数上限合计折算），%@ 为已按当地货币格式化的金额",
       "extractionState" : "manual",
@@ -28481,19 +28625,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streak Gifts"
+            "value" : "Gifts"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "连签礼包"
+            "value" : "礼包进度"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連簽禮包"
+            "value" : "禮包進度"
           }
         }
       }
@@ -29033,19 +29177,43 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gifts never expire. Their points are valid from the moment you open them."
+            "value" : "Streak gifts never expire. Points from any gift are valid from the moment you open it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "礼包不会过期，什么时候开都行；点数的有效期从打开时算起。"
+            "value" : "连签礼包不会过期，什么时候开都行；礼包点数的有效期从打开时算起。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "禮包不會過期，什麼時候開都行；點數的有效期限從開啟時算起。"
+            "value" : "連簽禮包不會過期，什麼時候開都行；禮包點數的有效期限從開啟時算起。"
+          }
+        }
+      }
+    },
+    "checkIn.rules.ledgerGift" : {
+      "comment" : "签到规则：记账礼包",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The logging gift doesn't depend on check-ins. You can get one each month, and it can be opened until the end of the next month."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包和签到无关，每月一个，下个月底前都能开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包和簽到無關，每月一個，下個月底前都能開。"
           }
         }
       }
@@ -34726,6 +34894,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇月份"
+          }
+        }
+      }
+    },
+    "home.ledgerGift.hint" : {
+      "comment" : "首页明细最上面一行：有记账礼包可以开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your logging gift is here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账礼包到了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳禮包到了"
           }
         }
       }

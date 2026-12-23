@@ -43,12 +43,12 @@ nonisolated struct CheckInGiftCeremony: Equatable {
     /// 仪式级别。
     let level: Level
 
-    /// 按礼包档位取仪式；服务端以后新增、客户端还不认识的档位按周礼包处理。
+    /// 按礼包档位取仪式；服务端以后新增、客户端还不认识的档位按周礼包处理。记账礼包每月一个，点数和周礼包一样，分量也一样。
     ///
     /// - Parameter tier: 礼包档位。
     init(tier: AICheckInGiftTier) {
         switch tier {
-        case .weekly, .unknown: level = .light
+        case .weekly, .ledger, .unknown: level = .light
         case .monthly: level = .grand
         case .yearly: level = .epic
         }
