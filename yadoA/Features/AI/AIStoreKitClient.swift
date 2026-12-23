@@ -630,7 +630,7 @@ final class AIStoreKitClient: AIStoreKitProviding {
     ///
     /// - Parameter verification: StoreKit 的校验结果。
     /// - Returns: 待入账的交易；没通过校验时为 nil。
-    private static func storeTransaction(from verification: VerificationResult<Transaction>) -> AIStoreTransaction? {
+    static func storeTransaction(from verification: VerificationResult<Transaction>) -> AIStoreTransaction? {
         guard case let .verified(transaction) = verification else { return nil }
         return AIStoreTransaction(
             id: transaction.id,

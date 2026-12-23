@@ -179,14 +179,16 @@ final class AIPointsShop {
 
     // MARK: - 生命周期
 
-    /// 开始监听交易更新（询问购买获批、银行验证完成、订阅续订、系统弹出的回归优惠里开通等），App 启动时调用一次，重复调用无效。
+    /// 开始监听交易更新（询问购买获批、银行验证完成、订阅续订、系统弹出的回归优惠里开通、兑换码等），App 启动时调用一次，重复调用无效。
     ///
-    /// - Parameter afterEach: 每笔交易上传（或因未登录等原因暂缓）之后调用，用来让会员状态马上重新判断；不需要时为 nil。
-    func startObservingTransactions(afterEach: (@MainActor () async -> Void)? = nil) {
+    /// - Parameter afterEach: 每笔交易上传（或因未登录等原因暂缓）之后带着上传结果调用，用来报兑换码的结果、
+    ///   让会员状态马上重新判断；不需要时为 nil。
+    func startObservingTransactions(afterEach: (@MainActor (AIStoreTransaction, DeliveryResult) async -> Void)? = nil) {
         guard updatesTask == nil else { return }
         updatesTask = storeKit.observeTransactionUpdates { [weak self] transaction in
-            await self?.deliver(transaction)
-            await afterEach?()
+            guard let self else { return }
+            let result = await deliver(transaction)
+            await afterEach?(transaction, result)
         }
     }
 
