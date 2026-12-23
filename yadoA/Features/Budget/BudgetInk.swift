@@ -98,8 +98,8 @@ struct BudgetFrameValues: Equatable {
 
 /// 设了预算的首页汇总框：手绘框本身就是预算，花掉的那段变淡，豆子站在今天的位置上。
 ///
-/// 从左上角起笔，顺时针一圈是整个月的预算。贴着胶带时胶带是接头：从它右边起笔、到它左边收笔，
-/// 头尾都不会被盖住。线画在框的背景里，豆子画在雪、彩灯这些装饰上面，所以分成两层各画一次。
+/// 从左上角起笔，顺时针一圈是整个月的预算。头尾正好接上、谁也不压谁，
+/// 所以设了预算的框不贴启动页的胶带。线画在框的背景里，豆子画在雪、彩灯这些装饰上面，所以分成两层各画一次。
 struct BudgetFrameInk: View, Animatable {
     /// 画哪一层。
     enum Layer {
@@ -114,9 +114,6 @@ struct BudgetFrameInk: View, Animatable {
 
     /// 画哪一层。
     let layer: Layer
-
-    /// 框上是否贴着胶带。
-    let hasTape: Bool
 
     /// 圆角和笔迹种子，和没设预算时的框一样。
     var cornerRadius: CGFloat = 22
@@ -140,7 +137,7 @@ struct BudgetFrameInk: View, Animatable {
             let box = CGRect(origin: .zero, size: size).insetBy(dx: Self.bleed, dy: Self.bleed)
             guard box.width > cornerRadius * 2, box.height > 0 else { return }
             let path = HandDrawnBox(cornerRadius: cornerRadius, seed: seed).path(in: box)
-            let range = Self.range(in: box.size, cornerRadius: cornerRadius, hasTape: hasTape)
+            let range = Self.range(in: box.size, cornerRadius: cornerRadius)
 
             /// 预算的 `from` 到 `to` 这一段。
             func part(_ from: Double, _ to: Double) -> Path {
@@ -195,15 +192,13 @@ struct BudgetFrameInk: View, Animatable {
     /// - Parameters:
     ///   - size: 框的大小。
     ///   - cornerRadius: 圆角。
-    ///   - hasTape: 是否贴着胶带。
     /// - Returns: 路径上的起止位置，0 到 1。
-    static func range(in size: CGSize, cornerRadius: CGFloat, hasTape: Bool) -> ClosedRange<Double> {
-        guard hasTape else { return 0 ... 1 }
+    static func range(in size: CGSize, cornerRadius: CGFloat) -> ClosedRange<Double> {
         let radius = min(cornerRadius, min(size.width, size.height) / 2)
         let perimeter = 2 * (size.width + size.height) - 8 * radius + 2 * .pi * radius
-        guard perimeter > StartPageDecorationLayout.tapeWidth * 2 else { return 0 ... 1 }
-        // 手绘框收笔时会越过起笔点 12pt，那一小截本来就压在胶带下面
-        return Double(StartPageDecorationLayout.tapeWidth / perimeter) ... Double(1 - 12 / perimeter)
+        guard perimeter > 24 else { return 0 ... 1 }
+        // 手绘框收笔时会越过起笔点 12pt；不画那一小截，不然没花完的浓线会盖住起点
+        return 0 ... Double(1 - 12 / perimeter)
     }
 }
 

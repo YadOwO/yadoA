@@ -89,7 +89,7 @@ struct HomeOverviewHeader: View {
     /// 首页是否正显示在屏幕上；在别的 Tab 上定好预算时不在看不见的地方画。
     @State private var isOnScreen = false
 
-    /// 记账页是不是启动页，是的话框上贴着胶带。
+    /// 记账页是不是启动页，是的话框带装饰。
     private var isStartPage: Bool { startPage == .home }
 
     var body: some View {
@@ -151,8 +151,8 @@ struct HomeOverviewHeader: View {
                     )
             }
         }
-        // 缝线和花掉后变淡的墨线放在一起分不清，设了预算就不画缝线
-        .startPageDecoration(isEnabled: isStartPage, cornerRadius: 22, seed: 7, showsStitch: budget == nil)
+        // 设了预算就不画缝线、不贴胶带：缝线和变淡的墨线分不清，胶带会盖住预算起笔的地方
+        .startPageDecoration(isEnabled: isStartPage, cornerRadius: 22, seed: 7, showsTrim: budget == nil)
         // 圣诞季框顶落雪、插冬青，框底挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
         .christmasBoxDecoration(
             isEnabled: showsChristmas,
@@ -209,7 +209,7 @@ struct HomeOverviewHeader: View {
 
     /// 框上的预算墨线或豆子；进度变了自己动画过去。
     private func budgetInk(_ budget: BudgetMonthStatus, layer: BudgetFrameInk.Layer) -> some View {
-        BudgetFrameInk(values: displayedValues(of: budget), layer: layer, hasTape: isStartPage)
+        BudgetFrameInk(values: displayedValues(of: budget), layer: layer)
             // 只盯预算本身的变化（记一笔、改预算）；盯着正在画的进度的话，会盖掉重画那一圈自己的动画
             .animation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.85), value: BudgetFrameValues(budget))
     }
@@ -268,7 +268,7 @@ struct HomeOverviewHeader: View {
         AppHaptics.play(.selection)
     }
 
-    /// 第一次定好预算、每个月第一次看到时，从胶带那里画满一圈，再把花掉的那段变淡、豆子走到今天。
+    /// 第一次定好预算、每个月第一次看到时，从左上角画满一圈，再把花掉的那段变淡、豆子走到今天。
     private func playBudgetIntroIfNeeded() async {
         guard let budget, budgetIntro == nil, needsBudgetIntro(budget) else { return }
         playedBudgetMonth = budget.month.value
