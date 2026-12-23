@@ -104,7 +104,7 @@ App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳�
 | 名称 | 30 | 23 | 27 | 23 | 27 | 28 |
 | 副标题 | 30 | 29 | 30 | 29 | 30 | 29 |
 | 宣传文本 | 170 | 110 | 168 | 110 | 168 | 148 |
-| 描述 | 4000 | 1886 | 3996 | 1901 | 3996 | 2641 |
+| 描述 | 4000 | 1952 | 3987 | 1967 | 3987 | 2641 |
 | 关键词 | 100 | 100 | 95 | 98 | 96 | 100 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
@@ -204,7 +204,7 @@ Yado Asset - Voice Bookkeeping
 | iPad、横屏 | iPad 已经支持，后台也有 iPad 截图，但现有文案都按 iPhone 写，先不加；要写时连同第八节脚本里的 `ipad` 一起放开。iPhone 只支持竖屏 |
 | 「最」「第一」「唯一」「首个」「国家级」「顶级」「100%」这类绝对化用语 | 中国《广告法》禁止；中文文案里连「最近」这样带「最」字的词也不用，省得被机器筛到 |
 | 单独写「免费」 | App 有内购和会员。要说基础功能时写「基础记账不登录也能用」「不需要会员」。「免费」只用在点数上（「签到免费领点数」），不能用来形容 App、功能或版本，也不写「免费版」；订阅和周期记账的上限写成「未开通会员时至多 3 个」 |
-| 把会员功能写成人人可用 | 截图记账、分类统计、资产分析、年度报告、外币记账、导出为 Excel、不限个数的订阅管理和周期记账要标「（会员）」（英文 Yado Asset Plus）。会员功能以会员计划 [2026-12-08-001-feat-membership-plan.md](../plans/2026-12-08-001-feat-membership-plan.md) 第五节为准，不写以后才做的功能 |
+| 把会员功能写成人人可用 | 截图记账、分类统计、分类预算、资产分析、年度报告、外币记账、导出为 Excel、不限个数的订阅管理和周期记账要标「（会员）」（英文 Yado Asset Plus）。会员功能以会员计划 [2026-12-08-001-feat-membership-plan.md](../plans/2026-12-08-001-feat-membership-plan.md) 第五节为准，不写以后才做的功能 |
 | 线上包里藏起来的功能：重看引导、帮助改进 AI | 重看引导只在「开发」页（只有从 Xcode 装的 DEBUG 包才有），`AuthConfig.swift` 里 prod 的 `isAITraceConsentAvailable` 是 false，线上都看不到入口 |
 | 线上暂时不可用的功能：数据联动、更多芽豆产品、上传头像 | 数据联动（芽豆有物估值联动）要等芽豆有物上架，由 `DataLinkStore.isItemValueLinkAvailable` 控制；更多芽豆产品在目录里只有自己时不显示（`SeriesCatalogStore`）；上传头像要等 yado_hub 两台服务器配好头像存储（广州还要配内容审核）、改走 hub 的 App（`feat/avatar-moderation`）发布后才能用，之后也不必写进上架页 |
 | 「录音不上传」「数据不离开手机」这类绝对说法 | 没有离线识别的设备，iOS 会把音频交给 Apple；打开同步后账本会上传。只能写「录音不会发送到芽豆的服务器」「默认只存在本机，同步由你打开」 |
@@ -270,6 +270,8 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 【图表与趋势】
 · 按周、月、年看收入和支出，支持点按滑动查看每个数据点，不需要会员。
 · 分类统计（会员）：用环形图按分类看钱花在了哪里、怎么变化。
+· 每月预算：定一个数，首页一眼看到还能花多少，不需要会员。
+· 分类预算（会员）：给想管的分类单独设一个数。
 
 【订阅、周期记账与日常工具】
 · 订阅管理：影音会员、AI 工具、云存储这些订阅记在一处，支持概览与月历双视图、试用期统计与扣费提醒。未开通会员时至多记 3 个，会员不限个数。
@@ -298,15 +300,15 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 【芽豆账本会员（自动续期订阅）】
 · 按月或按年订阅，价格在购买前于 App 内显示。
 · 会员每月获赠 300 点 AI 点数，当月有效，不累积到下个月；年付会员同样每月发放。
-· 会员功能：截图记账、分类统计、资产分析、年度报告、外币记账、导出为 Excel，以及不限个数的订阅管理和周期记账。
-· 其余功能不需要会员，包括基础记账、账户与净资产、按周月年的图表、每日签到、导入其他 App 的账单、「导出全部数据」和备份。
+· 会员功能：截图记账、分类统计、分类预算、资产分析、年度报告、外币记账、导出为 Excel，以及不限个数的订阅管理和周期记账。
+· 其余功能不需要会员，包括基础记账、账户与净资产、按周月年的图表、每月预算、每日签到、导入其他 App 的账单、「导出全部数据」和备份。
 · 锁住的功能会先用示例数据演示，再由你决定是否订阅。
 · 付款：确认购买后，费用记入你的 Apple 账户。订阅会自动续期，除非在当期结束前至少 24 小时关闭自动续期；续期费用在当期结束前 24 小时内扣取。可在 App Store 的账户设置里管理和取消订阅。
 
 用户协议（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隐私政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1886 / 4000
+字数：1952 / 4000
 
 ### 关键词
 
@@ -316,7 +318,7 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 ```
 字数：100 / 100
 
-选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、账本、极简、丝滑、多账户、收支、账单、软件、AI、语音、自动、截图、订阅、管理、多币种、日常、开销、手账）；「截屏」「外币」「小票」「本地」「离线」这类词和名称/副标题里的「记账」自动组合，「续费」与副标题里的「自动」组合，不用再带重复字，只保留排名靠前的整词「周期记账」；为了上架，名称、副标题、关键词都不写「资产」，所以也没有「净资产」；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」，因为 App 没有预算功能。
+选词的原则：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的词（芽豆、账本、极简、丝滑、多账户、收支、账单、软件、AI、语音、自动、截图、订阅、管理、多币种、日常、开销、手账）；「截屏」「外币」「小票」「本地」「离线」这类词和名称/副标题里的「记账」自动组合，「续费」与副标题里的「自动」组合，不用再带重复字，只保留排名靠前的整词「周期记账」；为了上架，名称、副标题、关键词都不写「资产」，所以也没有「净资产」；只写 App 里真有的功能；不写别家的商标（微信、支付宝这类名字不放进关键词）；没有「预算」：1.6.1 起 App 有每月预算了，但这一栏已经满 100 字，要加得先换掉别的词，这次先不动。
 
 ## 三、英文（en-US）
 
@@ -352,11 +354,11 @@ A calm, silky-smooth expense tracker for iPhone. Crafted typography, fluid gestu
 ```
 Yado Asset is a minimal, silky-smooth personal expense tracker and multi-account net worth ledger for iPhone.
 
-Built with the quiet restraint of warm paper and ink, every interaction is tuned to feel effortlessly fluid—spring-weighted transitions, subtle haptics, and calm layouts that stay out of your way.
+Built with the quiet restraint of warm paper and ink, every interaction is tuned to feel effortlessly fluid.
 
 CRAFTED DESIGN & SILKY INTERACTION
 • Warm paper-inspired surfaces with restrained typography in both light and dark modes.
-• Fluid, responsive motion across every gesture—quick entries, account switching, subscription card stacks, and interactive trend charts.
+• Fluid, responsive motion across every gesture—quick entries, account switching, and trend charts.
 • Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
@@ -371,6 +373,7 @@ ACCOUNTS AND NET WORTH
 CHARTS
 • Income and expenses by week, month or year; scrub the chart to inspect any point.
 • Category breakdown (Yado Asset Plus): a ring chart of spending by category.
+• Monthly budget: see what's left to spend. Category budgets need Yado Asset Plus.
 
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
 • Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
@@ -395,15 +398,15 @@ AI POINTS
 
 YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 • Subscribe monthly or yearly; prices are shown in the app before purchase.
-• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited subscriptions and recurring entries.
-• Without membership: basic bookkeeping, accounts and net worth, weekly/monthly/yearly charts, ledger currency, Daily Check-in, and full data export/backup.
+• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, category budgets, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited subscriptions and recurring entries.
+• Without membership: basic bookkeeping, accounts and net worth, weekly/monthly/yearly charts, monthly budget, ledger currency, Daily Check-in, and full data export/backup.
 • Locked features show a sample-data demo before you buy.
 • Payment is charged to your Apple Account at confirmation. Subscriptions renew automatically unless cancelled at least 24 hours before the current period ends, with renewal charged within 24 hours before period end. Manage or cancel in App Store account settings.
 
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3996 / 4000
+字数：3987 / 4000
 
 ### 关键词
 
@@ -413,7 +416,7 @@ simple,minimal,screenshot,receipt,subscription,recurring,bill,income,ledger,jour
 ```
 字数：95 / 100
 
-选词的原则同中文：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的 Yado、Asset、Expense、Tracker、Voice、Spending、Log、Net、Worth（单复数算同一个词，所以也不写 expenses）；不写别家的商标；没有 budget，因为 App 没有预算功能。
+选词的原则同中文：英文逗号分隔，逗号后不加空格；不重复名称和副标题里的 Yado、Asset、Expense、Tracker、Voice、Spending、Log、Net、Worth（单复数算同一个词，所以也不写 expenses）；不写别家的商标；没有 budget：1.6.1 起 App 有每月预算了，但加上会超过 100 字，要加得先换掉别的词，这次先不动。
 
 ## 三之二、繁體中文（zh-Hant）和英式英文（en-GB）
 
@@ -469,6 +472,8 @@ AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 【圖表與趨勢】
 · 按週、月、年看收入和支出，支援點按滑動檢視每個資料點，不需要會員。
 · 分類統計（會員）：用環形圖按分類看錢花在哪裡、怎麼變化。
+· 每月預算：定一個數，首頁一眼看到還能花多少，不需要會員。
+· 分類預算（會員）：給想管的分類單獨設一個數。
 
 【訂閱、週期記帳與日常工具】
 · 訂閱管理：影音會員、AI 工具、雲端儲存這些訂閱記在一起，支援概覽與月曆雙視圖、試用期統計與扣款提醒。未開通會員時至多記 3 個，會員不限個數。
@@ -497,15 +502,15 @@ AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 【芽豆帳本會員（自動續期訂閱）】
 · 按月或按年訂閱，價格在購買前於 App 內顯示。
 · 會員每月獲贈 300 點 AI 點數，當月有效，不累積到下個月；年付會員同樣每月發放。
-· 會員功能：截圖記帳、分類統計、資產分析、年度報告、外幣記帳、匯出為 Excel，以及不限個數的訂閱和週期記帳。
-· 其餘功能不需要會員，包括基本記帳、帳戶與淨資產、按週月年的圖表、每日簽到、匯入其他 App 的帳單、「匯出全部資料」和備份。
+· 會員功能：截圖記帳、分類統計、分類預算、資產分析、年度報告、外幣記帳、匯出為 Excel，以及不限個數的訂閱和週期記帳。
+· 其餘功能不需要會員，包括基本記帳、帳戶與淨資產、按週月年的圖表、每月預算、每日簽到、匯入其他 App 的帳單、「匯出全部資料」和備份。
 · 鎖住的功能會先用範例資料示範，再由你決定是否訂閱。
 · 付款：確認購買後，費用會從你的 Apple 帳號扣款。訂閱會自動續期，除非在目前期間結束前至少 24 小時關閉自動續期；續期費用會在期間結束前 24 小時內扣款。可在 App Store 的帳號設定裡管理和取消訂閱。
 
 使用者條款（EULA）：https://my.yado1225.top/zh/legal/yadoa/terms/
 隱私權政策：https://my.yado1225.top/zh/legal/yadoa/privacy/
 ```
-字数：1901 / 4000
+字数：1967 / 4000
 
 ### 繁體關鍵詞
 
@@ -545,11 +550,11 @@ A calm, silky-smooth expense tracker for iPhone. Crafted typography, fluid gestu
 ```
 Yado Asset is a minimal, silky-smooth personal expense tracker and multi-account net worth ledger for iPhone.
 
-Built with the quiet restraint of warm paper and ink, every interaction is tuned to feel effortlessly fluid—spring-weighted transitions, subtle haptics, and calm layouts that stay out of your way.
+Built with the quiet restraint of warm paper and ink, every interaction is tuned to feel effortlessly fluid.
 
 CRAFTED DESIGN & SILKY INTERACTION
 • Warm paper-inspired surfaces with restrained typography in both light and dark modes.
-• Fluid, responsive motion across every gesture—quick entries, account switching, subscription card stacks, and interactive trend charts.
+• Fluid, responsive motion across every gesture—quick entries, account switching, and trend charts.
 • Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
@@ -564,6 +569,7 @@ ACCOUNTS AND NET WORTH
 CHARTS
 • Income and expenses by week, month or year; scrub the chart to inspect any point.
 • Category breakdown (Yado Asset Plus): a ring chart of spending by category.
+• Monthly budget: see what's left to spend. Category budgets need Yado Asset Plus.
 
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
 • Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
@@ -588,15 +594,15 @@ AI POINTS
 
 YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 • Subscribe monthly or yearly; prices are shown in the app before purchase.
-• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited subscriptions and recurring entries.
-• Without membership: basic bookkeeping, accounts and net worth, weekly/monthly/yearly charts, ledger currency, Daily Check-in, and full data export/backup.
+• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, category budgets, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited subscriptions and recurring entries.
+• Without membership: basic bookkeeping, accounts and net worth, weekly/monthly/yearly charts, monthly budget, ledger currency, Daily Check-in, and full data export/backup.
 • Locked features show a sample-data demo before you buy.
 • Payment is charged to your Apple Account at confirmation. Subscriptions renew automatically unless cancelled at least 24 hours before the current period ends, with renewal charged within 24 hours before period end. Manage or cancel in App Store account settings.
 
 Terms of Use (EULA): https://my.yado1225.top/legal/yadoa/terms/
 Privacy Policy: https://my.yado1225.top/legal/yadoa/privacy/
 ```
-字数：3996 / 4000
+字数：3987 / 4000
 
 ### 英式英文关键词
 
@@ -722,7 +728,7 @@ bookkeeping,money,finance,wallet,cash,card,bank,export,excel,offline,private,wid
 
 ## 三之四、1.6 版本更新说明（What's New）
 
-**版本号暂写 1.6，由维护者最后定。** 提审时直接复制到「此版本的新增内容」。对照 1.5（build 4，合并 `60d6d69`）之后合进 dev 的功能写，截至 2026-12-21 的 `93046ca`；提审前再有新功能合进来，按下面的规矩增减。
+**1.6 已经发布，这一节的文案只作存档；** 下面「更新说明怎么写」的规矩以后各版继续照用。1.6.1 的文案见「三之五」。对照 1.5（build 4，合并 `60d6d69`）之后合进 dev 的功能写，截至 2026-12-21 的 `93046ca`。
 
 没写的：首次引导改版（老用户看不到）、评分弹窗时机、问题修复。如果 1 月过后才上线，删掉「新年特别版」那一条。
 
@@ -763,6 +769,36 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 • Share your Monthly Report as an image
 • Permanently delete accounts that have entries
 • Change the bank on your cards
+```
+
+## 三之五、1.6.1 版本更新说明（What's New）
+
+提审时复制到「此版本的新增内容」，照「三之四」里「更新说明怎么写」的规矩写。写的是 1.6 之后加的功能：每月预算（不需要会员）、分类预算（会员功能）；提审前再有功能合进来，按同样的规矩增减。四个描述已经为这一版补上预算那几行，英文两版为了留在 4000 字内删掉了两处修饰性的半句。
+
+提审前先确认：
+
+- `yadoA_be` 已经接受同步类型 `budget`，并且发布到两台服务器，否则带预算的整批上传会被拒绝（见 [budget-rules.md](../rules/budget-rules.md)）。
+- App 和小组件的版本号已经改成 1.6.1。
+
+### 简体中文（zh-Hans）
+
+```
+· 每月预算：首页看到还能花多少
+· 分类也能单独设预算（会员）
+```
+
+### 繁體中文（zh-Hant）
+
+```
+· 每月預算：首頁看到還能花多少
+· 分類也能單獨設預算（會員）
+```
+
+### 英文（en-US / en-GB）
+
+```
+• Monthly budget: see what's left to spend
+• Budgets by category (Yado Asset Plus)
 ```
 
 ## 四、App 信息
@@ -867,6 +903,8 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 | 资产分析（会员） | 标「（会员）」：净资产走势、负债率、构成、排行 | 账户 Tab 顶部的汇总卡片，点进资产分析；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
 | 图表 | 按周、月、年看收入和支出（不需要会员） | 图表 Tab | 不要 | - [ ] |
 | 分类统计（会员） | 标「（会员）」：环形图按分类看 | 图表 Tab，点分类进入分类统计；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
+| 每月预算 | 定一个数，首页一眼看到还能花多少（不需要会员） | 我的 › 预算；设好后点记账 Tab 顶部的汇总也能进 | 不要 | - [ ] |
+| 分类预算（会员） | 标「（会员）」：给想管的分类单独设一个数 | 我的 › 预算，先设好每月预算，再点「分类」旁的「单独设一个」；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
 | 年度报告（会员） | 标「（会员）」：一年收支写成一页，存下多少、钱花在哪 | 我的 › 账单（`BillView`）：月账单下汇总框底部的「2026 年度报告 ›」（这一年有收支才出现），或切到年账单点某一年（该年有收支才能点）；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
 | 周期记账 | 房租、会员这类固定收支到日子自动记；未开通会员时至多 3 条，会员不限 | 我的 › 周期记账；记满 3 条再点「+」弹演示 | 不要 | - [ ] |
 | 订阅管理 | 订阅记在一处，看每月花多少，扣费前提醒；未开通会员时至多 3 个，会员不限（英文描述为控制字数没有写对芽豆助手说一句就能添加） | 我的 › 订阅（记账那组，挨着周期记账）；记满 3 个再点「+」弹演示；说着加要登录 | 不要（AI 添加要） | - [ ] |
@@ -892,7 +930,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 
 - **离线模式：** 系统地区是中国大陆、首次启动没同意隐私政策时是离线模式，麦克风、AI 点数、每日签到、云端同步、意见反馈、充值入口都会藏起来（描述里这些功能的说法在这个模式下对不上，属正常，同意之后就有了）。
 - **没有内购商品时：** 「充值点数」不出现，会员页也拿不到价格。提审前要确认内购商品和会员订阅商品已经在 App Store Connect 建好、状态正确，否则审核员看不到描述里说的「可以在 App 内购买」和会员。
-- **非会员点会员功能：** 分类统计、资产分析、年度报告、外币记账、导出为 Excel、订阅和周期记账到上限，都先弹带示例数据的演示，再换成会员页；描述里「锁住的功能会先用示例数据演示」就是这个。截图记账是例外：非会员能进引导页看，第一步的按钮直接打开会员页，不弹示例演示，要单独点一遍。
+- **非会员点会员功能：** 分类统计、分类预算、资产分析、年度报告、外币记账、导出为 Excel、订阅和周期记账到上限，都先弹带示例数据的演示，再换成会员页；描述里「锁住的功能会先用示例数据演示」就是这个。截图记账是例外：非会员能进引导页看，第一步的按钮直接打开会员页，不弹示例演示，要单独点一遍。
 
 ### 2. 承诺表
 
@@ -914,7 +952,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 | 会员是自动续期订阅，月付或年付，价格在购买前于 App 内显示 | 第三节「App 内购买」 | 六、第 1 条（会员（自动续期订阅）） |
 | 到期前至少 24 小时可在 App Store 账户设置里取消自动续期，续期费用在到期前 24 小时内扣取 | — | 六、第 2 条 |
 | 会员每月获赠 300 点，当月有效，不累积；年付也按月发 | — | 六、第 4 条（数量以 App 内显示为准；300 点来自会员计划第三节） |
-| 会员功能（截图记账、分类统计、资产分析、年度报告、外币记账、导出为 Excel、不限个数的订阅和周期记账）以会员页为准；到期后超出上限的订阅和周期记账仍保留 | — | 六、第 5 条 |
+| 会员功能（截图记账、分类统计、分类预算、资产分析、年度报告、外币记账、导出为 Excel、不限个数的订阅和周期记账）以会员页为准；到期后超出上限的订阅和周期记账仍保留 | — | 六、第 5 条 |
 | AI 的结果可能有误，请核对后再保存 | — | 四、第 1 条 |
 | 统计和图表不构成理财建议 | — | 四、第 2 条 |
 | 随时导出全部数据，换手机时从备份恢复 | 第六节「你的权利」的「查阅和复制」 | 六、第 1 条（建议定期导出）；第 2 条（导出文件没有加密，所以文案里不写备份加密） |
@@ -1049,22 +1087,22 @@ EOF
 名称 | zh-Hans | 23 | 30 | 未超限
 副标题 | zh-Hans | 29 | 30 | 未超限
 宣传文本 | zh-Hans | 110 | 170 | 未超限
-描述 | zh-Hans | 1886 | 4000 | 未超限
+描述 | zh-Hans | 1952 | 4000 | 未超限
 关键词 | zh-Hans | 100 | 100 | 未超限
 名称 | en-US | 27 | 30 | 未超限
 副标题 | en-US | 30 | 30 | 未超限
 宣传文本 | en-US | 168 | 170 | 未超限
-描述 | en-US | 3996 | 4000 | 未超限
+描述 | en-US | 3987 | 4000 | 未超限
 关键词 | en-US | 95 | 100 | 未超限
 名称 | zh-Hant | 23 | 30 | 未超限
 副标题 | zh-Hant | 29 | 30 | 未超限
 宣传文本 | zh-Hant | 110 | 170 | 未超限
-描述 | zh-Hant | 1901 | 4000 | 未超限
+描述 | zh-Hant | 1967 | 4000 | 未超限
 关键词 | zh-Hant | 98 | 100 | 未超限
 名称 | en-GB | 27 | 30 | 未超限
 副标题 | en-GB | 30 | 30 | 未超限
 宣传文本 | en-GB | 168 | 170 | 未超限
-描述 | en-GB | 3996 | 4000 | 未超限
+描述 | en-GB | 3987 | 4000 | 未超限
 关键词 | en-GB | 96 | 100 | 未超限
 名称 | es-MX | 28 | 30 | 未超限
 副标题 | es-MX | 29 | 30 | 未超限
