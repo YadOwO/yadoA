@@ -1,7 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-/// 「我的 → 开发 → AI 服务」（开发入口在头像右上角）：显示当前环境的 yado_ai 地址并测试连接。只在 DEBUG 包存在。
+/// 「我的 → 开发 → AI 服务」（开发入口在「我的」页最下面）：显示当前环境的 yado_ai 地址并测试连接。只在 DEBUG 包存在。
 ///
 /// 连哪一套由构建配置决定（见 `AppEnvironment`），这里不能切换。
 struct AIServiceSettingsView: View {
