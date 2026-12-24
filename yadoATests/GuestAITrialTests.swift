@@ -214,10 +214,10 @@ struct GuestAITrialTests {
         #expect(await store.credentials(forTurn: UUID()) == nil)
     }
 
-    @Test("未登录的请求头：带设备 ID 和 DeviceCheck 令牌，不带 Authorization、模型档位和“帮助改进 AI”")
+    @Test("未登录的请求头：带设备 ID 和 DeviceCheck 令牌，不带 Authorization 和模型档位")
     func guestRequestHeaders() throws {
         let guestEndpoint = try #require(URL(string: "https://guest.example.invalid"))
-        let api = VoiceSessionAPI(isTraceConsented: { true }) { "token" }
+        let api = VoiceSessionAPI { "token" }
         let credentials = GuestAICredentials(deviceID: "device-1", deviceCheckToken: "dc-token", endpoint: guestEndpoint)
 
         let request = try api.makeURLRequest(
@@ -230,7 +230,6 @@ struct GuestAITrialTests {
         #expect(request.value(forHTTPHeaderField: "X-Guest-Device-Id") == "device-1")
         #expect(request.value(forHTTPHeaderField: "X-DeviceCheck-Token") == "dc-token")
         #expect(request.value(forHTTPHeaderField: VoiceSessionAPI.tierHeader) == nil)
-        #expect(request.value(forHTTPHeaderField: VoiceSessionAPI.traceConsentHeader) == nil)
         #expect(request.value(forHTTPHeaderField: VoiceSessionAPI.turnIDHeader) != nil)
 
         // 模拟器不支持 DeviceCheck：不带令牌头

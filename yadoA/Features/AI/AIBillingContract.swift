@@ -762,6 +762,52 @@ nonisolated struct AILedgerGiftOpenResult: Decodable, Equatable, Sendable {
     }
 }
 
+// MARK: - 「帮忙改进 AI」的赠点
+
+/// 「帮忙改进 AI」的赠点领过没有，`GET /v1/billing/ai-improve-gift` 的响应。
+nonisolated struct AIImproveGiftStatus: Decodable, Equatable, Sendable {
+    /// 这个账号领过没有；每个账号只送一次。
+    let isClaimed: Bool
+
+    /// 没领过时，打开能得到的点数。
+    let points: Int
+}
+
+/// 领「帮忙改进 AI」赠点的结果，`POST /v1/billing/ai-improve-gift` 的响应。
+nonisolated struct AIImproveGiftResult: Decodable, Equatable, Sendable {
+    /// 送的点数。
+    let points: Int
+
+    /// 早就领过时为 true，没有重复入账。
+    let isDuplicate: Bool
+
+    /// 当前余额。
+    let balance: Int
+
+    /// 这次点数的过期时刻。
+    let expiresAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case points, isDuplicate, balance, expiresAt
+    }
+
+    /// 逐字段创建，供测试使用。
+    init(points: Int, isDuplicate: Bool, balance: Int, expiresAt: Date) {
+        self.points = points
+        self.isDuplicate = isDuplicate
+        self.balance = balance
+        self.expiresAt = expiresAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        points = try container.decode(Int.self, forKey: .points)
+        isDuplicate = try container.decode(Bool.self, forKey: .isDuplicate)
+        balance = try container.decode(Int.self, forKey: .balance)
+        expiresAt = try AICheckInTime.decode(.expiresAt, in: container)
+    }
+}
+
 // MARK: - 签到日历
 
 /// 签到日历里签过的一天。
@@ -1175,6 +1221,9 @@ extension AICreditEntry {
     /// 公告礼物的原因标签，与 yado_ai `ANNOUNCEMENT_GIFT_REASON` 一致。
     static let announcementGiftReason = "announcement_gift"
 
+    /// 打开「帮忙改进 AI」送的点数的原因标签，与 yado_ai `AI_IMPROVE_GIFT_REASON` 一致。
+    static let improveGiftReason = "ai_improve_gift"
+
     /// 每日签到赠送的原因标签，与 yado_ai 签到发放写入的流水 reason 一致。
     static let dailyCheckInReason = "daily_check_in"
 
@@ -1246,6 +1295,8 @@ extension AICreditEntry {
                 "ai.entry.grant.dailyCheckIn"
             } else if reason == announcementGiftReason {
                 "ai.entry.grant.announcementGift"
+            } else if reason == improveGiftReason {
+                "ai.entry.grant.improveGift"
             } else if let giftTier = AICheckInGiftTier(entryReason: reason) {
                 giftTier.entryTitleKey
             } else {

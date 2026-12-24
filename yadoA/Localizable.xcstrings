@@ -11989,43 +11989,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content is used only to complete this one bookkeeping request or lookup. After processing, the {app} servers do not keep your text, images, or AI replies; only the points deduction record is kept. Your chat history stays on this device and is deleted automatically after 90 days. If you turn on “Help Improve AI”, data is kept as described for that switch."
+            "value" : "This content is used only to complete this one bookkeeping request or lookup. After processing, the {app} servers do not keep your text, images, or AI replies; only the points deduction record is kept. Your chat history stays on this device and is deleted automatically after 90 days. Only if you turn on “Help Improve AI”, or agree to attach a sentence when you give a thumbs-down, is the sentence AI got wrong kept separately for 30 days."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些内容只用于完成这一次记账或查询。芽豆的服务器处理完不保存你的文字、图片和 AI 的回复，只保存扣点记录；对话记录只保存在本机，90 天后自动删除。打开“帮助改进 AI”时另按该开关的说明保存。"
+            "value" : "这些内容只用于完成这一次记账或查询。芽豆的服务器处理完不保存你的文字、图片和 AI 的回复，只保存扣点记录；对话记录只保存在本机，90 天后自动删除。只有打开了“帮忙改进 AI”、或点踩时答应附上那一句，AI 记错的那句话才会另外留 30 天。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些內容只用於完成這一次記帳或查詢。芽豆的伺服器處理完不保存你的文字、圖片和 AI 的回覆，只保存扣點紀錄；對話紀錄只保存在本機，90 天後自動刪除。開啟“幫助改進 AI”時另按該開關的說明保存。"
-          }
-        }
-      }
-    },
-    "ai.consent.purpose.bodyWithoutTrace" : {
-      "comment" : "“AI 记账说明”第四段正文，用于不提供“帮助改进 AI”的环境（线上包）",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This content is used only to complete this one bookkeeping request or lookup. After processing, the {app} servers do not keep your text, images, or AI replies; only the points deduction record is kept. Your chat history stays on this device and is deleted automatically after 90 days."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这些内容只用于完成这一次记账或查询。芽豆的服务器处理完不保存你的文字、图片和 AI 的回复，只保存扣点记录；对话记录只保存在本机，90 天后自动删除。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這些內容只用於完成這一次記帳或查詢。芽豆的伺服器處理完不保存你的文字、圖片和 AI 的回覆，只保存扣點紀錄；對話紀錄只保存在本機，90 天後自動刪除。"
+            "value" : "這些內容只用於完成這一次記帳或查詢。芽豆的伺服器處理完不保存你的文字、圖片和 AI 的回覆，只保存扣點紀錄；對話紀錄只保存在本機，90 天後自動刪除。只有開啟了“幫忙改進 AI”、或按倒讚時同意附上那一句，AI 記錯的那句話才會另外保留 30 天。"
           }
         }
       }
@@ -12218,6 +12194,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "詳細說明"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.message.improve" : {
+      "comment" : "首次使用 AI 记账时小卡的正文，下面带着「帮忙改进 AI」开关时用；%@ 是按服务器地区写的「发给谁」（ai.consent.prompt.recipient.*）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you say, type or send as a picture goes to AI along with the related accounts, categories and transactions, %@. {app} uses it only for this entry and doesn’t keep it, unless you turn on the option below."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你说的话、打的字和发的图，会连同相关的账户、分类和收支一起发给 AI 处理，%@。芽豆只用来记这一笔，处理完不保存，除非你打开下面这一项。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你說的話、打的字和傳的圖，會連同相關的帳戶、分類和收支一起傳給 AI 處理，%@。芽豆只用來記這一筆，處理完不保存，除非你開啟下面這一項。"
           }
         }
       }
@@ -12738,6 +12738,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每日簽到"
+          }
+        }
+      }
+    },
+    "ai.entry.grant.improveGift" : {
+      "comment" : "打开「帮忙改进 AI」赠点的点数明细标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help Improve AI Gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮忙改进 AI 赠送"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫忙改進 AI 贈送"
           }
         }
       }
@@ -15135,102 +15159,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "餘額不夠說一句"
-          }
-        }
-      }
-    },
-    "ai.traceConsent.footnote" : {
-      "comment" : "AI 点数页“帮助改进 AI”开关下方的授权说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When on, your voice and chat bookkeeping content (the text you say or type, the account, category and transaction details sent to the AI, and its replies) is stored with your account ID on a server managed by the developer, used only to fix problems and improve recognition, and deleted after 30 days. Photos are never uploaded for this. Off by default. You can turn it off anytime: nothing more is uploaded, and content already uploaded is deleted when it expires."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开启后，你的语音和对话记账内容（说的或打的文字、发给 AI 的账户、分类和记账信息，以及 AI 的回复）会连同账号标识保存在开发者自行管理的服务器上，只用于排查问题和改进识别效果，30 天后删除。图片不会因此上传。默认关闭，可随时关闭：关闭后不再上传，已上传的内容到期删除。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟後，你的語音和對話記帳內容（說的或打的文字、傳給 AI 的帳戶、分類和記帳資訊，以及 AI 的回覆）會連同帳號識別資訊儲存在開發者自行管理的伺服器上，只用於排查問題和改進辨識效果，30 天後刪除。圖片不會因此上傳。預設關閉，可隨時關閉：關閉後不再上傳，已上傳的內容到期刪除。"
-          }
-        }
-      }
-    },
-    "ai.traceConsent.off" : {
-      "comment" : "AI 点数页“帮助改进 AI”那一行：未开启",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Off"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未开启"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未開啟"
-          }
-        }
-      }
-    },
-    "ai.traceConsent.on" : {
-      "comment" : "AI 点数页“帮助改进 AI”那一行：已开启",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已开启"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開啟"
-          }
-        }
-      }
-    },
-    "ai.traceConsent.title" : {
-      "comment" : "AI 点数页“帮助改进 AI”开关的标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Help Improve AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帮助改进 AI"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "幫助改進 AI"
           }
         }
       }
@@ -56788,6 +56716,30 @@
         }
       }
     },
+    "voice.change.today" : {
+      "comment" : "点踩后结果纸条上写出的记账日：今天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
     "voice.change.inferred" : {
       "comment" : "Fields the AI guessed or filled with defaults. %@ is a list such as Account and Category.",
       "extractionState" : "manual",
@@ -62169,6 +62121,702 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 記帳"
+          }
+        }
+      }
+    },
+    "ai.feedback.account.unnamed" : {
+      "comment" : "交上去的句子里，用户自己起名、类型又不认识的账户怎么称呼",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳戶"
+          }
+        }
+      }
+    },
+    "ai.feedback.reason.account" : {
+      "comment" : "点踩后「哪里不对？」下面能选的词，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳戶"
+          }
+        }
+      }
+    },
+    "ai.feedback.reason.amount" : {
+      "comment" : "点踩后「哪里不对？」下面能选的词，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金額"
+          }
+        }
+      }
+    },
+    "ai.feedback.reason.category" : {
+      "comment" : "点踩后「哪里不对？」下面能选的词，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類"
+          }
+        }
+      }
+    },
+    "ai.feedback.reason.date" : {
+      "comment" : "点踩后「哪里不对？」下面能选的词，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期"
+          }
+        }
+      }
+    },
+    "ai.feedback.reason.direction" : {
+      "comment" : "点踩后「哪里不对？」下面能选的词，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income/expense"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收支弄反了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收支弄反了"
+          }
+        }
+      }
+    },
+    "ai.feedback.reason.misunderstood" : {
+      "comment" : "点踩后「哪里不对？」下面能选的词，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misunderstood"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没听懂"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒聽懂"
+          }
+        }
+      }
+    },
+    "ai.feedback.reason.other" : {
+      "comment" : "点踩后「哪里不对？」下面能选的词，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他"
+          }
+        }
+      }
+    },
+    "ai.feedback.up" : {
+      "comment" : "AI 结果下面点赞按钮的读屏名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Good result"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "赞"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讚"
+          }
+        }
+      }
+    },
+    "ai.feedback.down" : {
+      "comment" : "AI 结果下面点踩按钮的读屏名称",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bad result"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "踩"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "踩"
+          }
+        }
+      }
+    },
+    "ai.feedback.question" : {
+      "comment" : "点踩后展开的问话，下面是能选的词",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s wrong?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪里不对？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪裡不對？"
+          }
+        }
+      }
+    },
+    "ai.feedback.attach.prompt" : {
+      "comment" : "点踩后问要不要附上这一句；只在没打开「帮忙改进 AI」时出现",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach this sentence to help fix the AI?\nCard numbers and account names you made up are masked. Deleted after 30 days."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附上这一句，帮 AI 改对？\n会遮掉你起的账户名和卡号，30 天后删"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附上這一句，幫 AI 改對？\n會遮掉你取的帳戶名稱和卡號，30 天後刪"
+          }
+        }
+      }
+    },
+    "ai.feedback.attach" : {
+      "comment" : "点踩后答应附上这一句的按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附上"
+          }
+        }
+      }
+    },
+    "ai.feedback.attached" : {
+      "comment" : "答应附上这一句后原地换成的一句谢谢",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it. Thank you!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到，谢谢你"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到，謝謝你"
+          }
+        }
+      }
+    },
+    "ai.improve.detail" : {
+      "comment" : "「帮忙改进 AI」开关里的一两句说明，同意卡和 AI 点数里共用；要写明留什么、包括用户之后改了什么、留多久",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only when AI gets it wrong, we keep that sentence and how you fixed it, to improve our AI. No account, no images. Deleted after 30 days. Turn it off anytime."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只在 AI 记错时，留下那一句和你怎么改的，用来改进芽豆的 AI。不带账号和图片，30 天后删，随时能关。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只在 AI 記錯時，留下那一句和你怎麼改的，用來改進芽豆的 AI。不帶帳號和圖片，30 天後刪除，隨時能關。"
+          }
+        }
+      }
+    },
+    "ai.improve.gift.accessibility" : {
+      "comment" : "「帮忙改进 AI」开关的读屏说明；%@ 是点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on to get %@ points, once per account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开送 %@ 点，每个账号一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟送 %@ 點，每個帳號一次"
+          }
+        }
+      }
+    },
+    "ai.improve.gift.off" : {
+      "comment" : "「帮忙改进 AI」开关右边点数下面的小字：没打开时",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开就送"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟就送"
+          }
+        }
+      }
+    },
+    "ai.improve.gift.on" : {
+      "comment" : "「帮忙改进 AI」开关右边点数下面的小字：打开时",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟"
+          }
+        }
+      }
+    },
+    "ai.improve.note.masked" : {
+      "comment" : "「帮忙改进 AI」页说明第二条：遮掉什么",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No account and no images. Account names you made up, balances, card numbers and phone numbers are masked on your phone before anything is sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不带账号，也不留图片。你自己起的账户名、余额、卡号和电话，会先在手机上遮掉再发出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不帶帳號，也不留圖片。你自己取的帳戶名稱、餘額、卡號和電話，會先在手機上遮掉再傳出。"
+          }
+        }
+      }
+    },
+    "ai.improve.note.reader" : {
+      "comment" : "「帮忙改进 AI」页说明第三条：谁看、怎么用",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No person reads your words. AI on our servers swaps out names and amounts and rewrites them as practice questions, used only to improve {app}’s own AI."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有人看你的原话。由服务器上的 AI 换掉人名和金额，改写成练习题，只用来改进芽豆自己的 AI，不做别的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有人看你的原話。由伺服器上的 AI 換掉人名和金額，改寫成練習題，只用來改進芽豆自己的 AI，不做別的。"
+          }
+        }
+      }
+    },
+    "ai.improve.note.storage.global" : {
+      "comment" : "「帮忙改进 AI」页说明第四条：存哪里、谁整理，美国服务器（中国大陆以外）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored on {app} servers in the United States and processed by third-party AI models through OpenRouter. Deleted automatically after 30 days."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存在芽豆在美国的服务器上，经 OpenRouter 交给第三方 AI 模型整理。30 天后自动删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存在芽豆在美國的伺服器上，經 OpenRouter 交給第三方 AI 模型整理。30 天後自動刪除。"
+          }
+        }
+      }
+    },
+    "ai.improve.note.storage.mainland" : {
+      "comment" : "「帮忙改进 AI」页说明第四条：存哪里、谁整理，广州服务器（中国大陆）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stored on {app} servers in mainland China and processed by models on Alibaba Cloud Model Studio. If the sentence was handled by DeepSeek, it is also asked to redo the question. Deleted automatically after 30 days."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存在芽豆在中国境内的服务器上，由阿里云百炼的模型整理；那一句当时用的是 DeepSeek 时，也会让它重做一遍题。30 天后自动删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存在芽豆在中國境內的伺服器上，由阿里雲百煉的模型整理；那一句當時用的是 DeepSeek 時，也會讓它重做一遍題。30 天後自動刪除。"
+          }
+        }
+      }
+    },
+    "ai.improve.note.what" : {
+      "comment" : "「帮忙改进 AI」页说明第一条：留什么",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We keep only what AI got wrong: sentences you gave a thumbs-down, or entries you changed or undid within 24 hours. That means the sentence, what AI recorded, and what you changed it to. Nothing is kept when AI gets it right."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只留 AI 记错的那几句：你点了踩的，或者 AI 记完 24 小时内你自己改掉、撤销的。会留下那句话、AI 怎么记的、你改成了什么。记对的一句都不留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只留 AI 記錯的那幾句：你按了倒讚的，或者 AI 記完 24 小時內你自己改掉、還原的。會留下那句話、AI 怎麼記的、你改成了什麼。記對的一句都不留。"
+          }
+        }
+      }
+    },
+    "ai.improve.note.withdraw" : {
+      "comment" : "「帮忙改进 AI」页说明第五条：怎么撤回",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it off anytime. Nothing more is kept, and what this phone sent before is deleted too. Because nothing is tied to your account, we can’t find those sentences after you switch phones or reinstall; they are deleted automatically after 30 days. You keep the points."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随时能关。关掉后不再留，这台手机之前交过的也会一起删掉。因为不带账号，换了手机或重装后找不到是哪几句，就等 30 天后自动删除。送的点数不收回。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隨時能關。關掉後不再留，這支手機之前交過的也會一起刪掉。因為不帶帳號，換了手機或重裝後找不到是哪幾句，就等 30 天後自動刪除。送的點數不收回。"
+          }
+        }
+      }
+    },
+    "ai.improve.off" : {
+      "comment" : "AI 点数页「帮忙改进 AI」那一行：没打开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未開啟"
+          }
+        }
+      }
+    },
+    "ai.improve.on" : {
+      "comment" : "AI 点数页「帮忙改进 AI」那一行：已打开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟"
+          }
+        }
+      }
+    },
+    "ai.improve.title" : {
+      "comment" : "「帮忙改进 AI」开关和页面的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help Improve AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮忙改进 AI"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫忙改進 AI"
+          }
+        }
+      }
+    },
+    "ai.improve.toast.gift" : {
+      "comment" : "打开「帮忙改进 AI」后赠点到账的轻提示；%@ 是点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned on. %@ points added"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已打开，送你 %@ 点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟，送你 %@ 點"
+          }
+        }
+      }
+    },
+    "ai.improve.toast.off" : {
+      "comment" : "关掉「帮忙改进 AI」的轻提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned off. Sentences you sent will be deleted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关闭，交过的句子会一起删掉"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉，交過的句子會一起刪掉"
           }
         }
       }

@@ -26,6 +26,7 @@
 | 修改资料 | 昵称；头像图片（App 裁成 512×512 的 JPEG） | yado_hub（`hub-api.yado1225.top` 或 `cn-hub-api.yado1225.top`）：头像图片存进对象存储（广州服务器用阿里云 OSS，美国服务器用腾讯云 COS），再用 Management API 把昵称、头像地址写进 Logto；广州服务器上 hub 先把头像图片和昵称交给阿里云内容安全审核，没通过的不保存（美国服务器不审）。换头像时删掉以前的头像文件 | 用户主动修改 | `Features/Profile/ProfileEditView.swift`、`Features/Profile/ProfileAPI.swift`、`Features/Profile/Avatar/` |
 | 云同步 | 账户（名称、备注、卡号后四位、期初余额、币种）、流水（金额、分类、备注、日期、对方账户）、分类、默认账户、周期规则、订阅（名称、金额、周期、扣款账户等）；App 随机生成的设备 ID | yadoA_be（`yadoa-api.yado1225.top`），服务器上加密保存（密钥在服务器，服务器自己能解开，**不是端到端加密**） | 默认关闭，用户开启后自动同步 | `Features/Sync/`、`Persistence/Sync/` |
 | AI 记账 | 说的话转成的文字或打的字、图片、账户列表（名称、类型、余额、是否停用）、分类列表、对话上下文（含查到的流水、周期规则和订阅）、当前时间和时区、App 语言 | yado_ai，再转发给 AI 服务商（美国用 OpenRouter，广州用阿里云百炼，会员选了 DeepSeek 时用 DeepSeek 开放平台，见共享清单）；不转发账号 ID | 用户每次发起 | `Features/Voice/API/VoiceSessionContract.swift` |
+| 赞踩和「帮忙改进 AI」 | 赞或踩、原因、输入方式、档位、语言、App 版本；用户打开开关（或点踩时答应附上）后，另有 AI 记错的那一句、AI 记成什么、用户改成什么、当时能选的账户和分类。自己起的账户名、卡号、电话在手机上先遮掉，不带余额、图片和账号 | yado_ai：不记是谁交的，句子 30 天后删，由 AI 服务商（和 AI 记账同一家）改写成练习题 | 用户点赞踩；开关默认关，打开后 AI 记完 24 小时内用户自己改掉或撤销时 | `Features/AI/Improve/` |
 | AI 免费试用（未登录） | 和「AI 记账」相同的内容；另外带 App 随机生成的试用设备 ID（存在钥匙串里，只在本机，重装不变）和 Apple DeviceCheck 令牌 | yado_ai：按设备 ID 数这台设备还剩几次（每台设备 5 次），DeviceCheck 令牌交给 Apple 校验是不是真实设备；不关联任何账号 | 未登录的用户每次发起，以及语音区域出现时查一次剩余次数 | `Features/AI/GuestAITrial.swift`、`Features/AI/GuestAITrialStore.swift` |
 | AI 点数、签到 | 点数获得和消耗记录（时间、功能、模型档位、点数）、签到日期与连签天数、连签礼包的获得和打开记录、每次请求的不可还原输入指纹 | yado_ai | 使用 AI、点签到、开礼包时 | `Features/AI/AIBillingAPI.swift` |
 | 订阅图标 | 订阅名称（只有名字，不含金额、日期等）和 App Store 地区代码；点「图标不对」时报告该订阅名和地区代码；下载图标库名单不带用户数据 | yado_ai：先查自己的图标库，查不到去 Apple App Store 搜索，必要时把名字交给 AI 服务商认（和 AI 记账同一家）；图标图片从 Apple 图片 CDN（mzstatic.com）下载 | 登录后打开订阅页时自动查还没查过的名字（找到的 30 天、没找到或说过不对的 1 天后再查），打开订阅页或编辑页时按时更新图标库名单，用户点「图标不对」时；离线模式不发 | `Features/Subscriptions/SubscriptionServiceIcon.swift`、`Features/Subscriptions/SubscriptionIconCatalog.swift` |
@@ -43,7 +44,7 @@
 
 每种数据类型都按同样的三问回答：
 
-- **用途：** 只勾「App 功能」；
+- **用途：** 只勾「App 功能」；「其他财务信息」「其他用户内容」再勾「分析」（赞踩和「帮忙改进 AI」）；
 - **是否与用户身份关联：** 是（登录后的请求都带登录凭证，能对应到账号；未登录试用 AI 的请求不关联账号，但同一种数据登录后也会收集，所以整体仍按「关联」申报）；
 - **是否用于追踪：** 否。
 
@@ -107,7 +108,7 @@
 
 - ~~yado_ai 的模型从魔搭切到阿里云百炼，与共享清单一致~~（2026-12-10 已切到百炼，共享清单和隐私政策去掉了魔搭）；
 - 首次使用 AI 记账前单独征得同意（共享清单里写了「首次使用前会单独征得你的同意」）；
-- ~~Release 版隐藏「帮助改进 AI」入口，Langfuse 上线前政策里没有这一项~~（已完成 2026-11-14：连线上的包（Release、DebugProd）不显示入口和页面，`AIPointsStore.isTraceConsented` 恒为 false，本机留着的旧授权也不会让请求带 `X-AI-Trace-Consent`；开关在 `Features/Auth/AuthConfig.swift` 的 `isAITraceConsentAvailable`，Langfuse 写进隐私政策和共享清单后再把 prod 改为 true）；
+- **「帮忙改进 AI」和赞踩上线时要改标签**：类型不变（「其他财务信息」「其他用户内容」早就申报了），App Store Connect 里这两种的用途除了「App 功能」再勾上「分析」；`PrivacyInfo.xcprivacy` 已经一起加上。内容本身不带账号，但同一种数据 AI 记账时是关联的，所以仍按「关联」报；
 - ~~中国区首次启动的隐私政策同意弹窗~~（已完成 2026-11-12：系统地区为中国大陆时首次启动先出同意卡，同意前不发任何请求，不同意进入离线模式；见 `Features/Legal/PrivacyAgreementStore.swift`）；
 - ~~Logto 托管登录页填上用户协议和隐私政策链接~~（2026-12-03 决定不填：Logto 是 yadoA 和 yadoI 共用的，`termsOfUseUrl`、`privacyPolicyUrl` 只能设一个全局地址，填 yadoA 的会出现在 yadoI 的登录页上；App 自己的登录页（`SignInView` 的 `auth.sign_in.agreement`）已经在打开 Logto 之前列出用户协议和隐私政策。以后要填，先让自定义登录页按 `app_id` 选各产品的地址）；
 - ~~出口合规：在 Info.plist 声明 App 只用豁免类加密~~（已完成 2026-11-18：`yadoA-Info.plist` 声明 `ITSAppUsesNonExemptEncryption` 为 NO（`<false/>`），Debug、DebugProd、Release 都用这份 plist，上传构建后不用再在 App Store Connect 回答出口合规问题；依据：网络只走系统 HTTPS（URLSession / TLS），登录凭证由 Logto Swift SDK 存在系统 Keychain；CryptoKit 只用来算 SHA256 摘要（`SyncPayloadCoder` 的同步载荷摘要、周期规则和分类的固定 ID），不加密任何数据（2026-12-14 删掉了 `OSSRequestSigner` 的 OSS V4 签名，头像改由 yado_hub 存进对象存储）；现有 SPM 依赖 Logto Swift SDK（带 JOSESwift、KeychainAccess）只用来校验登录令牌签名和存取凭证，属于认证用途；没有自带或自己实现的加密算法，属于豁免。以后引入自定义加密（例如同步做端到端加密、用 CryptoKit 的 AES / ChaChaPoly 加密数据、新接入带加密算法的第三方库）时，要重新评估这个键，必要时改为 YES，并在 App Store Connect 提交出口合规文件）。

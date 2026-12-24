@@ -20,10 +20,12 @@ struct AIChatResultActions {
 
 /// 一轮的结果：有改动时是一张纸条，查账时是大数字加分布图，其余是一段文字；模型说的话可以长按选中拷贝。
 ///
-/// AI 写的内容（回复、追问、查账卡片、用模型原话做标题的纸条）下面会加一行「由 AI 生成」标注。
+/// AI 写的内容（回复、追问、查账卡片、用模型原话做标题的纸条）下面会加一行「由 AI 生成」标注；同一行右边是赞和踩。
 struct AIChatTurnResultView: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 赞踩；预览、测试没有注入时为 nil，不显示。
+    @Environment(AIFeedbackStore.self) private var feedback: AIFeedbackStore?
 
     /// 这一轮的展示内容。
     let snapshot: AIChatTurnSnapshot
@@ -46,21 +48,25 @@ struct AIChatTurnResultView: View {
     /// 入场动效播完。
     let onEntranceFinished: () -> Void
 
-    /// 是否在结果下面标「由 AI 生成」。
+    /// 结果是否已经全部摆好：下面的「由 AI 生成」和赞踩这时才出现。
     ///
-    /// 要同时满足：这一轮处理完、界面上有 AI 写的内容（模型原话，或查账卡片；查账卡片在失败轮次也会显示，同样要标）。
-    /// 刚发生的一轮要等回复淡入或纸条逐行写完才出现：写完时聊天页会把这一轮从入场集合里移除，`animatesEntrance` 随之变为 `false`，不用另存状态。
+    /// 刚发生的一轮要等回复淡入或纸条逐行写完：写完时聊天页会把这一轮从入场集合里移除，`animatesEntrance` 随之变为 `false`，不用另存状态。
     /// 失败提示文字不播淡入、不会触发入场结束回调，所以不算在等待里。
     /// 只有查账卡片、没有文字和改动的一轮同样不会触发入场结束回调，所以不等，标注和卡片一起出现。
-    private var showsAIGeneratedLabel: Bool {
+    private var isSettled: Bool {
         let waitsForEntrance = animatesEntrance
             && (!snapshot.changes.isEmpty || (snapshot.resultText != nil && !snapshot.isFailed))
-        return isFinished
-            && (AIChatCopy.showsModelText(in: snapshot, locale: locale) || snapshot.insight != nil)
-            && !waitsForEntrance
+        return isFinished && !waitsForEntrance
+    }
+
+    /// 是否在结果下面标「由 AI 生成」：结果摆好了，并且界面上有 AI 写的内容（模型原话，或查账卡片；查账卡片在失败轮次也会显示，同样要标）。
+    private var showsAIGeneratedLabel: Bool {
+        isSettled && (AIChatCopy.showsModelText(in: snapshot, locale: locale) || snapshot.insight != nil)
     }
 
     var body: some View {
+        let mark = isSettled ? feedback?.mark(for: snapshot.id) : nil
+        let showsFooter = showsAIGeneratedLabel || mark != nil
         VStack(alignment: .leading, spacing: 10) {
             if !snapshot.changes.isEmpty {
                 AIChatResultSlip(
@@ -69,6 +75,7 @@ struct AIChatTurnResultView: View {
                     animatesEntrance: animatesEntrance,
                     existingTargetIDs: existingTargetIDs,
                     actions: actions,
+                    mark: mark,
                     onEntranceFinished: onEntranceFinished
                 )
             } else if let resultText = snapshot.resultText {
@@ -86,12 +93,17 @@ struct AIChatTurnResultView: View {
                 AIChatInsightCard(insight: insight, animatesEntrance: animatesEntrance)
             }
             // 标注放在正文、纸条和卡片之外：不进可选中的文字，也不放进卡片（卡片自带标识，会盖掉里面的标识）；有卡片时只在卡片下面出现一次
-            if showsAIGeneratedLabel {
+            if let mark {
+                AIFeedbackFooter(
+                    showsAIGeneratedLabel: showsAIGeneratedLabel, mark: mark, reasons: snapshot.feedbackReasons
+                )
+                .transition(.opacity)
+            } else if showsAIGeneratedLabel {
                 AIGeneratedLabel()
                     .transition(.opacity)
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: showsAIGeneratedLabel)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: showsFooter)
     }
 }
 
@@ -118,6 +130,9 @@ struct AIChatResultSlip: View {
 
     /// 纸条上能做的事。
     let actions: AIChatResultActions
+
+    /// 这一轮的赞踩：点踩后选了哪里不对，就在纸条上圈出来；首页的会话卡片没有赞踩，不传。
+    var mark: AIFeedbackMark?
 
     /// 入场动效播完。
     let onEntranceFinished: () -> Void
@@ -238,6 +253,8 @@ struct AIChatResultSlip: View {
             isPicking: pickingChangeID == change.id,
             accountOptions: accountOptions,
             canCreateSuggestedCategory: actions.createSuggestedCategory != nil,
+            // 一次记了好几笔时分不清错的是哪一笔，不圈；撤销后整行已经划掉，也不圈
+            mark: snapshot.changes.count == 1 && !snapshot.isUndone ? mark : nil,
             onOpen: {
                 // 点下去轻轻一下，和按下时的底色一起告诉用户这一行是能点的
                 AppHaptics.play(.selection)
@@ -310,7 +327,6 @@ struct AIChatResultSlip: View {
 /// 纸条上的一行：图标、名称、说明和金额。点行看详情，按下时铺一层底色；点下方红色虚线的待确认可以就地改。
 private struct AIChatChangeRow: View {
     @Environment(\.locale) private var locale
-    @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 这一行的内容。
@@ -333,6 +349,9 @@ private struct AIChatChangeRow: View {
 
     /// 能否就地新建建议的分类；历史记录、已撤销或正在处理下一句时不能。
     let canCreateSuggestedCategory: Bool
+
+    /// 这一轮的赞踩，选了哪里不对就圈哪里；不圈时为 nil。
+    let mark: AIFeedbackMark?
 
     /// 打开详情。
     let onOpen: () -> Void
@@ -434,6 +453,8 @@ private struct AIChatChangeRow: View {
                 .frame(width: 32, height: 32)
                 .background(Color.accentColor.opacity(0.08), in: Circle())
                 .accessibilityHidden(true)
+                // 纸条上没写分类的名字，图标就是分类
+                .aiFeedbackRing(change.isEntry ? mark : nil, for: [.category])
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if let action {
@@ -446,7 +467,9 @@ private struct AIChatChangeRow: View {
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                 }
-                if let detail {
+                if let transactionDay = change.transactionDay {
+                    AIChatEntryDetail(transactionDay: transactionDay, accountName: change.accountName, mark: mark)
+                } else if let detail = change.accountDetail {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -459,6 +482,8 @@ private struct AIChatChangeRow: View {
                     .font(.system(.body, design: .serif).monospacedDigit())
                     .foregroundStyle(Color.primary)
                     .lineLimit(1)
+                    // 金额不带正负号，收支弄反了也圈这里
+                    .aiFeedbackRing(mark, for: [.amount, .direction], outset: CGSize(width: 8, height: 5))
             }
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
@@ -494,18 +519,6 @@ private struct AIChatChangeRow: View {
         }
     }
 
-    /// 日期和账户，或账户、周期记账改动的说明。
-    private var detail: String? {
-        guard let transactionDay = change.transactionDay else { return change.accountDetail }
-        return VoiceEntryChangeText.detail(
-            transactionDay: transactionDay,
-            accountName: change.accountName,
-            inferredFields: [],
-            locale: locale,
-            calendar: calendar
-        )
-    }
-
     /// 待确认字段的说明。
     private var inferred: String? {
         VoiceEntryChangeText.inferredText(change.inferredFields, locale: locale)
@@ -519,6 +532,58 @@ private struct AIChatChangeRow: View {
               let name = change.suggestedCategoryName
         else { return nil }
         return String(format: AccountLocalization.string("voice.change.category.create", locale: locale), locale: locale, name)
+    }
+}
+
+/// 一笔流水名称下面的小字：日期和账户，例如「9月28日 · 微信」；日期只在不是今天时写。
+///
+/// 点了踩之后今天也写出来：用户要能看见 AI 记成了哪天，才说得清日期对不对，红圈也才有地方圈。
+private struct AIChatEntryDetail: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+
+    /// `YYYYMMDD` 记账日。
+    let transactionDay: Int
+
+    /// 所属账户的名称；账户不存在时为 nil。
+    let accountName: String?
+
+    /// 这一轮的赞踩；不圈时为 nil。
+    let mark: AIFeedbackMark?
+
+    /// 要写的日期；不用写时为 nil。
+    private var dateText: String? {
+        if let date = VoiceEntryChangeText.date(transactionDay: transactionDay, locale: locale, calendar: calendar) {
+            return date
+        }
+        return mark?.rating == .down ? AccountLocalization.string("voice.change.today", locale: locale) : nil
+    }
+
+    var body: some View {
+        let dateText = dateText
+        if dateText != nil || accountName != nil {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                if let dateText {
+                    Text(dateText)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .aiFeedbackRing(mark, for: [.date])
+                        .transition(.opacity)
+                    if accountName != nil {
+                        Text(verbatim: " · ")
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                    }
+                }
+                if let accountName {
+                    Text(accountName)
+                        .lineLimit(2)
+                        .aiFeedbackRing(mark, for: [.account])
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
     }
 }
 

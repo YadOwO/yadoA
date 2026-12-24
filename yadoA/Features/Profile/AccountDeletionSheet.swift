@@ -25,8 +25,8 @@ struct AccountDeletionSheet: View {
     @Environment(AuthStore.self) private var authStore
     /// 云端同步的绑定状态，注销时据此处理本机数据；预览中没有注入时为 nil，此时不能注销。
     @Environment(SyncLifecycle.self) private var syncLifecycle: SyncLifecycle?
-    /// AI 点数状态，注销时关闭当前账号的“帮助改进 AI”授权；预览中没有注入时为 nil。
-    @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 赞踩和「帮忙改进 AI」：注销前请服务端删掉这台手机交过的句子。预览中没有注入时为 nil。
+    @Environment(AIFeedbackStore.self) private var aiFeedback: AIFeedbackStore?
     /// 数据联动状态，注销时清掉当前账号的物品估值缓存和设置；预览中没有注入时为 nil。
     @Environment(DataLinkStore.self) private var dataLinks: DataLinkStore?
 
@@ -552,7 +552,7 @@ struct AccountDeletionSheet: View {
         phase = AccountDeletionPhase(outcome: outcome)
     }
 
-    /// 注销的实际步骤：服务端删除 → 关闭“帮助改进 AI”授权、清掉联动缓存 → 清除时顺带删撤销快照和搜索词 → 退出登录。
+    /// 注销的实际步骤：请服务端删掉「帮忙改进 AI」交过的句子 → 服务端删除 → 清掉联动缓存 → 清除时顺带删撤销快照和搜索词 → 退出登录。
     ///
     /// 服务端失败时什么都不改、不退出登录；只有“服务端已注销、本机清理失败”仍退出登录，因为账号已经不存在。
     ///
@@ -570,6 +570,8 @@ struct AccountDeletionSheet: View {
         await DataOperationActivity.shared.waitUntilIdle()
         let authStore = authStore
         let api = AccountDeletionAPI(hubAccessToken: { try await authStore.accessTokenForHubService() })
+        // 要在账号删掉之前：之后凭证失效，就没法请服务端删掉这台手机交过的句子了
+        await aiFeedback?.forgetCurrentAccount()
         var remoteError: Error?
         do {
             try await syncLifecycle.deleteAccount(choice) {
@@ -580,9 +582,7 @@ struct AccountDeletionSheet: View {
         }
         let outcome = AccountDeletionOutcome(remoteDeletionError: remoteError)
         guard outcome.signsOut else { return outcome }
-        // 必须在 signOut 之前、userID 还在时关闭授权
-        aiPoints?.setTraceConsented(false)
-        // 同样要在 signOut 之前：清掉这个账号的物品估值缓存和设置；服务端的授权记录已由 hub 在注销时删除
+        // 必须在 signOut 之前、userID 还在时：清掉这个账号的物品估值缓存和设置；服务端的授权记录已由 hub 在注销时删除
         dataLinks?.forgetCurrentUser()
         if choice == .eraseFromDevice, outcome == .completed {
             DataUndoService(container: modelContext.container).discardSnapshot()

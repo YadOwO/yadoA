@@ -574,7 +574,7 @@ struct AIPointsTests {
         // AI 点数页的分组标题和行尾状态
         let pageKeys = [
             "ai.points.section.model", "ai.points.section.privacy",
-            "ai.traceConsent.on", "ai.traceConsent.off", "ai.chatHistory.cleared",
+            "ai.improve.title", "ai.improve.on", "ai.improve.off", "ai.chatHistory.cleared",
         ]
         for key in pageKeys {
             for locale in [english, simplifiedChinese] {
@@ -830,67 +830,44 @@ struct AIPointsTests {
         #expect(!store.canAffordCheaperTier(for: .chat))
     }
 
-    @Test("帮助改进 AI：默认关闭，按账号保存，换账号不继承，未登录时不生效")
-    func keepsTraceConsentPerAccount() {
-        let defaults = UserDefaults.isolated()
-        var userID: String? = "user-1"
-        let store = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { userID }
-        #expect(!store.isTraceConsented)
+    @Test("帮忙改进 AI 的赠点：没领过才写送几点；领到后更新余额和批次，早就领过的不重复加")
+    func claimsImproveGiftOnce() async {
+        let expiresAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let api = FakeAIBillingAPI()
+        api.walletResults = [.success(AIWallet(balance: 100))]
+        api.improveGiftStatus = .success(AIImproveGiftStatus(isClaimed: false, points: 60))
+        api.improveGiftResults = [
+            .success(AIImproveGiftResult(points: 60, isDuplicate: false, balance: 160, expiresAt: expiresAt)),
+            .success(AIImproveGiftResult(points: 60, isDuplicate: true, balance: 160, expiresAt: expiresAt))
+        ]
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        await store.refresh()
+        #expect(store.improveGiftPoints == nil)
 
-        store.setTraceConsented(true)
-        #expect(store.isTraceConsented)
+        await store.refreshImproveGift()
+        #expect(store.improveGiftPoints == 60)
 
-        userID = "user-2"
-        #expect(!store.isTraceConsented)
+        #expect(await store.claimImproveGift() == 60)
+        #expect(store.balance == 160)
+        #expect(store.improveGiftPoints == nil)
+        #expect(store.lots.map(\.reason) == [AICreditEntry.improveGiftReason])
 
-        userID = nil
-        #expect(!store.isTraceConsented)
-        store.setTraceConsented(true)
-
-        userID = "user-1"
-        let reloaded = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { userID }
-        #expect(reloaded.isTraceConsented)
-        userID = "user-2"
-        #expect(!reloaded.isTraceConsented)
-
-        userID = "user-1"
-        reloaded.setTraceConsented(false)
-        #expect(!reloaded.isTraceConsented)
+        #expect(await store.claimImproveGift() == 0)
+        #expect(store.lots.count == 1)
     }
 
-    @Test("帮助改进 AI：只在 dev 环境提供，线上（Release、DebugProd）不提供")
-    func offersTraceConsentOnlyInDev() {
-        #expect(AuthConfig.dev.isAITraceConsentAvailable)
-        #expect(!AuthConfig.prodGlobal.isAITraceConsentAvailable)
+    @Test("帮忙改进 AI 的赠点：没登录、没联上网时不改状态")
+    func keepsImproveGiftUnknownWhenUnavailable() async {
+        let store = AIPointsStore(api: FakeAIBillingAPI(), defaults: .isolated()) { "user-1" }
+        await store.refreshImproveGift()
+        #expect(store.improveGiftPoints == nil)
+        #expect(await store.claimImproveGift() == nil)
+
+        let signedOut = AIPointsStore(api: FakeAIBillingAPI(), defaults: .isolated()) { nil }
+        #expect(await signedOut.claimImproveGift() == nil)
     }
 
-    @Test("帮助改进 AI：环境不提供时，就算本机存过授权也视为未授权，请求不带 X-AI-Trace-Consent")
-    func ignoresTraceConsentWhenUnavailable() throws {
-        let defaults = UserDefaults.isolated()
-        let userID = "user-1"
-        let store = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults, isTraceConsentAvailable: true) { userID }
-        store.setTraceConsented(true)
-        #expect(store.isTraceConsented)
-
-        let store2 = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults, isTraceConsentAvailable: false) { userID }
-        #expect(!store2.isTraceConsented)
-        #expect(defaults.stringArray(forKey: "ai.traceConsentUserIDs")?.contains("user-1") == true)
-        store2.setTraceConsented(true)
-        #expect(!store2.isTraceConsented)
-
-        let endpoint = try #require(URL(string: "https://example.invalid"))
-        let api = VoiceSessionAPI(endpoint: endpoint, isTraceConsented: { store2.isTraceConsented }) { "token" }
-        let request = VoiceSessionTurnRequest(
-            locale: "zh-Hans", capabilities: [], now: "2026-10-20T12:30:00-07:00", defaultAccountId: nil,
-            accounts: [], categories: [], events: [.user(text: "午饭 28", selectedOptionId: nil)], currency: "CNY"
-        )
-        let trace = VoiceRequestTrace(sessionID: "S", turn: 1, request: 1)
-        let urlRequest = try api.makeURLRequest(request, turnID: UUID(), tier: nil, trace: trace, token: "abc")
-        #expect(urlRequest.value(forHTTPHeaderField: VoiceSessionAPI.traceConsentHeader) == nil)
-        #expect(urlRequest.value(forHTTPHeaderField: AppVersion.headerName) == AppVersion.current)
-    }
-
-    @Test("AI 记账同意：默认未同意，按账号保存，换账号不继承，未登录不生效，可以撤回，和帮助改进 AI 互不影响")
+    @Test("AI 记账同意：默认未同意，按账号保存，换账号不继承，未登录不生效，可以撤回")
     func keepsAIProcessingConsentPerAccount() {
         let defaults = UserDefaults.isolated()
         var userID: String? = "user-1"
@@ -899,14 +876,8 @@ struct AIPointsTests {
 
         store.setAIProcessingConsented(true)
         #expect(store.isAIProcessingConsented)
-        // 和“帮助改进 AI”互不影响
-        #expect(!store.isTraceConsented)
 
         userID = "user-2"
-        #expect(!store.isAIProcessingConsented)
-
-        // 另一个账号打开“帮助改进 AI”，不会让它变成已同意
-        store.setTraceConsented(true)
         #expect(!store.isAIProcessingConsented)
 
         userID = nil
@@ -926,8 +897,6 @@ struct AIPointsTests {
         userID = "user-1"
         reloaded.setAIProcessingConsented(false)
         #expect(!reloaded.isAIProcessingConsented)
-        // 撤回不动“帮助改进 AI”：user-1 没打开过
-        #expect(!reloaded.isTraceConsented)
         let afterWithdraw = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { userID }
         #expect(!afterWithdraw.isAIProcessingConsented)
     }
@@ -2325,6 +2294,15 @@ private final class FakeAIBillingAPI: AIBillingFetching {
     /// 依次返回的开礼包结果；用完后重复最后一个。
     var openResults: [Result<AICheckInGiftOpenResult, AIBillingAPIError>] = [.failure(.invalidContract)]
 
+    /// 「帮忙改进 AI」赠点的状态。
+    var improveGiftStatus: Result<AIImproveGiftStatus, AIBillingAPIError> = .failure(.network)
+
+    /// 依次返回的领取结果；用完后重复最后一个。
+    var improveGiftResults: [Result<AIImproveGiftResult, AIBillingAPIError>] = [.failure(.network)]
+
+    /// 领「帮忙改进 AI」赠点的次数。
+    private(set) var improveGiftClaims = 0
+
     /// 依次查询过的签到日历月份。
     private(set) var requestedMonths: [String] = []
 
@@ -2413,6 +2391,16 @@ private final class FakeAIBillingAPI: AIBillingFetching {
 
     func openLedgerGift(month: String) async throws -> AILedgerGiftOpenResult {
         throw AIBillingAPIError.network
+    }
+
+    func fetchImproveGiftStatus() async throws -> AIImproveGiftStatus {
+        try improveGiftStatus.get()
+    }
+
+    func claimImproveGift() async throws -> AIImproveGiftResult {
+        let index = min(improveGiftClaims, improveGiftResults.count - 1)
+        improveGiftClaims += 1
+        return try improveGiftResults[index].get()
     }
 
     func resetCheckInForTesting(_ options: AICheckInResetOptions) async throws -> AICheckInStatus {

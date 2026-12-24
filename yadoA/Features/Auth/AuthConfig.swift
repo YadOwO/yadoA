@@ -30,11 +30,6 @@ nonisolated enum AuthConfig {
         /// 芽豆公共服务（yado_hub）的地址（不含路径）。
         let hubServiceEndpoint: String
 
-        /// 这套环境是否提供“帮助改进 AI”（向 yado_ai 发送 `X-AI-Trace-Consent`，由服务端把内容上报给 Langfuse）。
-        ///
-        /// Langfuse 写进隐私政策和第三方共享清单之前，线上必须为 false；之后要开，先改政策并部署，再把 prod 改为 true。
-        let isAITraceConsentAvailable: Bool
-
         /// 这套环境是否开放邮箱账号：登录页的「邮箱登录」按钮，以及「账号与安全」里绑定 / 更换邮箱的入口。
         ///
         /// 依赖 Logto 支持 OIDC step-up（只有 Apple 的用户验证身份要用，OIDC discovery 里要有 `acr_values_supported`）、
@@ -86,7 +81,6 @@ nonisolated enum AuthConfig {
         aiServiceEndpoint: "https://dev-ai-api.yado1225.top",
         syncServiceEndpoint: "https://dev-yadoa-api.yado1225.top",
         hubServiceEndpoint: "https://dev-hub-api.yado1225.top",
-        isAITraceConsentAvailable: true,
         isEmailAccountAvailable: true,
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "5h6hh92rverfc70a38tk8",
@@ -106,7 +100,6 @@ nonisolated enum AuthConfig {
         aiServiceEndpoint: "https://ai-api.yado1225.top",
         syncServiceEndpoint: "https://yadoa-api.yado1225.top",
         hubServiceEndpoint: "https://hub-api.yado1225.top",
-        isAITraceConsentAvailable: false,
         isEmailAccountAvailable: true,
         isPasswordChangeAvailable: true,
         appleSocialConnectorID: "iyxaim1nvvp792xmq1fjr",
@@ -126,7 +119,6 @@ nonisolated enum AuthConfig {
         aiServiceEndpoint: "https://cn-ai-api.yado1225.top",
         syncServiceEndpoint: "https://cn-yadoa-api.yado1225.top",
         hubServiceEndpoint: "https://cn-hub-api.yado1225.top",
-        isAITraceConsentAvailable: prodGlobal.isAITraceConsentAvailable,
         isEmailAccountAvailable: prodGlobal.isEmailAccountAvailable,
         isPasswordChangeAvailable: prodGlobal.isPasswordChangeAvailable,
         appleSocialConnectorID: prodGlobal.appleSocialConnectorID,
@@ -228,9 +220,6 @@ nonisolated enum AuthConfig {
     static func hubServiceURL(for region: ServerRegion) -> URL {
         url(values(for: AppEnvironment.current, region: region).hubServiceEndpoint, name: "hubServiceEndpoint")
     }
-
-    /// 当前环境是否提供“帮助改进 AI”；为 false 时没有入口和页面，也不会带上报头。
-    static var isAITraceConsentAvailable: Bool { current.isAITraceConsentAvailable }
 
     /// 当前环境是否开放邮箱账号（邮箱登录、绑定 / 更换邮箱）；为 false 时没有这两个入口，邮箱行只读。
     static var isEmailAccountAvailable: Bool { current.isEmailAccountAvailable }

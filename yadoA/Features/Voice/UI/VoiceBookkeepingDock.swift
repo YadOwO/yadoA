@@ -382,6 +382,10 @@ private struct VoiceBookkeepingHost: ViewModifier {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     /// 当前账号的 AI 点数；每句话结算后用服务端带回的余额就地更新，每句开始时从这里取模型档位。预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 赞踩和「帮忙改进 AI」：每句处理完记下来，隔一会儿对照账本。预览中没有注入时为 nil。
+    @Environment(AIFeedbackStore.self) private var aiFeedback: AIFeedbackStore?
+    /// App 前后台状态；回到前台、退到后台时看用户有没有改掉 AI 刚记的。
+    @Environment(\.scenePhase) private var scenePhase
     /// 当前账号的会员状态；AI 新建订阅、周期记账时据此判断免费版上限。预览中没有注入时为 nil，按会员处理、不拦。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
@@ -404,7 +408,6 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 history.prune()
                 var api: VoiceSessionTurnSending = VoiceSessionAPI(
                     pointsReporter: { [aiPoints] in aiPoints?.balanceReporter() ?? { _ in } },
-                    isTraceConsented: { [aiPoints] in aiPoints?.isTraceConsented ?? false },
                     // 未登录时用免费试用的身份发请求
                     guestTrial: voice.guestTrial
                 ) { [authStore] in
@@ -433,6 +436,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     #endif
                     ReviewPromptStore.shared.recordSuccessfulEntries(turn.successfulCreatedEntryCount)
                 }
+                voice.session?.observeFeedback(with: aiFeedback, container: modelContext.container)
                 #if DEBUG
                 // UI 自动化没有真实账号，从入口打不开聊天页；夹具启用时直接盖上
                 if AIChatUITestFixture.isEnabled {
@@ -454,6 +458,13 @@ private struct VoiceBookkeepingHost: ViewModifier {
             ) { _ in
                 voice.endSession()
                 voice.session?.history?.loadLatest()
+                aiFeedback?.forgetRecords()
+            }
+            // 用户自己改掉、撤销了 AI 刚记的，在这时看出来；没交成的反馈也在这时再交
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                guard phase != .inactive, let aiFeedback else { return }
+                let container = modelContext.container
+                Task { await aiFeedback.reconcile(container: container) }
             }
             // 换账号或退出登录时结束对话段，不把上一个账号的内容带进下一轮
             .onChange(of: authStore.userID) { _, _ in

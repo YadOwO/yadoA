@@ -16,7 +16,7 @@ import Observation
 /// 余额写入都编号：刷新在发起时取号，语音回报在响应回来时取号，晚到的旧刷新结果不再覆盖更新的余额。
 ///
 /// “AI 记账说明”的同意状态也按账号保存在本机（见 `isAIProcessingConsented`），没同意的账号不能把内容发给 AI；
-/// 它与“帮助改进 AI”互不影响，换账号和退出登录时都保留。
+/// 换账号和退出登录时都保留。「帮忙改进 AI」的开关不在这里，见 `AIFeedbackStore`；这里只管打开它送的点数。
 @Observable
 final class AIPointsStore {
     /// 进行中的一次刷新及其所属账号。
@@ -39,9 +39,6 @@ final class AIPointsStore {
 
     /// 用户在本机为各入口选的模型档位；没选过的入口不在其中，用本 App 的默认档位（精准）。与账号无关，换账号时保留。
     private(set) var selectedTiers: [AIModelScope: AIModelTier]
-
-    /// 在本机授权过“帮助改进 AI”的账号。按账号保存：同一台设备换账号时，新账号不能继承别人的授权。
-    private var traceConsentedUserIDs: Set<String>
 
     /// 在本机同意过“AI 记账说明”的账号，条目是“服务器地区:用户 ID”（见 `ServerRegion.accountKey(for:)`）。
     /// 按账号保存：同一台设备换账号时，新账号要重新同意；同一个用户 ID 换到另一套服务器时也要重新同意。
@@ -75,6 +72,9 @@ final class AIPointsStore {
     /// 本机账本记满了天数的月份，`YYYY-MM`，从旧到新；由 `LedgerGiftRefresher` 算好交来。
     private(set) var ledgerGiftEarnedMonths: [String] = []
 
+    /// 打开「帮忙改进 AI」送的点数领过没有；没登录、还没查到为 nil，这时界面先不写送多少点。
+    private(set) var improveGift: AIImproveGiftStatus?
+
     /// 在本机看过签到引导的账号。按账号保存：换个账号登录，第一次看到签到气泡时再说明一次。
     private var checkInGuideShownUserIDs: Set<String>
 
@@ -106,9 +106,6 @@ final class AIPointsStore {
     /// 保存所选模型档位的本机偏好。
     private let defaults: UserDefaults
 
-    /// 当前环境是否提供“帮助改进 AI”，为 false 时一律视为未授权。
-    private let isTraceConsentAvailable: Bool
-
     /// 当前是否允许联网：中国大陆地区同意隐私政策之前为 false，此时刷新直接返回，不发请求。
     private let isNetworkAllowed: () -> Bool
 
@@ -117,28 +114,24 @@ final class AIPointsStore {
     /// - Parameters:
     ///   - api: 点数查询接口。
     ///   - defaults: 保存所选模型档位的本机偏好；测试传入独立的存储。
-    ///   - isTraceConsentAvailable: 当前环境是否提供“帮助改进 AI”，默认取 `AuthConfig`，测试可以传 false 模拟线上包。
     ///   - currentUserID: 读取当前登录账号 ID 的动作。
     ///   - currentServerRegion: 读取当前服务器地区的动作，默认读登录时存下的地区。
     ///   - isNetworkAllowed: 查询当前是否允许联网的动作，默认恒为允许。
     init(
         api: AIBillingFetching,
         defaults: UserDefaults = .standard,
-        isTraceConsentAvailable: Bool = AuthConfig.isAITraceConsentAvailable,
         currentUserID: @escaping () -> String?,
         currentServerRegion: @escaping () -> ServerRegion = { ServerRegion.current },
         isNetworkAllowed: @escaping () -> Bool = { true }
     ) {
         self.api = api
         self.defaults = defaults
-        self.isTraceConsentAvailable = isTraceConsentAvailable
         self.currentUserID = currentUserID
         self.currentServerRegion = currentServerRegion
         self.isNetworkAllowed = isNetworkAllowed
         selectedTiers = AIModelScope.allCases.reduce(into: [:]) { result, scope in
             result[scope] = defaults.string(forKey: scope.storageKey).flatMap(AIModelTier.init(rawValue:))
         }
-        traceConsentedUserIDs = Set(defaults.stringArray(forKey: Self.traceConsentStorageKey) ?? [])
         aiProcessingConsentEntries = Set(defaults.stringArray(forKey: Self.aiProcessingConsentStorageKey) ?? [])
         deepSeekConsentEntries = Set(defaults.stringArray(forKey: Self.deepSeekConsentStorageKey) ?? [])
         // 旧版本的同意记录不再算数，顺手清掉
@@ -279,29 +272,6 @@ final class AIPointsStore {
     }
 
     // MARK: - 同意状态
-
-    /// 保存已授权账号的本机偏好键。
-    private static let traceConsentStorageKey = "ai.traceConsentUserIDs"
-
-    /// 当前账号是否打开了“帮助改进 AI”；未登录或当前环境不提供（线上包）时为 false，本机留着的旧授权也不生效。
-    var isTraceConsented: Bool {
-        guard isTraceConsentAvailable else { return false }
-        guard let userID = currentUserID() else { return false }
-        return traceConsentedUserIDs.contains(userID)
-    }
-
-    /// 打开或关闭当前账号的“帮助改进 AI”，从下一次请求开始生效；未登录时不做任何事。
-    ///
-    /// - Parameter isConsented: 用户是否授权。
-    func setTraceConsented(_ isConsented: Bool) {
-        guard let userID = currentUserID() else { return }
-        if isConsented {
-            traceConsentedUserIDs.insert(userID)
-        } else {
-            traceConsentedUserIDs.remove(userID)
-        }
-        defaults.set(traceConsentedUserIDs.sorted(), forKey: Self.traceConsentStorageKey)
-    }
 
     /// 保存已同意“AI 记账说明”的账号的本机偏好键。
     ///
@@ -683,6 +653,44 @@ final class AIPointsStore {
         }
     }
 
+    // MARK: - 「帮忙改进 AI」的赠点
+
+    /// 打开开关现在能送几点；领过了、还没查到时为 nil，界面就不写送点。
+    var improveGiftPoints: Int? {
+        guard let improveGift, !improveGift.isClaimed else { return nil }
+        return improveGift.points
+    }
+
+    /// 查「帮忙改进 AI」的赠点领过没有；查到过就不再查，查不到时不改状态。
+    func refreshImproveGift() async {
+        guard isNetworkAllowed(), let owner = currentOwnerKey() else { return }
+        adopt(owner)
+        guard improveGift == nil, let status = try? await api.fetchImproveGiftStatus(), isCurrentOwner(owner) else { return }
+        improveGift = status
+    }
+
+    /// 打开「帮忙改进 AI」后领赠点；每个账号只送一次，领过时不重复入账。
+    ///
+    /// - Returns: 这次送的点数；早就领过为 0，没领成为 nil（下次打开 AI 点数页时会再领）。
+    func claimImproveGift() async -> Int? {
+        guard isNetworkAllowed(), let owner = currentOwnerKey() else { return nil }
+        adopt(owner)
+        guard let result = try? await api.claimImproveGift() else { return nil }
+        guard isCurrentOwner(owner) else { return result.isDuplicate ? 0 : result.points }
+        improveGift = AIImproveGiftStatus(isClaimed: true, points: improveGift?.points ?? result.points)
+        guard !result.isDuplicate else { return 0 }
+        noteAppliedWrite(beginWrite())
+        balance = result.balance
+        failure = nil
+        insertGrantLot(
+            points: result.points,
+            reason: AICreditEntry.improveGiftReason,
+            createdAt: .now,
+            expiresAt: result.expiresAt
+        )
+        return result.points
+    }
+
     /// 开发测试用：在服务端清空当前账号的签到、礼包和打开记录，再补出截至昨天的连签；成功后换上重置后的签到状态并刷新余额。
     ///
     /// 只有 dev 环境的服务端开放这个接口，只有 dev 包的「开发」页调用。已入账的点数保留，补连签时服务端另发 1 点。
@@ -703,6 +711,8 @@ final class AIPointsStore {
             // 服务端顺带清掉了记账礼包的打开记录，重新查
             ledgerGiftStatusVersion += 1
             ledgerGiftStatus = nil
+            // 「帮忙改进 AI」的赠点也能再领一次
+            improveGift = nil
             await refresh()
             return .success(status)
         } catch {
@@ -881,6 +891,7 @@ final class AIPointsStore {
         checkInStatus = nil
         ledgerGiftStatus = nil
         ledgerGiftEarnedMonths = []
+        improveGift = nil
         isCheckingIn = false
         isOpeningGift = false
         ownerKey = nil

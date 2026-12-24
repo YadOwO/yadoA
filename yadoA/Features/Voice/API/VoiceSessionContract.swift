@@ -1986,7 +1986,7 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
 /// 一轮 AI 记账的用户输入来自哪里，见 `VoiceSessionTurnRequest.source`。
 ///
 /// 服务端把它记在这一轮扣点的流水上（`AICreditEntry.reason`），点数明细据此区分「语音记账」「截图记账」等。
-nonisolated enum VoiceInputSource: String, Encodable, Equatable, Sendable {
+nonisolated enum VoiceInputSource: String, Codable, Equatable, Sendable {
     /// 按住说话。
     case voice
 
