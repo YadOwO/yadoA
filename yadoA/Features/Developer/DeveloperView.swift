@@ -9,6 +9,7 @@ import SwiftUI
 /// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
 /// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
 /// 「节日装饰」可以不改日期就让圣诞装饰一直显示或一直不显示（见 `ChristmasSeason`）。
+/// 「DeepSeek 入场动画」可以随时重播模型选择页的完整版和短版，或把次数清零、照用户的样子从第 1 次看起（见 `DeepSeekEntrance`）。
 /// 「App」里有「重看引导」：从开场重新走一遍首次引导（重看模式，不改设置和账户），从 Xcode 装的包（Debug、DebugProd）都有。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
@@ -59,6 +60,9 @@ struct DeveloperView: View {
     /// 圣诞装饰的手动指定（`ChristmasSeason.DebugOverride`）；没存表示按日期。
     @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasOverride: String?
 
+    /// DeepSeek 完整版入场动画放过几次，见 `DeepSeekEntrance`。
+    @AppStorage(DeepSeekEntrance.storageKey) private var entranceCount = 0
+
     /// 当前账本币种，地区测试里对照显示。
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
 
@@ -93,6 +97,8 @@ struct DeveloperView: View {
                 }
                 .accessibilityIdentifier("developer-ai-service")
             }
+
+            deepSeekEntranceSection
 
             // 签到测试只给连 dev 的包：服务端只有 dev 环境开放重置接口，DebugProd 连的是线上
             if AppEnvironment.current == .dev, let aiPoints {
@@ -315,6 +321,33 @@ struct DeveloperView: View {
         .task(id: treatsLedgerMonthAsFull) {
             reviewPromptDescription = Self.describeReviewPrompt()
             await recountLedgerGift(aiPoints)
+        }
+    }
+
+    /// DeepSeek 入场动画：打开模型选择页重播，不占次数；次数清零后，从正常入口进去又能看 3 次完整版。
+    private var deepSeekEntranceSection: some View {
+        Section {
+            NavigationLink(text("developer.entrance.full")) {
+                AIModelTierView(scope: .chat, rehearsal: .full)
+            }
+            .accessibilityIdentifier("developer-entrance-full")
+
+            NavigationLink(text("developer.entrance.brief")) {
+                AIModelTierView(scope: .chat, rehearsal: .brief)
+            }
+            .accessibilityIdentifier("developer-entrance-brief")
+
+            infoRow("developer.entrance.count", value: "\(entranceCount) / \(DeepSeekEntrance.fullShowLimit)")
+
+            Button(text("developer.entrance.reset")) {
+                entranceCount = 0
+            }
+            .disabled(entranceCount == 0)
+            .accessibilityIdentifier("developer-entrance-reset")
+        } header: {
+            Text(text("developer.section.entrance"))
+        } footer: {
+            Text(text("developer.entrance.footer"))
         }
     }
 

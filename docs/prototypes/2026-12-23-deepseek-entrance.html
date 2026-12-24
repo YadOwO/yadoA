@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>DeepSeek 入场 · 样稿</title>
+<style>
+@font-face { font-family:"NY"; src:url("file:///System/Library/Fonts/NewYork.ttf"); font-weight:400 900; }
+body { --paper:#F2EFE7; --ink:#17181A; --sea:#17181A; --onsea:#F2EFE7; --l2:rgba(60,60,67,.66); --l3:rgba(60,60,67,.3); --red:#D5452B; --fill:rgba(23,24,26,.06); --glow:.075; }
+body.dark { --paper:#101112; --ink:#F2EFE7; --sea:#2B2E33; --onsea:#F2EFE7; --l2:rgba(235,235,245,.64); --l3:rgba(235,235,245,.3); --red:#F0674C; --fill:rgba(242,239,231,.09); --glow:.06; }
+/* 水下的那份内容：永远是深色那一套；盖在鲸鱼身上的那份：和当前外观相反 */
+.under, .dark-tone { --paper:var(--sea); --ink:#F2EFE7; --l2:rgba(242,239,231,.66); --l3:rgba(242,239,231,.3); --fill:rgba(242,239,231,.1); }
+body.dark .over { --ink:#17181A; --l2:rgba(23,24,26,.66); --fill:rgba(23,24,26,.1); } body:not(.dark) .over { --ink:#F2EFE7; --l2:rgba(242,239,231,.66); --fill:rgba(242,239,231,.12); }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#DCD9D1; color:#1d1c1a; font-family:-apple-system,"PingFang SC",sans-serif; padding:30px 40px 48px; }
+body.dark { background:#2a2a2c; color:#e8e6e0; } body.bare { padding:9px; background:#DCD9D1; } body.bare .side { display:none; }
+.wrap { display:flex; gap:56px; justify-content:center; align-items:flex-start; } .side { width:380px; padding-top:22px; }
+.side h1 { font-size:23px; margin-bottom:6px; } .side p { font-size:14px; line-height:1.65; opacity:.8; } .side h3 { font-size:13px; opacity:.55; margin:26px 0 9px; font-weight:500; }
+.b { font:inherit; font-size:14px; padding:9px 16px; border:0; border-radius:18px; background:#fff; color:#1d1c1a; box-shadow:0 0 0 1px #bbb inset; cursor:pointer; margin:0 7px 8px 0; } .b.on { background:#1d1c1a; color:#fff; } body.dark .b.on { box-shadow:0 0 0 1px #888 inset; }
+#desc { min-height:96px; margin-top:4px; } input[type=range] { width:100%; accent-color:#1d1c1a; } #clk { font:12px ui-monospace,Menlo,monospace; opacity:.6; }
+.phone { width:393px; height:852px; flex:none; position:relative; overflow:hidden; border-radius:54px; background:var(--paper); color:var(--ink); box-shadow:0 0 0 9px #1a1a1a,0 20px 50px rgba(0,0,0,.25); user-select:none; }
+.isl { position:absolute; top:11px; left:50%; width:122px; height:36px; margin-left:-61px; border-radius:18px; background:#000; z-index:9; }
+.full { position:absolute; inset:0; } .scr { position:absolute; inset:0; color:var(--ink); } #cur { background:var(--paper); }
+.nav { height:104px; padding-top:60px; text-align:center; font-size:17px; font-weight:600; position:relative; } .nav i { position:absolute; left:16px; top:52px; width:40px; height:40px; border-radius:50%; background:var(--fill); display:grid; place-items:center; font-style:normal; font-size:20px; font-weight:500; padding-bottom:3px; }
+.serif { font-family:"NY","Songti SC",serif; }
+.page { padding:4px 20px 0; } .note { font-size:14px; line-height:1.5; color:var(--l2); padding:0 20px 14px; }
+.card { position:relative; margin-bottom:16px; cursor:pointer; transition:transform .25s cubic-bezier(.3,1.6,.6,1); } #cur>.scr .card:active { transform:scale(.98); }
+.card>svg.bx { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.plain { padding:17px 20px 17px 62px; } .plain .ic { position:absolute; left:20px; top:18px; width:26px; height:26px; }
+.nm { font:600 20px/28px "NY","Songti SC",serif; } .pt { font-size:13px; line-height:20px; color:var(--l2); } .sm { font-size:15px; line-height:22px; margin-top:9px; }
+.def { font:500 11px -apple-system,"PingFang SC"; background:var(--fill); border-radius:9px; padding:2px 7px; margin-left:8px; vertical-align:3px; }
+.ck { position:absolute; right:17px; top:17px; width:24px; height:24px; } .ck path { fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:30; stroke-dashoffset:30; transition:stroke-dashoffset .34s ease-out; } .sel .ck path { stroke-dashoffset:0; }
+.sea { height:236px; } .txt { position:absolute; inset:0; padding:18px 20px; } .txt .pt { color:var(--l2); } .txt .low { position:absolute; left:20px; right:20px; top:134px; } .txt .sm { margin:0 0 7px; } .txt .hl { font-size:13px; line-height:22px; color:var(--l2); display:flex; gap:8px; align-items:center; } .txt .hl svg { width:15px; height:15px; flex:none; }
+.mb { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:500; margin-left:9px; vertical-align:3px; } .mb svg { width:17px; height:17px; transform:rotate(-7deg); }
+.under,.over { pointer-events:none; } .over .f { fill:none!important; } .under { background:var(--sea); } #wash { background:var(--sea); opacity:.13; pointer-events:none; } #cv { pointer-events:none; width:393px; height:852px; }
+#glow { height:340px; bottom:auto; pointer-events:none; background:linear-gradient(rgba(255,255,255,var(--glow)),transparent); }
+/* 上一页 */
+#prev { background:var(--paper); } .big { font:600 56px/1 "NY",serif; padding:22px 20px 4px; } .rw { display:flex; justify-content:space-between; padding:17px 20px; font-size:16px; position:relative; } .rw span { color:var(--l2); } .grp { position:relative; margin:18px 20px 0; } .grp svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+</style></head><body>
+<div class="wrap">
+  <div class="phone" id="ph"><div class="full" id="prev"><div class="nav"><i>‹</i>AI 点数</div><div class="page"><div class="big">98</div><div class="note">剩余点数</div></div><div class="grp"><svg></svg><div class="rw">对话模型<span>精准 ›</span></div></div><div class="grp"><svg></svg><div class="rw">点数明细<span>›</span></div><div class="rw">买点数<span>›</span></div></div></div>
+    <div class="full" id="cur"><div class="scr" id="base"><div class="nav"><i>‹</i>对话模型</div><div class="page">
+      <div class="note">在芽豆助手里说话、打字、发图片都用这个模型。</div>
+      <div class="card plain" data-t="std"><svg class="bx"></svg><svg class="ic" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 19a10 10 0 1 1 16 0M13 14l4-5"/></svg><svg class="ck" viewBox="0 0 24 24"><path stroke="var(--ink)" d="M5 13l4.6 5L19.5 6"/></svg><div class="nm">普通</div><div class="pt">每句 2 点 · 余额可说 49 句</div><div class="sm">均衡之选：速度快、扣点少，日常记账够用。</div></div>
+      <div class="card plain sel" data-t="pre"><svg class="bx"></svg><svg class="ic" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="13" cy="13" r="8"/><path d="M13 2v6M13 18v6M2 13h6M18 13h6"/></svg><svg class="ck" viewBox="0 0 24 24"><path stroke="var(--ink)" d="M5 13l4.6 5L19.5 6"/></svg><div class="nm">精准<span class="def">默认</span></div><div class="pt">每句 4 点 · 余额可说 24 句</div><div class="sm">理解更细：长句、口语化的说法也能听准。</div></div>
+      <div class="card sea" data-t="ds"></div>
+      <div class="note" style="font-size:13px">切换后从下一句开始生效。</div></div></div></div><div class="isl"></div></div>
+  <div class="side"><h1>DeepSeek 入场</h1><p>进「对话模型」这一页时，鲸鱼先在外面，再回到自己的卡片里。</p>
+    <h3>方案</h3><button class="b" data-v="a">A 整片海收进一张卡（已选）</button><button class="b" data-v="b">B 从纸上游过去</button><button class="b" data-v="c">第 4 次以后</button><p id="desc"></p>
+    <h3>看</h3><button class="b" id="re">再放一遍</button><button class="b" id="slow">慢放</button><button class="b" id="dk">深色</button>
+    <h3>拖着看每一帧 <span id="clk"></span></h3><input type="range" id="sc" min="-0.35" max="3" step="0.005" value="0">
+    <p style="margin-top:22px;font-size:13px">放的时候可以点手机：动画会快进到底，不挡操作。放完点 DeepSeek，就是之前定的选中动画。</p></div>
+</div>
+<script>
+const $=q=>document.querySelector(q), A=q=>[...document.querySelectorAll(q)], Q=new URLSearchParams(location.search);
+const W=393,H=852,CARD={x:20,y:0,w:353,h:236}, REST=106, HOME={x:254,y:84.5}, UNIT=110/61;
+const LOOPS=[[55.71,3.26,54.33,4.0,53.27,5.05,51.94,5.73,50.45,5.81,49.0,6.08,47.66,6.64,46.35,7.32,45.78,6.98,45.15,5.55,43.88,4.67,42.52,4.05,41.16,3.36,40.34,2.08,39.75,0.71,38.8,0.19,38.06,1.46,37.35,2.84,37.29,4.37,37.44,5.87,37.94,7.29,38.28,8.72,38.96,10.03,39.8,11.27,40.93,12.25,41.94,13.27,41.54,14.61,41.1,15.87,39.71,15.61,38.34,14.95,37.21,13.93,36.21,12.81,35.22,11.68,34.12,10.67,33.13,9.54,32.02,8.53,30.86,7.57,29.47,6.95,28.3,5.94,27.8,4.45,28.6,3.18,29.65,2.2,29.48,1.09,27.97,1.03,26.46,1.04,25.03,1.52,23.64,2.05,22.27,2.65,20.77,2.9,19.32,2.57,17.82,2.4,16.31,2.52,14.82,2.66,13.34,2.78,11.88,3.12,10.47,3.58,9.11,4.17,7.67,4.64,6.37,5.41,5.19,6.36,4.36,7.65,3.43,8.81,2.65,10.08,1.8,11.31,1.32,12.72,0.71,14.09,0.29,15.52,-0.16,16.98,-0.08,18.5,0.09,20.0,0.36,21.47,0.42,22.96,0.66,24.43,1.03,25.88,1.52,27.29,2.02,28.71,2.65,30.08,3.59,31.27,4.6,32.38,5.63,33.45,6.48,34.69,7.52,35.76,8.62,36.8,9.9,37.58,11.08,38.51,12.44,39.16,13.81,39.77,15.3,40.02,16.69,40.55,18.12,40.97,19.57,41.45,21.08,41.44,22.58,41.43,24.07,41.26,25.56,41.17,27.02,40.8,28.44,40.36,29.85,39.93,31.3,39.53,32.7,38.94,33.89,38.0,34.99,36.98,36.41,37.38,37.86,37.75,39.35,37.78,40.83,37.82,42.3,37.64,43.86,37.55,44.75,36.2,43.76,34.99,42.27,34.67,40.91,34.04,39.48,33.53,39.89,32.38,40.8,31.19,41.88,30.15,42.85,29.0,43.76,27.79,44.29,26.37,44.76,24.94,45.29,23.55,45.89,22.19,46.39,20.78,46.69,19.31,47.04,17.85,47.29,16.37,47.31,14.86,48.14,14.04,49.55,13.62,50.89,13.03,52.31,12.52,53.47,11.56,54.5,10.45,55.13,9.07,55.79,7.72,56.01,6.23,56.14,4.74],[27.12,35.12,26.03,34.08,24.75,33.28,23.56,32.34,22.3,31.52,21.0,30.77,19.56,30.36,18.47,30.53,18.42,31.88,18.87,33.33,19.16,34.53,18.02,35.26,16.54,35.24,15.08,34.87,13.76,34.17,12.4,33.48,11.25,32.5,10.2,31.41,9.38,30.13,8.35,29.05,7.44,27.86,6.49,26.67,5.93,25.27,5.24,23.93,4.77,22.49,4.28,21.06,4.23,19.54,4.06,18.05,3.92,16.57,4.07,15.13,5.56,14.73,7.08,14.66,8.57,14.9,10.06,15.14,11.51,15.55,12.89,16.15,14.24,16.78,15.63,17.33,17.07,17.85,18.33,18.69,19.48,19.67,20.49,20.8,21.62,21.8,22.55,22.97,23.5,24.13,24.28,25.42,25.35,26.5,26.27,27.7,27.19,28.88,27.82,30.27,28.71,31.49,29.63,32.69,30.77,33.68,31.8,34.79,33.02,35.68,34.29,36.52,32.81,36.91,31.29,36.74,29.84,36.31,28.49,35.7],[29.44,20.04,29.59,19.61,29.96,19.34,30.41,19.34,30.78,19.61,30.9,20.05,30.76,20.46,30.4,20.71,29.96,20.72,29.6,20.47],[36.81,23.94,35.33,24.19,33.86,23.92,32.73,22.94,32.06,21.6,32.41,20.14,31.92,18.66,30.47,18.07,29.09,17.76,29.83,16.44,31.37,16.35,32.75,16.93,33.89,17.86,34.96,18.87,35.73,20.13,36.51,21.37,37.14,22.67]];
+function box(w,h,r,seed){ const p=[],W=u=>(Math.sin(u*17+seed)+Math.sin(u*41+seed*2.3)*.5)*.75,a=Math.PI*r/2,g=[w-2*r,a,h-2*r,a,w-2*r,a,h-2*r,a],T=g.reduce((x,y)=>x+y),H=Math.PI/2;
+  for(let k=0;k<200;k++){ let l=k/200*T,i=0; while(l>g[i]) l-=g[i++]; const c=(x,y,q)=>[x+Math.cos(q+l/r)*r,y+Math.sin(q+l/r)*r]; const q=[()=>[r+l,0],()=>c(w-r,r,-H),()=>[w,r+l],()=>c(w-r,h-r,0),()=>[w-r-l,h],()=>c(r,h-r,H),()=>[0,h-r-l],()=>c(r,r,2*H)][i](); p.push([q[0]+W(k/200),q[1]+W(k/200+.3)]); }
+  return p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join('')+'Z'; }
+const SEAL='<path d="M4 3Q15 1.6 26 3Q28.6 15 26.6 26.6Q15 28.6 3.4 26.8Q1.6 15 4 3Z" fill="var(--red)"/><path d="M15 7L8.6 23M15 7L21.6 23" stroke="#F2EFE7" stroke-width="2.7" stroke-linecap="round" fill="none"/><path d="M10.4 17.4L14.2 20.2L23.4 13.6" stroke="#F2EFE7" stroke-width="1.8" stroke-linecap="round" fill="none"/>';
+const TEXT=`<div class="txt"><div class="nm">DeepSeek<span class="mb"><svg viewBox="0 0 30 30">${SEAL}</svg>会员专属</span></div><div class="pt">每句 3 点 · 余额可说 32 句</div><div class="low"><div class="sm">说话、打字、发图片，都交给它来记。</div>
+<div class="hl"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M5 8h6"/></svg>比精准每句少 1 点</div><div class="hl"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5h11v7h-11zM1.8 3.8h12.4v2.7H1.8zM8 3.8v9.7M8 3.6C5 3.4 4.4.9 8 3.6c3.6-2.7 3-.2 0 0"/></svg>会员每月送的 300 点，够说 100 句</div></div></div>`;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,u)=>a+(b-a)*u, sm=u=>{ u=clamp(u); return u*u*(3-2*u); };
+/* 三次贝塞尔缓动，和 SwiftUI 的 timingCurve 一样 */
+const bez=(x1,y1,x2,y2)=>u=>{ if(u<=0) return 0; if(u>=1) return 1; let a=0,b=1,t=u; const f=(p,q,t)=>3*p*t*(1-t)*(1-t)+3*q*t*t*(1-t)+t*t*t; for(let i=0;i<24;i++){ t=(a+b)/2; f(x1,x2,t)<u?a=t:b=t; } return f(y1,y2,t); };
+/* 关键帧之间走平滑曲线，经过每个点时不停顿，和 SwiftUI 的 CubicKeyframe 一样 */
+function track(ks){ const n=ks.length,m=ks.map((k,i)=>i&&i<n-1?(ks[i+1][1]-ks[i-1][1])/(ks[i+1][0]-ks[i-1][0]):i?(k[1]-ks[i-1][1])/(k[0]-ks[i-1][0]):(ks[1][1]-k[1])/(ks[1][0]-k[0]));
+  return t=>{ if(t<=ks[0][0]) return ks[0][1]; for(let i=1;i<n;i++) if(t<=ks[i][0]){ const [a,p]=ks[i-1],[b,q]=ks[i],d=b-a,u=(t-a)/d,u2=u*u,u3=u2*u; return (2*u3-3*u2+1)*p+(u3-2*u2+u)*d*m[i-1]+(3*u2-2*u3)*q+(u3-u2)*d*m[i]; } return ks[n-1][1]; }; }
+/* 弹簧从 1 走到 0 的位置，和 .spring(duration:bounce:) 一样 */
+const sprung=(t,dur,b)=>{ if(t<=0) return 1; const w=2*Math.PI/dur,z=1-b,d=w*Math.sqrt(1-z*z); return Math.exp(-z*w*t)*(Math.cos(d*t)+z*w/d*Math.sin(d*t)); };
+/* —— 页面搭好 —— */
+const sea=$('.sea'); sea.innerHTML=TEXT.replace(/var\(--red\)/g,'var(--red)')+`<svg class="ck" viewBox="0 0 24 24"><path stroke="var(--ink)" d="M5 13l4.6 5L19.5 6"/></svg><svg class="bx"><path d="${box(353,236,16,4)}" fill="none" stroke="var(--ink)" stroke-opacity=".4" stroke-width="1.1"/></svg>`;
+A('#base .plain').forEach((c,i)=>c.querySelector('.bx').innerHTML=`<path class="f" d="${box(c.clientWidth,c.clientHeight,16,i*3+2)}"/>`); A('.grp').forEach((g,i)=>g.querySelector('svg').innerHTML=`<path d="${box(g.clientWidth,g.clientHeight,16,i+7)}" fill="none" stroke="var(--ink)" stroke-opacity=".3"/>`);
+CARD.y=sea.getBoundingClientRect().top-$('#ph').getBoundingClientRect().top;
+const cur=$('#cur'), base=$('#base'), mk=(id,cls)=>{ const d=document.createElement('div'); d.id=id; d.className='full '+cls; cur.append(d); return d; };
+const wash=mk('wash',''), under=mk('under','under'), uc=base.cloneNode(true); uc.id='uc'; under.append(uc); const glow=mk('glow',''); under.prepend(glow);
+const cv=document.createElement('canvas'); cv.id='cv'; cv.className='full'; cv.width=W*2; cv.height=H*2; cur.append(cv); const cx=cv.getContext('2d');
+const over=mk('over','over'), oi=document.createElement('div'); oi.className='full'; over.append(oi); const oc=base.cloneNode(true); oc.id='oc'; oi.append(oc);
+/* —— 鲸鱼 —— 身子跟着摆：越靠尾巴摆得越多 */
+function warp(x,y,flap){ const k=sm((x-26)/30),h=sm((20-x)/24)*.35,a=flap*(k-h)*Math.PI/180,px=30,py=20,c=Math.cos(a),s=Math.sin(a),dx=x-px,dy=y-py; return [px+dx*c-dy*s,py+dx*s+dy*c]; }
+function place(w){ const c=Math.cos(w.r*Math.PI/180),s=Math.sin(w.r*Math.PI/180),k=UNIT*w.s; return (x,y)=>{ const [a,b]=warp(x,y,w.flap||0),X=(a-28.5)*k,Y=(b-22)*k; return [w.x+X*c-Y*s,w.y+X*s+Y*c]; }; }
+function outline(w){ const f=place(w); let d=''; for(const L of LOOPS){ const q=[]; for(let i=0;i<L.length;i+=2) q.push(f(L[i],L[i+1])); const n=q.length,m=i=>[(q[i%n][0]+q[(i+1)%n][0])/2,(q[i%n][1]+q[(i+1)%n][1])/2]; d+='M'+m(n-1).map(v=>v.toFixed(2)); for(let i=0;i<n;i++) d+='Q'+q[i].map(v=>v.toFixed(2))+' '+m(i).map(v=>v.toFixed(2)); d+='Z'; } return d; }
+/* 飞白。前三道一直有；后面几道是凑近了才看得见的笔丝，鲸鱼变小时收细到没有 */
+const DRY=[[4.6,12.6,8,7.6,13,5.2,19.4,4.9,.42,0],[22.5,5.3,27,6,30.5,8.6,33.4,11.4,.36,0],[45,19.5,44.4,24,42.4,28,39.8,31,.34,0],
+ [6.2,13.2,9.6,9.2,13.6,7.2,18.2,6.7,.2,1],[8.4,12.9,11.4,10.2,14.6,9,17.6,8.7,.14,1],[21.4,7.4,25.6,8.2,29,10.4,31.6,13,.22,1],[23,9.6,26,10.6,28.2,12,30,13.8,.13,1],[43.2,20.4,42.6,24,41,27.2,38.8,29.8,.2,1],[41.4,21.6,40.8,24.2,39.6,26.6,38,28.6,.13,1],[2.2,19,2.4,24.4,4.2,28.8,7.4,32.6,.2,1],[45.2,11.6,48.6,11,51.4,9.6,53.4,7.2,.2,1],[39.2,3.6,39.4,6.2,40.6,8.6,42.6,10.4,.18,1]];
+const layer=document.createElement('canvas'); layer.width=W*2; layer.height=H*2; const g=layer.getContext('2d');
+function whale(c,w,color,belly){ const near=clamp((w.s-1.15)/1.2); c.save(); const l=layer; const body=outline(w); if(belly&&near>0){ c.globalAlpha=near; c.fillStyle=belly; c.fill(new Path2D(body.slice(0,body.indexOf('Z')+1))); c.globalAlpha=1; } g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.clearRect(0,0,l.width,l.height); g.scale(2,2); g.fillStyle=color; g.fill(new Path2D(body),'evenodd'); g.globalCompositeOperation='destination-out'; g.lineCap='round'; const f=place(w);
+  for(const s of DRY){ const wd=s[8]*UNIT*w.s*(s[9]?near:1); if(wd<.05) continue; g.beginPath(); const p=[0,2,4,6].map(i=>f(s[i],s[i+1])); /* 两头细中间粗 */ for(let i=0;i<22;i++){ const e=u=>{ const v=1-u; return [0,1].map(k=>v*v*v*p[0][k]+3*v*v*u*p[1][k]+3*v*u*u*p[2][k]+u*u*u*p[3][k]); }; const a=e(i/22),b=e((i+1)/22); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineWidth=wd*(s[9]?.35+.65*Math.sin((i+.5)/22*Math.PI):1); g.stroke(); } }
+  c.setTransform(1,0,0,1,0,0); c.drawImage(l,0,0); c.restore(); }
+/* —— 水 —— 整页坐标。浪的算法和卡片里一模一样，收进去时接得上 */
+const swell=(x,t,a,ph)=>{ x-=CARD.x; return (Math.sin(x*.021+t*1.15+ph)*3.1+Math.sin(x*.047-t*1.7+ph*2)*1.5)*a; };
+const CB=(box(353,236,16,4).match(/[ML][^MLZ]+/g)).map(s=>s.slice(1).split(' ').map(Number));
+/* 水的边：g=0 铺满整屏，g=1 正好是卡片的手绘边 */
+function rim(g){ const M=46,x0=lerp(-M,CARD.x,g),y0=lerp(-M,CARD.y,g),x1=lerp(W+M,CARD.x+CARD.w,g),y1=lerp(H+M,CARD.y+CARD.h,g); return 'M'+CB.map(([x,y])=>(x0+(x1-x0)*x/353).toFixed(1)+' '+(y0+(y1-y0)*y/236).toFixed(1)).join('L')+'Z'; }
+const surf=(f,ph,up,sky)=>{ let s=''; for(let x=-6;x<=W+6;x+=5) s+=(s?'L':'M')+x+' '+(f.lv+swell(x,f.t,f.amp,ph)-up).toFixed(1); return s+(sky?`L${W+9} -99L-9 -99Z`:`L${W+9} ${H+99}L-9 ${H+99}Z`); };
+/* —— 剧本：每个方案都是「给一个时刻，得到一帧」 —— */
+const lvl=()=>CARD.y+REST, home=()=>({x:CARD.x+HOME.x,y:CARD.y+HOME.y});
+/* 从水下浮回原位：和选中动画的后半段是同一套 */
+function rise(t,t0,f){ const u=t-t0,k=sprung(u,.95,.2),r=sprung(u,1.1,.3),h=home(); f.w={x:h.x-70*k,y:h.y+208*k,r:26*r,s:1,flap:7*Math.sin(u*7)*Math.exp(-u*2.2)}; }
+const rest=(t,f)=>{ f.w.y+=swell(f.w.x,t,f.amp,0); f.w.r+=Math.sin(t*.8+.6)*2.2; };
+const PLAY={
+ a:{ end:2.95, solid:1, stamp:2.42, splash:[1.4,1.66], x0:f=>126-60*(f-1.4), pow:1, desc:'整页先是一片墨海，鲸鱼从深处冲上来。海水往下退，露出字；它在空中翻一道弧，扎回水里。整片海跟着收进卡片，它再浮上来。',
+  k:{ x:track([[-.3,410],[.1,360],[.6,276],[1.1,204],[1.45,146],[1.86,96]]), y:track([[-.3,860],[.1,690],[.6,462],[.98,346],[1.2,336],[1.52,490],[1.86,770]]), s:track([[-.3,1.1],[.1,1.7],[.6,2.6],[1.1,3],[1.42,2.35],[1.86,.95]]), r:track([[-.3,66],[.1,60],[.6,42],[1.1,8],[1.42,-28],[1.86,-60]]) },
+  at(t){ const f={t,g:0,amp:1,lv:0,fog:1,deep:1}; f.lv=lerp(-70,lvl(),bez(.5,0,.2,1)((t-.58)/1.34)); f.g=bez(.62,0,.16,1)((t-1.3)/.82); f.deep=1-f.g; f.amp=1+2.4*sm((t-.6)/.4)*(1-sm((t-1.2)/.6))+(t>1.5?3.4*Math.min(1,(t-1.5)/.14)*Math.exp(-(t-1.5)*2.1):0);
+   if(t<1.9){ const k=this.k; f.w={x:k.x(t),y:k.y(t),s:k.s(t),r:k.r(t),flap:13*Math.sin(t*8.2+.6)*(1-.5*sm((t-1)/.4))}; f.fog=sm((t+.3)/.75); } else rise(t,1.9,f); if(t>1.9) rest(t,f); return f; } },
+ b:{ end:2.8, stamp:2.26, splash:[1.42,1.64], x0:()=>112, pow:.8, desc:'页面照常打开。一条大鲸鱼从右边游进来，游过的字跟着反白；它转个弯，越游越小，一头扎进自己的卡片，再浮上来。',
+  k:{ x:track([[0,590],[.45,400],[.95,205],[1.3,118],[1.72,98]]), y:track([[0,150],[.45,205],[.95,270],[1.3,410],[1.72,740]]), s:track([[0,2.9],[.6,2.7],[1,2.2],[1.35,1.45],[1.72,.95]]), r:track([[0,14],[.5,8],[.95,-12],[1.3,-46],[1.72,-66]]) },
+  at(t){ const f={t,g:1,amp:1+(t>1.5?3.4*Math.exp(-(t-1.5)*2.1):0),lv:lvl(),fog:1,deep:0}; if(t<1.74){ const k=this.k; f.w={x:k.x(t),y:k.y(t),s:k.s(t),r:k.r(t),flap:12*Math.sin(t*6.4)}; } else { rise(t,1.74,f); rest(t,f); } return f; } },
+ c:{ end:1.5, splash:[.34,.46], x0:()=>258, pow:.45, desc:'看过三次以后就不铺张了：水面先是空的，它从水里探出来，不到一秒。已经在用 DeepSeek 的人也只看这一版。',
+  at(t){ const f={t,g:1,amp:1+(t>.3?1.6*Math.exp(-(t-.3)*2.1):0),lv:lvl(),fog:1,deep:0}; rise(t,.22,f); rest(t,f); return f; } } };
+/* 水滴：鲸鱼扎进去的那一小段时间里陆续飞起来，之后按抛物线算；大的少、小的多，顺着飞的方向拉长 */
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; const DROPS=[...Array(16)].map((_,i)=>({ at:rnd(), side:i%2?1:-1, out:rnd(), up:rnd(), r:1.3+Math.pow(rnd(),2)*4.4 }));
+const G=1500;
+function drop(c,x,y,vx,vy,r){ const a=Math.atan2(vy,vx),k=1+Math.min(.9,Math.hypot(vx,vy)/900); c.beginPath(); c.ellipse(x,y,r*k,r/Math.sqrt(k),a,0,7); c.fill(); }
+function drops(c,f,p,color){ c.fillStyle=color; if(sim) return sim.drops.forEach(d=>drop(c,d.x,d.y,d.vx,d.vy,d.r)); const n=Math.round(DROPS.length*Math.min(1,p.pow+.05)); DROPS.slice(0,p.pow<.5?6:n).forEach(d=>{ const t0=lerp(p.splash[0],p.splash[1],d.at),u=f.t-t0; if(u<0) return; const y0=p.at(t0).lv,k=Math.sqrt(p.pow),vx=d.side*(14+d.out*120)*k,vy=-(170+d.up*290)*k+G*u,x=p.x0(t0)+d.side*(10+d.out*26)*k+vx*u,y=y0-(170+d.up*290)*k*u+G*u*u/2; if(y>f.lv+4) return; drop(c,x,y,vx,vy,d.r*(p.pow<.5?.7:1)); }); }
+/* —— 放完以后：平时漂着，点 DeepSeek 演之前定好的选中动画 —— */
+const spr=(s,to,dur,b,dt)=>{ const w=2*Math.PI/dur,z=1-b; s.v+=(-w*w*(s.x-to)-2*z*w*s.v)*dt; s.x+=s.v*dt; };
+const key=(t,ks)=>{ if(t<=ks[0][0]) return ks[0][1]; for(let i=1;i<ks.length;i++) if(t<ks[i][0]) return lerp(ks[i-1][1],ks[i][1],sm((t-ks[i-1][0])/(ks[i][0]-ks[i-1][0]))); return ks[ks.length-1][1]; };
+class Sim { constructor(t,f){ this.t=t; this.amp=f.amp; this.lv={x:f.lv,v:0}; this.to=lvl(); this.x={x:0,v:0}; this.y={x:0,v:0}; this.r={x:0,v:0}; this.drops=[]; this.a=null; this.out(); }
+  pick(on){ if(on===!!this.on) return; this.on=on; if(on) this.a={t:0,n:0}; else { this.a=null; this.to=lvl(); this.amp=2; } }
+  tick(dt){ this.t+=dt; const a=this.a; if(a){ a.t+=dt; const t=a.t; if(t<.62){ this.x={x:key(t,[[0,0],[.16,3],[.62,-34]]),v:0}; this.y={x:key(t,[[0,0],[.16,-13],[.62,218]]),v:0}; this.r={x:key(t,[[0,0],[.16,9],[.62,-46]]),v:0}; if(t>.3&&!a.n){ a.n=1; this.amp=4.2; this.to=CARD.y-26; DROPS.slice(0,14).forEach(d=>this.drops.push({x:CARD.x+240+d.side*d.out*24,y:this.lv.x,vx:d.side*(10+d.out*75),vy:-(330+d.up*330),r:d.r*.75})); } }
+      else { if(a.n<2){ a.n=2; this.x.x=-70; this.y.x=208; this.r.x=26; } if(t>.8){ spr(this.x,0,.95,.2,dt); spr(this.y,0,.95,.2,dt); spr(this.r,0,1.1,.3,dt); } if(t>1.25&&a.n<3){ a.n=3; mark('ds'); } if(t>3) this.a=null; } }
+    else { spr(this.x,0,.8,.15,dt); spr(this.y,0,.8,.15,dt); spr(this.r,0,.9,.2,dt); }
+    spr(this.lv,this.to,this.on?.95:.8,.06,dt); this.amp+=(1-this.amp)*Math.min(1,dt*2.1); this.drops=this.drops.filter(d=>{ d.vy+=1100*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; return d.y<this.lv.x+6; }); this.out(); }
+  out(){ const h=home(),full=clamp((lvl()-this.lv.x)/(REST+26)); this.f={t:this.t,g:1,deep:0,fog:1,amp:this.amp,lv:this.lv.x,w:{x:h.x+this.x.x,y:h.y+this.y.x+swell(h.x,this.t,this.amp,0)*(1-full)+Math.sin(this.t*.9)*3.2*full,r:this.r.x+Math.sin(this.t*.8+.6)*2.2,s:1,flap:0}}; } }
+let sim=null;
+const col=n=>getComputedStyle(document.body).getPropertyValue(n).trim(), hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), mix=(a,b,u)=>{ a=hex(a); b=hex(b); return `rgb(${a.map((v,i)=>Math.round(lerp(v,b[i],u)))})`; };
+let v=Q.get('v')||'a', T=-.35, rate=1, boost=1, live=null;
+function draw(t){ const p=PLAY[v], f=sim?sim.f:p.at(t), R=rim(f.g);
+  /* 推进来 */ const u=clamp((t+.35)/.42), e=bez(.2,.7,.2,1)(u); cur.style.transform=`translateX(${(1-e)*W}px)`; $('#prev').style.transform=`translateX(${-e*W*.3}px)`; $('#prev').style.filter=`brightness(${1-.12*e})`;
+  under.style.display=wash.style.display=over.style.display='';
+  /* 水 = 水面以下 ∩ 边框：外层裁边，里层裁水面 */
+  under.style.clipPath=`path('${R}')`; uc.style.clipPath=glow.style.clipPath=''; under.style.background='none'; 
+  wash.style.clipPath=`path('${R}')`;
+  sheet.style.clipPath=`path('${surf(f,0,0)}')`; washi.style.clipPath=`path('${surf(f,1.9,7)}')`;
+  glow.style.transform=`translateY(${f.lv-12}px)`; glow.style.opacity=f.deep;
+  /* 水里的字：离水面近的看得见，深处的看不见；收进卡片时全部露出来 */
+  const vis=lerp(150,900,sm((f.g-.25)/.6)); uc.style.webkitMaskImage=`linear-gradient(#000 ${f.lv+vis*.25}px,transparent ${f.lv+vis}px)`;
+  cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,cv.width,cv.height);
+  const S=k=>{ cx.save(); cx.setTransform(2,0,0,2,0,0); k(); cx.restore(); };
+  S(()=>drops(cx,f,p,document.body.classList.contains('dark')?'#4A4E55':col('--sea')));
+  S(()=>{ cx.clip(new Path2D(surf(f,0,0,1))); whale(cx,f.w,col('--ink'),p.solid?col('--paper'):0); });
+  S(()=>{ cx.clip(new Path2D(R)); cx.clip(new Path2D(surf(f,0,0))); whale(cx,f.w,mix(col('--sea'),col('--onsea'),f.fog),p.solid?col('--sea'):0); });
+  seal(p.stamp&&!sim?t-p.stamp:9); over.style.display=p.solid||sim?'none':''; over.style.clipPath=`path(evenodd,'${outline(f.w)}')`; oi.style.clipPath=`path('${surf(f,0,0,1)}')`; }
+/* 收尾：「会员专属」像盖章一样落下来 */
+function seal(u){ const z=u<0?0:u<.13?lerp(1.75,.93,(u/.13)**2):lerp(.93,1,sm((u-.13)/.16)); A('.mb').forEach(m=>{ m.style.opacity=u<0?0:1; m.style.color=`color-mix(in srgb,var(--ink) ${Math.round(100*sm((u-.08)/.25))}%,transparent)`; const g=m.querySelector('svg'); g.style.transform=`rotate(${-7-10*(z>1?z-1:0)}deg) scale(${z})`; g.style.opacity=clamp(u/.07); }); }
+/* 再包一层，好让「边框」和「水面」各裁各的 */
+const sheet=document.createElement('div'); sheet.className='full'; sheet.style.background='var(--sea)'; sheet.append(glow,uc); under.append(sheet);
+const washi=document.createElement('div'); washi.className='full'; washi.style.background='var(--sea)'; washi.style.opacity='.13'; wash.append(washi); wash.style.background='none'; wash.style.opacity=1;
+/* 选中样式 */
+function mark(t){ A('.card').forEach(c=>{ const on=c.dataset.t===t; c.classList.toggle('sel',on); const f=c.querySelector('.f'); if(f) f.setAttribute('style',`fill:var(--ink);fill-opacity:${on?.09:0};stroke:var(--ink);stroke-opacity:${on?.9:.4};stroke-width:${on?1.8:1.1}`); }); } mark('pre');
+A('#base .card').forEach(c=>c.onclick=()=>{ if(!sim){ want=c.dataset.t; return; } choose(c.dataset.t); }); let want=null; function choose(t){ if(t==='ds'){ if(!sim.on) mark(''); sim.pick(true); } else { sim.pick(false); mark(t); } }
+function go(n){ v=n; sim=null; want=null; mark('pre'); A('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); $('#desc').textContent=PLAY[v].desc; T=v==='c'?-.6:-.95; boost=1; $('#sc').max=PLAY[v].end; hold=false; idle=0; }
+let hold=false,last=0,idle=0; function loop(n){ const dt=Math.min(.034,(n-last)/1000)*rate; last=n; if(!hold){ T+=dt*boost; if(sim) for(let i=0;i<4;i++) sim.tick(dt/4); else if(T>=PLAY[v].end){ sim=new Sim(T,PLAY[v].at(T)); if(want) choose(want); } } draw(T); if(!hold) $('#sc').value=T; $('#clk').textContent=Math.max(0,Math.min(T,PLAY[v].end)).toFixed(2)+' 秒'; requestAnimationFrame(loop); }
+A('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v)); $('#re').onclick=()=>go(v); $('#slow').onclick=e=>{ rate=rate===1?.25:1; e.target.classList.toggle('on',rate<1); }; $('#dk').onclick=e=>{ document.body.classList.toggle('dark'); e.target.classList.toggle('on'); };
+$('#sc').oninput=e=>{ sim=null; mark('pre'); hold=true; T=+e.target.value; }; $('#ph').onpointerdown=()=>{ hold=false; if(T<PLAY[v].end) boost=4; };
+if(Q.has('perf')){ v='a'; const a=performance.now(); for(let i=0;i<120;i++) draw(i/40); console.log('PERF '+((performance.now()-a)/120).toFixed(2)+'ms'); }
+if(Q.has('dark')) document.body.classList.add('dark'); if(Q.has('bare')) document.body.classList.add('bare');
+go(v); if(Q.has('sel')){ T=PLAY[v].end; sim=new Sim(T,PLAY[v].at(T)); choose('ds'); for(let i=0;i<+Q.get('sel')*200;i++) sim.tick(.005); draw(T); } else if(Q.has('at')){ T=+Q.get('at'); hold=true; draw(T); } else requestAnimationFrame(n=>{ last=n; loop(n); });
+</script></body></html>

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 模型选择页上的 DeepSeek 卡片：别的档位是铅笔方框，它是一片墨海，水面上浮着一条手绘鲸鱼，会员名字旁盖着会员印。
 ///
+/// 打开页面时鲸鱼不会呆呆地摆在卡片里：前几次由整页的入场动画开场（`DeepSeekEntrance`），以后从水里探出来。
 /// 选中时鲸鱼一头扎下去，墨水涨满整张卡，水漫过的字反成纸色，鲸鱼再游回来，对勾跟着写上；换成别的模型时水退回去。
 /// 整张卡可点，选中前要不要先开会员、先同意由外面处理（见 `aiModelTierChooser(scope:picked:)`）。
 struct DeepSeekTierCard: View {
@@ -19,11 +20,20 @@ struct DeepSeekTierCard: View {
     /// 是否为当前使用的档位。
     let isSelected: Bool
 
+    /// 所在页面的入场动画；单独展示卡片时不传。
+    var entrance: DeepSeekEntrance?
+
+    /// 是否为入场动画里泡在水下的那一份：只有纸色的字和方框，水和鲸鱼由整页的那一层画。
+    var isSubmergedCopy = false
+
     /// 点了这张卡。
     let onPick: () -> Void
 
     /// 下半截文字的高度，水面停在它上面一点；量到之前先按标准字号算。
     @State private var lowerHeight: CGFloat = 102
+
+    /// 卡片在页面里的位置，入场动画据此把海收进来。
+    @State private var cardFrame: CGRect = .zero
 
     /// 对勾写到多少；选中后等鲸鱼游回来才写。
     @State private var tickProgress: CGFloat = 0
@@ -34,9 +44,52 @@ struct DeepSeekTierCard: View {
     /// 四周的留白。
     private static let inset: CGFloat = 20
 
+    /// 手绘方框的笔迹种子；入场时海收进来的边用同一个，正好和方框合上。
+    static let boxSeed = "ai.tier.deepseek".handDrawnSeed
+
+    /// 要不要按选中来画。入场动画还没放完就选了它的，等海收进卡片再扎下去。
+    private var showsSelected: Bool {
+        isSelected && entrance?.isRunning != true
+    }
+
+    /// 会员印盖上没有。
+    private var showsSeal: Bool {
+        entrance?.showsSeal ?? true
+    }
+
     var body: some View {
+        if isSubmergedCopy {
+            submergedCopy
+        } else {
+            card
+        }
+    }
+
+    /// 入场动画里泡在水下的那一份。
+    private var submergedCopy: some View {
+        labels(.underwater)
+            .overlay {
+                HandDrawnBox(cornerRadius: 16, seed: Self.boxSeed)
+                    .stroke(
+                        Color(.onInkSea).opacity(0.4),
+                        style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round)
+                    )
+                    // 海收进卡片以后就用不着了，盖章时一起淡掉
+                    .opacity(showsSeal ? 0 : 1)
+                    .animation(.easeOut(duration: 0.3), value: showsSeal)
+            }
+    }
+
+    /// 平时的卡片。
+    private var card: some View {
         Button(action: onPick) {
-            InkSeaSurface(isSelected: isSelected, seed: "ai.tier.deepseek".handDrawnSeed, layout: seaLayout) { tone in
+            InkSeaSurface(
+                isSelected: showsSelected,
+                seed: Self.boxSeed,
+                motion: entrance?.cardMotion,
+                showsWater: entrance?.isRunning != true,
+                layout: seaLayout
+            ) { tone in
                 labels(tone)
             }
             .overlay(alignment: .topTrailing) { tick }
@@ -46,7 +99,16 @@ struct DeepSeekTierCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("ai-tier-deepseek")
-        .task(id: isSelected) { await followSelection() }
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .named(DeepSeekEntrance.pageSpace))
+        } action: { cardFrame = $0 }
+        .onChange(
+            of: DeepSeekEntrance.Placement(origin: cardFrame.origin, sea: seaLayout(cardFrame.size))
+        ) { _, placement in
+            guard cardFrame.width > 0 else { return }
+            entrance?.place(placement)
+        }
+        .task(id: showsSelected) { await followSelection() }
     }
 
     /// 平时水面停在下半截文字上面一点，鲸鱼靠右，肚子泡在水里。
@@ -89,13 +151,19 @@ struct DeepSeekTierCard: View {
                 .font(.system(.title3, design: .serif, weight: .semibold))
                 .foregroundStyle(tone.primary)
             if tierList.isMembersOnly(.deepseek) {
+                // 入场动画收尾时才盖上：印先重重落下，字跟着显出来
                 HStack(spacing: 5) {
                     MembershipSealFace(size: 17, seed: 5)
-                        .rotationEffect(.degrees(-7))
+                        .rotationEffect(.degrees(showsSeal ? -7 : -15))
+                        .scaleEffect(showsSeal ? 1 : 1.75)
+                        .opacity(showsSeal ? 1 : 0)
+                        .animation(showsSeal ? .spring(duration: 0.3, bounce: 0.35) : nil, value: showsSeal)
                         .accessibilityHidden(true)
                     Text(text("ai.tier.membersOnly"))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(tone.primary)
+                        .opacity(showsSeal ? 1 : 0)
+                        .animation(showsSeal ? .easeOut(duration: 0.25).delay(0.08) : nil, value: showsSeal)
                 }
             }
         }
@@ -178,7 +246,7 @@ struct DeepSeekTierCard: View {
     ///
     /// 打开页面时就是选中的，或开了「减弱动态效果」，直接显示对勾，不震。
     private func followSelection() async {
-        guard isSelected else {
+        guard showsSelected else {
             hasAppeared = true
             withAnimation(.easeOut(duration: 0.15)) { tickProgress = 0 }
             return

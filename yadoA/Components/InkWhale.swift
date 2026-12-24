@@ -1,6 +1,21 @@
 import SwiftUI
 import UIKit
 
+/// 鲸鱼在页面上的一个姿势：在哪、多大、转了多少、尾巴摆到哪。
+nonisolated struct InkWhalePose: Equatable {
+    /// 画板中心。
+    var center: CGPoint
+
+    /// 画板宽度。
+    var width: CGFloat
+
+    /// 绕中心转多少度；鲸鱼头朝左，负数是低头，正数是抬头。
+    var degrees: Double = 0
+
+    /// 尾巴摆了多少度，越靠近尾巴摆得越多；0 是原来的样子。
+    var flap: Double = 0
+}
+
 /// DeepSeek 的手绘鲸鱼：照着他们 logo 的外形，用毛笔重新描了一遍，背上留几道没蘸到墨的飞白。
 ///
 /// App 里所有的鲸鱼（模型卡片、会员演示、聊天页的模型按钮和等回复时游的那条）都从这里画，颜色由用的地方定。
@@ -91,6 +106,158 @@ enum InkWhale {
         }
     }
 
+    // MARK: - 游动的大鲸鱼
+
+    /// 某个姿势下的整条鲸鱼，已经算成页面上的路径；水上、水下两层共用一份。
+    struct Figure {
+        /// 外形，按奇偶规则填色。
+        fileprivate let path: Path
+
+        /// 不带镂空的整个身子，用来垫肚皮的颜色。
+        fileprivate let body: Path
+
+        /// 一直都有的几道飞白，和各自的笔宽。
+        fileprivate let dryLines: [(path: Path, width: CGFloat)]
+
+        /// 凑近了才看得见的笔丝：两头细、中间粗。
+        fileprivate let bristles: Path
+
+        /// 离得多近：0 是卡片里的大小，1 是占满屏幕。
+        fileprivate let closeness: CGFloat
+
+        /// 外形占的范围。
+        var bounds: CGRect { path.boundingRect }
+
+        /// 是否离得够近，画得出细笔丝。
+        var showsBristles: Bool { !bristles.isEmpty }
+    }
+
+    /// 算出某个姿势下的鲸鱼。姿势不摆尾、宽度和卡片里一样时，和 `draw(in:rect:…)` 画出来的完全一样。
+    static func figure(_ pose: InkWhalePose) -> Figure {
+        let scale = pose.width / designBounds.width
+        let closeness = min(1, max(0, (pose.width - 126) / 132))
+        let place = placement(of: pose, scale: scale)
+
+        var path = Path()
+        var body = Path()
+        for (index, loop) in outline.enumerated() {
+            let values = stride(from: 0, to: loop.count - 1, by: 2).flatMap { offset -> [CGFloat] in
+                let point = place(CGPoint(x: loop[offset], y: loop[offset + 1]))
+                return [point.x, point.y]
+            }
+            addLoop(values, to: &path)
+            if index == 0 {
+                addLoop(values, to: &body)
+            }
+        }
+        let dryLines = dryStrokes.map { stroke in
+            var line = Path()
+            line.move(to: place(stroke.start))
+            line.addCurve(to: place(stroke.end), control1: place(stroke.control1), control2: place(stroke.control2))
+            return (path: line, width: stroke.width * scale)
+        }
+        var bristles = Path()
+        if closeness > 0 {
+            for stroke in closeStrokes {
+                addBristle(stroke, width: stroke.width * scale * closeness, place: place, to: &bristles)
+            }
+        }
+        return Figure(path: path, body: body, dryLines: dryLines, bristles: bristles, closeness: closeness)
+    }
+
+    /// 在画布上画一条算好的鲸鱼。
+    ///
+    /// - Parameters:
+    ///   - figure: 算好的鲸鱼。
+    ///   - context: 画布。
+    ///   - color: 身子的颜色。
+    ///   - belly: 肚皮的颜色。离得近时垫一层，后面的字不会从肚皮里透出来；缩回卡片大小时淡到没有。
+    static func draw(_ figure: Figure, in context: GraphicsContext, color: Color, belly: Color) {
+        if figure.closeness > 0 {
+            context.fill(figure.body, with: .color(belly.opacity(figure.closeness)))
+        }
+        context.drawLayer { layer in
+            layer.fill(figure.path, with: .color(color), style: FillStyle(eoFill: true))
+            layer.blendMode = .destinationOut
+            for line in figure.dryLines {
+                layer.stroke(line.path, with: .color(.black), style: StrokeStyle(lineWidth: line.width, lineCap: .round))
+            }
+            layer.fill(figure.bristles, with: .color(.black))
+        }
+    }
+
+    /// 画板上的一点，摆好姿势后落在页面的哪里。
+    private static func placement(of pose: InkWhalePose, scale: CGFloat) -> (CGPoint) -> CGPoint {
+        let turn = CGFloat(pose.degrees) * .pi / 180
+        return { point in
+            let bent = bend(point, flap: pose.flap)
+            let x = (bent.x - designBounds.midX) * scale
+            let y = (bent.y - designBounds.midY) * scale
+            return CGPoint(
+                x: pose.center.x + x * cos(turn) - y * sin(turn),
+                y: pose.center.y + x * sin(turn) + y * cos(turn)
+            )
+        }
+    }
+
+    /// 摆尾：绕身子中间弯，越靠近尾巴弯得越多，头往反方向带一点。
+    private static func bend(_ point: CGPoint, flap: Double) -> CGPoint {
+        guard flap != 0 else { return point }
+        let tail = smooth((point.x - 26) / 30)
+        let head = smooth((20 - point.x) / 24) * 0.35
+        let angle = CGFloat(flap) * (tail - head) * .pi / 180
+        let pivot = CGPoint(x: 30, y: 20)
+        let x = point.x - pivot.x
+        let y = point.y - pivot.y
+        return CGPoint(
+            x: pivot.x + x * cos(angle) - y * sin(angle),
+            y: pivot.y + x * sin(angle) + y * cos(angle)
+        )
+    }
+
+    /// 0 到 1 之间平滑过渡，两头放慢。
+    private static func smooth(_ value: CGFloat) -> CGFloat {
+        let value = min(1, max(0, value))
+        return value * value * (3 - 2 * value)
+    }
+
+    /// 加一道两头细、中间粗的笔丝。
+    private static func addBristle(
+        _ stroke: DryStroke, width: CGFloat, place: (CGPoint) -> CGPoint, to path: inout Path
+    ) {
+        let start = place(stroke.start)
+        let control1 = place(stroke.control1)
+        let control2 = place(stroke.control2)
+        let end = place(stroke.end)
+        let count = 14
+        var left: [CGPoint] = []
+        var right: [CGPoint] = []
+        for index in 0 ... count {
+            let u = CGFloat(index) / CGFloat(count)
+            let v = 1 - u
+            // 三次贝塞尔曲线上的点
+            let a = v * v * v
+            let b = 3 * v * v * u
+            let c = 3 * v * u * u
+            let d = u * u * u
+            let x = a * start.x + b * control1.x + c * control2.x + d * end.x
+            let y = a * start.y + b * control1.y + c * control2.y + d * end.y
+            // 这一点往哪走，笔宽朝它的两侧量
+            let e = 3 * v * v
+            let f = 6 * v * u
+            let g = 3 * u * u
+            let dx = e * (control1.x - start.x) + f * (control2.x - control1.x) + g * (end.x - control2.x)
+            let dy = e * (control1.y - start.y) + f * (control2.y - control1.y) + g * (end.y - control2.y)
+            let length = max(0.001, hypot(dx, dy))
+            let taper: CGFloat = 0.35 + 0.65 * sin(u * .pi)
+            let half = width / 2 * taper
+            left.append(CGPoint(x: x - dy / length * half, y: y + dx / length * half))
+            right.append(CGPoint(x: x + dy / length * half, y: y - dx / length * half))
+        }
+        path.addLines(left + right.reversed())
+        path.closeSubpath()
+    }
+
     /// 把一圈点连成没有折角的闭合曲线：相邻两点的中点是端点，点本身是控制点。
     ///
     /// - Parameters:
@@ -121,6 +288,46 @@ enum InkWhale {
         DryStroke(
             start: CGPoint(x: 45, y: 19.5), control1: CGPoint(x: 44.4, y: 24),
             control2: CGPoint(x: 42.4, y: 28), end: CGPoint(x: 39.8, y: 31), width: 0.34
+        ),
+    ]
+
+    /// 凑近了才看得见的笔丝：背上、脸颊、下巴和两片尾鳍。只有入场时的大鲸鱼画，变小时收细到没有。
+    private static let closeStrokes = [
+        DryStroke(
+            start: CGPoint(x: 6.2, y: 13.2), control1: CGPoint(x: 9.6, y: 9.2),
+            control2: CGPoint(x: 13.6, y: 7.2), end: CGPoint(x: 18.2, y: 6.7), width: 0.2
+        ),
+        DryStroke(
+            start: CGPoint(x: 8.4, y: 12.9), control1: CGPoint(x: 11.4, y: 10.2),
+            control2: CGPoint(x: 14.6, y: 9), end: CGPoint(x: 17.6, y: 8.7), width: 0.14
+        ),
+        DryStroke(
+            start: CGPoint(x: 21.4, y: 7.4), control1: CGPoint(x: 25.6, y: 8.2),
+            control2: CGPoint(x: 29, y: 10.4), end: CGPoint(x: 31.6, y: 13), width: 0.22
+        ),
+        DryStroke(
+            start: CGPoint(x: 23, y: 9.6), control1: CGPoint(x: 26, y: 10.6),
+            control2: CGPoint(x: 28.2, y: 12), end: CGPoint(x: 30, y: 13.8), width: 0.13
+        ),
+        DryStroke(
+            start: CGPoint(x: 43.2, y: 20.4), control1: CGPoint(x: 42.6, y: 24),
+            control2: CGPoint(x: 41, y: 27.2), end: CGPoint(x: 38.8, y: 29.8), width: 0.2
+        ),
+        DryStroke(
+            start: CGPoint(x: 41.4, y: 21.6), control1: CGPoint(x: 40.8, y: 24.2),
+            control2: CGPoint(x: 39.6, y: 26.6), end: CGPoint(x: 38, y: 28.6), width: 0.13
+        ),
+        DryStroke(
+            start: CGPoint(x: 2.2, y: 19), control1: CGPoint(x: 2.4, y: 24.4),
+            control2: CGPoint(x: 4.2, y: 28.8), end: CGPoint(x: 7.4, y: 32.6), width: 0.2
+        ),
+        DryStroke(
+            start: CGPoint(x: 45.2, y: 11.6), control1: CGPoint(x: 48.6, y: 11),
+            control2: CGPoint(x: 51.4, y: 9.6), end: CGPoint(x: 53.4, y: 7.2), width: 0.2
+        ),
+        DryStroke(
+            start: CGPoint(x: 39.2, y: 3.6), control1: CGPoint(x: 39.4, y: 6.2),
+            control2: CGPoint(x: 40.6, y: 8.6), end: CGPoint(x: 42.6, y: 10.4), width: 0.18
         ),
     ]
 
