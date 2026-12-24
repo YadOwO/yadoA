@@ -498,6 +498,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 announce(outcome)
                 closeCardIfQuietlyCompleted()
                 presentGuestTrialUsedUpIfNeeded(after: outcome)
+                leaveMembersOnlyTierIfRefused(after: outcome)
             }
             // 记账完成的轻提示停留一会儿后收起；换了新提示时重新计时
             .task(id: voice.completionToast?.id) {
@@ -663,6 +664,17 @@ private struct VoiceBookkeepingHost: ViewModifier {
         let hasNotice = voice.guestTrial.takeUsedUpNotice()
         guard outcome == .failed(.guestTrialExhausted) || hasNotice else { return }
         voice.input.alert = .guestTrialExhausted
+    }
+
+    /// 服务端说当前账号不是会员、用不了会员专属的模型：下一句先换回别的模型，再查一次会员状态。
+    ///
+    /// 平常发出去之前本机就拦住了；走到这里多半是会员刚到期、退款，或本机的状态还没更新。
+    ///
+    /// - Parameter outcome: 最近一轮的结果。
+    private func leaveMembersOnlyTierIfRefused(after outcome: VoiceSession.Turn.Outcome?) {
+        guard outcome == .failed(.membershipRequired) else { return }
+        aiPoints?.noteMembersOnlyRefused()
+        Task { await membership?.refresh() }
     }
 
     /// VoiceOver 播报本轮结果。

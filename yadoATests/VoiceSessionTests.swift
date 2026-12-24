@@ -245,6 +245,28 @@ struct VoiceSessionTests {
         #expect(try fixture.balance() == 100)
     }
 
+    @Test("会员专属的模型被服务端拒绝：不改动数据，提示已换回别的模型；这一轮记着用的是哪个档位")
+    func membershipRequiredDropsTurn() async throws {
+        let fixture = try Fixture()
+        fixture.tierChoice.tiers = [.chat: .deepseek]
+        fixture.api.responses = [.failure(.membershipRequired)]
+
+        await fixture.session.send("午饭 28", scope: .chat)
+
+        let turn = try #require(fixture.session.latestTurn)
+        #expect(turn.tier == .deepseek)
+        #expect(turn.outcome == .failed(.membershipRequired))
+        #expect(turn.failure?.requiresSignIn == false)
+        #expect(
+            turn.failure?.message(locale: Locale(identifier: "zh-Hans"))
+                == "这个账号还不是会员，用不了 DeepSeek，已换回别的模型，没有扣点。请再试一次。"
+        )
+        #expect(turn.offersManualEntry)
+        #expect(!turn.isInContext)
+        #expect(fixture.session.events.isEmpty)
+        #expect(try fixture.balance() == 100)
+    }
+
     @Test("App 版本过低时本轮失败为需要更新，不改动数据，移出本轮事件")
     func upgradeRequiredFailsTurnWithoutWriting() async throws {
         let fixture = try Fixture()

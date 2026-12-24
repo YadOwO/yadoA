@@ -20,6 +20,9 @@ enum VoiceSessionFailure: Equatable {
     /// AI 点数不足。
     case insufficientPoints
 
+    /// 会员专属的模型，当前账号不是会员；下一句会换回别的模型（见 `AIPointsStore.noteMembersOnlyRefused()`）。
+    case membershipRequired
+
     /// AI 今天有点忙（全站总量已用完），稍后再试。
     case capacityExhausted
 
@@ -97,6 +100,9 @@ final class VoiceSession {
 
         /// 处理中进行到哪一步。
         var phase: Phase = .thinking
+
+        /// 这一轮用的模型档位；没带档位、或没发出请求时为 nil。聊天页据此换等待时的样子。
+        var tier: AIModelTier?
 
         /// 本轮查询汇总的结果；不改动数据，只用于展示。
         var insights: [AIChatInsight] = []
@@ -334,6 +340,7 @@ final class VoiceSession {
         let billingTurnID = UUID()
         // 档位与计费轮次一起在这句开始时确定：处理期间用户换了档位，续步仍沿用，否则服务端会判为不一致
         let tier = modelTier(scope)
+        updateTurn(turnID) { $0.tier = tier }
         let source = source ?? Self.inputSource(images: images, speechFinalizeDuration: speechFinalizeDuration)
         let turnStartedAt = VoiceTimingClock.now
         let signposter = VoiceTimingLog.signposter
@@ -943,6 +950,7 @@ final class VoiceSession {
         case let .rateLimited(isDaily): .rateLimited(isDaily: isDaily)
         case .sessionTooLong: .sessionTooLong
         case .insufficientPoints: .insufficientPoints
+        case .membershipRequired: .membershipRequired
         case .capacityExhausted: .capacityExhausted
         case .aiPaused: .aiPaused
         case .turnInvalid: .turnInvalid

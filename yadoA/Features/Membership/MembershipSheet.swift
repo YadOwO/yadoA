@@ -1067,6 +1067,7 @@ struct MembershipPerk: Identifiable, Equatable {
                     titleNumber: monthlyPoints,
                     signedOutDetailKey: "membership.perk.points.detail.signedOut"
                 ),
+                MembershipPerk(id: "deepSeek", symbol: "water.waves", titleKey: "membership.perk.deepSeek.title", detailKey: "membership.perk.deepSeek.detail", titleNumber: nil),
             ]),
             Group(titleKey: "membership.group.insight", perks: [
                 MembershipPerk(id: "breakdown", symbol: "chart.pie", titleKey: "membership.perk.breakdown.title", detailKey: "membership.perk.breakdown.detail", titleNumber: nil),

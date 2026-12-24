@@ -75,6 +75,24 @@ struct AIPointsTests {
         #expect(preciseUnavailable.selectableTiers == [.standard])
     }
 
+    @Test("DeepSeek 档位解码：带会员专属标记；旧版服务端不带这个字段时按人人可用处理")
+    func decodesMembersOnlyTier() throws {
+        let json = """
+        {"defaultTier":"standard","tiers":[
+          {"id":"standard","isAvailable":true,"pointsPerTurn":2,"isMembersOnly":false},
+          {"id":"precise","isAvailable":true,"pointsPerTurn":4},
+          {"id":"deepseek","isAvailable":true,"pointsPerTurn":3,"isMembersOnly":true}
+        ]}
+        """
+        let tierList = try JSONDecoder().decode(AIModelTierList.self, from: Data(json.utf8))
+        #expect(tierList.selectableTiers == [.standard, .precise, .deepseek])
+        #expect(tierList.isMembersOnly(.deepseek))
+        #expect(!tierList.isMembersOnly(.standard))
+        #expect(!tierList.isMembersOnly(.precise))
+        // 默认档位仍是精准，不会落到会员专属的上面
+        #expect(tierList.appDefaultTier == .precise)
+    }
+
     @Test("流水时间不是 ISO 8601 时整页解码失败")
     func rejectsMalformedTimestamp() {
         let json = #"{"entries":[{"id":"1","kind":"grant","points":1,"balanceAfter":1,"createdAt":"yesterday"}],"nextCursor":null}"#
@@ -580,11 +598,11 @@ struct AIPointsTests {
         #expect(Set(AIModelScope.allCases.map(\.storageKey)).count == AIModelScope.allCases.count)
     }
 
-    @Test("模型选择页：每个档位都有名称、一句话特点和不重复的具体特点，且有中英文")
+    @Test("模型选择页：每个档位都有名称、一句话特点和不重复的具体特点，且有中英文；DeepSeek 的特点带点数，由卡片现算")
     func describesEveryModelTier() {
         let locales = [Locale(identifier: "en"), Locale(identifier: "zh-Hans")]
         for tier in AIModelTier.allCases {
-            #expect(!tier.highlights.isEmpty, "\(tier) 缺少特点")
+            #expect(tier.highlights.isEmpty == (tier == .deepseek), "\(tier) 缺少特点")
             #expect(Set(tier.highlights.map(\.id)).count == tier.highlights.count, "\(tier) 的特点重复")
 
             let keys = [tier.titleKey, tier.summaryKey] + tier.highlights.map(\.textKey)
@@ -596,6 +614,26 @@ struct AIPointsTests {
             }
         }
         #expect(AccountLocalization.string("ai.tier.standard.summary", locale: Locale(identifier: "zh-Hans")) == "均衡之选：速度快、扣点少，日常记账够用。")
+    }
+
+    @Test("DeepSeek 卡片和会员演示的几句话：点数按服务端给的现算，不比精准便宜时不说省点")
+    func describesDeepSeekValue() {
+        let chinese = Locale(identifier: "zh-Hans")
+        let tierList = Self.deepSeekTierList
+        #expect(DeepSeekTierValue.savings(in: tierList, locale: chinese) == "比精准每句少 1 点")
+        #expect(DeepSeekTierValue.cost(in: tierList, locale: chinese) == "每句 3 点，比精准少 1 点")
+        #expect(DeepSeekTierValue.monthly(points: 300, in: tierList, locale: chinese) == "会员每月送的 300 点，够说 100 句")
+
+        let notCheaper = AIModelTierList(defaultTier: "standard", tiers: [
+            .init(id: "precise", pointsPerTurn: 3, isAvailable: true),
+            .init(id: "deepseek", pointsPerTurn: 3, isAvailable: true, isMembersOnly: true),
+        ])
+        #expect(DeepSeekTierValue.savings(in: notCheaper, locale: chinese) == nil)
+        #expect(DeepSeekTierValue.cost(in: notCheaper, locale: chinese) == "每句 3 点")
+        // 点数太少、一句都不够时，和还没取到档位列表时都不写
+        #expect(DeepSeekTierValue.monthly(points: 2, in: tierList, locale: chinese) == nil)
+        #expect(DeepSeekTierValue.cost(in: nil, locale: chinese) == nil)
+        #expect(DeepSeekTierValue.monthly(points: 300, in: nil, locale: chinese) == nil)
     }
 
     // MARK: - 接口
@@ -1053,6 +1091,139 @@ struct AIPointsTests {
         #expect(store.requestTier(for: .chat) == nil)
         #expect(store.displayTier(for: .chat) == .standard)
         #expect(preciseDisabled.appDefaultTier == .standard)
+    }
+
+    // MARK: - 会员专属的档位
+
+    /// 带 DeepSeek 的档位列表，点数和线上一样。
+    private static let deepSeekTierList = AIModelTierList(defaultTier: "standard", tiers: [
+        .init(id: "standard", pointsPerTurn: 2, isAvailable: true),
+        .init(id: "precise", pointsPerTurn: 4, isAvailable: true),
+        .init(id: "deepseek", pointsPerTurn: 3, isAvailable: true, isMembersOnly: true),
+    ])
+
+    @Test("选 DeepSeek：不是会员先开会员，会员在别的账号上要换账号，是会员直接选中；别的档位不受影响")
+    func gatesMembersOnlyTier() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(Self.deepSeekTierList)
+        let store = AIPointsStore(
+            api: api, defaults: .isolated(), currentUserID: { "user-1" }, currentServerRegion: { .global }
+        )
+        // 没接上会员状态时按不是会员处理；还没取到档位列表时 DeepSeek 也按会员专属算
+        #expect(store.gate(for: .deepseek) == .membership)
+        #expect(store.gate(for: .precise) == .open)
+
+        await store.refresh()
+        #expect(store.gate(for: .deepseek) == .membership)
+        store.membersOnlyAccess = { .otherAccount }
+        #expect(store.gate(for: .deepseek) == .memberAccount)
+        store.membersOnlyAccess = { .member }
+        #expect(store.gate(for: .deepseek) == .open)
+    }
+
+    @Test("会员到期后先按精准发送，选择留着；重新开通后接着用 DeepSeek")
+    func lapsedMemberFallsBackToPrecise() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(Self.deepSeekTierList)
+        var access = AIMembersOnlyAccess.member
+        let store = AIPointsStore(
+            api: api, defaults: .isolated(), currentUserID: { "user-1" }, currentServerRegion: { .global }
+        )
+        store.membersOnlyAccess = { access }
+        await store.refresh()
+        store.selectTier(.deepseek, for: .chat)
+        #expect(store.requestTier(for: .chat) == .deepseek)
+        #expect(store.pointsPerTurn(for: .chat) == 3)
+
+        access = .notMember
+        #expect(store.requestTier(for: .chat) == .precise)
+        #expect(store.displayTier(for: .chat) == .precise)
+        #expect(store.selectedTier(for: .chat) == .deepseek)
+
+        access = .member
+        #expect(store.requestTier(for: .chat) == .deepseek)
+    }
+
+    @Test("服务端说不是会员：退回精准，换账号不受影响，用户重新选 DeepSeek 时再试")
+    func refusedMembersOnlyTierFallsBack() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(Self.deepSeekTierList)
+        var userID = "user-1"
+        let store = AIPointsStore(
+            api: api, defaults: .isolated(), currentUserID: { userID }, currentServerRegion: { .global }
+        )
+        store.membersOnlyAccess = { .member }
+        await store.refresh()
+        store.selectTier(.deepseek, for: .quickVoice)
+
+        store.noteMembersOnlyRefused()
+        #expect(store.requestTier(for: .quickVoice) == .precise)
+        userID = "user-2"
+        #expect(store.requestTier(for: .quickVoice) == .deepseek)
+        userID = "user-1"
+        #expect(store.requestTier(for: .quickVoice) == .precise)
+
+        // 选别的档位不算重新试
+        store.selectTier(.standard, for: .chat)
+        #expect(store.requestTier(for: .quickVoice) == .precise)
+        store.selectTier(.deepseek, for: .quickVoice)
+        #expect(store.requestTier(for: .quickVoice) == .deepseek)
+    }
+
+    @Test("大陆选 DeepSeek 要单独同意：按账号和地区记，重启后还在，撤回 AI 记账说明时一起撤；其他地区不另问")
+    func deepSeekConsentIsMainlandOnly() {
+        let defaults = UserDefaults.isolated()
+        var userID = "user-1"
+        var region = ServerRegion.mainland
+        func makeStore() -> AIPointsStore {
+            let store = AIPointsStore(
+                api: FakeAIBillingAPI(), defaults: defaults,
+                currentUserID: { userID }, currentServerRegion: { region }
+            )
+            store.membersOnlyAccess = { .member }
+            return store
+        }
+        let store = makeStore()
+        store.selectTier(.deepseek, for: .chat)
+        #expect(store.gate(for: .deepseek) == .consent)
+        // 没同意之前不会把内容发给 DeepSeek
+        #expect(store.requestTier(for: .chat) == .precise)
+
+        store.setAIProcessingConsented(true)
+        #expect(store.gate(for: .deepseek) == .consent)
+        store.grantDeepSeekConsent()
+        #expect(store.gate(for: .deepseek) == .open)
+        #expect(store.requestTier(for: .chat) == .deepseek)
+        #expect(makeStore().gate(for: .deepseek) == .open)
+
+        userID = "user-2"
+        #expect(store.gate(for: .deepseek) == .consent)
+        region = .global
+        #expect(store.gate(for: .deepseek) == .open)
+
+        userID = "user-1"
+        region = .mainland
+        store.setAIProcessingConsented(false)
+        #expect(store.gate(for: .deepseek) == .consent)
+        #expect(makeStore().gate(for: .deepseek) == .consent)
+    }
+
+    @Test("余额不够精准、够 DeepSeek 时：会员提示换模型，非会员不提示")
+    func suggestsMembersOnlyTierToMembersOnly() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(AIModelTierList(defaultTier: "precise", tiers: [
+            .init(id: "precise", pointsPerTurn: 4, isAvailable: true),
+            .init(id: "deepseek", pointsPerTurn: 3, isAvailable: true, isMembersOnly: true),
+        ]))
+        api.walletResults = [.success(AIWallet(balance: 3))]
+        var access = AIMembersOnlyAccess.notMember
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        store.membersOnlyAccess = { access }
+        await store.refresh()
+        #expect(store.isExhausted(for: .chat))
+        #expect(!store.canAffordCheaperTier(for: .chat))
+        access = .member
+        #expect(store.canAffordCheaperTier(for: .chat))
     }
 
     @Test("刷新失败保留已有余额，未登录时清空余额")

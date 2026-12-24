@@ -1146,3 +1146,56 @@ enum MembershipFeatureSamples {
         AccountLocalization.string(key, locale: locale)
     }
 }
+
+// MARK: - DeepSeek
+
+/// DeepSeek 的演示：和模型选择页那张卡一样的墨海，鲸鱼自己扎下去、墨水涨满，过一会儿水再退回去，循环。
+///
+/// 没有示例数据，不写「示例」；内容靠标题和要点讲清楚，读屏跳过。
+struct DeepSeekFeatureDemo: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 墨水是否涨满。
+    @State private var isFilled = false
+
+    /// 演示区的高度。
+    private static let height: CGFloat = 200
+
+    /// 鲸鱼画板的宽度。
+    private static let whaleWidth: CGFloat = 138
+
+    var body: some View {
+        InkSeaSurface(isSelected: isFilled, seed: 67, layout: Self.layout) { _ in
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task { await play() }
+    }
+
+    /// 水面在中间偏下一点，鲸鱼居中。
+    private static func layout(_ size: CGSize) -> InkSeaLayout {
+        let whale = CGRect(
+            x: (size.width - whaleWidth) / 2,
+            y: 30,
+            width: whaleWidth,
+            height: whaleWidth * InkWhale.heightRatio
+        )
+        return InkSeaLayout(size: size, restLevel: 104, whale: whale)
+    }
+
+    /// 一轮：停一下，扎下去，涨满后停几秒，再退回来。
+    private func play() async {
+        guard !reduceMotion else {
+            isFilled = true
+            return
+        }
+        while await featureDemoPause(1.6) {
+            isFilled = true
+            guard await featureDemoPause(4.4) else { return }
+            isFilled = false
+        }
+    }
+}

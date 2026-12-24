@@ -540,8 +540,10 @@ struct VoiceTurnActions: View {
             && aiPoints?.canAffordCheaperTier(for: modelScope) == true
         let offersRetry = isLatest && !session.isProcessing && turn.failure != nil && !requiresSignIn && onRetry != nil
         let offersAccountCreation = isLatest && turn.requiresAccount
-        // 新建被免费版上限拦下：模型的回复已经说明了，回复出来后这里只放一个开通入口；开通以后不再显示
-        let offersMembership = turn.requiresMembership && turn.outcome != .processing && !turn.isUndone
+        // 新建被免费版上限拦下：模型的回复已经说明了，回复出来后这里只放一个开通入口；开通以后不再显示。
+        // 用了会员专属的模型、服务端说不是会员的最近一轮也给
+        let isMembershipMissing = turn.requiresMembership || (isLatest && turn.failure == .membershipRequired)
+        let offersMembership = isMembershipMissing && turn.outcome != .processing && !turn.isUndone
             && membership?.isMember == false && onOpenMembership != nil
         let showsButtons = isUndoable || offersManualEntry || requiresSignIn || offersAccountCreation || offersMembership
             || offersCheckIn

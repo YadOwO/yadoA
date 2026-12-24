@@ -645,6 +645,10 @@ struct VoiceSessionContractTests {
         #expect(VoiceSessionAPI.error(statusCode: 502, body: capacityExhausted) == .serviceUnavailable)
         #expect(VoiceSessionAPI.error(statusCode: 401, body: Data()) == .unauthorized)
         #expect(VoiceSessionAPI.error(statusCode: 402, body: Data()) == .insufficientPoints)
+        // 不是会员用了会员专属的模型；别的 403 仍按契约错误
+        let membershipRequired = Data(#"{"code":"MEMBERSHIP_REQUIRED","message":"x"}"#.utf8)
+        #expect(VoiceSessionAPI.error(statusCode: 403, body: membershipRequired) == .membershipRequired)
+        #expect(VoiceSessionAPI.error(statusCode: 403, body: Data()) == .invalidContract)
         #expect(VoiceSessionAPI.error(statusCode: 409, body: Data()) == .turnInvalid)
         #expect(VoiceSessionAPI.error(statusCode: 426, body: Data()) == .upgradeRequired)
         #expect(VoiceSessionAPI.error(statusCode: 400, body: Data()) == .invalidContract)
