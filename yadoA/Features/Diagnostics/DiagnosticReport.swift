@@ -16,7 +16,7 @@ nonisolated struct DiagnosticReport: Codable, Equatable, Identifiable, Sendable 
     /// 版本字段的长度上限，与服务端一致。
     static let maxVersionLength = 64
 
-    /// 只用于本地文件名和列表，不上传。
+    /// 只用于本地文件名、列表和记住哪些发过了，不上传。
     let id: UUID
 
     /// 诊断类型。
