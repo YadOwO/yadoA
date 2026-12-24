@@ -88,6 +88,68 @@ struct InkSeaMotionTests {
         }
     }
 
+    @Test("打开模型选择页：鲸鱼先整条藏在卡片底边以下，再从水里探出来，水位不变")
+    func risesOnAppear() {
+        let motion = InkSeaMotion(risesOnAppear: true)
+        let hidden = run(motion, from: 0, to: 0.4, isSelected: false)
+        #expect(hidden.whaleOffset.height == Self.layout.hiddenDepth)
+        #expect(hidden.whaleRect(layout: Self.layout).minY > Self.layout.size.height)
+
+        let rising = run(motion, from: 0.4, to: 0.8, isSelected: false)
+        #expect(rising.whaleOffset.height < hidden.whaleOffset.height)
+        #expect(rising.fill == 0)
+
+        let settled = run(motion, from: 0.8, to: 5, isSelected: false)
+        #expect(settled.fill == 0)
+        #expect(abs(settled.whaleOffset.width) < 0.5)
+        #expect(abs(settled.whaleOffset.height) < 0.5)
+        #expect(settled.drops.isEmpty)
+    }
+
+    @Test("鲸鱼还没探出来就点了 DeepSeek：水直接涨，鲸鱼接着往上游，不会先跳回水面再扎一次")
+    func selectingBeforeTheWhaleSurfaces() {
+        let motion = InkSeaMotion(risesOnAppear: true)
+        _ = run(motion, from: 0, to: 0.4, isSelected: false)
+        var previous = Self.layout.hiddenDepth
+        for step in 25 ... 360 {
+            let frame = motion.frame(
+                at: Date(timeIntervalSinceReferenceDate: Double(step) / 60),
+                isSelected: true, layout: Self.layout, isStatic: false
+            )
+            #expect(abs(frame.whaleOffset.height - previous) < 20)
+            previous = frame.whaleOffset.height
+            if step == 360 {
+                #expect(abs(frame.fill - 1) < 0.01)
+                #expect(abs(previous) < 0.5)
+            }
+        }
+    }
+
+    @Test("选中时鲸鱼换位置的那一刻，前后都整条藏在底边以下，看不见它忽然消失又冒出来")
+    func turnsBackOutOfSight() {
+        let motion = InkSeaMotion()
+        _ = run(motion, from: 0, to: 1, isSelected: false)
+        // 选中从第 1 秒开始；扎到底在 0.62 秒，之后才往回游
+        let before = run(motion, from: 1, to: 1.6, isSelected: true)
+        let after = run(motion, from: 1.6, to: 1.75, isSelected: true)
+        #expect(before.whaleRect(layout: Self.layout).minY > Self.layout.size.height - 10)
+        #expect(after.whaleRect(layout: Self.layout).minY > Self.layout.size.height)
+    }
+
+    @Test("大鲸鱼缩到卡片大小、不摆尾时，和卡片里那条的外形一样；放大后才有细笔丝")
+    func posedWhaleMatchesTheCard() {
+        let rect = Self.layout.whale
+        let scale = rect.width / InkWhale.designBounds.width
+        let pose = InkWhalePose(center: CGPoint(x: rect.midX, y: rect.midY), width: rect.width)
+        let expected = InkWhale.path.boundingRect
+            .applying(CGAffineTransform(scaleX: scale, y: scale))
+        let actual = InkWhale.figure(pose).bounds
+        #expect(abs(actual.width - expected.width) < 0.5)
+        #expect(abs(actual.height - expected.height) < 0.5)
+        #expect(!InkWhale.figure(pose).showsBristles)
+        #expect(InkWhale.figure(InkWhalePose(center: .zero, width: 330)).showsBristles)
+    }
+
     @Test("手绘鲸鱼的外形落在画板里，菜单图标跟着文字变色")
     func whaleFitsItsCanvas() {
         #expect(InkWhale.designBounds.contains(InkWhale.path.boundingRect))

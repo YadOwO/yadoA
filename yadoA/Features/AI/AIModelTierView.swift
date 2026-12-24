@@ -8,77 +8,145 @@ import SwiftUI
 /// 选中的卡片用浅底色和加粗边框标出。客户端不认识或服务端未配置好的档位不显示。
 /// 以后接入新档位时只需在 `AIModelTier` 补上文案，本页自动列出。DeepSeek 用自己的墨海卡片（`DeepSeekTierCard`）；
 /// 它是会员专属的，选中前要不要先开会员、先同意，由 `aiModelTierChooser(scope:picked:)` 处理。
+/// 前 3 次打开时，整页先是一片墨海，鲸鱼跃出水面，海再收进 DeepSeek 卡片（`DeepSeekEntrance`）。
 /// 档位列表、余额与所选档位来自根部注入的 `AIPointsStore`，下拉刷新时重新查询。
 /// 语音记账因点数不够所用档位而失败时，会话卡片和聊天页也会以弹层打开各自入口的这一页。
 struct AIModelTierView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 当前账号的 AI 点数；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
 
     /// 为哪个入口选模型。
     let scope: AIModelScope
 
+    /// 「开发」页指定放哪一版入场动画；平时不传，按次数决定。
+    var rehearsal: DeepSeekEntrance.Rehearsal?
+
     /// 用户刚点的档位，交给 `aiModelTierChooser(scope:picked:)` 处理。
     @State private var pickedTier: AIModelTier?
 
+    /// 鲸鱼的入场动画。
+    @State private var entrance = DeepSeekEntrance()
+
+    /// 页面内容的位置，入场动画里水下的那一份要和它对齐。
+    @State private var contentFrame: CGRect = .zero
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(text(scope.scopeNoteKey))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 20)
-                    .accessibilityIdentifier("ai-tier-scope-note")
-
-                if let points, let tierList = points.tierList {
-                    if tierList.selectableTiers.isEmpty {
-                        ProfileSettingsSection(nil, seed: "ai.tier.empty") {
-                            Text(text("ai.tier.empty"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 24)
-                        }
-                        .accessibilityIdentifier("ai-tier-empty")
-                    } else {
-                        ForEach(tierList.selectableTiers) { tier in
-                            let turnsLeft = points.turnsLeft(for: tier)
-                            let isSelected = tier == points.displayTier(for: scope)
-                            if tier == .deepseek {
-                                DeepSeekTierCard(tierList: tierList, turnsLeft: turnsLeft, isSelected: isSelected) {
-                                    pickedTier = tier
-                                }
-                            } else {
-                                tierCard(tier, in: tierList, turnsLeft: turnsLeft, isSelected: isSelected)
-                            }
-                        }
-                    }
-                } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 24)
+            content()
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(DeepSeekEntrance.pageSpace))
+                } action: { frame in
+                    contentFrame = frame
+                    entrance.contentMoved(to: frame.minY)
                 }
-
-                Text(text("ai.tier.footnote"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 20)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 16)
-            .padding(.bottom, 32)
         }
         // 宽屏（iPad、iPhone Duo 两栏的右栏）居中排成阅读宽度，不铺满整栏
         .readableContentWidth()
         .paperPage()
+        .overlay {
+            if entrance.isRunning {
+                DeepSeekEntranceOverlay(entrance: entrance, contentFrame: contentFrame) {
+                    content(isSubmergedCopy: true)
+                }
+            }
+        }
+        .coordinateSpace(.named(DeepSeekEntrance.pageSpace))
+        // 入场动画不挡操作：点一下就快进到底，点到的卡片照样选上
+        .simultaneousGesture(
+            TapGesture().onEnded { entrance.hurry() },
+            including: entrance.isRunning ? .all : .subviews
+        )
+        .onAppear { beginEntrance() }
+        .onDisappear { entrance.finish() }
         .navigationTitle(text(scope.titleKey))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // 标题还淹在墨海里时换成纸色，水退过去就还给系统
+            if entrance.isTitleUnderwater {
+                ToolbarItem(placement: .principal) {
+                    Text(text(scope.titleKey))
+                        .font(.headline)
+                        .foregroundStyle(Color(.onInkSea))
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+        }
         .refreshable { await points?.refresh() }
         .aiModelTierChooser(scope: scope, picked: $pickedTier)
         // 只跟用户的选择震动；刷新后默认档位变化引起的勾选变化不震
         .appHaptic(.selection, trigger: points?.selectedTier(for: scope))
+    }
+
+    /// 页面出现时决定放不放完整的入场动画。
+    private func beginEntrance() {
+        let hasDeepSeek = points?.tierList?.selectableTiers.contains(.deepseek) == true
+        entrance.begin(
+            canPlayFull: hasDeepSeek && !reduceMotion,
+            isUsingDeepSeek: points?.displayTier(for: scope) == .deepseek,
+            rehearsal: rehearsal
+        )
+    }
+
+    // MARK: - 页面内容
+
+    /// 说明、各档位的卡片和页尾。
+    ///
+    /// - Parameter isSubmergedCopy: 是否为入场动画里泡在水下的那一份；那一份不接触摸。
+    private func content(isSubmergedCopy: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(text(scope.scopeNoteKey))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+                .accessibilityIdentifier("ai-tier-scope-note")
+
+            if let points, let tierList = points.tierList {
+                if tierList.selectableTiers.isEmpty {
+                    ProfileSettingsSection(nil, seed: "ai.tier.empty") {
+                        Text(text("ai.tier.empty"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 24)
+                    }
+                    .accessibilityIdentifier("ai-tier-empty")
+                } else {
+                    ForEach(tierList.selectableTiers) { tier in
+                        let turnsLeft = points.turnsLeft(for: tier)
+                        let isSelected = tier == points.displayTier(for: scope)
+                        if tier == .deepseek {
+                            DeepSeekTierCard(
+                                tierList: tierList,
+                                turnsLeft: turnsLeft,
+                                isSelected: isSelected,
+                                entrance: entrance,
+                                isSubmergedCopy: isSubmergedCopy
+                            ) {
+                                pickedTier = tier
+                            }
+                        } else {
+                            tierCard(tier, in: tierList, turnsLeft: turnsLeft, isSelected: isSelected)
+                        }
+                    }
+                }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            }
+
+            Text(text("ai.tier.footnote"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 32)
     }
 
     // MARK: - 卡片

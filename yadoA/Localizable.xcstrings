@@ -32108,6 +32108,121 @@
         }
       }
     },
+    "developer.entrance.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play full version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放完整版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放完整版"
+          }
+        }
+      }
+    },
+    "developer.entrance.brief" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play short version"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放短版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放短版"
+          }
+        }
+      }
+    },
+    "developer.entrance.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full version shown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整版已放次数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整版已播次數"
+          }
+        }
+      }
+    },
+    "developer.entrance.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start counting again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次数清零"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次數歸零"
+          }
+        }
+      }
+    },
+    "developer.entrance.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playing it here does not use up a showing. After starting over, opening the page the normal way shows the full version 3 more times. It will not play with Reduce Motion on, or before the model list has loaded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这里播放不占次数。次数清零后，从正常入口进模型选择页，又能看 3 次完整版。系统开着「减弱动态效果」，或模型列表还没取到时，不播放。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這裡播放不佔次數。次數歸零後，從正常入口進模型選擇頁，又能看 3 次完整版。系統開著「減少動態效果」，或模型列表還沒取得時，不播放。"
+          }
+        }
+      }
+    },
     "developer.checkIn.cardUsed" : {
       "comment" : "开发页签到测试：昨天漏签且本月补签卡已用；%@ 为连签天数",
       "extractionState" : "manual",
@@ -61753,6 +61868,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預算測試"
+          }
+        }
+      }
+    },
+    "developer.section.entrance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek Entrance"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 入场动画"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 入場動畫"
           }
         }
       }
