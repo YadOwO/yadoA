@@ -35895,6 +35895,126 @@
         }
       }
     },
+    "feedback.image.expired" : {
+      "comment" : "反馈里的图片过了 180 天保存期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片已过期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片已過期"
+          }
+        }
+      }
+    },
+    "feedback.image.label" : {
+      "comment" : "读屏时反馈里的一张图片",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片"
+          }
+        }
+      }
+    },
+    "feedback.image.notice" : {
+      "comment" : "反馈输入栏加了图片后的说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you and our team can see your images. They're deleted after 180 days. Cover any amounts you'd rather not share."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片只有你和我们能看到，180 天后自动删除。不想露出的金额可以先涂掉。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片只有你和我們看得到，180 天後自動刪除。不想露出的金額可以先塗掉。"
+          }
+        }
+      }
+    },
+    "feedback.image.retry" : {
+      "comment" : "反馈里的图片没加载出来，点一下重试",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点一下重试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下重試"
+          }
+        }
+      }
+    },
+    "feedback.image.tooLarge" : {
+      "comment" : "选的图片原图超过 50 MB",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That image is over 50 MB. Try another one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片超过 50 MB，请换一张"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片超過 50 MB，請換一張"
+          }
+        }
+      }
+    },
     "feedback.input.overflow" : {
       "comment" : "反馈正文超出字数上限时的提示，%@ 为超出的字数",
       "extractionState" : "manual",

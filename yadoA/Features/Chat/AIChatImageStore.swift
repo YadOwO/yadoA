@@ -104,6 +104,18 @@ nonisolated enum AIChatImageProcessor {
     /// - Parameter data: 原始图片数据。
     /// - Returns: 不超过 `VoiceSessionLimits.maxImageBytes` 的 JPEG；图片无法解码或压不到上限内时为 `nil`。
     static func compressedJPEG(from data: Data) -> Data? {
+        compressedJPEG(from: data, maxPixelSize: maxPixelSize, maxBytes: VoiceSessionLimits.maxImageBytes, qualities: qualities)
+    }
+
+    /// 按给定的尺寸和体积上限压缩一张图片，意见反馈的图片也用它。重新编码时不带原图的拍摄地点等信息。
+    ///
+    /// - Parameters:
+    ///   - data: 原始图片数据。
+    ///   - maxPixelSize: 最长边的像素上限；原图更小时不放大。
+    ///   - maxBytes: 体积上限。
+    ///   - qualities: 依次尝试的 JPEG 质量，第一个不超过体积上限的就用。
+    /// - Returns: 压缩好的 JPEG；图片无法解码或压不到上限内时为 `nil`。
+    static func compressedJPEG(from data: Data, maxPixelSize: Int, maxBytes: Int, qualities: [CGFloat]) -> Data? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -113,7 +125,7 @@ nonisolated enum AIChatImageProcessor {
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         for quality in qualities {
-            if let jpeg = encodeJPEG(image, quality: quality), jpeg.count <= VoiceSessionLimits.maxImageBytes {
+            if let jpeg = encodeJPEG(image, quality: quality), jpeg.count <= maxBytes {
                 return jpeg
             }
         }

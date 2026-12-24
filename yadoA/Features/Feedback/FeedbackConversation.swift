@@ -12,7 +12,7 @@ final class FeedbackConversation {
         /// 消息 ID；重发时沿用，服务端据此去重。
         let id: UUID
 
-        /// 去掉首尾空白后的正文。
+        /// 去掉首尾空白后的正文；只发图片时为空。
         let content: String
 
         /// 在本机点发送的时间。
@@ -20,6 +20,12 @@ final class FeedbackConversation {
 
         /// 随这条消息附带的诊断；重发时带同一批。
         let diagnostics: [FeedbackDiagnostic]
+
+        /// 随这条消息发的图片，按显示顺序。
+        var images: [FeedbackImageUpload] = []
+
+        /// 已经传上去的图片；重发时跳过它们。
+        var uploadedImageIDs: Set<UUID> = []
 
         /// 是否发送失败，等用户重发或删除。
         var isFailed: Bool
@@ -57,6 +63,9 @@ final class FeedbackConversation {
 
     /// 最近一次发送失败的原因；界面提示后调用 `dismissSendFailure()` 清除。
     private(set) var sendFailure: FeedbackAPIError?
+
+    /// 取过或刚发出的图片，只放内存；内存紧张时系统自动清掉，再看时重新取。
+    private let imageCache = NSCache<NSUUID, NSData>()
 
     /// 已经上报给服务端的已读位置。
     private var reportedReadSeq: Int64 = 0
@@ -120,12 +129,25 @@ final class FeedbackConversation {
     /// 发送一条消息：先显示在对话末尾，服务端确认后并入已保存的消息；失败时留在原处等用户重发或删除。
     ///
     /// - Parameters:
-    ///   - text: 输入框里的原文；去掉首尾空白后为空或超出上限时不发送。
+    ///   - text: 输入框里的原文；文字和图片都没有，或文字超出上限时不发送。
+    ///   - images: 压缩好的图片，默认没有。
     ///   - clientInfo: 发送时的设备信息。
     ///   - diagnostics: 随这条消息附带的诊断，默认不附带。
-    func send(_ text: String, clientInfo: FeedbackClientInfo, diagnostics: [FeedbackDiagnostic] = []) async {
-        guard FeedbackComposer.canSend(text) else { return }
-        let message = OutgoingMessage(id: UUID(), content: FeedbackComposer.content(from: text), createdAt: .now, diagnostics: diagnostics, isFailed: false)
+    func send(
+        _ text: String,
+        images: [FeedbackImageUpload] = [],
+        clientInfo: FeedbackClientInfo,
+        diagnostics: [FeedbackDiagnostic] = []
+    ) async {
+        guard FeedbackComposer.canSend(text, hasImages: !images.isEmpty) else { return }
+        let message = OutgoingMessage(
+            id: UUID(),
+            content: FeedbackComposer.content(from: text),
+            createdAt: .now,
+            diagnostics: diagnostics,
+            images: images,
+            isFailed: false
+        )
         outgoing.append(message)
         await deliver(message.id, clientInfo: clientInfo)
     }
@@ -151,6 +173,20 @@ final class FeedbackConversation {
         sendFailure = nil
     }
 
+    /// 取一张图片：自己刚发的和看过的直接用内存里的，其余从服务端取。
+    ///
+    /// - Parameter id: 图片 ID。
+    /// - Returns: JPEG 数据。
+    /// - Throws: `FeedbackAPIError`；过了保存期时为 `.notFound`。
+    func imageData(for id: UUID) async throws -> Data {
+        if let cached = imageCache.object(forKey: id as NSUUID) {
+            return cached as Data
+        }
+        let data = try await api.fetchImage(id)
+        imageCache.setObject(data as NSData, forKey: id as NSUUID)
+        return data
+    }
+
     /// 对话里最后一条的 ID，用于有新消息时滚到底部。
     var lastItemID: UUID? {
         outgoing.last?.id ?? messages.last?.id
@@ -158,7 +194,7 @@ final class FeedbackConversation {
 
     // MARK: - 私有方法
 
-    /// 发出一条待确认的消息。
+    /// 发出一条待确认的消息：先逐张传还没传的图片，再发消息。
     ///
     /// - Parameters:
     ///   - id: 待确认消息的 ID。
@@ -168,11 +204,31 @@ final class FeedbackConversation {
         outgoing[index].isFailed = false
         let message = outgoing[index]
         do {
-            let saved = try await api.send(FeedbackSendRequest(id: message.id, content: message.content, clientInfo: clientInfo, diagnostics: message.diagnostics))
+            for image in message.images where !message.uploadedImageIDs.contains(image.id) {
+                try await api.uploadImage(image)
+                if let current = outgoing.firstIndex(where: { $0.id == id }) {
+                    outgoing[current].uploadedImageIDs.insert(image.id)
+                }
+            }
+            let saved = try await api.send(FeedbackSendRequest(
+                id: message.id,
+                content: message.content,
+                clientInfo: clientInfo,
+                diagnostics: message.diagnostics,
+                imageIDs: message.images.map(\.id)
+            ))
+            // 刚发的图片手上就有，不用再从服务端取一遍
+            for image in message.images {
+                imageCache.setObject(image.jpeg as NSData, forKey: image.id as NSUUID)
+            }
             merge([saved])
         } catch {
             if let failedIndex = outgoing.firstIndex(where: { $0.id == id }) {
                 outgoing[failedIndex].isFailed = true
+                // 服务端把传过的图片清掉了：重发时全部重新传
+                if error as? FeedbackAPIError == .imageMissing {
+                    outgoing[failedIndex].uploadedImageIDs = []
+                }
             }
             sendFailure = error as? FeedbackAPIError ?? .network
         }
