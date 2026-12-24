@@ -366,6 +366,39 @@ struct MembershipStoreTests {
         #expect(api.guestRegions.isEmpty)
     }
 
+    @Test("会员专属的模型：当前账号是会员才能用；会员在别的芽豆账号上、或还没登录时要换账号")
+    func membersOnlyAccessFollowsAccount() async {
+        let notMember = makeStore(api: FakeMembershipAPI(page: page(membership: nil)), storeKit: FakeMembershipStoreKit()) { _ in
+            .deferred(nil)
+        }
+        await notMember.refresh()
+        #expect(notMember.membersOnlyAccess == .notMember)
+
+        let mineKit = FakeMembershipStoreKit()
+        mineKit.entitlements = [entitlement(token: Self.token)]
+        let mine = makeStore(api: FakeMembershipAPI(page: page(membership: nil)), storeKit: mineKit) { _ in .deferred(nil) }
+        await mine.refresh()
+        #expect(mine.membersOnlyAccess == .member)
+
+        let foreignKit = FakeMembershipStoreKit()
+        foreignKit.entitlements = [entitlement(token: Self.otherToken)]
+        let foreign = makeStore(api: FakeMembershipAPI(page: page(membership: nil)), storeKit: foreignKit) { _ in
+            .deferred(.otherAccount)
+        }
+        await foreign.refresh()
+        #expect(foreign.isMember)
+        #expect(foreign.membersOnlyAccess == .otherAccount)
+
+        let signedOutKit = FakeMembershipStoreKit()
+        signedOutKit.entitlements = [entitlement(token: Self.token)]
+        let signedOut = makeStore(
+            api: FakeMembershipAPI(page: page(membership: nil)), storeKit: signedOutKit, userID: nil
+        ) { _ in .deferred(nil) }
+        await signedOut.refresh()
+        #expect(signedOut.isMember)
+        #expect(signedOut.membersOnlyAccess == .otherAccount)
+    }
+
     // MARK: - 回归优惠
 
     @Test("回归优惠：Apple 说能用的那一档带上它，并且压过新人首期优惠；没资格的一档不受影响")

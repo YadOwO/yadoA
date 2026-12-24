@@ -28,6 +28,9 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     /// 预算页的分类预算：给餐饮、购物这些单独设每月预算。每月总预算免费。
     case categoryBudgets
 
+    /// 会员专属的模型 DeepSeek；非会员在模型选择页或聊天页的模型菜单里点它时演示。
+    case deepSeek
+
     var id: String { rawValue }
 
     /// 演示页大标题的本地化键。
@@ -40,7 +43,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
     var pointKeys: [String] {
         let count = switch self {
         case .categoryBreakdown, .assetAnalysis, .subscriptions, .foreignCurrency, .yearReport, .excelExport: 3
-        case .recurringRules, .categoryBudgets: 2
+        case .recurringRules, .categoryBudgets, .deepSeek: 2
         }
         return (1 ... count).map { "membership.preview.\(rawValue).point\($0)" }
     }
@@ -50,7 +53,7 @@ enum MembershipFeature: String, Identifiable, CaseIterable {
         switch self {
         case .subscriptions: MembershipLimits.freeSubscriptions
         case .recurringRules: MembershipLimits.freeRecurringRules
-        case .categoryBreakdown, .assetAnalysis, .foreignCurrency, .yearReport, .excelExport, .categoryBudgets: nil
+        case .categoryBreakdown, .assetAnalysis, .foreignCurrency, .yearReport, .excelExport, .categoryBudgets, .deepSeek: nil
         }
     }
 }
@@ -64,9 +67,14 @@ extension View {
     /// - Parameters:
     ///   - feature: 要演示的功能。
     ///   - isPresented: 是否显示。
+    ///   - onDismiss: 演示收起后要做的事；开没开通都会调用，由调用方自己看会员状态。
     /// - Returns: 带演示弹层的视图。
-    func membershipFeaturePreview(_ feature: MembershipFeature, isPresented: Binding<Bool>) -> some View {
-        sheet(isPresented: isPresented) {
+    func membershipFeaturePreview(
+        _ feature: MembershipFeature,
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil
+    ) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
             MembershipFeaturePreviewSheet(feature: feature)
         }
     }
@@ -78,6 +86,8 @@ extension View {
 /// 演示区右上角写「示例」，免得以为是自己的账；演示不能点、不震动，读屏只念一句「示例演示」，内容靠标题和要点讲清楚。
 struct MembershipFeaturePreviewSheet: View {
     @Environment(MembershipStore.self) private var store: MembershipStore?
+    /// AI 点数，DeepSeek 的要点里要写每句几点；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
@@ -227,14 +237,16 @@ struct MembershipFeaturePreviewSheet: View {
             ExcelExportFeatureDemo()
         case .categoryBudgets:
             CategoryBudgetsFeatureDemo()
+        case .deepSeek:
+            DeepSeekFeatureDemo()
         }
     }
 
     /// 打勾的要点，红勾在演示放完一轮前依次写出。
     private var points: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(feature.pointKeys.enumerated()), id: \.element) { index, key in
-                MembershipFeaturePoint(text: formatted(key), delay: 0.5 + Double(index) * 0.16)
+            ForEach(Array(pointTexts.enumerated()), id: \.offset) { index, point in
+                MembershipFeaturePoint(text: point, delay: 0.5 + Double(index) * 0.16)
             }
         }
         .padding(.horizontal, 6)
@@ -273,6 +285,17 @@ struct MembershipFeaturePreviewSheet: View {
     }
 
     // MARK: - 文案
+
+    /// 打勾的几条要点；DeepSeek 的两条带点数，按服务端给的现算，还没取到档位列表时不写。
+    private var pointTexts: [String] {
+        guard feature == .deepSeek else { return feature.pointKeys.map { formatted($0) } }
+        let tierList = aiPoints?.tierList
+        let monthlyPoints = store?.monthlyPoints ?? MembershipStore.defaultMonthlyPoints
+        return [
+            DeepSeekTierValue.cost(in: tierList, locale: locale),
+            DeepSeekTierValue.monthly(points: monthlyPoints, in: tierList, locale: locale),
+        ].compactMap(\.self)
+    }
 
     /// 一句话说明：订阅、周期记账带上免费版上限，外币写账本币种的名字。
     private var detailText: String {

@@ -180,6 +180,10 @@ enum ScreenshotAutoBookkeeper {
             if let fingerprint { duplicates.finish(fingerprint, isRecorded: false, transactionID: nil) }
             return .failed(failedText(VoiceSessionFailure.serviceUnavailable.message(locale: locale), locale: locale))
         }
+        if turn.outcome == .failed(.membershipRequired) {
+            // 会员专属的模型用不了：下一张截图换回别的模型
+            aiPoints.noteMembersOnlyRefused()
+        }
         let result = outcome(of: turn, locale: locale)
         if let fingerprint {
             duplicates.finish(

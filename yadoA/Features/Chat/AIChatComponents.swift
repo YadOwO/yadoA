@@ -140,29 +140,19 @@ struct AIChatThinkingIndicator: View {
     /// 当前在做什么。
     let text: String
 
+    /// 这一轮是不是交给 DeepSeek：是的话换成小鲸鱼沿着墨线游。
+    var isDeepSeek = false
+
     /// 走完一程的时长。
     private static let period: TimeInterval = 1.5
 
     var body: some View {
         HStack(spacing: 10) {
-            TimelineView(.animation(paused: reduceMotion)) { timeline in
-                Canvas { context, size in
-                    let progress = reduceMotion ? 1 : Self.progress(at: timeline.date)
-                    let path = Self.inkLine(in: CGRect(origin: .zero, size: size))
-                    let drawn = path.trimmedPath(from: 0, to: progress)
-                    context.stroke(
-                        drawn,
-                        with: .color(.secondary),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round)
-                    )
-                    if let point = drawn.currentPoint {
-                        let bean = CGRect(x: point.x - 4.5, y: point.y - 4.5, width: 9, height: 9)
-                        context.fill(Path(ellipseIn: bean), with: .color(Color(.ledgerRed)))
-                    }
-                }
+            if isDeepSeek {
+                InkWhaleSwim()
+            } else {
+                beanLine
             }
-            .frame(width: 96, height: 26)
-            .accessibilityHidden(true)
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -170,6 +160,28 @@ struct AIChatThinkingIndicator: View {
                 .animation(.easeOut(duration: 0.2), value: text)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// 一颗红豆沿着手写的墨线来回走。
+    private var beanLine: some View {
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let progress = reduceMotion ? 1 : Self.progress(at: timeline.date)
+                let path = Self.inkLine(in: CGRect(origin: .zero, size: size))
+                let drawn = path.trimmedPath(from: 0, to: progress)
+                context.stroke(
+                    drawn,
+                    with: .color(.secondary),
+                    style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                )
+                if let point = drawn.currentPoint {
+                    let bean = CGRect(x: point.x - 4.5, y: point.y - 4.5, width: 9, height: 9)
+                    context.fill(Path(ellipseIn: bean), with: .color(Color(.ledgerRed)))
+                }
+            }
+        }
+        .frame(width: 96, height: 26)
+        .accessibilityHidden(true)
     }
 
     /// 这一刻墨线写到哪里：来回走，两端放慢。

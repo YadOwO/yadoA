@@ -471,7 +471,7 @@ struct AIChatView: View {
                 onEntranceFinished: { finishEntrance(of: row) }
             )
             if isProcessing, let status = processingStatus(of: row) {
-                AIChatThinkingIndicator(text: status)
+                AIChatThinkingIndicator(text: status, isDeepSeek: row.liveTurn?.tier == .deepseek)
             }
             if let turn = row.liveTurn, let session {
                 liveControls(turn: turn, session: session)

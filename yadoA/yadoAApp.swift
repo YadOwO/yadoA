@@ -52,6 +52,8 @@ struct yadoAApp: App {
         _aiPointsShop = State(initialValue: aiPointsShop)
         let membership = Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed)
         _membership = State(initialValue: membership)
+        // 会员专属的模型（DeepSeek）：选模型和每句话取档位时现读会员状态
+        aiPoints.membersOnlyAccess = { [weak membership] in membership?.membersOnlyAccess ?? .notMember }
         _offerCodes = State(initialValue: OfferCodeRedeemer(shop: aiPointsShop, membership: membership))
         // 快捷指令在后台拉起 App 截图记账时没有界面环境，从这里取同一份状态
         ScreenshotAutoBookkeepingDependencies.shared.register(

@@ -331,6 +331,7 @@ extension VoiceSessionFailure {
         case let .rateLimited(isDaily): isDaily ? "voice.failure.rateLimitedDaily" : "voice.failure.rateLimited"
         case .sessionTooLong: "voice.failure.sessionTooLong"
         case .insufficientPoints: "voice.failure.insufficientPoints"
+        case .membershipRequired: "voice.failure.membershipRequired"
         case .capacityExhausted: "voice.failure.capacityExhausted"
         case .aiPaused: "voice.failure.aiPaused"
         case .turnInvalid: "voice.failure.turnInvalid"

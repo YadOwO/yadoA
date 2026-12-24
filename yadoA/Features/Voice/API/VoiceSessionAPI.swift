@@ -20,6 +20,9 @@ enum VoiceSessionAPIError: Error, Equatable {
     /// AI 点数不足，服务端没有调用模型。
     case insufficientPoints
 
+    /// 选的是会员专属的模型，而服务端认定当前账号不是会员；没有调用模型、没有扣点。
+    case membershipRequired
+
     /// AI 服务今天的总量已用完，服务端没有调用模型。
     case capacityExhausted
 
@@ -118,6 +121,9 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
 
     /// 管理员暂停了 AI 时的错误码，与 yado_ai `shared/errors.ts` 一致。
     static let aiPausedCode = "AI_PAUSED"
+
+    /// 不是会员却用了会员专属模型时，服务端 403 的错误码。
+    static let membershipRequiredCode = "MEMBERSHIP_REQUIRED"
 
     /// 管理员暂停了 AI 时，语音会话回复里 `reason` 的取值，与 yado_ai 语音会话的响应契约一致。
     static let aiPausedReason = "ai_paused"
@@ -364,6 +370,9 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
             return isGuest ? .serviceUnavailable : .unauthorized
         case 402:
             return .insufficientPoints
+        case 403:
+            let code = (try? JSONDecoder().decode(VoiceSessionErrorBody.self, from: body))?.code
+            return code == membershipRequiredCode ? .membershipRequired : .invalidContract
         case 409:
             return .turnInvalid
         case 413:

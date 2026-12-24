@@ -543,6 +543,7 @@ private struct AIChatMicButton: View {
 /// 输入栏里的对话模型：显示当前档位的名称，点开列出各档位和每句扣几点，勾选的就是本页在用的，最下面可以比较模型。
 ///
 /// 只改聊天页发出的话，快捷语音的模型不受影响。档位列表还没取到、或可选的档位不到两个时不显示。
+/// 用着 DeepSeek 时名称前面有一条小鲸鱼；点会员专属的档位时，要不要先开会员、先同意由 `aiModelTierChooser(scope:picked:)` 处理。
 private struct AIChatModelMenu: View {
     @Environment(\.locale) private var locale
     /// 当前账号的 AI 点数，提供档位列表和 AI 对话所选的档位；预览中没有注入时为 nil。
@@ -550,6 +551,9 @@ private struct AIChatModelMenu: View {
 
     /// 打开模型比较页。
     let onCompare: () -> Void
+
+    /// 用户刚点的档位，交给 `aiModelTierChooser(scope:picked:)` 处理。
+    @State private var pickedTier: AIModelTier?
 
     var body: some View {
         if let aiPoints, let tierList = aiPoints.tierList, tierList.selectableTiers.count > 1 {
@@ -559,13 +563,11 @@ private struct AIChatModelMenu: View {
                     text(AIModelScope.chat.titleKey),
                     selection: Binding(
                         get: { current },
-                        set: { tier in
-                            if let tier { aiPoints.selectTier(tier, for: .chat) }
-                        }
+                        set: { pickedTier = $0 }
                     )
                 ) {
                     ForEach(tierList.selectableTiers) { tier in
-                        Label(title(of: tier, in: tierList), systemImage: tier.symbol)
+                        menuItem(tier, in: tierList)
                             .tag(Optional(tier))
                     }
                 }
@@ -576,6 +578,10 @@ private struct AIChatModelMenu: View {
                 }
             } label: {
                 HStack(spacing: 4) {
+                    if current == .deepseek {
+                        InkWhaleIcon(width: 21)
+                            .padding(.trailing, 2)
+                    }
                     // 客户端不认识服务端默认档位时不冒充成别的档位，只写“对话模型”
                     Text(text(current?.titleKey ?? AIModelScope.chat.titleKey))
                         .lineLimit(1)
@@ -599,21 +605,43 @@ private struct AIChatModelMenu: View {
             .accessibilityIdentifier("voice-chat-model")
             // 只跟用户的选择震动；刷新后默认档位变化不震
             .appHaptic(.selection, trigger: aiPoints.selectedTier(for: .chat))
+            .aiModelTierChooser(scope: .chat, picked: $pickedTier)
         }
     }
 
-    /// 菜单里一个档位的文字，例如“精准 · 每句 2 点”；服务端没给点数时只有名称。
+    /// 菜单里的一个档位；DeepSeek 的图标是手绘鲸鱼，系统菜单只认图片，所以用画好的那张。
+    ///
+    /// - Parameters:
+    ///   - tier: 档位。
+    ///   - tierList: 服务端的档位列表。
+    private func menuItem(_ tier: AIModelTier, in tierList: AIModelTierList) -> some View {
+        Label {
+            Text(title(of: tier, in: tierList))
+        } icon: {
+            if tier == .deepseek {
+                Image(uiImage: InkWhale.menuImage)
+            } else {
+                Image(systemName: tier.symbol)
+            }
+        }
+    }
+
+    /// 菜单里一个档位的文字，例如“精准 · 每句 2 点”，会员专属的后面写明“会员专属”；服务端没给点数时没有点数。
     ///
     /// - Parameters:
     ///   - tier: 档位。
     ///   - tierList: 服务端的档位列表，用来取每句点数。
     private func title(of tier: AIModelTier, in tierList: AIModelTierList) -> String {
-        let name = text(tier.titleKey)
-        guard let points = tierList.pointsPerTurn(for: tier.rawValue) else { return name }
-        let perTurn = AccountLocalization.formatted(
-            "ai.tier.perTurn", value: points.formatted(.number.locale(locale)), locale: locale
-        )
-        return "\(name) · \(perTurn)"
+        var parts = [text(tier.titleKey)]
+        if let points = tierList.pointsPerTurn(for: tier.rawValue) {
+            parts.append(AccountLocalization.formatted(
+                "ai.tier.perTurn", value: points.formatted(.number.locale(locale)), locale: locale
+            ))
+        }
+        if tierList.isMembersOnly(tier) {
+            parts.append(text("ai.tier.membersOnly"))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func text(_ key: String) -> String {

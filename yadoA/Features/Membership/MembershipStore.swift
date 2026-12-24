@@ -255,6 +255,16 @@ final class MembershipStore {
         return false
     }
 
+    /// 当前登录的账号能不能用会员专属的模型（DeepSeek）。
+    ///
+    /// 用模型时由服务端按登录的芽豆账号核对会员，不看这台设备的 Apple 账号：会员绑在另一个芽豆账号上、或还没登录时，
+    /// 本机功能照样解锁，但模型用不了。
+    var membersOnlyAccess: AIMembersOnlyAccess {
+        guard isMember else { return .notMember }
+        if isUnlockedForTesting || debugOverride == .member { return .member }
+        return membership?.pointsRecipient == .currentAccount ? .member : .otherAccount
+    }
+
     /// 是否在「我的」页头和首页汇总框上显示会员身份（墨圈、会员印、「芽豆账本会员」一行）。
     ///
     /// 真会员和开发页指定的会员显示；UI 自动化和宣传图的「一律当作会员」只为解锁功能，不盖印，截图里的首页和「我的」页保持原样。

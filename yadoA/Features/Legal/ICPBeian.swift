@@ -102,12 +102,16 @@ struct ICPBeianLink: View {
 
 /// 中国大陆生成式 AI 算法备案公示信息及展示规则。
 ///
-/// 仅面向中国大陆地区展示（港澳台及海外不展示），标明所调用的大模型及网信办算法备案编号。
+/// 仅面向中国大陆地区展示（港澳台及海外不展示），标明所调用的大模型及网信办算法备案编号：
+/// 普通和精准用通义千问，会员专属的那一档用 DeepSeek。
 nonisolated enum AIAlgorithmFiling {
     /// 通义千问大模型的网信办算法备案编号。
     static let number = "网信算备330110507206401230035号"
 
-    /// 算法备案说明文案的本地化键（`%@` 替换为 `number`）。
+    /// DeepSeek 大模型的网信办算法备案编号（服务技术支持者），见 DeepSeek 官网「模型原理与训练方法说明」。
+    static let deepSeekNumber = "网信算备110108970550101240011号"
+
+    /// 算法备案说明文案的本地化键（依次替换为 `number`、`deepSeekNumber`）。
     static let noticeLocalizationKey = "legal.ai_algorithm_filing"
 
     /// 按当前界面语言生成完整的算法备案说明文案。
@@ -115,7 +119,12 @@ nonisolated enum AIAlgorithmFiling {
     /// - Parameter locale: App 当前语言环境。
     /// - Returns: 本地化后的模型来源与算法备案号说明。
     static func notice(locale: Locale) -> String {
-        AccountLocalization.formatted(noticeLocalizationKey, value: number, locale: locale)
+        String(
+            format: AccountLocalization.string(noticeLocalizationKey, locale: locale),
+            locale: locale,
+            number,
+            deepSeekNumber
+        )
     }
 
     /// 当前是否需要展示中国大陆算法备案号。
