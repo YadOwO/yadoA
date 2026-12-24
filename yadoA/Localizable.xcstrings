@@ -12085,19 +12085,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What you say, type or send as a picture goes to AI along with the related accounts, categories and transactions, %@. It’s used only for this entry, and the {app} servers don’t keep it."
+            "value" : "What you say, type or send as a picture goes to AI along with the related accounts, categories and transactions, %@. {app} uses it only for this entry and doesn’t keep it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你说的话、打的字和发的图，会连同相关的账户、分类和收支一起发给 AI 处理，%@。只用来记这一笔，芽豆的服务器处理完不保存。"
+            "value" : "你说的话、打的字和发的图，会连同相关的账户、分类和收支一起发给 AI 处理，%@。芽豆只用来记这一笔，处理完不保存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你說的話、打的字和傳的圖，會連同相關的帳戶、分類和收支一起傳給 AI 處理，%@。只用來記這一筆，芽豆的伺服器處理完不保存。"
+            "value" : "你說的話、打的字和傳的圖，會連同相關的帳戶、分類和收支一起傳給 AI 處理，%@。芽豆只用來記這一筆，處理完不保存。"
           }
         }
       }
@@ -12122,6 +12122,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "處理方是中國境內的第三方模型服務商"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.recipient.mainland.deepseek" : {
+      "comment" : "首次使用 AI 记账小卡正文里的半句「发给谁」，广州服务器（中国大陆）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "handled by Alibaba Cloud Model Studio, or by DeepSeek when a member chooses that model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "处理方是阿里云百炼，会员选 DeepSeek 时是深度求索"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "處理方是阿里雲百煉，會員選 DeepSeek 時是深度求索"
+          }
+        }
+      }
+    },
+    "ai.consent.prompt.deepseekNote" : {
+      "comment" : "首次使用 AI 记账小卡正文下面的一句，广州服务器（中国大陆）：DeepSeek 可能拿去改进模型",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek may use de-identified content to improve its models. Nothing goes to DeepSeek unless you choose it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 可能会把去掉身份的内容用来改进它的模型；不选它，就不会发给它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DeepSeek 可能會把去掉身分的內容用來改進它的模型；不選它，就不會傳給它。"
           }
         }
       }
@@ -12205,19 +12253,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content goes to the {app} servers in mainland China first, which then pass it to third-party model providers in China for processing. See the [Third-Party Sharing List](yadoa-legal://sharing) for who they are. Your account identifier is not sent to the model providers."
+            "value" : "This content goes to the {app} servers in mainland China first, which then pass it to a third-party model provider in China: Alibaba Cloud Model Studio by default, or DeepSeek when a member chooses the DeepSeek model. DeepSeek may use de-identified content to improve its models. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to the model providers."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些内容先发到芽豆在中国境内的服务器，再转给中国境内的第三方模型服务商处理，具体是哪几家见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给模型服务商。"
+            "value" : "这些内容先发到芽豆在中国境内的服务器，再转给中国境内的第三方模型服务商处理：平时是阿里云百炼，会员选了 DeepSeek 时是深度求索。DeepSeek 可能会把去掉身份的内容用来改进它的模型。详情见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给模型服务商。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些內容先傳到芽豆在中國境內的伺服器，再轉給中國境內的第三方模型服務商處理，具體是哪幾家請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給模型服務商。"
+            "value" : "這些內容先傳到芽豆在中國境內的伺服器，再轉給中國境內的第三方模型服務商處理：平時是阿里雲百煉，會員選了 DeepSeek 時是深度求索。DeepSeek 可能會把去掉身分的內容用來改進它的模型。詳情請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給模型服務商。"
           }
         }
       }

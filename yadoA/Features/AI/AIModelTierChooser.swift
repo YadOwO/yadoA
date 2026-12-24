@@ -106,6 +106,7 @@ private struct AIModelTierChooserModifier: ViewModifier {
 
 /// 大陆第一次选 DeepSeek 时的同意小卡：说清内容发给谁、发什么，同意后才选中。
 ///
+/// 只问以前同意“AI 记账说明”时还没写到 DeepSeek 的人；现在的说明里已经写明，同意过的不会再看到这张卡。
 /// 和 AI 记账说明同一种样子（`LightConsentPrompt` 贴底小弹层）。点「先不用」或下滑关掉都不改模型。
 private struct DeepSeekConsentSheet: View {
     @Environment(\.locale) private var locale

@@ -1170,7 +1170,46 @@ struct AIPointsTests {
         #expect(store.requestTier(for: .quickVoice) == .deepseek)
     }
 
-    @Test("大陆选 DeepSeek 要单独同意：按账号和地区记，重启后还在，撤回 AI 记账说明时一起撤；其他地区不另问")
+    @Test("大陆同意写明了 DeepSeek 的 AI 记账说明后，选 DeepSeek 不再问；撤回一起撤，再同意又都有了")
+    func consentCoveringDeepSeekAsksOnce() {
+        let defaults = UserDefaults.isolated()
+        var userID = "user-1"
+        var region = ServerRegion.mainland
+        func makeStore() -> AIPointsStore {
+            let store = AIPointsStore(
+                api: FakeAIBillingAPI(), defaults: defaults,
+                currentUserID: { userID }, currentServerRegion: { region }
+            )
+            store.membersOnlyAccess = { .member }
+            return store
+        }
+        let store = makeStore()
+        store.setAIProcessingConsented(true, includingDeepSeek: true)
+        #expect(store.isAIProcessingConsented)
+        #expect(store.gate(for: .deepseek) == .open)
+        // 重启后还在
+        #expect(makeStore().gate(for: .deepseek) == .open)
+
+        // 别的账号不继承
+        userID = "user-2"
+        #expect(!store.isAIProcessingConsented)
+        #expect(store.gate(for: .deepseek) == .consent)
+
+        userID = "user-1"
+        store.setAIProcessingConsented(false)
+        #expect(store.gate(for: .deepseek) == .consent)
+        store.setAIProcessingConsented(true, includingDeepSeek: true)
+        #expect(store.gate(for: .deepseek) == .open)
+
+        // 在美国服务器上同意的说明没提深度求索，不会算成大陆也同意了
+        userID = "user-3"
+        region = .global
+        store.setAIProcessingConsented(true, includingDeepSeek: true)
+        region = .mainland
+        #expect(store.gate(for: .deepseek) == .consent)
+    }
+
+    @Test("以前的说明或导入账单那张卡没提 DeepSeek，大陆选它要补问：按账号和地区记，重启后还在，撤回 AI 记账说明时一起撤；其他地区不另问")
     func deepSeekConsentIsMainlandOnly() {
         let defaults = UserDefaults.isolated()
         var userID = "user-1"

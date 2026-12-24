@@ -256,8 +256,9 @@ final class AIPointsStore {
 
     /// 当前账号能不能把内容发给 DeepSeek。
     ///
-    /// 大陆的内容直接发给深度求索，是“AI 记账说明”之外新增的一家接收方，要单独问一次，而且只问选了 DeepSeek 的人。
-    /// 其他地区仍经 OpenRouter 转发，接收方没变，“AI 记账说明”已经包含，不再另问。
+    /// 大陆的内容直接发给深度求索。1.8 起“AI 记账说明”里就写明了它，同意时一起记下，之后选 DeepSeek 不再问；
+    /// 以前同意的说明里没有它，或者是在导入账单那张卡上同意的，第一次选 DeepSeek 时补问一次。
+    /// 其他地区仍经 OpenRouter 转发，接收方没变，“AI 记账说明”已经包含，不另问。
     var isDeepSeekConsented: Bool {
         guard currentServerRegion() == .mainland else { return true }
         guard let owner = currentOwnerKey() else { return false }
@@ -328,11 +329,17 @@ final class AIPointsStore {
 
     /// 同意或撤回当前账号（未登录时为本机的未登录试用）的“AI 记账说明”，从下一次使用 AI 开始生效。
     ///
-    /// - Parameter isConsented: 用户是否同意。
-    func setAIProcessingConsented(_ isConsented: Bool) {
+    /// - Parameters:
+    ///   - isConsented: 用户是否同意。
+    ///   - includingDeepSeek: 用户看到的说明里是否写明了选 DeepSeek 时会发给深度求索；写了就一起记下，之后选它不再问。
+    ///     没写的入口（导入账单）不能传 true。只在大陆有用，撤回时不管传什么都一起撤。
+    func setAIProcessingConsented(_ isConsented: Bool, includingDeepSeek: Bool = false) {
         guard let entry = aiProcessingConsentEntry() else { return }
         if isConsented {
             aiProcessingConsentEntries.insert(entry)
+            if includingDeepSeek, currentServerRegion() == .mainland {
+                grantDeepSeekConsent()
+            }
         } else {
             aiProcessingConsentEntries.remove(entry)
             revokeDeepSeekConsent()
