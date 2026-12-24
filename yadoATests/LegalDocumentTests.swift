@@ -78,4 +78,25 @@ struct LegalDocumentTests {
             }
         }
     }
+
+    @Test("AI 记账小卡和说明页在大陆三种语言下都写明 DeepSeek，以及它可能拿去改进模型；导入账单那句不提")
+    func mainlandAIConsentNamesDeepSeek() {
+        let region = ServerRegion.mainland
+        for locale in [english, simplifiedChinese, traditionalChinese] {
+            for key in [
+                region.aiConsentPromptRecipientWithDeepSeekLocalizationKey,
+                region.aiConsentRecipientLocalizationKey,
+                "ai.consent.prompt.deepseekNote",
+            ] {
+                #expect(AccountLocalization.string(key, locale: locale).contains("DeepSeek"))
+            }
+            let billImport = AccountLocalization.string(region.aiConsentPromptRecipientLocalizationKey, locale: locale)
+            #expect(!billImport.contains("DeepSeek"))
+        }
+        // 其他地区经 OpenRouter 转发，接收方没变，还是原来那句
+        #expect(
+            ServerRegion.global.aiConsentPromptRecipientWithDeepSeekLocalizationKey
+                == ServerRegion.global.aiConsentPromptRecipientLocalizationKey
+        )
+    }
 }
