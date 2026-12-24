@@ -26,13 +26,13 @@ struct ScreenshotBookkeepingTests {
     @Test("引导页的教学视频：中文界面（含繁体）打开官网中文页，其他语言打开英文页；路径和网站约定的一致")
     func tutorialURLFollowsAppLanguage() {
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "zh-Hans")).absoluteString
-            == "https://my.yado1225.top/zh/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/zh/works/yadoa/screenshot/")
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "zh-Hant")).absoluteString
-            == "https://my.yado1225.top/zh/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/zh/works/yadoa/screenshot/")
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "en")).absoluteString
-            == "https://my.yado1225.top/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/works/yadoa/screenshot/")
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "ja")).absoluteString
-            == "https://my.yado1225.top/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/works/yadoa/screenshot/")
     }
 
     @Test("重复触发不能覆盖未完成录入，关闭后允许下一张截图")

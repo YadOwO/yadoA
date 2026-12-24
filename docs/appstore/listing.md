@@ -104,7 +104,7 @@ App 中文名从「芽豆资产」改为「芽豆账本」（繁体「芽豆帳�
 | 名称 | 30 | 23 | 27 | 23 | 27 | 28 |
 | 副标题 | 30 | 29 | 30 | 29 | 30 | 29 |
 | 宣传文本 | 170 | 110 | 168 | 110 | 168 | 148 |
-| 描述 | 4000 | 1952 | 3987 | 1967 | 3987 | 2641 |
+| 描述 | 4000 | 1950 | 3985 | 1965 | 3985 | 2639 |
 | 关键词 | 100 | 100 | 95 | 98 | 96 | 100 |
 
 这些数字和第八节脚本的输出一致，都没有超限。
@@ -308,7 +308,7 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 用户协议（EULA）：https://my.yadoapp.top/zh/legal/yadoa/terms/
 隐私政策：https://my.yadoapp.top/zh/legal/yadoa/privacy/
 ```
-字数：1952 / 4000
+字数：1950 / 4000
 
 ### 关键词
 
@@ -406,7 +406,7 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yadoapp.top/legal/yadoa/terms/
 Privacy Policy: https://my.yadoapp.top/legal/yadoa/privacy/
 ```
-字数：3987 / 4000
+字数：3985 / 4000
 
 ### 关键词
 
@@ -510,7 +510,7 @@ AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 使用者條款（EULA）：https://my.yadoapp.top/zh/legal/yadoa/terms/
 隱私權政策：https://my.yadoapp.top/zh/legal/yadoa/privacy/
 ```
-字数：1967 / 4000
+字数：1965 / 4000
 
 ### 繁體關鍵詞
 
@@ -602,7 +602,7 @@ YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 Terms of Use (EULA): https://my.yadoapp.top/legal/yadoa/terms/
 Privacy Policy: https://my.yadoapp.top/legal/yadoa/privacy/
 ```
-字数：3987 / 4000
+字数：3985 / 4000
 
 ### 英式英文关键词
 
@@ -677,10 +677,10 @@ PUNTOS IA Y YADO ASSET PLUS (SUSCRIPCIÓN AUTORRENOVABLE)
 • Yado Asset Plus (mensual o anual; precios visibles en la app antes de comprar) incluye 300 puntos IA al mes sin acumulación, registro por captura, categorías, análisis patrimonial, informe anual, moneda extranjera, exportación a Excel y suscripciones/periódicos ilimitados.
 • El cargo se realiza a tu cuenta de Apple al confirmar y se renueva automáticamente salvo cancelación al menos 24 horas antes del fin del periodo en los ajustes de App Store.
 
-Términos de uso (EULA): https://my.yado1225.top/legal/yadoa/terms/
-Política de privacidad: https://my.yado1225.top/legal/yadoa/privacy/
+Términos de uso (EULA): https://my.yadoapp.top/legal/yadoa/terms/
+Política de privacidad: https://my.yadoapp.top/legal/yadoa/privacy/
 ```
-字数：2641 / 4000
+字数：2639 / 4000
 
 #### es-MX 关键词
 
@@ -1064,7 +1064,7 @@ LINKS = {
     "zh-Hant": ["https://my.yadoapp.top/zh/legal/yadoa/terms/", "https://my.yadoapp.top/zh/legal/yadoa/privacy/"],
     "en-US": ["https://my.yadoapp.top/legal/yadoa/terms/", "https://my.yadoapp.top/legal/yadoa/privacy/"],
     "en-GB": ["https://my.yadoapp.top/legal/yadoa/terms/", "https://my.yadoapp.top/legal/yadoa/privacy/"],
-    "es-MX": ["https://my.yado1225.top/legal/yadoa/terms/", "https://my.yado1225.top/legal/yadoa/privacy/"],
+    "es-MX": ["https://my.yadoapp.top/legal/yadoa/terms/", "https://my.yadoapp.top/legal/yadoa/privacy/"],
 }
 for lang, name, body in fields:
     if name == "description":
@@ -1094,27 +1094,27 @@ EOF
 名称 | zh-Hans | 23 | 30 | 未超限
 副标题 | zh-Hans | 29 | 30 | 未超限
 宣传文本 | zh-Hans | 110 | 170 | 未超限
-描述 | zh-Hans | 1952 | 4000 | 未超限
+描述 | zh-Hans | 1950 | 4000 | 未超限
 关键词 | zh-Hans | 100 | 100 | 未超限
 名称 | en-US | 27 | 30 | 未超限
 副标题 | en-US | 30 | 30 | 未超限
 宣传文本 | en-US | 168 | 170 | 未超限
-描述 | en-US | 3987 | 4000 | 未超限
+描述 | en-US | 3985 | 4000 | 未超限
 关键词 | en-US | 95 | 100 | 未超限
 名称 | zh-Hant | 23 | 30 | 未超限
 副标题 | zh-Hant | 29 | 30 | 未超限
 宣传文本 | zh-Hant | 110 | 170 | 未超限
-描述 | zh-Hant | 1967 | 4000 | 未超限
+描述 | zh-Hant | 1965 | 4000 | 未超限
 关键词 | zh-Hant | 98 | 100 | 未超限
 名称 | en-GB | 27 | 30 | 未超限
 副标题 | en-GB | 30 | 30 | 未超限
 宣传文本 | en-GB | 168 | 170 | 未超限
-描述 | en-GB | 3987 | 4000 | 未超限
+描述 | en-GB | 3985 | 4000 | 未超限
 关键词 | en-GB | 96 | 100 | 未超限
 名称 | es-MX | 28 | 30 | 未超限
 副标题 | es-MX | 29 | 30 | 未超限
 宣传文本 | es-MX | 148 | 170 | 未超限
-描述 | es-MX | 2641 | 4000 | 未超限
+描述 | es-MX | 2639 | 4000 | 未超限
 关键词 | es-MX | 100 | 100 | 未超限
 关键词检查 zh-Hans：通过
 关键词检查 en-US：通过
