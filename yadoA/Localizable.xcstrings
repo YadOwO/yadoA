@@ -58345,25 +58345,49 @@
         }
       }
     },
+    "voice.error.recognitionFailed.dismiss" : {
+      "comment" : "语音识别失败弹窗的唯一按钮，只关闭弹窗",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        }
+      }
+    },
     "voice.error.recognitionFailed.message" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check Speech Recognition and Dictation in Settings, then try again."
+            "value" : "Go to Settings > General > Keyboard and turn on Enable Dictation. If it’s already on, try again in a moment."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请检查系统设置中的语音识别权限与听写开关后重试。"
+            "value" : "请到「设置 → 通用 → 键盘」打开「启用听写」。如果已经打开，请稍后再试。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請檢查系統設定中的語音辨識權限與聽寫開關後重試。"
+            "value" : "請到「設定 → 一般 → 鍵盤」打開「啟用聽寫」。如果已經打開，請稍後再試。"
           }
         }
       }

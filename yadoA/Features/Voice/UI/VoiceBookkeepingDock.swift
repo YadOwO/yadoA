@@ -791,11 +791,14 @@ private struct VoiceInputAlertModifier: ViewModifier {
             Button(text("voice.guestTrial.exhausted.signIn"), action: onSignIn)
             Button(text("voice.guestTrial.exhausted.manualEntry"), action: onManualEntry)
             Button(text("common.cancel"), role: .cancel) {}
-        case .permissionDenied, .recognitionFailed:
+        case .permissionDenied:
             Button(text("voice.permission.settings")) {
                 SystemPermission.openAppSettings()
             }
             Button(text("common.cancel"), role: .cancel) {}
+        case .recognitionFailed:
+            // 听写开关在系统的键盘设置里，App 只能打开自己的权限页，那里没有这个开关，所以不给「去设置」
+            Button(text("voice.error.recognitionFailed.dismiss"), role: .cancel) {}
         case .unsupported, .microphoneUnavailable:
             Button(text("common.close"), role: .cancel) {}
         }
