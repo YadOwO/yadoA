@@ -224,6 +224,14 @@ struct AIChatTurnSnapshot: Equatable, Identifiable {
 }
 
 extension AIChatTurnSnapshot {
+    /// 点踩后能选哪几样：只列这一轮结果里有的，免得给一句回复也问「账户对不对」。
+    var feedbackReasons: [AIFeedbackReason] {
+        if changes.contains(where: \.isEntry) { return AIFeedbackReason.allCases }
+        if !changes.isEmpty { return [.amount, .account, .misunderstood, .other] }
+        if insight != nil { return [.amount, .category, .date, .misunderstood, .other] }
+        return [.misunderstood, .other]
+    }
+
     /// 由当前对话段的一轮生成。
     ///
     /// - Parameters:

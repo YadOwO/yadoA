@@ -566,31 +566,6 @@ struct VoiceSessionContractTests {
         }
     }
 
-    @Test("“帮助改进 AI”的请求头：未授权不带，授权后带 1，开关变化从下一次请求生效")
-    func traceConsentHeaderFollowsCurrentConsent() throws {
-        let endpoint = try #require(URL(string: "https://example.invalid"))
-        let request = VoiceSessionTurnRequest(
-            locale: "zh-Hans", capabilities: [], now: "2026-10-20T12:30:00-07:00", defaultAccountId: nil,
-            accounts: [], categories: [], events: [.user(text: "午饭 28", selectedOptionId: nil)], currency: "CNY"
-        )
-        let trace = VoiceRequestTrace(sessionID: "S", turn: 1, request: 1)
-        func consentHeader(of api: VoiceSessionAPI) throws -> String? {
-            try api.makeURLRequest(request, turnID: UUID(), tier: nil, trace: trace, token: "abc")
-                .value(forHTTPHeaderField: "X-AI-Trace-Consent")
-        }
-
-        // 没有接入授权来源时按未授权处理
-        #expect(try consentHeader(of: VoiceSessionAPI(endpoint: endpoint) { "token" }) == nil)
-
-        var isConsented = false
-        let api = VoiceSessionAPI(endpoint: endpoint, isTraceConsented: { isConsented }) { "token" }
-        #expect(try consentHeader(of: api) == nil)
-        isConsented = true
-        #expect(try consentHeader(of: api) == "1")
-        isConsented = false
-        #expect(try consentHeader(of: api) == nil)
-    }
-
     @Test("请求带上 App 版本请求头，和 AppVersion.current 一致")
     func requestCarriesAppVersionHeader() throws {
         let endpoint = try #require(URL(string: "https://example.invalid"))

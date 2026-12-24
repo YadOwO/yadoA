@@ -103,6 +103,11 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         "\(rawValue):guest"
     }
 
+    /// 「帮忙改进 AI」说明里，句子存在哪里、交给谁整理的文案 key。
+    var aiImproveStorageLocalizationKey: String {
+        "ai.improve.note.storage.\(rawValue)"
+    }
+
     /// 按手机地区判断该连哪套服务器，只在读 App Store 地区超时时用。
     ///
     /// - Parameter code: 手机地区的两位代码，登录时传 `AppRegion.code`；取不到时为 nil。

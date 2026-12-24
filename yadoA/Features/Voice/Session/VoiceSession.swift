@@ -206,6 +206,13 @@ final class VoiceSession {
     /// 每轮处理结束（会话没在等待期间被结束）时回调，传入结束的这一轮；根导航据此给评分弹窗记天数。为 nil 时不回调。
     var onTurnFinished: (@MainActor (Turn) -> Void)?
 
+    /// AI 处理完一轮时回调，带上这一轮的材料（说的话、当时的账户和分类、记上的流水），供点赞点踩用；没得到 AI 结果的不回调。
+    /// 材料里有用户的原话，接的人要先遮好再存。为 nil 时不回调。
+    var onTurnMaterial: (@MainActor (AIFeedbackMaterial) -> Void)?
+
+    /// 用户撤销一轮后回调，传入那一轮的标识。为 nil 时不回调。
+    var onTurnUndone: (@MainActor (UUID) -> Void)?
+
     /// 界面语言，决定分类名称、结果提示和 AI 回复的语言。
     var locale: Locale
 
@@ -307,6 +314,8 @@ final class VoiceSession {
         }
 
         let turnGeneration = generation
+        // 这一句是在回答追问时，留下问的是什么、上一句说的是什么，光看「30」看不出在说什么
+        let answeredTurn = isAwaitingAnswer ? turns.last : nil
         let turnID = appendTurn(Turn(
             userText: text,
             imageFileNames: images.map(\.fileName),
@@ -320,10 +329,17 @@ final class VoiceSession {
             return
         }
         isProcessing = true
+        let source = source ?? Self.inputSource(images: images, speechFinalizeDuration: speechFinalizeDuration)
+        /// 这一轮第一次发出的请求：账户、分类是记账之前的样子。
+        var firstRequest: VoiceSessionTurnRequest?
         defer {
             if turnGeneration == generation {
                 isProcessing = false
                 lastActivityAt = now()
+                // 要在去掉图片、写记录之前：材料取自这一轮的事件
+                if let firstRequest {
+                    reportMaterial(turnID, request: firstRequest, source: source, hasImages: !images.isEmpty, answeredTurn: answeredTurn)
+                }
                 // 追问时模型还要看图片才能接着处理，等回答之后再去掉；回答失败、可以重发时也留着
                 if !isAwaitingAnswer, latestTurn?.isInContext == true {
                     removeImagesFromEvents()
@@ -341,7 +357,6 @@ final class VoiceSession {
         // 档位与计费轮次一起在这句开始时确定：处理期间用户换了档位，续步仍沿用，否则服务端会判为不一致
         let tier = modelTier(scope)
         updateTurn(turnID) { $0.tier = tier }
-        let source = source ?? Self.inputSource(images: images, speechFinalizeDuration: speechFinalizeDuration)
         let turnStartedAt = VoiceTimingClock.now
         let signposter = VoiceTimingLog.signposter
         let turnSignpost = signposter.beginInterval("VoiceTurn", id: signposter.makeSignpostID(), "turn \(turnIndex)")
@@ -366,6 +381,7 @@ final class VoiceSession {
             for requestIndex in 1...Self.maxRequestsPerTurn {
                 let requestStartedAt = VoiceTimingClock.now
                 let request = makeRequest(source: source)
+                if firstRequest == nil { firstRequest = request }
                 let buildMs = VoiceTimingClock.milliseconds(since: requestStartedAt)
                 let trace = VoiceRequestTrace(sessionID: sessionID.uuidString, turn: turnIndex, request: requestIndex)
                 let requestSignpost = signposter.beginInterval(
@@ -492,6 +508,7 @@ final class VoiceSession {
         }
         lastActivityAt = now()
         saveToHistory(turn.id)
+        onTurnUndone?(turn.id)
         if turn.changes.contains(where: { $0.subscriptionChange != nil }) {
             rescheduleSubscriptionReminders(requestsAuthorization: false)
         }
@@ -714,6 +731,55 @@ final class VoiceSession {
     private var isAwaitingAnswer: Bool {
         if case .ask = latestTurn?.outcome { return true }
         return false
+    }
+
+    /// 把这一轮的材料交给 `onTurnMaterial`；没能完成、没有 AI 结果的不交。
+    ///
+    /// - Parameters:
+    ///   - id: 本轮标识。
+    ///   - request: 这一轮第一次发出的请求。
+    ///   - source: 这一句的来源。
+    ///   - hasImages: 是否带图片。
+    ///   - answeredTurn: 这一句在回答哪一轮的追问；不是回答追问时为 nil。
+    private func reportMaterial(
+        _ id: UUID,
+        request: VoiceSessionTurnRequest,
+        source: VoiceInputSource,
+        hasImages: Bool,
+        answeredTurn: Turn?
+    ) {
+        guard let onTurnMaterial, let turn = turns.first(where: { $0.id == id }), turn.failure == nil,
+              turn.outcome != .processing
+        else { return }
+        onTurnMaterial(AIFeedbackMaterial(
+            turnID: id,
+            createdAt: turn.createdAt,
+            text: turn.userText,
+            hasImages: hasImages,
+            previousText: answeredTurn.map(\.userText).flatMap { $0.isEmpty ? nil : $0 },
+            question: answeredTurn?.displayText,
+            reply: turn.displayText,
+            request: request,
+            source: source,
+            tier: turn.tier ?? .appDefault,
+            created: turn.isInContext ? createdEntries(from: turn.eventStartIndex) : []
+        ))
+    }
+
+    /// 会话记录里从某一条开始、顺利记上的流水：流水 ID 和 AI 给的参数。
+    ///
+    /// - Parameter startIndex: 从第几条事件开始看。
+    private func createdEntries(from startIndex: Int) -> [(transactionID: UUID, input: VoiceCreateTransactionInput)] {
+        // 每个工具调用后面紧跟它的执行结果
+        events.indices.dropFirst(startIndex).dropLast().compactMap { index in
+            guard case let .toolCall(.createTransaction(id, input)) = events[index],
+                  case let .toolResult(result) = events[index + 1],
+                  result.toolCallId == id,
+                  case let .created(createdID) = result.output,
+                  let transactionID = UUID(uuidString: createdID)
+            else { return nil }
+            return (transactionID, input)
+        }
     }
 
     /// 改写会话记录里新增这笔流水的那次调用，例如换成用户确认的账户、新建的分类，并去掉对应的待确认标记。

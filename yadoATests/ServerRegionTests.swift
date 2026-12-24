@@ -38,7 +38,6 @@ struct ServerRegionTests {
         #expect(mainland.appId == global.appId)
         #expect(mainland.redirectUri == global.redirectUri)
         #expect(mainland.appleSocialConnectorID == global.appleSocialConnectorID)
-        #expect(mainland.isAITraceConsentAvailable == global.isAITraceConsentAvailable)
         #expect(mainland.isEmailAccountAvailable == global.isEmailAccountAvailable)
         #expect(mainland.isPasswordChangeAvailable == global.isPasswordChangeAvailable)
         // 截图记账模板只跟 App 的 Bundle ID 有关，和服务器地区无关

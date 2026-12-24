@@ -21,12 +21,7 @@ struct AIProcessingConsentDetails: View {
             section(symbol: "text.bubble", title: "ai.consent.data.title", body: "ai.consent.data.body")
             recipientSection
             section(symbol: "waveform", title: "ai.consent.speech.title", body: "ai.consent.speech.body")
-            // 线上包没有“帮助改进 AI”，所以不提这个开关
-            section(
-                symbol: "clock.arrow.circlepath",
-                title: "ai.consent.purpose.title",
-                body: AuthConfig.isAITraceConsentAvailable ? "ai.consent.purpose.body" : "ai.consent.purpose.bodyWithoutTrace"
-            )
+            section(symbol: "clock.arrow.circlepath", title: "ai.consent.purpose.title", body: "ai.consent.purpose.body")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .legalDocumentSheet($presentedLegalDocument)
@@ -110,6 +105,8 @@ struct AIProcessingConsentSheet: View {
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
     /// 全局登录状态；未登录时多写一句免费试用的次数。预览中没有注入时为 nil，按已登录处理。
     @Environment(AuthStore.self) private var authStore: AuthStore?
+    /// 赞踩和「帮忙改进 AI」；预览中没有注入时为 nil，不显示那个开关。
+    @Environment(AIFeedbackStore.self) private var feedback: AIFeedbackStore?
     /// 登录时定下的服务器地区（`ServerRegion` 的原始值）；未登录时没存，回到默认。
     @AppStorage(ServerRegion.storageKey) private var storedServerRegion: String?
 
@@ -125,6 +122,9 @@ struct AIProcessingConsentSheet: View {
     /// 同意后内容会不会按所选模型发给 DeepSeek；会的入口（AI 记账）在大陆把它一起写明、一次问清。
     private let includesDeepSeek: Bool
 
+    /// 卡上要不要放「帮忙改进 AI」的开关：只有 AI 记账放，导入账单不收这些。
+    private let offersImprove: Bool
+
     /// 点了“同意并继续”，同意已写进 `AIPointsStore`。
     private let onAccept: () -> Void
 
@@ -138,6 +138,7 @@ struct AIProcessingConsentSheet: View {
         self.init(
             guestTrial: voice.guestTrial,
             includesDeepSeek: true,
+            offersImprove: true,
             onAccept: { voice.acceptAIConsent() },
             onDecline: { voice.declineAIConsent() }
         )
@@ -150,6 +151,7 @@ struct AIProcessingConsentSheet: View {
     ///   - titleKey: 小卡标题的文案 key。
     ///   - messageKey: 小卡正文的文案 key，正文里一个 `%@` 填「发给谁」。
     ///   - includesDeepSeek: 这个入口会不会按所选模型把内容发给 DeepSeek；导入账单固定用默认的服务商，传 false。
+    ///   - offersImprove: 卡上要不要放「帮忙改进 AI」的开关；只有 AI 记账传 true。
     ///   - onAccept: 点了“同意并继续”（同意已写进 `AIPointsStore`）。
     ///   - onDecline: 点了“暂不使用”。
     init(
@@ -157,6 +159,7 @@ struct AIProcessingConsentSheet: View {
         titleKey: String = "ai.consent.prompt.title",
         messageKey: String = "ai.consent.prompt.message",
         includesDeepSeek: Bool = false,
+        offersImprove: Bool = false,
         onAccept: @escaping () -> Void,
         onDecline: @escaping () -> Void
     ) {
@@ -164,12 +167,16 @@ struct AIProcessingConsentSheet: View {
         self.titleKey = titleKey
         self.messageKey = messageKey
         self.includesDeepSeek = includesDeepSeek
+        self.offersImprove = offersImprove
         self.onAccept = onAccept
         self.onDecline = onDecline
     }
 
     /// 完整说明是否打开着。
     @State private var isDetailsPresented = false
+
+    /// 「帮忙改进 AI」是否选上；默认不选，点「同意并继续」才生效，点「暂不使用」就当没选过。
+    @State private var isImproveOn = false
 
     /// 是否是未登录试用时弹出的说明。
     private var isGuest: Bool {
@@ -187,10 +194,15 @@ struct AIProcessingConsentSheet: View {
         includesDeepSeek && !isGuest && serverRegion == .mainland
     }
 
-    /// 小卡正文：发出什么、发给谁（按服务器地区）、只用来记这一笔。
+    /// 要不要显示「帮忙改进 AI」：没登录时没有账号可记、也没处送点，不显示。
+    private var showsImprove: Bool {
+        offersImprove && !isGuest && feedback != nil
+    }
+
+    /// 小卡正文：发出什么、发给谁（按服务器地区）、只用来记这一笔；下面有「帮忙改进 AI」时换一种说法，免得和它打架。
     private var message: String {
         String(
-            format: text(messageKey),
+            format: text(showsImprove ? "ai.consent.prompt.message.improve" : messageKey),
             locale: locale,
             text(
                 mentionsDeepSeek
@@ -210,6 +222,7 @@ struct AIProcessingConsentSheet: View {
             declineIdentifier: "ai-consent-decline",
             onAgree: {
                 points?.setAIProcessingConsented(true, includingDeepSeek: mentionsDeepSeek)
+                if showsImprove, isImproveOn { enableImprove() }
                 onAccept()
             },
             onDecline: {
@@ -239,14 +252,34 @@ struct AIProcessingConsentSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("ai-consent-details")
+            if showsImprove {
+                AIImproveSwitch(isOn: $isImproveOn, points: points?.improveGiftPoints)
+                    .padding(.top, 6)
+            }
         }
         .lightConsentSheet()
+        .task {
+            if showsImprove { await points?.refreshImproveGift() }
+        }
         .sheet(isPresented: $isDetailsPresented) {
             AIProcessingConsentDetailsSheet(serverRegion: isGuest ? guestTrial?.region : nil)
         }
         // 让弹层自成容器：按钮保留各自的标识，不被弹层这一层的标识盖掉
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ai-consent-sheet")
+    }
+
+    /// 打开「帮忙改进 AI」并领赠点；卡马上就关了，到账时用全局的轻提示说一声。
+    private func enableImprove() {
+        feedback?.setImproveEnabled(true)
+        let points = points
+        let locale = locale
+        Task {
+            guard let claimed = await points?.claimImproveGift(), claimed > 0 else { return }
+            AppToastCenter.shared.show(.success(
+                AccountLocalization.formatted("ai.improve.toast.gift", value: String(claimed), locale: locale)
+            ))
+        }
     }
 
     /// 按应用当前语言解析 String Catalog 文案。

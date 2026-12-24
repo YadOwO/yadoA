@@ -15,6 +15,9 @@ final class ScreenshotAutoBookkeepingDependencies {
     /// AI 点数：是否同意了「AI 记账说明」、用哪个模型档位、回报扣点后的余额。
     var aiPoints: AIPointsStore?
 
+    /// 赞踩和「帮忙改进 AI」：截图记的只看用户有没有自己改掉、改了哪几项，不留截图。
+    var aiFeedback: AIFeedbackStore?
+
     /// 会员状态：截图记账是会员功能，每次记之前先看是不是会员；AI 新建订阅、周期记账时还据此判断免费版上限。
     var membership: MembershipStore?
 
@@ -26,16 +29,19 @@ final class ScreenshotAutoBookkeepingDependencies {
     /// - Parameters:
     ///   - authStore: 登录状态。
     ///   - aiPoints: AI 点数。
+    ///   - aiFeedback: 赞踩和「帮忙改进 AI」。
     ///   - membership: 会员状态。
     ///   - privacyAgreement: 隐私政策同意状态。
     func register(
         authStore: AuthStore,
         aiPoints: AIPointsStore,
+        aiFeedback: AIFeedbackStore,
         membership: MembershipStore,
         privacyAgreement: PrivacyAgreementStore
     ) {
         self.authStore = authStore
         self.aiPoints = aiPoints
+        self.aiFeedback = aiFeedback
         self.membership = membership
         self.privacyAgreement = privacyAgreement
     }
@@ -157,8 +163,7 @@ enum ScreenshotAutoBookkeeper {
         }
 
         let api = VoiceSessionAPI(
-            pointsReporter: { aiPoints.balanceReporter() },
-            isTraceConsented: { aiPoints.isTraceConsented }
+            pointsReporter: { aiPoints.balanceReporter() }
         ) {
             try await authStore.accessTokenForAIService()
         }
@@ -170,6 +175,7 @@ enum ScreenshotAutoBookkeeper {
             locale: locale,
             history: AIChatHistoryStore(container: container.modelContainer)
         )
+        session.observeFeedback(with: dependencies.aiFeedback, container: container.modelContainer)
         await session.send(
             text("shortcut.screenshot.auto.prompt"),
             images: [VoiceImageUpload(fileName: fileName, data: jpeg)],

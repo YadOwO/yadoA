@@ -22,6 +22,8 @@ struct yadoAApp: App {
     @State private var authStore: AuthStore
     /// 当前账号的 AI 点数，“我的”入口、AI 点数页和语音记账共用；凭证与账号取自 `authStore`。
     @State private var aiPoints: AIPointsStore
+    /// 赞踩和「帮忙改进 AI」：记着 AI 刚处理的几轮，用户点赞踩或自己改掉时交给服务端；凭证与账号取自 `authStore`。
+    @State private var aiFeedback: AIFeedbackStore
     /// 点数充值：在售商品、购买与交易入账，只在登录后出现；入账后刷新 `aiPoints` 的余额。
     @State private var aiPointsShop: AIPointsShop
     /// 会员：谁是会员、会员页的档位与价格、购买和恢复购买；会员交易经 `aiPointsShop` 上传入账。
@@ -50,6 +52,8 @@ struct yadoAApp: App {
         let (aiPoints, aiPointsShop) = Self.makeAIPoints(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
         _aiPoints = State(initialValue: aiPoints)
         _aiPointsShop = State(initialValue: aiPointsShop)
+        let aiFeedback = AIFeedbackStore(authStore: authStore, isNetworkAllowed: isNetworkAllowed)
+        _aiFeedback = State(initialValue: aiFeedback)
         let membership = Self.makeMembership(authStore: authStore, shop: aiPointsShop, isNetworkAllowed: isNetworkAllowed)
         _membership = State(initialValue: membership)
         // 会员专属的模型（DeepSeek）：选模型和每句话取档位时现读会员状态
@@ -59,6 +63,7 @@ struct yadoAApp: App {
         ScreenshotAutoBookkeepingDependencies.shared.register(
             authStore: authStore,
             aiPoints: aiPoints,
+            aiFeedback: aiFeedback,
             membership: membership,
             privacyAgreement: privacyAgreement
         )
@@ -277,6 +282,7 @@ struct yadoAApp: App {
             .environment(privacyAgreement)
             .environment(authStore)
             .environment(aiPoints)
+            .environment(aiFeedback)
             .environment(aiPointsShop)
             .environment(membership)
             .environment(offerCodes)

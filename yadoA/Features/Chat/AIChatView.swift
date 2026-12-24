@@ -266,6 +266,8 @@ struct AIChatView: View {
         ) { signIn() }
         // 聊天页是全屏盖住的，根导航的说明弹层盖不上来，由这里弹
         .aiProcessingConsentSheet(voice, isEnabled: true)
+        // 全局的轻提示同样盖不上来：同意时顺手打开「帮忙改进 AI」，送的点数到账在这里说一声
+        .appToastCenterHost()
         .alert(text("voice.undo.failed"), isPresented: undoFailureBinding) {
             Button(text("common.close"), role: .cancel) {}
         }
