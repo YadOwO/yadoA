@@ -22,6 +22,21 @@ nonisolated enum FeedbackSender: Decodable, Equatable {
     }
 }
 
+/// 消息里的一张图片；字节另外用 `FeedbackServing.fetchImage` 取。
+nonisolated struct FeedbackImage: Decodable, Equatable, Identifiable {
+    /// 图片 ID。
+    let id: UUID
+
+    /// 像素宽。
+    let width: Int
+
+    /// 像素高。
+    let height: Int
+
+    /// 过了保存期，服务端已经删掉图片。
+    let isExpired: Bool
+}
+
 /// 对话中一条已保存的消息。
 nonisolated struct FeedbackMessage: Decodable, Equatable, Identifiable {
     /// 消息 ID，由发送方客户端生成。
@@ -33,22 +48,26 @@ nonisolated struct FeedbackMessage: Decodable, Equatable, Identifiable {
     /// 发送方。
     let sender: FeedbackSender
 
-    /// 纯文本正文。
+    /// 纯文本正文；只发了图片时为空。
     let content: String
+
+    /// 图片，按发送时的顺序。
+    let images: [FeedbackImage]
 
     /// 服务端保存的时间。
     let createdAt: Date
 
     private enum CodingKeys: String, CodingKey {
-        case id, seq, sender, content, createdAt
+        case id, seq, sender, content, hasText, images, createdAt
     }
 
     /// 逐字段创建，供测试使用。
-    init(id: UUID = UUID(), seq: Int64, sender: FeedbackSender, content: String, createdAt: Date) {
+    init(id: UUID = UUID(), seq: Int64, sender: FeedbackSender, content: String, images: [FeedbackImage] = [], createdAt: Date) {
         self.id = id
         self.seq = seq
         self.sender = sender
         self.content = content
+        self.images = images
         self.createdAt = createdAt
     }
 
@@ -57,7 +76,10 @@ nonisolated struct FeedbackMessage: Decodable, Equatable, Identifiable {
         id = try container.decode(UUID.self, forKey: .id)
         seq = try container.decode(Int64.self, forKey: .seq)
         sender = try container.decode(FeedbackSender.self, forKey: .sender)
-        content = try container.decode(String.self, forKey: .content)
+        // 只发了图片时，content 是服务端给旧版 App 看的「[图片]」，这里不要；还没更新的服务端没有这两个字段
+        let hasText = try container.decodeIfPresent(Bool.self, forKey: .hasText) ?? true
+        content = hasText ? try container.decode(String.self, forKey: .content) : ""
+        images = try container.decodeIfPresent([FeedbackImage].self, forKey: .images) ?? []
         let text = try container.decode(String.self, forKey: .createdAt)
         guard let date = AIBillingTimestamp.parse(text) else {
             throw DecodingError.dataCorruptedError(forKey: .createdAt, in: container, debugDescription: "不是 ISO 8601 时间：\(text)")
@@ -88,7 +110,7 @@ nonisolated struct FeedbackSendRequest: Encodable, Equatable {
     /// 客户端生成的消息 ID；网络重发时沿用同一个，服务端据此去重。
     let id: UUID
 
-    /// 去掉首尾空白后的正文。
+    /// 去掉首尾空白后的正文；只发图片时为空。
     let content: String
 
     /// 发送时的设备信息，方便排查问题。
@@ -97,15 +119,26 @@ nonisolated struct FeedbackSendRequest: Encodable, Equatable {
     /// 随这条消息附带的诊断；为空时请求体里不出现该字段。
     let diagnostics: [FeedbackDiagnostic]
 
-    init(id: UUID, content: String, clientInfo: FeedbackClientInfo, diagnostics: [FeedbackDiagnostic] = []) {
+    /// 已经传好的图片 ID，按显示顺序；为空时请求体里不出现该字段。
+    let imageIDs: [UUID]
+
+    init(
+        id: UUID,
+        content: String,
+        clientInfo: FeedbackClientInfo,
+        diagnostics: [FeedbackDiagnostic] = [],
+        imageIDs: [UUID] = []
+    ) {
         self.id = id
         self.content = content
         self.clientInfo = clientInfo
         self.diagnostics = diagnostics
+        self.imageIDs = imageIDs
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, content, clientInfo, diagnostics
+        case imageIDs = "imageIds"
     }
 
     func encode(to encoder: Encoder) throws {
@@ -116,6 +149,9 @@ nonisolated struct FeedbackSendRequest: Encodable, Equatable {
         try container.encode(clientInfo, forKey: .clientInfo)
         if !diagnostics.isEmpty {
             try container.encode(diagnostics, forKey: .diagnostics)
+        }
+        if !imageIDs.isEmpty {
+            try container.encode(imageIDs.map { $0.uuidString.lowercased() }, forKey: .imageIDs)
         }
     }
 }
@@ -282,11 +318,13 @@ enum FeedbackComposer {
         max(content(from: text).utf16.count - maxContentLength, 0)
     }
 
-    /// 能否发送：去掉首尾空白后不为空，且没有超出上限。
+    /// 能否发送：有文字或有图片，且文字没有超出上限。
     ///
-    /// - Parameter text: 输入框里的原文。
+    /// - Parameters:
+    ///   - text: 输入框里的原文。
+    ///   - hasImages: 是否带了图片。
     /// - Returns: 是否可以发送。
-    static func canSend(_ text: String) -> Bool {
-        !content(from: text).isEmpty && overflow(of: text) == 0
+    static func canSend(_ text: String, hasImages: Bool = false) -> Bool {
+        (hasImages || !content(from: text).isEmpty) && overflow(of: text) == 0
     }
 }

@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// 意见反馈页：和芽豆团队一对一的对话，像聊天一样一直往下聊。
@@ -149,6 +150,12 @@ private struct FeedbackChatView: View {
     /// 本机最近的诊断，进入页面时在后台读取。
     @State private var availableDiagnostics: [DiagnosticReport] = []
 
+    /// 压缩好、等着和下一条消息一起发的图片。
+    @State private var pendingImages: [FeedbackImageUpload] = []
+
+    /// 是否正在读取和压缩图片；期间不能发送。
+    @State private var isPreparingImages = false
+
     /// 列表底部的锚点，有新消息时滚到这里。
     private static let bottomAnchorID = "feedback-bottom"
 
@@ -160,7 +167,7 @@ private struct FeedbackChatView: View {
                         loadOlderButton(proxy: proxy)
                     } else if conversation.loadState == .loaded {
                         // 已经翻到对话开头：欢迎语只在本机显示，不存到服务端
-                        FeedbackBubble(content: text("feedback.welcome"), sender: .team)
+                        FeedbackBubble(content: text("feedback.welcome"), sender: .team, conversation: conversation)
                     }
                     ForEach(FeedbackTimeline.rows(messages: conversation.messages, outgoing: conversation.outgoing)) { row in
                         rowView(row)
@@ -180,8 +187,12 @@ private struct FeedbackChatView: View {
                 FeedbackInputBar(
                     draft: $draft,
                     attachDiagnostics: $attachDiagnostics,
-                    hasDiagnostics: !availableDiagnostics.isEmpty
-                ) { send() }
+                    images: $pendingImages,
+                    hasDiagnostics: !availableDiagnostics.isEmpty,
+                    isPreparingImages: isPreparingImages,
+                    onPickPhotos: { items in Task { await addPhotos(items) } },
+                    onSend: { send() }
+                )
             }
             .onChange(of: conversation.lastItemID) { _, _ in
                 withAnimation {
@@ -281,7 +292,12 @@ private struct FeedbackChatView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 4)
         case let .message(message):
-            FeedbackBubble(content: message.content, sender: message.sender)
+            FeedbackBubble(
+                content: message.content,
+                sender: message.sender,
+                images: message.images.map { .saved($0) },
+                conversation: conversation
+            )
         case let .outgoing(message):
             outgoingRow(message)
         }
@@ -304,20 +320,42 @@ private struct FeedbackChatView: View {
             } else {
                 ProgressView().controlSize(.small)
             }
-            FeedbackBubbleText(content: message.content, sender: .user)
-                .opacity(message.isFailed ? 1 : 0.7)
+            FeedbackBubbleContent(
+                content: message.content,
+                sender: .user,
+                images: message.images.map { .local($0) },
+                conversation: conversation
+            )
+            .opacity(message.isFailed ? 1 : 0.7)
         }
     }
 
-    /// 发送输入框里的文字，发出后立即清空输入框。
+    /// 读取并压缩相册里选中的图片，放进待发送列表；有没处理成的提示一句，其余照常放进去。
+    private func addPhotos(_ items: [PhotosPickerItem]) async {
+        isPreparingImages = true
+        defer { isPreparingImages = false }
+        let loaded = await AIChatImageProcessor.loadData(from: items)
+        let results = await FeedbackImageProcessor.processAll(loaded)
+        let images = results.compactMap { try? $0.get() }
+        pendingImages.append(contentsOf: images.prefix(FeedbackImageProcessor.maxCount - pendingImages.count))
+        if results.contains(.failure(.tooLarge)) {
+            toast = .error(text("feedback.image.tooLarge"))
+        } else if images.count < items.count {
+            toast = .error(text("voice.chat.image.failed"))
+        }
+    }
+
+    /// 发送输入框里的文字和图片，发出后立即清空输入栏。
     private func send() {
         let text = draft
-        guard FeedbackComposer.canSend(text) else { return }
+        let images = pendingImages
+        guard !isPreparingImages, FeedbackComposer.canSend(text, hasImages: !images.isEmpty) else { return }
         draft = ""
+        pendingImages = []
         let clientInfo = FeedbackClientInfo.current(locale: locale)
         let diagnostics = attachDiagnostics ? availableDiagnostics.map(FeedbackDiagnostic.init(report:)) : []
         attachDiagnostics = false
-        Task { await conversation.send(text, clientInfo: clientInfo, diagnostics: diagnostics) }
+        Task { await conversation.send(text, images: images, clientInfo: clientInfo, diagnostics: diagnostics) }
     }
 
     /// 加载失败原因对应的提示文案键。
@@ -332,7 +370,7 @@ private struct FeedbackChatView: View {
             "feedback.error.sessionExpired"
         case .rateLimited:
             "feedback.error.rateLimited"
-        case .unauthorized, .serviceUnavailable, .invalidContract:
+        case .unauthorized, .serviceUnavailable, .invalidContract, .imageMissing, .notFound:
             "feedback.error.unavailable"
         case .upgradeRequired:
             "appUpdate.inline"
@@ -353,6 +391,12 @@ private struct FeedbackBubble: View {
     /// 发送方。
     let sender: FeedbackSender
 
+    /// 图片；欢迎语没有。
+    var images: [FeedbackImageSource] = []
+
+    /// 图片字节从这里取。
+    let conversation: FeedbackConversation
+
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             if sender == .user {
@@ -364,9 +408,36 @@ private struct FeedbackBubble: View {
                     .frame(width: 30, height: 30)
                     .accessibilityHidden(true)
             }
-            FeedbackBubbleText(content: content, sender: sender)
+            FeedbackBubbleContent(content: content, sender: sender, images: images, conversation: conversation)
             if sender == .team {
                 Spacer(minLength: 40)
+            }
+        }
+    }
+}
+
+/// 一条消息的内容：图片在上，文字气泡在下；只发了图片时没有气泡。
+private struct FeedbackBubbleContent: View {
+    /// 正文；只发了图片时为空。
+    let content: String
+
+    /// 发送方。
+    let sender: FeedbackSender
+
+    /// 图片，按显示顺序。
+    let images: [FeedbackImageSource]
+
+    /// 图片字节从这里取。
+    let conversation: FeedbackConversation
+
+    var body: some View {
+        let alignment: HorizontalAlignment = sender == .user ? .trailing : .leading
+        VStack(alignment: alignment, spacing: 6) {
+            if !images.isEmpty {
+                FeedbackImageGrid(images: images, alignment: alignment, conversation: conversation)
+            }
+            if !content.isEmpty {
+                FeedbackBubbleText(content: content, sender: sender)
             }
         }
     }
@@ -404,7 +475,7 @@ private struct FeedbackBubbleText: View {
     }
 }
 
-/// 底部输入栏：多行输入框与发送按钮，超出字数时提示超出多少。
+/// 底部输入栏：加图片、多行输入框与发送按钮，超出字数时提示超出多少。
 private struct FeedbackInputBar: View {
     @Environment(\.locale) private var locale
 
@@ -414,11 +485,38 @@ private struct FeedbackInputBar: View {
     /// 下一条消息是否附带诊断。
     @Binding var attachDiagnostics: Bool
 
+    /// 等着发送的图片。
+    @Binding var images: [FeedbackImageUpload]
+
     /// 本机是否有诊断；没有时不显示开关。
     let hasDiagnostics: Bool
 
+    /// 是否正在读取和压缩图片。
+    let isPreparingImages: Bool
+
+    /// 在相册里选好了图片。
+    let onPickPhotos: ([PhotosPickerItem]) -> Void
+
     /// 点发送。
     let onSend: () -> Void
+
+    /// 相册里选中、等待读取的图片。
+    @State private var photoSelection: [PhotosPickerItem] = []
+
+    /// 还能再加几张图片。
+    private var remainingImageCount: Int {
+        max(FeedbackImageProcessor.maxCount - images.count, 0)
+    }
+
+    /// 现在能不能加图片。
+    private var canAddImages: Bool {
+        remainingImageCount > 0 && !isPreparingImages
+    }
+
+    /// 现在能不能发送。
+    private var canSend: Bool {
+        !isPreparingImages && FeedbackComposer.canSend(draft, hasImages: !images.isEmpty)
+    }
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
@@ -445,7 +543,11 @@ private struct FeedbackInputBar: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if !images.isEmpty || isPreparingImages {
+                FeedbackPendingImages(images: $images, isPreparing: isPreparingImages)
+            }
             HStack(alignment: .bottom, spacing: 10) {
+                photoButton
                 TextField(text("feedback.input.placeholder"), text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .padding(.horizontal, 14)
@@ -457,7 +559,7 @@ private struct FeedbackInputBar: View {
                         .font(.system(size: 34))
                 }
                 .buttonStyle(.borderless)
-                .disabled(!FeedbackComposer.canSend(draft))
+                .disabled(!canSend)
                 .accessibilityLabel(text("feedback.send"))
                 .accessibilityIdentifier("feedback-send")
             }
@@ -465,6 +567,28 @@ private struct FeedbackInputBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .feedbackInputBarBackground()
+        .onChange(of: photoSelection) { _, items in
+            guard !items.isEmpty else { return }
+            photoSelection = []
+            onPickPhotos(items)
+        }
+    }
+
+    /// 从相册加图片；系统的选图界面不需要相册权限，App 只拿得到选中的那几张。
+    private var photoButton: some View {
+        PhotosPicker(
+            selection: $photoSelection,
+            maxSelectionCount: max(remainingImageCount, 1),
+            matching: .images
+        ) {
+            Image(systemName: "plus.circle.fill")
+                .symbolRenderingMode(.hierarchical)
+                .font(.system(size: 34))
+        }
+        .buttonStyle(.borderless)
+        .disabled(!canAddImages)
+        .accessibilityLabel(text("voice.chat.attach"))
+        .accessibilityIdentifier("feedback-add-image")
     }
 
     /// 按应用当前语言解析 String Catalog 文案。
