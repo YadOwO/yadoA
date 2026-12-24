@@ -102,17 +102,20 @@ struct FeedbackTests {
         #expect(diagnostic.callStackTree.utf16.count == FeedbackDiagnostic.maxCallStackTreeLength)
     }
 
-    @Test("发送失败后重发，带的诊断和第一次相同")
+    @Test("发送失败后重发，带的诊断和第一次相同；发成功了才算发过")
     func retryKeepsDiagnostics() async throws {
         let api = FakeFeedbackAPI()
         api.pages[nil] = .success(FeedbackMessagePage(messages: [], nextBefore: nil))
-        let conversation = FeedbackConversation(api: api, userID: "user-1", store: nil)
+        var sentReportIDs: [UUID] = []
+        let conversation = FeedbackConversation(api: api, userID: "user-1", store: nil) { sentReportIDs += $0 }
         await conversation.refresh()
         let diagnostics = [FeedbackDiagnostic(report: Self.sampleReport())]
         api.sendResults = [.failure(.network)]
         await conversation.send("崩了", clientInfo: Self.clientInfo, diagnostics: diagnostics)
         let failed = try #require(conversation.outgoing.first)
+        #expect(sentReportIDs.isEmpty)
         await conversation.retry(failed.id, clientInfo: Self.clientInfo)
+        #expect(sentReportIDs == [diagnostics[0].reportID])
         #expect(api.sentRequests.count == 2)
         #expect(api.sentRequests[0].diagnostics == diagnostics)
         #expect(api.sentRequests[1].diagnostics == diagnostics)

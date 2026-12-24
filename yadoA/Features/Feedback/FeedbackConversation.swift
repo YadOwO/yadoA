@@ -79,16 +79,26 @@ final class FeedbackConversation {
     /// 全局未读状态；标记已读后同步更新角标。预览中为 nil。
     private let store: FeedbackStore?
 
+    /// 随消息附带的诊断发成功后调用，传入本机诊断的 ID。
+    private let onDiagnosticsSent: ([UUID]) -> Void
+
     /// 创建对话状态。
     ///
     /// - Parameters:
     ///   - api: 意见反馈接口。
     ///   - userID: 对话所属的账号。
     ///   - store: 全局未读状态。
-    init(api: FeedbackServing, userID: String, store: FeedbackStore?) {
+    ///   - onDiagnosticsSent: 附带的诊断发成功后调用，页面用它记下哪些发过了；默认不做事。
+    init(
+        api: FeedbackServing,
+        userID: String,
+        store: FeedbackStore?,
+        onDiagnosticsSent: @escaping ([UUID]) -> Void = { _ in }
+    ) {
         self.api = api
         self.userID = userID
         self.store = store
+        self.onDiagnosticsSent = onDiagnosticsSent
     }
 
     /// 拉取最新一页并合并，随后把看到的团队回复标记为已读。首次进入和轮询都调用它。
@@ -220,6 +230,9 @@ final class FeedbackConversation {
             // 刚发的图片手上就有，不用再从服务端取一遍
             for image in message.images {
                 imageCache.setObject(image.jpeg as NSData, forKey: image.id as NSUUID)
+            }
+            if !message.diagnostics.isEmpty {
+                onDiagnosticsSent(message.diagnostics.map(\.reportID))
             }
             merge([saved])
         } catch {

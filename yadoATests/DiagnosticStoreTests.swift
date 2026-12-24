@@ -45,6 +45,27 @@ struct DiagnosticStoreTests {
         #expect(recent.first?.timestamp == Date(timeIntervalSince1970: 1_793_000_007))
     }
 
+    @Test("发过的不再给出来，新来的照给；没发过的往后补足份数")
+    func skipsSentReports() throws {
+        let (store, directory) = Self.makeStore()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try store.save((0..<8).map { Self.report(second: $0) })
+        let first = store.recentUnsent(limit: 5)
+        #expect(first == store.recent(limit: 5))
+
+        store.markSent(first.map(\.id))
+        let rest = store.recentUnsent(limit: 5)
+        #expect(rest.count == 3)
+        #expect(store.recent(limit: 100).count == 8)
+
+        store.markSent(rest.map(\.id))
+        #expect(store.recentUnsent(limit: 5).isEmpty)
+
+        let newer = Self.report(second: 100)
+        try store.save([newer])
+        #expect(store.recentUnsent(limit: 5).map(\.id) == [newer.id])
+    }
+
     @Test("坏文件跳过")
     func skipsCorruptFiles() throws {
         let (store, directory) = Self.makeStore()

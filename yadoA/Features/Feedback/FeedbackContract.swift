@@ -164,6 +164,9 @@ nonisolated struct FeedbackDiagnostic: Encodable, Equatable {
     /// 调用栈文本的长度上限，按 UTF-16 长度计算。
     static let maxCallStackTreeLength = 128_000
 
+    /// 本机那份诊断的 ID，发出去后用来记住它发过了；不上传。
+    let reportID: UUID
+
     /// 诊断类型：crash、hang、diskWrite。
     let kind: String
 
@@ -184,6 +187,7 @@ nonisolated struct FeedbackDiagnostic: Encodable, Equatable {
 
     /// 由本地诊断创建；调用栈超长时截断且不切坏代理对，版本字段截到 64 字。
     init(report: DiagnosticReport) {
+        reportID = report.id
         kind = report.kind.rawValue
         timestamp = report.timestamp
         osVersion = DiagnosticReport.normalized(report.osVersion)

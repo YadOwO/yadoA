@@ -59,7 +59,8 @@ struct FeedbackView: View {
             let conversation = FeedbackConversation(
                 api: FeedbackAPI(authStore: authStore),
                 userID: userID,
-                store: feedbackStore
+                store: feedbackStore,
+                onDiagnosticsSent: { DiagnosticStore.shared.markSent($0) }
             )
             self.conversation = conversation
             await conversation.refresh()
@@ -144,10 +145,10 @@ private struct FeedbackChatView: View {
     /// 点了发送失败的消息后，等待选择重发或删除的那一条。
     @State private var failedMessage: FeedbackConversation.OutgoingMessage?
 
-    /// 下一条消息是否附带诊断；默认关闭，发出后自动关回。
-    @State private var attachDiagnostics = false
+    /// 是否附带诊断；默认打开，用户关掉后一直记着。
+    @AppStorage("feedback.attachDiagnostics") private var attachDiagnostics = true
 
-    /// 本机最近的诊断，进入页面时在后台读取。
+    /// 本机最近还没发过的诊断，进入页面时在后台读取；附带发出后清空，不跟着后面的消息重复发。
     @State private var availableDiagnostics: [DiagnosticReport] = []
 
     /// 压缩好、等着和下一条消息一起发的图片。
@@ -202,7 +203,7 @@ private struct FeedbackChatView: View {
         }
         .task {
             let limit = FeedbackDiagnostic.maxAttachedCount
-            availableDiagnostics = await Task.detached { DiagnosticStore.shared.recent(limit: limit) }.value
+            availableDiagnostics = await Task.detached { DiagnosticStore.shared.recentUnsent(limit: limit) }.value
         }
         .confirmationDialog(
             text("feedback.message.failed"),
@@ -354,7 +355,10 @@ private struct FeedbackChatView: View {
         pendingImages = []
         let clientInfo = FeedbackClientInfo.current(locale: locale)
         let diagnostics = attachDiagnostics ? availableDiagnostics.map(FeedbackDiagnostic.init(report:)) : []
-        attachDiagnostics = false
+        if attachDiagnostics {
+            // 发失败时诊断留在那条消息里，重发照样带上
+            availableDiagnostics = []
+        }
         Task { await conversation.send(text, images: images, clientInfo: clientInfo, diagnostics: diagnostics) }
     }
 
@@ -488,7 +492,7 @@ private struct FeedbackInputBar: View {
     /// 等着发送的图片。
     @Binding var images: [FeedbackImageUpload]
 
-    /// 本机是否有诊断；没有时不显示开关。
+    /// 本机是否有还没发过的诊断；没有时不显示开关。
     let hasDiagnostics: Bool
 
     /// 是否正在读取和压缩图片。

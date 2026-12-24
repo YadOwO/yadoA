@@ -8,6 +8,9 @@ nonisolated final class DiagnosticStore: @unchecked Sendable {
     /// 最多保留的份数。
     static let maxStoredCount = 20
 
+    /// 记着哪些诊断已经随反馈发过的文件名；扩展名不是 json，不会被当成诊断。
+    private static let sentFileName = "sent-ids.plist"
+
     /// 默认目录。
     private static var defaultDirectory: URL {
         let base = (try? FileManager.default.url(
@@ -74,11 +77,42 @@ nonisolated final class DiagnosticStore: @unchecked Sendable {
         return Array(sorted.prefix(max(limit, 0)).map(\.0))
     }
 
+    /// 最近的、还没随反馈发过的诊断，从新到旧。
+    ///
+    /// - Parameter limit: 最多取几份。
+    /// - Returns: 诊断列表；都发过时为空。
+    func recentUnsent(limit: Int) -> [DiagnosticReport] {
+        let reports = recent(limit: Self.maxStoredCount)
+        lock.lock()
+        let sent = sentIDs()
+        lock.unlock()
+        return Array(reports.filter { !sent.contains($0.id) }.prefix(max(limit, 0)))
+    }
+
+    /// 记下这些诊断已经发给我们，以后的反馈不再重复附带。写不进去时只是下次会再带一遍。
+    ///
+    /// - Parameter ids: 发出去的诊断 ID。
+    func markSent(_ ids: [UUID]) {
+        lock.lock()
+        defer { lock.unlock() }
+        // 已经被清理掉的诊断不用再记
+        let stored = Set(entries().compactMap { $0.report?.id })
+        let sent = sentIDs().union(ids).intersection(stored)
+        guard let data = try? PropertyListEncoder().encode(sent) else { return }
+        try? data.write(to: directory.appendingPathComponent(Self.sentFileName), options: .atomic)
+    }
+
     /// 本机是否有诊断。
     func hasReports() -> Bool {
         lock.lock()
         defer { lock.unlock() }
         return entries().contains { $0.report != nil }
+    }
+
+    /// 已经发过的诊断 ID，调用方需已持锁；文件不存在或读不出来时为空。
+    private func sentIDs() -> Set<UUID> {
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent(Self.sentFileName)) else { return [] }
+        return (try? PropertyListDecoder().decode(Set<UUID>.self, from: data)) ?? []
     }
 
     /// 读取目录下全部 JSON 文件；排序时间优先用文件里的 timestamp，读不了的用修改时间。
