@@ -101,7 +101,7 @@ struct AIChatEntryButton: View {
 }
 
 /// 聊天页里能进入的详情。
-private enum AIChatRoute: Hashable {
+enum AIChatRoute: Hashable {
     /// 流水详情。
     case transaction(UUID)
 
@@ -116,6 +116,9 @@ private enum AIChatRoute: Hashable {
 
     /// 一条订阅的详情：点结果卡片上的订阅，或在本页打开的订阅列表、周期记账里点开订阅。
     case subscription(UUID)
+
+    /// 「帮忙改进 AI」：点踩后把一句话交给芽豆，从谢谢下面的一行进来。
+    case aiImprove
 }
 
 /// 和 AI 的对话页：只有一条连续的记录，上下文按时间自动分段。
@@ -199,6 +202,8 @@ struct AIChatView: View {
                         UserSubscriptionListView()
                     case let .subscription(id):
                         UserSubscriptionDetailView(subscriptionID: id)
+                    case .aiImprove:
+                        AIImproveView()
                     }
                 }
         }

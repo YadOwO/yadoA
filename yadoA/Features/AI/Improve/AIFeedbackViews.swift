@@ -406,11 +406,15 @@ private struct AIFeedbackReasonChip: View {
     }
 }
 
-/// 「附上这一句，帮 AI 改对？」；答应后原地换成一句谢谢，高度不变，下面的内容不动。
+/// 「把这句话交给芽豆，帮 AI 改进？」；答应后原地换成一句谢谢，高度不变，下面的内容不动。
+///
+/// 按句不送点：送了会有人乱踩，要防刷就得记下是谁交的。只在谢谢下面带一句，引到「帮忙改进 AI」去领那一次赠点。
 private struct AIFeedbackSampleRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.modelContext) private var modelContext
     @Environment(AIFeedbackStore.self) private var feedback: AIFeedbackStore?
+    /// 当前账号的 AI 点数，看「帮忙改进 AI」的赠点领过没有；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var points: AIPointsStore?
 
     /// 这一轮的赞踩。
     let mark: AIFeedbackMark
@@ -436,14 +440,55 @@ private struct AIFeedbackSampleRow: View {
             .opacity(isAttached ? 0 : 1)
             .allowsHitTesting(!isAttached)
             .accessibilityHidden(isAttached)
-            Text(AccountLocalization.string("ai.feedback.attached", locale: locale))
-                .foregroundStyle(.secondary)
+            thanks
                 .opacity(isAttached ? 1 : 0)
+                .allowsHitTesting(isAttached)
                 .accessibilityHidden(!isAttached)
-                .accessibilityIdentifier("ai-feedback-attached")
         }
         .font(.footnote)
         .animation(.easeOut(duration: 0.2), value: isAttached)
+        .task {
+            // 等展开的动画走完再查赠点，不和它抢主线程；查到过的不会再查
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            await points?.refreshImproveGift()
+        }
+    }
+
+    /// 「帮忙改进 AI」现在能送几点；开关已经打开、领过了、还没查到时为 nil，只说谢谢。
+    private var giftPoints: Int? {
+        guard let feedback, !feedback.isImproveEnabled else { return nil }
+        return points?.improveGiftPoints
+    }
+
+    /// 交完以后的一句谢谢；还能领赠点时下面多一行，点了去「帮忙改进 AI」。
+    @ViewBuilder
+    private var thanks: some View {
+        let received = Text(AccountLocalization.string("ai.feedback.attached", locale: locale))
+            .foregroundStyle(.secondary)
+        if let giftPoints {
+            NavigationLink(value: AIChatRoute.aiImprove) {
+                VStack(alignment: .leading, spacing: 3) {
+                    received
+                    HStack(spacing: 4) {
+                        Text(AccountLocalization.formatted(
+                            "ai.feedback.attached.gift", value: String(giftPoints), locale: locale
+                        ))
+                        .fontWeight(.semibold)
+                        .underline()
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-feedback-improve-gift")
+        } else {
+            received
+                .accessibilityIdentifier("ai-feedback-attached")
+        }
     }
 
     /// 答应附上。
