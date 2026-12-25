@@ -15380,49 +15380,49 @@
       }
     },
     "announcement.gift.membership.detail" : {
-      "comment" : "公告礼物：送的会员带多少点数、到期不续费",
+      "comment" : "公告礼物：送的会员不带每月点数、到期不续费",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Includes %lld points\nNever renews or charges"
+            "value" : "Monthly points not included\nNever renews or charges"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "含 %lld 点\n到期不扣费"
+            "value" : "不含每月点数\n到期不扣费"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "含 %lld 點\n到期不扣款"
+            "value" : "不含每月點數\n到期不扣款"
           }
         }
       }
     },
     "announcement.gift.membership.detail.member" : {
-      "comment" : "公告礼物：现在就是会员的人，送的会员带多少点数、接在后面",
+      "comment" : "公告礼物：现在就是会员的人，送的会员不带每月点数、接在后面",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Includes %lld points\nAdded after your current membership"
+            "value" : "Monthly points not included\nAdded after your current membership"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "含 %lld 点\n接在现在的会员后面"
+            "value" : "不含每月点数\n接在现在的会员后面"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "含 %lld 點\n接在目前的會員後面"
+            "value" : "不含每月點數\n接在目前的會員後面"
           }
         }
       }
@@ -39264,19 +39264,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your gifted membership runs until %@. Subscribe now and the unused days are saved for later."
+            "value" : "Your gifted membership runs until %@, without monthly points. Subscribe now and the unused days are saved for later."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送的会员到 %@；现在开通，没用完的天数会存着。"
+            "value" : "送的会员到 %@，不含每月点数；现在开通，没用完的天数会存着。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送的會員到 %@；現在開通，沒用完的天數會存著。"
+            "value" : "送的會員到 %@，不含每月點數；現在開通，沒用完的天數會存著。"
           }
         }
       }
@@ -40645,6 +40645,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首 %@ 天"
+          }
+        }
+      }
+    },
+    "membership.plan.gift" : {
+      "comment" : "「我的」页会员栏：方案一格，用着送的会员",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获赠"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "獲贈"
           }
         }
       }

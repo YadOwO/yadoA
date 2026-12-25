@@ -84,7 +84,6 @@ struct AnnouncementModifier: ViewModifier {
             presentation: presentation,
             isSignedIn: userID != nil || presentation.isPreview,
             isMember: membership?.isMember == true,
-            monthlyPoints: membership?.monthlyPoints ?? MembershipStore.defaultMonthlyPoints,
             onOpen: { action in
                 close(presentation, event: .primary, then: .open(action))
             },
@@ -190,10 +189,9 @@ struct AnnouncementModifier: ViewModifier {
     ///   - locale: 界面语言。
     static func message(for result: AnnouncementGiftResult, locale: Locale) -> String {
         var parts: [String] = []
-        let points = result.points + result.membershipPoints
-        if points > 0 {
+        if result.points > 0 {
             let format = AccountLocalization.string("announcement.gift.done.points", locale: locale)
-            parts.append(String(format: format, locale: locale, points))
+            parts.append(String(format: format, locale: locale, result.points))
         }
         if result.membershipDays > 0 {
             if let expiresAt = result.membershipExpiresAt {

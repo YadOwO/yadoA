@@ -77,6 +77,16 @@ struct MembershipIdentityTests {
         #expect(unknownColumns.last?.titleKey == "membership.band.renews")
     }
 
+    @Test("会员栏：送的会员不带每月点数，不排点数那一格，方案写「获赠」，日期写到期日")
+    func bandShowsGiftWithoutPoints() throws {
+        let (locale, calendar) = try environment()
+        let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 8)))
+        let gift = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: false, period: nil, isSandbox: false, isGift: true)
+        let columns = MembershipProfileBand.columns(membership: gift, monthlyPoints: 300, locale: locale, calendar: calendar)
+        #expect(columns.map(\.titleKey) == ["membership.band.plan", "membership.band.ends"])
+        #expect(columns.first?.value == AccountLocalization.string("membership.plan.gift", locale: locale))
+    }
+
     @Test("会员栏：方案、到期日取不到的那一格不排；开发页指定成会员、没有会员信息时只剩点数")
     func bandDropsUnknownColumns() throws {
         let (locale, calendar) = try environment()

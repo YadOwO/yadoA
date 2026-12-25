@@ -292,7 +292,6 @@ final class AnnouncementStore {
             return AnnouncementGiftResult(
                 points: gift.points,
                 membershipDays: gift.membershipDays,
-                membershipPoints: hasMembership ? MembershipStore.defaultMonthlyPoints : 0,
                 membershipExpiresAt: hasMembership ? Date.now.addingTimeInterval(TimeInterval(gift.membershipDays) * 86_400) : nil
             )
         }
