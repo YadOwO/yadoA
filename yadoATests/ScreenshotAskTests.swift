@@ -73,6 +73,7 @@ struct ScreenshotAskTests {
         #expect(try fixture.recordedTransaction(first).categoryRawValue == ExpenseCategory.dining.rawValue)
         let asked = try #require(answers.asked.first)
         #expect(asked.options.count == BookkeepingCategoryCatalog.presets.items(for: .expense).count)
+        #expect(asked.options.last == categoryTitle(.expense, BookkeepingCategoryKey.other))
 
         let second = try await fixture.record(Self.unknownMerchant, color: .systemRed, answers: answers)
         #expect(try fixture.recordedTransaction(second).categoryRawValue == ExpenseCategory.dining.rawValue)
@@ -168,6 +169,44 @@ struct ScreenshotAskTests {
     }
 
     // MARK: - 弹窗
+
+    @Test("弹窗弹不出来：一律改为打开 App 手动记，不会没有下文；分类弹不出来时这笔照样在")
+    func opensAppWhenPromptIsNotShown() async throws {
+        let fixture = try Fixture()
+        let wallet = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let typeAmount = text("shortcut.screenshot.ask.type_amount")
+
+        // 选了「自己填金额」，输入框弹不出来
+        let amountNotShown = ScriptedAnswers([.choice(typeAmount), .notShown])
+        #expect(try await fixture.record([], answers: amountNotShown) == .needsApp(nil))
+        #expect(amountNotShown.asked.count == 2)
+
+        // 第一个弹窗就弹不出来时，说明为什么要打开 App
+        let reason = text("shortcut.screenshot.ask.unrecognized")
+        #expect(try await fixture.record([], answers: ScriptedAnswers([.notShown])) == .needsApp(reason))
+        #expect(try fixture.transactionCount() == 0)
+
+        let outcome = try await fixture.record(Self.unknownMerchant, answers: ScriptedAnswers([.notShown]))
+        let transaction = try fixture.recordedTransaction(outcome)
+        #expect(transaction.accountID == wallet)
+        #expect(transaction.categoryRawValue == BookkeepingCategoryKey.other)
+    }
+
+    @Test("马上抛错算没弹出来，过了一会儿才抛错算用户关掉")
+    func detectsPromptThatWasNotShown() async throws {
+        await #expect(throws: ScreenshotAskerError.notShown) {
+            _ = try await ScreenshotAsker.detectingNotShown(within: .seconds(60)) { () async throws -> String in
+                throw CancellationError()
+            }
+        }
+        await #expect(throws: CancellationError.self) {
+            _ = try await ScreenshotAsker.detectingNotShown(within: .zero) { () async throws -> String in
+                throw CancellationError()
+            }
+        }
+        let answer = try await ScreenshotAsker.detectingNotShown { "餐饮" }
+        #expect(answer == "餐饮")
+    }
 
     @Test("选项文字一样时加上序号，金额按币种的小数位取整，零和负数不要")
     func askerHelpers() {
@@ -301,6 +340,9 @@ private final class ScriptedAnswers {
 
         /// 关掉弹窗。
         case dismiss
+
+        /// 系统没把弹窗弹出来。
+        case notShown
     }
 
     /// 问过的一个问题；填金额的没有选项。
@@ -320,15 +362,23 @@ private final class ScriptedAnswers {
         ScreenshotAsker(
             choose: { question, options in
                 self.asked.append(Asked(question: question, options: options))
-                guard case let .choice(label) = self.next() else { throw CancellationError() }
+                let answer = self.next()
+                guard case let .choice(label) = answer else { throw Self.error(for: answer) }
                 return label
             },
             enterAmount: { question in
                 self.asked.append(Asked(question: question, options: []))
-                guard case let .amount(value) = self.next() else { throw CancellationError() }
+                let answer = self.next()
+                guard case let .amount(value) = answer else { throw Self.error(for: answer) }
                 return value
             }
         )
+    }
+
+    /// 没有给出回答时抛出的错误。
+    private static func error(for answer: Answer) -> any Error {
+        if case .notShown = answer { return ScreenshotAskerError.notShown }
+        return CancellationError()
     }
 
     private func next() -> Answer {

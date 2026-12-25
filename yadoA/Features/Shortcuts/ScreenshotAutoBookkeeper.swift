@@ -94,6 +94,8 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 /// - 收支没看准、分类落到「其他」：先记上再问，按回答改；用户关掉弹窗，这笔也还在。一张截图记了几笔时不问，免得连弹好几次。
 /// - 本机识别对不上账户：列出账户让用户选，选了才记。
 /// - 没认出付款信息：让用户选自己填金额、打开 App 手动记，或不记；本机识别时还能选交给 AI，点数用在明处。
+///
+/// 还没记上时弹窗弹不出来（`ScreenshotAskerError.notShown`），一律改为打开 App 手动记，不会没有下文。
 enum ScreenshotAutoBookkeeper {
     /// 把一张截图记成流水。
     ///
@@ -106,7 +108,7 @@ enum ScreenshotAutoBookkeeper {
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
     ///   - recognizeText: 本机识别读文字的动作；默认用系统文字识别，测试可注入。
     /// - Returns: 这次的结果。
-    /// - Throws: 还没记上、正在问用户时弹窗被关掉或弹不出来，抛出系统给的错误；这张截图没有记。
+    /// - Throws: 还没记上、正在问用户时弹窗被关掉，抛出系统给的错误；这张截图没有记。
     static func record(
         _ imageData: Data,
         dependencies: ScreenshotAutoBookkeepingDependencies? = nil,
@@ -271,7 +273,7 @@ enum ScreenshotAutoBookkeeper {
     ///   - typedAmount: 用户自己填的金额；为 nil 时从页面上读。
     ///   - job: 这次截图记账。
     /// - Returns: 这次的结果。
-    /// - Throws: 选账户、选怎么记时弹窗被关掉或弹不出来。
+    /// - Throws: 选账户、选怎么记时弹窗被关掉。
     private static func recordLocally(
         lines: [ScreenshotTextLine],
         typedAmount: Decimal?,
@@ -295,9 +297,14 @@ enum ScreenshotAutoBookkeeper {
                 job.finish(isRecorded: false)
                 var options = accounts.map { ScreenshotAsker.Option<UUID?>(label: $0.name, value: $0.id) }
                 options.append(ScreenshotAsker.Option(label: job.text("shortcut.screenshot.ask.skip"), value: nil))
-                guard let accountID = try await asker.pick(job.text("shortcut.screenshot.ask.account"), from: options)
-                else { return .skipped }
-                result = attempt(accountID: accountID)
+                let picked: UUID?
+                do {
+                    picked = try await asker.pick(job.text("shortcut.screenshot.ask.account"), from: options)
+                } catch ScreenshotAskerError.notShown {
+                    return .needsApp(job.text("shortcut.screenshot.local.no_account"))
+                }
+                guard let picked else { return .skipped }
+                result = attempt(accountID: picked)
             }
         }
         switch result {
@@ -498,13 +505,15 @@ enum ScreenshotAutoBookkeeper {
             }
             if asksCategory {
                 var options = categoryOptions(for: type, job: job)
+                var questionKey = "shortcut.screenshot.ask.category"
                 if let name = entry.change.suggestedCategoryName, editor.createSuggestedCategory != nil {
                     let label = AccountLocalization.formatted(
                         "shortcut.screenshot.ask.category.new", value: name, locale: job.locale
                     )
                     options.insert(ScreenshotAsker.Option(label: label, value: .suggested), at: 0)
+                    questionKey = "shortcut.screenshot.ask.category.suggested"
                 }
-                switch try await asker.pick(question("shortcut.screenshot.ask.category"), from: options) {
+                switch try await asker.pick(question(questionKey), from: options) {
                 case let .existing(key): _ = apply(editor.update(entry.change, nil, key))
                 case .suggested: _ = apply(editor.createSuggestedCategory?(entry.change))
                 }
@@ -515,7 +524,7 @@ enum ScreenshotAutoBookkeeper {
         return entry
     }
 
-    /// 某个收支方向的全部分类，顺序和记账页一致。
+    /// 某个收支方向的全部分类，顺序和记账页一致，「其他」在最后。
     private static func categoryOptions(
         for type: BookkeepingEntryType,
         job: Job
@@ -563,8 +572,8 @@ enum ScreenshotAutoBookkeeper {
     ///   - lines: 已经读出的文字；还没读过时为 nil，用到时再读。
     ///   - offersAI: 要不要给「交给 AI」；没登录、没同意「AI 记账说明」或不允许联网时不给。
     ///   - job: 这次截图记账。
-    /// - Returns: 照用户选的办法记完的结果。
-    /// - Throws: 弹窗被关掉或弹不出来。
+    /// - Returns: 照用户选的办法记完的结果；弹窗弹不出来时为 `needsApp`，打开 App 手动记。
+    /// - Throws: 弹窗被关掉。
     private static func askHowToRecord(
         _ reason: String,
         lines: [ScreenshotTextLine]?,
@@ -581,7 +590,13 @@ enum ScreenshotAutoBookkeeper {
         options.append(ScreenshotAsker.Option(label: job.text("shortcut.screenshot.ask.open_app"), value: .openApp))
         options.append(ScreenshotAsker.Option(label: job.text("shortcut.screenshot.ask.skip"), value: .skip))
         let question = AccountLocalization.formatted("shortcut.screenshot.ask.how", value: reason, locale: job.locale)
-        switch try await asker.pick(question, from: options) {
+        let choice: FallbackChoice
+        do {
+            choice = try await asker.pick(question, from: options)
+        } catch ScreenshotAskerError.notShown {
+            return .needsApp(reason)
+        }
+        switch choice {
         case .typeAmount:
             let currencyCode = BookkeepingCurrency.currentOrFallback(in: job.container.modelContainer.makeManualSaveContext())
             let amountQuestion = AccountLocalization.formatted(
@@ -589,7 +604,13 @@ enum ScreenshotAutoBookkeeper {
                 value: BookkeepingCurrency.displayName(for: currencyCode, locale: job.locale),
                 locale: job.locale
             )
-            let amount = try await asker.amount(amountQuestion, currencyCode: currencyCode)
+            let amount: Decimal
+            do {
+                amount = try await asker.amount(amountQuestion, currencyCode: currencyCode)
+            } catch ScreenshotAskerError.notShown {
+                // 用户已经选了自己填，输入框弹不出来就打开 App 的表单接着填
+                return .needsApp(nil)
+            }
             var recognized = lines
             if recognized == nil { recognized = await job.recognizeText(job.imageData) }
             return try await recordLocally(lines: recognized ?? [], typedAmount: amount, job: job)

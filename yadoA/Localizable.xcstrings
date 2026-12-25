@@ -27707,19 +27707,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't be deleted"
+            "value" : "Always last. Can't be deleted"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不可删除"
+            "value" : "固定在最后，不可删除"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不可刪除"
+            "value" : "固定在最後，不可刪除"
           }
         }
       }
@@ -48577,6 +48577,28 @@
         }
       }
     },
+    "shortcut.screenshot.ask.category.suggested" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nNone of your categories really fit. Create a new one?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n现有分类都不太合适，要新建一个吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n現有分類都不太合適，要新增一個嗎？"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.ask.direction" : {
       "localizations" : {
         "en" : {
@@ -48649,19 +48671,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Amount"
+            "value" : "Amount (leave blank)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "金额"
+            "value" : "金额（留空，记账时会问）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "金額"
+            "value" : "金額（留空，記帳時會問）"
           }
         }
       }
@@ -48966,19 +48988,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything. Pick the account by the payment method shown (wallet balance, bank card and its last digits, etc.); if the account is still unclear, pick the most likely one. If you really can't tell the category, or whether it's an expense or income, leave that field out and I'll choose it myself. If the screenshot has no payment or income record, don't record anything and just tell me."
+            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything. Pick the account by the payment method shown (wallet balance, bank card and its last digits, etc.); if the account is still unclear, pick the most likely one. Pick the category that best fits the merchant and purpose, and don't fall back to Other just because you're unsure; if none of my categories fit, suggest a new one. If you really can't tell whether it's an expense or income, leave that out and I'll choose it myself. If the screenshot has no payment or income record, don't record anything and just tell me."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这是我刚付款或收款的截图，直接把这笔记下来，不要追问。账户按截图里的付款方式选（零钱、余额、哪张银行卡和尾号等）；账户还是拿不准就按最可能的记；分类、支出还是收入真的看不出来，那一项就别填，我自己选。截图里没有付款或收款记录的话，什么都别记，直接告诉我。"
+            "value" : "这是我刚付款或收款的截图，直接把这笔记下来，不要追问。账户按截图里的付款方式选（零钱、余额、哪张银行卡和尾号等）；账户还是拿不准就按最可能的记；分类按商家和用途挑最接近的，别随手归到「其他」；现有分类都对不上，就建议一个新分类。支出还是收入真的看不出来就别填，我自己选。截图里没有付款或收款记录的话，什么都别记，直接告诉我。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問。帳戶按截圖裡的付款方式選（零錢、餘額、哪張銀行卡和末四碼等）；帳戶還是拿不準就按最可能的記；分類、支出還是收入真的看不出來，那一項就別填，我自己選。截圖裡沒有付款或收款紀錄的話，什麼都別記，直接告訴我。"
+            "value" : "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問。帳戶按截圖裡的付款方式選（零錢、餘額、哪張銀行卡和末四碼等）；帳戶還是拿不準就按最可能的記；分類按商家和用途挑最接近的，別隨手歸到「其他」；現有分類都對不上，就建議一個新分類。支出還是收入真的看不出來就別填，我自己選。截圖裡沒有付款或收款紀錄的話，什麼都別記，直接告訴我。"
           }
         }
       }

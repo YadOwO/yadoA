@@ -73,6 +73,24 @@ struct BookkeepingCategoryCatalogTests {
         #expect(tombstone?.replacementKey == "other")
     }
 
+    @Test("「其他」固定在最后：存的排序靠前、后面又加过自定义分类也一样，两个方向都是")
+    func otherIsAlwaysLast() {
+        let customKey = BookkeepingCategoryKey.customKey(for: UUID())
+        let catalog = BookkeepingCategoryCatalog(items: [
+            item(.expense, "other", sortIndex: -5),
+            item(.expense, customKey, name: "咖啡", symbol: "cup.and.saucer", sortIndex: 99),
+            item(.income, "other", sortIndex: 0)
+        ])
+
+        let expenseKeys = catalog.items(for: .expense).map(\.key)
+        #expect(expenseKeys.last == "other")
+        #expect(expenseKeys.dropLast().last == customKey)
+        #expect(catalog.items(for: .income).last?.key == "other")
+        // 新草稿不会因为「其他」曾被拖到第一个就默认选它
+        #expect(catalog.defaultKey(for: .expense) == "dining")
+        #expect(catalog.defaultKey(for: .income) == "salary")
+    }
+
     @Test("未知 key 按同方向「其他」降级展示")
     func unknownKeyResolvesToOther() {
         let unknown = BookkeepingCategoryKey.customKey(for: UUID())
