@@ -67,6 +67,9 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
     /// 后台记不了，要打开 App 用截图手动记；附带给用户的说明，为 nil 时不说明直接打开。
     case needsApp(String?)
 
+    /// 没同意「AI 记账说明」，要打开 App 弹出说明；附带给用户的说明。同意后接着记这张截图，不同意就手动记。
+    case needsConsent(String)
+
     /// 没登录或登录失效，要打开 App 去登录；附带给用户的说明。这张截图不记，登录后再截一次。
     case needsSignIn(String)
 
@@ -87,7 +90,8 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 /// 和聊天页发图走同一套会话、同一套计费（扣 AI 点数）；每次新开一个会话，记完就丢，
 /// 这一轮照常写进 AI 对话记录，用户在聊天记录里能看到，点开记下的流水可以修改或删除
 /// （历史记录里没有撤销按钮，撤销只在当场进行的那一轮上有）。
-/// 没同意「AI 记账说明」、不允许联网，或者 AI 拿不准要追问又问不了用户时，返回 `needsApp`，由快捷指令打开 App 手动记；
+/// 不允许联网，或者 AI 拿不准要追问又问不了用户时，返回 `needsApp`，由快捷指令打开 App 手动记；
+/// 没同意「AI 记账说明」时返回 `needsConsent`，由快捷指令打开 App 弹出说明，同意了接着记这一张（`ScreenshotConsentFlow`）；
 /// 没登录时返回 `needsSignIn`，由快捷指令打开 App 的登录页。
 ///
 /// 带了 `ScreenshotAsker` 时，拿不准的弹窗问，只问缺的那一项。两种识别方式问多少不一样：
@@ -158,7 +162,7 @@ enum ScreenshotAutoBookkeeper {
         guard privacyAgreement.allowsNetwork else { return .needsApp(text("shortcut.screenshot.auto.offline")) }
         // 未登录的免费试用先不放进后台：试用次数和地区要在界面里引导，这里直接让用户打开 App
         guard authStore.isAuthenticated else { return .needsSignIn(text("shortcut.screenshot.auto.sign_in")) }
-        guard aiPoints.isAIProcessingConsented else { return .needsApp(text("shortcut.screenshot.auto.consent")) }
+        guard aiPoints.isAIProcessingConsented else { return .needsConsent(text("shortcut.screenshot.auto.consent")) }
 
         // 和聊天页发图一样压缩成 JPEG，存到本机，AI 对话记录里据此显示这张图
         guard let jpeg = await AIChatImageProcessor.compressedJPEGs(from: [imageData]).first ?? nil else {

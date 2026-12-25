@@ -12,8 +12,9 @@ import UniformTypeIdentifiers
 /// 认不准的弹窗问，只问缺的那一项（`ScreenshotAsker`）：AI 识别只在不问就会记错或记不了时问，本机识别拿不准就问、答过的记住；
 /// 各问哪几项见 `ScreenshotAutoBookkeeper`。
 ///
-/// 后台记不了（没同意「AI 记账说明」、不允许联网），或用户选了「打开 App 手动记」时，
+/// 后台记不了（不允许联网），或用户选了「打开 App 手动记」时，
 /// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
+/// 没同意「AI 记账说明」时也打开这张表单，上面直接弹出说明，同意了马上把这张截图记上。
 /// 截图记账是会员功能：不是会员时不记，提示一句，点「继续」打开 App 的会员页。
 struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
@@ -121,6 +122,15 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
             // 点「继续」打开 App 的会员页；这张截图不记，开通后再截一次
             throw needsToContinueInForegroundError(IntentDialog(stringLiteral: reason)) {
                 ScreenshotBookkeepingRouter.shared.requestMembership()
+            }
+        case let .needsConsent(reason):
+            // 已经有一张截图在手动记账时不覆盖它，直接提示忙碌，不打开 App
+            if ScreenshotBookkeepingRouter.shared.request != nil {
+                throw ScreenshotBookkeepingError.alreadyEditing
+            }
+            // 点「继续」打开 App，直接弹出「AI 记账说明」；同意了接着记这张截图，不用再截一次
+            throw needsToContinueInForegroundError(IntentDialog(stringLiteral: reason)) {
+                try? ScreenshotBookkeepingRouter.shared.receive(data, asksAIConsent: true)
             }
         case let .needsApp(reason):
             // 已经有一张截图在手动记账时不覆盖它，直接提示忙碌，不打开 App

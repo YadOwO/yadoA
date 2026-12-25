@@ -62,21 +62,40 @@ struct ScreenshotBookkeepingPresenter: UIViewControllerRepresentable {
                 if isScheduled { return }
             }
 
+            let flow = request.consentFlow
+            // 关掉表单，完全关掉后释放截图，再做接下来的事。
+            let close: @MainActor (@escaping @MainActor () -> Void) -> Void = { [weak self] completion in
+                self?.presentedController?.dismiss(animated: true) {
+                    self?.presentedController = nil
+                    onFinish()
+                    completion()
+                }
+            }
+            flow?.closeForm = close
+
+            // 这里不在 App 的视图树里，读不到外面注入的环境；说明小卡要用的语言、点数、登录状态和赞踩单独带上
+            let dependencies = ScreenshotAutoBookkeepingDependencies.shared
             let content = NavigationStack {
-                DiningExpenseEntryView(screenshot: request.image, onFinish: { [weak self] in
-                    self?.presentedController?.dismiss(animated: true) {
-                        self?.presentedController = nil
-                        onFinish()
-                    }
+                DiningExpenseEntryView(screenshot: request.image, onFinish: {
+                    flow?.formDidClose()
+                    close {}
                 }) { draft in
                     try LocalExpenseRepository(container: container).save(draft)
                 }
+                .modifier(ScreenshotConsentModifier(flow: flow))
             }
             .modelContainer(container)
+            .environment(\.locale, ScreenshotAutoBookkeeper.appLocale())
+            .environment(dependencies.aiPoints)
+            .environment(dependencies.authStore)
+            .environment(dependencies.aiFeedback)
             let hosting = UIHostingController(rootView: content)
             hosting.modalPresentationStyle = .fullScreen
             presentedController = hosting
-            presenter.present(hosting, animated: true)
+            // 等表单完全弹出来再弹说明小卡，转场中途弹会弹不出来
+            presenter.present(hosting, animated: true) {
+                flow?.start()
+            }
         }
     }
 }
