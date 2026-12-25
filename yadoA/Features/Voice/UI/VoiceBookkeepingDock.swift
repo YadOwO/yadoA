@@ -426,7 +426,8 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     isMember: { [membership] in membership?.isMember ?? true },
                     locale: locale,
                     calendar: calendar,
-                    history: history
+                    history: history,
+                    habits: .shared
                 )
                 // AI 记账顺利记上流水后给评分弹窗算一天；到时机时由 `ReviewPromptModifier` 稍后弹出
                 voice.session?.onTurnFinished = { turn in

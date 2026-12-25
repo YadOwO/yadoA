@@ -196,6 +196,8 @@ final class VoiceSession {
     /// 读取当前账号是否是会员，交给工具执行器判断免费版的新建上限；每次新建时现读。
     private let isMember: () -> Bool
     private let highlight: HomeRecentEntryHighlight
+    /// 「记住的习惯」：发请求时带上，用户在这里改了分类、账户时学；为 nil 时不带也不学。
+    private let habits: BookkeepingHabitStore?
     private let now: () -> Date
     /// 写入「语音耗时」的记录；未启用语音耗时（`VoiceTimingFeature.isEnabled`）时为空，不保存耗时。
     private let timingStore: VoiceTimingStore?
@@ -231,6 +233,7 @@ final class VoiceSession {
     ///   - highlight: 首页变更提示通道；为空时用 App 共用的那一个。
     ///   - timingStore: 耗时记录；为空时启用了语音耗时则使用 App 共用的记录，否则不保存。
     ///   - history: 对话记录；为空时不保存。
+    ///   - habits: 「记住的习惯」；为空时不带给 AI，也不学。
     ///   - now: 时间源。
     init(
         container: ModelContainer,
@@ -242,6 +245,7 @@ final class VoiceSession {
         highlight: HomeRecentEntryHighlight? = nil,
         timingStore: VoiceTimingStore? = nil,
         history: AIChatHistoryStore? = nil,
+        habits: BookkeepingHabitStore? = nil,
         now: @escaping () -> Date = { .now }
     ) {
         self.container = container
@@ -254,6 +258,7 @@ final class VoiceSession {
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的共用记录，所以在初始化体内取默认值
         self.timingStore = timingStore ?? (VoiceTimingFeature.isEnabled ? .shared : nil)
         self.history = history
+        self.habits = habits
         self.now = now
     }
 
@@ -279,7 +284,7 @@ final class VoiceSession {
 
     /// 读取当前上下文，供语音识别取专有名词。
     func currentContext() -> VoiceSessionContext {
-        VoiceSessionContext.make(container: container, locale: locale)
+        VoiceSessionContext.make(container: container, locale: locale, habits: habits?.activeHabits ?? [])
     }
 
     /// 发送用户的一句话并处理到本轮结束。
@@ -463,6 +468,7 @@ final class VoiceSession {
             events.append(.toolCall(call))
             events.append(.toolResult(execution.result))
             isAllSucceeded = isAllSucceeded && execution.result.output.isSuccess
+            learnHabits(from: call, change: execution.change?.entryChange)
             if !execution.result.output.isSuccess {
                 updateTurn(turnID) { $0.isPartiallyCompleted = true }
             }
@@ -502,6 +508,10 @@ final class VoiceSession {
         } catch {
             hasUndoFailure = true
             return
+        }
+        // 撤销的新增、修改上选过的分类和账户不算习惯
+        for change in turn.changes.compactMap(\.entryChange) where change.kind != .deleted {
+            habits?.forget(transactionID: change.transactionID)
         }
         events.removeSubrange(turn.eventStartIndex...)
         updateTurn(turn.id) {
@@ -561,6 +571,9 @@ final class VoiceSession {
             input.accountId = accountID.uuidString
             input.inferredFields.removeAll { $0 == .account }
         }
+        if let chosen = habitEntry(entry.transactionID) {
+            habits?.learnAccount(of: chosen, source: .edited, at: now())
+        }
         // 仍是原来那次新增：撤销照旧删除这笔，只有展示内容跟着变
         let confirmed = VoiceEntryChange(
             id: entry.id,
@@ -601,8 +614,41 @@ final class VoiceSession {
               entry.inferredFields.contains(.category),
               let name = entry.suggestedCategoryName
         else { return false }
-        guard let categoryKey = makeExecutor().suggestedCategoryKey(named: name, for: entry.transactionID) else { return false }
-        return settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: nil, categoryKey: categoryKey) != nil
+        guard let categoryKey = makeExecutor().suggestedCategoryKey(named: name, for: entry.transactionID),
+              settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: nil, categoryKey: categoryKey) != nil
+        else { return false }
+        // 点了新建就是用户定的：下次同一个商家直接归进去
+        if let chosen = habitEntry(entry.transactionID) {
+            habits?.learnCategory(of: chosen, source: .edited, at: now())
+        }
+        return true
+    }
+
+    /// 从这次工具调用里学习惯：用户让 AI 改的那笔，改到哪里就记到哪里；截图新记的一笔，盯着它的付款方式。
+    ///
+    /// AI 新记时自己选的分类、账户不学，那不是用户定的。
+    private func learnHabits(from call: VoiceToolCall, change: VoiceEntryChange?) {
+        guard let habits, let change else { return }
+        switch (call, change.inverse) {
+        case let (.createTransaction(_, input), _):
+            if let method = input.paymentMethod {
+                habits.trackPaymentMethod(method, transactionID: change.transactionID)
+            }
+        case let (.updateTransaction, .replace(previous)):
+            if let current = habitEntry(change.transactionID) {
+                habits.learnEdit(from: BookkeepingHabitEntry(previous), to: current, at: now())
+            }
+        default:
+            break
+        }
+    }
+
+    /// 一笔流水现在的样子，学习惯时用；读不出来或不是收支时为 nil。
+    private func habitEntry(_ transactionID: UUID) -> BookkeepingHabitEntry? {
+        let context = container.makeManualSaveContext()
+        return withExtendedLifetime(context) {
+            (try? context.transaction(id: transactionID)).flatMap { BookkeepingHabitEntry(transaction: $0) }
+        }
     }
 
     /// 用户给一笔新记的流水定下收支或分类：在本机直接改，不请求模型、不扣点，也不新增一轮。
@@ -913,6 +959,9 @@ final class VoiceSession {
             events: events,
             currency: context.currencyCode,
             accountTemplates: context.accountTemplates,
+            noteHabits: context.noteHabits,
+            // 只有看得到图片时才用得上付款方式
+            paymentHabits: events.contains(where: \.hasImages) ? context.paymentHabits : [],
             source: source
         )
     }

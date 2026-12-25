@@ -93,7 +93,7 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 /// 带了 `ScreenshotAsker` 时，拿不准的弹窗问，只问缺的那一项。两种识别方式问多少不一样：
 /// - AI 识别先替用户决定、记完告诉用户，只有不问就会记错或记不了才弹：收支没看准、要不要新建 AI 建议的分类、没认出付款信息。
 ///   账户、分类拿不准时 AI 挑最可能的，在提示里写明哪几项是猜的。
-/// - 本机识别只会按规则对、不会猜，拿不准就问，但答过的记下来（`ScreenshotAnswerMemory`），一样的不再问：
+/// - 本机识别只会按规则对、不会猜，拿不准就问，但答过的记下来，收进「记住的习惯」（`BookkeepingHabitStore`），一样的不再问：
 ///   收支没看准、分类落到「其他」、付款方式没对准账户、没认出付款信息。截图没写付款方式的记到默认账户，只在提示里说明。
 ///
 /// 收支、分类、账户都是先记上再问，按回答改；用户关掉弹窗，这笔也还在。对不上账户又没有默认账户时才先问再记。
@@ -110,7 +110,7 @@ enum ScreenshotAutoBookkeeper {
     ///   - duplicates: 记过的截图；为空时取 App 共用的那一份。
     ///   - mode: 识别方式；为空时现读用户选的。
     ///   - asker: 缺信息时怎么问用户；为空时不问，改为打开 App 手动记。
-    ///   - memory: 本机识别以前问过用户的答案；为空时取 App 共用的那一份。
+    ///   - habits: 「记住的习惯」；为空时取 App 共用的那一份。
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
     ///   - recognizeText: 本机识别读文字的动作；默认用系统文字识别，测试可注入。
     /// - Returns: 这次的结果。
@@ -121,7 +121,7 @@ enum ScreenshotAutoBookkeeper {
         duplicates: ScreenshotDuplicateGuard? = nil,
         mode: ScreenshotRecognitionMode? = nil,
         asker: ScreenshotAsker? = nil,
-        memory: ScreenshotAnswerMemory? = nil,
+        habits: BookkeepingHabitStore? = nil,
         openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]? = { await ScreenshotTextRecognizer.recognize($0) }
     ) async throws -> ScreenshotAutoBookkeepingOutcome {
@@ -129,7 +129,7 @@ enum ScreenshotAutoBookkeeper {
         let dependencies = dependencies ?? .shared
         let duplicates = duplicates ?? .shared
         let mode = mode ?? .current()
-        let memory = memory ?? ScreenshotAnswerMemory()
+        let habits = habits ?? .shared
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 
@@ -144,7 +144,7 @@ enum ScreenshotAutoBookkeeper {
                 dependencies: dependencies,
                 duplicates: duplicates,
                 asker: asker,
-                memory: memory,
+                habits: habits,
                 openContainer: openContainer,
                 recognizeText: recognizeText,
                 locale: locale
@@ -177,7 +177,7 @@ enum ScreenshotAutoBookkeeper {
             container: container,
             locale: locale,
             asker: asker,
-            memory: memory,
+            habits: habits,
             recognizeText: recognizeText
         )
         // 同一张截图记过就不再发给 AI：不扣点，提示里照样能「查看」那一笔
@@ -201,7 +201,8 @@ enum ScreenshotAutoBookkeeper {
             modelTier: { aiPoints.requestTier(for: $0) },
             isMember: { dependencies.membership?.isMember ?? true },
             locale: locale,
-            history: AIChatHistoryStore(container: container.modelContainer)
+            history: AIChatHistoryStore(container: container.modelContainer),
+            habits: habits
         )
         session.observeFeedback(with: dependencies.aiFeedback, container: container.modelContainer)
         // 发给模型的是服务端自己的默认说明加用户的补充；这里带的默认说明只给还不认识 `screenshot` 的旧服务端用
@@ -253,7 +254,7 @@ enum ScreenshotAutoBookkeeper {
         dependencies: ScreenshotAutoBookkeepingDependencies,
         duplicates: ScreenshotDuplicateGuard,
         asker: ScreenshotAsker?,
-        memory: ScreenshotAnswerMemory,
+        habits: BookkeepingHabitStore,
         openContainer: () async throws -> AccountDataContainer,
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?,
         locale: Locale
@@ -271,7 +272,7 @@ enum ScreenshotAutoBookkeeper {
             container: container,
             locale: locale,
             asker: asker,
-            memory: memory,
+            habits: habits,
             recognizeText: recognizeText
         )
         if let duplicate = job.duplicateOutcome() { return duplicate }
@@ -300,7 +301,7 @@ enum ScreenshotAutoBookkeeper {
                 lines: lines,
                 typedAmount: typedAmount,
                 accountID: accountID,
-                memory: job.memory,
+                habits: job.habits,
                 container: job.container.modelContainer,
                 locale: job.locale
             )
@@ -375,8 +376,8 @@ enum ScreenshotAutoBookkeeper {
         /// 缺信息时怎么问用户；为 nil 时不问。
         let asker: ScreenshotAsker?
 
-        /// 本机识别以前问过用户的答案。
-        let memory: ScreenshotAnswerMemory
+        /// 「记住的习惯」。
+        let habits: BookkeepingHabitStore
 
         /// 本机识别读文字的动作。
         let recognizeText: (Data) async -> [ScreenshotTextLine]?
@@ -388,7 +389,7 @@ enum ScreenshotAutoBookkeeper {
             container: AccountDataContainer,
             locale: Locale,
             asker: ScreenshotAsker?,
-            memory: ScreenshotAnswerMemory,
+            habits: BookkeepingHabitStore,
             recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?
         ) {
             self.imageData = imageData
@@ -398,7 +399,7 @@ enum ScreenshotAutoBookkeeper {
             fingerprint = ScreenshotFingerprint.make(imageData)
             self.locale = locale
             self.asker = asker
-            self.memory = memory
+            self.habits = habits
             self.recognizeText = recognizeText
         }
 
@@ -448,9 +449,6 @@ enum ScreenshotAutoBookkeeper {
         /// 新建 AI 建议的分类并把这笔移过去；本机识别没有建议，为 nil。
         var createSuggestedCategory: ((VoiceEntryChange) -> VoiceEntryChange?)? = nil
 
-        /// 用户亲自选了一个已有分类之后要做的事，参数是分类和收支；没有时为 nil。
-        var didPickCategory: ((String, BookkeepingEntryType) -> Void)? = nil
-
         /// 问哪个账户；不问时为 nil。
         var account: AccountQuestion? = nil
     }
@@ -481,7 +479,7 @@ enum ScreenshotAutoBookkeeper {
         }
     }
 
-    /// 本机识别记的这笔直接改账本；用户给付款方式选的账户、亲自选的「其他」记下来，下次不再问。
+    /// 本机识别记的这笔直接改账本；用户给付款方式选的账户记下来，下次不再问。
     private static func localEditor(receipt: ScreenshotReceipt, job: Job) -> EntryEditor {
         /// 按 `patch` 改这笔，`fields` 是用户这次定下来的字段；没改成时返回 nil。
         func update(
@@ -507,8 +505,8 @@ enum ScreenshotAutoBookkeeper {
             AccountQuestion(paymentMethod: method) { change, accountID in
                 let patch = VoiceTransactionPatch(accountId: accountID.uuidString)
                 guard let updated = update(change, patch, confirming: [.account]) else { return nil }
-                job.memory.rememberAccount(
-                    accountID, for: method, transactionID: change.transactionID, isConfirmed: true
+                job.habits.learnPaymentMethod(
+                    method, accountID: accountID, transactionID: change.transactionID, source: .asked
                 )
                 return updated
             }
@@ -520,10 +518,6 @@ enum ScreenshotAutoBookkeeper {
                 if type != nil { confirmed.insert(.type) }
                 if categoryKey != nil { confirmed.insert(.category) }
                 return update(change, VoiceTransactionPatch(type: type, categoryId: categoryKey), confirming: confirmed)
-            },
-            didPickCategory: { key, type in
-                guard key == BookkeepingCategoryKey.other, let merchant = receipt.merchant else { return }
-                job.memory.rememberOther(for: merchant, isIncome: type == .income)
             },
             account: account
         )
@@ -609,7 +603,10 @@ enum ScreenshotAutoBookkeeper {
                 switch try await asker.pick(question(questionKey), from: options) {
                 case let .existing(key):
                     updated = editor.update(entry.change, nil, key)
-                    if updated != nil { editor.didPickCategory?(key, type) }
+                    // 用户亲手选的（包括「其他」），同一个商家下次照着记、不再问
+                    if updated != nil, let chosen = habitEntry(of: entry.change.transactionID, in: job.container) {
+                        job.habits.learnCategory(of: chosen, source: .asked)
+                    }
                 case .suggested:
                     updated = editor.createSuggestedCategory?(entry.change)
                 }
@@ -651,7 +648,7 @@ enum ScreenshotAutoBookkeeper {
         return sorted.map { ScreenshotAsker.Option(label: $0.name, value: $0.id) }
     }
 
-    /// 收支换了方向之后，不用问就知道的分类：同一商家最近一笔的，或称呼里的关键词对上的；都没有时为 nil。
+    /// 收支换了方向之后，不用问就知道的分类：用户给这个商家定过的，或称呼里的关键词对上的；都没有时为 nil。
     private static func knownCategoryKey(
         for change: VoiceEntryChange,
         direction: BookkeepingEntryType,
@@ -660,11 +657,11 @@ enum ScreenshotAutoBookkeeper {
         let context = job.container.modelContainer.makeManualSaveContext()
         let catalog = VoiceToolExecutor.catalog(in: context)
         let candidates = [
-            ScreenshotLocalBookkeeper.historyCategoryKey(note: change.label, direction: direction, in: context),
+            job.habits.habit(forMerchant: change.label, isIncome: direction == .income)?.categoryKey,
             ScreenshotCategoryKeywords.key(for: [change.label], isIncome: direction == .income)
         ]
         return candidates.compactMap { $0 }.first { key in
-            key != BookkeepingCategoryKey.other && catalog.item(direction: direction, key: key) != nil
+            key != BookkeepingCategoryKey.other && catalog.item(direction: direction, key: key)?.isDeleted == false
         }
     }
 
@@ -689,6 +686,14 @@ enum ScreenshotAutoBookkeeper {
         case .expense: return .expense
         case .income: return .income
         default: return nil
+        }
+    }
+
+    /// 一笔流水现在的样子，学习惯时用；读不出来时为 nil。
+    private static func habitEntry(of transactionID: UUID, in container: AccountDataContainer) -> BookkeepingHabitEntry? {
+        let context = container.modelContainer.makeManualSaveContext()
+        return withExtendedLifetime(context) {
+            (try? context.transaction(id: transactionID)).flatMap { BookkeepingHabitEntry(transaction: $0) }
         }
     }
 
@@ -765,7 +770,7 @@ enum ScreenshotAutoBookkeeper {
                 duplicates: job.duplicates,
                 mode: .ai,
                 asker: asker,
-                memory: job.memory,
+                habits: job.habits,
                 openContainer: { job.container },
                 recognizeText: job.recognizeText
             )
