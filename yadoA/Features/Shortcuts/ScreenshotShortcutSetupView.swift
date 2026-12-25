@@ -21,6 +21,8 @@ struct ScreenshotShortcutSetupView: View {
     @State private var isPresentingMembership = false
     @State private var cannotOpenShortcuts = false
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
+    /// 用户写给 AI 的补充，「AI 识别」下面那一行显示开头几个字。
+    @AppStorage(ScreenshotAINote.storageKey) private var aiNote = ""
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
     /// 是否在 App 内打开官网的教学页。
@@ -157,6 +159,7 @@ struct ScreenshotShortcutSetupView: View {
     /// 选识别方式：AI 识别（什么截图都认、扣点）和本机识别（不用点数、只认常见付款页），下面一句 Beta 提示。
     ///
     /// 选完马上存进偏好设置，下次轻点背面就按新的方式记，不用重新添加快捷指令。
+    /// 选着 AI 识别时下面多一行「给 AI 的补充」；本机识别不看补充，不显示。
     private var modePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text("shortcut.screenshot.mode.title"))
@@ -167,8 +170,13 @@ struct ScreenshotShortcutSetupView: View {
 
             VStack(spacing: 0) {
                 modeRow(.ai, systemImage: "sparkles")
+                if recognitionMode == .ai {
+                    Divider()
+                        .padding(.leading, 50)
+                    aiNoteRow
+                }
                 Divider()
-                    .padding(.leading, 50)
+                    .padding(.leading, recognitionMode == .ai ? 0 : 50)
                 modeRow(.onDevice, systemImage: "iphone")
             }
             .background {
@@ -226,6 +234,35 @@ struct ScreenshotShortcutSetupView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("screenshot-mode-\(mode.rawValue)")
+    }
+
+    /// 「给 AI 的补充」：点进去写自己的记法，右边显示写了什么，没写时是「没写」。
+    private var aiNoteRow: some View {
+        let summary = ScreenshotAINote.summary(aiNote, locale: locale)
+        return NavigationLink {
+            ScreenshotAINoteView()
+        } label: {
+            HStack(spacing: 10) {
+                Text(text("shortcut.screenshot.ai_note.title"))
+                    .layoutPriority(1)
+                Spacer(minLength: 8)
+                Text(summary.isEmpty ? text("shortcut.screenshot.ai_note.empty") : summary)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .font(.subheadline)
+            .padding(.leading, 50)
+            .padding(.trailing, 14)
+            .padding(.vertical, 14)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("screenshot-ai-note")
     }
 
     /// AI 识别扣的点数，例如「每张截图扣 4 点 · 余额可截 30 张」；余额不够截一张时后半句用账本红。

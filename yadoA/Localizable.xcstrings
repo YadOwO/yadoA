@@ -48467,6 +48467,292 @@
         }
       }
     },
+    "shortcut.screenshot.ai_note.clear" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.default" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What Yado tells AI by default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芽豆默认告诉 AI 的话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "芽豆預設告訴 AI 的話"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.empty" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没写"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒寫"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.example.keyword" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anything that says “Metro” goes to Transportation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写着“一卡通”的都算交通"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "寫著「悠遊卡」的都算交通"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.example.person" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfers to Mom go to Gifts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "转给妈妈的归到人情"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轉給媽媽的歸到人情"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.example.store" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convenience stores go to Dining"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利店都算餐饮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "便利商店都算餐飲"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.examples" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以这样写"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以這樣寫"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.heading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Have your own rules? Tell AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你有自己的记法？告诉 AI"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你有自己的記法？告訴 AI"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.placeholder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example: Convenience stores go to Dining"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比如：便利店都算餐饮"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：便利商店都算餐飲"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.restored" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢复默认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已恢復預設"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.saved" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved for your next screenshot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存，下次截图就按这个来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存，下次截圖就照這個來"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.subtitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI reads this with every screenshot. No extra points."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 认截图时会一起看，不多扣点数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 認截圖時會一起看，不多扣點數。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ai_note.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes for AI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给 AI 的补充"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "給 AI 的補充"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.ask.account" : {
       "localizations" : {
         "en" : {
@@ -48988,7 +49274,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything. Pick the account by the payment method shown (wallet balance, bank card and its last digits, etc.); if the account is still unclear, pick the most likely one. Pick the category that best fits the merchant and purpose, and don't fall back to Other just because you're unsure; if none of my categories fit, suggest a new one. If you really can't tell whether it's an expense or income, leave that out and I'll choose it myself. If the screenshot has no payment or income record, don't record anything and just tell me."
+            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything. Pick the account by the payment method shown (wallet, card, last digits); if unclear, the most likely one. Pick the closest category by merchant and purpose, not Other just because you're unsure; if none fit, suggest a new one. If you can't tell expense from income, leave it out and I'll choose. If there's no payment or income record, don't record anything, just tell me."
           }
         },
         "zh-Hans" : {

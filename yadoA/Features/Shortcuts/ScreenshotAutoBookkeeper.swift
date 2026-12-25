@@ -174,7 +174,7 @@ enum ScreenshotAutoBookkeeper {
         if let duplicate = job.duplicateOutcome() { return duplicate }
         let fileName: String
         do {
-            fileName = try AIChatImageStore.production.save(jpeg)
+            fileName = try AIChatImageStore.production.save(jpeg, isScreenshot: true)
         } catch {
             job.finish(isRecorded: false)
             return .failed(text("shortcut.screenshot.error.invalid"))
@@ -194,11 +194,13 @@ enum ScreenshotAutoBookkeeper {
             history: AIChatHistoryStore(container: container.modelContainer)
         )
         session.observeFeedback(with: dependencies.aiFeedback, container: container.modelContainer)
+        // 发给模型的是服务端自己的默认说明加用户的补充；这里带的默认说明只给还不认识 `screenshot` 的旧服务端用
         await session.send(
-            text("shortcut.screenshot.auto.prompt"),
+            ScreenshotDefaultPrompts.text(for: locale),
             images: [VoiceImageUpload(fileName: fileName, data: jpeg)],
             scope: .quickVoice,
-            source: .screenshot
+            source: .screenshot,
+            screenshot: VoiceScreenshotRequest(note: ScreenshotAINote.current())
         )
         guard let turn = session.latestTurn else {
             job.finish(isRecorded: false)
