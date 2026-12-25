@@ -20,13 +20,20 @@ struct VoiceSessionContext: Equatable {
     /// 手机所在地区新建账户时能选的机构，语音新建账户时模型从里面挑。
     var accountTemplates: [VoiceAccountTemplateOption] = []
 
+    /// 用户亲手给商家或用途定过的分类、账户，AI 优先照它选。
+    var noteHabits: [VoiceNoteHabit] = []
+
+    /// 用户亲手给付款方式定过的账户，有图片时才发给 AI。
+    var paymentHabits: [VoicePaymentHabit] = []
+
     /// 读取当前上下文。
     ///
     /// - Parameters:
     ///   - container: 应用持有的本地财务容器。
     ///   - locale: 分类名称使用的语言环境。
+    ///   - habits: 能照着记的习惯，见 `BookkeepingHabitStore.activeHabits`；默认没有。
     /// - Returns: 读取失败的部分按空处理，交由服务端追问或提示。
-    static func make(container: ModelContainer, locale: Locale) -> VoiceSessionContext {
+    static func make(container: ModelContainer, locale: Locale, habits: [BookkeepingHabit] = []) -> VoiceSessionContext {
         let context = container.makeManualSaveContext()
         // 读取失败时按 CNY 处理，与服务端不带币种时的行为一致
         let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
@@ -61,16 +68,26 @@ struct VoiceSessionContext: Equatable {
                 + inactiveOptions
         )
         .prefix(VoiceSessionLimits.maxAccounts)
-        let categoryOptions = Self.categoryOptions(catalog: catalog, locale: locale)
-            .prefix(VoiceSessionLimits.maxCategories)
+        let categoryOptions = Array(
+            Self.categoryOptions(catalog: catalog, locale: locale).prefix(VoiceSessionLimits.maxCategories)
+        )
 
         let defaultAccountID = BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts)
         return VoiceSessionContext(
             accounts: Array(accountOptions),
-            categories: Array(categoryOptions),
+            categories: categoryOptions,
             defaultAccountID: defaultAccountID?.uuidString,
             currencyCode: currencyCode,
-            accountTemplates: accountTemplateOptions(region: AppRegion.code, locale: locale)
+            accountTemplates: accountTemplateOptions(region: AppRegion.code, locale: locale),
+            noteHabits: noteHabits(
+                from: habits,
+                in: context,
+                accounts: accounts,
+                categories: categoryOptions,
+                defaultAccountID: defaultAccountID,
+                ledgerCurrencyCode: currencyCode
+            ),
+            paymentHabits: paymentHabits(from: habits, accounts: accounts, ledgerCurrencyCode: currencyCode)
         )
     }
 

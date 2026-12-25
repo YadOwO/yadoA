@@ -32,6 +32,12 @@ final class DiningExpenseEntryFlow: ObservableObject {
     /// 区分新草稿的占位分类与用户已经明确确认的分类。
     private var hasConfirmedCategory: Bool
 
+    /// 用户亲手点选过分类的方向；预选的、「再记一笔」带过来的不算，学习惯时只看点选过的。
+    private(set) var pickedCategoryTypes: Set<BookkeepingEntryType> = []
+
+    /// 用户有没有亲手点选过账户；默认账户不算。
+    private(set) var hasPickedAccount = false
+
     /// 预选了最近分类的方向；切到这些方向时不用再确认一次分类。
     private var directionsWithRecentCategory: Set<BookkeepingEntryType> = []
 
@@ -153,6 +159,7 @@ final class DiningExpenseEntryFlow: ObservableObject {
     func selectCategory(key: String) {
         guard !isSaving else { return }
         hasConfirmedCategory = true
+        pickedCategoryTypes.insert(draft.entryType)
         switch draft.entryType {
         case .expense: draft.expenseCategoryKey = key
         case .income: draft.incomeCategoryKey = key
@@ -166,6 +173,7 @@ final class DiningExpenseEntryFlow: ObservableObject {
         // 确认标记不是 @Published，手动通知页面刷新分类区域与提交按钮。
         objectWillChange.send()
         hasConfirmedCategory = false
+        pickedCategoryTypes.remove(draft.entryType)
         directionsWithRecentCategory.remove(draft.entryType)
     }
 
@@ -197,6 +205,7 @@ final class DiningExpenseEntryFlow: ObservableObject {
     func selectAccount(id: UUID?) {
         guard !isSaving else { return }
         hasInitializedDefault = true
+        hasPickedAccount = id != nil
         draft.accountID = id
         markAsEditing()
     }

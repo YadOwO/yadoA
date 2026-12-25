@@ -67,6 +67,7 @@ struct DiningExpenseEntryView: View {
                 id: flow.draft.id,
                 transactionDay: flow.draft.transactionDay
             )
+            learnHabits()
             // 手动记上的也给评分弹窗算一天；到时机时等本页关掉、不打断用户再弹
             ReviewPromptStore.shared.recordSuccessfulEntries(1)
             finishEntry()
@@ -103,6 +104,17 @@ struct DiningExpenseEntryView: View {
     /// 是否填了没保存的内容：金额或备注和打开时不一样。分类、账户、日期点一下就能改回来，不算。
     private var hasUnsavedInput: Bool {
         flow.draft.amountText != initialAmountText || flow.draft.note != initialNote
+    }
+
+    /// 亲手点选的分类和账户记进「记住的习惯」。每记一个新商家都会学，所以不弹提示，在习惯页看得到。
+    private func learnHabits() {
+        guard let entry = BookkeepingHabitEntry(flow.draft) else { return }
+        if flow.pickedCategoryTypes.contains(flow.draft.entryType) {
+            BookkeepingHabitStore.shared.learnCategory(of: entry, source: .manual)
+        }
+        if flow.hasPickedAccount {
+            BookkeepingHabitStore.shared.learnAccount(of: entry, source: .manual)
+        }
     }
 
     /// 无论取消还是保存成功，都只关闭本次录入页面。

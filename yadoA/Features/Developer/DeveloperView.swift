@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 「我的 → 页面最下面 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
-/// 昨天漏签（测补签卡）；记账礼包与评分测试：当作这个月已记满、重新开一次、让评分弹窗能再弹一次；预算测试：首页的引导和豆子再走一遍；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
+/// 昨天漏签（测补签卡）；记账礼包与评分测试：当作这个月已记满、重新开一次、让评分弹窗能再弹一次；预算测试：首页的引导和豆子再走一遍；「记住的习惯」测试：填几条示例看页面；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
 /// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
 /// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
@@ -107,6 +107,8 @@ struct DeveloperView: View {
             }
 
             budgetToolsSection
+
+            habitToolsSection
 
             // 模拟地区也只给连 dev 的包：DebugProd 连的是线上数据，改账本币种会同步到线上
             if AppEnvironment.current == .dev {
@@ -368,6 +370,41 @@ struct DeveloperView: View {
         } header: {
             Text(text("developer.section.budget"))
         }
+    }
+
+    /// 「记住的习惯」测试：填几条示例看页面，看完清掉。
+    private var habitToolsSection: some View {
+        Section {
+            Button(text("developer.habit.fill")) {
+                BookkeepingHabitSamples.fill(.shared, accountIDs: habitSampleAccountIDs())
+                AppToastCenter.shared.show(.success(text("developer.habit.filled")))
+            }
+            .disabled(!BookkeepingHabitStore.shared.isEnabled)
+            .accessibilityIdentifier("developer-habit-fill")
+
+            NavigationLink(text("habit.title")) {
+                BookkeepingHabitsView()
+            }
+            .accessibilityIdentifier("developer-habit-open")
+
+            Button(text("developer.habit.clear")) {
+                BookkeepingHabitSamples.clear(.shared)
+                AppToastCenter.shared.show(.success(text("developer.habit.cleared")))
+            }
+            .accessibilityIdentifier("developer-habit-clear")
+        } header: {
+            Text(text("developer.section.habit"))
+        } footer: {
+            Text(text("developer.habit.footer"))
+        }
+    }
+
+    /// 示例习惯用的账户：能记账的，不含「不关联账户」。
+    private func habitSampleAccountIDs() -> [UUID] {
+        let accounts = (try? modelContext.fetch(FetchDescriptor<Account>())) ?? []
+        return accounts
+            .filter { !$0.isUnlinked && $0.acceptsBookkeepingEntries(ledgerCurrencyCode: ledgerCurrencyCode) }
+            .map(\.id)
     }
 
     /// 重新数哪几个月记满了，再查有没有能开的记账礼包。

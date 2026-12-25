@@ -277,6 +277,42 @@ struct VoiceSessionContractTests {
         #expect(templates[1]["id"] as? String == "debitCard.other")
     }
 
+    @Test("请求带「记住的习惯」，没有时不编码，没定过的那一项不带")
+    func requestEncodesNoteHabitsOnlyWhenPresent() throws {
+        var request = VoiceSessionTurnRequest(
+            locale: "zh-Hans",
+            capabilities: [],
+            now: "2026-12-23T12:30:00+08:00",
+            defaultAccountId: nil,
+            accounts: [],
+            categories: [],
+            events: [.user(text: "瑞幸 15", selectedOptionId: nil)],
+            currency: "CNY"
+        )
+        #expect(try jsonObject(request)["noteHabits"] == nil)
+        #expect(try jsonObject(request)["paymentHabits"] == nil)
+
+        request.noteHabits = [
+            VoiceNoteHabit(note: "瑞幸", type: .expense, categoryId: "dining"),
+            VoiceNoteHabit(note: "加油", type: .expense, categoryId: "automotive", accountId: "A1"),
+        ]
+        let habits = try #require(try jsonObject(request)["noteHabits"] as? [[String: Any]])
+        #expect(habits.count == 2)
+        #expect(habits[0]["note"] as? String == "瑞幸")
+        #expect(habits[0]["type"] as? String == "expense")
+        #expect(habits[0]["categoryId"] as? String == "dining")
+        #expect(!habits[0].keys.contains("accountId"))
+        #expect(habits[1]["accountId"] as? String == "A1")
+
+        request.noteHabits = [VoiceNoteHabit(note: "山姆", type: .expense, accountId: "A1")]
+        request.paymentHabits = [VoicePaymentHabit(method: "招商银行(9999)", accountId: "A1")]
+        let accountOnly = try #require(try jsonObject(request)["noteHabits"] as? [[String: Any]])
+        #expect(!accountOnly[0].keys.contains("categoryId"))
+        let payments = try #require(try jsonObject(request)["paymentHabits"] as? [[String: Any]])
+        #expect(payments[0]["method"] as? String == "招商银行(9999)")
+        #expect(payments[0]["accountId"] as? String == "A1")
+    }
+
     @Test("请求带输入来源，没有时不编码；没指定时按图片和识别耗时推断")
     func requestEncodesInputSourceOnlyWhenPresent() throws {
         var request = VoiceSessionTurnRequest(

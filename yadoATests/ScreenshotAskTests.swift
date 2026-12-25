@@ -166,7 +166,7 @@ struct ScreenshotAskTests {
         #expect(answers.asked.count == 2)
     }
 
-    @Test("上次记的那笔被用户改到别的账户：下次跟着记到那个账户，不再问")
+    @Test("用户在 App 里把那笔改到别的账户：这种付款方式下次就记到那个账户，不再问")
     func followsCorrectedAccount() async throws {
         let fixture = try Fixture()
         let accounts = try fixture.insertCMBCards()
@@ -327,13 +327,13 @@ struct ScreenshotAskTests {
     private struct Fixture {
         let container: AccountDataContainer
         let duplicates: ScreenshotDuplicateGuard
-        let memory: ScreenshotAnswerMemory
+        let habits: BookkeepingHabitStore
 
         init() throws {
             container = try AccountDataContainer.inMemory()
             let defaults = try #require(UserDefaults(suiteName: "screenshot-ask-\(UUID().uuidString)"))
             duplicates = ScreenshotDuplicateGuard(defaults: defaults)
-            memory = ScreenshotAnswerMemory(defaults: defaults)
+            habits = BookkeepingHabitStore(defaults: defaults)
         }
 
         /// 用本机识别记一张截图，文字直接给；颜色不同的算不同的截图。
@@ -348,7 +348,7 @@ struct ScreenshotAskTests {
                 duplicates: duplicates,
                 mode: .onDevice,
                 asker: answers.asker,
-                memory: memory,
+                habits: habits,
                 openContainer: { container },
                 recognizeText: { _ in lines }
             )
@@ -385,13 +385,18 @@ struct ScreenshotAskTests {
             try context.save()
         }
 
-        /// 用户在 App 里把一笔流水改到别的账户。
+        /// 用户在 App 里把一笔流水改到别的账户；编辑页保存后会照着学。
         func move(_ transactionID: UUID, to accountID: UUID) throws {
             let context = ModelContext(container.modelContainer)
             let found = try context.transaction(id: transactionID)
             let transaction = try #require(found)
+            let old = BookkeepingHabitEntry(transaction: transaction)
             transaction.accountID = accountID
             try context.save()
+            let before = try #require(old)
+            var after = before
+            after.accountID = accountID
+            habits.learnEdit(from: before, to: after)
         }
 
         func accountName(_ id: UUID, locale: Locale) -> String? {

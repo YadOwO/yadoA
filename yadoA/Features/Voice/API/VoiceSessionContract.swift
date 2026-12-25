@@ -328,8 +328,13 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
     /// App 照样记到「其他」，结果里提供一键新建这个分类并把这笔移过去。只有声明了 `category_suggestions` 时服务端才会下发。
     var suggestedCategoryName: String? = nil
 
+    /// 截图里写的付款方式原文，例如「招商银行(9999)」；页面上没写、或不是截图记账时为 nil。
+    /// 用户以后改这笔的账户时，据此记住「这种付款方式记到哪个账户」。
+    var paymentMethod: String? = nil
+
     private enum CodingKeys: String, CodingKey {
         case type, amount, accountId, categoryId, date, note, inferredFields, currency, suggestedCategoryName
+        case paymentMethod
     }
 
     /// 成员逐一初始化。
@@ -362,6 +367,7 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
         note = try container.decodeIfPresent(String.self, forKey: .note)
         inferredFields = try container.decodeIfPresent([VoiceInferredField].self, forKey: .inferredFields) ?? []
         suggestedCategoryName = try container.decodeIfPresent(String.self, forKey: .suggestedCategoryName)
+        paymentMethod = try container.decodeIfPresent(String.self, forKey: .paymentMethod)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -376,6 +382,7 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
         try container.encode(note, forKey: .note)
         try container.encode(inferredFields, forKey: .inferredFields)
         try container.encodeIfPresent(suggestedCategoryName, forKey: .suggestedCategoryName)
+        try container.encodeIfPresent(paymentMethod, forKey: .paymentMethod)
     }
 }
 
@@ -1791,6 +1798,12 @@ nonisolated enum VoiceSessionEvent: Encodable, Equatable, Sendable {
     /// 工具执行结果。
     case toolResult(VoiceToolResult)
 
+    /// 是不是带图片的一句话。
+    var hasImages: Bool {
+        if case .userWithImages = self { return true }
+        return false
+    }
+
     private enum CodingKeys: String, CodingKey {
         case kind, text, selectedOptionId, images, screenshot, toolCall, toolResult
     }
@@ -1970,13 +1983,22 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
     /// 服务端不带这个字段时按大陆的银行、钱包处理；旧服务端不认识时直接忽略。
     var accountTemplates: [VoiceAccountTemplateOption] = []
 
+    /// 用户亲手给商家或用途定过的分类、账户（「记住的习惯」）；为空时不编码。
+    ///
+    /// 和账户列表一样每一步按本地最新状态发送。老版本服务端不认识这个字段，会直接忽略。
+    var noteHabits: [VoiceNoteHabit] = []
+
+    /// 用户亲手给付款方式定过的账户；会话里有图片时才发送，为空时不编码。老版本服务端会直接忽略。
+    var paymentHabits: [VoicePaymentHabit] = []
+
     /// 这一轮用户输入的来源；服务端只用来给点数明细里的扣点写标题（语音记账、截图记账等），不影响处理。为空时不编码。
     ///
     /// 老版本服务端不认识这个字段，会直接忽略。
     var source: VoiceInputSource? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency, accountTemplates, source
+        case locale, capabilities, now, defaultAccountId, accounts, categories, events, currency, accountTemplates
+        case noteHabits, paymentHabits, source
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1991,6 +2013,12 @@ nonisolated struct VoiceSessionTurnRequest: Encodable, Equatable, Sendable {
         try container.encode(currency, forKey: .currency)
         if !accountTemplates.isEmpty {
             try container.encode(accountTemplates, forKey: .accountTemplates)
+        }
+        if !noteHabits.isEmpty {
+            try container.encode(noteHabits, forKey: .noteHabits)
+        }
+        if !paymentHabits.isEmpty {
+            try container.encode(paymentHabits, forKey: .paymentHabits)
         }
         try container.encodeIfPresent(source, forKey: .source)
     }
@@ -2011,6 +2039,30 @@ nonisolated enum VoiceInputSource: String, Codable, Equatable, Sendable {
 
     /// 快捷指令截图记账（敲两下手机背面）。
     case screenshot
+}
+
+/// 用户亲手给某个商家或用途定过的分类、账户，至少有一样；AI 优先照它选。
+nonisolated struct VoiceNoteHabit: Encodable, Equatable, Sendable {
+    /// 备注，多是商家或用途，例如「瑞幸」。
+    var note: String
+
+    /// 收支方向。
+    var type: VoiceEntryType
+
+    /// 用户给它选的分类 key，一定在这次发送的分类里；只定过账户、或分类不固定时不发送，AI 按这次的内容选。
+    var categoryId: String? = nil
+
+    /// 用户给它选的账户 UUID 字符串；就是默认记账账户、或没定过时不发送，由服务端按平常的规则选。
+    var accountId: String? = nil
+}
+
+/// 用户亲手定过的：截图里写着某种付款方式时记到哪个账户。
+nonisolated struct VoicePaymentHabit: Encodable, Equatable, Sendable {
+    /// 截图里的付款方式，例如「招商银行(9999)」。
+    var method: String
+
+    /// 账户 UUID 字符串。
+    var accountId: String
 }
 
 /// 新建账户时能选的一个机构。
@@ -2134,6 +2186,12 @@ nonisolated enum VoiceSessionLimits {
 
     /// 最多发送的分类数。
     static let maxCategories = 100
+
+    /// 最多发送几条商家习惯；每条约十个 token，再多用处不大，只会让请求变长。
+    static let maxNoteHabits = 40
+
+    /// 最多发送几条付款方式习惯。
+    static let maxPaymentHabits = 20
 
     /// 账户、分类名称的最大长度。
     static let maxOptionNameLength = 50

@@ -174,6 +174,16 @@ struct SettingsView: View {
 
                     ProfileSettingsRowDivider()
 
+                    // AI 和本机识别共用一份，没登录也看得到，所以不放在 AI 点数页
+                    NavigationLink {
+                        BookkeepingHabitsView()
+                    } label: {
+                        ProfileSettingsRow(titleKey: "habit.title", symbol: "bookmark", value: habitsValue)
+                    }
+                    .accessibilityIdentifier("settings-habits")
+
+                    ProfileSettingsRowDivider()
+
                     reminderRows
                 }
 
@@ -544,6 +554,16 @@ struct SettingsView: View {
                 isAppLockPasscodeRequiredPresented = true
             }
         }
+    }
+
+    /// 「记住的习惯」行尾：记住了几条；关着时写「已关闭」，还没有时不写。
+    private var habitsValue: String {
+        let store = BookkeepingHabitStore.shared
+        guard store.isEnabled else { return text("habit.off") }
+        let count = store.habits.count
+        return count == 0
+            ? ""
+            : AccountLocalization.formatted("habit.count", value: count.formatted(.number.locale(locale)), locale: locale)
     }
 
     /// 按当前偏好重排每日提醒。

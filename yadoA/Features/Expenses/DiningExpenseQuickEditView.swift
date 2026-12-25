@@ -8,6 +8,7 @@ import SwiftUI
 struct DiningExpenseQuickEditView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.modelContext) private var modelContext
     @StateObject private var flow: DiningExpenseEditFlow
     @State private var isDiscardConfirmationPresented = false
     /// 丢弃确认是不是由「查看详情」触发的；确认丢弃后去详情，而不是只关闭。
@@ -71,7 +72,10 @@ struct DiningExpenseQuickEditView: View {
         BookkeepingEntryForm(
             flow: flow,
             configuration: configuration,
-            onSaved: { finish() },
+            onSaved: {
+                learnHabits()
+                finish()
+            },
             initialFocus: initialFocus
         ) {
             if let onOpenDetail {
@@ -123,6 +127,18 @@ struct DiningExpenseQuickEditView: View {
             }
             Button(text("common.cancel"), role: .cancel) {}
         }
+    }
+
+    /// 改了分类或账户的，记进「记住的习惯」并轻提示一句：下次同一个商家照着记，用户当场就知道。
+    ///
+    /// 这一页马上就关，提示交给 `AppToastCenter` 弹在回到的页面上。
+    private func learnHabits() {
+        guard let lesson = BookkeepingHabitStore.shared.learnEdit(
+            from: BookkeepingHabitEntry(originalDraft), to: BookkeepingHabitEntry(flow.draft)
+        ) else { return }
+        AppToastCenter.shared.show(.success(
+            lesson.message(in: modelContext, locale: locale), accessibilityIdentifier: "habit-learned-toast"
+        ))
     }
 
     /// 保存成功、取消或放弃修改后的收尾：调用方给了收尾动作就交给它，否则关闭自己。
