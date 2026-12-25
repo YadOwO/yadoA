@@ -1779,7 +1779,8 @@ nonisolated enum VoiceSessionEvent: Encodable, Equatable, Sendable {
     case user(text: String, selectedOptionId: String?)
 
     /// 带图片的一句话；只保留到这一轮结束，或这一轮的追问得到回答为止，之后换成不带图片的 `user`。
-    case userWithImages(text: String, images: [VoiceSessionImage])
+    /// 快捷指令截图记账时带 `screenshot`，服务端用自己的默认说明加用户的补充代替 `text`。
+    case userWithImages(text: String, images: [VoiceSessionImage], screenshot: VoiceScreenshotRequest? = nil)
 
     /// 之前轮次的回复、追问或 App 本地生成的结果提示。
     case assistant(text: String)
@@ -1791,7 +1792,7 @@ nonisolated enum VoiceSessionEvent: Encodable, Equatable, Sendable {
     case toolResult(VoiceToolResult)
 
     private enum CodingKeys: String, CodingKey {
-        case kind, text, selectedOptionId, images, toolCall, toolResult
+        case kind, text, selectedOptionId, images, screenshot, toolCall, toolResult
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1801,10 +1802,11 @@ nonisolated enum VoiceSessionEvent: Encodable, Equatable, Sendable {
             try container.encode("user", forKey: .kind)
             try container.encode(text, forKey: .text)
             try container.encodeIfPresent(selectedOptionId, forKey: .selectedOptionId)
-        case let .userWithImages(text, images):
+        case let .userWithImages(text, images, screenshot):
             try container.encode("user", forKey: .kind)
             try container.encode(text, forKey: .text)
             try container.encode(images, forKey: .images)
+            try container.encodeIfPresent(screenshot, forKey: .screenshot)
         case let .assistant(text):
             try container.encode("assistant", forKey: .kind)
             try container.encode(text, forKey: .text)
@@ -1825,6 +1827,17 @@ nonisolated struct VoiceSessionImage: Encodable, Equatable, Sendable {
 
     /// 图片类型。
     var mediaType: String
+}
+
+/// 快捷指令截图记账随图发的东西：默认说明由服务端自己加，App 只带用户的补充。
+nonisolated struct VoiceScreenshotRequest: Encodable, Equatable, Sendable {
+    /// 用户写的补充；没写时为空，不发这个字段。
+    var note: String?
+
+    /// - Parameter note: 用户写的补充，空的当没写。
+    init(note: String) {
+        self.note = note.isEmpty ? nil : note
+    }
 }
 
 /// 上下文中的一个账户。

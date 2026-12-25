@@ -11,6 +11,17 @@ struct ScreenshotAskTests {
     /// 弹窗文案跟 App 界面语言走，测试里照样现取。
     private var locale: Locale { ScreenshotAutoBookkeeper.appLocale() }
 
+    @Test("随 App 带的默认说明三种语言都不超过字数上限：旧服务端照它办，超过的结尾会被截掉")
+    func promptFitsTextLimit() {
+        for identifier in ["en", "zh-Hans", "zh-Hant"] {
+            let prompt = AccountLocalization.string(
+                "shortcut.screenshot.auto.prompt", locale: Locale(identifier: identifier)
+            )
+            #expect(prompt.count > 50, "\(identifier)")
+            #expect(prompt.count <= VoiceSessionLimits.maxUserTextLength, "\(identifier)")
+        }
+    }
+
     // MARK: - 收支方向
 
     @Test("收支方向：有正负号的看符号，没有的看字样；两种字样都有或都没有时算没看准")

@@ -86,7 +86,7 @@ final class VoiceSession {
         /// 稳定标识。
         let id = UUID()
 
-        /// 用户说的话（或点选的候选项文字）；只发图片时为空。
+        /// 用户说的话（或点选的候选项文字）；只发图片、快捷指令截图记账时为空。
         let userText: String
 
         /// 这一轮附带的图片文件名，文件保存在 `AIChatImageStore`。
@@ -291,13 +291,15 @@ final class VoiceSession {
     ///   - images: 随这句话发送的图片；有图片时文字可以为空。
     ///   - scope: 这句话从哪个入口发出，决定用哪边选的模型档位；同一个对话段里两边的句子可以用不同档位。
     ///   - source: 这句话的来源，用于点数明细的标题；不传时按 `VoiceSession.inputSource(images:speechFinalizeDuration:)` 推断。
+    ///   - screenshot: 快捷指令截图记账时传，要和 `images` 一起。这时 `rawText` 是默认说明，不是用户说的话，不记进这一轮的 `userText`。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
         speechFinalizeDuration: Duration? = nil,
         images: [VoiceImageUpload] = [],
         scope: AIModelScope = .quickVoice,
-        source: VoiceInputSource? = nil
+        source: VoiceInputSource? = nil,
+        screenshot: VoiceScreenshotRequest? = nil
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -317,7 +319,7 @@ final class VoiceSession {
         // 这一句是在回答追问时，留下问的是什么、上一句说的是什么，光看「30」看不出在说什么
         let answeredTurn = isAwaitingAnswer ? turns.last : nil
         let turnID = appendTurn(Turn(
-            userText: text,
+            userText: screenshot == nil ? text : "",
             imageFileNames: images.map(\.fileName),
             createdAt: now(),
             eventStartIndex: events.count
@@ -374,7 +376,7 @@ final class VoiceSession {
                 )
             }
         }
-        events.append(userEvent(text: text, selectedOption: selectedOption, images: images))
+        events.append(userEvent(text: text, selectedOption: selectedOption, images: images, screenshot: screenshot))
 
         let executor = makeExecutor()
         do {
@@ -833,13 +835,19 @@ final class VoiceSession {
     }
 
     /// 生成用户这句话的事件；只发图片时用一句默认说明，服务端要求文字不能为空。
-    private func userEvent(text: String, selectedOption: VoiceAskOption?, images: [VoiceImageUpload]) -> VoiceSessionEvent {
+    private func userEvent(
+        text: String,
+        selectedOption: VoiceAskOption?,
+        images: [VoiceImageUpload],
+        screenshot: VoiceScreenshotRequest?
+    ) -> VoiceSessionEvent {
         guard !images.isEmpty else { return .user(text: text, selectedOptionId: selectedOption?.id) }
         return .userWithImages(
             text: text.isEmpty ? AccountLocalization.string("voice.chat.image.prompt", locale: locale) : text,
             images: images.map {
                 VoiceSessionImage(data: $0.data.base64EncodedString(), mediaType: VoiceImageUpload.mediaType)
-            }
+            },
+            screenshot: screenshot
         )
     }
 
@@ -847,7 +855,7 @@ final class VoiceSession {
     private func removeImagesFromEvents() {
         let note = AccountLocalization.string("voice.chat.image.contextNote", locale: locale)
         events = events.map { event in
-            guard case let .userWithImages(text, _) = event else { return event }
+            guard case let .userWithImages(text, _, _) = event else { return event }
             let maxTextLength = VoiceSessionLimits.maxUserTextLength - note.count
             return .user(text: String(text.prefix(maxTextLength)) + note, selectedOptionId: nil)
         }

@@ -740,12 +740,13 @@ struct VoiceSessionTests {
         #expect(fixture.session.latestTurn?.imageFileNames == ["a.jpg"])
         let firstRequest = try #require(fixture.api.requests.first)
         let expected = VoiceSessionImage(data: Data([1, 2, 3]).base64EncodedString(), mediaType: "image/jpeg")
-        guard case let .userWithImages(text, images) = firstRequest.events.first else {
+        guard case let .userWithImages(text, images, screenshot) = firstRequest.events.first else {
             Issue.record("第一条事件应该带图片")
             return
         }
         #expect(!text.isEmpty)
         #expect(images == [expected])
+        #expect(screenshot == nil)
 
         await fixture.session.send("好的")
 
@@ -754,6 +755,29 @@ struct VoiceSessionTests {
             if case .userWithImages = event { return true }
             return false
         })
+    }
+
+    @Test("截图记账：默认说明和补充随图发出，但不算用户说的话")
+    func sendsScreenshotNote() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.reply(text: "没有找到付款记录"))]
+
+        await fixture.session.send(
+            "默认说明",
+            images: [VoiceImageUpload(fileName: "screenshot-a.jpg", data: Data([1]))],
+            source: .screenshot,
+            screenshot: VoiceScreenshotRequest(note: "便利店都算餐饮")
+        )
+
+        #expect(fixture.session.latestTurn?.userText == "")
+        let request = try #require(fixture.api.requests.first)
+        guard case let .userWithImages(text, _, screenshot) = request.events.first else {
+            Issue.record("第一条事件应该带图片")
+            return
+        }
+        #expect(text == "默认说明")
+        #expect(screenshot?.note == "便利店都算餐饮")
+        #expect(request.source == .screenshot)
     }
 
     @Test("以追问结束时保留图片，回答之后才去掉")

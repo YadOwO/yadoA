@@ -224,6 +224,20 @@ struct AIChatTurnSnapshot: Equatable, Identifiable {
 }
 
 extension AIChatTurnSnapshot {
+    /// 1.7 及更早的截图记账把默认说明当成用户的话存进了记录，三种语言各个版本都是这样开头。
+    private static let legacyScreenshotPrefixes = [
+        "这是我刚付款或收款的截图，直接把这笔记下来，不要追问",
+        "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問",
+        "This is a screenshot of a payment I just made or received. Record it right away without asking me anything"
+    ]
+
+    /// 是不是快捷指令截图记账发出的一轮：聊天页只显示图片和「截图记账」，不显示默认说明。
+    var isScreenshotBookkeeping: Bool {
+        guard !imageFileNames.isEmpty else { return false }
+        return imageFileNames.allSatisfy(AIChatImageStore.isScreenshot)
+            || Self.legacyScreenshotPrefixes.contains { userText.hasPrefix($0) }
+    }
+
     /// 点踩后能选哪几样：只列这一轮结果里有的，免得给一句回复也问「账户对不对」。
     var feedbackReasons: [AIFeedbackReason] {
         if changes.contains(where: \.isEntry) { return AIFeedbackReason.allCases }

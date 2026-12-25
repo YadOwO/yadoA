@@ -234,6 +234,19 @@ struct AIChatUserBubble: View {
     }
 }
 
+/// 快捷指令截图记账的一轮，图片下面的小字「截图记账」：用户没说话，芽豆给 AI 的默认说明不当成用户的话显示。
+struct AIChatScreenshotTag: View {
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Label(AccountLocalization.string("ai.entry.voiceSession.screenshot", locale: locale), systemImage: "viewfinder")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityIdentifier("chat-screenshot-tag")
+    }
+}
+
 /// 正在说的这句话：虚线气泡，转写文字直接长在对话里；上滑取消时变红。
 struct AIChatLiveBubble: View {
     @Environment(\.locale) private var locale

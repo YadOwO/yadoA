@@ -348,6 +348,25 @@ struct VoiceSessionContractTests {
         let image = try #require((event["images"] as? [[String: Any]])?.first)
         #expect(image["data"] as? String == "AAEC")
         #expect(image["mediaType"] as? String == "image/jpeg")
+        // 聊天页发的图片不带 screenshot，服务端照旧用 text
+        #expect(event["screenshot"] == nil)
+    }
+
+    @Test("截图记账的事件带 screenshot：写了补充带 note，没写时是空对象")
+    func encodesScreenshotNote() throws {
+        func screenshot(note: String) throws -> [String: Any] {
+            let event = VoiceSessionEvent.userWithImages(
+                text: "默认说明",
+                images: [VoiceSessionImage(data: "AAEC", mediaType: "image/jpeg")],
+                screenshot: VoiceScreenshotRequest(note: note)
+            )
+            let object = try jsonObject(event)
+            return try #require(object["screenshot"] as? [String: Any])
+        }
+        let written = try screenshot(note: "便利店都算餐饮")
+        #expect(written["note"] as? String == "便利店都算餐饮")
+        let empty = try screenshot(note: "")
+        #expect(empty.isEmpty)
     }
 
     @Test("查询结果中没有备注的流水编码为 null")

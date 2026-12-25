@@ -465,7 +465,9 @@ struct AIChatView: View {
             if !snapshot.imageFileNames.isEmpty {
                 AIChatImageGrid(fileNames: snapshot.imageFileNames, isScanning: isProcessing)
             }
-            if !snapshot.userText.isEmpty {
+            if snapshot.isScreenshotBookkeeping {
+                AIChatScreenshotTag()
+            } else if !snapshot.userText.isEmpty {
                 AIChatUserBubble(text: snapshot.userText, isUndone: snapshot.isUndone)
             }
             AIChatTurnResultView(
