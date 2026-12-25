@@ -652,10 +652,7 @@ struct SettingsView: View {
             // 从本机清除是为了不在这台设备上留下数据：撤销快照、上次导入的记录、最近搜索词、
             // 给 AI 的补充和记住的习惯也一并删除
             DataUndoService(container: modelContext.container).discardSnapshot()
-            BillImportUndoService(container: modelContext.container).discard()
-            UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
-            UserDefaults.standard.removeObject(forKey: ScreenshotAINote.storageKey)
-            BookkeepingHabitStore.shared.erase()
+            LocalDataResetService(container: modelContext.container).eraseContentOutsideLedger()
         }
         // 必须在 signOut 之前、userID 还在时清掉这个账号的联动缓存
         dataLinks?.clearCurrentUserCache()

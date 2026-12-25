@@ -592,11 +592,7 @@ struct AccountDeletionSheet: View {
         dataLinks?.forgetCurrentUser()
         if choice == .eraseFromDevice, outcome == .completed {
             DataUndoService(container: modelContext.container).discardSnapshot()
-            BillImportUndoService(container: modelContext.container).discard()
-            UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
-            // 给 AI 的补充和记住的习惯里有人名、商家和卡尾号，也是用户自己的内容，一并清掉
-            UserDefaults.standard.removeObject(forKey: ScreenshotAINote.storageKey)
-            BookkeepingHabitStore.shared.erase()
+            LocalDataResetService(container: modelContext.container).eraseContentOutsideLedger()
         }
         await authStore.signOut()
         return outcome
