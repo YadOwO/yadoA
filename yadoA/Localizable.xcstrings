@@ -11922,30 +11922,6 @@
         }
       }
     },
-    "ai.consent.granted" : {
-      "comment" : "同意“AI 记账说明”后在按住说话处显示的一次性提示",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All set. Hold the mic to speak."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已同意，按住麦克风说话。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已同意，按住麥克風說話。"
-          }
-        }
-      }
-    },
     "ai.consent.guestTrial" : {
       "comment" : "“AI 记账说明”弹层里只给未登录用户看的一句；%lld 是免费试用次数上限",
       "extractionState" : "manual",
@@ -36541,30 +36517,6 @@
         }
       }
     },
-    "home.details.empty.first.message" : {
-      "comment" : "首页空状态（账本还没有收支）：手动记一笔在右上角，语音在页面下方",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap + at the top right, or hold the mic below and just say it."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点右上角的“+”记一笔，或按住下方的麦克风，说一句话就能记。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點右上角的“+”記一筆，或按住下方的麥克風，說一句話就能記。"
-          }
-        }
-      }
-    },
     "home.details.empty.first.offlineMessage" : {
       "comment" : "首页空状态（账本还没有收支，离线模式没有语音入口）：只提右上角的记一笔",
       "extractionState" : "manual",
@@ -36631,6 +36583,246 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無紀錄"
+          }
+        }
+      }
+    },
+    "home.first.example.evening" : {
+      "comment" : "首页教用户照着说的例子（晚上）；不提付款方式，新用户还没有账户",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dinner 45"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚饭 45"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚餐 45"
+          }
+        }
+      }
+    },
+    "home.first.example.morning" : {
+      "comment" : "首页教用户照着说的例子（早上）；不提付款方式，新用户还没有账户",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breakfast 12"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早饭 12"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早餐 12"
+          }
+        }
+      }
+    },
+    "home.first.example.night" : {
+      "comment" : "首页教用户照着说的例子（深夜）；不提付款方式，新用户还没有账户",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxi 35"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打车 35"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "計程車 35"
+          }
+        }
+      }
+    },
+    "home.first.example.noon" : {
+      "comment" : "首页教用户照着说的例子（中午）；不提付款方式，新用户还没有账户",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lunch 28"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午饭 28"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午餐 28"
+          }
+        }
+      }
+    },
+    "home.first.guide" : {
+      "comment" : "首页（账本还空着）问话下面的一句；%@ 是照着说的例子（home.first.example.*）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the mic below and say “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住下面的麦克风，说「%@」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住下面的麥克風，說「%@」"
+          }
+        }
+      }
+    },
+    "home.first.manual" : {
+      "comment" : "首页（账本还空着）最下面的小字：也可以不用语音",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or tap + at the top right to add it yourself"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也可以点右上角的“+”自己记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也可以點右上角的“+”自己記"
+          }
+        }
+      }
+    },
+    "home.first.question.evening" : {
+      "comment" : "首页（账本还空着，晚上打开）的大字问话",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much was dinner?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚饭花了多少？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚餐花了多少？"
+          }
+        }
+      }
+    },
+    "home.first.question.morning" : {
+      "comment" : "首页（账本还空着，早上打开）的大字问话",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much was breakfast?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早饭花了多少？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早餐花了多少？"
+          }
+        }
+      }
+    },
+    "home.first.question.night" : {
+      "comment" : "首页（账本还空着，深夜打开）的大字问话",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What did you spend today?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天花了什么？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天花了什麼？"
+          }
+        }
+      }
+    },
+    "home.first.question.noon" : {
+      "comment" : "首页（账本还空着，中午打开）的大字问话",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much was lunch?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午饭花了多少？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "午餐花了多少？"
           }
         }
       }
@@ -44384,6 +44576,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輕點螢幕，快轉"
+          }
+        }
+      }
+    },
+    "onboarding.voice.ask.granted" : {
+      "comment" : "首次引导里都同意后按钮上的字，停一秒接着往下放",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to log by voice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以说话记账了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以說話記帳了"
+          }
+        }
+      }
+    },
+    "onboarding.voice.ask.note" : {
+      "comment" : "首次引导「说一句」放完后，「继续」按钮下面的小字：接下来会弹 AI 说明和系统权限",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging by voice uses the microphone and speech recognition. You’ll be asked next."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说话记账要用到麦克风和语音识别，接下来会问你"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "說話記帳要用到麥克風和語音辨識，接下來會問你"
           }
         }
       }
@@ -60204,24 +60444,25 @@
       }
     },
     "voice.permission.granted" : {
+      "comment" : "第一次按麦克风把同意和系统权限都问完后的一次性提示",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All set. Hold the mic to speak."
+            "value" : "All set. Hold to speak"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已开启，按住麦克风说话。"
+            "value" : "好了，按住说话"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已開啟，按住麥克風說話。"
+            "value" : "好了，按住說話"
           }
         }
       }

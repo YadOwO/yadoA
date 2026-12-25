@@ -1,17 +1,20 @@
 import XCTest
 
-/// 验证首次引导的操作：自己往下放、轻点快进、按住暂停、最后点一次进首页，以及跳过。
+/// 验证首次引导的操作：自己往下放、轻点快进、按住暂停、放完「说一句」停下来问权限、最后点一次进首页，以及跳过。
+///
+/// 系统授权框里点「允许」的那条路要真机验收；这里只走「暂不使用」。
 final class OnboardingUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    /// 什么都不碰也能放到最后一幕，点按钮进首页。
+    /// 除了问权限那一下，什么都不碰也能放到最后一幕，点按钮进首页；账本还空着，首页问第一笔。
     @MainActor
     func testPlaysToTheEndByItself() {
         let app = launchOnboarding()
 
         XCTAssertTrue(title("One sentence. Recorded.", in: app).waitForExistence(timeout: 30))
+        declineVoiceAsk(in: app)
         let finish = app.buttons["onboarding-finish"]
         XCTAssertTrue(finish.waitForExistence(timeout: 60))
         waitUntilEnabled(finish)
@@ -19,9 +22,10 @@ final class OnboardingUITests: XCTestCase {
 
         waitForDisappearance(of: finish)
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["home-first-question"].waitForExistence(timeout: 5))
     }
 
-    /// 按住时停在这一幕，松手也不跳；轻点马上到下一幕。
+    /// 按住时停在这一幕，松手也不跳；轻点马上停到问权限，这时点别处不往下走，答完才到下一幕。
     @MainActor
     func testHoldPausesAndTapSkipsAhead() {
         let app = launchOnboarding()
@@ -34,6 +38,14 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(voice.exists)
 
         paper.tap()
+        let ask = app.buttons["onboarding-voice-ask"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["onboarding-skip"].exists)
+        paper.tap()
+        XCTAssertTrue(ask.exists)
+        XCTAssertTrue(voice.exists)
+
+        declineVoiceAsk(in: app)
         XCTAssertTrue(title("Two taps. Recorded.", in: app).waitForExistence(timeout: 3))
     }
 
@@ -44,6 +56,7 @@ final class OnboardingUITests: XCTestCase {
         let paper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
         XCTAssertTrue(title("One sentence. Recorded.", in: app).waitForExistence(timeout: 30))
         paper.tap()
+        declineVoiceAsk(in: app)
         XCTAssertTrue(title("Two taps. Recorded.", in: app).waitForExistence(timeout: 3))
         paper.tap()
         let year = title("Keep going, and", in: app)
@@ -80,9 +93,25 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments = [
             "--ui-testing-in-memory", "--ui-testing-onboarding",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            // 别的用例同意过 AI 记账说明时会留在模拟器里，这里当作没同意过，保证先弹小卡
+            "-ai.processingConsentUserIDs.2026-12", "()",
         ]
+        // 麦克风恢复成没问过，拒绝过的话引导不会停下来问
+        app.resetAuthorizationStatus(for: .microphone)
         app.launch()
         return app
+    }
+
+    /// 「说一句」放完后停下来问权限：点「继续」，在 AI 记账说明上选「暂不使用」。
+    @MainActor
+    private func declineVoiceAsk(in app: XCUIApplication) {
+        let ask = app.buttons["onboarding-voice-ask"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 20))
+        ask.tap()
+        let decline = app.buttons["ai-consent-decline"]
+        XCTAssertTrue(decline.waitForExistence(timeout: 5))
+        decline.tap()
+        waitForDisappearance(of: decline)
     }
 
     /// 某一幕的标题，按开头匹配：多行标题里带换行，只传第一行即可。

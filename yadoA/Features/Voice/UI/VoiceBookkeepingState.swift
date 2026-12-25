@@ -11,15 +11,8 @@ final class VoiceBookkeepingState {
     /// 当前语音会话；根导航第一次出现时创建。
     var session: VoiceSession?
 
-    /// 按住说话的交互逻辑；录宣传视频时（`PromoRecording`）改用脚本识别，不开麦克风。
-    let input: VoiceInputController = {
-        #if DEBUG
-        if PromoRecording.isEnabled {
-            return VoiceInputController(recognizer: PromoSpeechRecognizer(), permission: { .granted })
-        }
-        #endif
-        return VoiceInputController()
-    }()
+    /// 按住说话的交互逻辑。
+    let input: VoiceInputController
 
     /// 未登录时 AI 免费试用的次数和地区；未登录时语音区域、聊天页显示剩余次数，用完后按下麦克风改为询问去登录。
     let guestTrial: GuestAITrialStore
@@ -108,10 +101,23 @@ final class VoiceBookkeepingState {
 
     /// 创建语音状态。
     ///
-    /// - Parameter guestTrial: 未登录时的免费试用；为空时读本机的 UserDefaults 和钥匙串，测试传入隔离的存储。
-    init(guestTrial: GuestAITrialStore? = nil) {
+    /// - Parameters:
+    ///   - guestTrial: 未登录时的免费试用；为空时读本机的 UserDefaults 和钥匙串，测试传入隔离的存储。
+    ///   - input: 按住说话的交互逻辑；为空时用系统识别和系统权限，测试传入不弹系统授权框的一份。
+    init(guestTrial: GuestAITrialStore? = nil, input: VoiceInputController? = nil) {
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的类型，所以在初始化体内创建默认值
         self.guestTrial = guestTrial ?? GuestAITrialStore()
+        self.input = input ?? Self.makeInput()
+    }
+
+    /// 平时的按住说话交互逻辑；录宣传视频时（`PromoRecording`）改用脚本识别，不开麦克风。
+    private static func makeInput() -> VoiceInputController {
+        #if DEBUG
+        if PromoRecording.isEnabled {
+            return VoiceInputController(recognizer: PromoSpeechRecognizer(), permission: { .granted })
+        }
+        #endif
+        return VoiceInputController()
     }
 
     /// 会话是否正在处理上一句。
@@ -198,8 +204,8 @@ final class VoiceBookkeepingState {
                 send(draft.text, images: draft.images)
             case .send(let draft):
                 send(draft.text, images: draft.images)
-            case .hint(let text):
-                input.transientHint = text
+            case .askVoicePermission(let locale):
+                input.askPermission(locale: locale)
             }
         }
         aiConsentContinuation = nil
@@ -207,15 +213,14 @@ final class VoiceBookkeepingState {
     }
 
     /// 按下麦克风：未登录且免费试用已用完时不收音，松手后询问去登录还是手动记账；没同意“AI 记账说明”时弹出说明，
-    /// 也不收音；其他情况开始收音。未登录还有试用次数时和已登录一样。
+    /// 也不收音，同意后接着问麦克风和语音识别权限，一次问完；其他情况开始收音。未登录还有试用次数时和已登录一样。
     ///
     /// - Parameters:
     ///   - isSignedIn: 当前是否已登录。
     ///   - locale: 识别使用的语言。
     func beginPress(isSignedIn: Bool, locale: Locale) {
         let isTrialUsedUp = isGuestTrialUsedUp(isSignedIn: isSignedIn)
-        if !isTrialUsedUp,
-           presentAIConsentIfNeeded(then: .hint(AccountLocalization.string("ai.consent.granted", locale: locale))) {
+        if !isTrialUsedUp, presentAIConsentIfNeeded(then: .askVoicePermission(locale)) {
             return
         }
         input.pressBegan(
@@ -234,8 +239,7 @@ final class VoiceBookkeepingState {
     ///   - locale: 识别使用的语言。
     func toggleRecording(isSignedIn: Bool, locale: Locale) {
         let isTrialUsedUp = isGuestTrialUsedUp(isSignedIn: isSignedIn)
-        if !isTrialUsedUp,
-           presentAIConsentIfNeeded(then: .hint(AccountLocalization.string("ai.consent.granted", locale: locale))) {
+        if !isTrialUsedUp, presentAIConsentIfNeeded(then: .askVoicePermission(locale)) {
             return
         }
         input.toggleRecording(
@@ -366,8 +370,8 @@ enum VoiceAIConsentContinuation: Equatable {
     /// 聊天页已经开着，接着发出这句话。
     case send(VoiceChatDraft)
 
-    /// 接着显示一次性提示，例如“已同意，按住麦克风说话”。
-    case hint(String)
+    /// 接着问麦克风和语音识别权限，都有了提示“好了，按住说话”；带提示使用的语言。
+    case askVoicePermission(Locale)
 }
 
 /// 麦克风放在哪里。

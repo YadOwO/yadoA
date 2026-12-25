@@ -164,6 +164,15 @@ struct OnboardingStoreTests {
         #expect(OnboardingDeviceShape.detect(idiom: .pad, screen: CGSize(width: 1194, height: 834)) == .pad(isWide: true))
     }
 
+    @Test("屏幕上量到的「继续」按钮换算到画布里，豆子才落得准")
+    func convertsFrameToCanvas() {
+        let layout = OnboardingStageLayout(origin: CGPoint(x: 10, y: 132), scale: 0.5)
+
+        let frame = layout.canvasFrame(for: CGRect(x: 30, y: 632, width: 300, height: 52))
+
+        #expect(frame == CGRect(x: 40, y: 1000, width: 600, height: 104))
+    }
+
     @Test("各种形状都取一样多的点，墨线才能从一种变成另一种；十二个月正好落在点上")
     func inkShapesShareTheSamePoints() {
         let frame = CGRect(x: 20, y: 20, width: 200, height: 300)
