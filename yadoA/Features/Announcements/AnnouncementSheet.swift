@@ -26,9 +26,6 @@ struct AnnouncementSheet: View {
     /// 现在是不是会员；是的话送的天数接在后面。
     let isMember: Bool
 
-    /// 会员每月的点数，送的会员也带。
-    let monthlyPoints: Int
-
     /// 点了「去看看」「查看详情」。
     let onOpen: (Announcement.Action) -> Void
 
@@ -104,16 +101,13 @@ struct AnnouncementSheet: View {
             if gift.membershipDays > 0 {
                 giftRow(
                     title: format("announcement.gift.membership", gift.membershipDays),
-                    detail: format(
-                        isMember ? "announcement.gift.membership.detail.member" : "announcement.gift.membership.detail",
-                        monthlyPoints
-                    )
+                    detail: text(isMember ? "announcement.gift.membership.detail.member" : "announcement.gift.membership.detail")
                 )
             }
         }
     }
 
-    /// 礼物的一行：左边送什么，右边写明有效期、带什么。
+    /// 礼物的一行：左边送什么，右边写明有效期、注意什么。
     private func giftRow(title: String, detail: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)

@@ -114,14 +114,13 @@ struct AnnouncementTests {
 
     @Test("解析领到的礼物，带到期时刻")
     func decodesGiftResult() throws {
-        let json = #"{"points":0,"pointsExpiresAt":null,"membershipDays":7,"membershipPoints":300,"membershipExpiresAt":"2027-01-08T00:00:00.000Z","balance":10}"#
+        let json = #"{"points":0,"pointsExpiresAt":null,"membershipDays":7,"membershipExpiresAt":"2027-01-08T00:00:00.000Z","balance":10}"#
         let result = try JSONDecoder().decode(AnnouncementGiftResult.self, from: Data(json.utf8))
         #expect(result.membershipDays == 7)
-        #expect(result.membershipPoints == 300)
         #expect(result.membershipExpiresAt == Date(timeIntervalSince1970: 1_799_366_400))
 
         // 不带毫秒的写法也认
-        let wholeSecondJSON = #"{"points":0,"membershipDays":7,"membershipPoints":300,"membershipExpiresAt":"2027-01-08T00:00:00Z"}"#
+        let wholeSecondJSON = #"{"points":0,"membershipDays":7,"membershipExpiresAt":"2027-01-08T00:00:00Z"}"#
         let wholeSecond = try JSONDecoder().decode(AnnouncementGiftResult.self, from: Data(wholeSecondJSON.utf8))
         #expect(wholeSecond.membershipExpiresAt == Date(timeIntervalSince1970: 1_799_366_400))
     }
@@ -333,15 +332,13 @@ struct AnnouncementTests {
         #expect(store.canShow(presented.announcement, userID: nil, now: Self.now))
     }
 
-    @Test("到账的轻提示：单独送的和会员带的点数合成一个数；正在订阅的写天数先存着")
+    @Test("到账的轻提示：点数只写单独送的；正在订阅的写天数先存着；只送会员时不提点数")
     func doneMessage() {
         let locale = Locale(identifier: "zh-Hans")
-        let saved = AnnouncementGiftResult(points: 60, membershipDays: 7, membershipPoints: 300, membershipExpiresAt: nil)
-        #expect(AnnouncementModifier.message(for: saved, locale: locale) == "360 点已到账\n7 天会员已存好，订阅结束后接上")
-        let started = AnnouncementGiftResult(points: 0, membershipDays: 7, membershipPoints: 300, membershipExpiresAt: Self.now)
-        let lines = AnnouncementModifier.message(for: started, locale: locale).split(separator: "\n")
-        #expect(lines.first == "300 点已到账")
-        #expect(lines.last?.hasPrefix("会员已开通，到 ") == true)
+        let saved = AnnouncementGiftResult(points: 60, membershipDays: 7, membershipExpiresAt: nil)
+        #expect(AnnouncementModifier.message(for: saved, locale: locale) == "60 点已到账\n7 天会员已存好，订阅结束后接上")
+        let started = AnnouncementGiftResult(points: 0, membershipDays: 7, membershipExpiresAt: Self.now)
+        #expect(AnnouncementModifier.message(for: started, locale: locale).hasPrefix("会员已开通，到 "))
     }
 
     /// 让排着的上报任务跑完。

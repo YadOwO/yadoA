@@ -178,31 +178,27 @@ extension Announcement {
 
 /// 领到的礼物。
 nonisolated struct AnnouncementGiftResult: Decodable, Equatable, Sendable {
-    /// 单独送的点数，不含会员带的。
+    /// 送的点数，不送为 0。
     let points: Int
-    /// 送的会员天数。
+    /// 送的会员天数；只有会员功能，不带每月点数。
     let membershipDays: Int
-    /// 会员带的、这次到账的点数；没送会员时为 0。
-    let membershipPoints: Int
     /// 送的会员到什么时候；没送会员、或正在订阅先存着时为 nil。
     let membershipExpiresAt: Date?
 
-    init(points: Int, membershipDays: Int, membershipPoints: Int = 0, membershipExpiresAt: Date?) {
+    init(points: Int, membershipDays: Int, membershipExpiresAt: Date?) {
         self.points = points
         self.membershipDays = membershipDays
-        self.membershipPoints = membershipPoints
         self.membershipExpiresAt = membershipExpiresAt
     }
 
     private enum CodingKeys: String, CodingKey {
-        case points, membershipDays, membershipPoints, membershipExpiresAt
+        case points, membershipDays, membershipExpiresAt
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         points = try container.decode(Int.self, forKey: .points)
         membershipDays = try container.decode(Int.self, forKey: .membershipDays)
-        membershipPoints = try container.decodeIfPresent(Int.self, forKey: .membershipPoints) ?? 0
         let rawDate = try container.decodeIfPresent(String.self, forKey: .membershipExpiresAt)
         membershipExpiresAt = rawDate.flatMap(AIBillingTimestamp.parse)
     }
