@@ -17,7 +17,7 @@ nonisolated struct ScreenshotAccountCandidate: Equatable, Sendable {
 
 /// 按截图里的付款方式对账户，规则和 AI 识别时一样：卡号尾号最准，其次名字，再按钱包别名。
 ///
-/// 对不上时用默认记账账户；没设默认、又只有一个能记的账户时用它；都不行为 nil，由用户打开 App 自己选。
+/// 对不上时用默认记账账户；没设默认、又只有一个能记的账户时用它；都不行为 nil，由用户自己选。
 nonisolated enum ScreenshotAccountMatcher {
     /// 付款方式里的字样对应的钱包账户模板；「花呗」要排在「支付宝」前面。
     static let walletAliases: [(keywords: [String], templateID: String)] = [

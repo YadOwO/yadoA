@@ -277,7 +277,7 @@ struct ScreenshotLocalRecognitionTests {
         let suite = "screenshot-local-rate-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: ScreenshotDuplicateGuard(defaults: defaults),
@@ -299,7 +299,7 @@ struct ScreenshotLocalRecognitionTests {
         _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: dataContainer.modelContainer)
         let image = imageData()
 
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             image,
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: guardian,
@@ -315,7 +315,7 @@ struct ScreenshotLocalRecognitionTests {
         #expect(transactionID != nil)
         #expect(isSingleEntry)
 
-        let again = await ScreenshotAutoBookkeeper.record(
+        let again = try await ScreenshotAutoBookkeeper.record(
             image,
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: guardian,
@@ -329,7 +329,7 @@ struct ScreenshotLocalRecognitionTests {
         }
         #expect(duplicateID == transactionID)
 
-        let unrecognized = await ScreenshotAutoBookkeeper.record(
+        let unrecognized = try await ScreenshotAutoBookkeeper.record(
             imageData(color: .systemRed),
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: guardian,

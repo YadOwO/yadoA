@@ -599,36 +599,65 @@ final class VoiceSession {
               entry.inferredFields.contains(.category),
               let name = entry.suggestedCategoryName
         else { return false }
-        let executor = makeExecutor()
-        guard let categoryKey = executor.suggestedCategoryKey(named: name, for: entry.transactionID) else { return false }
-        let execution = executor.execute(.updateTransaction(id: UUID().uuidString, input: VoiceUpdateTransactionInput(
+        guard let categoryKey = makeExecutor().suggestedCategoryKey(named: name, for: entry.transactionID) else { return false }
+        return settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: nil, categoryKey: categoryKey) != nil
+    }
+
+    /// 用户给一笔新记的流水定下收支或分类：在本机直接改，不请求模型、不扣点，也不新增一轮。
+    ///
+    /// 截图记账在后台弹窗问到答案后用。和确认账户一样改写会话记录里当初的那次新增，对话记录里看到的也是改过的样子。
+    ///
+    /// - Parameters:
+    ///   - turnID: 这笔流水所在的一轮。
+    ///   - changeID: 这笔流水的改动标识。
+    ///   - type: 用户选的收支；为 nil 时不改。换了方向时要同时给出新方向的分类。
+    ///   - categoryKey: 用户选的分类；为 nil 时不改。
+    /// - Returns: 改过之后的这笔新增；处理中、这一轮已撤销或流水不可用时为 nil，数据不变。
+    func confirmInferredCategory(
+        turnID: UUID,
+        changeID: UUID,
+        type: VoiceEntryType?,
+        categoryKey: String?
+    ) -> VoiceEntryChange? {
+        guard !isProcessing,
+              let turn = turns.first(where: { $0.id == turnID }),
+              !turn.isUndone,
+              let changeIndex = turn.changes.firstIndex(where: { $0.id == changeID }),
+              let entry = turn.changes[changeIndex].entryChange,
+              entry.kind == .created
+        else { return nil }
+        return settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: type, categoryKey: categoryKey)
+    }
+
+    /// 改一笔新记流水的收支、分类，并让会话记录、这一轮的结果和对话记录都跟着变；没改成时为 nil，数据不变。
+    private func settleCreatedEntry(
+        _ entry: VoiceEntryChange,
+        at changeIndex: Int,
+        turnID: UUID,
+        type: VoiceEntryType?,
+        categoryKey: String?
+    ) -> VoiceEntryChange? {
+        let execution = makeExecutor().execute(.updateTransaction(id: UUID().uuidString, input: VoiceUpdateTransactionInput(
             id: entry.transactionID.uuidString,
-            patch: VoiceTransactionPatch(categoryId: categoryKey)
+            patch: VoiceTransactionPatch(type: type, categoryId: categoryKey)
         )))
-        guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return false }
+        guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return nil }
+        var confirmed: Set<VoiceInferredField> = []
+        if type != nil { confirmed.insert(.type) }
+        if categoryKey != nil { confirmed.insert(.category) }
         rewriteCreateEvent(transactionID: entry.transactionID) { input in
-            input.categoryId = categoryKey
-            input.inferredFields.removeAll { $0 == .category }
-            input.suggestedCategoryName = nil
+            if let type { input.type = type }
+            if let categoryKey {
+                input.categoryId = categoryKey
+                input.suggestedCategoryName = nil
+            }
+            input.inferredFields.removeAll { confirmed.contains($0) }
         }
-        // 仍是原来那次新增：撤销照旧删除这笔。没写备注时这一行用分类名称称呼，跟着换成新分类
-        let moved = VoiceEntryChange(
-            id: entry.id,
-            kind: entry.kind,
-            transactionID: entry.transactionID,
-            transactionDay: entry.transactionDay,
-            row: updated.row,
-            accountName: entry.accountName,
-            label: updated.label,
-            formattedAmount: entry.formattedAmount,
-            inferredFields: entry.inferredFields.filter { $0 != .category },
-            inverse: entry.inverse,
-            highlight: entry.highlight
-        )
-        updateTurn(turnID) { $0.changes[changeIndex] = .entry(moved) }
+        let settled = entry.confirming(confirmed, with: updated)
+        updateTurn(turnID) { $0.changes[changeIndex] = .entry(settled) }
         lastActivityAt = now()
         saveToHistory(turnID)
-        return true
+        return settled
     }
 
     /// 读取今天的收支概况，聊天页顶部显示。

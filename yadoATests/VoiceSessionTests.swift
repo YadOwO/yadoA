@@ -1054,6 +1054,45 @@ struct VoiceSessionTests {
         #expect(try fixture.balance() == 100)
     }
 
+    @Test("就地定下收支和分类：不请求模型，流水和上下文一起改，仍是原来那次新增，撤销照样删掉")
+    func confirmsInferredTypeAndCategoryLocally() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.toolCalls(
+            [fixture.createCall("c1", amount: "50", categoryId: "other", inferredFields: [.type, .category])],
+            canFinishLocally: true
+        ))]
+        await fixture.session.send("50")
+        let turn = try #require(fixture.session.latestTurn)
+        let change = try #require(turn.changes.first?.entryChange)
+
+        let settled = try #require(fixture.session.confirmInferredCategory(
+            turnID: turn.id, changeID: change.id, type: .income, categoryKey: IncomeCategory.salary.rawValue
+        ))
+
+        #expect(fixture.api.requests.count == 1)
+        #expect(settled.id == change.id)
+        #expect(settled.kind == .created)
+        #expect(settled.inferredFields.isEmpty)
+        #expect(settled.label != change.label)
+        #expect(fixture.session.latestTurn?.changes == [.entry(settled)])
+        #expect(try fixture.balance() == 150)
+        guard case let .toolCall(.createTransaction(_, input)) = fixture.session.events[1] else {
+            Issue.record("第二条事件应是那次新增")
+            return
+        }
+        #expect(input.type == .income)
+        #expect(input.categoryId == IncomeCategory.salary.rawValue)
+        #expect(input.inferredFields.isEmpty)
+
+        fixture.session.undoLatestTurn()
+        #expect(try ModelContext(fixture.container).transaction(id: change.transactionID) == nil)
+        #expect(try fixture.balance() == 100)
+        // 撤销以后不能再改
+        #expect(fixture.session.confirmInferredCategory(
+            turnID: turn.id, changeID: change.id, type: nil, categoryKey: IncomeCategory.bonus.rawValue
+        ) == nil)
+    }
+
     @Test("同名分类已经有了就直接移过去；分类不是兜底的或名称太长时不提供新建")
     func reusesExistingCategoryForSuggestion() async throws {
         let fixture = try Fixture()

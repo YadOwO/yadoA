@@ -25,11 +25,14 @@ enum ScreenshotLocalResult: Equatable {
 /// 页面上的金额按人民币理解，账本不是人民币时按本机汇率换算。
 /// 分类的顺序：以前记过同一个商家的，用最近那笔的分类（用户改过分类，下次就跟着改）→ 页面上写的分类（支付宝「账单分类」）
 /// → 退款 → 关键词 → 转账、红包归人情 → 其他。
+/// 收支没看准、分类落到「其他」的照样记上，在变更的 `inferredFields` 里标出来，由调用方接着问用户。
 enum ScreenshotLocalBookkeeper {
     /// 记一笔。
     ///
     /// - Parameters:
     ///   - lines: 截图的文字识别结果。
+    ///   - typedAmount: 没认出来、由用户自己填的金额，按账本币种；为 nil 时从页面上读。
+    ///   - accountID: 用户选的账户；为 nil 时按付款方式对。
     ///   - container: 账本容器。
     ///   - locale: 文案语言。
     ///   - calendar: 没读到付款时间时按它取今天。
@@ -37,39 +40,34 @@ enum ScreenshotLocalBookkeeper {
     /// - Returns: 这次的结果。
     static func record(
         lines: [ScreenshotTextLine],
+        typedAmount: Decimal? = nil,
+        accountID: UUID? = nil,
         container: ModelContainer,
         locale: Locale,
         calendar: Calendar = .current,
         now: Date = .now
     ) -> ScreenshotLocalResult {
-        guard let receipt = ScreenshotReceiptParser.parse(lines) else { return .unrecognized }
+        let recognized = typedAmount.map { ScreenshotReceiptParser.receipt(from: lines, typedAmount: $0) }
+            ?? ScreenshotReceiptParser.parse(lines)
+        guard let receipt = recognized else { return .unrecognized }
         let context = container.makeManualSaveContext()
         let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
 
         let accounts = (try? context.fetch(FetchDescriptor<Account>())) ?? []
-        let names = Account.displayNames(for: accounts, locale: locale)
-        let candidates = accounts
-            .filter { !$0.isUnlinked && $0.acceptsBookkeepingEntries(ledgerCurrencyCode: currencyCode) }
-            .map { account in
-                ScreenshotAccountCandidate(
-                    id: account.id,
-                    name: names[account.id] ?? account.name,
-                    templateID: account.templateID,
-                    lastFourDigits: account.lastFourDigits
-                )
-            }
         let preference = try? context.canonicalBookkeepingPreference()
-        guard let account = ScreenshotAccountMatcher.match(
+        let matched = accountID.map { (id: $0, isMatched: true) } ?? ScreenshotAccountMatcher.match(
             paymentMethod: receipt.paymentMethod,
-            candidates: candidates,
+            candidates: candidates(from: accounts, currencyCode: currencyCode, locale: locale),
             defaultID: BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts)
-        ) else { return .noAccount }
+        )
+        guard let account = matched else { return .noAccount }
 
         let direction: BookkeepingEntryType = receipt.direction == .income ? .income : .expense
         let catalog = VoiceToolExecutor.catalog(in: context)
         let category = categoryKey(for: receipt, direction: direction, catalog: catalog, context: context)
         var inferredFields: [VoiceInferredField] = []
         if !account.isMatched { inferredFields.append(.account) }
+        if receipt.isDirectionUncertain { inferredFields.append(.type) }
         if category.isFallback { inferredFields.append(.category) }
 
         var input = VoiceCreateTransactionInput(
@@ -81,8 +79,8 @@ enum ScreenshotLocalBookkeeper {
             note: receipt.merchant,
             inferredFields: inferredFields
         )
-        // 微信、支付宝页面上的金额是人民币；账本不是人民币时交给执行器按汇率换算
-        if currencyCode != "CNY" { input.currency = "CNY" }
+        // 微信、支付宝页面上的金额是人民币；账本不是人民币时交给执行器按汇率换算。用户自己填的已经是账本币种
+        if typedAmount == nil, currencyCode != "CNY" { input.currency = "CNY" }
 
         let executor = VoiceToolExecutor(
             container: container,
@@ -98,7 +96,46 @@ enum ScreenshotLocalBookkeeper {
         return .failed
     }
 
+    /// 能记进去的账户，给用户选；顺序和账户创建的先后一致。
+    ///
+    /// - Parameters:
+    ///   - container: 账本容器。
+    ///   - locale: 账户名称的语言。
+    /// - Returns: 启用、币种和账本一致的账户，不含「不关联账户」。
+    static func accountCandidates(in container: ModelContainer, locale: Locale) -> [ScreenshotAccountCandidate] {
+        let context = container.makeManualSaveContext()
+        // 读账户名称、币种时 context 要一直在
+        return withExtendedLifetime(context) {
+            candidates(
+                from: (try? context.fetch(FetchDescriptor<Account>(sortBy: [SortDescriptor(\.createdAt)]))) ?? [],
+                currencyCode: BookkeepingCurrency.currentOrFallback(in: context),
+                locale: locale
+            )
+        }
+    }
+
+    /// 从全部账户里挑出能记进去的。
+    private static func candidates(
+        from accounts: [Account],
+        currencyCode: String,
+        locale: Locale
+    ) -> [ScreenshotAccountCandidate] {
+        let names = Account.displayNames(for: accounts, locale: locale)
+        return accounts
+            .filter { !$0.isUnlinked && $0.acceptsBookkeepingEntries(ledgerCurrencyCode: currencyCode) }
+            .map { account in
+                ScreenshotAccountCandidate(
+                    id: account.id,
+                    name: names[account.id] ?? account.name,
+                    templateID: account.templateID,
+                    lastFourDigits: account.lastFourDigits
+                )
+            }
+    }
+
     /// 选分类。
+    ///
+    /// 同一个商家上次记在「其他」的，这次还是「其他」，但算没选准，让用户再选一次。
     ///
     /// - Returns: 分类 key，以及是不是什么都对不上、按「其他」兜底的。
     static func categoryKey(
@@ -112,7 +149,7 @@ enum ScreenshotLocalBookkeeper {
             return key
         }
         if let merchant = receipt.merchant, let key = usable(historyCategoryKey(note: merchant, direction: direction, in: context)) {
-            return (key, false)
+            return (key, key == BookkeepingCategoryKey.other)
         }
         if let platform = receipt.platformCategory {
             let kind: BillImportKind = direction == .income ? .income : .expense
