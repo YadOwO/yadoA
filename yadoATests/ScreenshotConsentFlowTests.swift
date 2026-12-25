@@ -25,7 +25,8 @@ struct ScreenshotConsentFlowTests {
         await probe.waitForAnnouncement()
         #expect(probe.recordCount == 1)
         #expect(!flow.isRecording)
-        #expect(probe.events == ["close", "announce"])
+        let expectedEvents: [String] = ["close", "announce"]
+        #expect(probe.events == expectedEvents)
         #expect(probe.announcedMessage == "已记 1 笔：瑞幸 ¥18.00")
         #expect(probe.announcedTransactionID == id)
         #expect(flow.toast == nil)
@@ -59,7 +60,8 @@ struct ScreenshotConsentFlowTests {
         #expect(!flow.isConsentPresented)
         await probe.waitForAnnouncement()
         #expect(probe.recordCount == 1)
-        #expect(probe.events == ["close", "announce"])
+        let expectedEvents: [String] = ["close", "announce"]
+        #expect(probe.events == expectedEvents)
     }
 
     @Test("没记上时表单不关，在表单上说明原因；没有原因的提示照着截图手动记")

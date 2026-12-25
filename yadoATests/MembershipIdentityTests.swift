@@ -83,7 +83,9 @@ struct MembershipIdentityTests {
         let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 8)))
         let gift = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: false, period: nil, isSandbox: false, isGift: true)
         let columns = MembershipProfileBand.columns(membership: gift, monthlyPoints: 300, locale: locale, calendar: calendar)
-        #expect(columns.map(\.titleKey) == ["membership.band.plan", "membership.band.ends"])
+        let titleKeys: [String] = columns.map(\.titleKey)
+        let expectedTitleKeys: [String] = ["membership.band.plan", "membership.band.ends"]
+        #expect(titleKeys == expectedTitleKeys)
         #expect(columns.first?.value == AccountLocalization.string("membership.plan.gift", locale: locale))
     }
 

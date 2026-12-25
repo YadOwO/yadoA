@@ -205,7 +205,8 @@ struct DeepSeekTierCard: View {
             if let savings = DeepSeekTierValue.savings(in: tierList, locale: locale) {
                 featureRow(savings, symbol: "minus.circle", tone: tone)
             }
-            if let monthly = DeepSeekTierValue.monthly(points: monthlyPoints, in: tierList, locale: locale) {
+            if showsMonthlyPoints,
+               let monthly = DeepSeekTierValue.monthly(points: monthlyPoints, in: tierList, locale: locale) {
                 featureRow(monthly, symbol: "gift", tone: tone)
             }
         }
@@ -279,6 +280,11 @@ struct DeepSeekTierCard: View {
     /// 会员每月送的点数。
     private var monthlyPoints: Int {
         membership?.monthlyPoints ?? MembershipStore.defaultMonthlyPoints
+    }
+
+    /// 是否写「每月送的点数够说几句」：送的会员只有会员功能，不带每月点数，不写。
+    private var showsMonthlyPoints: Bool {
+        membership?.membership?.isGift != true
     }
 
     /// 按界面语言写一个数。
