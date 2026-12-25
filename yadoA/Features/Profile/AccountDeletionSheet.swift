@@ -552,7 +552,7 @@ struct AccountDeletionSheet: View {
         phase = AccountDeletionPhase(outcome: outcome)
     }
 
-    /// 注销的实际步骤：请服务端删掉「帮忙改进 AI」交过的句子 → 服务端删除 → 清掉联动缓存 → 清除时顺带删撤销快照和搜索词 → 退出登录。
+    /// 注销的实际步骤：请服务端删掉「帮忙改进 AI」交过的句子 → 服务端删除 → 清掉联动缓存 → 清除时顺带删撤销快照、搜索词、给 AI 的补充和记住的习惯 → 退出登录。
     ///
     /// 服务端失败时账本不动、不退出登录，「帮忙改进 AI」开关恢复原状；但已经交上去的句子和本机记下的最近几轮已经删掉，不再找回。
     /// 只有“服务端已注销、本机清理失败”仍退出登录，因为账号已经不存在。
@@ -594,6 +594,9 @@ struct AccountDeletionSheet: View {
             DataUndoService(container: modelContext.container).discardSnapshot()
             BillImportUndoService(container: modelContext.container).discard()
             UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
+            // 给 AI 的补充和记住的习惯里有人名、商家和卡尾号，也是用户自己的内容，一并清掉
+            UserDefaults.standard.removeObject(forKey: ScreenshotAINote.storageKey)
+            BookkeepingHabitStore.shared.erase()
         }
         await authStore.signOut()
         return outcome

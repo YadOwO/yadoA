@@ -372,11 +372,12 @@ struct ScreenshotAskTests {
             return account.id
         }
 
-        /// 两张招商银行的卡，截图只写「招商银行」时分不清是哪张。自己起的名字不随界面语言变，英文界面下照样对得上。
+        /// 两个名字都带「招商银行」的账户，只凭付款方式分不清是哪一个。银行卡账户总是按界面语言显示机构名、
+        /// 不看自定义名，所以这里用钱包类账户，英文界面下名字也保持不变。
         func insertCMBCards() throws -> [UUID] {
-            let credit = try insertAccount("招商银行日常卡", template: "creditCard.cmb", type: .creditCard, lastFour: "4412")
-            let debit = try insertAccount("招商银行工资卡", template: "debitCard.cmb", type: .debitCard, lastFour: "8888")
-            return [credit, debit]
+            let first = try insertAccount("招商银行日常卡", template: "virtualAccount.paypal")
+            let second = try insertAccount("招商银行工资卡", template: "virtualAccount.paypal")
+            return [first, second]
         }
 
         func setDefaultAccount(_ id: UUID) throws {

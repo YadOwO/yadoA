@@ -244,15 +244,18 @@ final class BookkeepingHabitStore {
     /// - Parameters:
     ///   - old: 改之前。
     ///   - new: 改之后。
+    ///   - isCategoryPicked: 改后的分类是否算用户定的；只是切换收支方向时预填、用户没点选过时传 `false`。
     ///   - date: 改的时刻。
     /// - Returns: 学到了什么，两样都学到时先说分类。
     @discardableResult
     func learnEdit(
         from old: BookkeepingHabitEntry,
         to new: BookkeepingHabitEntry,
+        isCategoryPicked: Bool = true,
         at date: Date = .now
     ) -> BookkeepingHabitLesson? {
-        let isCategoryChanged = new.categoryKey != old.categoryKey || new.isIncome != old.isIncome
+        let isCategoryChanged = isCategoryPicked
+            && (new.categoryKey != old.categoryKey || new.isIncome != old.isIncome)
         let categoryLesson = isCategoryChanged ? learnCategory(of: new, source: .edited, at: date) : nil
         let accountLesson = new.accountID != old.accountID ? learnAccount(of: new, source: .edited, at: date) : nil
         return categoryLesson ?? accountLesson

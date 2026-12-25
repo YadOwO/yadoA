@@ -129,6 +129,18 @@ struct BookkeepingHabitTests {
         #expect(store.habits.first?.accountPicks.isEmpty == true)
     }
 
+    @Test("只切换收支方向、没点分类：预填的默认分类不学；点过才学")
+    func editIgnoresPrefilledCategoryAfterDirectionSwitch() {
+        let old = entry("星巴克", "dining", account: wallet)
+        var flipped = old
+        flipped.isIncome = true
+        flipped.categoryKey = "salary"
+        #expect(store.learnEdit(from: old, to: flipped, isCategoryPicked: false, at: start) == nil)
+        #expect(store.habits.isEmpty)
+
+        #expect(store.learnEdit(from: old, to: flipped, isCategoryPicked: true, at: start) != nil)
+    }
+
     @Test("撤销以后不算；去掉了勾的留着")
     func forgetsUndonePicks() {
         let transactionID = UUID()

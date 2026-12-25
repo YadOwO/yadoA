@@ -229,6 +229,23 @@ struct DiningExpenseEditFlowTests {
         changedDay.transactionDay = 20260902
         #expect(!changedDay.hasSameContent(as: original))
     }
+
+    @Test("只切换收支方向不算点选过分类，点选后才算")
+    func onlyTappedCategoryCountsAsPicked() {
+        let draft = DiningExpenseEditDraft(
+            id: UUID(),
+            accountID: UUID(),
+            amountText: "12.34",
+            transactionDay: 20260901
+        )
+        let flow = DiningExpenseEditFlow(draft: draft) { _ in }
+
+        flow.selectEntryType(.income)
+        #expect(flow.pickedCategoryTypes.isEmpty)
+
+        flow.selectCategory(key: IncomeCategory.salary.rawValue)
+        #expect(flow.pickedCategoryTypes.contains(.income))
+    }
 }
 
 @MainActor

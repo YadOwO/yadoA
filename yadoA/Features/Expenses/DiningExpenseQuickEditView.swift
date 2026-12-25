@@ -134,7 +134,8 @@ struct DiningExpenseQuickEditView: View {
     /// 这一页马上就关，提示交给 `AppToastCenter` 弹在回到的页面上。
     private func learnHabits() {
         guard let lesson = BookkeepingHabitStore.shared.learnEdit(
-            from: BookkeepingHabitEntry(originalDraft), to: BookkeepingHabitEntry(flow.draft)
+            from: BookkeepingHabitEntry(originalDraft), to: BookkeepingHabitEntry(flow.draft),
+            isCategoryPicked: flow.pickedCategoryTypes.contains(flow.draft.entryType)
         ) else { return }
         AppToastCenter.shared.show(.success(
             lesson.message(in: modelContext, locale: locale), accessibilityIdentifier: "habit-learned-toast"
