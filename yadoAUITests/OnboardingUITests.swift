@@ -14,6 +14,7 @@ final class OnboardingUITests: XCTestCase {
         let app = launchOnboarding()
 
         XCTAssertTrue(title("One sentence. Recorded.", in: app).waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["onboarding-skip"].waitForExistence(timeout: 5))
         declineVoiceAsk(in: app)
         let finish = app.buttons["onboarding-finish"]
         XCTAssertTrue(finish.waitForExistence(timeout: 60))
@@ -105,9 +106,11 @@ final class OnboardingUITests: XCTestCase {
     /// 「说一句」放完后停下来问权限：点「继续」，在 AI 记账说明上选「暂不使用」。
     @MainActor
     private func declineVoiceAsk(in app: XCUIApplication) {
+        // 演示期间就能查到还藏着的「继续」，要等「跳过」消失，这时引导才真的停下来问了
+        waitForDisappearance(of: app.buttons["onboarding-skip"], timeout: 30)
         let ask = app.buttons["onboarding-voice-ask"]
         XCTAssertTrue(ask.waitForExistence(timeout: 20))
-        // 按钮是从「按住说话」的位置滑下来的，要等它停稳再点；无障碍位置可能一开始就报终点，没法靠它判断动画放完
+        // 再等按钮滑到位；无障碍位置可能一开始就报终点，没法靠它判断动画放完
         Thread.sleep(forTimeInterval: 1.5)
         ask.tap()
         let decline = app.buttons["ai-consent-decline"]
@@ -131,8 +134,8 @@ final class OnboardingUITests: XCTestCase {
 
     /// 等元素消失。
     @MainActor
-    private func waitForDisappearance(of element: XCUIElement) {
+    private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval = 5) {
         let disappeared = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        wait(for: [disappeared], timeout: 5)
+        wait(for: [disappeared], timeout: timeout)
     }
 }

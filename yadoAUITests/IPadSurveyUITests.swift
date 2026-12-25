@@ -555,9 +555,16 @@ final class IPadSurveyUITests: XCTestCase {
 
         let ask = app.buttons["onboarding-voice-ask"].firstMatch
         let year = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "一直记下去")).firstMatch
-        // 麦克风拒绝过的模拟器上引导不会停下来，两个谁先出现都行
-        _ = waitAnyExists([ask, year], timeout: 20)
-        if ask.exists {
+        // 藏着的「继续」可能提前就查得到，要看「跳过」消失了才算停下来问；麦克风拒绝过的模拟器上不停，直接放到「一年」
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline, skip.exists, !year.exists {
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        if !skip.exists, !year.exists {
+            guard waitExists(ask, timeout: 5) else {
+                note("20-onboarding-2-year", "引导停下来问权限了，但没有等到「继续」按钮")
+                return
+            }
             // 等按钮滑到位再点
             Thread.sleep(forTimeInterval: 1.5)
             ask.tap()
