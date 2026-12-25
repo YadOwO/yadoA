@@ -554,7 +554,8 @@ struct AccountDeletionSheet: View {
 
     /// 注销的实际步骤：请服务端删掉「帮忙改进 AI」交过的句子 → 服务端删除 → 清掉联动缓存 → 清除时顺带删撤销快照和搜索词 → 退出登录。
     ///
-    /// 服务端失败时什么都不改、不退出登录；只有“服务端已注销、本机清理失败”仍退出登录，因为账号已经不存在。
+    /// 服务端失败时账本不动、不退出登录，「帮忙改进 AI」开关恢复原状；但已经交上去的句子和本机记下的最近几轮已经删掉，不再找回。
+    /// 只有“服务端已注销、本机清理失败”仍退出登录，因为账号已经不存在。
     ///
     /// - Parameters:
     ///   - choice: 本机账本保留，或一并清除。
@@ -570,6 +571,7 @@ struct AccountDeletionSheet: View {
         await DataOperationActivity.shared.waitUntilIdle()
         let authStore = authStore
         let api = AccountDeletionAPI(hubAccessToken: { try await authStore.accessTokenForHubService() })
+        let wasImproveEnabled = aiFeedback?.isImproveEnabled ?? false
         // 要在账号删掉之前：之后凭证失效，就没法请服务端删掉这台手机交过的句子了
         await aiFeedback?.forgetCurrentAccount()
         var remoteError: Error?
@@ -581,7 +583,11 @@ struct AccountDeletionSheet: View {
             remoteError = error
         }
         let outcome = AccountDeletionOutcome(remoteDeletionError: remoteError)
-        guard outcome.signsOut else { return outcome }
+        guard outcome.signsOut else {
+            // 没注销成、还登录着：把开关恢复成原来的样子
+            if wasImproveEnabled { aiFeedback?.setImproveEnabled(true) }
+            return outcome
+        }
         // 必须在 signOut 之前、userID 还在时：清掉这个账号的物品估值缓存和设置；服务端的授权记录已由 hub 在注销时删除
         dataLinks?.forgetCurrentUser()
         if choice == .eraseFromDevice, outcome == .completed {

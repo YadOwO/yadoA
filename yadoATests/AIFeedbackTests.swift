@@ -26,6 +26,8 @@ struct AIFeedbackTests {
         #expect(masker.aliases["Y"] == nil)
         #expect(masker.mask("老婆的卡买菜 38") == "储蓄卡1买菜 38")
         #expect(masker.mask("招商银行储蓄卡（1234）付了 20") == "招商银行储蓄卡付了 20")
+        #expect(masker.mask("招商银行储蓄卡（5678）付了 20") == "招商银行储蓄卡2付了 20")
+        #expect(masker.mask("招商银行储蓄卡付了 20") == "招商银行储蓄卡付了 20")
     }
 
     @Test("电话、卡号、尾号、邮箱、网址遮掉，金额和日期留着；说到余额时数字全遮")

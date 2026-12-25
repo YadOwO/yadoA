@@ -71,8 +71,8 @@ struct AIPointsView: View {
             await shop?.refresh()
         }
         .task(id: authStore.isAuthenticated) { await points?.refresh() }
-        // 「帮忙改进 AI」的赠点领过没有，行尾要写；查到过就不再查
-        .task(id: authStore.isAuthenticated) { await points?.refreshImproveGift() }
+        // 「帮忙改进 AI」的赠点领过没有，行尾要写；查到过就不再查。开关开着而之前没领到的，这里补领
+        .task(id: authStore.isAuthenticated) { await refreshImproveGift() }
         // 商品列表和补传没结束的交易与余额并行，StoreKit 慢不拖住余额显示
         .task(id: authStore.isAuthenticated) { await shop?.refresh() }
         .onAppear {
@@ -326,6 +326,17 @@ struct AIPointsView: View {
     private func improveStatusTint(isEnabled: Bool) -> Color? {
         if isEnabled { return Color(.ledgerGreen) }
         return points?.improveGiftPoints == nil ? nil : Color.primary
+    }
+
+    /// 查「帮忙改进 AI」的赠点状态；开关开着但还没领到（上次没联上网）时补领，到账弹一句。
+    private func refreshImproveGift() async {
+        guard let points else { return }
+        await points.refreshImproveGift()
+        guard feedback?.isImproveEnabled == true, points.improveGiftPoints != nil else { return }
+        // 先等余额刷新完再领：领取会让还没回来的刷新作废，各批点数就不全了
+        await points.refresh()
+        guard let claimed = await points.claimImproveGift(), claimed > 0 else { return }
+        toast = .success(AccountLocalization.formatted("ai.improve.toast.gift", value: String(claimed), locale: locale))
     }
 
     /// 隐私与数据：“AI 记账说明”和「帮忙改进 AI」的入口，以及清空本机对话记录。

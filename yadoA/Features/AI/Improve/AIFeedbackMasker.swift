@@ -50,6 +50,8 @@ struct AIFeedbackMasker {
             aliases[option.id] = id
             // 一个字的名字不换：话里到处都可能碰上
             for original in Set([option.name, baseName]) where original != name && original.count > 1 {
+                // 自带名称单独说出来可以照写：看不出指哪一张卡，不能改叫成第二张
+                if isStandard && original == baseName { continue }
                 replacements.append(Replacement(original: original, masked: name))
             }
         }
@@ -110,8 +112,24 @@ struct AIFeedbackMasker {
     }
 
     /// 换掉文字里提到的账户名。
+    ///
+    /// 只在原文上从左到右扫一遍，每个位置取第一条对得上的规则（长的在前）；换出来的文字不再扫描，
+    /// 免得后一条规则又改了前一条换好的名字，把一个账户说成另一个。
     private func maskingAccountNames(_ text: String) -> String {
-        replacements.reduce(text) { $0.replacingOccurrences(of: $1.original, with: $1.masked) }
+        guard !replacements.isEmpty else { return text }
+        var result = ""
+        var index = text.startIndex
+        while index < text.endIndex {
+            let rest = text[index...]
+            if let match = replacements.first(where: { !$0.original.isEmpty && rest.hasPrefix($0.original) }) {
+                result += match.masked
+                index = text.index(index, offsetBy: match.original.count, limitedBy: text.endIndex) ?? text.endIndex
+            } else {
+                result.append(text[index])
+                index = text.index(after: index)
+            }
+        }
+        return result
     }
 
     /// 遮掉全部数字，小数、千分位连在一起算一个。
