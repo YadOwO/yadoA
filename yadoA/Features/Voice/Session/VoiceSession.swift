@@ -1087,12 +1087,20 @@ enum VoiceSessionSummary {
     /// - Parameters:
     ///   - changes: 本轮的改动，按执行顺序排列。
     ///   - locale: 文案使用的语言环境。
-    ///   - includesAccount: 每笔流水后面是否带上账户，例如「星巴克 ¥25.00（微信）」；截图记账的通知用，聊天页不带。
+    ///   - includesCategory: 每笔流水后面是否带上分类，例如「星巴克 ¥25.00（餐饮）」；没写备注、已经用分类称呼的不重复写。
+    ///   - includesAccount: 每笔流水后面是否带上账户；两样都带时是「星巴克 ¥25.00（餐饮 · 微信）」。截图记账的通知用，聊天页都不带。
     /// - Returns: 本地化提示；没有改动时为「这句话我没能处理」一类的兜底文案。
-    static func text(for changes: [VoiceChange], locale: Locale, includesAccount: Bool = false) -> String {
+    static func text(
+        for changes: [VoiceChange],
+        locale: Locale,
+        includesCategory: Bool = false,
+        includesAccount: Bool = false
+    ) -> String {
         let entries = changes.compactMap(\.entryChange)
         func item(_ change: VoiceEntryChange) -> Item {
             var item = Item(change)
+            // 首页行的副行就是分类名称，没写备注时为 nil：这时主行、这里的称呼已经是分类
+            if includesCategory { item.categoryName = change.row?.subtitle }
             if includesAccount { item.accountName = change.accountName }
             return item
         }
@@ -1126,6 +1134,9 @@ enum VoiceSessionSummary {
         /// 不带正负号的本地化金额。
         let formattedAmount: String
 
+        /// 跟在金额后面的分类名称，例如「餐饮」；为 nil 时不带。
+        var categoryName: String? = nil
+
         /// 跟在金额后面的账户名称，例如「微信」；为 nil 时不带。
         var accountName: String? = nil
     }
@@ -1142,12 +1153,13 @@ enum VoiceSessionSummary {
         func items(_ kind: VoiceEntryChange.Kind) -> [String] {
             changes.filter { $0.kind == kind }.map { change in
                 let item = "\(change.label) \(change.formattedAmount)"
-                guard let accountName = change.accountName, !accountName.isEmpty else { return item }
+                let details = [change.categoryName, change.accountName].compactMap { $0 }.filter { !$0.isEmpty }
+                guard !details.isEmpty else { return item }
                 return String(
                     format: AccountLocalization.string("voice.summary.item_account", locale: locale),
                     locale: locale,
                     item,
-                    accountName
+                    details.joined(separator: " · ")
                 )
             }
         }

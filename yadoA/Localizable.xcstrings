@@ -48775,6 +48775,28 @@
         }
       }
     },
+    "shortcut.screenshot.ask.account.method" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which account is “%@”? Pick once and it’s remembered."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」记在哪个账户？选一次，以后都这样记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」記在哪個帳戶？選一次，以後都這樣記。"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.ask.ai_unsure" : {
       "localizations" : {
         "en" : {
@@ -49194,6 +49216,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記上。%@"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.guessed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Guessed: %2$@. Tap to change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@。%2$@是猜的，点开可以改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@。%2$@是猜的，點開可以改。"
           }
         }
       }
@@ -64021,19 +64065,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only, and reuses the category you picked last time for the same merchant. Asks you when it isn’t sure."
+            "value" : "Uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only, and reuses the category you picked last time for the same merchant. Asks you when it isn’t sure, and remembers your answers."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，同一个商家按上次记的分类，认不准的弹窗问你。"
+            "value" : "不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，同一个商家按上次记的分类，认不准的弹窗问你，答过的会记住。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，同一個商家照上次記的分類，認不準的跳出視窗問你。"
+            "value" : "不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，同一個商家照上次記的分類，認不準的跳出視窗問你，答過的會記住。"
           }
         }
       }
