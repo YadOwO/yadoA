@@ -51,9 +51,9 @@ struct ScreenshotBookkeepingTests {
     }
 
     @Test("没登记 App 状态时后台不记账、不碰账本，改为打开 App 手动记")
-    func autoBookkeepingWithoutDependenciesNeedsApp() async {
+    func autoBookkeepingWithoutDependenciesNeedsApp() async throws {
         var didOpenContainer = false
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             mode: .ai
@@ -66,11 +66,11 @@ struct ScreenshotBookkeepingTests {
     }
 
     @Test("截图记账是会员功能：不是会员时两种识别方式都不记、不碰账本，改为打开会员页", arguments: [ScreenshotRecognitionMode.ai, .onDevice])
-    func autoBookkeepingRequiresMembership(mode: ScreenshotRecognitionMode) async {
+    func autoBookkeepingRequiresMembership(mode: ScreenshotRecognitionMode) async throws {
         let dependencies = ScreenshotAutoBookkeepingDependencies()
         dependencies.membership = makeMembershipStore(entitlements: [])
         var didOpenContainer = false
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: dependencies,
             mode: mode,
@@ -92,7 +92,7 @@ struct ScreenshotBookkeepingTests {
     }
 
     @Test("未登录开通的会员只记在 StoreKit 里：后台没刷新过会员状态也照常放行")
-    func autoBookkeepingReadsStoreKitMembershipBeforeBlocking() async {
+    func autoBookkeepingReadsStoreKitMembershipBeforeBlocking() async throws {
         let productID = "\(Bundle.main.bundleIdentifier ?? "").\(MembershipStore.sku(for: .year))"
         let store = makeMembershipStore(entitlements: [
             AIStoreSubscriptionEntitlement(
@@ -108,7 +108,7 @@ struct ScreenshotBookkeepingTests {
         let dependencies = ScreenshotAutoBookkeepingDependencies()
         dependencies.membership = store
         // 过了会员这一关；AI 识别没登记登录状态，接着按「要打开 App」处理
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: dependencies,
             mode: .ai

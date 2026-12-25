@@ -11,7 +11,10 @@ nonisolated struct ScreenshotReceipt: Equatable, Sendable {
     /// 收支方向：金额带负号或没带符号的付款是支出，带正号、收款、退款是收入。
     var direction: Direction
 
-    /// 大于零的金额，页面上的人民币金额。
+    /// 收支方向是不是没看准：金额没带正负号，页面上的字样又说不清钱是进来还是出去。记的时候先按 `direction`，再问用户。
+    var isDirectionUncertain: Bool
+
+    /// 大于零的金额：页面上的人民币金额，或用户自己填的账本币种金额。
     var amount: Decimal
 
     /// 这笔的商家或对方，用作备注：金额上方的名字、「待某某确认收款」里的人、「收款方」一栏；遮了的「(**红)」去掉。
@@ -77,7 +80,16 @@ nonisolated enum ScreenshotReceiptParser {
     ]
 
     /// 没带正负号时，表示钱进来的字样。「确认收款」「对方已收款」是付款人看到的，不算。
-    static let incomeMarkers = ["收款成功", "你已收款", "已存入", "退款成功", "已退款", "退款到账"]
+    static let incomeMarkers = ["收款成功", "你已收款", "已存入"]
+
+    /// 没带正负号时，表示退款的字样。退款页上常常还写着原来的付款方式，所以有它就是收入，不再看付款字样。
+    static let refundMarkers = ["退款成功", "已退款", "退款到账"]
+
+    /// 没带正负号时，表示钱付出去的字样；收款方、商户这几栏也只有付款的人看得到。
+    static let expenseMarkers = [
+        "支付成功", "付款成功", "转账成功", "支付完成", "付款完成", "已支付", "实付",
+        "付款方式", "支付方式", "付款卡", "扣款卡", "支付卡", "付款账户", "收款方", "收款人", "商户全称"
+    ]
 
     /// 金额上方不当商家的状态字样。
     static let statusMarkers = [
@@ -107,12 +119,7 @@ nonisolated enum ScreenshotReceiptParser {
     /// - Parameter rawLines: 文字识别的结果。
     /// - Returns: 读出的一笔；不是付款页、付款没成功或找不到金额时为 nil。
     static func parse(_ rawLines: [ScreenshotTextLine]) -> ScreenshotReceipt? {
-        let lines = rawLines.compactMap { line -> ScreenshotTextLine? in
-            var cleaned = line
-            cleaned.text = normalized(line.text)
-            guard !cleaned.text.isEmpty, cleaned.maxY > statusBarBottom else { return nil }
-            return cleaned
-        }
+        let lines = cleanedLines(rawLines)
         let texts = lines.map(\.text)
         guard texts.contains(where: { text in pageMarkers.contains { text.contains($0) } }),
               !texts.contains(where: { text in failureMarkers.contains { text.contains($0) } })
@@ -121,25 +128,60 @@ nonisolated enum ScreenshotReceiptParser {
         let fields = labeledFields(in: lines)
         let hero = heroAmount(in: lines)
         guard let amount = hero?.amount ?? fields[.amount].flatMap({ parsedAmount($0) }) else { return nil }
+        return receipt(in: lines, fields: fields, amount: amount, hero: hero?.line)
+    }
 
-        let direction: ScreenshotReceipt.Direction
-        switch amount.sign {
-        case .some(.minus):
-            direction = .expense
-        case .some(.plus):
-            direction = .income
-        case nil:
-            direction = texts.contains { text in incomeMarkers.contains { text.contains($0) } } ? .income : .expense
+    /// 没认出金额、由用户自己填时，页面上还能读出的商家、付款方式、时间照样用上。
+    ///
+    /// - Parameters:
+    ///   - rawLines: 文字识别的结果；什么都没读到时为空。
+    ///   - typedAmount: 用户填的金额。
+    /// - Returns: 这一笔；读不出的几项为 nil。
+    static func receipt(from rawLines: [ScreenshotTextLine], typedAmount: Decimal) -> ScreenshotReceipt {
+        let lines = cleanedLines(rawLines)
+        return receipt(
+            in: lines,
+            fields: labeledFields(in: lines),
+            amount: ParsedAmount(value: typedAmount, sign: nil),
+            hero: nil
+        )
+    }
+
+    /// 清理每段文字，去掉空的和顶部状态栏里的。
+    private static func cleanedLines(_ rawLines: [ScreenshotTextLine]) -> [ScreenshotTextLine] {
+        rawLines.compactMap { line -> ScreenshotTextLine? in
+            var cleaned = line
+            cleaned.text = normalized(line.text)
+            guard !cleaned.text.isEmpty, cleaned.maxY > statusBarBottom else { return nil }
+            return cleaned
         }
+    }
+
+    /// 金额定下来之后，把其他几项读齐。
+    ///
+    /// - Parameters:
+    ///   - lines: 清理过的文字。
+    ///   - fields: 各栏的值。
+    ///   - amount: 这一笔的金额。
+    ///   - hero: 页面主金额所在的那段字，商家名在它上方；金额不是从主金额读的时候为 nil。
+    private static func receipt(
+        in lines: [ScreenshotTextLine],
+        fields: [Field: String],
+        amount: ParsedAmount,
+        hero: ScreenshotTextLine?
+    ) -> ScreenshotReceipt {
+        let texts = lines.map(\.text)
+        let flow = direction(sign: amount.sign, texts: texts)
         let counterparty = lines.lazy.compactMap { transferCounterparty(in: $0.text) }.first
-        let title = hero.flatMap { titleMerchant(above: $0.line, in: lines) }
+        let title = hero.flatMap { titleMerchant(above: $0, in: lines) }
         let merchant = [counterparty, title, fields[.merchant], fields[.fullName]]
             .lazy
             .compactMap { name in name.flatMap { cleanedName($0) } }
             .first
         let platformCategory = fields[.category]
         return ScreenshotReceipt(
-            direction: direction,
+            direction: flow.value,
+            isDirectionUncertain: flow.isUncertain,
             amount: amount.value,
             merchant: merchant,
             fullName: fields[.fullName],
@@ -152,6 +194,37 @@ nonisolated enum ScreenshotReceiptParser {
                 || platformCategory?.contains("转账") == true,
             isRefund: texts.contains { $0.contains("退款") }
         )
+    }
+
+    // MARK: - 收支方向
+
+    /// 看钱是进来还是出去：先看金额的正负号，没有时看页面上的字样。
+    ///
+    /// 进来、出去的字样都有，或一个都没有时算没看准：有进来的字样先按收入，否则先按支出。
+    ///
+    /// - Parameters:
+    ///   - sign: 金额的正负号。
+    ///   - texts: 页面上的文字。
+    /// - Returns: 方向，和是不是没看准。
+    static func direction(sign: Sign?, texts: [String]) -> (value: ScreenshotReceipt.Direction, isUncertain: Bool) {
+        switch sign {
+        case .some(.minus): return (.expense, false)
+        case .some(.plus): return (.income, false)
+        case nil: break
+        }
+        if texts.contains(where: { text in refundMarkers.contains { text.contains($0) } }) { return (.income, false) }
+        let isIncome = texts.contains { text in incomeMarkers.contains { text.contains($0) } }
+        let isExpense = texts.contains(where: isPaidOut)
+        return (isIncome ? .income : .expense, isIncome == isExpense)
+    }
+
+    /// 这段字是不是付款的人才看得到的：「支付成功」「付款方式」「待某某确认收款」「某某已收款」等。
+    private static func isPaidOut(_ text: String) -> Bool {
+        // 「收款方式」是收款的人看到的，别当成「收款方」
+        let text = text.replacingOccurrences(of: "收款方式", with: "")
+        if expenseMarkers.contains(where: { text.contains($0) }) { return true }
+        if let counterparty = transferCounterparty(in: text), counterparty != "你" { return true }
+        return text.hasSuffix("已收款") && text != "已收款" && !text.hasSuffix("你已收款")
     }
 
     // MARK: - 文字清理

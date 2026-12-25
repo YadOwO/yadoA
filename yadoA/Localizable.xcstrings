@@ -48467,6 +48467,360 @@
         }
       }
     },
+    "shortcut.screenshot.ask.account" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which account is this for?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这笔记到哪个账户？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這筆記到哪個帳戶？"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.ai_unsure" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI wasn’t sure: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 没能确定：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 沒能確定：%@"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much was it? (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这笔多少钱？（%@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這筆多少錢？（%@）"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.category" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nWhich category?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n归到哪个分类？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n歸到哪個分類？"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.category.new" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建「%@」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增「%@」"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.direction" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nIs it an expense or income?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n是支出还是收入？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n是支出還是收入？"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.how" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\nHow do you want to record it?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n这笔怎么记？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@\n這筆怎麼記？"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.open_app" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the app and fill it in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 App 手动记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 App 手動記"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.parameter.amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金額"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.parameter.choice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.save_failed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Your choice wasn’t saved. Open the entry to change it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@。刚才选的没存上，点开这笔再改一下。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@。剛才選的沒存上，點開這筆再改一下。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.skip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t record it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不记了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不記了"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.type_amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the amount"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己填金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己填金額"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.unrecognized" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t find payment details in this screenshot."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没认出这张截图里的付款信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒認出這張截圖裡的付款資訊。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.use_ai" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let AI read it (uses points)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交给 AI 认（会扣点数）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交給 AI 認（會扣點數）"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.use_ai.points" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let AI read it (%@ points)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交给 AI 认（扣 %@ 点）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交給 AI 認（扣 %@ 點）"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.auto.ask" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48612,19 +48966,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything. Pick the account by the payment method shown (wallet balance, bank card and its last digits, etc.); if the category or account is still unclear, pick the most likely one. If the screenshot has no payment or income record, don't record anything and just tell me."
+            "value" : "This is a screenshot of a payment I just made or received. Record it right away without asking me anything. Pick the account by the payment method shown (wallet balance, bank card and its last digits, etc.); if the account is still unclear, pick the most likely one. If you really can't tell the category, or whether it's an expense or income, leave that field out and I'll choose it myself. If the screenshot has no payment or income record, don't record anything and just tell me."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这是我刚付款或收款的截图，直接把这笔记下来，不要追问。账户按截图里的付款方式选（零钱、余额、哪张银行卡和尾号等）；分类、账户还是拿不准就按最可能的记。截图里没有付款或收款记录的话，什么都别记，直接告诉我。"
+            "value" : "这是我刚付款或收款的截图，直接把这笔记下来，不要追问。账户按截图里的付款方式选（零钱、余额、哪张银行卡和尾号等）；账户还是拿不准就按最可能的记；分类、支出还是收入真的看不出来，那一项就别填，我自己选。截图里没有付款或收款记录的话，什么都别记，直接告诉我。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問。帳戶按截圖裡的付款方式選（零錢、餘額、哪張銀行卡和末四碼等）；分類、帳戶還是拿不準就按最可能的記。截圖裡沒有付款或收款紀錄的話，什麼都別記，直接告訴我。"
+            "value" : "這是我剛付款或收款的截圖，直接把這筆記下來，不要追問。帳戶按截圖裡的付款方式選（零錢、餘額、哪張銀行卡和末四碼等）；帳戶還是拿不準就按最可能的記；分類、支出還是收入真的看不出來，那一項就別填，我自己選。截圖裡沒有付款或收款紀錄的話，什麼都別記，直接告訴我。"
           }
         }
       }
@@ -63359,19 +63713,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only, and reuses the category you picked last time for the same merchant."
+            "value" : "Uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only, and reuses the category you picked last time for the same merchant. Asks you when it isn’t sure."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，同一个商家按上次记的分类。"
+            "value" : "不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，同一个商家按上次记的分类，认不准的弹窗问你。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，同一個商家照上次記的分類。"
+            "value" : "不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，同一個商家照上次記的分類，認不準的跳出視窗問你。"
           }
         }
       }
