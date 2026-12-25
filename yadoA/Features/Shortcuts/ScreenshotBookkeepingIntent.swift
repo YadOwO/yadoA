@@ -36,7 +36,10 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     @Parameter(title: "shortcut.screenshot.ask.parameter.choice", inputConnectionBehavior: .never)
     var choice: String?
 
-    /// 弹窗里填的金额，只在运行时用来弹数字输入框，同样不出现在快捷指令里。
+    /// 弹窗里填的金额，只在运行时用来弹数字输入框；预先填了也不用。
+    ///
+    /// 和 `choice` 不同，它必须写进 `parameterSummary`：iOS 18 起，没写进去的参数调用 `requestValue`
+    /// 不弹窗、直接抛错（苹果开发者论坛帖 762188，反馈号 FB14035016），选了「自己填金额」就没有下文。选项列表用的 `requestDisambiguation` 不受影响。
     @Parameter(
         title: "shortcut.screenshot.ask.parameter.amount",
         controlStyle: .field,
@@ -45,18 +48,25 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     var amount: Double?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("shortcut.screenshot.summary \(\.$screenshot)")
+        // 金额收在动作的展开区里，标题写明留空
+        Summary("shortcut.screenshot.summary \(\.$screenshot)") {
+            \.$amount
+        }
     }
 
-    /// 用快捷指令自己的弹窗问用户：选项列表和数字输入框，不打开 App。
+    /// 用快捷指令自己的弹窗问用户：选项列表和数字输入框，不打开 App；弹不出来时改为打开 App 手动记。
     @MainActor
     private var asker: ScreenshotAsker {
         ScreenshotAsker(
             choose: { question, options in
-                try await $choice.requestDisambiguation(among: options, dialog: IntentDialog(stringLiteral: question))
+                try await ScreenshotAsker.detectingNotShown {
+                    try await $choice.requestDisambiguation(among: options, dialog: IntentDialog(stringLiteral: question))
+                }
             },
             enterAmount: { question in
-                try await $amount.requestValue(IntentDialog(stringLiteral: question))
+                try await ScreenshotAsker.detectingNotShown {
+                    try await $amount.requestValue(IntentDialog(stringLiteral: question))
+                }
             }
         )
     }

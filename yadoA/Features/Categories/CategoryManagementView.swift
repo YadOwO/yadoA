@@ -40,7 +40,8 @@ struct CategoryDeletionRequest: Identifiable, Hashable {
 
 /// 分类管理页：支出、收入分类的新增、编辑、排序和删除。
 ///
-/// 只有自定义分类显示进入编辑的箭头；除「其他」外都能左滑删除，「其他」没有左滑操作并在行内提示不能删除。
+/// 只有自定义分类显示进入编辑的箭头；除「其他」外都能左滑删除、拖动排序。
+/// 「其他」固定在最后：没有左滑操作和拖动把手，并在行内说明。
 struct CategoryManagementView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.locale) private var locale
@@ -61,7 +62,7 @@ struct CategoryManagementView: View {
     /// 有流水的分类等待选择迁移或一并删除。
     @State private var deletionWithTransactions: CategoryDeletionRequest?
 
-    /// 新增分类后的轻提示：新的排在最后，列表长时落在屏幕外。
+    /// 新增分类后的轻提示：新的排在列表末尾、「其他」之前，列表长时落在屏幕外。
     @State private var toast: AppToast?
 
     /// 最近一次写操作是否失败。
@@ -85,6 +86,7 @@ struct CategoryManagementView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     row(item)
                         .ledgerRow(seed: 300 + UInt64(index), showsRule: index != items.count - 1)
+                        .moveDisabled(item.isOther)
                 }
                 .onMove { source, destination in
                     move(items, from: source, to: destination)
@@ -219,14 +221,14 @@ struct CategoryManagementView: View {
         }
     }
 
-    /// 行内的补充说明：只给「其他」提示不能删除，其余分类不显示。
+    /// 行内的补充说明：只给「其他」写明固定在最后、不能删除，其余分类不显示。
     private func subtitle(for item: BookkeepingCategoryItem) -> String? {
         item.isOther ? text("category.other.hint") : nil
     }
 
     // MARK: - 操作
 
-    /// 把拖拽后的分类顺序写回存储。
+    /// 把拖拽后的分类顺序写回存储；拖到「其他」后面的，仓库会放回它前面。
     private func move(_ items: [BookkeepingCategoryItem], from source: IndexSet, to destination: Int) {
         var reordered = items
         reordered.move(fromOffsets: source, toOffset: destination)

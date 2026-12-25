@@ -110,7 +110,7 @@ struct BookkeepingCategoryCatalog: Equatable, Sendable {
     /// 按 `BookkeepingCategoryItem.id` 索引的全部分类，包含已删除的墓碑。
     private let itemsByID: [String: BookkeepingCategoryItem]
 
-    /// 每个方向下未删除的分类，已按展示顺序排列。
+    /// 每个方向下未删除的分类，已按展示顺序排列；「其他」不管存的排序是多少，都固定在最后。
     private let orderedItems: [BookkeepingEntryType: [BookkeepingCategoryItem]]
 
     /// 由持久化分类构造目录。
@@ -141,13 +141,15 @@ struct BookkeepingCategoryCatalog: Equatable, Sendable {
             orderedItems[direction] = itemsByID.values
                 .filter { $0.direction == direction && !$0.isDeleted }
                 .sorted { lhs, rhs in
-                    lhs.sortIndex == rhs.sortIndex ? lhs.key < rhs.key : lhs.sortIndex < rhs.sortIndex
+                    // 以前拖过「其他」、或在它后面加过分类的老数据，也在这里一并排好，不用改存储
+                    guard lhs.isOther == rhs.isOther else { return rhs.isOther }
+                    return lhs.sortIndex == rhs.sortIndex ? lhs.key < rhs.key : lhs.sortIndex < rhs.sortIndex
                 }
         }
         self.orderedItems = orderedItems
     }
 
-    /// 指定方向下未删除的全部分类，按展示顺序排列；记账面板和管理页都用它。
+    /// 指定方向下未删除的全部分类，按展示顺序排列，「其他」固定在最后；记账面板和管理页都用它。
     func items(for direction: BookkeepingEntryType) -> [BookkeepingCategoryItem] {
         orderedItems[direction] ?? []
     }

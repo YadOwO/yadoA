@@ -1,10 +1,19 @@
 import Foundation
 
+/// 截图记账弹窗的问题。
+enum ScreenshotAskerError: Error, Equatable {
+    /// 系统没有把弹窗弹出来，用户什么都没看到；要改用别的办法，不能安静结束。
+    case notShown
+}
+
 /// 截图记账缺信息时怎么问用户：快捷指令里弹系统的选项列表、金额输入框，测试里换成写好的回答。
 ///
-/// 用户关掉弹窗，或者当前场合弹不出来时，两个动作都抛出系统给的错误。
+/// 用户关掉弹窗时，两个动作都抛出系统给的错误；弹窗根本没弹出来时抛出 `ScreenshotAskerError.notShown`。
 @MainActor
 struct ScreenshotAsker {
+    /// 弹窗从请求到抛错不到这么久，就当作没弹出来：用户看到弹窗再关掉，至少要等它出现。
+    nonisolated static let notShownThreshold: Duration = .milliseconds(500)
+
     /// 弹一列选项，返回选中的那一项文字；同一次里各项文字不重复。
     let choose: @MainActor (_ question: String, _ options: [String]) async throws -> String
 
@@ -45,6 +54,28 @@ struct ScreenshotAsker {
         while true {
             let value = try await enterAmount(question)
             if let amount = Self.amount(from: value, currencyCode: currencyCode) { return amount }
+        }
+    }
+
+    /// 弹一个系统弹窗，分清「没弹出来」和「用户关掉了」。
+    ///
+    /// 系统弹不出来时马上抛错，和用户关掉弹窗的错误分不开；不分清的话，用户点了选项之后什么都不会发生。
+    ///
+    /// - Parameters:
+    ///   - threshold: 多快抛错算没弹出来；测试可注入。
+    ///   - show: 弹窗的动作。
+    /// - Returns: 用户的回答。
+    /// - Throws: 没弹出来时抛出 `ScreenshotAskerError.notShown`；用户关掉弹窗时照原样抛出系统的错误。
+    static func detectingNotShown<Value: Sendable>(
+        within threshold: Duration = notShownThreshold,
+        _ show: @MainActor () async throws -> Value
+    ) async throws -> Value {
+        let start = ContinuousClock.now
+        do {
+            return try await show()
+        } catch {
+            guard start.duration(to: .now) < threshold else { throw error }
+            throw ScreenshotAskerError.notShown
         }
     }
 

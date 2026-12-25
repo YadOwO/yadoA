@@ -179,8 +179,9 @@ struct BillImportLedgerStoreTests {
         #expect(!driving.symbolName.isEmpty)
         #expect(!driving.isTombstoned)
         let catalog = BookkeepingCategoryCatalog(categories: rows)
-        #expect(catalog.items(for: .expense).last?.key == driving.key)
-        #expect(catalog.items(for: .income).last?.key == lottery.key)
+        // 新建的排在末尾，「其他」固定在它们后面
+        #expect(catalog.items(for: .expense).dropLast().last?.key == driving.key)
+        #expect(catalog.items(for: .income).dropLast().last?.key == lottery.key)
 
         let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
         let drivingNotes: [String] = transactions.filter { $0.categoryRawValue == driving.key }.compactMap { $0.note }.sorted()

@@ -22,7 +22,7 @@ struct LocalCategoryRepositoryTests {
         #expect(rows.first { $0.key == "pets" }?.sortIndex == 0)
     }
 
-    @Test("新增自定义分类排在末尾，并出现在记账面板中")
+    @Test("新增自定义分类排在末尾、「其他」之前，并出现在记账面板中")
     func createAppendsToEnd() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let repository = LocalCategoryRepository(container: container)
@@ -33,7 +33,9 @@ struct LocalCategoryRepositoryTests {
 
         let current = try catalog(in: container)
         #expect(BookkeepingCategoryKey.isCustom(key))
-        #expect(current.items(for: .expense).last?.key == key)
+        let keys = current.items(for: .expense).map(\.key)
+        #expect(keys.last == "other")
+        #expect(keys.dropLast().last == key)
         #expect(current.item(direction: .expense, key: key)?.customName == "咖啡")
         #expect(current.items(for: .income).allSatisfy { $0.key != key })
     }
@@ -128,7 +130,7 @@ struct LocalCategoryRepositoryTests {
         #expect(BookkeepingCategoryKey.isCustom(key))
     }
 
-    @Test("排序后 sortIndex 连续，未传入的分类按原顺序排在后面")
+    @Test("排序后 sortIndex 连续，未传入的分类按原顺序排在后面，「其他」拖到哪都放回最后")
     func reorderAssignsContiguousIndexes() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let repository = LocalCategoryRepository(container: container)
@@ -137,7 +139,8 @@ struct LocalCategoryRepositoryTests {
 
         let items = try catalog(in: container).items(for: .expense)
         #expect(items.map(\.sortIndex) == Array(0..<items.count))
-        #expect(items.prefix(3).map(\.key) == ["other", "travel", "dining"])
+        #expect(items.prefix(2).map(\.key) == ["travel", "dining"])
+        #expect(items.last?.key == "other")
         #expect(items.count == ExpenseCategory.allCases.count)
     }
 
