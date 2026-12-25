@@ -50,6 +50,17 @@ struct ScreenshotBookkeepingTests {
         #expect(router.request?.id != firstID)
     }
 
+    @Test("因为没同意「AI 记账说明」打开的带上同意这一步，普通手动记账的没有")
+    func requestCarriesConsentFlowOnlyWhenAsked() throws {
+        let router = ScreenshotBookkeepingRouter()
+        try router.receive(imageData(), asksAIConsent: true)
+        #expect(router.request?.consentFlow != nil)
+
+        router.request = nil
+        try router.receive(imageData())
+        #expect(router.request?.consentFlow == nil)
+    }
+
     @Test("没登记 App 状态时后台不记账、不碰账本，改为打开 App 手动记")
     func autoBookkeepingWithoutDependenciesNeedsApp() async throws {
         var didOpenContainer = false

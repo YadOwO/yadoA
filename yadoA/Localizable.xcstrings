@@ -49564,19 +49564,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agree to the AI bookkeeping notice in the app first. Opening the app so you can enter this one manually."
+            "value" : "AI bookkeeping needs your OK first. Tap Continue to open the app and agree, and this one will be recorded for you."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要先在 App 里同意「AI 记账说明」才能自动记。这次先打开 App 手动记。"
+            "value" : "AI 自动记账要你先同意一下。点「继续」打开 App 同意，这笔会接着记上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要先在 App 裡同意「AI 記帳說明」才能自動記。這次先開啟 App 手動記。"
+            "value" : "AI 自動記帳要你先同意一下。點「繼續」開啟 App 同意，這筆會接著記上。"
           }
         }
       }
@@ -49738,6 +49738,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入後才能自動記帳。點「繼續」開啟 App 登入。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.consent.recording" : {
+      "comment" : "截图记账：在 App 里同意「AI 记账说明」后，AI 正在记这张截图时盖在表单上的提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording this one…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在记这一笔…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在記這一筆…"
           }
         }
       }

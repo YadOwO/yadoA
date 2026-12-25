@@ -20,6 +20,12 @@ struct ScreenshotAsker {
     /// 弹一个数字输入框，返回填的数。
     let enterAmount: @MainActor (_ question: String) async throws -> Double
 
+    /// 没有地方弹窗时用：一问就当作没弹出来，记上的按猜的记，没认出付款信息的交给手动记。
+    static let unavailable = ScreenshotAsker(
+        choose: { _, _ in throw ScreenshotAskerError.notShown },
+        enterAmount: { _ in throw ScreenshotAskerError.notShown }
+    )
+
     /// 一个选项：显示的文字，和选中后代表什么。
     struct Option<Value> {
         /// 显示的文字。
