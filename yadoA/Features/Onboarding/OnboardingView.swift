@@ -3,6 +3,7 @@ import SwiftUI
 /// 首次引导：一张纸上，一条墨线自己画下去，依次变成地面、声波、手机、一年的曲线、用户手里的设备；一颗账本红的豆子跟着走。
 ///
 /// 约二十秒，不用操作：到时间自己往下放，轻点快进，按住暂停，一年那一幕可以左右拖；只有最后要点一次按钮进首页。
+/// 「说一句」放完后停一下，把语音记账要的同意和系统权限一次问完（见 `OnboardingVoiceAsk`），不用问的人不停。
 /// 开着旁白、切换控制或「减弱动态效果」时不自动换幕，由「继续」按钮往下走。
 /// 引导不写账本；跳过、登录失败或中途退出，最后都落到能用的首页。
 struct OnboardingView: View {
@@ -15,6 +16,8 @@ struct OnboardingView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AuthStore.self) private var authStore
     @Environment(SignInPresentation.self) private var signInPresentation
+    /// 当前账号（未登录时为本机的未登录试用）同意过「AI 记账说明」没有；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
 
     /// 引导状态。
     let store: OnboardingStore
@@ -24,6 +27,9 @@ struct OnboardingView: View {
 
     /// 剧本和画面状态。
     @State private var director = OnboardingDirector()
+
+    /// 「说一句」放完后问权限的这一步。
+    @State private var voiceAsk = OnboardingVoiceAsk()
 
     /// 这页纸是否正在被撕走。
     @State private var isTearing = false
@@ -66,6 +72,9 @@ struct OnboardingView: View {
     /// 说明和按钮一栏的最大宽度。
     private static let textWidth: CGFloat = 520
 
+    /// 整张纸的坐标空间名，和舞台版面用的是同一套坐标（安全区左上角为原点）。
+    private static let paperSpace = "onboarding-paper"
+
     var body: some View {
         GeometryReader { proxy in
             let layout = stageLayout(in: proxy)
@@ -82,10 +91,17 @@ struct OnboardingView: View {
                     director.locale = locale
                     director.currencyCode = currencyCode
                     director.story.isStill = reduceMotion
-                    let step = store.step
-                    guard await director.play(step), step.playsAutomatically, !isManual else { return }
-                    advance()
+                    await play()
                 }
+        }
+        // 引导里不放「帮忙改进 AI」的开关：这里只问说话记账非要不可的几样
+        .sheet(isPresented: $voiceAsk.isConsentPresented, onDismiss: { voiceAsk.finishConsent() }) {
+            AIProcessingConsentSheet(
+                guestTrial: GuestAITrialStore(),
+                includesDeepSeek: true,
+                onAccept: { voiceAsk.acceptConsent() },
+                onDecline: { voiceAsk.declineConsent() }
+            )
         }
         .opacity(isDismissing ? 0 : 1)
         .onAppear { director.haptics.start() }
@@ -129,7 +145,14 @@ struct OnboardingView: View {
                 title(layout: layout, width: proxy.size.width)
                     .allowsHitTesting(false)
                 touchLayer(layout: layout)
+                    // 停下来问权限时，点别处不快进、按住也不暂停
+                    .allowsHitTesting(askPhase == .idle)
                 bottomBar
+            }
+
+            if store.step == .voiceDemo {
+                voiceAskBar(scale: layout.scale)
+                    .transition(.opacity)
             }
 
             if store.step == .device {
@@ -148,6 +171,7 @@ struct OnboardingView: View {
             topBar
         }
         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        .coordinateSpace(.named(Self.paperSpace))
     }
 
     /// 墨线、豆子和各幕的画面。墨线叠在各幕之上，只有截图记账那部手机盖住它：豆子要绕到手机背后。
@@ -274,11 +298,11 @@ struct OnboardingView: View {
         }
     }
 
-    /// 右上角的跳过；开场时不出现。
+    /// 右上角的跳过；开场时、停下来问权限时不出现。
     private var topBar: some View {
         HStack {
             Spacer()
-            if store.step != .opening, !isTearing {
+            if store.step != .opening, askPhase == .idle, !isTearing {
                 Button(text(store.mode == .replay ? "common.close" : "onboarding.skip"), action: skip)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -342,10 +366,11 @@ struct OnboardingView: View {
 
     /// 底部：平时一行小字告诉用户可以快进，不自动换幕时换成「继续」。
     private var bottomBar: some View {
-        VStack {
+        let isHintShown = director.isHintVisible && askPhase == .idle
+        return VStack {
             Spacer()
-            if isManual {
-                Button(text("onboarding.continue"), action: advance)
+            if isManual, askPhase == .idle {
+                Button(text("onboarding.continue"), action: proceed)
                     .buttonStyle(OnboardingPrimaryButtonStyle())
                     .accessibilityIdentifier("onboarding-continue")
                     .padding(.horizontal, 24)
@@ -355,12 +380,75 @@ struct OnboardingView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                    .opacity(director.isHintVisible ? 1 : 0)
+                    .opacity(isHintShown ? 1 : 0)
                     .allowsHitTesting(false)
             }
         }
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity)
+    }
+
+    /// 「说一句」放完后停下来问权限：「按住说话」挪下来变成「继续」，下面一行小字说清接下来会问什么。
+    ///
+    /// 这一幕一开始就排好版、先不显示：豆子要落在按钮上沿，位置得提前量好。
+    ///
+    /// - Parameter scale: 舞台的缩放比例，把画布里挪动的距离换算到屏幕上。
+    private func voiceAskBar(scale: CGFloat) -> some View {
+        let isShown = director.isAskVisible
+        // 没显示时停在「按住说话」那里，显示时一起挪下来
+        let rise: CGFloat = isShown ? 0 : director.askDrop * scale
+        let isNoteShown = voiceAsk.phase != .granted
+        return VStack(spacing: 10) {
+            Spacer()
+            voiceAskButton
+                .offset(y: -rise)
+                // 量在位移外面：报告的是排好版的位置，不跟着动画跑
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(Self.paperSpace))
+                } action: { frame in
+                    director.askButtonFrame = frame
+                }
+
+            Text(text("onboarding.voice.ask.note"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .opacity(isNoteShown ? 1 : 0)
+                // 按钮的提示里已经读过
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 10)
+        .frame(maxWidth: Self.textWidth)
+        .frame(maxWidth: .infinity)
+        .opacity(isShown ? 1 : 0)
+        .allowsHitTesting(isShown)
+        .accessibilityHidden(!isShown)
+        .animation(.easeOut(duration: 0.25), value: voiceAsk.phase)
+    }
+
+    /// 停下来问权限时的按钮：先是「继续」，都同意了换成打勾的「可以说话记账了」。
+    private var voiceAskButton: some View {
+        let isGranted = voiceAsk.phase == .granted
+        let title: String = text(isGranted ? "onboarding.voice.ask.granted" : "onboarding.continue")
+        let hint: String = isGranted ? "" : text("onboarding.voice.ask.note")
+        return Button {
+            voiceAsk.proceed(isConsented: isAIConsented)
+        } label: {
+            HStack(spacing: 8) {
+                if isGranted {
+                    Image(systemName: "checkmark")
+                        .transition(.scale.combined(with: .opacity))
+                }
+                Text(title)
+                    .contentTransition(.opacity)
+            }
+        }
+        .buttonStyle(OnboardingPrimaryButtonStyle())
+        .accessibilityHint(hint)
+        .accessibilityIdentifier("onboarding-voice-ask")
     }
 
     /// 最后一幕的标题、说明和按钮；画面在上方，字号太大时画面让位，文字从顶部排起。
@@ -482,7 +570,7 @@ struct OnboardingView: View {
                         let heldFor = Date.now.timeIntervalSince(touchBegan ?? .now)
                         let isTap = heldFor < Self.holdDelay && hypot(value.translation.width, value.translation.height) < 12
                         // 不自动换幕时只认「继续」按钮
-                        if isTap, !isScrubbing, !isManual, touchedStep == store.step { advance() }
+                        if isTap, !isScrubbing, !isManual, touchedStep == store.step { proceed() }
                         touchBegan = nil
                         touchOrigin = nil
                     }
@@ -520,16 +608,72 @@ struct OnboardingView: View {
 
     // MARK: - 流程
 
-    /// 决定重新播放剧本的条件：换了一幕；最后一幕还看设备形态。
+    /// 决定重新播放剧本的条件：换了一幕；停下来问权限时看问到哪、版面变没变；最后一幕还看设备形态。
     private struct PlayID: Equatable {
         /// 哪一幕。
         let step: OnboardingStep
+        /// 问权限问到哪。
+        let ask: OnboardingVoiceAsk.Phase
+        /// 停下来问权限时的版面：屏幕变了，豆子要重新落到按钮上。
+        let askLayout: OnboardingStageLayout?
         /// 最后一幕画的设备。
         let device: OnboardingDeviceShape?
     }
 
     private func playID(layout: OnboardingStageLayout) -> PlayID {
-        PlayID(step: store.step, device: store.step == .device ? layout.device : nil)
+        PlayID(
+            step: store.step,
+            ask: askPhase,
+            askLayout: askPhase == .waiting ? layout : nil,
+            device: store.step == .device ? layout.device : nil
+        )
+    }
+
+    /// 放当前这一幕，放完按规则往下走；停下来问权限时放的是等用户点「继续」的那一段。
+    private func play() async {
+        switch askPhase {
+        case .idle:
+            let step = store.step
+            guard await director.play(step), step.playsAutomatically else { return }
+            // 不自动换幕时也停下来问，其他几幕等用户点「继续」
+            guard !startVoiceAskIfNeeded(), !isManual else { return }
+            advance()
+        case .waiting:
+            await director.playVoiceAsk()
+        case .granted:
+            AccessibilityNotification.Announcement(text("onboarding.voice.ask.granted")).post()
+            // 旁白要念完这一句
+            guard await director.playVoiceGranted(holding: isVoiceOverOn ? 2 : 1) else { return }
+            advance()
+        case .declined:
+            advance()
+        }
+    }
+
+    /// 「说一句」这一幕里问权限问到哪；其他几幕一律当作没在问。
+    private var askPhase: OnboardingVoiceAsk.Phase {
+        store.step == .voiceDemo ? voiceAsk.phase : .idle
+    }
+
+    /// 是否已同意「AI 记账说明」；没注入点数状态（预览）时按没同意处理。
+    private var isAIConsented: Bool {
+        aiPoints?.isAIProcessingConsented ?? false
+    }
+
+    /// 「说一句」放完或被快进时，还有没问过的就停下来问。录宣传视频时不停。
+    ///
+    /// - Returns: 停下来了返回 true，调用方不要再换幕。
+    private func startVoiceAskIfNeeded() -> Bool {
+        guard store.step == .voiceDemo, askPhase == .idle, !PromoRecording.isEnabled,
+              voiceAsk.isNeeded(mode: store.mode, isOffline: store.isOffline, isConsented: isAIConsented)
+        else { return false }
+        withAnimation(.easeOut(duration: 0.25)) {
+            voiceAsk.start()
+        }
+        if isVoiceOverOn {
+            AccessibilityNotification.ScreenChanged().post()
+        }
+        return true
     }
 
     /// 是否由用户点「继续」往下走：旁白要读完才换，切换控制点不中会动的画面，减弱动态效果时没有动画可看。
@@ -550,6 +694,12 @@ struct OnboardingView: View {
     /// 是否给已有芽豆账号的人一个登录入口：只在首次引导、能联网、还没登录时出现。
     private var showsSignIn: Bool {
         store.mode == .firstLaunch && !store.isOffline && !authStore.isAuthenticated
+    }
+
+    /// 用户轻点快进或点「继续」：「说一句」这一幕先看要不要停下来问权限，其他时候直接换到下一幕。
+    private func proceed() {
+        guard !startVoiceAskIfNeeded() else { return }
+        advance()
     }
 
     /// 换到下一幕；已经是最后一幕时撕下这页纸，进首页。

@@ -37,6 +37,7 @@ enum VoiceSpeakingGuide {
 /// 麦克风空闲时的引导：「按住说话」照常显示，后面跟一句轮换的示例说法。
 ///
 /// 示例只是顺带一提：用常规字重和更淡一级的颜色，轮换时只淡入淡出，不跳动，不和操作本身抢注意力。
+/// 账本还空着、首页正问着第一笔时页面上已有一句例子，这里只留「按住说话」。
 struct VoiceRotatingHoldPrompt: View {
     @Environment(\.locale) private var locale
 
@@ -49,16 +50,21 @@ struct VoiceRotatingHoldPrompt: View {
     /// 当前轮换到的示例下标。
     @State private var index = 0
 
+    /// 语音入口对外的信号；看首页是不是正问着第一笔。
+    @State private var beacon = VoiceEntryBeacon.shared
+
     var body: some View {
         HStack(spacing: 6) {
             Text(AccountLocalization.string("voice.mic.holdHint", locale: locale))
                 .layoutPriority(1)
-            Text(VoiceSpeakingGuide.quotedExample(index: index, locale: locale))
-                .fontWeight(.regular)
-                .foregroundStyle(exampleStyle)
-                .truncationMode(.tail)
-                .id(index)
-                .transition(.opacity)
+            if !beacon.isAskingFirstEntry {
+                Text(VoiceSpeakingGuide.quotedExample(index: index, locale: locale))
+                    .fontWeight(.regular)
+                    .foregroundStyle(exampleStyle)
+                    .truncationMode(.tail)
+                    .id(index)
+                    .transition(.opacity)
+            }
         }
         .lineLimit(1)
         .task(id: isRotating) {

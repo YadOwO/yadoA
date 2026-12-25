@@ -40,6 +40,9 @@ final class VoiceInputController {
     /// 读取当前权限状态，不弹出系统授权框。
     private let permission: @MainActor () -> VoiceSpeechPermission
 
+    /// 依次弹出麦克风和语音识别的系统授权框，返回问完后的状态。
+    private let requestPermission: @MainActor () async -> VoiceSpeechPermission
+
     /// 本实例使用的按住时长，测试时可缩短。
     private let holdDelay: Duration
 
@@ -52,7 +55,7 @@ final class VoiceInputController {
     /// 需要弹出的提示；界面展示后置空。
     var alert: VoiceInputAlert?
 
-    /// 一次性提示，例如刚授权后的「已开启，按住麦克风说话」或轻点时的「按住说话」；界面展示一会儿后置空。
+    /// 一次性提示，例如刚授权后的「好了，按住说话」或轻点时的「按住说话」；界面展示一会儿后置空。
     var transientHint: String?
 
     /// 本次按下要做的事，在按下时确定，松手时执行。
@@ -101,15 +104,18 @@ final class VoiceInputController {
     /// - Parameters:
     ///   - recognizer: 语音识别，测试时可替换；为空时使用系统识别。
     ///   - permission: 读取权限状态的动作，测试时可替换；为空时读取系统权限。
+    ///   - requestPermission: 请求权限的动作，测试时可替换；为空时弹系统授权框。
     ///   - holdDelay: 按住满多久开始收音，测试时可替换；为空时使用 `VoiceInputController.holdDelay`。
     init(
         recognizer: (any VoiceSpeechRecognizing)? = nil,
         permission: (@MainActor () -> VoiceSpeechPermission)? = nil,
+        requestPermission: (@MainActor () async -> VoiceSpeechPermission)? = nil,
         holdDelay: Duration? = nil
     ) {
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的识别器，所以在初始化体内创建默认值
         self.recognizer = recognizer ?? VoiceSpeechRecognizer()
         self.permission = permission ?? { VoiceSpeechRecognizer.permission }
+        self.requestPermission = requestPermission ?? { await VoiceSpeechRecognizer.requestPermission() }
         self.holdDelay = holdDelay ?? Self.holdDelay
     }
 
@@ -244,15 +250,7 @@ final class VoiceInputController {
         case let .alert(alert):
             self.alert = alert
         case .requestPermission:
-            Task {
-                let permission = await VoiceSpeechRecognizer.requestPermission()
-                guard generation == inputGeneration else { return }
-                if permission == .granted {
-                    transientHint = AccountLocalization.string("voice.permission.granted", locale: locale)
-                } else {
-                    alert = .permissionDenied
-                }
-            }
+            askPermission(locale: locale)
         case .record where !wasHoldConfirmed:
             // 没按满时长就松手：还没开始收音，取消等待；若启动前权限校验已失败则直接抛出权限提示，否则只提示要按住说话
             startTask?.cancel()
@@ -304,6 +302,37 @@ final class VoiceInputController {
         case nil:
             break
         }
+    }
+
+    /// 请求麦克风和语音识别权限，不收音：都允许了提示「好了，按住说话」，没允许的说明原因、给「去设置」。
+    ///
+    /// 第一次按麦克风松手后调用；刚同意“AI 记账说明”时也接着调用，用户不用为了弹系统授权框再按一次。
+    ///
+    /// - Parameter locale: 提示使用的语言。
+    func askPermission(locale: Locale) {
+        self.locale = locale
+        switch permission() {
+        case .granted:
+            showReadyHint()
+        case .denied:
+            alert = .permissionDenied
+        case .notDetermined:
+            let generation = inputGeneration
+            Task {
+                let result = await requestPermission()
+                guard generation == inputGeneration else { return }
+                if result == .granted {
+                    showReadyHint()
+                } else {
+                    alert = .permissionDenied
+                }
+            }
+        }
+    }
+
+    /// 权限都有了，提示可以按住说话。
+    private func showReadyHint() {
+        transientHint = AccountLocalization.string("voice.permission.granted", locale: locale)
     }
 
     /// VoiceOver 下切换收音：轻点两下开始，再轻点两下结束并发送。

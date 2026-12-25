@@ -463,6 +463,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
             }
             // 用户自己改掉、撤销了 AI 刚记的，在这时看出来；没交成的反馈也在这时再交
             .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { prepareRecognizer() }
                 guard phase != .inactive, let aiFeedback else { return }
                 let container = modelContext.container
                 Task { await aiFeedback.reconcile(container: container) }
@@ -621,6 +622,13 @@ private struct VoiceBookkeepingHost: ViewModifier {
 
     /// 一次性提示的展示时长（秒）。
     private static let hintDuration: Double = 1.5
+
+    /// 刚在系统授权框里允许了麦克风和语音识别（首次引导里、第一次按麦克风时），或从系统设置开了权限回来：
+    /// 马上预热识别，第一句不用等模型加载。没授权或条件没变时什么都不做；专有名词还没读出来时等语音区域自己预热。
+    private func prepareRecognizer() {
+        guard !voice.contextualStrings.isEmpty else { return }
+        voice.input.prepareRecognizer(locale: locale, contextualStrings: voice.contextualStrings)
+    }
 
     /// 卡片闲置计时的依据；任一项变化都从头计时。
     private struct CardIdleKey: Equatable {
