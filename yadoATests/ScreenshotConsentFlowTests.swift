@@ -100,6 +100,19 @@ struct ScreenshotConsentFlowTests {
         #expect(flow.toast == nil)
     }
 
+    @Test("设置页点「立即添加」：登录了、用 AI 识别、还没同意的才先弹说明")
+    func setupAsksOnlyWhenNeeded() {
+        func asks(_ mode: ScreenshotRecognitionMode, isSignedIn: Bool, isConsented: Bool) -> Bool {
+            ScreenshotShortcutSetupView.asksConsentBeforeAdding(
+                mode: mode, isSignedIn: isSignedIn, isConsented: isConsented
+            )
+        }
+        #expect(asks(.ai, isSignedIn: true, isConsented: false))
+        #expect(!asks(.ai, isSignedIn: true, isConsented: true))
+        #expect(!asks(.ai, isSignedIn: false, isConsented: false))
+        #expect(!asks(.onDevice, isSignedIn: true, isConsented: false))
+    }
+
     @Test("没有地方弹窗时一问就当作没弹出来")
     func unavailableAskerNeverShows() async {
         await #expect(throws: ScreenshotAskerError.notShown) {
