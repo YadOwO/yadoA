@@ -698,6 +698,8 @@ struct OnboardingView: View {
 
     /// 用户轻点快进或点「继续」：「说一句」这一幕先看要不要停下来问权限，其他时候直接换到下一幕。
     private func proceed() {
+        // 按下时演示还没放完、抬手时已经开始问权限的轻点，不能把问权限这一步跳过去
+        guard askPhase == .idle else { return }
         guard !startVoiceAskIfNeeded() else { return }
         advance()
     }

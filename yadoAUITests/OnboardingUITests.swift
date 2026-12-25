@@ -107,6 +107,8 @@ final class OnboardingUITests: XCTestCase {
     private func declineVoiceAsk(in app: XCUIApplication) {
         let ask = app.buttons["onboarding-voice-ask"]
         XCTAssertTrue(ask.waitForExistence(timeout: 20))
+        // 按钮是从「按住说话」的位置滑下来的，要等它停稳再点；无障碍位置可能一开始就报终点，没法靠它判断动画放完
+        Thread.sleep(forTimeInterval: 1.5)
         ask.tap()
         let decline = app.buttons["ai-consent-decline"]
         XCTAssertTrue(decline.waitForExistence(timeout: 5))

@@ -183,10 +183,16 @@ struct AIProcessingConsentSheet: View {
         authStore?.isAuthenticated == false
     }
 
-    /// 这次按哪套服务器说「发给谁」：未登录试用时用试用所在的地区，登录了用登录时定下的。
+    /// 这次按哪套服务器说「发给谁」：未登录试用时和同意记录用同一个地区，没接上时（预览）用传入的试用所在的地区；
+    /// 登录了用登录时定下的。
     private var serverRegion: ServerRegion {
-        if isGuest, let guestTrial { return guestTrial.region }
+        if isGuest, let guestTrial { return points?.guestServerRegion() ?? guestTrial.region }
         return ServerRegion.stored(rawValue: storedServerRegion)
+    }
+
+    /// 「详细说明」指定的服务器地区：有试用的未登录用户和小卡一致，其他情况为 nil（用登录时定下的）。
+    private var detailsServerRegion: ServerRegion? {
+        isGuest && guestTrial != nil ? serverRegion : nil
     }
 
     /// 要不要在这张卡上写明 DeepSeek：只有大陆会直接发给它；没登录用不了会员专属的模型，登录后还会再问，先不提。
@@ -262,7 +268,7 @@ struct AIProcessingConsentSheet: View {
             if showsImprove { await points?.refreshImproveGift() }
         }
         .sheet(isPresented: $isDetailsPresented) {
-            AIProcessingConsentDetailsSheet(serverRegion: isGuest ? guestTrial?.region : nil)
+            AIProcessingConsentDetailsSheet(serverRegion: detailsServerRegion)
         }
         // 让弹层自成容器：按钮保留各自的标识，不被弹层这一层的标识盖掉
         .accessibilityElement(children: .contain)
