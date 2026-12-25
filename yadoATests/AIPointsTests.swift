@@ -574,7 +574,8 @@ struct AIPointsTests {
         // AI 点数页的分组标题和行尾状态
         let pageKeys = [
             "ai.points.section.model", "ai.points.section.privacy",
-            "ai.improve.title", "ai.improve.on", "ai.improve.off", "ai.chatHistory.cleared",
+            "ai.improve.title", "ai.improve.on", "ai.improve.off", "ai.improve.gift.row", "ai.improve.gift.tag",
+            "ai.chatHistory.cleared",
         ]
         for key in pageKeys {
             for locale in [english, simplifiedChinese] {

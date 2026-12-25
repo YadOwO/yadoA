@@ -62557,50 +62557,50 @@
         }
       }
     },
-    "ai.improve.gift.off" : {
-      "comment" : "「帮忙改进 AI」开关右边点数下面的小字：没打开时",
+    "ai.improve.gift.row" : {
+      "comment" : "「AI 点数」页「帮忙改进 AI」行尾：没打开、赠点还没领过时；%@ 是点数",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Free"
+            "value" : "Turn on for %@ points"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开就送"
+            "value" : "打开送 %@ 点"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟就送"
+            "value" : "開啟送 %@ 點"
           }
         }
       }
     },
-    "ai.improve.gift.on" : {
-      "comment" : "「帮忙改进 AI」开关右边点数下面的小字：打开时",
+    "ai.improve.gift.tag" : {
+      "comment" : "「帮忙改进 AI」开关标题后面的小红签，越短越好；%@ 是点数",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On"
+            "value" : "+%@ points"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已打开"
+            "value" : "送 %@ 点"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已開啟"
+            "value" : "送 %@ 點"
           }
         }
       }
