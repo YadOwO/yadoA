@@ -4,7 +4,8 @@ import Testing
 import UIKit
 @testable import yadoA
 
-/// 截图记账认不准时弹窗问用户：收支、分类先记上再问，对不上账户、没认出付款信息时先问再记。
+/// 截图记账认不准时弹窗问用户：收支、分类、账户先记上再问，完全对不上账户、没认出付款信息时先问再记；
+/// 本机识别答过的记住，一样的不再问，没问的在提示里写明哪几项是猜的。
 @Suite("截图记账弹窗提问")
 @MainActor
 struct ScreenshotAskTests {
@@ -119,7 +120,96 @@ struct ScreenshotAskTests {
         #expect(answers.asked.isEmpty)
     }
 
+    @Test("用户亲自选了「其他」：同一个商家下次照样记在「其他」，不再问")
+    func remembersChosenOther() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let other = try #require(categoryTitle(.expense, BookkeepingCategoryKey.other))
+        let answers = ScriptedAnswers([.choice(other)])
+        _ = try await fixture.record(Self.unknownMerchant, answers: answers)
+        let second = try await fixture.record(Self.unknownMerchant, color: .systemRed, answers: answers)
+        #expect(try fixture.recordedTransaction(second).categoryRawValue == BookkeepingCategoryKey.other)
+        #expect(answers.asked.count == 1)
+    }
+
     // MARK: - 账户
+
+    @Test("付款方式对得上两个账户：先记上再问，猜的那个排第一；选过之后一样的付款方式不再问")
+    func asksAccountOncePerPaymentMethod() async throws {
+        let fixture = try Fixture()
+        let accounts = try fixture.insertCMBCards()
+        let answers = ScriptedAnswers([.dismiss])
+
+        // 关掉弹窗：这笔在猜的账户上，提示里写明账户是猜的
+        let first = try await fixture.record(Self.starbucksByCMB, answers: answers)
+        let guessedID = try fixture.recordedTransaction(first).accountID
+        #expect(accounts.contains(guessedID))
+        let question = try #require(answers.asked.first)
+        #expect(question.question.contains("招商银行(9999)"))
+        #expect(question.options.count == 2)
+        #expect(question.options.first == fixture.accountName(guessedID, locale: locale))
+        #expect(message(first).contains(guessNote([.account])))
+
+        // 再截一次还问，这次选另一个：余额跟着变，提示里不再说是猜的
+        let otherID = try #require(accounts.first { $0 != guessedID })
+        let otherName = try #require(fixture.accountName(otherID, locale: locale))
+        answers.append(.choice(otherName))
+        let second = try await fixture.record(Self.starbucksByCMB, color: .systemRed, answers: answers)
+        #expect(try fixture.recordedTransaction(second).accountID == otherID)
+        #expect(message(second).contains(otherName))
+        #expect(!message(second).contains(guessNote([.account])))
+        #expect(answers.asked.count == 2)
+
+        // 第三次不问
+        let third = try await fixture.record(Self.starbucksByCMB, color: .systemGreen, answers: answers)
+        #expect(try fixture.recordedTransaction(third).accountID == otherID)
+        #expect(answers.asked.count == 2)
+    }
+
+    @Test("上次记的那笔被用户改到别的账户：下次跟着记到那个账户，不再问")
+    func followsCorrectedAccount() async throws {
+        let fixture = try Fixture()
+        let accounts = try fixture.insertCMBCards()
+        let answers = ScriptedAnswers([.dismiss])
+        let first = try await fixture.record(Self.starbucksByCMB, answers: answers)
+        let recorded = try fixture.recordedTransaction(first)
+        let correctedID = try #require(accounts.first { $0 != recorded.accountID })
+        try fixture.move(recorded.id, to: correctedID)
+
+        let second = try await fixture.record(Self.starbucksByCMB, color: .systemRed, answers: answers)
+        #expect(try fixture.recordedTransaction(second).accountID == correctedID)
+        #expect(answers.asked.count == 1)
+    }
+
+    @Test("截图没写付款方式：直接记到默认账户，不问，提示里写明账户是猜的；只有一个账户时不写")
+    func recordsToDefaultAccountWithoutAsking() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertCMBCards()
+        let wallet = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        try fixture.setDefaultAccount(wallet)
+        let answers = ScriptedAnswers([])
+        let outcome = try await fixture.record(ScreenshotLocalRecognitionTests.weChatTransfer, answers: answers)
+        #expect(try fixture.recordedTransaction(outcome).accountID == wallet)
+        #expect(answers.asked.isEmpty)
+        #expect(message(outcome).contains(guessNote([.account])))
+
+        let single = try Fixture()
+        _ = try single.insertAccount("微信", template: "virtualAccount.wechat")
+        let certain = try await single.record(ScreenshotLocalRecognitionTests.weChatTransfer, answers: answers)
+        #expect(!message(certain).contains(guessNote([.account])))
+    }
+
+    @Test("提示里写明哪几项是猜的，按金额、收支、分类、账户的顺序；都认准了原样返回")
+    func notesGuessedFields() {
+        let locale = Locale(identifier: "zh-Hans")
+        func note(_ fields: Set<VoiceInferredField>, hasSingleAccount: Bool = false) -> String {
+            ScreenshotAutoBookkeeper.noting(fields, in: "已记 1 笔", hasSingleAccount: hasSingleAccount, locale: locale)
+        }
+        #expect(note([]) == "已记 1 笔")
+        #expect(note([.account]) == "已记 1 笔。账户是猜的，点开可以改。")
+        #expect(note([.account, .category]) == "已记 1 笔。分类和账户是猜的，点开可以改。")
+        #expect(note([.account], hasSingleAccount: true) == "已记 1 笔")
+    }
 
     @Test("对不上账户：列出账户让用户选，记到选的那个；选「不记了」什么都不写")
     func asksAccountBeforeRecording() async throws {
@@ -237,11 +327,13 @@ struct ScreenshotAskTests {
     private struct Fixture {
         let container: AccountDataContainer
         let duplicates: ScreenshotDuplicateGuard
+        let memory: ScreenshotAnswerMemory
 
         init() throws {
             container = try AccountDataContainer.inMemory()
             let defaults = try #require(UserDefaults(suiteName: "screenshot-ask-\(UUID().uuidString)"))
             duplicates = ScreenshotDuplicateGuard(defaults: defaults)
+            memory = ScreenshotAnswerMemory(defaults: defaults)
         }
 
         /// 用本机识别记一张截图，文字直接给；颜色不同的算不同的截图。
@@ -256,6 +348,7 @@ struct ScreenshotAskTests {
                 duplicates: duplicates,
                 mode: .onDevice,
                 asker: answers.asker,
+                memory: memory,
                 openContainer: { container },
                 recognizeText: { _ in lines }
             )
@@ -277,6 +370,33 @@ struct ScreenshotAskTests {
             context.insert(account)
             try context.save()
             return account.id
+        }
+
+        /// 两张招商银行的卡，截图只写「招商银行」时分不清是哪张。自己起的名字不随界面语言变，英文界面下照样对得上。
+        func insertCMBCards() throws -> [UUID] {
+            let credit = try insertAccount("招商银行日常卡", template: "creditCard.cmb", type: .creditCard, lastFour: "4412")
+            let debit = try insertAccount("招商银行工资卡", template: "debitCard.cmb", type: .debitCard, lastFour: "8888")
+            return [credit, debit]
+        }
+
+        func setDefaultAccount(_ id: UUID) throws {
+            let context = ModelContext(container.modelContainer)
+            context.insert(BookkeepingPreference(defaultAccountID: id))
+            try context.save()
+        }
+
+        /// 用户在 App 里把一笔流水改到别的账户。
+        func move(_ transactionID: UUID, to accountID: UUID) throws {
+            let context = ModelContext(container.modelContainer)
+            let found = try context.transaction(id: transactionID)
+            let transaction = try #require(found)
+            transaction.accountID = accountID
+            try context.save()
+        }
+
+        func accountName(_ id: UUID, locale: Locale) -> String? {
+            ScreenshotLocalBookkeeper.accountCandidates(in: container.modelContainer, locale: locale)
+                .first { $0.id == id }?.name
         }
 
         func recordedTransaction(_ outcome: ScreenshotAutoBookkeepingOutcome) throws -> AccountTransaction {
@@ -311,6 +431,17 @@ struct ScreenshotAskTests {
 
     private func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 
+    /// 记上之后给用户的提示；没记上时为空。
+    private func message(_ outcome: ScreenshotAutoBookkeepingOutcome) -> String {
+        guard case let .recorded(message, _, _) = outcome else { return "" }
+        return message
+    }
+
+    /// 提示结尾写明哪几项是猜的那一句，跟 App 界面语言走。
+    private func guessNote(_ fields: Set<VoiceInferredField>) -> String {
+        ScreenshotAutoBookkeeper.noting(fields, in: "", hasSingleAccount: false, locale: locale)
+    }
+
     /// 预置分类在当前语言下的名称。
     private func categoryTitle(_ direction: BookkeepingEntryType, _ key: String) -> String? {
         BookkeepingCategoryCatalog.presets.item(direction: direction, key: key)?.title(locale: locale)
@@ -327,6 +458,14 @@ struct ScreenshotAskTests {
         line("88.00", 0.35, 0.25, 0.30, 0.05),
         line("交易成功", 0.42, 0.32, 0.16, 0.022),
         line("交易时间", 0.06, 0.40, 0.15, 0.022), line("2026-12-20 12:00:00", 0.35, 0.40, 0.40, 0.022)
+    ]
+
+    /// 分类认得出、付款方式只写了「招商银行」和一个没登记过的尾号。
+    private static let starbucksByCMB: [ScreenshotTextLine] = [
+        line("星巴克", 0.40, 0.20, 0.20, 0.022),
+        line("-25.00", 0.35, 0.25, 0.30, 0.05),
+        line("支付成功", 0.42, 0.32, 0.16, 0.022),
+        line("支付方式", 0.06, 0.40, 0.15, 0.022), line("招商银行(9999)", 0.35, 0.40, 0.25, 0.022)
     ]
 
     /// 关键词表里没有的商家，分类只能落到「其他」。
@@ -367,6 +506,11 @@ private final class ScriptedAnswers {
 
     init(_ answers: [Answer]) {
         self.answers = answers
+    }
+
+    /// 接着写一个回答。
+    func append(_ answer: Answer) {
+        answers.append(answer)
     }
 
     var asker: ScreenshotAsker {

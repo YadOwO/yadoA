@@ -82,7 +82,7 @@ struct VoiceEntryChange: Equatable, Identifiable {
     /// AI 建议新建的分类名称：这笔先记在「其他」，结果里提供一键新建并移过去；建好或没有建议时为 `nil`。
     var suggestedCategoryName: String? = nil
 
-    /// 用户把一笔新记流水的收支或分类定下来之后的样子。
+    /// 用户把一笔新记流水的收支、分类或账户定下来之后的样子。
     ///
     /// 仍是原来那次新增：标识不变，撤销照旧删掉这笔，只换展示内容、去掉定下来的那几项的待确认标记。
     /// 没写备注时这一行用分类名称称呼，所以称呼也跟着换。
@@ -98,7 +98,7 @@ struct VoiceEntryChange: Equatable, Identifiable {
             transactionID: transactionID,
             transactionDay: transactionDay,
             row: updated.row,
-            accountName: accountName,
+            accountName: updated.accountName,
             label: updated.label,
             formattedAmount: formattedAmount,
             inferredFields: inferredFields.filter { !fields.contains($0) },

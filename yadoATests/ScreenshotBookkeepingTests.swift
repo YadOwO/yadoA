@@ -217,6 +217,29 @@ struct ScreenshotBookkeepingTests {
         #expect(!VoiceSessionSummary.text(for: [change], locale: locale).contains("微信"))
     }
 
+    @Test("写了备注的带上分类，AI 猜的几项写在后面；没写备注、已经用分类称呼的不重复写")
+    func recordedMessageIncludesCategoryAndGuess() {
+        let locale = Locale(identifier: "zh-Hans")
+        func message(label: String, subtitle: String?, hasSingleAccount: Bool = false) -> String {
+            let id = UUID()
+            let row = HomeOverviewRowPresentation(
+                id: id, title: label, symbolName: "cart", formattedAmount: "-¥46.00", subtitle: subtitle,
+                accessibilityLabel: ""
+            )
+            var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
+            turn.changes = [.entry(VoiceEntryChange(
+                kind: .created, transactionID: id, transactionDay: 20261220, row: row, accountName: "微信", label: label,
+                formattedAmount: "¥46.00", inferredFields: [.account, .category], inverse: .delete(id), highlight: nil
+            ))]
+            turn.outcome = .reply("记好了")
+            let outcome = ScreenshotAutoBookkeeper.outcome(of: turn, locale: locale, hasSingleAccount: hasSingleAccount)
+            guard case let .recorded(message, _, _) = outcome else { return "" }
+            return message
+        }
+        #expect(message(label: "兴发商行", subtitle: "购物") == "已记 1 笔：兴发商行 ¥46.00（购物 · 微信）。分类和账户是猜的，点开可以改。")
+        #expect(message(label: "购物", subtitle: nil, hasSingleAccount: true) == "已记 1 笔：购物 ¥46.00（微信）。分类是猜的，点开可以改。")
+    }
+
     @Test("截图指纹跳过顶部状态栏：只有状态栏不同算同一张，内容不同就不是同一张")
     func fingerprintIgnoresStatusBarOnly() throws {
         let size = CGSize(width: 40, height: 200)
