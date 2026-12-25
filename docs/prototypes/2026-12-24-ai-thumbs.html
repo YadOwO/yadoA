@@ -47,7 +47,7 @@ h1{font-size:22px}.lead{font-size:13.5px;line-height:1.75;opacity:.8;max-width:9
 body.bare h1,body.bare .lead,body.bare .bar,body.bare .label{display:none}body.bare{padding:16px}
 </style></head><body>
 <h1>赞和踩</h1>
-<p class="lead">点踩后，所有选项都在下面，点一个词，纸条上对应的地方就自动被红笔圈住。不用知道「上面还能圈」，圈是跟着词走的；点纸条还是照常打开那笔账去改。打开了「帮忙改进 AI」的，不会再问「附上这一句」。</p>
+<p class="lead">点踩后，所有选项都在下面，点一个词，纸条上对应的地方就自动被红笔圈住。不用知道「上面还能圈」，圈是跟着词走的；点纸条还是照常打开那笔账去改。打开了「帮忙改进 AI」的，不会再问要不要交给芽豆。</p>
 <div class="bar" id="bar"></div><div class="row" id="row"></div>
 <script>
 const Q=new URLSearchParams(location.search);
@@ -64,12 +64,12 @@ const PH=[['记了一笔','点哪个词，上面就圈哪里。再点一次，�
 const all=[];
 for(const [t,d,say,items] of PH.slice(0,Q.get('one')?1:2)){
  const c=document.createElement('div');c.className='col';
- c.innerHTML=`<div class="label" style="min-height:58px">${t}<small>${d}</small></div><div class="phone"><div class="bubble">${say}</div><div class="slip"><div class="head serif">记好了<i></i></div>${items}<div class="undo">↩ 撤销</div></div><div class="foot"><span>由 AI 生成</span><div class="th up">${thumb(0)}</div><div class="th dn">${thumb(1)}</div></div><div class="sheet"><div class="ask"><b>哪里不对？</b></div><div class="chips">${CH.map(([t,k])=>`<div class="chip" data-c="${k||''}"><svg></svg><em>${t}</em></div>`).join('')}</div><div class="att"><span>附上这一句，帮 AI 改对？<br>会遮掉账户名和号码，30 天后删</span><a>附上</a></div></div><div class="tap"></div></div>`;
+ c.innerHTML=`<div class="label" style="min-height:58px">${t}<small>${d}</small></div><div class="phone"><div class="bubble">${say}</div><div class="slip"><div class="head serif">记好了<i></i></div>${items}<div class="undo">↩ 撤销</div></div><div class="foot"><span>由 AI 生成</span><div class="th up">${thumb(0)}</div><div class="th dn">${thumb(1)}</div></div><div class="sheet"><div class="ask"><b>哪里不对？</b></div><div class="chips">${CH.map(([t,k])=>`<div class="chip" data-c="${k||''}"><svg></svg><em>${t}</em></div>`).join('')}</div><div class="att"><span>把这句话交给芽豆，帮 AI 改进？<br>会遮掉账户名和号码，30 天后删</span><a>交给芽豆</a></div></div><div class="tap"></div></div>`;
  row.append(c);const $=s=>c.querySelector(s),sheet=$('.sheet'),up=$('.up'),dn=$('.dn'),one=c.querySelectorAll('.item').length==1;
  c.querySelectorAll('.chip').forEach((e,i)=>{const w=e.offsetWidth,h=e.offsetHeight,s=e.querySelector('svg');s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.innerHTML=`<path d="${wob(w,h,i+2)}"/>`;e.onclick=()=>{e.classList.toggle('on');const k=e.dataset.c,f=one&&k&&$(`.f[data-k=${k}]`);if(f)f.classList.toggle('on',!!$(`.chip.on[data-c=${k}]`))}});
- const set=r=>{up.classList.toggle('on',r=='up');dn.classList.toggle('on',r=='down');sheet.classList.toggle('open',r=='down');if(r!='down'){c.querySelectorAll('.f.on,.chip.on').forEach(e=>e.classList.remove('on'));$('.att').classList.remove('done');$('.att span').innerHTML='附上这一句，帮 AI 改对？<br>会遮掉账户名和号码，30 天后删'}};
+ const set=r=>{up.classList.toggle('on',r=='up');dn.classList.toggle('on',r=='down');sheet.classList.toggle('open',r=='down');if(r!='down'){c.querySelectorAll('.f.on,.chip.on').forEach(e=>e.classList.remove('on'));$('.att').classList.remove('done');$('.att span').innerHTML='把这句话交给芽豆，帮 AI 改进？<br>会遮掉账户名和号码，30 天后删'}};
  up.onclick=()=>set(up.classList.contains('on')?null:'up');dn.onclick=()=>set(dn.classList.contains('on')?null:'down');
- $('.att a').onclick=()=>{$('.att').classList.add('done');$('.att span').textContent='收到，谢谢你'};
+ $('.att a').onclick=()=>{$('.att').classList.add('done');$('.att span').innerHTML='收到，谢谢你<br><b><u>以后记错了自动交，打开送 60 点</u> ›</b>'};
  const chip=k=>$(`.chip[data-c=${k}]`),wait=t=>new Promise(r=>setTimeout(r,t));let run=0;
  // 自动演示一遍：一个灰点当手指
  const play=async()=>{const me=++run,tap=$('.tap'),ph=$('.phone');set(null);await wait(500);

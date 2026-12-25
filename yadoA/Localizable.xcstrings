@@ -62390,49 +62390,49 @@
       }
     },
     "ai.feedback.attach.prompt" : {
-      "comment" : "点踩后问要不要附上这一句；只在没打开「帮忙改进 AI」时出现",
+      "comment" : "点踩后问要不要把这一句交给芽豆；只在没打开「帮忙改进 AI」时出现。只用来改进 AI，不会改好这笔账",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attach this sentence to help fix the AI?\nCard numbers and account names you made up are masked. Deleted after 30 days."
+            "value" : "Send this sentence to help improve the AI?\nCard numbers and account names you made up are masked. Deleted after 30 days."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附上这一句，帮 AI 改对？\n会遮掉你起的账户名和卡号，30 天后删"
+            "value" : "把这句话交给芽豆，帮 AI 改进？\n会遮掉你起的账户名和卡号，30 天后删"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附上這一句，幫 AI 改對？\n會遮掉你取的帳戶名稱和卡號，30 天後刪"
+            "value" : "把這句話交給芽豆，幫 AI 改進？\n會遮掉你取的帳戶名稱和卡號，30 天後刪"
           }
         }
       }
     },
     "ai.feedback.attach" : {
-      "comment" : "点踩后答应附上这一句的按钮",
+      "comment" : "点踩后答应把这一句交给芽豆的按钮",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attach"
+            "value" : "Send"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附上"
+            "value" : "交给芽豆"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附上"
+            "value" : "交給芽豆"
           }
         }
       }
@@ -62457,6 +62457,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收到，謝謝你"
+          }
+        }
+      }
+    },
+    "ai.feedback.attached.gift" : {
+      "comment" : "把一句话交给芽豆后，「收到，谢谢你」下面的一行；点了去「帮忙改进 AI」。没打开开关、赠点也没领过时才有；%@ 是点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send mistakes automatically and get %@ points"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后记错了自动交，打开送 %@ 点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後記錯了自動交，開啟送 %@ 點"
           }
         }
       }
