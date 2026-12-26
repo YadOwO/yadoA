@@ -211,16 +211,26 @@ struct MembershipSealFace: View {
 
     var body: some View {
         let paper = Color(.paperBackground)
-        let outline = HandDrawnBox(cornerRadius: size * 0.2, seed: seed)
+        let outline = HandDrawnBox(
+            cornerRadius: size * 0.2,
+            seed: seed,
+            edgeOffset: HandDrawnStyle.stampEdgeOffset,
+            edgeBow: HandDrawnStyle.stampEdgeBow
+        )
         ZStack {
             outline
                 .fill(Color(.ledgerRed))
             // 印泥边缘积得厚一点，颜色略深
             outline
                 .stroke(Color.black.opacity(0.12), lineWidth: 0.8)
-            HandDrawnBox(cornerRadius: size * 0.14, seed: seed &+ 1)
-                .stroke(paper.opacity(0.9), lineWidth: size > 24 ? 0.9 : 0.7)
-                .padding(size * 0.087)
+            HandDrawnBox(
+                cornerRadius: size * 0.14,
+                seed: seed &+ 1,
+                edgeOffset: HandDrawnStyle.stampEdgeOffset,
+                edgeBow: HandDrawnStyle.stampEdgeBow
+            )
+            .stroke(paper.opacity(0.9), lineWidth: size > 24 ? 0.9 : 0.7)
+            .padding(size * 0.087)
             MembershipMarkSilhouette(color: paper)
                 .frame(width: size * 0.6, height: size * 0.632)
             MembershipSealSpeckles(seed: seed &+ 7)
