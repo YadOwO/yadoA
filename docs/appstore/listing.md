@@ -808,6 +808,48 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 • Redeem codes for membership and AI points
 ```
 
+## 三之六、1.8 版本更新说明（What's New）
+
+提审时复制到「此版本的新增内容」，照「三之四」里「更新说明怎么写」的规矩写。写的是 1.7 之后加的功能：记住的习惯（不需要会员）、截图记账拿不准会问（会员功能）、AI 结果可以点赞点踩（要登录）、意见反馈发图片（要登录）、手绘线条收正。
+
+没写的：DeepSeek 模型（第一节第 3 条不写 AI 服务商的名字，而且广州没配密钥时大陆看不到）、公告弹层（用户不用知道有这个机制）、「帮忙改进 AI」送 60 点（App 里会提示）、首次引导改动（老用户看不到）。
+
+提审前先确认：
+
+- `yado_ai`（迁移 0024–0027）、`yado_hub`（迁移 0009、0010）已经发到两台服务器，yado_run 的 1.8 法律文本已经上线，大陆镜像也更新了。
+- App Store Connect 的隐私标签按 [app-store-privacy-labels.md](../rules/app-store-privacy-labels.md) 第二节改好。
+- App 和小组件的版本号是 1.8（2026-12-25 已改）。
+
+### 简体中文（zh-Hans）
+
+```
+· 记住你改过的分类，下次照着记
+· 截图记账拿不准时会问你（会员）
+· AI 记得好不好，点一下告诉我们
+· 意见反馈可以发图片了
+· 手绘线条更齐整
+```
+
+### 繁體中文（zh-Hant）
+
+```
+· 記住你改過的分類，下次照著記
+· 截圖記帳拿不準時會問你（會員）
+· AI 記得好不好，點一下告訴我們
+· 意見回饋可以傳圖片了
+· 手繪線條更齊整
+```
+
+### 英文（en-US / en-GB）
+
+```
+• Remembers the categories you correct
+• Screenshot bookkeeping asks when unsure (Yado Asset Plus)
+• Rate AI results with a tap
+• Send images with your feedback
+• Tidier hand-drawn lines
+```
+
 ## 四、App 信息
 
 | 项目 | 填写 | 说明 |
