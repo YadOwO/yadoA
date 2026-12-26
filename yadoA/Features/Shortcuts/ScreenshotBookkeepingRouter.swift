@@ -7,8 +7,15 @@ struct ScreenshotBookkeepingRequest: Identifiable {
     let id = UUID()
     let image: UIImage
 
+    /// 先弹出「AI 记账说明」，同意了让 AI 记这张；为 nil 时只是手动记账。
+    let consentFlow: ScreenshotConsentFlow?
+
     /// 对输入限制大小并按方向解码，避免超大图片造成全尺寸解码开销。
-    init(data: Data) throws {
+    ///
+    /// - Parameters:
+    ///   - data: 快捷指令传来的原始图片。
+    ///   - asksAIConsent: 是否因为没同意「AI 记账说明」才打开 App。
+    init(data: Data, asksAIConsent: Bool = false) throws {
         guard !data.isEmpty else { throw ScreenshotBookkeepingError.invalidImage }
         guard data.count <= 20 * 1_024 * 1_024 else {
             throw ScreenshotBookkeepingError.imageTooLarge
@@ -22,6 +29,7 @@ struct ScreenshotBookkeepingRequest: Identifiable {
               ] as CFDictionary)
         else { throw ScreenshotBookkeepingError.invalidImage }
         image = UIImage(cgImage: thumbnail)
+        consentFlow = asksAIConsent ? ScreenshotConsentFlow(imageData: data) : nil
     }
 }
 
@@ -41,9 +49,13 @@ final class ScreenshotBookkeepingRouter {
     var isMembershipRequested = false
 
     /// 接收失败不改变已有会话，也不会写入任何流水。
-    func receive(_ data: Data) throws {
+    ///
+    /// - Parameters:
+    ///   - data: 快捷指令传来的原始图片。
+    ///   - asksAIConsent: 是否因为没同意「AI 记账说明」才打开 App；是的话在表单上直接弹出说明。
+    func receive(_ data: Data, asksAIConsent: Bool = false) throws {
         guard request == nil else { throw ScreenshotBookkeepingError.alreadyEditing }
-        request = try ScreenshotBookkeepingRequest(data: data)
+        request = try ScreenshotBookkeepingRequest(data: data, asksAIConsent: asksAIConsent)
         // 截图记账打开了 App，这次不弹「发现新版本」，免得挡住记账
         AppUpdateNotice.shared.suppressForThisVisit()
     }

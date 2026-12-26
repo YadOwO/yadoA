@@ -175,6 +175,34 @@ struct MembershipStoreTests {
         #expect(info?.pointsRecipient == .currentAccount)
     }
 
+    @Test("公告里送的会员：算会员，但不写会续费；同时有自己的订阅时按订阅算")
+    func giftedMembershipDoesNotRenew() {
+        var gifted = cache(expiresAt: Self.now.addingTimeInterval(3600))
+        gifted.period = nil
+        gifted.isGift = true
+        gifted.savedGiftDays = 7
+        let giftOnly = membership(MembershipStore.state(
+            isSignedIn: true,
+            cache: gifted,
+            entitlements: [],
+            foreignTransactionIDs: [],
+            now: Self.now
+        ))
+        #expect(giftOnly?.isGift == true)
+        #expect(giftOnly?.willAutoRenew == false)
+
+        let withSubscription = membership(MembershipStore.state(
+            isSignedIn: true,
+            cache: gifted,
+            entitlements: [entitlement(token: Self.token)],
+            foreignTransactionIDs: [],
+            now: Self.now
+        ))
+        #expect(withSubscription?.isGift == false)
+        #expect(withSubscription?.willAutoRenew == true)
+        #expect(withSubscription?.savedGiftDays == 7)
+    }
+
     @Test("缓存已到期：StoreKit 里当前账号的有效订阅照样算会员（例如刚续费、还没刷新）")
     func entitlementOfThisAccountCounts() {
         let state = MembershipStore.state(
@@ -336,6 +364,39 @@ struct MembershipStoreTests {
         #expect(!store.isMember)
         #expect(store.isPurchaseEnabled)
         #expect(api.guestRegions.isEmpty)
+    }
+
+    @Test("会员专属的模型：当前账号是会员才能用；会员在别的芽豆账号上、或还没登录时要换账号")
+    func membersOnlyAccessFollowsAccount() async {
+        let notMember = makeStore(api: FakeMembershipAPI(page: page(membership: nil)), storeKit: FakeMembershipStoreKit()) { _ in
+            .deferred(nil)
+        }
+        await notMember.refresh()
+        #expect(notMember.membersOnlyAccess == .notMember)
+
+        let mineKit = FakeMembershipStoreKit()
+        mineKit.entitlements = [entitlement(token: Self.token)]
+        let mine = makeStore(api: FakeMembershipAPI(page: page(membership: nil)), storeKit: mineKit) { _ in .deferred(nil) }
+        await mine.refresh()
+        #expect(mine.membersOnlyAccess == .member)
+
+        let foreignKit = FakeMembershipStoreKit()
+        foreignKit.entitlements = [entitlement(token: Self.otherToken)]
+        let foreign = makeStore(api: FakeMembershipAPI(page: page(membership: nil)), storeKit: foreignKit) { _ in
+            .deferred(.otherAccount)
+        }
+        await foreign.refresh()
+        #expect(foreign.isMember)
+        #expect(foreign.membersOnlyAccess == .otherAccount)
+
+        let signedOutKit = FakeMembershipStoreKit()
+        signedOutKit.entitlements = [entitlement(token: Self.token)]
+        let signedOut = makeStore(
+            api: FakeMembershipAPI(page: page(membership: nil)), storeKit: signedOutKit, userID: nil
+        ) { _ in .deferred(nil) }
+        await signedOut.refresh()
+        #expect(signedOut.isMember)
+        #expect(signedOut.membersOnlyAccess == .otherAccount)
     }
 
     // MARK: - 回归优惠

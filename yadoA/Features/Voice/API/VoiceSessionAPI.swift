@@ -20,6 +20,9 @@ enum VoiceSessionAPIError: Error, Equatable {
     /// AI 点数不足，服务端没有调用模型。
     case insufficientPoints
 
+    /// 选的是会员专属的模型，而服务端认定当前账号不是会员；没有调用模型、没有扣点。
+    case membershipRequired
+
     /// AI 服务今天的总量已用完，服务端没有调用模型。
     case capacityExhausted
 
@@ -93,9 +96,6 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
     /// 服务端带回的余额来自扣点成功的响应头，或点数不足时错误详情里的余额。
     private let pointsReporter: () -> (Int) -> Void
 
-    /// 读取当前账号是否授权上报本次内容；默认未授权。
-    private let isTraceConsented: () -> Bool
-
     /// 未登录时的免费试用；为 nil 时未登录直接按 `notSignedIn` 失败。
     private let guestTrial: (any GuestAITrialProviding)?
 
@@ -110,14 +110,14 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
     /// 模型档位的请求头，与 yado_ai `shared/ai/model-header.ts` 一致。
     static let tierHeader = "X-AI-Tier"
 
-    /// “帮助改进 AI”授权的请求头，与 yado_ai `shared/ai/trace-consent.ts` 一致；未授权时不带。
-    static let traceConsentHeader = "X-AI-Trace-Consent"
-
     /// 结算后余额的响应头，与 yado_ai `shared/billing/headers.ts` 一致；只在实际扣点模式下返回。
     static let pointsBalanceHeader = "X-AI-Points-Balance"
 
     /// 管理员暂停了 AI 时的错误码，与 yado_ai `shared/errors.ts` 一致。
     static let aiPausedCode = "AI_PAUSED"
+
+    /// 不是会员却用了会员专属模型时，服务端 403 的错误码。
+    static let membershipRequiredCode = "MEMBERSHIP_REQUIRED"
 
     /// 管理员暂停了 AI 时，语音会话回复里 `reason` 的取值，与 yado_ai 语音会话的响应契约一致。
     static let aiPausedReason = "ai_paused"
@@ -128,21 +128,18 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
     ///   - endpoint: AI 服务地址；为空时用当前环境的 `AuthConfig.aiServiceURL`。
     ///   - session: 网络会话。
     ///   - pointsReporter: 每次请求开始时取余额回报动作，用于就地刷新点数显示；通常是 `AIPointsStore.balanceReporter()`。
-    ///   - isTraceConsented: 读取当前账号是否打开了“帮助改进 AI”；通常是 `AIPointsStore.isTraceConsented`。
     ///   - guestTrial: 未登录时的免费试用，通常是 `GuestAITrialStore`；为 nil 时未登录不发请求。
     ///   - accessToken: 获取 access token 的动作，抛出 `ServiceAuthError`；未登录时抛出 `notSignedIn`，这时改走免费试用。
     init(
         endpoint: URL? = nil,
         session: URLSession = .shared,
         pointsReporter: @escaping () -> (Int) -> Void = { { _ in } },
-        isTraceConsented: @escaping () -> Bool = { false },
         guestTrial: (any GuestAITrialProviding)? = nil,
         accessToken: @escaping () async throws -> String
     ) {
         self.endpointOverride = endpoint
         self.session = session
         self.pointsReporter = pointsReporter
-        self.isTraceConsented = isTraceConsented
         self.guestTrial = guestTrial
         self.accessToken = accessToken
     }
@@ -281,10 +278,10 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
         try makeURLRequest(request, turnID: turnID, tier: tier, trace: trace, identity: .account(token: token))
     }
 
-    /// 构造一次会话请求；“帮助改进 AI”的授权在此时读取，开关变化从下一次请求生效。
+    /// 构造一次会话请求。
     ///
     /// 未登录试用时连试用所在地区的服务器，带设备 ID 和 DeviceCheck 令牌、不带 Authorization；
-    /// 也不带模型档位和“帮助改进 AI”：试用不扣点数，档位由服务端决定，授权只属于登录账号。
+    /// 也不带模型档位：试用不扣点数，档位由服务端决定。
     ///
     /// - Parameters:
     ///   - request: 会话请求内容。
@@ -316,9 +313,6 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
             urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             if let tier {
                 urlRequest.setValue(tier.rawValue, forHTTPHeaderField: Self.tierHeader)
-            }
-            if isTraceConsented() {
-                urlRequest.setValue("1", forHTTPHeaderField: Self.traceConsentHeader)
             }
         case let .guest(credentials):
             credentials.apply(to: &urlRequest)
@@ -364,6 +358,9 @@ final class VoiceSessionAPI: VoiceSessionTurnSending {
             return isGuest ? .serviceUnavailable : .unauthorized
         case 402:
             return .insufficientPoints
+        case 403:
+            let code = (try? JSONDecoder().decode(VoiceSessionErrorBody.self, from: body))?.code
+            return code == membershipRequiredCode ? .membershipRequired : .invalidContract
         case 409:
             return .turnInvalid
         case 413:

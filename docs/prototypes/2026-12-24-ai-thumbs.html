@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>赞和踩</title>
+<style>
+@font-face{font-family:"NY";src:url("file:///System/Library/Fonts/NewYork.ttf")}
+body{--paper:#F2EFE7;--slip:#FBF9F3;--ink:#17181A;--onink:#F2EFE7;--l2:rgba(60,60,67,.66);--l3:rgba(60,60,67,.34);--hair:rgba(0,0,0,.08);--red:#D5452B;--desk:#DCD9D1;--bub:#E5E1D6}
+body.dark{--paper:#1B1C1E;--slip:#232427;--ink:#F2EFE7;--onink:#17181A;--l2:rgba(235,235,245,.62);--l3:rgba(235,235,245,.34);--hair:rgba(255,255,255,.1);--red:#F0674C;--desk:#060607;--bub:#303135}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--desk);color:var(--ink);font-family:-apple-system,"PingFang SC",sans-serif;padding:26px 32px 60px}
+.serif{font-family:"NY","Songti SC",serif}
+h1{font-size:22px}.lead{font-size:13.5px;line-height:1.75;opacity:.8;max-width:900px;margin:6px 0 16px}
+.bar{display:flex;gap:10px;margin-bottom:22px}.bar button{font:inherit;font-size:13px;padding:7px 14px;border-radius:16px;border:1px solid var(--l3);background:transparent;color:var(--ink);cursor:pointer}.bar button.on{background:var(--ink);color:var(--onink)}
+.row{display:flex;gap:44px;flex-wrap:wrap}.col{width:393px}
+.label{font-size:15px;font-weight:600;min-height:92px}.label small{display:block;font-weight:400;font-size:12.5px;line-height:1.6;opacity:.75;margin-top:3px}
+.phone{width:393px;height:560px;border-radius:44px;background:var(--paper);position:relative;overflow:hidden;box-shadow:0 0 0 8px #1a1a1a,0 18px 46px rgba(0,0,0,.25);padding:52px 16px 16px}
+.bubble{margin-left:auto;width:max-content;max-width:290px;background:var(--bub);border-radius:20px 20px 6px 20px;padding:9px 14px;font-size:16px;line-height:1.4;margin-bottom:18px}
+.slip{position:relative;background:var(--slip);border-radius:20px;border:.5px solid var(--hair);padding:12px 14px 8px}
+.head{font-size:20px;font-weight:600;margin-bottom:6px}.head i{display:inline-block;width:6px;height:6px;border-radius:3px;background:var(--red);margin-left:3px}
+.item{display:flex;align-items:center;gap:10px;padding:8px 0}
+.ico{width:32px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--ink) 8%,transparent);display:grid;place-items:center}.ico svg.g{position:static;width:16px;height:16px}.ico svg.g path{stroke:var(--ink);stroke-width:1.6;stroke-dasharray:none;opacity:1;stroke-linecap:round;stroke-linejoin:round}
+.name{flex:1}.name b{display:block;font-size:15px;font-weight:600;margin-bottom:2px}.name small{font-size:12px;color:var(--l2)}
+.amt{font-family:"NY",serif;font-size:17px;font-variant-numeric:tabular-nums}.chev{color:var(--l3);font-size:15px;width:12px;text-align:right}
+.undo{font-size:13px;color:var(--l2);padding:6px 0 4px}
+.f{position:relative;white-space:nowrap}
+.f svg{position:absolute;left:-8px;top:-6px;width:calc(100% + 16px);height:calc(100% + 12px);overflow:visible;pointer-events:none}
+.f svg.r path{fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round;stroke-dasharray:0 2;opacity:0;transition:stroke-dasharray .42s cubic-bezier(.4,0,.3,1),opacity .1s}
+.f.on>svg.r path{stroke-dasharray:1 2;opacity:1}
+.f[data-k=day] svg.r,.f[data-k=acc] svg.r{left:-6px;top:-5px;width:calc(100% + 11px);height:calc(100% + 10px)}
+.f[data-k=cat] svg.r{left:-6px;top:-5px;width:calc(100% + 12px);height:calc(100% + 10px)}
+.tap{position:absolute;width:34px;height:34px;border-radius:17px;background:rgba(120,120,128,.34);transform:translate(-50%,-50%) scale(1.5);opacity:0;pointer-events:none;transition:left .45s cubic-bezier(.5,0,.2,1),top .45s cubic-bezier(.5,0,.2,1),transform .16s,opacity .2s;z-index:9}.tap.show{opacity:1}.tap.down{transform:translate(-50%,-50%) scale(.86)}
+.foot{display:flex;align-items:center;margin-top:8px;padding-left:2px;font-size:11.5px;color:var(--l2);height:36px}
+.foot span{flex:1}
+.th{width:40px;height:36px;display:grid;place-items:center;cursor:pointer;color:var(--l2)}
+.th svg{width:21px;height:21px;overflow:visible;transition:transform .35s cubic-bezier(.3,1.9,.5,1)}
+.th path{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.th .in{fill:currentColor;opacity:0;stroke:none;transition:opacity .2s}
+.th.on{color:var(--ink)}.th.dn.on{color:var(--red)}.th.on .in{opacity:.16}
+.th.up.on svg{transform:translateY(-2px) rotate(-9deg) scale(1.08)}.th.dn.on svg{transform:translateY(2px) rotate(-7deg) scale(1.05)}
+.sheet{max-height:0;overflow:hidden;opacity:0;transition:max-height .4s cubic-bezier(.3,.9,.3,1),opacity .25s;padding:0 2px}
+.sheet.open{max-height:210px;opacity:1}
+.ask{font-size:14px;margin:4px 0 9px}.ask b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;font-size:13.5px;padding:6px 13px;cursor:pointer}
+.chip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:0}.chip svg path{fill:transparent;stroke:var(--l3);stroke-width:1.1;transition:.2s}
+.chip em{position:relative;font-style:normal}.chip.on{color:var(--onink)}.chip.on svg path{fill:var(--ink);stroke:var(--ink)}
+.att{display:flex;align-items:center;gap:14px;margin-top:13px;font-size:13px;color:var(--l2);line-height:1.5}.att span{flex:1}.att a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.att.done a{display:none}
+body.bare h1,body.bare .lead,body.bare .bar,body.bare .label{display:none}body.bare{padding:16px}
+</style></head><body>
+<h1>赞和踩</h1>
+<p class="lead">点踩后，所有选项都在下面，点一个词，纸条上对应的地方就自动被红笔圈住。不用知道「上面还能圈」，圈是跟着词走的；点纸条还是照常打开那笔账去改。打开了「帮忙改进 AI」的，不会再问要不要交给芽豆。</p>
+<div class="bar" id="bar"></div><div class="row" id="row"></div>
+<script>
+const Q=new URLSearchParams(location.search);
+const UP='M7.2 10.4C8.9 8.9 10.4 6.6 10.7 3.9C10.9 2.4 13.6 2.6 13.7 5.2C13.8 6.8 13.2 8.1 12.9 9.1C15 8.9 17.2 8.8 18.6 9.1C20.2 9.5 20 11.3 18.9 11.8C20 12.4 19.8 14.2 18.5 14.5C19.3 15.2 18.9 16.8 17.6 17C18 18 17.3 19.1 15.9 19.2C12.9 19.4 9.9 19.2 7.3 18.1';
+const CUFF='M3.2 10.1C4.5 9.8 5.9 9.9 7.1 10.2C7.4 12.9 7.4 15.6 7.2 18.4C5.9 18.7 4.6 18.6 3.4 18.4C3 15.6 3 12.8 3.2 10.1Z';
+const thumb=d=>`<svg viewBox="0 0 22 22" ${d?'style="rotate:180deg;scale:-1 1"':''}><path class="in" d="${UP}L7.2 10.4Z"/><path d="${UP}"/><path d="${CUFF}"/></svg>`;
+const wob=(w,h,s)=>{const r=h/2,j=i=>Math.sin(i*s*2.3)*.9;return `M${r} ${1+j(1)}C${w*.4} ${j(2)} ${w*.7} ${1+j(3)} ${w-r} ${1+j(4)}C${w-2} ${2+j(5)} ${w+j(6)*.5} ${h*.3} ${w-1} ${h/2}C${w+j(7)*.5} ${h*.8} ${w-3} ${h-1} ${w-r} ${h-1+j(8)}C${w*.6} ${h+j(9)} ${w*.3} ${h-1+j(1)} ${r} ${h-1+j(2)}C2 ${h-1} 0 ${h*.75} 1 ${h/2}C0 ${h*.25} 3 1 ${r} ${1+j(1)}Z`};
+const RING='M88 14C62 1 22 3 7 30C-6 58 24 92 58 93C88 94 104 70 97 42C92 22 70 6 38 9';
+const field=(k,t)=>`<span class="f" data-k="${k}">${t}<svg class="r" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${RING}" pathLength="1" vector-effect="non-scaling-stroke"/></svg></span>`;
+const FORK='<svg class="g" viewBox="0 0 16 16"><path d="M4 2V6.2C4 7.4 6.6 7.4 6.6 6.2V2M5.3 2V14M11 14V2C9.4 3 9 5.6 9.2 8.4H11"/></svg>',CAR='<svg class="g" viewBox="0 0 16 16"><path d="M2 11.6V8.4L3.6 4.4H12.4L14 8.4V11.6H2ZM2 8.4H14M4 11.6V13M12 11.6V13"/></svg>';
+const item=(g,n,acc,a)=>`<div class="item">${field('cat',`<div class="ico">${g}</div>`)}<div class="name"><b>${n}</b><small>${field('day','今天')} · ${field('acc',acc)}</small></div><div class="amt">${field('amt',a)}</div><div class="chev">›</div></div>`;
+const CH=[['金额','amt'],['分类','cat'],['账户','acc'],['日期','day'],['收支弄反了','amt'],['没听懂'],['其他']];
+const PH=[['记了一笔','点哪个词，上面就圈哪里。再点一次，圈就擦掉。','和阿明吃火锅 88，AA，招行信用卡付的',item(FORK,'火锅','微信','¥88.00')],['一次记了好几笔','分不清是哪一笔，就只选中词，不乱圈。','打车 32，中午吃面 18，都是微信',item(CAR,'打车','微信','¥23.00')+item(FORK,'吃面','微信','¥18.00')]];
+const all=[];
+for(const [t,d,say,items] of PH.slice(0,Q.get('one')?1:2)){
+ const c=document.createElement('div');c.className='col';
+ c.innerHTML=`<div class="label" style="min-height:58px">${t}<small>${d}</small></div><div class="phone"><div class="bubble">${say}</div><div class="slip"><div class="head serif">记好了<i></i></div>${items}<div class="undo">↩ 撤销</div></div><div class="foot"><span>由 AI 生成</span><div class="th up">${thumb(0)}</div><div class="th dn">${thumb(1)}</div></div><div class="sheet"><div class="ask"><b>哪里不对？</b></div><div class="chips">${CH.map(([t,k])=>`<div class="chip" data-c="${k||''}"><svg></svg><em>${t}</em></div>`).join('')}</div><div class="att"><span>把这句话交给芽豆，帮 AI 改进？<br>会遮掉账户名和号码，30 天后删</span><a>交给芽豆</a></div></div><div class="tap"></div></div>`;
+ row.append(c);const $=s=>c.querySelector(s),sheet=$('.sheet'),up=$('.up'),dn=$('.dn'),one=c.querySelectorAll('.item').length==1;
+ c.querySelectorAll('.chip').forEach((e,i)=>{const w=e.offsetWidth,h=e.offsetHeight,s=e.querySelector('svg');s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.innerHTML=`<path d="${wob(w,h,i+2)}"/>`;e.onclick=()=>{e.classList.toggle('on');const k=e.dataset.c,f=one&&k&&$(`.f[data-k=${k}]`);if(f)f.classList.toggle('on',!!$(`.chip.on[data-c=${k}]`))}});
+ const set=r=>{up.classList.toggle('on',r=='up');dn.classList.toggle('on',r=='down');sheet.classList.toggle('open',r=='down');if(r!='down'){c.querySelectorAll('.f.on,.chip.on').forEach(e=>e.classList.remove('on'));$('.att').classList.remove('done');$('.att span').innerHTML='把这句话交给芽豆，帮 AI 改进？<br>会遮掉账户名和号码，30 天后删'}};
+ up.onclick=()=>set(up.classList.contains('on')?null:'up');dn.onclick=()=>set(dn.classList.contains('on')?null:'down');
+ $('.att a').onclick=()=>{$('.att').classList.add('done');$('.att span').innerHTML='收到，谢谢你<br><b><u>以后记错了自动交，打开送 60 点</u> ›</b>'};
+ const chip=k=>$(`.chip[data-c=${k}]`),wait=t=>new Promise(r=>setTimeout(r,t));let run=0;
+ // 自动演示一遍：一个灰点当手指
+ const play=async()=>{const me=++run,tap=$('.tap'),ph=$('.phone');set(null);await wait(500);
+  for(const e of [dn,chip('amt'),chip('acc'),chip('cat'),$('.att a')]){if(me!=run)return;const a=e.getBoundingClientRect(),b=ph.getBoundingClientRect();tap.style.left=a.left-b.left+a.width/2+'px';tap.style.top=a.top-b.top+a.height/2+'px';tap.classList.add('show');await wait(560);if(me!=run)return;tap.classList.add('down');await wait(130);e.click();tap.classList.remove('down');await wait(720)}
+  tap.classList.remove('show')};
+ c.addEventListener('pointerdown',()=>{run++;$('.tap').classList.remove('show')});
+ all.push({set,play,pick(){['amt','acc','cat'].forEach(k=>chip(k).click())},pickAll(){CH.forEach(x=>x[1]&&chip(x[1]).click())},attach(){$('.att a').click()}})}
+if(Q.get('dark'))document.body.classList.add('dark');if(Q.get('bare'))document.body.classList.add('bare');
+const s=Q.get('s');if(s){document.head.insertAdjacentHTML('beforeend','<style>*{transition:none!important}</style>');all.forEach(x=>{x.set(s=='up'?'up':'down');if(s=='picked'||s=='done')x.pick();if(s=='all')x.pickAll();if(s=='done')x.attach()})}
+const b=(t,f)=>{const e=document.createElement('button');e.textContent=t;e.onclick=()=>f(e);bar.append(e)};
+b('深色',e=>{document.body.classList.toggle('dark');e.classList.toggle('on')});b('放一遍',()=>all[0].play());b('重来',()=>all.forEach(x=>x.set(null)));if(!s)setTimeout(()=>all[0].play(),700);
+</script></body></html>

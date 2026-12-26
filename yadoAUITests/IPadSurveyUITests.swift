@@ -540,9 +540,11 @@ final class IPadSurveyUITests: XCTestCase {
     // MARK: - 全屏和特殊页面
 
     /// 首次引导：自己往下放，每一幕放到差不多时截一张；iPad 上没有敲两下那一幕。
+    /// 引导停下来问权限时，在 AI 记账说明上选「暂不使用」再接着放。
     @MainActor
     func testOnboarding() throws {
-        let app = launch(["--ui-testing-onboarding"])
+        // 当作没同意过 AI 记账说明，保证停下来时先弹小卡，不是系统权限弹窗
+        let app = launch(["--ui-testing-onboarding", "-ai.processingConsentUserIDs.2026-12", "()"])
         let skip = app.buttons["onboarding-skip"].firstMatch
         guard waitExists(skip, timeout: 25) else {
             note("20-onboarding-1-voice", "开场放完后没有等到「跳过」")
@@ -551,7 +553,28 @@ final class IPadSurveyUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 5.5)
         shot("20-onboarding-1-voice", in: app)
 
+        let ask = app.buttons["onboarding-voice-ask"].firstMatch
         let year = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "一直记下去")).firstMatch
+        // 藏着的「继续」可能提前就查得到，要看「跳过」消失了才算停下来问；麦克风拒绝过的模拟器上不停，直接放到「一年」
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline, skip.exists, !year.exists {
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        if !skip.exists, !year.exists {
+            guard waitExists(ask, timeout: 5) else {
+                note("20-onboarding-2-year", "引导停下来问权限了，但没有等到「继续」按钮")
+                return
+            }
+            // 等按钮滑到位再点
+            Thread.sleep(forTimeInterval: 1.5)
+            ask.tap()
+            let decline = app.buttons["ai-consent-decline"].firstMatch
+            guard waitExists(decline, timeout: 5) else {
+                note("20-onboarding-2-year", "点「继续」后没有等到 AI 记账说明的小卡")
+                return
+            }
+            decline.tap()
+        }
         guard waitExists(year, timeout: 20) else {
             note("20-onboarding-2-year", "没有等到「一直记下去」那一幕")
             return

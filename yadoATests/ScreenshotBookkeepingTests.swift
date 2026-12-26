@@ -26,13 +26,13 @@ struct ScreenshotBookkeepingTests {
     @Test("引导页的教学视频：中文界面（含繁体）打开官网中文页，其他语言打开英文页；路径和网站约定的一致")
     func tutorialURLFollowsAppLanguage() {
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "zh-Hans")).absoluteString
-            == "https://my.yado1225.top/zh/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/zh/works/yadoa/screenshot/")
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "zh-Hant")).absoluteString
-            == "https://my.yado1225.top/zh/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/zh/works/yadoa/screenshot/")
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "en")).absoluteString
-            == "https://my.yado1225.top/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/works/yadoa/screenshot/")
         #expect(ScreenshotShortcutSetupView.tutorialURL(locale: Locale(identifier: "ja")).absoluteString
-            == "https://my.yado1225.top/works/yadoa/screenshot/")
+            == "https://my.yadoapp.top/works/yadoa/screenshot/")
     }
 
     @Test("重复触发不能覆盖未完成录入，关闭后允许下一张截图")
@@ -50,10 +50,21 @@ struct ScreenshotBookkeepingTests {
         #expect(router.request?.id != firstID)
     }
 
+    @Test("因为没同意「AI 记账说明」打开的带上同意这一步，普通手动记账的没有")
+    func requestCarriesConsentFlowOnlyWhenAsked() throws {
+        let router = ScreenshotBookkeepingRouter()
+        try router.receive(imageData(), asksAIConsent: true)
+        #expect(router.request?.consentFlow != nil)
+
+        router.request = nil
+        try router.receive(imageData())
+        #expect(router.request?.consentFlow == nil)
+    }
+
     @Test("没登记 App 状态时后台不记账、不碰账本，改为打开 App 手动记")
-    func autoBookkeepingWithoutDependenciesNeedsApp() async {
+    func autoBookkeepingWithoutDependenciesNeedsApp() async throws {
         var didOpenContainer = false
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             mode: .ai
@@ -66,11 +77,11 @@ struct ScreenshotBookkeepingTests {
     }
 
     @Test("截图记账是会员功能：不是会员时两种识别方式都不记、不碰账本，改为打开会员页", arguments: [ScreenshotRecognitionMode.ai, .onDevice])
-    func autoBookkeepingRequiresMembership(mode: ScreenshotRecognitionMode) async {
+    func autoBookkeepingRequiresMembership(mode: ScreenshotRecognitionMode) async throws {
         let dependencies = ScreenshotAutoBookkeepingDependencies()
         dependencies.membership = makeMembershipStore(entitlements: [])
         var didOpenContainer = false
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: dependencies,
             mode: mode,
@@ -92,7 +103,7 @@ struct ScreenshotBookkeepingTests {
     }
 
     @Test("未登录开通的会员只记在 StoreKit 里：后台没刷新过会员状态也照常放行")
-    func autoBookkeepingReadsStoreKitMembershipBeforeBlocking() async {
+    func autoBookkeepingReadsStoreKitMembershipBeforeBlocking() async throws {
         let productID = "\(Bundle.main.bundleIdentifier ?? "").\(MembershipStore.sku(for: .year))"
         let store = makeMembershipStore(entitlements: [
             AIStoreSubscriptionEntitlement(
@@ -108,7 +119,7 @@ struct ScreenshotBookkeepingTests {
         let dependencies = ScreenshotAutoBookkeepingDependencies()
         dependencies.membership = store
         // 过了会员这一关；AI 识别没登记登录状态，接着按「要打开 App」处理
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: dependencies,
             mode: .ai
@@ -215,6 +226,29 @@ struct ScreenshotBookkeepingTests {
         }
         #expect(message.contains("星巴克 ¥25.00（微信）"))
         #expect(!VoiceSessionSummary.text(for: [change], locale: locale).contains("微信"))
+    }
+
+    @Test("写了备注的带上分类，AI 猜的几项写在后面；没写备注、已经用分类称呼的不重复写")
+    func recordedMessageIncludesCategoryAndGuess() {
+        let locale = Locale(identifier: "zh-Hans")
+        func message(label: String, subtitle: String?, hasSingleAccount: Bool = false) -> String {
+            let id = UUID()
+            let row = HomeOverviewRowPresentation(
+                id: id, title: label, symbolName: "cart", formattedAmount: "-¥46.00", subtitle: subtitle,
+                accessibilityLabel: ""
+            )
+            var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
+            turn.changes = [.entry(VoiceEntryChange(
+                kind: .created, transactionID: id, transactionDay: 20261220, row: row, accountName: "微信", label: label,
+                formattedAmount: "¥46.00", inferredFields: [.account, .category], inverse: .delete(id), highlight: nil
+            ))]
+            turn.outcome = .reply("记好了")
+            let outcome = ScreenshotAutoBookkeeper.outcome(of: turn, locale: locale, hasSingleAccount: hasSingleAccount)
+            guard case let .recorded(message, _, _) = outcome else { return "" }
+            return message
+        }
+        #expect(message(label: "兴发商行", subtitle: "购物") == "已记 1 笔：兴发商行 ¥46.00（购物 · 微信）。分类和账户是猜的，点开可以改。")
+        #expect(message(label: "购物", subtitle: nil, hasSingleAccount: true) == "已记 1 笔：购物 ¥46.00（微信）。分类是猜的，点开可以改。")
     }
 
     @Test("截图指纹跳过顶部状态栏：只有状态栏不同算同一张，内容不同就不是同一张")

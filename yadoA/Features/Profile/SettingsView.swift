@@ -174,6 +174,16 @@ struct SettingsView: View {
 
                     ProfileSettingsRowDivider()
 
+                    // AI 和本机识别共用一份，没登录也看得到，所以不放在 AI 点数页
+                    NavigationLink {
+                        BookkeepingHabitsView()
+                    } label: {
+                        ProfileSettingsRow(titleKey: "habit.title", symbol: "bookmark", value: habitsValue)
+                    }
+                    .accessibilityIdentifier("settings-habits")
+
+                    ProfileSettingsRowDivider()
+
                     reminderRows
                 }
 
@@ -546,6 +556,16 @@ struct SettingsView: View {
         }
     }
 
+    /// 「记住的习惯」行尾：记住了几条；关着时写「已关闭」，还没有时不写。
+    private var habitsValue: String {
+        let store = BookkeepingHabitStore.shared
+        guard store.isEnabled else { return text("habit.off") }
+        let count = store.habits.count
+        return count == 0
+            ? ""
+            : AccountLocalization.formatted("habit.count", value: count.formatted(.number.locale(locale)), locale: locale)
+    }
+
     /// 按当前偏好重排每日提醒。
     private func rescheduleReminders() async {
         await BookkeepingReminderScheduler.reschedule(
@@ -629,10 +649,10 @@ struct SettingsView: View {
             return
         }
         if choice == .eraseFromDevice {
-            // 从本机清除是为了不在这台设备上留下数据：撤销快照、上次导入的记录和最近搜索词也一并删除
+            // 从本机清除是为了不在这台设备上留下数据：撤销快照、上次导入的记录、最近搜索词、
+            // 给 AI 的补充和记住的习惯也一并删除
             DataUndoService(container: modelContext.container).discardSnapshot()
-            BillImportUndoService(container: modelContext.container).discard()
-            UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
+            LocalDataResetService(container: modelContext.container).eraseContentOutsideLedger()
         }
         // 必须在 signOut 之前、userID 还在时清掉这个账号的联动缓存
         dataLinks?.clearCurrentUserCache()

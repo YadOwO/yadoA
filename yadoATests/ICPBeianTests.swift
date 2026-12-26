@@ -58,9 +58,10 @@ struct ICPBeianTests {
     @Test("AI 算法备案号与完整中文公示文案准确无误，三语均已本地化")
     func aiAlgorithmFilingNoticeIsLocalized() {
         #expect(AIAlgorithmFiling.number == "网信算备330110507206401230035号")
+        #expect(AIAlgorithmFiling.deepSeekNumber == "网信算备110108970550101240011号")
         #expect(
             AIAlgorithmFiling.notice(locale: Locale(identifier: "zh-Hans"))
-                == "AI 服务由通义千问大模型提供，算法备案号：网信算备330110507206401230035号"
+                == "AI 服务由通义千问大模型（算法备案号：网信算备330110507206401230035号）和 DeepSeek 大模型（算法备案号：网信算备110108970550101240011号）提供"
         )
 
         let locales: [Locale] = [
@@ -72,6 +73,7 @@ struct ICPBeianTests {
             let notice = AIAlgorithmFiling.notice(locale: locale)
             #expect(notice != AIAlgorithmFiling.noticeLocalizationKey)
             #expect(notice.contains(AIAlgorithmFiling.number))
+            #expect(notice.contains(AIAlgorithmFiling.deepSeekNumber))
         }
     }
 

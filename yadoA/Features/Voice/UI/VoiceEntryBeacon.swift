@@ -23,6 +23,10 @@ final class VoiceEntryBeacon {
     /// 入口旁边的提示是否显示。
     private(set) var isHintVisible = false
 
+    /// 首页是否正问着第一笔（账本还空着，见 `HomeFirstEntryView`）：页面上已经写了怎么说，
+    /// 入口旁边就不再浮提示，「按住说话」后面也不跟示例，免得同一件事说三遍。由首页报告。
+    var isAskingFirstEntry = false
+
     /// 自动收起提示的计时。
     private var hintTask: Task<Void, Never>?
 
@@ -52,10 +56,11 @@ final class VoiceEntryBeacon {
         pulseCount += 1
     }
 
-    /// 在入口旁边显示一会儿提示，然后自动收起。
+    /// 在入口旁边显示一会儿提示，然后自动收起；首页正问着第一笔时不显示。
     ///
     /// - Parameter duration: 显示多久。
     func showHint(for duration: Duration = .seconds(4)) {
+        guard !isAskingFirstEntry else { return }
         hintTask?.cancel()
         withAnimation(.spring(duration: 0.45, bounce: 0.25)) {
             isHintVisible = true

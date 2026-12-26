@@ -2,13 +2,14 @@
 import SwiftData
 import SwiftUI
 
-/// 「我的 → 头像右上角 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
+/// 「我的 → 页面最下面 → 开发」：集中查看开发调试信息（AI 耗时、AI 服务、云端同步状态、构建信息），
 /// 预览「发现新版本」弹层，以及尚未接入正式流程的线条头像选择原型。dev 包另有签到测试：重置签到引导、清空签到、把连签设成差一天拿礼包、
-/// 昨天漏签（测补签卡）；记账礼包与评分测试：当作这个月已记满、重新开一次、让评分弹窗能再弹一次；预算测试：首页的引导和豆子再走一遍；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
+/// 昨天漏签（测补签卡）；记账礼包与评分测试：当作这个月已记满、重新开一次、让评分弹窗能再弹一次；预算测试：首页的引导和豆子再走一遍；「记住的习惯」测试：填几条示例看页面；还有地区测试：模拟在别的国家或地区使用（见 `AppRegion`），并可把账本币种改成该地区的货币。
 /// 「服务器地区」显示线上连美国还是广州（见 `ServerRegion`），未登录时可以手动指定，用 DebugProd 包测大陆那套服务器。
 /// 「本地数据」可以让下一次冷启动模拟账本打不开（见 `LocalDataFailureSimulation`），用来看阻断页的错误编号、发邮件和导出。
 /// 「会员」可以不买就切换当作会员、当作非会员（见 `MembershipStore.DebugOverride`），看锁住的入口、功能演示和会员页。
 /// 「节日装饰」可以不改日期就让圣诞装饰一直显示或一直不显示（见 `ChristmasSeason`）。
+/// 「DeepSeek 入场动画」可以随时重播模型选择页的完整版和短版，或把次数清零、照用户的样子从第 1 次看起（见 `DeepSeekEntrance`）。
 /// 「App」里有「重看引导」：从开场重新走一遍首次引导（重看模式，不改设置和账户），从 Xcode 装的包（Debug、DebugProd）都有。
 ///
 /// 只在 DEBUG 包存在，入口由 `DeveloperTools.isEnabled` 控制。数值是给开发者看的原始值，不做本地化。
@@ -59,6 +60,9 @@ struct DeveloperView: View {
     /// 圣诞装饰的手动指定（`ChristmasSeason.DebugOverride`）；没存表示按日期。
     @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasOverride: String?
 
+    /// DeepSeek 完整版入场动画放过几次，见 `DeepSeekEntrance`。
+    @AppStorage(DeepSeekEntrance.storageKey) private var entranceCount = 0
+
     /// 当前账本币种，地区测试里对照显示。
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode
 
@@ -94,6 +98,8 @@ struct DeveloperView: View {
                 .accessibilityIdentifier("developer-ai-service")
             }
 
+            deepSeekEntranceSection
+
             // 签到测试只给连 dev 的包：服务端只有 dev 环境开放重置接口，DebugProd 连的是线上
             if AppEnvironment.current == .dev, let aiPoints {
                 checkInToolsSection(aiPoints)
@@ -101,6 +107,8 @@ struct DeveloperView: View {
             }
 
             budgetToolsSection
+
+            habitToolsSection
 
             // 模拟地区也只给连 dev 的包：DebugProd 连的是线上数据，改账本币种会同步到线上
             if AppEnvironment.current == .dev {
@@ -166,6 +174,15 @@ struct DeveloperView: View {
                     ScreenshotIntroNotice.shared.presentPreview()
                 }
                 .accessibilityIdentifier("developer-preview-screenshot-intro")
+                // 管理后台发的公告；示例写死在 App 里，不联网、不上报、不真的发礼物
+                Button(text("developer.app.previewAnnouncement.feature")) {
+                    AnnouncementStore.shared.presentPreview(.previewFeature)
+                }
+                .accessibilityIdentifier("developer-preview-announcement-feature")
+                Button(text("developer.app.previewAnnouncement.gift")) {
+                    AnnouncementStore.shared.presentPreview(.previewGift)
+                }
+                .accessibilityIdentifier("developer-preview-announcement-gift")
                 Button(text("settings.onboarding.replay")) {
                     onboardingReplay = OnboardingStore(mode: .replay)
                 }
@@ -309,6 +326,33 @@ struct DeveloperView: View {
         }
     }
 
+    /// DeepSeek 入场动画：打开模型选择页重播，不占次数；次数清零后，从正常入口进去又能看 3 次完整版。
+    private var deepSeekEntranceSection: some View {
+        Section {
+            NavigationLink(text("developer.entrance.full")) {
+                AIModelTierView(scope: .chat, rehearsal: .full)
+            }
+            .accessibilityIdentifier("developer-entrance-full")
+
+            NavigationLink(text("developer.entrance.brief")) {
+                AIModelTierView(scope: .chat, rehearsal: .brief)
+            }
+            .accessibilityIdentifier("developer-entrance-brief")
+
+            infoRow("developer.entrance.count", value: "\(entranceCount) / \(DeepSeekEntrance.fullShowLimit)")
+
+            Button(text("developer.entrance.reset")) {
+                entranceCount = 0
+            }
+            .disabled(entranceCount == 0)
+            .accessibilityIdentifier("developer-entrance-reset")
+        } header: {
+            Text(text("developer.section.entrance"))
+        } footer: {
+            Text(text("developer.entrance.footer"))
+        }
+    }
+
     /// 预算测试：首页画圈、引导小卡重新来一遍，豆子再走一格。
     private var budgetToolsSection: some View {
         Section {
@@ -326,6 +370,41 @@ struct DeveloperView: View {
         } header: {
             Text(text("developer.section.budget"))
         }
+    }
+
+    /// 「记住的习惯」测试：填几条示例看页面，看完清掉。
+    private var habitToolsSection: some View {
+        Section {
+            Button(text("developer.habit.fill")) {
+                BookkeepingHabitSamples.fill(.shared, accountIDs: habitSampleAccountIDs())
+                AppToastCenter.shared.show(.success(text("developer.habit.filled")))
+            }
+            .disabled(!BookkeepingHabitStore.shared.isEnabled)
+            .accessibilityIdentifier("developer-habit-fill")
+
+            NavigationLink(text("habit.title")) {
+                BookkeepingHabitsView()
+            }
+            .accessibilityIdentifier("developer-habit-open")
+
+            Button(text("developer.habit.clear")) {
+                BookkeepingHabitSamples.clear(.shared)
+                AppToastCenter.shared.show(.success(text("developer.habit.cleared")))
+            }
+            .accessibilityIdentifier("developer-habit-clear")
+        } header: {
+            Text(text("developer.section.habit"))
+        } footer: {
+            Text(text("developer.habit.footer"))
+        }
+    }
+
+    /// 示例习惯用的账户：能记账的，不含「不关联账户」。
+    private func habitSampleAccountIDs() -> [UUID] {
+        let accounts = (try? modelContext.fetch(FetchDescriptor<Account>())) ?? []
+        return accounts
+            .filter { !$0.isUnlinked && $0.acceptsBookkeepingEntries(ledgerCurrencyCode: ledgerCurrencyCode) }
+            .map(\.id)
     }
 
     /// 重新数哪几个月记满了，再查有没有能开的记账礼包。

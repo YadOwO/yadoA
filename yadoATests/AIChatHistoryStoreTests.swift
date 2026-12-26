@@ -29,6 +29,25 @@ struct AIChatHistoryStoreTests {
         }
     }
 
+    @Test("截图记账的一轮认得出来：新的看图片文件名，旧记录看存进去的默认说明")
+    func recognizesScreenshotTurns() throws {
+        let fixture = try Fixture()
+        let screenshot = try fixture.images.save(Data([1]), isScreenshot: true)
+        let photo = try fixture.images.save(Data([2]))
+        let start = Date(timeIntervalSince1970: 1_797_000_000)
+        fixture.save("", at: start, imageFileNames: [screenshot])
+        fixture.save("这是我刚付款或收款的截图，直接把这笔记下来，不要追问；分类拿不准就按最可能的记。", at: start + 1, imageFileNames: [photo])
+        fixture.save("", at: start + 2, imageFileNames: [photo])
+        fixture.save("记一下这张小票", at: start + 3, imageFileNames: [photo])
+        fixture.save("午饭 28", at: start + 4)
+
+        fixture.store.loadLatest()
+
+        let recognized: [Bool] = fixture.store.turns.map { $0.isScreenshotBookkeeping }
+        let expected: [Bool] = [true, true, false, false, false]
+        #expect(recognized == expected)
+    }
+
     @Test("处理中的一轮不写入")
     func skipsProcessingTurn() throws {
         let fixture = try Fixture()

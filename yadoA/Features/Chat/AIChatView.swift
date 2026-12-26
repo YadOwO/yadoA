@@ -101,7 +101,7 @@ struct AIChatEntryButton: View {
 }
 
 /// 聊天页里能进入的详情。
-private enum AIChatRoute: Hashable {
+enum AIChatRoute: Hashable {
     /// 流水详情。
     case transaction(UUID)
 
@@ -111,11 +111,11 @@ private enum AIChatRoute: Hashable {
     /// 周期记账列表；规则在列表里查看和编辑。
     case recurringRules
 
-    /// 订阅列表；订阅在列表里查看和编辑。
-    case subscriptions
-
-    /// 一条订阅的详情：点结果卡片上的订阅，或在本页打开的订阅列表、周期记账里点开订阅。
+    /// 一条订阅的详情：点结果卡片上的订阅，或在本页打开的周期记账里点开订阅。
     case subscription(UUID)
+
+    /// 「帮忙改进 AI」：点踩后把一句话交给芽豆，从谢谢下面的一行进来。
+    case aiImprove
 }
 
 /// 和 AI 的对话页：只有一条连续的记录，上下文按时间自动分段。
@@ -195,14 +195,14 @@ struct AIChatView: View {
                         AccountDetailView(accountID: id)
                     case .recurringRules:
                         RecurringRuleListView()
-                    case .subscriptions:
-                        UserSubscriptionListView()
                     case let .subscription(id):
                         UserSubscriptionDetailView(subscriptionID: id)
+                    case .aiImprove:
+                        AIImproveView()
                     }
                 }
         }
-        // 本页打开的订阅列表、周期记账里点订阅：详情推在本页的导航路径上
+        // 本页打开的周期记账里点订阅：详情推在本页的导航路径上
         .environment(\.subscriptionDetailOpen, UserSubscriptionDetailOpenAction { id in
             guard path.last != .subscription(id) else { return }
             path.append(.subscription(id))
@@ -266,6 +266,8 @@ struct AIChatView: View {
         ) { signIn() }
         // 聊天页是全屏盖住的，根导航的说明弹层盖不上来，由这里弹
         .aiProcessingConsentSheet(voice, isEnabled: true)
+        // 全局的轻提示同样盖不上来：同意时顺手打开「帮忙改进 AI」，送的点数到账在这里说一声
+        .appToastCenterHost()
         .alert(text("voice.undo.failed"), isPresented: undoFailureBinding) {
             Button(text("common.close"), role: .cancel) {}
         }
@@ -458,7 +460,9 @@ struct AIChatView: View {
             if !snapshot.imageFileNames.isEmpty {
                 AIChatImageGrid(fileNames: snapshot.imageFileNames, isScanning: isProcessing)
             }
-            if !snapshot.userText.isEmpty {
+            if snapshot.isScreenshotBookkeeping {
+                AIChatScreenshotTag()
+            } else if !snapshot.userText.isEmpty {
                 AIChatUserBubble(text: snapshot.userText, isUndone: snapshot.isUndone)
             }
             AIChatTurnResultView(
@@ -471,7 +475,7 @@ struct AIChatView: View {
                 onEntranceFinished: { finishEntrance(of: row) }
             )
             if isProcessing, let status = processingStatus(of: row) {
-                AIChatThinkingIndicator(text: status)
+                AIChatThinkingIndicator(text: status, isDeepSeek: row.liveTurn?.tier == .deepseek)
             }
             if let turn = row.liveTurn, let session {
                 liveControls(turn: turn, session: session)

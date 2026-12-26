@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>截图记账 · 给 AI 的补充</title>
+<style>
+@font-face { font-family:"NY"; src:url("file:///System/Library/Fonts/NewYork.ttf"); }
+body { --paper:#F2EFE7; --ink:#17181A; --onink:#F2EFE7; --l2:rgba(60,60,67,.66); --l3:rgba(60,60,67,.32); --line:rgba(23,24,26,.85); --fill:rgba(23,24,26,.06); --desk:#DCD9D1; }
+body.dark { --paper:#1B1C1E; --ink:#F2EFE7; --onink:#17181A; --l2:rgba(235,235,245,.62); --l3:rgba(235,235,245,.3); --line:rgba(242,239,231,.8); --fill:rgba(242,239,231,.09); --desk:#060607; }
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--desk);color:var(--ink);font-family:-apple-system,"PingFang SC",sans-serif;padding:26px 32px 60px}
+.serif{font-family:"NY","Songti SC",serif}
+h1{font-size:22px}
+.lead{font-size:13.5px;line-height:1.75;opacity:.8;max-width:900px;margin:6px 0 14px}
+.bar{margin-bottom:20px}
+.bar button{font:inherit;font-size:13px;padding:7px 14px;border-radius:16px;border:1px solid var(--l3);background:transparent;color:var(--ink);cursor:pointer}
+.row{display:flex;gap:40px;flex-wrap:wrap}
+.col{width:393px}
+.label{font-size:15px;font-weight:600;min-height:62px}
+.label small{display:block;font-weight:400;font-size:12.5px;line-height:1.6;opacity:.75;margin-top:3px}
+.phone{width:393px;height:760px;border-radius:44px;background:var(--paper);position:relative;overflow:hidden;box-shadow:0 0 0 8px #1a1a1a,0 18px 46px rgba(0,0,0,.25);padding:58px 20px 24px}
+.nav{position:absolute;left:0;right:0;top:0;height:58px;padding:16px 16px 0;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600}
+.nb{width:36px;height:36px;border-radius:18px;background:var(--fill);display:grid;place-items:center;border:0;color:var(--ink);font:inherit;cursor:pointer}
+.nb svg{width:18px;height:18px}
+.nb[disabled]{opacity:.3}
+.sec{font-size:14.5px;font-weight:600;color:var(--l2);margin:18px 4px 10px}
+.box{position:relative}
+.box>svg.hd{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.mode{display:flex;gap:12px;padding:14px 12px}
+.mode .c{width:22px;height:22px;border-radius:50%;border:1.6px solid var(--l2);flex:none;margin:1px 2px;display:grid;place-items:center}
+.mode .c.on{background:var(--ink);border-color:var(--ink);color:var(--onink)}
+.mode b{font-size:15px;font-weight:600;display:block;margin-bottom:4px}
+.mode p{font-size:13px;line-height:1.5;color:var(--l2)}
+.mode .pt{font-size:13px;font-weight:600;margin-top:4px}
+.hr{height:1px;background:var(--l3);opacity:.6;margin-left:50px}
+.entry{display:flex;align-items:center;gap:10px;padding:13px 14px 13px 50px;font-size:15px;cursor:pointer}
+.entry .v{margin-left:auto;color:var(--l2);font-size:14px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{color:var(--l3);flex:none}
+.foot{font-size:13px;line-height:1.55;color:var(--l2);margin:10px 4px 0}
+.title{font-size:20px;font-weight:600;margin:14px 4px 6px}
+.sub{font-size:14px;line-height:1.55;color:var(--l2);margin:0 4px 14px}
+textarea{width:100%;height:128px;border:0;outline:0;background:transparent;resize:none;font:inherit;font-size:16px;line-height:1.6;color:var(--ink);padding:14px 16px 30px;display:block}
+textarea::placeholder{color:var(--l3)}
+.meta{position:absolute;left:16px;right:14px;bottom:9px;display:flex;justify-content:space-between;font-size:12.5px;color:var(--l2);font-variant-numeric:tabular-nums}
+.meta button{font:inherit;border:0;background:none;color:var(--ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.eg{display:flex;align-items:center;gap:10px;padding:11px 4px;font-size:15px;border-bottom:1px dashed var(--l3);cursor:pointer}
+.eg span{margin-left:auto;color:var(--l2);font-size:18px;line-height:1}
+.fold{display:flex;align-items:center;gap:8px;margin:20px 4px 0;font-size:15px;font-weight:600;cursor:pointer}
+.fold i{margin-left:auto;font-style:normal;color:var(--l2);transition:transform .25s}
+.fold.open i{transform:rotate(180deg)}
+.def{font-size:13.5px;line-height:1.75;color:var(--l2);margin:8px 4px 0;padding-left:12px;border-left:2px solid var(--l3);display:none}
+.fold.open + .def{display:block}
+.toast{position:absolute;left:50%;top:64px;transform:translate(-50%,-14px);background:var(--ink);color:var(--onink);font-size:14px;padding:9px 16px;border-radius:20px;opacity:0;transition:.25s;white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.shot{width:104px;height:150px;border-radius:14px;border:1px solid var(--l3);margin-left:auto;padding:16px 10px;text-align:center;font-size:9px;color:var(--l2);background:var(--fill)}
+.shot b{display:block;font-size:17px;color:var(--ink);margin:6px 0}
+.tag{display:flex;justify-content:flex-end;gap:5px;align-items:center;font-size:12.5px;color:var(--l2);margin-top:6px}
+.bubble{background:var(--fill);border-radius:18px;padding:10px 14px;font-size:14.5px;line-height:1.55;margin:8px 0 0 50px}
+.res{padding:12px 14px;margin-top:12px;display:flex;align-items:center;font-size:14.5px;margin-right:50px}
+.res em{font-style:normal;margin-left:auto}
+.res small{display:block;color:var(--l2);font-size:12px;margin-top:2px}
+.cap{font-size:12.5px;font-weight:600;color:var(--l2);margin:20px 0 10px;text-align:center}
+</style></head><body>
+<h1>截图记账 · 给 AI 的补充</h1>
+<p class="lead">芽豆自己的那段话只能看、不能改；用户在下面写自己的补充，每次 AI 识别截图时一起发过去，不多扣点数。清空补充就是恢复默认。选「本机识别」时不显示这一行。</p>
+<div class="bar"><button onclick="document.body.classList.toggle('dark')">浅色 / 深色</button></div>
+<div class="row">
+ <div class="col"><div class="label">1 · 入口<small>截图记账设置页，AI 识别下面多一行，写了就显示开头几个字。</small></div>
+  <div class="phone"><div class="nav"><button class="nb" data-i="back"></button>截图记账<span style="width:36px"></span></div>
+   <div class="sec">识别方式</div>
+   <div class="box" data-box>
+    <div class="mode"><div class="c on"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.4 4.8 9 10 3.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><b>AI 识别</b><p>各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，没认出账单也扣。</p><div class="pt">每张截图扣 2 点 · 余额可截 61 张</div></div></div>
+    <div class="hr"></div>
+    <div class="entry">给 AI 的补充<span class="v" id="entryValue">没写</span><span class="chev" data-i="chev"></span></div>
+    <div class="hr" style="margin-left:0;opacity:.9"></div>
+    <div class="mode"><div class="c"></div><div><b>本机识别</b><p>不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，认不准的弹窗问你。</p></div></div>
+   </div>
+   <p class="foot">目前是 Beta 版，偶尔会认错，记好的账可以在 App 里改。</p>
+  </div></div>
+ <div class="col"><div class="label">2 · 补充页<small>可以点：点例子会填进去，右上角保存；没改时保存是灰的。</small></div>
+  <div class="phone"><div class="nav"><button class="nb" data-i="back"></button>给 AI 的补充<button class="nb" id="save" data-i="check" disabled></button></div>
+   <div class="toast" id="toast">已保存，下次截图就按这个来</div>
+   <div class="title serif">你有自己的记法？告诉 AI</div>
+   <p class="sub">AI 认截图时会一起看，不多扣点数。</p>
+   <div class="box" data-box><textarea id="note" maxlength="200" placeholder="比如：便利店都算餐饮"></textarea><div class="meta"><button id="clear" style="visibility:hidden">清空</button><span id="count" style="margin-left:auto">0/200</span></div></div>
+   <div class="sec">可以这样写</div>
+   <div class="eg">便利店都算餐饮<span>+</span></div>
+   <div class="eg">转给妈妈的归到人情<span>+</span></div>
+   <div class="eg">写着“一卡通”的都算交通<span>+</span></div>
+   <div class="fold" id="fold">芽豆默认告诉 AI 的话<i>⌄</i></div>
+   <div class="def">这是我刚付款或收款的截图，直接把这笔记下来，不要追问。账户按截图里的付款方式选（零钱、余额、哪张银行卡和尾号等）；账户还是拿不准就按最可能的记；分类按商家和用途挑最接近的，别随手归到「其他」；现有分类都对不上，就建议一个新分类。支出还是收入真的看不出来就别填，我自己选。截图里没有付款或收款记录的话，什么都别记，直接告诉我。</div>
+  </div></div>
+ <div class="col"><div class="label">3 · 对话记录<small>上面是现在的样子，下面是改后：只留图片和「截图记账」。</small></div>
+  <div class="phone"><div class="nav"><button class="nb" data-i="back"></button>AI 对话<span style="width:36px"></span></div>
+   <div class="cap" style="margin-top:8px">现在</div>
+   <div class="shot">支付成功<b class="serif">¥18.00</b>阿强小铺</div>
+   <div class="bubble">这是我刚付款或收款的截图，直接把这笔记下来，不要追问。账户按截图里的付款方式选（零钱、余额、哪张银行卡和尾号等）；账户还是拿不准就按最可能的记；分类按商家和用途挑最接近的，别随手归到「其他」；现有分类都对不上，就建议一个新分类。……</div>
+   <div class="cap">改后</div>
+   <div class="shot">支付成功<b class="serif">¥18.00</b>阿强小铺</div>
+   <div class="tag"><span data-i="view"></span>截图记账</div>
+   <div class="box res" data-box><div>阿强小铺<small>微信</small></div><em class="serif">¥18.00</em></div>
+  </div></div>
+</div>
+<script>
+const I={back:'<svg viewBox="0 0 18 18"><path d="M11 3 5 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',check:'<svg viewBox="0 0 18 18"><path d="M3.5 9.6 7.4 13.4 14.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',chev:'<svg width="8" height="13" viewBox="0 0 8 13"><path d="M1.5 1.5 6.5 6.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',view:'<svg width="13" height="13" viewBox="0 0 14 14" style="display:block"><path d="M1 4V1h3M10 1h3v3M13 10v3h-3M4 13H1v-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=I[e.dataset.i]);
+// 手绘框：四边各抖一点
+document.querySelectorAll('[data-box]').forEach((b,n)=>{const w=b.offsetWidth,h=b.offsetHeight,r=18,j=i=>Math.sin(i*2.7+n*1.9)*1.1;
+ const d=`M${r} ${1+j(1)} Q${w/2} ${j(2)} ${w-r} ${1+j(3)} Q${w-1} ${1+j(4)} ${w-1+j(5)} ${r} Q${w+j(6)} ${h/2} ${w-1+j(7)} ${h-r} Q${w-1} ${h-1} ${w-r} ${h-1+j(8)} Q${w/2} ${h+j(9)} ${r} ${h-1+j(10)} Q1 ${h-1} ${1+j(11)} ${h-r} Q${j(12)} ${h/2} ${1+j(13)} ${r} Q1 1 ${r+3} ${1+j(14)}`;
+ b.insertAdjacentHTML('beforeend',`<svg class="hd" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="var(--line)" stroke-width="1.3" stroke-linecap="round"/></svg>`)});
+const $=i=>document.getElementById(i),note=$('note');let saved='';
+function sync(){$('count').textContent=note.value.length+'/200';$('clear').style.visibility=note.value?'visible':'hidden';$('save').disabled=note.value.trim()===saved}
+note.oninput=sync;$('clear').onclick=()=>{note.value='';sync()};
+document.querySelectorAll('.eg').forEach(e=>e.onclick=()=>{const t=e.firstChild.textContent;if(note.value.includes(t))return;const v=(note.value.trim()?note.value.trim()+'\n':'')+t;if(v.length<=200){note.value=v;sync()}});
+$('save').onclick=()=>{saved=note.value.trim();$('entryValue').textContent=saved?saved.replace(/\n/g,'；'):'没写';sync();$('toast').textContent=saved?'已保存，下次截图就按这个来':'已恢复默认';$('toast').classList.add('on');setTimeout(()=>$('toast').classList.remove('on'),1800)};
+$('fold').onclick=()=>$('fold').classList.toggle('open');
+if(location.search.includes('filled')){document.querySelectorAll('.eg')[0].click();document.querySelectorAll('.eg')[1].click();$('save').onclick();$('fold').click()}
+if(location.search.includes('dark'))document.body.classList.add('dark');
+</script></body></html>

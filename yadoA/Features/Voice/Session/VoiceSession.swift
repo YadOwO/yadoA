@@ -20,6 +20,9 @@ enum VoiceSessionFailure: Equatable {
     /// AI 点数不足。
     case insufficientPoints
 
+    /// 会员专属的模型，当前账号不是会员；下一句会换回别的模型（见 `AIPointsStore.noteMembersOnlyRefused()`）。
+    case membershipRequired
+
     /// AI 今天有点忙（全站总量已用完），稍后再试。
     case capacityExhausted
 
@@ -83,7 +86,7 @@ final class VoiceSession {
         /// 稳定标识。
         let id = UUID()
 
-        /// 用户说的话（或点选的候选项文字）；只发图片时为空。
+        /// 用户说的话（或点选的候选项文字）；只发图片、快捷指令截图记账时为空。
         let userText: String
 
         /// 这一轮附带的图片文件名，文件保存在 `AIChatImageStore`。
@@ -97,6 +100,9 @@ final class VoiceSession {
 
         /// 处理中进行到哪一步。
         var phase: Phase = .thinking
+
+        /// 这一轮用的模型档位；没带档位、或没发出请求时为 nil。聊天页据此换等待时的样子。
+        var tier: AIModelTier?
 
         /// 本轮查询汇总的结果；不改动数据，只用于展示。
         var insights: [AIChatInsight] = []
@@ -190,6 +196,8 @@ final class VoiceSession {
     /// 读取当前账号是否是会员，交给工具执行器判断免费版的新建上限；每次新建时现读。
     private let isMember: () -> Bool
     private let highlight: HomeRecentEntryHighlight
+    /// 「记住的习惯」：发请求时带上，用户在这里改了分类、账户时学；为 nil 时不带也不学。
+    private let habits: BookkeepingHabitStore?
     private let now: () -> Date
     /// 写入「语音耗时」的记录；未启用语音耗时（`VoiceTimingFeature.isEnabled`）时为空，不保存耗时。
     private let timingStore: VoiceTimingStore?
@@ -199,6 +207,13 @@ final class VoiceSession {
 
     /// 每轮处理结束（会话没在等待期间被结束）时回调，传入结束的这一轮；根导航据此给评分弹窗记天数。为 nil 时不回调。
     var onTurnFinished: (@MainActor (Turn) -> Void)?
+
+    /// AI 处理完一轮时回调，带上这一轮的材料（说的话、当时的账户和分类、记上的流水），供点赞点踩用；没得到 AI 结果的不回调。
+    /// 材料里有用户的原话，接的人要先遮好再存。为 nil 时不回调。
+    var onTurnMaterial: (@MainActor (AIFeedbackMaterial) -> Void)?
+
+    /// 用户撤销一轮后回调，传入那一轮的标识。为 nil 时不回调。
+    var onTurnUndone: (@MainActor (UUID) -> Void)?
 
     /// 界面语言，决定分类名称、结果提示和 AI 回复的语言。
     var locale: Locale
@@ -218,6 +233,7 @@ final class VoiceSession {
     ///   - highlight: 首页变更提示通道；为空时用 App 共用的那一个。
     ///   - timingStore: 耗时记录；为空时启用了语音耗时则使用 App 共用的记录，否则不保存。
     ///   - history: 对话记录；为空时不保存。
+    ///   - habits: 「记住的习惯」；为空时不带给 AI，也不学。
     ///   - now: 时间源。
     init(
         container: ModelContainer,
@@ -229,6 +245,7 @@ final class VoiceSession {
         highlight: HomeRecentEntryHighlight? = nil,
         timingStore: VoiceTimingStore? = nil,
         history: AIChatHistoryStore? = nil,
+        habits: BookkeepingHabitStore? = nil,
         now: @escaping () -> Date = { .now }
     ) {
         self.container = container
@@ -241,6 +258,7 @@ final class VoiceSession {
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的共用记录，所以在初始化体内取默认值
         self.timingStore = timingStore ?? (VoiceTimingFeature.isEnabled ? .shared : nil)
         self.history = history
+        self.habits = habits
         self.now = now
     }
 
@@ -266,7 +284,7 @@ final class VoiceSession {
 
     /// 读取当前上下文，供语音识别取专有名词。
     func currentContext() -> VoiceSessionContext {
-        VoiceSessionContext.make(container: container, locale: locale)
+        VoiceSessionContext.make(container: container, locale: locale, habits: habits?.activeHabits ?? [])
     }
 
     /// 发送用户的一句话并处理到本轮结束。
@@ -278,13 +296,15 @@ final class VoiceSession {
     ///   - images: 随这句话发送的图片；有图片时文字可以为空。
     ///   - scope: 这句话从哪个入口发出，决定用哪边选的模型档位；同一个对话段里两边的句子可以用不同档位。
     ///   - source: 这句话的来源，用于点数明细的标题；不传时按 `VoiceSession.inputSource(images:speechFinalizeDuration:)` 推断。
+    ///   - screenshot: 快捷指令截图记账时传，要和 `images` 一起。这时 `rawText` 是默认说明，不是用户说的话，不记进这一轮的 `userText`。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
         speechFinalizeDuration: Duration? = nil,
         images: [VoiceImageUpload] = [],
         scope: AIModelScope = .quickVoice,
-        source: VoiceInputSource? = nil
+        source: VoiceInputSource? = nil,
+        screenshot: VoiceScreenshotRequest? = nil
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -301,8 +321,10 @@ final class VoiceSession {
         }
 
         let turnGeneration = generation
+        // 这一句是在回答追问时，留下问的是什么、上一句说的是什么，光看「30」看不出在说什么
+        let answeredTurn = isAwaitingAnswer ? turns.last : nil
         let turnID = appendTurn(Turn(
-            userText: text,
+            userText: screenshot == nil ? text : "",
             imageFileNames: images.map(\.fileName),
             createdAt: now(),
             eventStartIndex: events.count
@@ -314,10 +336,17 @@ final class VoiceSession {
             return
         }
         isProcessing = true
+        let source = source ?? Self.inputSource(images: images, speechFinalizeDuration: speechFinalizeDuration)
+        /// 这一轮第一次发出的请求：账户、分类是记账之前的样子。
+        var firstRequest: VoiceSessionTurnRequest?
         defer {
             if turnGeneration == generation {
                 isProcessing = false
                 lastActivityAt = now()
+                // 要在去掉图片、写记录之前：材料取自这一轮的事件
+                if let firstRequest {
+                    reportMaterial(turnID, request: firstRequest, source: source, hasImages: !images.isEmpty, answeredTurn: answeredTurn)
+                }
                 // 追问时模型还要看图片才能接着处理，等回答之后再去掉；回答失败、可以重发时也留着
                 if !isAwaitingAnswer, latestTurn?.isInContext == true {
                     removeImagesFromEvents()
@@ -334,7 +363,7 @@ final class VoiceSession {
         let billingTurnID = UUID()
         // 档位与计费轮次一起在这句开始时确定：处理期间用户换了档位，续步仍沿用，否则服务端会判为不一致
         let tier = modelTier(scope)
-        let source = source ?? Self.inputSource(images: images, speechFinalizeDuration: speechFinalizeDuration)
+        updateTurn(turnID) { $0.tier = tier }
         let turnStartedAt = VoiceTimingClock.now
         let signposter = VoiceTimingLog.signposter
         let turnSignpost = signposter.beginInterval("VoiceTurn", id: signposter.makeSignpostID(), "turn \(turnIndex)")
@@ -352,13 +381,14 @@ final class VoiceSession {
                 )
             }
         }
-        events.append(userEvent(text: text, selectedOption: selectedOption, images: images))
+        events.append(userEvent(text: text, selectedOption: selectedOption, images: images, screenshot: screenshot))
 
         let executor = makeExecutor()
         do {
             for requestIndex in 1...Self.maxRequestsPerTurn {
                 let requestStartedAt = VoiceTimingClock.now
                 let request = makeRequest(source: source)
+                if firstRequest == nil { firstRequest = request }
                 let buildMs = VoiceTimingClock.milliseconds(since: requestStartedAt)
                 let trace = VoiceRequestTrace(sessionID: sessionID.uuidString, turn: turnIndex, request: requestIndex)
                 let requestSignpost = signposter.beginInterval(
@@ -438,6 +468,7 @@ final class VoiceSession {
             events.append(.toolCall(call))
             events.append(.toolResult(execution.result))
             isAllSucceeded = isAllSucceeded && execution.result.output.isSuccess
+            learnHabits(from: call, change: execution.change?.entryChange)
             if !execution.result.output.isSuccess {
                 updateTurn(turnID) { $0.isPartiallyCompleted = true }
             }
@@ -478,6 +509,10 @@ final class VoiceSession {
             hasUndoFailure = true
             return
         }
+        // 撤销的新增、修改上选过的分类和账户不算习惯
+        for change in turn.changes.compactMap(\.entryChange) where change.kind != .deleted {
+            habits?.forget(transactionID: change.transactionID)
+        }
         events.removeSubrange(turn.eventStartIndex...)
         updateTurn(turn.id) {
             $0.isUndone = true
@@ -485,6 +520,7 @@ final class VoiceSession {
         }
         lastActivityAt = now()
         saveToHistory(turn.id)
+        onTurnUndone?(turn.id)
         if turn.changes.contains(where: { $0.subscriptionChange != nil }) {
             rescheduleSubscriptionReminders(requestsAuthorization: false)
         }
@@ -517,12 +553,7 @@ final class VoiceSession {
     ///   - accountID: 用户选的账户。
     /// - Returns: 是否改成功；处理中、这一轮已撤销、流水或账户不可用时为 false，数据不变。
     func confirmInferredAccount(turnID: UUID, changeID: UUID, accountID: UUID) -> Bool {
-        guard !isProcessing,
-              let turn = turns.first(where: { $0.id == turnID }),
-              !turn.isUndone,
-              let changeIndex = turn.changes.firstIndex(where: { $0.id == changeID }),
-              let entry = turn.changes[changeIndex].entryChange,
-              entry.kind == .created,
+        guard let (changeIndex, entry) = editableCreatedEntry(turnID: turnID, changeID: changeID),
               entry.inferredFields.contains(.account)
         else { return false }
         let executor = makeExecutor()
@@ -534,6 +565,9 @@ final class VoiceSession {
         rewriteCreateEvent(transactionID: entry.transactionID) { input in
             input.accountId = accountID.uuidString
             input.inferredFields.removeAll { $0 == .account }
+        }
+        if let chosen = habitEntry(entry.transactionID) {
+            habits?.learnAccount(of: chosen, source: .edited, at: now())
         }
         // 仍是原来那次新增：撤销照旧删除这笔，只有展示内容跟着变
         let confirmed = VoiceEntryChange(
@@ -566,45 +600,113 @@ final class VoiceSession {
     ///   - changeID: 这笔流水的改动标识。
     /// - Returns: 是否成功；处理中、这一轮已撤销、没有建议或流水不可用时为 false。
     func createSuggestedCategory(turnID: UUID, changeID: UUID) -> Bool {
+        guard let (changeIndex, entry) = editableCreatedEntry(turnID: turnID, changeID: changeID),
+              entry.inferredFields.contains(.category),
+              let name = entry.suggestedCategoryName
+        else { return false }
+        guard let categoryKey = makeExecutor().suggestedCategoryKey(named: name, for: entry.transactionID),
+              settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: nil, categoryKey: categoryKey) != nil
+        else { return false }
+        // 点了新建就是用户定的：下次同一个商家直接归进去
+        if let chosen = habitEntry(entry.transactionID) {
+            habits?.learnCategory(of: chosen, source: .edited, at: now())
+        }
+        return true
+    }
+
+    /// 从这次工具调用里学习惯：用户让 AI 改的那笔，改到哪里就记到哪里；截图新记的一笔，盯着它的付款方式。
+    ///
+    /// AI 新记时自己选的分类、账户不学，那不是用户定的。
+    private func learnHabits(from call: VoiceToolCall, change: VoiceEntryChange?) {
+        guard let habits, let change else { return }
+        switch (call, change.inverse) {
+        case let (.createTransaction(_, input), _):
+            if let method = input.paymentMethod {
+                habits.trackPaymentMethod(method, transactionID: change.transactionID)
+            }
+        case let (.updateTransaction, .replace(previous)):
+            if let current = habitEntry(change.transactionID) {
+                habits.learnEdit(from: BookkeepingHabitEntry(previous), to: current, at: now())
+            }
+        default:
+            break
+        }
+    }
+
+    /// 一笔流水现在的样子，学习惯时用；读不出来或不是收支时为 nil。
+    private func habitEntry(_ transactionID: UUID) -> BookkeepingHabitEntry? {
+        let context = container.makeManualSaveContext()
+        return withExtendedLifetime(context) {
+            (try? context.transaction(id: transactionID)).flatMap { BookkeepingHabitEntry(transaction: $0) }
+        }
+    }
+
+    /// 用户给一笔新记的流水定下收支或分类：在本机直接改，不请求模型、不扣点，也不新增一轮。
+    ///
+    /// 截图记账在后台弹窗问到答案后用。和确认账户一样改写会话记录里当初的那次新增，对话记录里看到的也是改过的样子。
+    ///
+    /// - Parameters:
+    ///   - turnID: 这笔流水所在的一轮。
+    ///   - changeID: 这笔流水的改动标识。
+    ///   - type: 用户选的收支；为 nil 时不改。换了方向时要同时给出新方向的分类。
+    ///   - categoryKey: 用户选的分类；为 nil 时不改。
+    /// - Returns: 改过之后的这笔新增；处理中、这一轮已撤销或流水不可用时为 nil，数据不变。
+    func confirmInferredCategory(
+        turnID: UUID,
+        changeID: UUID,
+        type: VoiceEntryType?,
+        categoryKey: String?
+    ) -> VoiceEntryChange? {
+        guard let (changeIndex, entry) = editableCreatedEntry(turnID: turnID, changeID: changeID) else { return nil }
+        return settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: type, categoryKey: categoryKey)
+    }
+
+    /// 找到一笔还能就地改的新记流水：没有在处理下一句、这一轮没撤销，并且这项改动是新增流水。
+    ///
+    /// - Parameters:
+    ///   - turnID: 这笔流水所在的一轮。
+    ///   - changeID: 这笔流水的改动标识。
+    /// - Returns: 改动在这一轮里的位置和这笔新增；不能改时为 nil。
+    private func editableCreatedEntry(turnID: UUID, changeID: UUID) -> (changeIndex: Int, entry: VoiceEntryChange)? {
         guard !isProcessing,
               let turn = turns.first(where: { $0.id == turnID }),
               !turn.isUndone,
               let changeIndex = turn.changes.firstIndex(where: { $0.id == changeID }),
               let entry = turn.changes[changeIndex].entryChange,
-              entry.kind == .created,
-              entry.inferredFields.contains(.category),
-              let name = entry.suggestedCategoryName
-        else { return false }
-        let executor = makeExecutor()
-        guard let categoryKey = executor.suggestedCategoryKey(named: name, for: entry.transactionID) else { return false }
-        let execution = executor.execute(.updateTransaction(id: UUID().uuidString, input: VoiceUpdateTransactionInput(
+              entry.kind == .created
+        else { return nil }
+        return (changeIndex, entry)
+    }
+
+    /// 改一笔新记流水的收支、分类，并让会话记录、这一轮的结果和对话记录都跟着变；没改成时为 nil，数据不变。
+    private func settleCreatedEntry(
+        _ entry: VoiceEntryChange,
+        at changeIndex: Int,
+        turnID: UUID,
+        type: VoiceEntryType?,
+        categoryKey: String?
+    ) -> VoiceEntryChange? {
+        let execution = makeExecutor().execute(.updateTransaction(id: UUID().uuidString, input: VoiceUpdateTransactionInput(
             id: entry.transactionID.uuidString,
-            patch: VoiceTransactionPatch(categoryId: categoryKey)
+            patch: VoiceTransactionPatch(type: type, categoryId: categoryKey)
         )))
-        guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return false }
+        guard execution.result.output.isSuccess, let updated = execution.change?.entryChange else { return nil }
+        var confirmed: Set<VoiceInferredField> = []
+        if type != nil { confirmed.insert(.type) }
+        if categoryKey != nil { confirmed.insert(.category) }
         rewriteCreateEvent(transactionID: entry.transactionID) { input in
-            input.categoryId = categoryKey
-            input.inferredFields.removeAll { $0 == .category }
-            input.suggestedCategoryName = nil
+            if let type { input.type = type }
+            if let categoryKey {
+                input.categoryId = categoryKey
+                input.suggestedCategoryName = nil
+            }
+            input.inferredFields.removeAll { confirmed.contains($0) }
         }
-        // 仍是原来那次新增：撤销照旧删除这笔。没写备注时这一行用分类名称称呼，跟着换成新分类
-        let moved = VoiceEntryChange(
-            id: entry.id,
-            kind: entry.kind,
-            transactionID: entry.transactionID,
-            transactionDay: entry.transactionDay,
-            row: updated.row,
-            accountName: entry.accountName,
-            label: updated.label,
-            formattedAmount: entry.formattedAmount,
-            inferredFields: entry.inferredFields.filter { $0 != .category },
-            inverse: entry.inverse,
-            highlight: entry.highlight
-        )
-        updateTurn(turnID) { $0.changes[changeIndex] = .entry(moved) }
+        let settled = entry.confirming(confirmed, with: updated)
+        updateTurn(turnID) { $0.changes[changeIndex] = .entry(settled) }
         lastActivityAt = now()
         saveToHistory(turnID)
-        return true
+        return settled
     }
 
     /// 读取今天的收支概况，聊天页顶部显示。
@@ -709,6 +811,55 @@ final class VoiceSession {
         return false
     }
 
+    /// 把这一轮的材料交给 `onTurnMaterial`；没能完成、没有 AI 结果的不交。
+    ///
+    /// - Parameters:
+    ///   - id: 本轮标识。
+    ///   - request: 这一轮第一次发出的请求。
+    ///   - source: 这一句的来源。
+    ///   - hasImages: 是否带图片。
+    ///   - answeredTurn: 这一句在回答哪一轮的追问；不是回答追问时为 nil。
+    private func reportMaterial(
+        _ id: UUID,
+        request: VoiceSessionTurnRequest,
+        source: VoiceInputSource,
+        hasImages: Bool,
+        answeredTurn: Turn?
+    ) {
+        guard let onTurnMaterial, let turn = turns.first(where: { $0.id == id }), turn.failure == nil,
+              turn.outcome != .processing
+        else { return }
+        onTurnMaterial(AIFeedbackMaterial(
+            turnID: id,
+            createdAt: turn.createdAt,
+            text: turn.userText,
+            hasImages: hasImages,
+            previousText: answeredTurn.map(\.userText).flatMap { $0.isEmpty ? nil : $0 },
+            question: answeredTurn?.displayText,
+            reply: turn.displayText,
+            request: request,
+            source: source,
+            tier: turn.tier ?? .appDefault,
+            created: turn.isInContext ? createdEntries(from: turn.eventStartIndex) : []
+        ))
+    }
+
+    /// 会话记录里从某一条开始、顺利记上的流水：流水 ID 和 AI 给的参数。
+    ///
+    /// - Parameter startIndex: 从第几条事件开始看。
+    private func createdEntries(from startIndex: Int) -> [(transactionID: UUID, input: VoiceCreateTransactionInput)] {
+        // 每个工具调用后面紧跟它的执行结果
+        events.indices.dropFirst(startIndex).dropLast().compactMap { index in
+            guard case let .toolCall(.createTransaction(id, input)) = events[index],
+                  case let .toolResult(result) = events[index + 1],
+                  result.toolCallId == id,
+                  case let .created(createdID) = result.output,
+                  let transactionID = UUID(uuidString: createdID)
+            else { return nil }
+            return (transactionID, input)
+        }
+    }
+
     /// 改写会话记录里新增这笔流水的那次调用，例如换成用户确认的账户、新建的分类，并去掉对应的待确认标记。
     ///
     /// - Parameters:
@@ -731,13 +882,19 @@ final class VoiceSession {
     }
 
     /// 生成用户这句话的事件；只发图片时用一句默认说明，服务端要求文字不能为空。
-    private func userEvent(text: String, selectedOption: VoiceAskOption?, images: [VoiceImageUpload]) -> VoiceSessionEvent {
+    private func userEvent(
+        text: String,
+        selectedOption: VoiceAskOption?,
+        images: [VoiceImageUpload],
+        screenshot: VoiceScreenshotRequest?
+    ) -> VoiceSessionEvent {
         guard !images.isEmpty else { return .user(text: text, selectedOptionId: selectedOption?.id) }
         return .userWithImages(
             text: text.isEmpty ? AccountLocalization.string("voice.chat.image.prompt", locale: locale) : text,
             images: images.map {
                 VoiceSessionImage(data: $0.data.base64EncodedString(), mediaType: VoiceImageUpload.mediaType)
-            }
+            },
+            screenshot: screenshot
         )
     }
 
@@ -745,7 +902,7 @@ final class VoiceSession {
     private func removeImagesFromEvents() {
         let note = AccountLocalization.string("voice.chat.image.contextNote", locale: locale)
         events = events.map { event in
-            guard case let .userWithImages(text, _) = event else { return event }
+            guard case let .userWithImages(text, _, _) = event else { return event }
             let maxTextLength = VoiceSessionLimits.maxUserTextLength - note.count
             return .user(text: String(text.prefix(maxTextLength)) + note, selectedOptionId: nil)
         }
@@ -803,6 +960,9 @@ final class VoiceSession {
             events: events,
             currency: context.currencyCode,
             accountTemplates: context.accountTemplates,
+            noteHabits: context.noteHabits,
+            // 只有看得到图片时才用得上付款方式
+            paymentHabits: events.contains(where: \.hasImages) ? context.paymentHabits : [],
             source: source
         )
     }
@@ -943,6 +1103,7 @@ final class VoiceSession {
         case let .rateLimited(isDaily): .rateLimited(isDaily: isDaily)
         case .sessionTooLong: .sessionTooLong
         case .insufficientPoints: .insufficientPoints
+        case .membershipRequired: .membershipRequired
         case .capacityExhausted: .capacityExhausted
         case .aiPaused: .aiPaused
         case .turnInvalid: .turnInvalid
@@ -976,12 +1137,20 @@ enum VoiceSessionSummary {
     /// - Parameters:
     ///   - changes: 本轮的改动，按执行顺序排列。
     ///   - locale: 文案使用的语言环境。
-    ///   - includesAccount: 每笔流水后面是否带上账户，例如「星巴克 ¥25.00（微信）」；截图记账的通知用，聊天页不带。
+    ///   - includesCategory: 每笔流水后面是否带上分类，例如「星巴克 ¥25.00（餐饮）」；没写备注、已经用分类称呼的不重复写。
+    ///   - includesAccount: 每笔流水后面是否带上账户；两样都带时是「星巴克 ¥25.00（餐饮 · 微信）」。截图记账的通知用，聊天页都不带。
     /// - Returns: 本地化提示；没有改动时为「这句话我没能处理」一类的兜底文案。
-    static func text(for changes: [VoiceChange], locale: Locale, includesAccount: Bool = false) -> String {
+    static func text(
+        for changes: [VoiceChange],
+        locale: Locale,
+        includesCategory: Bool = false,
+        includesAccount: Bool = false
+    ) -> String {
         let entries = changes.compactMap(\.entryChange)
         func item(_ change: VoiceEntryChange) -> Item {
             var item = Item(change)
+            // 首页行的副行就是分类名称，没写备注时为 nil：这时主行、这里的称呼已经是分类
+            if includesCategory { item.categoryName = change.row?.subtitle }
             if includesAccount { item.accountName = change.accountName }
             return item
         }
@@ -1015,6 +1184,9 @@ enum VoiceSessionSummary {
         /// 不带正负号的本地化金额。
         let formattedAmount: String
 
+        /// 跟在金额后面的分类名称，例如「餐饮」；为 nil 时不带。
+        var categoryName: String? = nil
+
         /// 跟在金额后面的账户名称，例如「微信」；为 nil 时不带。
         var accountName: String? = nil
     }
@@ -1031,12 +1203,13 @@ enum VoiceSessionSummary {
         func items(_ kind: VoiceEntryChange.Kind) -> [String] {
             changes.filter { $0.kind == kind }.map { change in
                 let item = "\(change.label) \(change.formattedAmount)"
-                guard let accountName = change.accountName, !accountName.isEmpty else { return item }
+                let details = [change.categoryName, change.accountName].compactMap { $0 }.filter { !$0.isEmpty }
+                guard !details.isEmpty else { return item }
                 return String(
                     format: AccountLocalization.string("voice.summary.item_account", locale: locale),
                     locale: locale,
                     item,
-                    accountName
+                    details.joined(separator: " · ")
                 )
             }
         }

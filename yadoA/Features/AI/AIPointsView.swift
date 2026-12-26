@@ -5,7 +5,7 @@ import UIKit
 /// “我的 › AI 点数”：当前余额、充值，点数明细、模型和隐私设置的入口，以及扣点规则。
 ///
 /// 内容按用途分组：余额卡片下先是充值（`AIPointsPurchaseSection`，登录后且有可买的商品时才出现），再是点数明细（`AICreditEntriesView`），再是快捷语音的模型（`AIModelTierView`），
-/// 然后是隐私与数据（“AI 记账说明”和“帮助改进 AI”的说明较长，各自单独一页 `AIProcessingConsentView`、`AITraceConsentView`，后者仅 dev 环境；清空本机对话记录就地完成），最后是扣点规则。
+/// 然后是隐私与数据（“AI 记账说明”和「帮忙改进 AI」的说明较长，各自单独一页 `AIProcessingConsentView`、`AIImproveView`；清空本机对话记录就地完成），最后是扣点规则。
 /// 点数分好几批、到期时间不同时，余额下的到期提示可以点开，进入到期明细（`AIPointLotsView`）。
 /// AI 对话的模型在聊天页的输入栏里单独选，本页不显示；余额是否够用、切换档位的提示都按快捷语音所用的档位算。
 ///
@@ -17,6 +17,8 @@ struct AIPointsView: View {
     @Environment(SignInPresentation.self) private var signInPresentation
     /// 当前账号的 AI 点数；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
+    /// 赞踩和「帮忙改进 AI」；预览中没有注入时为 nil，不显示那一行。
+    @Environment(AIFeedbackStore.self) private var feedback: AIFeedbackStore?
     /// 点数充值；预览中没有注入时为 nil。
     @Environment(AIPointsShop.self) private var shop: AIPointsShop?
 
@@ -69,6 +71,8 @@ struct AIPointsView: View {
             await shop?.refresh()
         }
         .task(id: authStore.isAuthenticated) { await points?.refresh() }
+        // 「帮忙改进 AI」的赠点领过没有，行尾要写；查到过就不再查。开关开着而之前没领到的，这里补领
+        .task(id: authStore.isAuthenticated) { await refreshImproveGift() }
         // 商品列表和补传没结束的交易与余额并行，StoreKit 慢不拖住余额显示
         .task(id: authStore.isAuthenticated) { await shop?.refresh() }
         .onAppear {
@@ -311,11 +315,34 @@ struct AIPointsView: View {
 
     // MARK: - 隐私与数据
 
-    /// 隐私与数据：“AI 记账说明”和“帮助改进 AI”的入口，以及清空本机对话记录。
+    /// 「帮忙改进 AI」行尾写什么：没打开、赠点还没领过时写「打开送 60 点」，在外面就看得到；其余写已打开、未打开。
+    private func improveStatus(isEnabled: Bool) -> String {
+        if isEnabled { return text("ai.improve.on") }
+        guard let gift = points?.improveGiftPoints else { return text("ai.improve.off") }
+        return AccountLocalization.formatted("ai.improve.gift.row", value: String(gift), locale: locale)
+    }
+
+    /// 「帮忙改进 AI」行尾的颜色：已打开是绿的，能领赠点时用正文的墨色，其余是灰的。
+    private func improveStatusTint(isEnabled: Bool) -> Color? {
+        if isEnabled { return Color(.ledgerGreen) }
+        return points?.improveGiftPoints == nil ? nil : Color.primary
+    }
+
+    /// 查「帮忙改进 AI」的赠点状态；开关开着但还没领到（上次没联上网）时补领，到账弹一句。
+    private func refreshImproveGift() async {
+        guard let points else { return }
+        await points.refreshImproveGift()
+        guard feedback?.isImproveEnabled == true, points.improveGiftPoints != nil else { return }
+        // 先等余额刷新完再领：领取会让还没回来的刷新作废，各批点数就不全了
+        await points.refresh()
+        guard let claimed = await points.claimImproveGift(), claimed > 0 else { return }
+        toast = .success(AccountLocalization.formatted("ai.improve.toast.gift", value: String(claimed), locale: locale))
+    }
+
+    /// 隐私与数据：“AI 记账说明”和「帮忙改进 AI」的入口，以及清空本机对话记录。
     ///
     /// “AI 记账说明”的说明和撤回开关在单独一页（`AIProcessingConsentView`），这里行尾显示是否已同意。
-    /// “帮助改进 AI”默认关闭，开关和上报说明在单独一页（`AITraceConsentView`），这里行尾显示是否开启；
-    /// 它只在提供它的环境（dev）显示，线上包不显示（见 `AuthConfig.isAITraceConsentAvailable`）。
+    /// 「帮忙改进 AI」默认关闭，开关和说明在单独一页（`AIImproveView`），这里行尾显示是否打开，还能领赠点时写送几点。
     /// 对话记录只在本机，下方说明不进云同步和备份。
     private var privacySection: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -331,18 +358,18 @@ struct AIPointsView: View {
                     }
                     .accessibilityIdentifier("ai-points-processing-consent")
 
-                    if AuthConfig.isAITraceConsentAvailable {
+                    if let feedback {
                         ProfileSettingsRowDivider()
 
-                        NavigationLink(value: ProfileRoute.aiTraceConsent) {
+                        NavigationLink(value: ProfileRoute.aiImprove) {
                             ProfileSettingsRow(
-                                titleKey: "ai.traceConsent.title",
-                                symbol: "hand.raised",
-                                value: text(points.isTraceConsented ? "ai.traceConsent.on" : "ai.traceConsent.off"),
-                                valueTint: points.isTraceConsented ? Color(.ledgerGreen) : nil
+                                titleKey: "ai.improve.title",
+                                symbol: "leaf",
+                                value: improveStatus(isEnabled: feedback.isImproveEnabled),
+                                valueTint: improveStatusTint(isEnabled: feedback.isImproveEnabled)
                             )
                         }
-                        .accessibilityIdentifier("ai-points-trace-consent")
+                        .accessibilityIdentifier("ai-points-improve")
                     }
 
                     ProfileSettingsRowDivider()

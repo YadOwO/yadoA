@@ -5,6 +5,7 @@ import Observation
 ///
 /// 模型档位（普通、精准）快捷语音和 AI 对话各选各的（见 `AIModelScope`），保存在本机，与账号无关；
 /// 没选过时默认用精准（`AIModelTier.appDefault`）。每说一句扣的点数取这句所用档位的点数。
+/// DeepSeek 是会员专属的：选之前先过一关（见 `gate(for:)`），会员到期或换了账号时先按精准发送，选择留着，条件恢复后接着用。
 ///
 /// 余额以服务端为准，只保存在内存里：进入“我的”或 AI 点数页时刷新，语音记账得到响应后用服务端带回的余额就地更新。
 /// 余额记着所属账号；刷新和语音回报都核对账号，换账号或退出登录后不会把旧账号的余额记到当前账号上。
@@ -15,7 +16,7 @@ import Observation
 /// 余额写入都编号：刷新在发起时取号，语音回报在响应回来时取号，晚到的旧刷新结果不再覆盖更新的余额。
 ///
 /// “AI 记账说明”的同意状态也按账号保存在本机（见 `isAIProcessingConsented`），没同意的账号不能把内容发给 AI；
-/// 它与“帮助改进 AI”互不影响，换账号和退出登录时都保留。
+/// 换账号和退出登录时都保留。「帮忙改进 AI」的开关不在这里，见 `AIFeedbackStore`；这里只管打开它送的点数。
 @Observable
 final class AIPointsStore {
     /// 进行中的一次刷新及其所属账号。
@@ -39,12 +40,16 @@ final class AIPointsStore {
     /// 用户在本机为各入口选的模型档位；没选过的入口不在其中，用本 App 的默认档位（精准）。与账号无关，换账号时保留。
     private(set) var selectedTiers: [AIModelScope: AIModelTier]
 
-    /// 在本机授权过“帮助改进 AI”的账号。按账号保存：同一台设备换账号时，新账号不能继承别人的授权。
-    private var traceConsentedUserIDs: Set<String>
-
     /// 在本机同意过“AI 记账说明”的账号，条目是“服务器地区:用户 ID”（见 `ServerRegion.accountKey(for:)`）。
     /// 按账号保存：同一台设备换账号时，新账号要重新同意；同一个用户 ID 换到另一套服务器时也要重新同意。
     private var aiProcessingConsentEntries: Set<String>
+
+    /// 在本机同意过把内容发给 DeepSeek 的账号，条目和 `aiProcessingConsentEntries` 一样是“服务器地区:用户 ID”。
+    private var deepSeekConsentEntries: Set<String>
+
+    /// 服务端刚拒绝过会员专属档位的账号键（403 `MEMBERSHIP_REQUIRED`）：先退回精准，免得接着说的每一句都失败。
+    /// 只存在内存里；用户重新选会员专属档位、或重开 App 后再试。
+    private var membersOnlyRefusedOwner: String?
 
     /// 签到状态；未登录或还没拿到时为 nil。刷新失败时保留上一次拿到的，签到页不会因为一次网络抖动整页清空。
     private(set) var checkInStatus: AICheckInStatus?
@@ -66,6 +71,9 @@ final class AIPointsStore {
 
     /// 本机账本记满了天数的月份，`YYYY-MM`，从旧到新；由 `LedgerGiftRefresher` 算好交来。
     private(set) var ledgerGiftEarnedMonths: [String] = []
+
+    /// 打开「帮忙改进 AI」送的点数领过没有；没登录、还没查到为 nil，这时界面先不写送多少点。
+    private(set) var improveGift: AIImproveGiftStatus?
 
     /// 在本机看过签到引导的账号。按账号保存：换个账号登录，第一次看到签到气泡时再说明一次。
     private var checkInGuideShownUserIDs: Set<String>
@@ -98,9 +106,6 @@ final class AIPointsStore {
     /// 保存所选模型档位的本机偏好。
     private let defaults: UserDefaults
 
-    /// 当前环境是否提供“帮助改进 AI”，为 false 时一律视为未授权。
-    private let isTraceConsentAvailable: Bool
-
     /// 当前是否允许联网：中国大陆地区同意隐私政策之前为 false，此时刷新直接返回，不发请求。
     private let isNetworkAllowed: () -> Bool
 
@@ -109,29 +114,26 @@ final class AIPointsStore {
     /// - Parameters:
     ///   - api: 点数查询接口。
     ///   - defaults: 保存所选模型档位的本机偏好；测试传入独立的存储。
-    ///   - isTraceConsentAvailable: 当前环境是否提供“帮助改进 AI”，默认取 `AuthConfig`，测试可以传 false 模拟线上包。
     ///   - currentUserID: 读取当前登录账号 ID 的动作。
     ///   - currentServerRegion: 读取当前服务器地区的动作，默认读登录时存下的地区。
     ///   - isNetworkAllowed: 查询当前是否允许联网的动作，默认恒为允许。
     init(
         api: AIBillingFetching,
         defaults: UserDefaults = .standard,
-        isTraceConsentAvailable: Bool = AuthConfig.isAITraceConsentAvailable,
         currentUserID: @escaping () -> String?,
         currentServerRegion: @escaping () -> ServerRegion = { ServerRegion.current },
         isNetworkAllowed: @escaping () -> Bool = { true }
     ) {
         self.api = api
         self.defaults = defaults
-        self.isTraceConsentAvailable = isTraceConsentAvailable
         self.currentUserID = currentUserID
         self.currentServerRegion = currentServerRegion
         self.isNetworkAllowed = isNetworkAllowed
         selectedTiers = AIModelScope.allCases.reduce(into: [:]) { result, scope in
             result[scope] = defaults.string(forKey: scope.storageKey).flatMap(AIModelTier.init(rawValue:))
         }
-        traceConsentedUserIDs = Set(defaults.stringArray(forKey: Self.traceConsentStorageKey) ?? [])
         aiProcessingConsentEntries = Set(defaults.stringArray(forKey: Self.aiProcessingConsentStorageKey) ?? [])
+        deepSeekConsentEntries = Set(defaults.stringArray(forKey: Self.deepSeekConsentStorageKey) ?? [])
         // 旧版本的同意记录不再算数，顺手清掉
         for key in Self.retiredAIProcessingConsentStorageKeys {
             defaults.removeObject(forKey: key)
@@ -162,12 +164,13 @@ final class AIPointsStore {
 
     /// 某个入口的请求带的档位：用户选过的档位，没选过时为本 App 的默认档位（精准）。
     ///
-    /// 这个档位服务端已停用时退回精准；精准也停用时为 nil，不带档位请求头，由服务端按它的默认档位处理。
-    /// 还没取到档位列表时先按选的或默认的档位发送。
+    /// 这个档位服务端已停用、或当前账号用不了（见 `canUse(_:)`）时退回精准；精准也停用时为 nil，不带档位请求头，
+    /// 由服务端按它的默认档位处理。还没取到档位列表时先按选的或默认的档位发送。
     ///
     /// - Parameter scope: 这句话从哪个入口发出。
     func requestTier(for scope: AIModelScope) -> AIModelTier? {
-        let preferredTier = selectedTiers[scope] ?? .appDefault
+        let selectedTier = selectedTiers[scope] ?? .appDefault
+        let preferredTier = canUse(selectedTier) ? selectedTier : .appDefault
         guard let tierList else { return preferredTier }
         if tierList.selectableTiers.contains(preferredTier) { return preferredTier }
         return tierList.selectableTiers.contains(.appDefault) ? .appDefault : nil
@@ -194,32 +197,81 @@ final class AIPointsStore {
     ///   - tier: 用户选的档位。
     ///   - scope: 入口。
     func selectTier(_ tier: AIModelTier, for scope: AIModelScope) {
+        if isMembersOnly(tier) {
+            // 用户又选了一次，之前被拒的不再算数，下一句重新问服务端
+            membersOnlyRefusedOwner = nil
+        }
         selectedTiers[scope] = tier
         defaults.set(tier.rawValue, forKey: scope.storageKey)
     }
 
-    /// 保存已授权账号的本机偏好键。
-    private static let traceConsentStorageKey = "ai.traceConsentUserIDs"
+    // MARK: - 会员专属的档位
 
-    /// 当前账号是否打开了“帮助改进 AI”；未登录或当前环境不提供（线上包）时为 false，本机留着的旧授权也不生效。
-    var isTraceConsented: Bool {
-        guard isTraceConsentAvailable else { return false }
-        guard let userID = currentUserID() else { return false }
-        return traceConsentedUserIDs.contains(userID)
-    }
+    /// 读取当前账号能不能用会员专属档位的动作；由根视图接上 `MembershipStore.membersOnlyAccess`。没接上时一律按不是会员处理。
+    @ObservationIgnored var membersOnlyAccess: () -> AIMembersOnlyAccess = { .notMember }
 
-    /// 打开或关闭当前账号的“帮助改进 AI”，从下一次请求开始生效；未登录时不做任何事。
+    /// 某个档位是不是会员专属；还没取到档位列表时 DeepSeek 按会员专属算。
     ///
-    /// - Parameter isConsented: 用户是否授权。
-    func setTraceConsented(_ isConsented: Bool) {
-        guard let userID = currentUserID() else { return }
-        if isConsented {
-            traceConsentedUserIDs.insert(userID)
-        } else {
-            traceConsentedUserIDs.remove(userID)
-        }
-        defaults.set(traceConsentedUserIDs.sorted(), forKey: Self.traceConsentStorageKey)
+    /// - Parameter tier: 档位。
+    func isMembersOnly(_ tier: AIModelTier) -> Bool {
+        tierList?.isMembersOnly(tier) ?? (tier == .deepseek)
     }
+
+    /// 用户点了某个档位，选中之前还要过哪一关：先看会员，再看要不要同意把内容发给 DeepSeek。
+    ///
+    /// - Parameter tier: 用户点的档位。
+    func gate(for tier: AIModelTier) -> AIModelTierGate {
+        if isMembersOnly(tier) {
+            switch membersOnlyAccess() {
+            case .member: break
+            case .notMember: return .membership
+            case .otherAccount: return .memberAccount
+            }
+        }
+        return tier == .deepseek && !isDeepSeekConsented ? .consent : .open
+    }
+
+    /// 现在发一句话能不能用这个档位；不能时按精准发送。
+    ///
+    /// - Parameter tier: 档位。
+    private func canUse(_ tier: AIModelTier) -> Bool {
+        guard gate(for: tier) == .open else { return false }
+        return !isMembersOnly(tier) || membersOnlyRefusedOwner == nil || membersOnlyRefusedOwner != currentOwnerKey()
+    }
+
+    /// 服务端说当前账号不是会员，用不了会员专属的档位：之后先按精准发送，用户重新选它时再试。未登录时不做任何事。
+    func noteMembersOnlyRefused() {
+        membersOnlyRefusedOwner = currentOwnerKey()
+    }
+
+    /// 保存已同意把内容发给 DeepSeek 的账号的本机偏好键；以后接收方变了就换新键，重新征得同意。
+    static let deepSeekConsentStorageKey = "ai.deepSeekConsentUserIDs.2026-12"
+
+    /// 当前账号能不能把内容发给 DeepSeek。
+    ///
+    /// 大陆的内容直接发给深度求索。1.8 起“AI 记账说明”里就写明了它，同意时一起记下，之后选 DeepSeek 不再问；
+    /// 以前同意的说明里没有它，或者是在导入账单那张卡上同意的，第一次选 DeepSeek 时补问一次。
+    /// 其他地区仍经 OpenRouter 转发，接收方没变，“AI 记账说明”已经包含，不另问。
+    var isDeepSeekConsented: Bool {
+        guard currentServerRegion() == .mainland else { return true }
+        guard let owner = currentOwnerKey() else { return false }
+        return deepSeekConsentEntries.contains(owner)
+    }
+
+    /// 记下当前账号同意把内容发给 DeepSeek；未登录时不做任何事。
+    func grantDeepSeekConsent() {
+        guard let owner = currentOwnerKey() else { return }
+        deepSeekConsentEntries.insert(owner)
+        defaults.set(deepSeekConsentEntries.sorted(), forKey: Self.deepSeekConsentStorageKey)
+    }
+
+    /// 撤回当前账号对 DeepSeek 的同意：撤回“AI 记账说明”时一起撤，再选 DeepSeek 时重新问。
+    private func revokeDeepSeekConsent() {
+        guard let owner = currentOwnerKey(), deepSeekConsentEntries.remove(owner) != nil else { return }
+        defaults.set(deepSeekConsentEntries.sorted(), forKey: Self.deepSeekConsentStorageKey)
+    }
+
+    // MARK: - 同意状态
 
     /// 保存已同意“AI 记账说明”的账号的本机偏好键。
     ///
@@ -247,13 +299,20 @@ final class AIPointsStore {
 
     /// 同意或撤回当前账号（未登录时为本机的未登录试用）的“AI 记账说明”，从下一次使用 AI 开始生效。
     ///
-    /// - Parameter isConsented: 用户是否同意。
-    func setAIProcessingConsented(_ isConsented: Bool) {
+    /// - Parameters:
+    ///   - isConsented: 用户是否同意。
+    ///   - includingDeepSeek: 用户看到的说明里是否写明了选 DeepSeek 时会发给深度求索；写了就一起记下，之后选它不再问。
+    ///     没写的入口（导入账单）不能传 true。只在大陆有用，撤回时不管传什么都一起撤。
+    func setAIProcessingConsented(_ isConsented: Bool, includingDeepSeek: Bool = false) {
         guard let entry = aiProcessingConsentEntry() else { return }
         if isConsented {
             aiProcessingConsentEntries.insert(entry)
+            if includingDeepSeek, currentServerRegion() == .mainland {
+                grantDeepSeekConsent()
+            }
         } else {
             aiProcessingConsentEntries.remove(entry)
+            revokeDeepSeekConsent()
         }
         defaults.set(aiProcessingConsentEntries.sorted(), forKey: Self.aiProcessingConsentStorageKey)
     }
@@ -267,12 +326,15 @@ final class AIPointsStore {
     }
 
     /// 余额不够这个入口所用档位说一句，但够换用扣点更少的可选档位：此时点数并没有用完，界面提示切换档位。
+    /// 不是会员时不算会员专属的档位，免得提示换模型、点进去却要先开会员。
     ///
     /// - Parameter scope: 入口。
     func canAffordCheaperTier(for scope: AIModelScope) -> Bool {
         guard isExhausted(for: scope), let balance, let tierList else { return false }
         return tierList.selectableTiers.contains { tier in
-            tierList.pointsPerTurn(for: tier.rawValue).map { $0 <= balance } ?? false
+            guard let pointsPerTurn = tierList.pointsPerTurn(for: tier.rawValue) else { return false }
+            guard !isMembersOnly(tier) || membersOnlyAccess() == .member else { return false }
+            return pointsPerTurn <= balance
         }
     }
 
@@ -591,6 +653,44 @@ final class AIPointsStore {
         }
     }
 
+    // MARK: - 「帮忙改进 AI」的赠点
+
+    /// 打开开关现在能送几点；领过了、还没查到时为 nil，界面就不写送点。
+    var improveGiftPoints: Int? {
+        guard let improveGift, !improveGift.isClaimed else { return nil }
+        return improveGift.points
+    }
+
+    /// 查「帮忙改进 AI」的赠点领过没有；查到过就不再查，查不到时不改状态。
+    func refreshImproveGift() async {
+        guard isNetworkAllowed(), let owner = currentOwnerKey() else { return }
+        adopt(owner)
+        guard improveGift == nil, let status = try? await api.fetchImproveGiftStatus(), isCurrentOwner(owner) else { return }
+        improveGift = status
+    }
+
+    /// 打开「帮忙改进 AI」后领赠点；每个账号只送一次，领过时不重复入账。
+    ///
+    /// - Returns: 这次送的点数；早就领过为 0，没领成为 nil（下次打开 AI 点数页时会再领）。
+    func claimImproveGift() async -> Int? {
+        guard isNetworkAllowed(), let owner = currentOwnerKey() else { return nil }
+        adopt(owner)
+        guard let result = try? await api.claimImproveGift() else { return nil }
+        guard isCurrentOwner(owner) else { return result.isDuplicate ? 0 : result.points }
+        improveGift = AIImproveGiftStatus(isClaimed: true, points: improveGift?.points ?? result.points)
+        guard !result.isDuplicate else { return 0 }
+        noteAppliedWrite(beginWrite())
+        balance = result.balance
+        failure = nil
+        insertGrantLot(
+            points: result.points,
+            reason: AICreditEntry.improveGiftReason,
+            createdAt: .now,
+            expiresAt: result.expiresAt
+        )
+        return result.points
+    }
+
     /// 开发测试用：在服务端清空当前账号的签到、礼包和打开记录，再补出截至昨天的连签；成功后换上重置后的签到状态并刷新余额。
     ///
     /// 只有 dev 环境的服务端开放这个接口，只有 dev 包的「开发」页调用。已入账的点数保留，补连签时服务端另发 1 点。
@@ -611,6 +711,8 @@ final class AIPointsStore {
             // 服务端顺带清掉了记账礼包的打开记录，重新查
             ledgerGiftStatusVersion += 1
             ledgerGiftStatus = nil
+            // 「帮忙改进 AI」的赠点也能再领一次
+            improveGift = nil
             await refresh()
             return .success(status)
         } catch {
@@ -789,6 +891,7 @@ final class AIPointsStore {
         checkInStatus = nil
         ledgerGiftStatus = nil
         ledgerGiftEarnedMonths = []
+        improveGift = nil
         isCheckingIn = false
         isOpeningGift = false
         ownerKey = nil

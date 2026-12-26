@@ -245,6 +245,28 @@ struct VoiceSessionTests {
         #expect(try fixture.balance() == 100)
     }
 
+    @Test("会员专属的模型被服务端拒绝：不改动数据，提示已换回别的模型；这一轮记着用的是哪个档位")
+    func membershipRequiredDropsTurn() async throws {
+        let fixture = try Fixture()
+        fixture.tierChoice.tiers = [.chat: .deepseek]
+        fixture.api.responses = [.failure(.membershipRequired)]
+
+        await fixture.session.send("午饭 28", scope: .chat)
+
+        let turn = try #require(fixture.session.latestTurn)
+        #expect(turn.tier == .deepseek)
+        #expect(turn.outcome == .failed(.membershipRequired))
+        #expect(turn.failure?.requiresSignIn == false)
+        #expect(
+            turn.failure?.message(locale: Locale(identifier: "zh-Hans"))
+                == "这个账号还不是会员，用不了 DeepSeek，已换回别的模型，没有扣点。请再试一次。"
+        )
+        #expect(turn.offersManualEntry)
+        #expect(!turn.isInContext)
+        #expect(fixture.session.events.isEmpty)
+        #expect(try fixture.balance() == 100)
+    }
+
     @Test("App 版本过低时本轮失败为需要更新，不改动数据，移出本轮事件")
     func upgradeRequiredFailsTurnWithoutWriting() async throws {
         let fixture = try Fixture()
@@ -718,12 +740,13 @@ struct VoiceSessionTests {
         #expect(fixture.session.latestTurn?.imageFileNames == ["a.jpg"])
         let firstRequest = try #require(fixture.api.requests.first)
         let expected = VoiceSessionImage(data: Data([1, 2, 3]).base64EncodedString(), mediaType: "image/jpeg")
-        guard case let .userWithImages(text, images) = firstRequest.events.first else {
+        guard case let .userWithImages(text, images, screenshot) = firstRequest.events.first else {
             Issue.record("第一条事件应该带图片")
             return
         }
         #expect(!text.isEmpty)
         #expect(images == [expected])
+        #expect(screenshot == nil)
 
         await fixture.session.send("好的")
 
@@ -732,6 +755,29 @@ struct VoiceSessionTests {
             if case .userWithImages = event { return true }
             return false
         })
+    }
+
+    @Test("截图记账：默认说明和补充随图发出，但不算用户说的话")
+    func sendsScreenshotNote() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.reply(text: "没有找到付款记录"))]
+
+        await fixture.session.send(
+            "默认说明",
+            images: [VoiceImageUpload(fileName: "screenshot-a.jpg", data: Data([1]))],
+            source: .screenshot,
+            screenshot: VoiceScreenshotRequest(note: "便利店都算餐饮")
+        )
+
+        #expect(fixture.session.latestTurn?.userText == "")
+        let request = try #require(fixture.api.requests.first)
+        guard case let .userWithImages(text, _, screenshot) = request.events.first else {
+            Issue.record("第一条事件应该带图片")
+            return
+        }
+        #expect(text == "默认说明")
+        #expect(screenshot?.note == "便利店都算餐饮")
+        #expect(request.source == .screenshot)
     }
 
     @Test("以追问结束时保留图片，回答之后才去掉")
@@ -1030,6 +1076,45 @@ struct VoiceSessionTests {
         #expect(try ModelContext(fixture.container).transaction(id: change.transactionID) == nil)
         #expect(VoiceToolExecutor.catalog(in: ModelContext(fixture.container)).items(for: .expense).contains { $0.key == created.key })
         #expect(try fixture.balance() == 100)
+    }
+
+    @Test("就地定下收支和分类：不请求模型，流水和上下文一起改，仍是原来那次新增，撤销照样删掉")
+    func confirmsInferredTypeAndCategoryLocally() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.toolCalls(
+            [fixture.createCall("c1", amount: "50", categoryId: "other", inferredFields: [.type, .category])],
+            canFinishLocally: true
+        ))]
+        await fixture.session.send("50")
+        let turn = try #require(fixture.session.latestTurn)
+        let change = try #require(turn.changes.first?.entryChange)
+
+        let settled = try #require(fixture.session.confirmInferredCategory(
+            turnID: turn.id, changeID: change.id, type: .income, categoryKey: IncomeCategory.salary.rawValue
+        ))
+
+        #expect(fixture.api.requests.count == 1)
+        #expect(settled.id == change.id)
+        #expect(settled.kind == .created)
+        #expect(settled.inferredFields.isEmpty)
+        #expect(settled.label != change.label)
+        #expect(fixture.session.latestTurn?.changes == [.entry(settled)])
+        #expect(try fixture.balance() == 150)
+        guard case let .toolCall(.createTransaction(_, input)) = fixture.session.events[1] else {
+            Issue.record("第二条事件应是那次新增")
+            return
+        }
+        #expect(input.type == .income)
+        #expect(input.categoryId == IncomeCategory.salary.rawValue)
+        #expect(input.inferredFields.isEmpty)
+
+        fixture.session.undoLatestTurn()
+        #expect(try ModelContext(fixture.container).transaction(id: change.transactionID) == nil)
+        #expect(try fixture.balance() == 100)
+        // 撤销以后不能再改
+        #expect(fixture.session.confirmInferredCategory(
+            turnID: turn.id, changeID: change.id, type: nil, categoryKey: IncomeCategory.bonus.rawValue
+        ) == nil)
     }
 
     @Test("同名分类已经有了就直接移过去；分类不是兜底的或名称太长时不提供新建")

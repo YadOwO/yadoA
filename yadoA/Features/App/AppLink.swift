@@ -13,6 +13,9 @@ enum AppLink: Equatable {
     /// 豆架上某个月的一罐，例如 `top.yado1225.yadoA://jar/202701`。
     case beanJar(HomeMonth)
 
+    /// 公告里点「去看看」打开的页面；只在 App 里用，外部链接解析不出它。会员页不走这里，见 `ContentView`。
+    case announcementPage(AnnouncementPage)
+
     /// 解析链接；认不出时为 `nil`。
     ///
     /// - Parameters:

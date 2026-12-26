@@ -382,6 +382,10 @@ private struct VoiceBookkeepingHost: ViewModifier {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     /// 当前账号的 AI 点数；每句话结算后用服务端带回的余额就地更新，每句开始时从这里取模型档位。预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+    /// 赞踩和「帮忙改进 AI」：每句处理完记下来，隔一会儿对照账本。预览中没有注入时为 nil。
+    @Environment(AIFeedbackStore.self) private var aiFeedback: AIFeedbackStore?
+    /// App 前后台状态；回到前台、退到后台时看用户有没有改掉 AI 刚记的。
+    @Environment(\.scenePhase) private var scenePhase
     /// 当前账号的会员状态；AI 新建订阅、周期记账时据此判断免费版上限。预览中没有注入时为 nil，按会员处理、不拦。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
@@ -404,7 +408,6 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 history.prune()
                 var api: VoiceSessionTurnSending = VoiceSessionAPI(
                     pointsReporter: { [aiPoints] in aiPoints?.balanceReporter() ?? { _ in } },
-                    isTraceConsented: { [aiPoints] in aiPoints?.isTraceConsented ?? false },
                     // 未登录时用免费试用的身份发请求
                     guestTrial: voice.guestTrial
                 ) { [authStore] in
@@ -423,7 +426,8 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     isMember: { [membership] in membership?.isMember ?? true },
                     locale: locale,
                     calendar: calendar,
-                    history: history
+                    history: history,
+                    habits: .shared
                 )
                 // AI 记账顺利记上流水后给评分弹窗算一天；到时机时由 `ReviewPromptModifier` 稍后弹出
                 voice.session?.onTurnFinished = { turn in
@@ -433,6 +437,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     #endif
                     ReviewPromptStore.shared.recordSuccessfulEntries(turn.successfulCreatedEntryCount)
                 }
+                voice.session?.observeFeedback(with: aiFeedback, container: modelContext.container)
                 #if DEBUG
                 // UI 自动化没有真实账号，从入口打不开聊天页；夹具启用时直接盖上
                 if AIChatUITestFixture.isEnabled {
@@ -454,6 +459,14 @@ private struct VoiceBookkeepingHost: ViewModifier {
             ) { _ in
                 voice.endSession()
                 voice.session?.history?.loadLatest()
+                aiFeedback?.forgetRecords()
+            }
+            // 用户自己改掉、撤销了 AI 刚记的，在这时看出来；没交成的反馈也在这时再交
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { prepareRecognizer() }
+                guard phase != .inactive, let aiFeedback else { return }
+                let container = modelContext.container
+                Task { await aiFeedback.reconcile(container: container) }
             }
             // 换账号或退出登录时结束对话段，不把上一个账号的内容带进下一轮
             .onChange(of: authStore.userID) { _, _ in
@@ -498,6 +511,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 announce(outcome)
                 closeCardIfQuietlyCompleted()
                 presentGuestTrialUsedUpIfNeeded(after: outcome)
+                leaveMembersOnlyTierIfRefused(after: outcome)
             }
             // 记账完成的轻提示停留一会儿后收起；换了新提示时重新计时
             .task(id: voice.completionToast?.id) {
@@ -609,6 +623,13 @@ private struct VoiceBookkeepingHost: ViewModifier {
     /// 一次性提示的展示时长（秒）。
     private static let hintDuration: Double = 1.5
 
+    /// 刚在系统授权框里允许了麦克风和语音识别（首次引导里、第一次按麦克风时），或从系统设置开了权限回来：
+    /// 马上预热识别，第一句不用等模型加载。没授权或条件没变时什么都不做；专有名词还没读出来时等语音区域自己预热。
+    private func prepareRecognizer() {
+        guard !voice.contextualStrings.isEmpty else { return }
+        voice.input.prepareRecognizer(locale: locale, contextualStrings: voice.contextualStrings)
+    }
+
     /// 卡片闲置计时的依据；任一项变化都从头计时。
     private struct CardIdleKey: Equatable {
         /// 最近一轮结束、撤销或确认账户的时刻。
@@ -663,6 +684,17 @@ private struct VoiceBookkeepingHost: ViewModifier {
         let hasNotice = voice.guestTrial.takeUsedUpNotice()
         guard outcome == .failed(.guestTrialExhausted) || hasNotice else { return }
         voice.input.alert = .guestTrialExhausted
+    }
+
+    /// 服务端说当前账号不是会员、用不了会员专属的模型：下一句先换回别的模型，再查一次会员状态。
+    ///
+    /// 平常发出去之前本机就拦住了；走到这里多半是会员刚到期、退款，或本机的状态还没更新。
+    ///
+    /// - Parameter outcome: 最近一轮的结果。
+    private func leaveMembersOnlyTierIfRefused(after outcome: VoiceSession.Turn.Outcome?) {
+        guard outcome == .failed(.membershipRequired) else { return }
+        aiPoints?.noteMembersOnlyRefused()
+        Task { await membership?.refresh() }
     }
 
     /// VoiceOver 播报本轮结果。
@@ -768,11 +800,14 @@ private struct VoiceInputAlertModifier: ViewModifier {
             Button(text("voice.guestTrial.exhausted.signIn"), action: onSignIn)
             Button(text("voice.guestTrial.exhausted.manualEntry"), action: onManualEntry)
             Button(text("common.cancel"), role: .cancel) {}
-        case .permissionDenied, .recognitionFailed:
+        case .permissionDenied:
             Button(text("voice.permission.settings")) {
                 SystemPermission.openAppSettings()
             }
             Button(text("common.cancel"), role: .cancel) {}
+        case .recognitionFailed:
+            // 听写开关在系统的键盘设置里，App 只能打开自己的权限页，那里没有这个开关，所以不给「去设置」
+            Button(text("voice.error.recognitionFailed.dismiss"), role: .cancel) {}
         case .unsupported, .microphoneUnavailable:
             Button(text("common.close"), role: .cancel) {}
         }

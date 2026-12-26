@@ -6,6 +6,8 @@ struct HomeOverviewList: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 隐私政策同意状态；离线模式下没有语音入口，不问第一笔。预览中没有注入时为 nil，按允许联网处理。
+    @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
 
     /// 边界拉动与松手提交状态。
     @State private var interaction = HomeMonthScrollInteraction()
@@ -68,7 +70,7 @@ struct HomeOverviewList: View {
                                     hintRow
                                         .padding(.horizontal, 22)
                                 }
-                                HomeEmptyState(isLedgerEmpty: monthNavigator.availableMonths.isEmpty)
+                                HomeEmptyState(isLedgerEmpty: isLedgerEmpty, asksFirstEntry: asksFirstEntry)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                             }
                             .frame(
@@ -198,6 +200,21 @@ struct HomeOverviewList: View {
         .onDisappear {
             interaction = HomeMonthScrollInteraction()
         }
+        // 告诉语音入口页面上正问着第一笔：不再浮提示，「按住说话」后面不跟示例。
+        // 切到别的 Tab 时不撤，免得那行字换来换去；记下第一笔后自动变回去
+        .onChange(of: asksFirstEntry, initial: true) { _, isAsking in
+            VoiceEntryBeacon.shared.isAskingFirstEntry = isAsking
+        }
+    }
+
+    /// 整个账本是否还没有任何收支。
+    private var isLedgerEmpty: Bool {
+        monthNavigator.availableMonths.isEmpty
+    }
+
+    /// 是否问第一笔：账本还空着，而且有语音入口可用。
+    private var asksFirstEntry: Bool {
+        monthPresentation.isEmpty && isLedgerEmpty && (privacyAgreement?.allowsNetwork ?? true)
     }
 
     /// 明细最上面有没有要写的一句。
@@ -580,38 +597,40 @@ private struct HomeOverviewRow: View {
     }
 }
 
-/// 首页没有真实收入或支出流水时的本地化空状态。
+/// 首页没有真实收入或支出流水时的本地化空状态：账本还空着就问第一笔，否则只说这个月没有收支。
 private struct HomeEmptyState: View {
     @Environment(\.locale) private var locale
-    /// 隐私政策同意状态；离线模式下没有语音入口，文案只提右上角的记一笔。预览中没有注入时为 nil，按允许联网处理。
-    @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
 
-    /// 整个账本是否还没有任何收支；为真时文案指向记账入口（右上角的记一笔、下方的语音），否则只说明当前月份为空。
+    /// 整个账本是否还没有任何收支；为真时文案指向右上角的记一笔，否则只说明当前月份为空。
     let isLedgerEmpty: Bool
 
+    /// 是否问第一笔（见 `HomeFirstEntryView`）；离线模式没有语音入口，不问。
+    let asksFirstEntry: Bool
+
     var body: some View {
-        ContentUnavailableView {
-            // 沿用系统空状态的排版，只把图标换成手绘小票。
-            Label {
-                Text(AccountLocalization.string("home.details.empty.title", locale: locale))
-            } icon: {
-                HandDrawnSlipIllustration()
+        Group {
+            if asksFirstEntry {
+                HomeFirstEntryView()
+            } else {
+                ContentUnavailableView {
+                    // 沿用系统空状态的排版，只把图标换成手绘小票。
+                    Label {
+                        Text(AccountLocalization.string("home.details.empty.title", locale: locale))
+                    } icon: {
+                        HandDrawnSlipIllustration()
+                    }
+                } description: {
+                    Text(AccountLocalization.string(messageKey, locale: locale))
+                }
             }
-        } description: {
-            Text(AccountLocalization.string(messageKey, locale: locale))
         }
         // 先声明为容器，标识才落在整个空状态上，而不是被下发给内部文字。
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-details-empty")
     }
 
-    /// 说明文字的本地化键：账本还空着时告诉用户从哪里记第一笔，否则只说这个月没有收支。
-    ///
-    /// 手动记一笔在导航栏右上角；语音入口在页面下方（悬浮麦克风或 Tab Bar 附属栏），离线模式下不显示，文案也不提。
+    /// 说明文字的本地化键：离线模式下账本还空着时告诉用户从右上角记第一笔，否则只说这个月没有收支。
     private var messageKey: String {
-        guard isLedgerEmpty else { return "home.details.empty.message" }
-        return privacyAgreement?.allowsNetwork ?? true
-            ? "home.details.empty.first.message"
-            : "home.details.empty.first.offlineMessage"
+        isLedgerEmpty ? "home.details.empty.first.offlineMessage" : "home.details.empty.message"
     }
 }

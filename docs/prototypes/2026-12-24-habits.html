@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>记住的习惯</title>
+<style>
+@font-face { font-family:"NY"; src:url("file:///System/Library/Fonts/NewYork.ttf"); }
+body { --paper:#F2EFE7; --ink:#17181A; --onink:#F2EFE7; --l2:rgba(60,60,67,.66); --l3:rgba(60,60,67,.32); --line:rgba(23,24,26,.85); --fill:rgba(23,24,26,.06); --desk:#DCD9D1; }
+body.dark { --paper:#1B1C1E; --ink:#F2EFE7; --onink:#17181A; --l2:rgba(235,235,245,.62); --l3:rgba(235,235,245,.3); --line:rgba(242,239,231,.8); --fill:rgba(242,239,231,.09); --desk:#060607; }
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--desk);color:var(--ink);font-family:-apple-system,"PingFang SC",sans-serif;padding:26px 32px 60px}
+.serif{font-family:"NY","Songti SC",serif}
+h1{font-size:22px}
+.lead{font-size:13.5px;line-height:1.75;opacity:.8;max-width:900px;margin:6px 0 14px}
+.bar{margin-bottom:20px}
+.bar button{font:inherit;font-size:13px;padding:7px 14px;border-radius:16px;border:1px solid var(--l3);background:transparent;color:var(--ink);cursor:pointer}
+.row{display:flex;gap:40px;flex-wrap:wrap}
+.col{width:393px}
+.label{font-size:15px;font-weight:600;min-height:62px}
+.label small{display:block;font-weight:400;font-size:12.5px;line-height:1.6;opacity:.75;margin-top:3px}
+.phone{width:393px;height:760px;border-radius:44px;background:var(--paper);position:relative;overflow:hidden;box-shadow:0 0 0 8px #1a1a1a,0 18px 46px rgba(0,0,0,.25);padding:58px 20px 24px}
+.nav{position:absolute;left:0;right:0;top:0;height:58px;padding:16px 16px 0;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600}
+.nb{width:36px;height:36px;border-radius:18px;background:var(--fill);display:grid;place-items:center;border:0;color:var(--ink);font:inherit;cursor:pointer}
+.nb svg{width:18px;height:18px}
+.nb[disabled]{opacity:.3}
+.sec{font-size:14.5px;font-weight:500;color:var(--l2);margin:22px 16px 9px}
+.box{position:relative}
+.box>svg.hd{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.hr{height:1px;background:var(--l3);opacity:.55;margin:0 16px 0 54px}
+.set{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 18px;font-size:16px}
+.set .v{margin-left:auto;color:var(--l2);font-size:15px}
+.set svg.g{width:21px;height:21px;flex:none}
+.set.hot{background:var(--fill);border-radius:14px;margin:0 5px;padding:0 13px}
+.chev{color:var(--l3);flex:none}
+.master{display:flex;align-items:center;padding:15px 18px;font-size:16.5px;font-weight:500}
+.sw{margin-left:auto;width:50px;height:30px;border-radius:15px;background:var(--l3);position:relative;cursor:pointer;border:0;flex:none;transition:.22s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.22s}
+.sw.on{background:var(--ink)}.sw.on::after{transform:translateX(20px);background:var(--paper)}
+.foot{font-size:13px;line-height:1.6;color:var(--l2);margin:10px 16px 0}
+.sc{position:absolute;left:0;right:0;top:58px;bottom:0;overflow-y:auto;padding:8px 20px 40px;scrollbar-width:none}
+.sc::-webkit-scrollbar{display:none}
+.h{display:flex;align-items:center;gap:12px;min-height:62px;padding:0 16px 0 14px;cursor:pointer}
+.h .c{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--l2);flex:none;display:grid;place-items:center;background:none;color:transparent;cursor:pointer;padding:0;margin-right:2px}
+.h.on .c{background:var(--ink);border-color:var(--ink);color:var(--onink)}
+.h .m{flex:1;min-width:0}
+.h b{display:block;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h small{display:block;font-size:13.5px;color:var(--l2);margin-top:3px}
+.h:not(.on) .m{opacity:.42}
+.list{transition:opacity .2s}.list.off{opacity:.35;pointer-events:none}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.32);opacity:0;pointer-events:none;transition:.25s;z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:34px 34px 0 0;padding:10px 20px 34px;transform:translateY(102%);transition:transform .34s cubic-bezier(.2,.9,.25,1);z-index:4}
+.open .dim{opacity:1;pointer-events:auto}.open .sheet{transform:none}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--l3);margin:0 auto 10px}
+.st{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.name{font-size:25px;font-weight:600;margin:12px 6px 4px}
+.from{font-size:13.5px;color:var(--l2);margin:0 6px 16px;line-height:1.5}
+.set.r{cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 16px 15px 18px}
+.chips span{font-size:14px;padding:7px 13px;border-radius:16px;border:1px solid var(--l3);cursor:pointer}
+.chips span.on{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+.del{color:#D5452B;font-size:16px;text-align:center;padding:18px 0 0;cursor:pointer}
+.dn{font-size:12.5px;color:var(--l2);text-align:center;margin-top:5px}
+.toast{position:absolute;left:50%;top:64px;transform:translate(-50%,-14px);background:var(--ink);color:var(--onink);font-size:14px;padding:10px 17px;border-radius:20px;opacity:0;transition:.25s;white-space:nowrap;pointer-events:none;z-index:6}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.amt{font-size:46px;text-align:center;margin:66px 0 2px}
+.day{text-align:center;font-size:13.5px;color:var(--l2);margin-bottom:22px}
+.empty{position:absolute;left:44px;right:44px;top:330px;text-align:center}
+.empty b{font-size:19px;font-weight:600;display:block;margin-bottom:8px}
+.empty p{font-size:14.5px;line-height:1.65;color:var(--l2)}
+.label{min-height:74px}
+</style></head><body>
+<h1>记住的习惯</h1>
+<p class="lead">你亲手改过、选过的才会进来，AI 自己判断的不算。打勾的照着记，不想要的点一下去掉勾。第 2 台手机可以点：去勾、关总开关、点一条进去改。</p>
+<div class="bar"><button onclick="document.body.classList.toggle('dark')">浅色 / 深色</button></div>
+<div class="row">
+
+<div class="col"><div class="label">1 · 入口<small>设置 › 记账，挨着「截图记账」。AI 和本机识别共用一份，没登录也看得到。</small></div>
+ <div class="phone"><div class="nav"><button class="nb" data-i="back"></button>设置<span style="width:36px"></span></div>
+  <div class="sec serif" style="margin-top:16px">记账</div>
+  <div class="box" data-box>
+   <div class="set"><svg class="g" viewBox="0 0 22 22"><path d="m11 2.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L11 15.9l-5.2 2.7 1-5.8L2.600 8.700l5.800-.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>默认记账账户<span class="v">微信</span><span class="chev" data-i="chev"></span></div><div class="hr"></div>
+   <div class="set"><svg class="g" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8.300" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m7.500 6 3.500 5 3.500-5M11 11v5.500M8 11.500h6M8 14h6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>账本货币<span class="v">人民币</span><span class="chev" data-i="chev"></span></div><div class="hr"></div>
+   <div class="set"><svg class="g" viewBox="0 0 22 22"><path d="M3 7V3h4M15 3h4v4M19 15v4h-4M7 19H3v-4M7 11h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>截图记账<span class="v"></span><span class="chev" data-i="chev"></span></div><div class="hr"></div>
+   <div class="set hot"><svg class="g" viewBox="0 0 22 22"><path d="M5.500 2.800h11v16.400L11 15.300l-5.500 3.900z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>记住的习惯<span class="v">7 条</span><span class="chev" data-i="chev"></span></div>
+  </div>
+ </div></div>
+
+<div class="col"><div class="label">2 · 管理页（可以点）<small>打勾 = 照着记。去掉勾的不再用，也不会重新学。</small></div><div class="phone" id="main"></div></div>
+<div class="col"><div class="label">3 · 点进一条<small>可以改分类、改账户，写着是哪天、怎么记住的。</small></div><div class="phone" id="edit"></div></div>
+
+<div class="col"><div class="label">4 · 记住的那一刻<small>改完一笔的分类，顶上轻提示一句。同一个商家内容没变就不再提示。</small></div>
+ <div class="phone"><div class="nav"><button class="nb" data-i="back"></button>流水详情<span style="width:36px"></span></div>
+  <div class="toast on">记住了，老王以后记到住房</div>
+  <div class="amt serif">−¥3,200.00</div><div class="day">12 月 24 日</div>
+  <div class="box" data-box><div class="set">备注<span class="v">老王</span></div><div class="hr" style="margin-left:18px"></div><div class="set">分类<span class="v" style="color:var(--ink)">住房</span></div><div class="hr" style="margin-left:18px"></div><div class="set">账户<span class="v">招行卡</span></div></div>
+ </div></div>
+
+<div class="col"><div class="label">5 · 刚开始，还没有习惯<small>告诉用户怎么会有内容。</small></div>
+ <div class="phone"><div class="nav"><button class="nb" data-i="back"></button>记住的习惯<span style="width:36px"></span></div>
+  <div class="sc"><div class="box" data-box><div class="master">记住我的习惯<button class="sw on"></button></div></div></div>
+  <div class="empty"><b class="serif">还没有记住的习惯</b><p>哪笔分类记错了，改一下就行。<br>下次同一个商家会照你改的记。</p></div>
+ </div></div>
+</div>
+<script>
+const I={back:'<svg viewBox="0 0 18 18"><path d="M11 3 5 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',check:'<svg viewBox="0 0 18 18"><path d="M3.5 9.6 7.4 13.4 14.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',x:'<svg viewBox="0 0 18 18"><path d="m4.500 4.500 9 9m0-9-9 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',chev:'<svg width="8" height="13" viewBox="0 0 8 13"><path d="M1.5 1.5 6.5 6.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+const tick='<svg width="13" height="13" viewBox="0 0 12 12"><path d="M2 6.4 4.800 9 10 3.400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const seed=()=>[
+ {n:'瑞幸',k:'shop',cat:'餐饮',acc:null,from:'12 月 22 日，你把分类改成了餐饮',on:1},
+ {n:'老王',k:'shop',cat:'住房',acc:'招行卡',from:'12 月 24 日，你把分类改成了住房',on:1},
+ {n:'淘宝',k:'shop',cat:null,acc:null,from:'你给它选过宠物、日用、服饰，所以每次看买了什么再定。在这里选一个，就固定用它',on:1},
+ {n:'美团打车',k:'shop',cat:'交通',acc:null,from:'12 月 18 日，弹窗问你时选的',on:1},
+ {n:'全家',k:'shop',cat:'日用',acc:null,from:'12 月 15 日，你手动记账时选的',on:0},
+ {n:'招商银行（9999）',k:'pay',acc:'招行信用卡',from:'12 月 23 日，弹窗问你时选的',on:1},
+ {n:'花呗',k:'pay',acc:'支付宝',from:'12 月 20 日，弹窗问你时选的',on:1}];
+const cats=['餐饮','购物','日用','交通','住房','宠物','服饰'],accs=['不指定','微信','支付宝','招行卡','招行信用卡'];
+function mount(el,openAt){let data=seed(),master=true,cur=null,pick=null,old=null;
+ el.innerHTML='<div class="nav"><button class="nb" data-i="back"></button>记住的习惯<span style="width:36px"></span></div><div class="sc"></div><div class="dim"></div><div class="sheet"></div><div class="toast"></div>';
+ const sc=el.querySelector('.sc'),sh=el.querySelector('.sheet'),t=el.querySelector('.toast');
+ const say=s=>{t.textContent=s;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),1700)};
+ const sub=h=>h.k==='pay'?h.acc:h.cat?h.cat+(h.acc?' · '+h.acc:''):'不固定，看买了什么再定';
+ const rows=k=>data.map((h,i)=>h.k===k?`<div class="h ${h.on?'on':''}" data-r="${i}"><button class="c" data-c="${i}">${tick}</button><div class="m"><b>${h.n}</b><small>${sub(h)}</small></div><span class="chev">${I.chev}</span></div>`:'').filter(Boolean).join('<div class="hr"></div>');
+ function list(){const s=rows('shop'),p=rows('pay'),y=sc.scrollTop;
+  sc.innerHTML=`<div class="box" data-box><div class="master">记住我的习惯<button class="sw ${master?'on':''}"></button></div></div><p class="foot">你改过的分类、选过的账户，下次照着记。习惯只存在这台手机上；用 AI 记账时会一起发过去，不带金额和日期。</p><div class="list ${master?'':'off'}">${s?`<div class="sec serif">商家</div><div class="box" data-box>${s}</div>`:''}${p?`<div class="sec serif">付款方式</div><div class="box" data-box>${p}</div>`:''}</div>`;
+  sc.scrollTop=y;boxes(sc);
+  sc.querySelector('.sw').onclick=()=>{master=!master;list();say(master?'以后照习惯记':'先不用习惯了，列表还留着')};
+  sc.querySelectorAll('[data-c]').forEach(b=>b.onclick=e=>{e.stopPropagation();const h=data[b.dataset.c];h.on=h.on?0:1;list();say(h.on?`${h.n}又照习惯记了`:`${h.n}不再照习惯记`)});
+  sc.querySelectorAll('[data-r]').forEach(r=>r.onclick=()=>show(+r.dataset.r))}
+ function show(i){if(cur!==i||!el.classList.contains('open'))old={...data[i]};cur=i;const h=data[i];const chips=(a,v,w)=>`<div class="chips">${a.map(x=>`<span class="${x===v?'on':''}" data-${w}="${x}">${x}</span>`).join('')}</div>`;
+  sh.innerHTML=`<div class="grab"></div><div class="st"><button class="nb" data-x>${I.x}</button><button class="nb" data-ok>${I.check}</button></div><div class="name serif">${h.n}</div><p class="from">${h.from}</p><div class="box" data-box>${h.k==='pay'?'':`<div class="set r" data-p="cat">分类<span class="v">${h.cat||'不固定'}</span><span class="chev">${I.chev}</span></div>${pick==='cat'?chips(cats,h.cat,'cat'):''}<div class="hr" style="margin-left:18px"></div>`}<div class="set r" data-p="acc">账户<span class="v">${h.acc||'不指定'}</span><span class="chev">${I.chev}</span></div>${pick==='acc'?chips(h.k==='pay'?accs.slice(1):accs,h.acc||'不指定','acc'):''}</div><div class="del">删除这条</div><p class="dn">删掉就当没记过，下次你再改会重新记住</p>`;
+  boxes(sh);el.classList.add('open');
+  sh.querySelectorAll('[data-p]').forEach(r=>r.onclick=()=>{pick=pick===r.dataset.p?null:r.dataset.p;show(i)});
+  sh.querySelectorAll('[data-cat]').forEach(c=>c.onclick=()=>{h.cat=c.dataset.cat;pick=null;show(i)});
+  sh.querySelectorAll('[data-acc]').forEach(c=>c.onclick=()=>{h.acc=c.dataset.acc==='不指定'?null:c.dataset.acc;pick=null;show(i)});
+  const close=()=>{pick=null;el.classList.remove('open');list()};
+  sh.querySelector('[data-x]').onclick=el.querySelector('.dim').onclick=()=>{data[i]=old;close()};
+  sh.querySelector('[data-ok]').onclick=()=>{const changed=h.cat!==old.cat||h.acc!==old.acc;if(changed)h.from='12 月 24 日，你在这里改的';close();if(changed)say(`改好了，${h.n}以后记到${sub(h).replace(' · ','、')}`)};
+  sh.querySelector('.del').onclick=()=>{data.splice(i,1);close();say('已删除')}}
+ list();if(openAt!=null)show(openAt)}
+// 手绘框：四边各抖一点
+let n=0;function boxes(root){root.querySelectorAll('[data-box]').forEach(b=>{if(b.querySelector(':scope>svg.hd'))return;n++;const w=b.offsetWidth,h=b.offsetHeight,r=18,j=i=>Math.sin(i*2.7+h*.7)*1.1;
+ const d=`M${r} ${1+j(1)} Q${w/2} ${j(2)} ${w-r} ${1+j(3)} Q${w-1} ${1+j(4)} ${w-1+j(5)} ${r} Q${w+j(6)} ${h/2} ${w-1+j(7)} ${h-r} Q${w-1} ${h-1} ${w-r} ${h-1+j(8)} Q${w/2} ${h+j(9)} ${r} ${h-1+j(10)} Q1 ${h-1} ${1+j(11)} ${h-r} Q${j(12)} ${h/2} ${1+j(13)} ${r} Q1 1 ${r+3} ${1+j(14)}`;
+ b.insertAdjacentHTML('beforeend',`<svg class="hd" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="var(--line)" stroke-width="1.300" stroke-linecap="round"/></svg>`)})}
+if(location.search.includes('dark'))document.body.classList.add('dark');
+mount(document.getElementById('main'));mount(document.getElementById('edit'),1);
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=I[e.dataset.i]);boxes(document);
+</script></body></html>

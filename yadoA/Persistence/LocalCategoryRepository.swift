@@ -100,7 +100,7 @@ final class LocalCategoryRepository {
 
     // MARK: - 新增与修改
 
-    /// 新增一个自定义分类，排在同方向列表末尾。
+    /// 新增一个自定义分类，排在同方向列表末尾，「其他」之前。
     ///
     /// - Parameters:
     ///   - name: 用户输入的名称，会去掉首尾空白。
@@ -131,7 +131,7 @@ final class LocalCategoryRepository {
         return key
     }
 
-    /// 在给定 context 里新增一个自定义分类，排在同方向列表末尾，**不保存**：由调用方和自己的其他修改一起保存
+    /// 在给定 context 里新增一个自定义分类，排在同方向列表末尾、「其他」之前，**不保存**：由调用方和自己的其他修改一起保存
     /// （例如导入账单时新建的分类和流水同一次保存，失败整次回滚）。名称、图标的规则和 `create` 一样。
     ///
     /// - Parameters:
@@ -229,6 +229,7 @@ final class LocalCategoryRepository {
     /// 按给定顺序重排同方向的分类，`sortIndex` 重新从 0 连续编号。
     ///
     /// 未出现在 `orderedKeys` 中的未删除分类按原顺序排在后面，避免界面只传部分列表时丢失分类。
+    /// 「其他」固定在最后，不管传进来的顺序里它在哪。
     ///
     /// - Parameters:
     ///   - orderedKeys: 用户拖拽后的分类 key 顺序。
@@ -255,6 +256,8 @@ final class LocalCategoryRepository {
             }
         }
         ordered += rows.filter { rowsByKey[$0.key] != nil }
+        ordered = ordered.filter { $0.key != BookkeepingCategoryKey.other }
+            + ordered.filter { $0.key == BookkeepingCategoryKey.other }
 
         var changed = false
         for (index, row) in ordered.enumerated() where row.sortIndex != index {

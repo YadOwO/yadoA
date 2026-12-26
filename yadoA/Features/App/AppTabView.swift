@@ -210,8 +210,8 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 快捷语音的模型选择：从 AI 点数页进入，介绍各模型档位的特点与每句扣的点数，点选后保存在本机；AI 对话的模型在聊天页选。
     case aiModelTier
 
-    /// “帮助改进 AI”：从 AI 点数页进入，开关和上报说明在同一页；只在提供它的环境（dev）有入口和页面，见 `AuthConfig.isAITraceConsentAvailable`。
-    case aiTraceConsent
+    /// 「帮忙改进 AI」：从 AI 点数页进入，开关和说明在同一页。
+    case aiImprove
 
     /// AI 记账说明：从 AI 点数页进入，查看发给 AI 的内容、撤回或重新同意。
     case aiProcessingConsent
@@ -243,7 +243,7 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         case .feedback, .aiProcessingConsent, .beanJar, .budget:
             true
         case .bills, .billReport, .beanShelf, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
-             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiTraceConsent, .checkIn, .settings,
+             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiImprove, .checkIn, .settings,
              .accountSecurity, .moreProducts, .developer:
             false
         }
@@ -285,12 +285,8 @@ enum ProfileRoute: Hashable, TabSplitRoute {
             AICreditEntriesView()
         case .aiModelTier:
             AIModelTierView(scope: .quickVoice)
-        case .aiTraceConsent:
-            if AuthConfig.isAITraceConsentAvailable {
-                AITraceConsentView()
-            } else {
-                EmptyView()
-            }
+        case .aiImprove:
+            AIImproveView()
         case .aiProcessingConsent:
             AIProcessingConsentView()
         case .checkIn:
@@ -559,6 +555,23 @@ struct AppTabView: View {
             profilePath = [.bills, .beanShelf]
         case let .beanJar(month):
             profilePath = [.bills, .beanShelf, .beanJar(month)]
+        case let .announcementPage(page):
+            profilePath = Self.profilePath(for: page)
+        }
+    }
+
+    /// 公告里的页面在「我的」里的路径；会员页是弹层，不在这里打开，路径为空。
+    ///
+    /// - Parameter page: 公告里填的页面。
+    private static func profilePath(for page: AnnouncementPage) -> [ProfileRoute] {
+        switch page {
+        case .budget: [.budget]
+        case .beanShelf: [.bills, .beanShelf]
+        case .bills: [.bills]
+        case .subscriptions: [.subscriptions]
+        case .aiPoints: [.aiPoints]
+        case .checkIn: [.checkIn]
+        case .membership: []
         }
     }
 
@@ -628,14 +641,14 @@ struct AppTabView: View {
     /// - Parameter link: 要去的地方。
     private func openFromWidget(_ link: WidgetLink) {
         selectedTab = .home
+        // 记一笔表单开着时只切过去，不动表单
+        guard !isEditingHomeEntry else { return }
         switch link {
         case .home:
-            guard !isEditingHomeEntry else { return }
             // 盖在最上面的聊天页先收起，不然记账页被它挡住（截图记账「查看」没有流水时也走这里）
             voice.isChatPresented = false
             returnHomeToRoot()
         case .voice:
-            guard !isEditingHomeEntry else { return }
             returnHomeToRoot()
             // 离线模式没有语音入口，停在记账页即可
             guard isNetworkAllowed else { return }
@@ -646,10 +659,8 @@ struct AppTabView: View {
                 VoiceEntryBeacon.shared.showHint()
             }
         case let .newEntry(categoryKey):
-            guard !isEditingHomeEntry else { return }
             homePath = TabSplitPath.opening(newEntryRoute(categoryKey: categoryKey))
         case let .entry(transactionID):
-            guard !isEditingHomeEntry else { return }
             returnHomeToRoot()
             // 小票由记账页弹出，等它可见时取走（截图记账提示里的「查看」也走这里）。
             // 聊天页盖在最上面时先收起它，等全屏页关完（onDismiss）再交给记账页：同时关全屏页、弹小票会弹不出来

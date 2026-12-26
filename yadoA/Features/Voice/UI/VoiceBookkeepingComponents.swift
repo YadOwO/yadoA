@@ -283,40 +283,22 @@ enum VoiceEntryChangeText {
         )
     }
 
-    /// 日期、账户与待确认字段，例如「9月28日 · 微信钱包 · 待确认：账户」；日期只在不是今天时显示。
+    /// 记账日，例如「9月28日」；是今天时为 `nil`。
+    ///
+    /// 改到别的日期、或者改的是旧账时带上日期，用户点之前就知道首页会跳到哪个月。
     ///
     /// - Parameters:
     ///   - transactionDay: `YYYYMMDD` 记账日。
-    ///   - accountName: 所属账户名称。
-    ///   - inferredFields: 待确认字段的原始值。
     ///   - locale: 文案使用的语言环境。
     ///   - calendar: 记账日使用的日历。
-    /// - Returns: 说明文字；没有内容时为 `nil`。
-    static func detail(
-        transactionDay: Int,
-        accountName: String?,
-        inferredFields: [String],
-        locale: Locale,
-        calendar: Calendar
-    ) -> String? {
-        var parts: [String] = []
-        // 改到别的日期、或者改的是旧账时带上日期，用户点之前就知道首页会跳到哪个月
+    static func date(transactionDay: Int, locale: Locale, calendar: Calendar) -> String? {
         let today = TransactionDay.encode(.now, calendar: calendar)
-        if transactionDay != today,
-           let date = TransactionDay.date(from: transactionDay, calendar: calendar, locale: locale) {
-            // 今年的只写月日，其他年份带上年份
-            let template = transactionDay / 10_000 == today / 10_000 ? "MMMd" : "yMMMd"
-            parts.append(
-                BookkeepingDateFormatting.formatter(template: template, locale: locale, calendar: calendar).string(from: date)
-            )
-        }
-        if let accountName {
-            parts.append(accountName)
-        }
-        if let inferred = inferredText(inferredFields, locale: locale) {
-            parts.append(inferred)
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        guard transactionDay != today,
+              let date = TransactionDay.date(from: transactionDay, calendar: calendar, locale: locale)
+        else { return nil }
+        // 今年的只写月日，其他年份带上年份
+        let template = transactionDay / 10_000 == today / 10_000 ? "MMMd" : "yMMMd"
+        return BookkeepingDateFormatting.formatter(template: template, locale: locale, calendar: calendar).string(from: date)
     }
 }
 
@@ -331,6 +313,7 @@ extension VoiceSessionFailure {
         case let .rateLimited(isDaily): isDaily ? "voice.failure.rateLimitedDaily" : "voice.failure.rateLimited"
         case .sessionTooLong: "voice.failure.sessionTooLong"
         case .insufficientPoints: "voice.failure.insufficientPoints"
+        case .membershipRequired: "voice.failure.membershipRequired"
         case .capacityExhausted: "voice.failure.capacityExhausted"
         case .aiPaused: "voice.failure.aiPaused"
         case .turnInvalid: "voice.failure.turnInvalid"

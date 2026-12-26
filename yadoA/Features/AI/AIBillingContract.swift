@@ -762,6 +762,52 @@ nonisolated struct AILedgerGiftOpenResult: Decodable, Equatable, Sendable {
     }
 }
 
+// MARK: - 「帮忙改进 AI」的赠点
+
+/// 「帮忙改进 AI」的赠点领过没有，`GET /v1/billing/ai-improve-gift` 的响应。
+nonisolated struct AIImproveGiftStatus: Decodable, Equatable, Sendable {
+    /// 这个账号领过没有；每个账号只送一次。
+    let isClaimed: Bool
+
+    /// 没领过时，打开能得到的点数。
+    let points: Int
+}
+
+/// 领「帮忙改进 AI」赠点的结果，`POST /v1/billing/ai-improve-gift` 的响应。
+nonisolated struct AIImproveGiftResult: Decodable, Equatable, Sendable {
+    /// 送的点数。
+    let points: Int
+
+    /// 早就领过时为 true，没有重复入账。
+    let isDuplicate: Bool
+
+    /// 当前余额。
+    let balance: Int
+
+    /// 这次点数的过期时刻。
+    let expiresAt: Date
+
+    private enum CodingKeys: String, CodingKey {
+        case points, isDuplicate, balance, expiresAt
+    }
+
+    /// 逐字段创建，供测试使用。
+    init(points: Int, isDuplicate: Bool, balance: Int, expiresAt: Date) {
+        self.points = points
+        self.isDuplicate = isDuplicate
+        self.balance = balance
+        self.expiresAt = expiresAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        points = try container.decode(Int.self, forKey: .points)
+        isDuplicate = try container.decode(Bool.self, forKey: .isDuplicate)
+        balance = try container.decode(Int.self, forKey: .balance)
+        expiresAt = try AICheckInTime.decode(.expiresAt, in: container)
+    }
+}
+
 // MARK: - 签到日历
 
 /// 签到日历里签过的一天。
@@ -965,6 +1011,9 @@ nonisolated enum AIModelTier: String, CaseIterable, Identifiable, Sendable {
     /// 精准：用更强的模型，每句扣的点数多。
     case precise
 
+    /// DeepSeek：会员专属。界面上只写供应商的名字，具体用哪个型号由服务端定：大陆走 DeepSeek 官网接口，其他地区走 OpenRouter。
+    case deepseek
+
     /// 用户没选过档位时本 App 用的档位：默认用精准，记账更准；服务端停用精准时才交给服务端的默认档位。
     static let appDefault: AIModelTier = .precise
 
@@ -976,14 +1025,16 @@ nonisolated enum AIModelTier: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .standard: "ai.tier.standard"
         case .precise: "ai.tier.precise"
+        case .deepseek: "ai.tier.deepseek"
         }
     }
 
-    /// 模型选择页上档位名称前的图标。
+    /// 模型选择页上档位名称前的图标；DeepSeek 在界面上画手绘鲸鱼（`InkWhale`），这里只是只能用系统图标时的替补。
     var symbol: String {
         switch self {
         case .standard: "gauge.with.dots.needle.50percent"
         case .precise: "scope"
+        case .deepseek: "water.waves"
         }
     }
 
@@ -992,10 +1043,13 @@ nonisolated enum AIModelTier: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .standard: "ai.tier.standard.summary"
         case .precise: "ai.tier.precise.summary"
+        case .deepseek: "ai.tier.deepseek.summary"
         }
     }
 
     /// 模型选择页列出的具体特点，先说优势、再说代价，方便用户在档位之间比较。
+    ///
+    /// DeepSeek 的两条都带点数，由它自己的卡片按服务端给的点数现算（见 `DeepSeekTierValue`），这里为空。
     var highlights: [AIModelTierHighlight] {
         switch self {
         case .standard:
@@ -1008,6 +1062,8 @@ nonisolated enum AIModelTier: String, CaseIterable, Identifiable, Sendable {
                 AIModelTierHighlight(symbol: "text.magnifyingglass", textKey: "ai.tier.precise.understanding"),
                 AIModelTierHighlight(symbol: "clock", textKey: "ai.tier.precise.speed")
             ]
+        case .deepseek:
+            []
         }
     }
 }
@@ -1070,6 +1126,9 @@ nonisolated struct AIModelTierList: Decodable, Equatable, Sendable {
 
         /// 服务端是否已配置好该档位的模型；为 false 时不让用户选。
         let isAvailable: Bool
+
+        /// 是否会员专属：不是会员时服务端拒绝新的一轮（403 `MEMBERSHIP_REQUIRED`）。旧版服务端不带这个字段，按人人可用处理。
+        var isMembersOnly: Bool?
     }
 
     /// 不带档位请求头时服务端使用的档位 id。
@@ -1096,6 +1155,43 @@ nonisolated struct AIModelTierList: Decodable, Equatable, Sendable {
     func pointsPerTurn(for tierID: String) -> Int? {
         tiers.first { $0.id == tierID }?.pointsPerTurn
     }
+
+    /// 某个档位是不是会员专属；列表里没有这个档位、或服务端没说时为 false。
+    ///
+    /// - Parameter tier: 档位。
+    func isMembersOnly(_ tier: AIModelTier) -> Bool {
+        tiers.first { $0.id == tier.rawValue }?.isMembersOnly ?? false
+    }
+}
+
+/// 当前账号能不能用会员专属的模型档位。
+///
+/// 和 `MembershipStore.isMember` 不完全一样：会员跟着 Apple 账号走，换个芽豆账号登录也能解锁本机功能；
+/// 而用模型时由服务端按登录的芽豆账号核对，会员绑在别的账号上就用不了。
+nonisolated enum AIMembersOnlyAccess: Equatable, Sendable {
+    /// 当前登录的账号是会员，能用。
+    case member
+
+    /// 不是会员。
+    case notMember
+
+    /// 是会员，但绑在另一个芽豆账号上，或还没登录：要用开通会员的那个账号登录。
+    case otherAccount
+}
+
+/// 用户点了一个模型档位，选中之前还要过哪一关。
+nonisolated enum AIModelTierGate: Equatable, Sendable {
+    /// 直接选中。
+    case open
+
+    /// 会员专属，当前不是会员：先看功能演示，再开通。
+    case membership
+
+    /// 会员专属，会员在另一个芽豆账号上（或还没登录）。
+    case memberAccount
+
+    /// 多了一家处理内容的公司，先问一次同不同意；只有大陆的 DeepSeek 会走到。
+    case consent
 }
 
 // MARK: - 展示
@@ -1121,6 +1217,12 @@ extension AICreditEntry {
 
     /// 新用户赠送的原因标签，与 yado_ai `shared/billing/wallet.ts` 一致。
     static let initialGrantReason = "initial_grant"
+
+    /// 公告礼物的原因标签，与 yado_ai `ANNOUNCEMENT_GIFT_REASON` 一致。
+    static let announcementGiftReason = "announcement_gift"
+
+    /// 打开「帮忙改进 AI」送的点数的原因标签，与 yado_ai `AI_IMPROVE_GIFT_REASON` 一致。
+    static let improveGiftReason = "ai_improve_gift"
 
     /// 每日签到赠送的原因标签，与 yado_ai 签到发放写入的流水 reason 一致。
     static let dailyCheckInReason = "daily_check_in"
@@ -1191,6 +1293,10 @@ extension AICreditEntry {
                 "ai.entry.grant.initial"
             } else if reason == dailyCheckInReason {
                 "ai.entry.grant.dailyCheckIn"
+            } else if reason == announcementGiftReason {
+                "ai.entry.grant.announcementGift"
+            } else if reason == improveGiftReason {
+                "ai.entry.grant.improveGift"
             } else if let giftTier = AICheckInGiftTier(entryReason: reason) {
                 giftTier.entryTitleKey
             } else {

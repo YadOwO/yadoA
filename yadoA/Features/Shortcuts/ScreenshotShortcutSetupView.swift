@@ -7,6 +7,7 @@ import SwiftUI
 ///
 /// 截图记账是会员功能：谁都能进来看（这一页本身就是演示，不另弹功能演示），非会员标题旁贴「会员」小标，
 /// 第一步的「立即添加」换成「开通会员后添加」，点了打开会员页；开通后按钮换回来，接着往下设置。
+/// 用 AI 识别、还没同意「AI 记账说明」的，点「立即添加」时先弹出说明，免得第一次敲背面才被拦下；不同意也照样能添加。
 /// 真正拦的是后台：不是会员时截图不记（见 `ScreenshotAutoBookkeeper`），官网教程页的模板链接、会员到期后留在手机里的快捷指令都绕不过去。
 /// 头图下面有「看教学视频」，在 App 内打开官网的教学页。
 struct ScreenshotShortcutSetupView: View {
@@ -17,10 +18,16 @@ struct ScreenshotShortcutSetupView: View {
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
     /// 会员状态；没注入时（预览）按会员处理，不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
+    /// 登录状态；没登录时不提前问「AI 记账说明」。预览中没有注入时为 nil。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
+    /// 是否正弹着「AI 记账说明」（点第一步的「立即添加」、还没同意时）。
+    @State private var isConsentPresented = false
     /// 是否打开会员页（非会员点第一步的按钮时）。
     @State private var isPresentingMembership = false
     @State private var cannotOpenShortcuts = false
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
+    /// 用户写给 AI 的补充，「AI 识别」下面那一行显示开头几个字。
+    @AppStorage(ScreenshotAINote.storageKey) private var aiNote = ""
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
     /// 是否在 App 内打开官网的教学页。
@@ -91,6 +98,15 @@ struct ScreenshotShortcutSetupView: View {
                 .ignoresSafeArea()
         }
         .membershipSheet(isPresented: $isPresentingMembership)
+        // 同意、不同意或向下滑关掉，都接着去添加快捷指令：不同意的也能改用本机识别
+        .sheet(isPresented: $isConsentPresented, onDismiss: openShortcutTemplate) {
+            AIProcessingConsentSheet(
+                includesDeepSeek: true,
+                offersImprove: true,
+                onAccept: { isConsentPresented = false },
+                onDecline: { isConsentPresented = false }
+            )
+        }
         .task { await refreshNotificationState() }
         // 自己找到了截图记账，升级后的截图记账介绍就不用再弹了
         .onAppear { ScreenshotIntroNotice.markSeen() }
@@ -157,6 +173,7 @@ struct ScreenshotShortcutSetupView: View {
     /// 选识别方式：AI 识别（什么截图都认、扣点）和本机识别（不用点数、只认常见付款页），下面一句 Beta 提示。
     ///
     /// 选完马上存进偏好设置，下次轻点背面就按新的方式记，不用重新添加快捷指令。
+    /// 选着 AI 识别时下面多一行「给 AI 的补充」；本机识别不看补充，不显示。
     private var modePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text("shortcut.screenshot.mode.title"))
@@ -167,8 +184,13 @@ struct ScreenshotShortcutSetupView: View {
 
             VStack(spacing: 0) {
                 modeRow(.ai, systemImage: "sparkles")
+                if recognitionMode == .ai {
+                    Divider()
+                        .padding(.leading, 50)
+                    aiNoteRow
+                }
                 Divider()
-                    .padding(.leading, 50)
+                    .padding(.leading, recognitionMode == .ai ? 0 : 50)
                 modeRow(.onDevice, systemImage: "iphone")
             }
             .background {
@@ -226,6 +248,35 @@ struct ScreenshotShortcutSetupView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("screenshot-mode-\(mode.rawValue)")
+    }
+
+    /// 「给 AI 的补充」：点进去写自己的记法，右边显示写了什么，没写时是「没写」。
+    private var aiNoteRow: some View {
+        let summary = ScreenshotAINote.summary(aiNote, locale: locale)
+        return NavigationLink {
+            ScreenshotAINoteView()
+        } label: {
+            HStack(spacing: 10) {
+                Text(text("shortcut.screenshot.ai_note.title"))
+                    .layoutPriority(1)
+                Spacer(minLength: 8)
+                Text(summary.isEmpty ? text("shortcut.screenshot.ai_note.empty") : summary)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .font(.subheadline)
+            .padding(.leading, 50)
+            .padding(.trailing, 14)
+            .padding(.vertical, 14)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("screenshot-ai-note")
     }
 
     /// AI 识别扣的点数，例如「每张截图扣 4 点 · 余额可截 30 张」；余额不够截一张时后半句用账本红。
@@ -327,8 +378,14 @@ struct ScreenshotShortcutSetupView: View {
                 isPresentingMembership = true
                 return
             }
-            openURL(AuthConfig.screenshotShortcutTemplateURL(for: locale)) { accepted in
-                cannotOpenShortcuts = !accepted
+            if Self.asksConsentBeforeAdding(
+                mode: recognitionMode,
+                isSignedIn: authStore?.isAuthenticated ?? false,
+                isConsented: points?.isAIProcessingConsented ?? true
+            ) {
+                isConsentPresented = true
+            } else {
+                openShortcutTemplate()
             }
         } label: {
             Label(
@@ -348,6 +405,30 @@ struct ScreenshotShortcutSetupView: View {
         } else {
             button.buttonStyle(.borderedProminent)
         }
+    }
+
+    /// 打开快捷指令的添加页；打不开时弹窗说明。
+    private func openShortcutTemplate() {
+        openURL(AuthConfig.screenshotShortcutTemplateURL(for: locale)) { accepted in
+            cannotOpenShortcuts = !accepted
+        }
+    }
+
+    /// 点「立即添加」时要不要先弹「AI 记账说明」。
+    ///
+    /// 本机识别用不到 AI，不问。没登录的也不问：同意按账号记，登录后还得再同意一次，等登录后第一次截图时再问。
+    ///
+    /// - Parameters:
+    ///   - mode: 选着的识别方式。
+    ///   - isSignedIn: 是否已登录。
+    ///   - isConsented: 当前账号是否已同意「AI 记账说明」。
+    /// - Returns: 要先弹说明时为 true。
+    static func asksConsentBeforeAdding(
+        mode: ScreenshotRecognitionMode,
+        isSignedIn: Bool,
+        isConsented: Bool
+    ) -> Bool {
+        mode == .ai && isSignedIn && !isConsented
     }
 
     /// 通知开没开：开了一行绿字「通知已开启」；没开时红字「通知还没开」，下面给「开启通知」按钮。

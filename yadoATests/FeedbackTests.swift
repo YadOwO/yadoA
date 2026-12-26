@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import yadoA
 
 /// 验证意见反馈：契约编解码、请求构造、正文校验、对话加载与发送、未读数与时间线。
@@ -101,17 +102,20 @@ struct FeedbackTests {
         #expect(diagnostic.callStackTree.utf16.count == FeedbackDiagnostic.maxCallStackTreeLength)
     }
 
-    @Test("发送失败后重发，带的诊断和第一次相同")
+    @Test("发送失败后重发，带的诊断和第一次相同；发成功了才算发过")
     func retryKeepsDiagnostics() async throws {
         let api = FakeFeedbackAPI()
         api.pages[nil] = .success(FeedbackMessagePage(messages: [], nextBefore: nil))
-        let conversation = FeedbackConversation(api: api, userID: "user-1", store: nil)
+        var sentReportIDs: [UUID] = []
+        let conversation = FeedbackConversation(api: api, userID: "user-1", store: nil) { sentReportIDs += $0 }
         await conversation.refresh()
         let diagnostics = [FeedbackDiagnostic(report: Self.sampleReport())]
         api.sendResults = [.failure(.network)]
         await conversation.send("崩了", clientInfo: Self.clientInfo, diagnostics: diagnostics)
         let failed = try #require(conversation.outgoing.first)
+        #expect(sentReportIDs.isEmpty)
         await conversation.retry(failed.id, clientInfo: Self.clientInfo)
+        #expect(sentReportIDs == [diagnostics[0].reportID])
         #expect(api.sentRequests.count == 2)
         #expect(api.sentRequests[0].diagnostics == diagnostics)
         #expect(api.sentRequests[1].diagnostics == diagnostics)
@@ -149,6 +153,59 @@ struct FeedbackTests {
         #expect(unread.url?.absoluteString == "https://example.invalid/v1/feedback/yadoa/unread")
     }
 
+    @Test("图片接口：上传用 PUT 发 JPEG 原始字节，读取用 GET，ID 小写，超时放长")
+    func buildsImageRequests() throws {
+        let endpoint = try #require(URL(string: "https://example.invalid"))
+        let api = FeedbackAPI(endpoint: endpoint) { "token" }
+        let id = try #require(UUID(uuidString: "778B5A8F-AF42-43EB-82AE-08F3E6452D99"))
+        let path = "/v1/feedback/yadoa/images/778b5a8f-af42-43eb-82ae-08f3e6452d99"
+
+        let upload = api.makeURLRequest(.uploadImage(id), body: Data([0xFF, 0xD8]), token: "abc")
+        #expect(upload.httpMethod == "PUT")
+        #expect(upload.url?.path() == path)
+        #expect(upload.value(forHTTPHeaderField: "Content-Type") == "image/jpeg")
+        #expect(upload.httpBody == Data([0xFF, 0xD8]))
+        #expect(upload.timeoutInterval == FeedbackAPI.uploadTimeout)
+
+        let download = api.makeURLRequest(.image(id), body: nil, token: "abc")
+        #expect(download.httpMethod == "GET")
+        #expect(download.url?.path() == path)
+        #expect(download.timeoutInterval == FeedbackAPI.uploadTimeout)
+    }
+
+    @Test("带图片的消息解码：只发图片时不要占位文字；还没更新的服务端没有图片字段也能解")
+    func decodesImages() throws {
+        let json = """
+        {"messages":[
+          {"id":"778b5a8f-af42-43eb-82ae-08f3e6452d99","seq":2,"sender":"user","content":"[图片]","hasText":false,
+           "images":[{"id":"fc505970-fff7-4abd-907b-f3d66828fc4e","width":1080,"height":2346,"isExpired":false}],
+           "createdAt":"2026-12-24T03:03:09.000Z"},
+          {"id":"015b7787-dece-4d74-925d-dc6dcf7c2e6b","seq":1,"sender":"user","content":"旧消息","createdAt":"2026-12-24T03:03:00.000Z"}
+        ],"nextBefore":null}
+        """
+        let page = try JSONDecoder().decode(FeedbackMessagePage.self, from: Data(json.utf8))
+        #expect(page.messages[0].content.isEmpty)
+        let image = try #require(page.messages[0].images.first)
+        #expect(image.width == 1080)
+        #expect(image.height == 2346)
+        #expect(!image.isExpired)
+        #expect(page.messages[1].content == "旧消息")
+        #expect(page.messages[1].images.isEmpty)
+    }
+
+    @Test("请求体里的图片 ID 发小写、保持顺序；没有图片时不出现该字段")
+    func encodesImageIDs() throws {
+        let ids = [UUID(), UUID()]
+        let request = FeedbackSendRequest(id: UUID(), content: "", clientInfo: Self.clientInfo, imageIDs: ids)
+        let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any]
+        let expected: [String] = ids.map { $0.uuidString.lowercased() }
+        #expect(object?["imageIds"] as? [String] == expected)
+
+        let plain = FeedbackSendRequest(id: UUID(), content: "你好", clientInfo: Self.clientInfo)
+        let plainObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(plain)) as? [String: Any]
+        #expect(plainObject?["imageIds"] == nil)
+    }
+
     @Test("错误状态码映射：限流单独区分")
     func mapsFeedbackErrorStatusCodes() {
         #expect(FeedbackAPI.error(statusCode: 401) == .unauthorized)
@@ -157,6 +214,9 @@ struct FeedbackTests {
         #expect(FeedbackAPI.error(statusCode: 503) == .serviceUnavailable)
         #expect(FeedbackAPI.error(statusCode: 400) == .invalidContract)
         #expect(FeedbackAPI.error(statusCode: 409) == .invalidContract)
+        #expect(FeedbackAPI.error(statusCode: 409, code: "MESSAGE_ID_CONFLICT") == .invalidContract)
+        #expect(FeedbackAPI.error(statusCode: 409, code: "FEEDBACK_IMAGE_MISSING") == .imageMissing)
+        #expect(FeedbackAPI.error(statusCode: 404) == .notFound)
     }
 
     @Test("正文校验：去掉首尾空白后为空不能发；上限按 UTF-16 计算，与服务端一致")
@@ -170,9 +230,111 @@ struct FeedbackTests {
         #expect(FeedbackComposer.overflow(of: atLimit + "字") == 1)
         #expect(!FeedbackComposer.canSend(atLimit + "字"))
 
+        // 带了图片可以不写字，但字数上限照样管
+        #expect(FeedbackComposer.canSend("", hasImages: true))
+        #expect(!FeedbackComposer.canSend(atLimit + "字", hasImages: true))
+
         // emoji 在服务端算两个字
         #expect(FeedbackComposer.canSend(String(repeating: "😀", count: 500)))
         #expect(FeedbackComposer.overflow(of: String(repeating: "😀", count: 501)) == 2)
+    }
+
+    // MARK: - 图片
+
+    @Test("压缩：整屏截图短边保留 1080，长截图不按长边缩糊，小图不放大")
+    func computesImageSize() {
+        #expect(FeedbackImageProcessor.targetLongSide(width: 1320, height: 2868) == 2347)
+        #expect(FeedbackImageProcessor.targetLongSide(width: 2868, height: 1320) == 2347)
+        #expect(FeedbackImageProcessor.targetLongSide(width: 1080, height: 7000) == 7000)
+        #expect(FeedbackImageProcessor.targetLongSide(width: 1320, height: 20000) == FeedbackImageProcessor.maxLongSide)
+        #expect(FeedbackImageProcessor.targetLongSide(width: 300, height: 200) == 300)
+    }
+
+    @Test("压缩：输出是不超过上限的 JPEG，带着尺寸；不是图片的、原图太大的分开报")
+    func compressesFeedbackImage() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let source = try #require(UIGraphicsImageRenderer(size: CGSize(width: 1320, height: 2868), format: format).image { context in
+            UIColor.systemBlue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1320, height: 2868))
+        }.pngData())
+        let upload = try FeedbackImageProcessor.process(source)
+        #expect(upload.jpeg.count <= FeedbackImageProcessor.maxBytes)
+        #expect(upload.jpeg.starts(with: [0xFF, 0xD8, 0xFF]))
+        #expect(upload.width == 1080)
+        #expect(upload.height == 2347)
+
+        #expect(throws: FeedbackImageProcessor.Failure.unreadable) {
+            try FeedbackImageProcessor.process(Data([1, 2, 3]))
+        }
+        #expect(throws: FeedbackImageProcessor.Failure.tooLarge) {
+            try FeedbackImageProcessor.process(Data(count: FeedbackImageProcessor.maxOriginalBytes + 1))
+        }
+    }
+
+    @Test("发图片：先逐张传完再发消息；刚发的图片不用再下载")
+    func uploadsImagesBeforeSending() async throws {
+        let api = FakeFeedbackAPI()
+        api.pages[nil] = .success(FeedbackMessagePage(messages: [], nextBefore: nil))
+        let conversation = FeedbackConversation(api: api, userID: "user-1", store: nil)
+        await conversation.refresh()
+        let images = [try Self.image(), try Self.image()]
+        let ids: [UUID] = images.map(\.id)
+
+        await conversation.send("", images: images, clientInfo: Self.clientInfo)
+        #expect(api.uploadedImageIDs == ids)
+        #expect(api.sentRequests.first?.imageIDs == ids)
+        #expect(conversation.outgoing.isEmpty)
+        #expect(try await conversation.imageData(for: ids[0]) == images[0].jpeg)
+        #expect(api.fetchedImageIDs.isEmpty)
+    }
+
+    @Test("传到一半断网：不发消息，重发时只传剩下的")
+    func resumesUploadOnRetry() async throws {
+        let api = FakeFeedbackAPI()
+        api.pages[nil] = .success(FeedbackMessagePage(messages: [], nextBefore: nil))
+        let conversation = FeedbackConversation(api: api, userID: "user-1", store: nil)
+        await conversation.refresh()
+        let images = [try Self.image(), try Self.image()]
+        let ids: [UUID] = images.map(\.id)
+
+        api.uploadResults = [.success(()), .failure(.network)]
+        await conversation.send("看图", images: images, clientInfo: Self.clientInfo)
+        let failed = try #require(conversation.outgoing.first)
+        #expect(failed.isFailed)
+        #expect(api.sentRequests.isEmpty)
+
+        await conversation.retry(failed.id, clientInfo: Self.clientInfo)
+        let expected: [UUID] = [ids[0], ids[1], ids[1]]
+        #expect(api.uploadedImageIDs == expected)
+        #expect(conversation.outgoing.isEmpty)
+    }
+
+    @Test("服务端把传过的图片清掉了：重发时全部重新传")
+    func reuploadsMissingImages() async throws {
+        let api = FakeFeedbackAPI()
+        api.pages[nil] = .success(FeedbackMessagePage(messages: [], nextBefore: nil))
+        let conversation = FeedbackConversation(api: api, userID: "user-1", store: nil)
+        await conversation.refresh()
+        let image = try Self.image()
+
+        api.sendResults = [.failure(.imageMissing)]
+        await conversation.send("看图", images: [image], clientInfo: Self.clientInfo)
+        let failed = try #require(conversation.outgoing.first)
+        await conversation.retry(failed.id, clientInfo: Self.clientInfo)
+        let expected: [UUID] = [image.id, image.id]
+        #expect(api.uploadedImageIDs == expected)
+        #expect(conversation.outgoing.isEmpty)
+    }
+
+    /// 一张很小的图片。
+    private static func image() throws -> FeedbackImageUpload {
+        let source = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { context in
+            UIColor.systemRed.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+        let png = try #require(source.pngData())
+        return try FeedbackImageProcessor.process(png)
     }
 
     // MARK: - 对话
@@ -415,6 +577,8 @@ struct FeedbackTests {
             "feedback.load.failed", "feedback.retry", "feedback.message.failed", "feedback.message.resend",
             "feedback.message.delete", "feedback.sender.me", "feedback.error.rateLimited", "feedback.error.network",
             "feedback.error.unavailable", "feedback.error.sessionExpired",
+            "feedback.image.expired", "feedback.image.label", "feedback.image.notice", "feedback.image.retry",
+            "feedback.image.tooLarge",
         ]
         for locale in [Locale(identifier: "en"), Locale(identifier: "zh-Hans")] {
             for key in keys {
@@ -466,6 +630,15 @@ private final class FakeFeedbackAPI: FeedbackServing {
     /// 依次返回的发送结果；用完后按请求回显成功，序号递增。
     var sendResults: [Result<FeedbackMessage, FeedbackAPIError>] = []
 
+    /// 依次返回的上传结果；用完后都算成功。
+    var uploadResults: [Result<Void, FeedbackAPIError>] = []
+
+    /// 依次上传过的图片，包括失败的。
+    private(set) var uploadedImageIDs: [UUID] = []
+
+    /// 从服务端取过的图片。
+    private(set) var fetchedImageIDs: [UUID] = []
+
     /// 标记已读的结果（推进后的未读数）。
     var markReadResult: Result<Int, FeedbackAPIError> = .success(0)
 
@@ -509,6 +682,18 @@ private final class FakeFeedbackAPI: FeedbackServing {
             content: request.content,
             createdAt: Date(timeIntervalSince1970: 1_793_329_380 + Double(nextSeq))
         )
+    }
+
+    func uploadImage(_ image: FeedbackImageUpload) async throws {
+        uploadedImageIDs.append(image.id)
+        if !uploadResults.isEmpty {
+            try uploadResults.removeFirst().get()
+        }
+    }
+
+    func fetchImage(_ id: UUID) async throws -> Data {
+        fetchedImageIDs.append(id)
+        throw FeedbackAPIError.notFound
     }
 
     func markRead(upTo seq: Int64) async throws -> Int {

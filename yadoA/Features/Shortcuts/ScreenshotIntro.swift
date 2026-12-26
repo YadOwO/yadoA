@@ -116,12 +116,17 @@ struct ScreenshotIntroModifier: ViewModifier {
                 // 中途 canShow 变化会取消这里，变回 true 时重新进来接着等
                 while notice.isPending, !Task.isCancelled {
                     let update = AppUpdateNotice.shared
+                    // 公告先弹；弹过公告，这次就不弹介绍了
+                    if AnnouncementStore.shared.hasPresentedThisVisit {
+                        notice.postponeToNextLaunch()
+                        break
+                    }
                     if update.isSuppressedThisVisit || update.hasPresentedThisLaunch || update.pendingRelease != nil {
                         notice.postponeToNextLaunch()
                         break
                     }
                     // 「发现新版本」还在查 App Store（网络慢时可能超过固定等待）：等它有结论再决定，免得连弹两层
-                    if update.isChecking {
+                    if update.isChecking || AnnouncementStore.shared.isDeciding {
                         try? await Task.sleep(for: LaunchPopupTiming.retryInterval)
                         continue
                     }

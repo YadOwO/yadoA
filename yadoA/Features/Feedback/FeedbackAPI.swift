@@ -23,6 +23,12 @@ enum FeedbackAPIError: Error, Equatable {
     /// 网络不可用。
     case network
 
+    /// 消息里带的图片服务端找不到（传了太久被清理），要重新上传再发。
+    case imageMissing
+
+    /// 图片不存在，或过了保存期已删除。
+    case notFound
+
     /// 请求或响应不符合契约，属于程序错误。
     case invalidContract
 
@@ -45,6 +51,19 @@ protocol FeedbackServing {
     /// - Returns: 服务端保存的消息。
     /// - Throws: `FeedbackAPIError`。
     func send(_ request: FeedbackSendRequest) async throws -> FeedbackMessage
+
+    /// 上传一张图片（`PUT /v1/feedback/{product}/images/{id}`），都传完再发消息；同一 ID 重传直接算成功。
+    ///
+    /// - Parameter image: 压缩好的图片。
+    /// - Throws: `FeedbackAPIError`。
+    func uploadImage(_ image: FeedbackImageUpload) async throws
+
+    /// 取一张图片的 JPEG（`GET /v1/feedback/{product}/images/{id}`）。
+    ///
+    /// - Parameter id: 图片 ID。
+    /// - Returns: JPEG 数据。
+    /// - Throws: `FeedbackAPIError`；过了保存期时为 `.notFound`。
+    func fetchImage(_ id: UUID) async throws -> Data
 
     /// 把已读位置推进到 seq（`POST /v1/feedback/{product}/read`）。
     ///
@@ -76,11 +95,18 @@ final class FeedbackAPI: FeedbackServing {
         /// `GET /v1/feedback/{product}/unread`：未读条数。
         case unread
 
+        /// `PUT /v1/feedback/{product}/images/{id}`：上传图片。
+        case uploadImage(UUID)
+
+        /// `GET /v1/feedback/{product}/images/{id}`：取图片。
+        case image(UUID)
+
         /// HTTP 方法。
         var method: String {
             switch self {
-            case .messages, .unread: "GET"
+            case .messages, .unread, .image: "GET"
             case .send, .read: "POST"
+            case .uploadImage: "PUT"
             }
         }
 
@@ -90,6 +116,8 @@ final class FeedbackAPI: FeedbackServing {
             case .messages, .send: "v1/feedback/\(FeedbackAPI.product)/messages"
             case .read: "v1/feedback/\(FeedbackAPI.product)/read"
             case .unread: "v1/feedback/\(FeedbackAPI.product)/unread"
+            case let .uploadImage(id), let .image(id):
+                "v1/feedback/\(FeedbackAPI.product)/images/\(id.uuidString.lowercased())"
             }
         }
 
@@ -102,8 +130,24 @@ final class FeedbackAPI: FeedbackServing {
                     items.append(URLQueryItem(name: "before", value: String(before)))
                 }
                 return items
-            case .send, .read, .unread:
+            case .send, .read, .unread, .uploadImage, .image:
                 return []
+            }
+        }
+
+        /// 请求体的类型。
+        var contentType: String {
+            switch self {
+            case .uploadImage: "image/jpeg"
+            case .messages, .send, .read, .unread, .image: "application/json"
+            }
+        }
+
+        /// 是否要传较大的内容，用更长的超时。
+        var transfersImage: Bool {
+            switch self {
+            case .uploadImage, .image: true
+            case .messages, .send, .read, .unread: false
             }
         }
     }
@@ -114,7 +158,7 @@ final class FeedbackAPI: FeedbackServing {
     /// 单次请求的超时时长；接口只读写数据库。
     static let requestTimeout: TimeInterval = 15
 
-    /// 请求体较大（带诊断）时的超时时间。
+    /// 请求体较大（带诊断）或传图片时的超时时间。
     static let uploadTimeout: TimeInterval = 60
 
     /// 每页消息条数；服务端上限 100。
@@ -165,6 +209,14 @@ final class FeedbackAPI: FeedbackServing {
         try await perform(.send, body: request)
     }
 
+    func uploadImage(_ image: FeedbackImageUpload) async throws {
+        _ = try await performRaw(.uploadImage(image.id), bodyData: image.jpeg)
+    }
+
+    func fetchImage(_ id: UUID) async throws -> Data {
+        try await performRaw(.image(id), bodyData: nil)
+    }
+
     func markRead(upTo seq: Int64) async throws -> Int {
         let result: FeedbackUnreadCount = try await perform(.read, body: FeedbackMarkReadRequest(seq: seq))
         return result.unreadCount
@@ -179,7 +231,7 @@ final class FeedbackAPI: FeedbackServing {
     ///
     /// - Parameters:
     ///   - route: 接口。
-    ///   - body: JSON 请求体；无请求体时为 nil。
+    ///   - body: 请求体，JSON 或图片；无请求体时为 nil。
     ///   - token: access token。
     /// - Returns: 带鉴权头和超时设置的请求。
     func makeURLRequest(_ route: Route, body: Data?, token: String) -> URLRequest {
@@ -190,12 +242,13 @@ final class FeedbackAPI: FeedbackServing {
         }
         var request = URLRequest(url: url)
         request.httpMethod = route.method
-        request.timeoutInterval = (body?.count ?? 0) > 64 * 1024 ? Self.uploadTimeout : Self.requestTimeout
+        let isLarge = route.transfersImage || (body?.count ?? 0) > 64 * 1024
+        request.timeoutInterval = isLarge ? Self.uploadTimeout : Self.requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         AppVersion.apply(to: &request)
         if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(route.contentType, forHTTPHeaderField: "Content-Type")
             request.httpBody = body
         }
         return request
@@ -203,12 +256,18 @@ final class FeedbackAPI: FeedbackServing {
 
     /// 把非 200 响应映射为界面可处理的错误。
     ///
-    /// - Parameter statusCode: HTTP 状态码。
+    /// - Parameters:
+    ///   - statusCode: HTTP 状态码。
+    ///   - code: 响应体里的错误码；读不出来时为 nil。
     /// - Returns: 对应的错误。
-    static func error(statusCode: Int) -> FeedbackAPIError {
+    static func error(statusCode: Int, code: String? = nil) -> FeedbackAPIError {
         switch statusCode {
         case 401:
             .unauthorized
+        case 404:
+            .notFound
+        case 409 where code == "FEEDBACK_IMAGE_MISSING":
+            .imageMissing
         case 426:
             .upgradeRequired
         case 429:
@@ -246,7 +305,13 @@ final class FeedbackAPI: FeedbackServing {
         return try await perform(route, bodyData: bodyData)
     }
 
-    /// 获取凭证、发出请求并解码 200 响应。
+    /// 服务端错误响应里要用到的部分。
+    private nonisolated struct ErrorBody: Decodable {
+        /// 错误码。
+        let code: String
+    }
+
+    /// 获取凭证、发出请求并解码成功响应。
     ///
     /// - Parameters:
     ///   - route: 接口。
@@ -254,6 +319,22 @@ final class FeedbackAPI: FeedbackServing {
     /// - Returns: 解码后的响应。
     /// - Throws: `FeedbackAPIError`。
     private func perform<Response: Decodable>(_ route: Route, bodyData: Data?) async throws -> Response {
+        let data = try await performRaw(route, bodyData: bodyData)
+        do {
+            return try JSONDecoder().decode(Response.self, from: data)
+        } catch {
+            throw FeedbackAPIError.invalidContract
+        }
+    }
+
+    /// 获取凭证、发出请求，返回成功响应的正文。
+    ///
+    /// - Parameters:
+    ///   - route: 接口。
+    ///   - bodyData: 请求体；没有时为 nil。
+    /// - Returns: 响应正文；204 时为空。
+    /// - Throws: `FeedbackAPIError`。
+    private func performRaw(_ route: Route, bodyData: Data?) async throws -> Data {
         let token: String
         do {
             token = try await accessToken()
@@ -280,13 +361,10 @@ final class FeedbackAPI: FeedbackServing {
         if AppUpdatePrompt.checkUpgradeRequired(httpResponse) {
             throw FeedbackAPIError.upgradeRequired
         }
-        guard httpResponse.statusCode == 200 else {
-            throw Self.error(statusCode: httpResponse.statusCode)
+        guard httpResponse.statusCode == 200 || httpResponse.statusCode == 204 else {
+            let code = try? JSONDecoder().decode(ErrorBody.self, from: data).code
+            throw Self.error(statusCode: httpResponse.statusCode, code: code)
         }
-        do {
-            return try JSONDecoder().decode(Response.self, from: data)
-        } catch {
-            throw FeedbackAPIError.invalidContract
-        }
+        return data
     }
 }

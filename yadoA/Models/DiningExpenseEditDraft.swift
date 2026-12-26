@@ -198,6 +198,9 @@ final class DiningExpenseEditFlow: ObservableObject {
     /// 所编辑的流水本身是否已被删除（例如随原分类一起删除），删除后不能再保存。
     @Published private(set) var isTransactionRemoved = false
 
+    /// 用户在本次编辑中亲手点选过分类的收支方向；切换方向时预填的默认分类不算。
+    private(set) var pickedCategoryTypes: Set<BookkeepingEntryType> = []
+
     /// 由上层注入的本地更新动作。
     private let saveAction: DiningExpenseEditSaveAction
 
@@ -250,6 +253,7 @@ final class DiningExpenseEditFlow: ObservableObject {
     /// - Parameter key: 用户在分类面板中点选的分类 key。
     func selectCategory(key: String) {
         guard !isSaving else { return }
+        pickedCategoryTypes.insert(draft.entryType)
         switch draft.entryType {
         case .expense: draft.expenseCategoryKey = key
         case .income: draft.incomeCategoryKey = key
@@ -263,6 +267,7 @@ final class DiningExpenseEditFlow: ObservableObject {
     /// 草稿里的 key 保持原值，只标记失效，避免把空字符串当成分类写进草稿。
     func clearCategory() {
         guard !isSaving else { return }
+        pickedCategoryTypes.remove(draft.entryType)
         directionsAwaitingCategory.insert(draft.entryType)
         markAsEditing()
     }

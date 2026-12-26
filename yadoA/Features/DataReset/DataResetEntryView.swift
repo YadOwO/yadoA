@@ -183,12 +183,10 @@ struct DataResetEntryView: View {
         }
     }
 
-    /// 清除成功后的收尾：清掉最近搜索词，展示完成提示。
+    /// 清除成功后的收尾：清掉最近搜索词、给 AI 的补充和记住的习惯，展示完成提示。
     private func finishReset() {
-        // 最近搜索词来自已被清除的记账内容，一并清掉；它不属于备份数据，撤销也不会带回来。
-        UserDefaults.standard.removeObject(forKey: BookkeepingSearchHistory.storageKey)
-        // 上次导入的撤销记录指向刚被清除的流水；和最近搜索词一样不在撤销快照里，一并清掉，免得「撤销上次导入」入口还在
-        BillImportUndoService(container: container).discard()
+        // 账本之外的用户内容一并清掉；它们不在撤销快照里，撤销也不会带回来
+        LocalDataResetService(container: container).eraseContentOutsideLedger()
         // 只读快照摘要，不解码完整快照
         canUndoReset = DataUndoService(container: container).availableSnapshotInfo()?.operation == .reset
         AppHaptics.play(.destructive)

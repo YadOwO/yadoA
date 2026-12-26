@@ -357,9 +357,11 @@ struct BookkeepingQuickEntryTests {
         #expect(!voice.isChatPresented)
     }
 
-    @Test("已登录没同意时按住麦克风只弹说明，不开始收音；同意后显示一次性提示")
-    func pressWaitsForAIConsent() {
-        let voice = VoiceBookkeepingState()
+    @Test("已登录没同意时按住麦克风只弹说明，不开始收音；同意后接着问系统权限，问完提示可以按住说话")
+    func pressAsksConsentAndPermissionInOneGo() async {
+        let request = FakePermissionRequest(answer: .granted)
+        let input = VoiceInputController(permission: { .notDetermined }, requestPermission: { request.ask() })
+        let voice = VoiceBookkeepingState(input: input)
         let locale = Locale(identifier: "zh-Hans")
 
         voice.beginPress(isSignedIn: true, locale: locale)
@@ -368,19 +370,31 @@ struct BookkeepingQuickEntryTests {
         #expect(!voice.input.isPressing)
 
         voice.acceptAIConsent()
+        // 小卡完全关掉前不弹系统授权框
+        #expect(request.count == 0)
+
         voice.finishAIConsent()
-        #expect(voice.input.transientHint == AccountLocalization.string("ai.consent.granted", locale: locale))
+        for _ in 0..<100 where voice.input.transientHint == nil {
+            await Task.yield()
+        }
+        #expect(request.count == 1)
+        #expect(voice.input.transientHint == AccountLocalization.string("voice.permission.granted", locale: locale))
+        #expect(!voice.input.isPressing)
     }
 
-    @Test("暂不使用后按住说话不显示已同意提示")
-    func declineSkipsGrantedHint() {
-        let voice = VoiceBookkeepingState()
+    @Test("暂不使用后按住说话不问系统权限，也不显示可以说话的提示")
+    func declineSkipsPermissionAndHint() async {
+        let request = FakePermissionRequest(answer: .granted)
+        let input = VoiceInputController(permission: { .notDetermined }, requestPermission: { request.ask() })
+        let voice = VoiceBookkeepingState(input: input)
 
         voice.beginPress(isSignedIn: true, locale: Locale(identifier: "zh-Hans"))
         voice.declineAIConsent()
         voice.finishAIConsent()
 
         #expect(!voice.isAIConsentPresented)
+        await Task.yield()
+        #expect(request.count == 0)
         #expect(voice.input.transientHint == nil)
     }
 

@@ -24,18 +24,30 @@ nonisolated struct AIChatImageStore: Sendable {
         directory.appending(path: fileName)
     }
 
+    /// 快捷指令截图记账的图片文件名开头；对话记录据此认出哪一轮是截图记账，不用另加字段、迁移账本。
+    private static let screenshotPrefix = "screenshot-"
+
+    /// 这张图片是不是快捷指令截图记账存下的。
+    ///
+    /// - Parameter fileName: 记录里保存的文件名。
+    static func isScreenshot(_ fileName: String) -> Bool {
+        fileName.hasPrefix(screenshotPrefix)
+    }
+
     /// 保存一张压缩好的图片。
     ///
-    /// - Parameter data: JPEG 数据。
+    /// - Parameters:
+    ///   - data: JPEG 数据。
+    ///   - isScreenshot: 是不是快捷指令截图记账的图。
     /// - Returns: 生成的文件名。
     /// - Throws: 目录或文件写入失败时抛出。
-    func save(_ data: Data) throws -> String {
+    func save(_ data: Data, isScreenshot: Bool = false) throws -> String {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var directoryURL = directory
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? directoryURL.setResourceValues(values)
-        let fileName = "\(UUID().uuidString).jpg"
+        let fileName = "\(isScreenshot ? Self.screenshotPrefix : "")\(UUID().uuidString).jpg"
         try data.write(to: url(for: fileName), options: .atomic)
         return fileName
     }
@@ -104,6 +116,18 @@ nonisolated enum AIChatImageProcessor {
     /// - Parameter data: 原始图片数据。
     /// - Returns: 不超过 `VoiceSessionLimits.maxImageBytes` 的 JPEG；图片无法解码或压不到上限内时为 `nil`。
     static func compressedJPEG(from data: Data) -> Data? {
+        compressedJPEG(from: data, maxPixelSize: maxPixelSize, maxBytes: VoiceSessionLimits.maxImageBytes, qualities: qualities)
+    }
+
+    /// 按给定的尺寸和体积上限压缩一张图片，意见反馈的图片也用它。重新编码时不带原图的拍摄地点等信息。
+    ///
+    /// - Parameters:
+    ///   - data: 原始图片数据。
+    ///   - maxPixelSize: 最长边的像素上限；原图更小时不放大。
+    ///   - maxBytes: 体积上限。
+    ///   - qualities: 依次尝试的 JPEG 质量，第一个不超过体积上限的就用。
+    /// - Returns: 压缩好的 JPEG；图片无法解码或压不到上限内时为 `nil`。
+    static func compressedJPEG(from data: Data, maxPixelSize: Int, maxBytes: Int, qualities: [CGFloat]) -> Data? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -113,7 +137,7 @@ nonisolated enum AIChatImageProcessor {
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         for quality in qualities {
-            if let jpeg = encodeJPEG(image, quality: quality), jpeg.count <= VoiceSessionLimits.maxImageBytes {
+            if let jpeg = encodeJPEG(image, quality: quality), jpeg.count <= maxBytes {
                 return jpeg
             }
         }

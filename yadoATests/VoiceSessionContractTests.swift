@@ -277,6 +277,42 @@ struct VoiceSessionContractTests {
         #expect(templates[1]["id"] as? String == "debitCard.other")
     }
 
+    @Test("请求带「记住的习惯」，没有时不编码，没定过的那一项不带")
+    func requestEncodesNoteHabitsOnlyWhenPresent() throws {
+        var request = VoiceSessionTurnRequest(
+            locale: "zh-Hans",
+            capabilities: [],
+            now: "2026-12-23T12:30:00+08:00",
+            defaultAccountId: nil,
+            accounts: [],
+            categories: [],
+            events: [.user(text: "瑞幸 15", selectedOptionId: nil)],
+            currency: "CNY"
+        )
+        #expect(try jsonObject(request)["noteHabits"] == nil)
+        #expect(try jsonObject(request)["paymentHabits"] == nil)
+
+        request.noteHabits = [
+            VoiceNoteHabit(note: "瑞幸", type: .expense, categoryId: "dining"),
+            VoiceNoteHabit(note: "加油", type: .expense, categoryId: "automotive", accountId: "A1"),
+        ]
+        let habits = try #require(try jsonObject(request)["noteHabits"] as? [[String: Any]])
+        #expect(habits.count == 2)
+        #expect(habits[0]["note"] as? String == "瑞幸")
+        #expect(habits[0]["type"] as? String == "expense")
+        #expect(habits[0]["categoryId"] as? String == "dining")
+        #expect(!habits[0].keys.contains("accountId"))
+        #expect(habits[1]["accountId"] as? String == "A1")
+
+        request.noteHabits = [VoiceNoteHabit(note: "山姆", type: .expense, accountId: "A1")]
+        request.paymentHabits = [VoicePaymentHabit(method: "招商银行(9999)", accountId: "A1")]
+        let accountOnly = try #require(try jsonObject(request)["noteHabits"] as? [[String: Any]])
+        #expect(!accountOnly[0].keys.contains("categoryId"))
+        let payments = try #require(try jsonObject(request)["paymentHabits"] as? [[String: Any]])
+        #expect(payments[0]["method"] as? String == "招商银行(9999)")
+        #expect(payments[0]["accountId"] as? String == "A1")
+    }
+
     @Test("请求带输入来源，没有时不编码；没指定时按图片和识别耗时推断")
     func requestEncodesInputSourceOnlyWhenPresent() throws {
         var request = VoiceSessionTurnRequest(
@@ -348,6 +384,25 @@ struct VoiceSessionContractTests {
         let image = try #require((event["images"] as? [[String: Any]])?.first)
         #expect(image["data"] as? String == "AAEC")
         #expect(image["mediaType"] as? String == "image/jpeg")
+        // 聊天页发的图片不带 screenshot，服务端照旧用 text
+        #expect(event["screenshot"] == nil)
+    }
+
+    @Test("截图记账的事件带 screenshot：写了补充带 note，没写时是空对象")
+    func encodesScreenshotNote() throws {
+        func screenshot(note: String) throws -> [String: Any] {
+            let event = VoiceSessionEvent.userWithImages(
+                text: "默认说明",
+                images: [VoiceSessionImage(data: "AAEC", mediaType: "image/jpeg")],
+                screenshot: VoiceScreenshotRequest(note: note)
+            )
+            let object = try jsonObject(event)
+            return try #require(object["screenshot"] as? [String: Any])
+        }
+        let written = try screenshot(note: "便利店都算餐饮")
+        #expect(written["note"] as? String == "便利店都算餐饮")
+        let empty = try screenshot(note: "")
+        #expect(empty.isEmpty)
     }
 
     @Test("查询结果中没有备注的流水编码为 null")
@@ -566,31 +621,6 @@ struct VoiceSessionContractTests {
         }
     }
 
-    @Test("“帮助改进 AI”的请求头：未授权不带，授权后带 1，开关变化从下一次请求生效")
-    func traceConsentHeaderFollowsCurrentConsent() throws {
-        let endpoint = try #require(URL(string: "https://example.invalid"))
-        let request = VoiceSessionTurnRequest(
-            locale: "zh-Hans", capabilities: [], now: "2026-10-20T12:30:00-07:00", defaultAccountId: nil,
-            accounts: [], categories: [], events: [.user(text: "午饭 28", selectedOptionId: nil)], currency: "CNY"
-        )
-        let trace = VoiceRequestTrace(sessionID: "S", turn: 1, request: 1)
-        func consentHeader(of api: VoiceSessionAPI) throws -> String? {
-            try api.makeURLRequest(request, turnID: UUID(), tier: nil, trace: trace, token: "abc")
-                .value(forHTTPHeaderField: "X-AI-Trace-Consent")
-        }
-
-        // 没有接入授权来源时按未授权处理
-        #expect(try consentHeader(of: VoiceSessionAPI(endpoint: endpoint) { "token" }) == nil)
-
-        var isConsented = false
-        let api = VoiceSessionAPI(endpoint: endpoint, isTraceConsented: { isConsented }) { "token" }
-        #expect(try consentHeader(of: api) == nil)
-        isConsented = true
-        #expect(try consentHeader(of: api) == "1")
-        isConsented = false
-        #expect(try consentHeader(of: api) == nil)
-    }
-
     @Test("请求带上 App 版本请求头，和 AppVersion.current 一致")
     func requestCarriesAppVersionHeader() throws {
         let endpoint = try #require(URL(string: "https://example.invalid"))
@@ -645,6 +675,10 @@ struct VoiceSessionContractTests {
         #expect(VoiceSessionAPI.error(statusCode: 502, body: capacityExhausted) == .serviceUnavailable)
         #expect(VoiceSessionAPI.error(statusCode: 401, body: Data()) == .unauthorized)
         #expect(VoiceSessionAPI.error(statusCode: 402, body: Data()) == .insufficientPoints)
+        // 不是会员用了会员专属的模型；别的 403 仍按契约错误
+        let membershipRequired = Data(#"{"code":"MEMBERSHIP_REQUIRED","message":"x"}"#.utf8)
+        #expect(VoiceSessionAPI.error(statusCode: 403, body: membershipRequired) == .membershipRequired)
+        #expect(VoiceSessionAPI.error(statusCode: 403, body: Data()) == .invalidContract)
         #expect(VoiceSessionAPI.error(statusCode: 409, body: Data()) == .turnInvalid)
         #expect(VoiceSessionAPI.error(statusCode: 426, body: Data()) == .upgradeRequired)
         #expect(VoiceSessionAPI.error(statusCode: 400, body: Data()) == .invalidContract)

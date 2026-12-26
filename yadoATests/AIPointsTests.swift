@@ -75,6 +75,24 @@ struct AIPointsTests {
         #expect(preciseUnavailable.selectableTiers == [.standard])
     }
 
+    @Test("DeepSeek 档位解码：带会员专属标记；旧版服务端不带这个字段时按人人可用处理")
+    func decodesMembersOnlyTier() throws {
+        let json = """
+        {"defaultTier":"standard","tiers":[
+          {"id":"standard","isAvailable":true,"pointsPerTurn":2,"isMembersOnly":false},
+          {"id":"precise","isAvailable":true,"pointsPerTurn":4},
+          {"id":"deepseek","isAvailable":true,"pointsPerTurn":3,"isMembersOnly":true}
+        ]}
+        """
+        let tierList = try JSONDecoder().decode(AIModelTierList.self, from: Data(json.utf8))
+        #expect(tierList.selectableTiers == [.standard, .precise, .deepseek])
+        #expect(tierList.isMembersOnly(.deepseek))
+        #expect(!tierList.isMembersOnly(.standard))
+        #expect(!tierList.isMembersOnly(.precise))
+        // 默认档位仍是精准，不会落到会员专属的上面
+        #expect(tierList.appDefaultTier == .precise)
+    }
+
     @Test("流水时间不是 ISO 8601 时整页解码失败")
     func rejectsMalformedTimestamp() {
         let json = #"{"entries":[{"id":"1","kind":"grant","points":1,"balanceAfter":1,"createdAt":"yesterday"}],"nextCursor":null}"#
@@ -556,7 +574,8 @@ struct AIPointsTests {
         // AI 点数页的分组标题和行尾状态
         let pageKeys = [
             "ai.points.section.model", "ai.points.section.privacy",
-            "ai.traceConsent.on", "ai.traceConsent.off", "ai.chatHistory.cleared",
+            "ai.improve.title", "ai.improve.on", "ai.improve.off", "ai.improve.gift.row", "ai.improve.gift.tag",
+            "ai.chatHistory.cleared",
         ]
         for key in pageKeys {
             for locale in [english, simplifiedChinese] {
@@ -580,11 +599,11 @@ struct AIPointsTests {
         #expect(Set(AIModelScope.allCases.map(\.storageKey)).count == AIModelScope.allCases.count)
     }
 
-    @Test("模型选择页：每个档位都有名称、一句话特点和不重复的具体特点，且有中英文")
+    @Test("模型选择页：每个档位都有名称、一句话特点和不重复的具体特点，且有中英文；DeepSeek 的特点带点数，由卡片现算")
     func describesEveryModelTier() {
         let locales = [Locale(identifier: "en"), Locale(identifier: "zh-Hans")]
         for tier in AIModelTier.allCases {
-            #expect(!tier.highlights.isEmpty, "\(tier) 缺少特点")
+            #expect(tier.highlights.isEmpty == (tier == .deepseek), "\(tier) 缺少特点")
             #expect(Set(tier.highlights.map(\.id)).count == tier.highlights.count, "\(tier) 的特点重复")
 
             let keys = [tier.titleKey, tier.summaryKey] + tier.highlights.map(\.textKey)
@@ -596,6 +615,26 @@ struct AIPointsTests {
             }
         }
         #expect(AccountLocalization.string("ai.tier.standard.summary", locale: Locale(identifier: "zh-Hans")) == "均衡之选：速度快、扣点少，日常记账够用。")
+    }
+
+    @Test("DeepSeek 卡片和会员演示的几句话：点数按服务端给的现算，不比精准便宜时不说省点")
+    func describesDeepSeekValue() {
+        let chinese = Locale(identifier: "zh-Hans")
+        let tierList = Self.deepSeekTierList
+        #expect(DeepSeekTierValue.savings(in: tierList, locale: chinese) == "比精准每句少 1 点")
+        #expect(DeepSeekTierValue.cost(in: tierList, locale: chinese) == "每句 3 点，比精准少 1 点")
+        #expect(DeepSeekTierValue.monthly(points: 300, in: tierList, locale: chinese) == "会员每月送的 300 点，够说 100 句")
+
+        let notCheaper = AIModelTierList(defaultTier: "standard", tiers: [
+            .init(id: "precise", pointsPerTurn: 3, isAvailable: true),
+            .init(id: "deepseek", pointsPerTurn: 3, isAvailable: true, isMembersOnly: true),
+        ])
+        #expect(DeepSeekTierValue.savings(in: notCheaper, locale: chinese) == nil)
+        #expect(DeepSeekTierValue.cost(in: notCheaper, locale: chinese) == "每句 3 点")
+        // 点数太少、一句都不够时，和还没取到档位列表时都不写
+        #expect(DeepSeekTierValue.monthly(points: 2, in: tierList, locale: chinese) == nil)
+        #expect(DeepSeekTierValue.cost(in: nil, locale: chinese) == nil)
+        #expect(DeepSeekTierValue.monthly(points: 300, in: nil, locale: chinese) == nil)
     }
 
     // MARK: - 接口
@@ -792,67 +831,44 @@ struct AIPointsTests {
         #expect(!store.canAffordCheaperTier(for: .chat))
     }
 
-    @Test("帮助改进 AI：默认关闭，按账号保存，换账号不继承，未登录时不生效")
-    func keepsTraceConsentPerAccount() {
-        let defaults = UserDefaults.isolated()
-        var userID: String? = "user-1"
-        let store = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { userID }
-        #expect(!store.isTraceConsented)
+    @Test("帮忙改进 AI 的赠点：没领过才写送几点；领到后更新余额和批次，早就领过的不重复加")
+    func claimsImproveGiftOnce() async {
+        let expiresAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let api = FakeAIBillingAPI()
+        api.walletResults = [.success(AIWallet(balance: 100))]
+        api.improveGiftStatus = .success(AIImproveGiftStatus(isClaimed: false, points: 60))
+        api.improveGiftResults = [
+            .success(AIImproveGiftResult(points: 60, isDuplicate: false, balance: 160, expiresAt: expiresAt)),
+            .success(AIImproveGiftResult(points: 60, isDuplicate: true, balance: 160, expiresAt: expiresAt))
+        ]
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        await store.refresh()
+        #expect(store.improveGiftPoints == nil)
 
-        store.setTraceConsented(true)
-        #expect(store.isTraceConsented)
+        await store.refreshImproveGift()
+        #expect(store.improveGiftPoints == 60)
 
-        userID = "user-2"
-        #expect(!store.isTraceConsented)
+        #expect(await store.claimImproveGift() == 60)
+        #expect(store.balance == 160)
+        #expect(store.improveGiftPoints == nil)
+        #expect(store.lots.map(\.reason) == [AICreditEntry.improveGiftReason])
 
-        userID = nil
-        #expect(!store.isTraceConsented)
-        store.setTraceConsented(true)
-
-        userID = "user-1"
-        let reloaded = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { userID }
-        #expect(reloaded.isTraceConsented)
-        userID = "user-2"
-        #expect(!reloaded.isTraceConsented)
-
-        userID = "user-1"
-        reloaded.setTraceConsented(false)
-        #expect(!reloaded.isTraceConsented)
+        #expect(await store.claimImproveGift() == 0)
+        #expect(store.lots.count == 1)
     }
 
-    @Test("帮助改进 AI：只在 dev 环境提供，线上（Release、DebugProd）不提供")
-    func offersTraceConsentOnlyInDev() {
-        #expect(AuthConfig.dev.isAITraceConsentAvailable)
-        #expect(!AuthConfig.prodGlobal.isAITraceConsentAvailable)
+    @Test("帮忙改进 AI 的赠点：没登录、没联上网时不改状态")
+    func keepsImproveGiftUnknownWhenUnavailable() async {
+        let store = AIPointsStore(api: FakeAIBillingAPI(), defaults: .isolated()) { "user-1" }
+        await store.refreshImproveGift()
+        #expect(store.improveGiftPoints == nil)
+        #expect(await store.claimImproveGift() == nil)
+
+        let signedOut = AIPointsStore(api: FakeAIBillingAPI(), defaults: .isolated()) { nil }
+        #expect(await signedOut.claimImproveGift() == nil)
     }
 
-    @Test("帮助改进 AI：环境不提供时，就算本机存过授权也视为未授权，请求不带 X-AI-Trace-Consent")
-    func ignoresTraceConsentWhenUnavailable() throws {
-        let defaults = UserDefaults.isolated()
-        let userID = "user-1"
-        let store = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults, isTraceConsentAvailable: true) { userID }
-        store.setTraceConsented(true)
-        #expect(store.isTraceConsented)
-
-        let store2 = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults, isTraceConsentAvailable: false) { userID }
-        #expect(!store2.isTraceConsented)
-        #expect(defaults.stringArray(forKey: "ai.traceConsentUserIDs")?.contains("user-1") == true)
-        store2.setTraceConsented(true)
-        #expect(!store2.isTraceConsented)
-
-        let endpoint = try #require(URL(string: "https://example.invalid"))
-        let api = VoiceSessionAPI(endpoint: endpoint, isTraceConsented: { store2.isTraceConsented }) { "token" }
-        let request = VoiceSessionTurnRequest(
-            locale: "zh-Hans", capabilities: [], now: "2026-10-20T12:30:00-07:00", defaultAccountId: nil,
-            accounts: [], categories: [], events: [.user(text: "午饭 28", selectedOptionId: nil)], currency: "CNY"
-        )
-        let trace = VoiceRequestTrace(sessionID: "S", turn: 1, request: 1)
-        let urlRequest = try api.makeURLRequest(request, turnID: UUID(), tier: nil, trace: trace, token: "abc")
-        #expect(urlRequest.value(forHTTPHeaderField: VoiceSessionAPI.traceConsentHeader) == nil)
-        #expect(urlRequest.value(forHTTPHeaderField: AppVersion.headerName) == AppVersion.current)
-    }
-
-    @Test("AI 记账同意：默认未同意，按账号保存，换账号不继承，未登录不生效，可以撤回，和帮助改进 AI 互不影响")
+    @Test("AI 记账同意：默认未同意，按账号保存，换账号不继承，未登录不生效，可以撤回")
     func keepsAIProcessingConsentPerAccount() {
         let defaults = UserDefaults.isolated()
         var userID: String? = "user-1"
@@ -861,14 +877,8 @@ struct AIPointsTests {
 
         store.setAIProcessingConsented(true)
         #expect(store.isAIProcessingConsented)
-        // 和“帮助改进 AI”互不影响
-        #expect(!store.isTraceConsented)
 
         userID = "user-2"
-        #expect(!store.isAIProcessingConsented)
-
-        // 另一个账号打开“帮助改进 AI”，不会让它变成已同意
-        store.setTraceConsented(true)
         #expect(!store.isAIProcessingConsented)
 
         userID = nil
@@ -888,8 +898,6 @@ struct AIPointsTests {
         userID = "user-1"
         reloaded.setAIProcessingConsented(false)
         #expect(!reloaded.isAIProcessingConsented)
-        // 撤回不动“帮助改进 AI”：user-1 没打开过
-        #expect(!reloaded.isTraceConsented)
         let afterWithdraw = AIPointsStore(api: FakeAIBillingAPI(), defaults: defaults) { userID }
         #expect(!afterWithdraw.isAIProcessingConsented)
     }
@@ -1053,6 +1061,178 @@ struct AIPointsTests {
         #expect(store.requestTier(for: .chat) == nil)
         #expect(store.displayTier(for: .chat) == .standard)
         #expect(preciseDisabled.appDefaultTier == .standard)
+    }
+
+    // MARK: - 会员专属的档位
+
+    /// 带 DeepSeek 的档位列表，点数和线上一样。
+    private static let deepSeekTierList = AIModelTierList(defaultTier: "standard", tiers: [
+        .init(id: "standard", pointsPerTurn: 2, isAvailable: true),
+        .init(id: "precise", pointsPerTurn: 4, isAvailable: true),
+        .init(id: "deepseek", pointsPerTurn: 3, isAvailable: true, isMembersOnly: true),
+    ])
+
+    @Test("选 DeepSeek：不是会员先开会员，会员在别的账号上要换账号，是会员直接选中；别的档位不受影响")
+    func gatesMembersOnlyTier() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(Self.deepSeekTierList)
+        let store = AIPointsStore(
+            api: api, defaults: .isolated(), currentUserID: { "user-1" }, currentServerRegion: { .global }
+        )
+        // 没接上会员状态时按不是会员处理；还没取到档位列表时 DeepSeek 也按会员专属算
+        #expect(store.gate(for: .deepseek) == .membership)
+        #expect(store.gate(for: .precise) == .open)
+
+        await store.refresh()
+        #expect(store.gate(for: .deepseek) == .membership)
+        store.membersOnlyAccess = { .otherAccount }
+        #expect(store.gate(for: .deepseek) == .memberAccount)
+        store.membersOnlyAccess = { .member }
+        #expect(store.gate(for: .deepseek) == .open)
+    }
+
+    @Test("会员到期后先按精准发送，选择留着；重新开通后接着用 DeepSeek")
+    func lapsedMemberFallsBackToPrecise() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(Self.deepSeekTierList)
+        var access = AIMembersOnlyAccess.member
+        let store = AIPointsStore(
+            api: api, defaults: .isolated(), currentUserID: { "user-1" }, currentServerRegion: { .global }
+        )
+        store.membersOnlyAccess = { access }
+        await store.refresh()
+        store.selectTier(.deepseek, for: .chat)
+        #expect(store.requestTier(for: .chat) == .deepseek)
+        #expect(store.pointsPerTurn(for: .chat) == 3)
+
+        access = .notMember
+        #expect(store.requestTier(for: .chat) == .precise)
+        #expect(store.displayTier(for: .chat) == .precise)
+        #expect(store.selectedTier(for: .chat) == .deepseek)
+
+        access = .member
+        #expect(store.requestTier(for: .chat) == .deepseek)
+    }
+
+    @Test("服务端说不是会员：退回精准，换账号不受影响，用户重新选 DeepSeek 时再试")
+    func refusedMembersOnlyTierFallsBack() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(Self.deepSeekTierList)
+        var userID = "user-1"
+        let store = AIPointsStore(
+            api: api, defaults: .isolated(), currentUserID: { userID }, currentServerRegion: { .global }
+        )
+        store.membersOnlyAccess = { .member }
+        await store.refresh()
+        store.selectTier(.deepseek, for: .quickVoice)
+
+        store.noteMembersOnlyRefused()
+        #expect(store.requestTier(for: .quickVoice) == .precise)
+        userID = "user-2"
+        #expect(store.requestTier(for: .quickVoice) == .deepseek)
+        userID = "user-1"
+        #expect(store.requestTier(for: .quickVoice) == .precise)
+
+        // 选别的档位不算重新试
+        store.selectTier(.standard, for: .chat)
+        #expect(store.requestTier(for: .quickVoice) == .precise)
+        store.selectTier(.deepseek, for: .quickVoice)
+        #expect(store.requestTier(for: .quickVoice) == .deepseek)
+    }
+
+    @Test("大陆同意写明了 DeepSeek 的 AI 记账说明后，选 DeepSeek 不再问；撤回一起撤，再同意又都有了")
+    func consentCoveringDeepSeekAsksOnce() {
+        let defaults = UserDefaults.isolated()
+        var userID = "user-1"
+        var region = ServerRegion.mainland
+        func makeStore() -> AIPointsStore {
+            let store = AIPointsStore(
+                api: FakeAIBillingAPI(), defaults: defaults,
+                currentUserID: { userID }, currentServerRegion: { region }
+            )
+            store.membersOnlyAccess = { .member }
+            return store
+        }
+        let store = makeStore()
+        store.setAIProcessingConsented(true, includingDeepSeek: true)
+        #expect(store.isAIProcessingConsented)
+        #expect(store.gate(for: .deepseek) == .open)
+        // 重启后还在
+        #expect(makeStore().gate(for: .deepseek) == .open)
+
+        // 别的账号不继承
+        userID = "user-2"
+        #expect(!store.isAIProcessingConsented)
+        #expect(store.gate(for: .deepseek) == .consent)
+
+        userID = "user-1"
+        store.setAIProcessingConsented(false)
+        #expect(store.gate(for: .deepseek) == .consent)
+        store.setAIProcessingConsented(true, includingDeepSeek: true)
+        #expect(store.gate(for: .deepseek) == .open)
+
+        // 在美国服务器上同意的说明没提深度求索，不会算成大陆也同意了
+        userID = "user-3"
+        region = .global
+        store.setAIProcessingConsented(true, includingDeepSeek: true)
+        region = .mainland
+        #expect(store.gate(for: .deepseek) == .consent)
+    }
+
+    @Test("以前的说明或导入账单那张卡没提 DeepSeek，大陆选它要补问：按账号和地区记，重启后还在，撤回 AI 记账说明时一起撤；其他地区不另问")
+    func deepSeekConsentIsMainlandOnly() {
+        let defaults = UserDefaults.isolated()
+        var userID = "user-1"
+        var region = ServerRegion.mainland
+        func makeStore() -> AIPointsStore {
+            let store = AIPointsStore(
+                api: FakeAIBillingAPI(), defaults: defaults,
+                currentUserID: { userID }, currentServerRegion: { region }
+            )
+            store.membersOnlyAccess = { .member }
+            return store
+        }
+        let store = makeStore()
+        store.selectTier(.deepseek, for: .chat)
+        #expect(store.gate(for: .deepseek) == .consent)
+        // 没同意之前不会把内容发给 DeepSeek
+        #expect(store.requestTier(for: .chat) == .precise)
+
+        store.setAIProcessingConsented(true)
+        #expect(store.gate(for: .deepseek) == .consent)
+        store.grantDeepSeekConsent()
+        #expect(store.gate(for: .deepseek) == .open)
+        #expect(store.requestTier(for: .chat) == .deepseek)
+        #expect(makeStore().gate(for: .deepseek) == .open)
+
+        userID = "user-2"
+        #expect(store.gate(for: .deepseek) == .consent)
+        region = .global
+        #expect(store.gate(for: .deepseek) == .open)
+
+        userID = "user-1"
+        region = .mainland
+        store.setAIProcessingConsented(false)
+        #expect(store.gate(for: .deepseek) == .consent)
+        #expect(makeStore().gate(for: .deepseek) == .consent)
+    }
+
+    @Test("余额不够精准、够 DeepSeek 时：会员提示换模型，非会员不提示")
+    func suggestsMembersOnlyTierToMembersOnly() async {
+        let api = FakeAIBillingAPI()
+        api.tiersResult = .success(AIModelTierList(defaultTier: "precise", tiers: [
+            .init(id: "precise", pointsPerTurn: 4, isAvailable: true),
+            .init(id: "deepseek", pointsPerTurn: 3, isAvailable: true, isMembersOnly: true),
+        ]))
+        api.walletResults = [.success(AIWallet(balance: 3))]
+        var access = AIMembersOnlyAccess.notMember
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        store.membersOnlyAccess = { access }
+        await store.refresh()
+        #expect(store.isExhausted(for: .chat))
+        #expect(!store.canAffordCheaperTier(for: .chat))
+        access = .member
+        #expect(store.canAffordCheaperTier(for: .chat))
     }
 
     @Test("刷新失败保留已有余额，未登录时清空余额")
@@ -2115,6 +2295,15 @@ private final class FakeAIBillingAPI: AIBillingFetching {
     /// 依次返回的开礼包结果；用完后重复最后一个。
     var openResults: [Result<AICheckInGiftOpenResult, AIBillingAPIError>] = [.failure(.invalidContract)]
 
+    /// 「帮忙改进 AI」赠点的状态。
+    var improveGiftStatus: Result<AIImproveGiftStatus, AIBillingAPIError> = .failure(.network)
+
+    /// 依次返回的领取结果；用完后重复最后一个。
+    var improveGiftResults: [Result<AIImproveGiftResult, AIBillingAPIError>] = [.failure(.network)]
+
+    /// 领「帮忙改进 AI」赠点的次数。
+    private(set) var improveGiftClaims = 0
+
     /// 依次查询过的签到日历月份。
     private(set) var requestedMonths: [String] = []
 
@@ -2203,6 +2392,16 @@ private final class FakeAIBillingAPI: AIBillingFetching {
 
     func openLedgerGift(month: String) async throws -> AILedgerGiftOpenResult {
         throw AIBillingAPIError.network
+    }
+
+    func fetchImproveGiftStatus() async throws -> AIImproveGiftStatus {
+        try improveGiftStatus.get()
+    }
+
+    func claimImproveGift() async throws -> AIImproveGiftResult {
+        let index = min(improveGiftClaims, improveGiftResults.count - 1)
+        improveGiftClaims += 1
+        return try improveGiftResults[index].get()
     }
 
     func resetCheckInForTesting(_ options: AICheckInResetOptions) async throws -> AICheckInStatus {

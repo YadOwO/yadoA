@@ -196,9 +196,10 @@ struct BudgetFrameInk: View, Animatable {
     static func range(in size: CGSize, cornerRadius: CGFloat) -> ClosedRange<Double> {
         let radius = min(cornerRadius, min(size.width, size.height) / 2)
         let perimeter = 2 * (size.width + size.height) - 8 * radius + 2 * .pi * radius
-        guard perimeter > 24 else { return 0 ... 1 }
-        // 手绘框收笔时会越过起笔点 12pt；不画那一小截，不然没花完的浓线会盖住起点
-        return 0 ... Double(1 - 12 / perimeter)
+        let overrun = HandDrawnStyle.closingOverrun
+        guard perimeter > overrun * 2 else { return 0 ... 1 }
+        // 手绘框收笔时会越过起笔点一小截；不画那一截，不然没花完的浓线会盖住起点
+        return 0 ... Double(1 - overrun / perimeter)
     }
 }
 

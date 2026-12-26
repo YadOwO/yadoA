@@ -36,7 +36,7 @@ protocol BillImportAIClient {
 
 /// 调 yado_ai `/v1/yadoa/bill-import/*` 的网络客户端。
 ///
-/// 带登录凭证和版本号，不带模型档位和「帮助改进 AI」：这两个接口不扣点、不上报追踪。
+/// 带登录凭证和版本号，不带模型档位：这两个接口不扣点，固定用默认的服务商。
 struct BillImportAPI: BillImportAIClient {
     /// 认格式接口的路径。
     static let recipePath = "v1/yadoa/bill-import/recipe"

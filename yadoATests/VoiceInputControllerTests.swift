@@ -346,6 +346,71 @@ struct VoiceInputControllerTests {
         #expect(!fixture.controller.isFinishing)
     }
 
+    // MARK: - 请求权限
+
+    @Test("第一次按麦克风松手后请求权限，都允许了提示可以按住说话，不收音")
+    func releaseAsksPermissionAndShowsReadyHint() async {
+        let recognizer = FakeSpeechRecognizer()
+        let controller = VoiceInputController(
+            recognizer: recognizer,
+            permission: { .notDetermined },
+            requestPermission: { .granted }
+        )
+
+        controller.pressBegan(locale: Fixture.locale, contextualStrings: { [] })
+        controller.pressEnded(onText: { _ in })
+        await waitUntil { controller.transientHint != nil }
+
+        #expect(controller.transientHint == AccountLocalization.string("voice.permission.granted", locale: Fixture.locale))
+        #expect(controller.alert == nil)
+        #expect(recognizer.startCount == 0)
+    }
+
+    @Test("系统授权框里点了不允许：说明原因、给去设置，不提示可以说话")
+    func refusedPermissionShowsAlert() async {
+        let controller = VoiceInputController(
+            recognizer: FakeSpeechRecognizer(),
+            permission: { .notDetermined },
+            requestPermission: { .denied }
+        )
+
+        controller.askPermission(locale: Fixture.locale)
+        await waitUntil { controller.alert != nil }
+
+        #expect(controller.alert == .permissionDenied)
+        #expect(controller.transientHint == nil)
+    }
+
+    @Test("刚同意 AI 记账说明时权限已经有了：不再弹授权框，直接提示可以按住说话")
+    func askPermissionSkipsRequestWhenGranted() async {
+        let request = FakePermissionRequest(answer: .granted)
+        let controller = VoiceInputController(
+            recognizer: FakeSpeechRecognizer(),
+            permission: { .granted },
+            requestPermission: { request.ask() }
+        )
+
+        controller.askPermission(locale: Fixture.locale)
+        await settle()
+
+        #expect(request.count == 0)
+        #expect(controller.transientHint == AccountLocalization.string("voice.permission.granted", locale: Fixture.locale))
+    }
+
+    @Test("以前拒绝过权限：系统不会再弹，直接说明原因")
+    func askPermissionExplainsWhenAlreadyDenied() {
+        let controller = VoiceInputController(
+            recognizer: FakeSpeechRecognizer(),
+            permission: { .denied },
+            requestPermission: { .denied }
+        )
+
+        controller.askPermission(locale: Fixture.locale)
+
+        #expect(controller.alert == .permissionDenied)
+        #expect(controller.transientHint == nil)
+    }
+
     // MARK: - 辅助
 
     /// 一次测试使用的假识别器与交互逻辑；权限默认视为已授权，默认不等按住时长。

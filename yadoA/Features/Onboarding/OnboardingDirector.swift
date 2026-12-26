@@ -18,6 +18,18 @@ struct OnboardingStageLayout: Equatable {
 
     /// 用户手里这台设备的样子。
     var device = OnboardingDeviceShape.phone
+
+    /// 安全区坐标里的一块区域，换算到画布坐标。
+    ///
+    /// - Parameter frame: 安全区坐标里的位置。
+    func canvasFrame(for frame: CGRect) -> CGRect {
+        CGRect(
+            x: (frame.minX - origin.x) / scale,
+            y: (frame.minY - origin.y) / scale,
+            width: frame.width / scale,
+            height: frame.height / scale
+        )
+    }
 }
 
 /// 最后一幕画的设备：和用户手里的这台一致。
@@ -172,6 +184,12 @@ final class OnboardingDirector {
     /// 麦克风图标在画布里的位置，由视图排好版后报告；各语言文字长短不同，位置不一样。
     @ObservationIgnored var micCenter = CGPoint(x: 150, y: 522)
 
+    /// 是否停下来问权限：「按住说话」换成了「继续」。
+    private(set) var isAskVisible = false
+
+    /// 「继续」按钮在安全区坐标里的位置，由视图排好版后报告；豆子落在它的上沿。
+    @ObservationIgnored var askButtonFrame = CGRect(x: 24, y: 669, width: 345, height: 52)
+
     // MARK: 敲两下
 
     /// 会员和 Beta 标识是否出现。
@@ -210,6 +228,9 @@ final class OnboardingDirector {
 
     /// 豆子在地面上歇着的位置和大小。
     private static let restingBean = (center: CGPoint(x: 292, y: groundY - 16), radius: 15.0)
+
+    /// 「按住说话」的中线高度；变成「继续」时从这里往下挪。
+    private static let micY: CGFloat = 522
 
     /// 日期行下面那条横线。
     private static let dayRule = CGRect(x: 22, y: 38, width: 349, height: 3)
@@ -291,6 +312,7 @@ final class OnboardingDirector {
         rows = []
         marks = [:]
         summary = nil
+        isAskVisible = false
 
         animate(.spring(duration: 0.5, bounce: 0.15)) { isMicVisible = true }
         story.morph(to: rule(in: CGRect(x: 44, y: 204.5, width: 305, height: 3), seed: 7, width: 2.4), duration: 0.65)
@@ -349,13 +371,81 @@ final class OnboardingDirector {
         try await story.wait(interval)
         if !story.isStill { haptics.tick() }
         activeSegment = nil
-        animate(.spring(duration: 0.4, bounce: 0.15)) {
-            summary = VoiceSessionSummary.text(
-                forItems: OnboardingSamples.summaryItems(locale: locale, currencyCode: currencyCode),
-                locale: locale
-            )
-        }
+        animate(.spring(duration: 0.4, bounce: 0.15)) { summary = voiceSummary }
         try await story.hold(1.7)
+    }
+
+    /// 示例那句话的结果提示。
+    private var voiceSummary: String {
+        VoiceSessionSummary.text(
+            forItems: OnboardingSamples.summaryItems(locale: locale, currencyCode: currencyCode),
+            locale: locale
+        )
+    }
+
+    /// 「说一句」放完后停下来问权限：画面留在放完的样子，「按住说话」变成「继续」，豆子跳到按钮上沿等着。
+    ///
+    /// 演示放到一半被点了快进时，先把画面补成放完的样子。屏幕大小变了（折叠、转动）时重新落一次。
+    func playVoiceAsk() async {
+        story.pressedMic = nil
+        activeSegment = nil
+        let samples = [
+            OnboardingSamples.taxiRow(locale: locale, currencyCode: currencyCode),
+            OnboardingSamples.lunchRow(locale: locale, currencyCode: currencyCode),
+        ]
+        animate(.spring(duration: 0.45, bounce: 0.15)) {
+            isAskVisible = true
+            isListening = false
+            isVoiceCardVisible = true
+            isDayVisible = true
+            transcriptLength = OnboardingSamples.sentence(OnboardingSamples.sentenceSegments(locale: locale), locale: locale).count
+            summary = voiceSummary
+            // 两笔都写上了就不动，免得打断正在写的对勾
+            if rows.count < samples.count {
+                marks = [:]
+                rows = samples
+            }
+        }
+        story.morph(to: rule(in: Self.dayRule, seed: 71, width: 1.4), duration: 0.42, stagger: 0.1)
+        do {
+            // 等按钮排好版，知道它在哪
+            try await story.wait(0.05)
+            let perch = askPerch
+            try await story.wait(story.hop(to: perch.center, radius: perch.radius, height: 26, duration: 0.62))
+            if !story.isStill { haptics.nudge() }
+            // 等豆子压扁再弹回来，然后停止逐帧重画
+            try await story.wait(0.6)
+            story.settle()
+        } catch {
+            // 问完往下放、或版面变了重新落一次：由后面的剧本接着画
+        }
+    }
+
+    /// 都同意了：豆子在按钮上跳一下，停一会儿让人看清「可以说话记账了」。
+    ///
+    /// - Parameter seconds: 停多久；减弱动态效果时也真的停这么久，不然看不到这句话。
+    /// - Returns: 完整放完时返回 true；中途被取消时返回 false。
+    func playVoiceGranted(holding seconds: Double) async -> Bool {
+        haptics.success()
+        let perch = askPerch
+        story.hop(to: perch.center, radius: perch.radius, height: 34, duration: 0.52)
+        do {
+            try await story.hold(seconds)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// 「按住说话」变成「继续」要往下挪多远，画布坐标；两个按钮沿同一段路交替淡入淡出，看起来是一个。
+    var askDrop: CGFloat {
+        max(layout.canvasFrame(for: askButtonFrame).midY - Self.micY, 0)
+    }
+
+    /// 豆子歇在「继续」按钮上沿、靠右的位置和大小。
+    private var askPerch: (center: CGPoint, radius: Double) {
+        let button = layout.canvasFrame(for: askButtonFrame)
+        return (CGPoint(x: button.maxX - 39, y: button.minY - 7), 7)
     }
 
     /// 敲两下，就记好了：线围成手机，豆子绕到手机背后敲两下，通知落下来。

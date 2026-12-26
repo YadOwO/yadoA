@@ -81,6 +81,32 @@ struct VoiceEntryChange: Equatable, Identifiable {
 
     /// AI 建议新建的分类名称：这笔先记在「其他」，结果里提供一键新建并移过去；建好或没有建议时为 `nil`。
     var suggestedCategoryName: String? = nil
+
+    /// 用户把一笔新记流水的收支、分类或账户定下来之后的样子。
+    ///
+    /// 仍是原来那次新增：标识不变，撤销照旧删掉这笔，只换展示内容、去掉定下来的那几项的待确认标记。
+    /// 没写备注时这一行用分类名称称呼，所以称呼也跟着换。
+    ///
+    /// - Parameters:
+    ///   - fields: 用户定下来的字段。
+    ///   - updated: 改这笔流水得到的变更。
+    /// - Returns: 换过展示内容的新增。
+    func confirming(_ fields: Set<VoiceInferredField>, with updated: VoiceEntryChange) -> VoiceEntryChange {
+        VoiceEntryChange(
+            id: id,
+            kind: kind,
+            transactionID: transactionID,
+            transactionDay: transactionDay,
+            row: updated.row,
+            accountName: updated.accountName,
+            label: updated.label,
+            formattedAmount: formattedAmount,
+            inferredFields: inferredFields.filter { !fields.contains($0) },
+            inverse: inverse,
+            highlight: highlight,
+            suggestedCategoryName: fields.contains(.category) ? nil : suggestedCategoryName
+        )
+    }
 }
 
 /// 账户相关改动撤销时执行的反向变更。

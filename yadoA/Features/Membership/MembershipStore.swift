@@ -86,6 +86,12 @@ final class MembershipStore {
 
         /// 每月点数发到哪里。
         var pointsRecipient: PointsRecipient = .currentAccount
+
+        /// 是不是公告里送的：没有订阅，不会自动续费。
+        var isGift = false
+
+        /// 公告里送的、先存着的会员天数：现在这份订阅结束后自动接上；没有时为 0。
+        var savedGiftDays = 0
     }
 
     /// 开通成功后欢迎页要显示的内容。
@@ -247,6 +253,16 @@ final class MembershipStore {
         if let debugOverride { return debugOverride == .member }
         if case .member = state { return true }
         return false
+    }
+
+    /// 当前登录的账号能不能用会员专属的模型（DeepSeek）。
+    ///
+    /// 用模型时由服务端按登录的芽豆账号核对会员，不看这台设备的 Apple 账号：会员绑在另一个芽豆账号上、或还没登录时，
+    /// 本机功能照样解锁，但模型用不了。
+    var membersOnlyAccess: AIMembersOnlyAccess {
+        guard isMember else { return .notMember }
+        if isUnlockedForTesting || debugOverride == .member { return .member }
+        return membership?.pointsRecipient == .currentAccount ? .member : .otherAccount
     }
 
     /// 是否在「我的」页头和首页汇总框上显示会员身份（墨圈、会员印、「芽豆账本会员」一行）。
@@ -862,7 +878,16 @@ final class MembershipStore {
 
         /// 上次服务端给的挽留优惠名单（能签名的「商品 + 优惠」）；为空或旧版本存的缓存没有（nil）时不显示挽留优惠。
         var retentionOffers: [AIMembershipRetentionOffer]? = nil
+
+        /// 服务端认定的会员是公告里送的，不是 App Store 订阅；旧版本存的缓存没有，为 nil。
+        var isGift: Bool? = nil
+
+        /// 公告里送的、先存着的会员天数；旧版本存的缓存没有，为 nil。
+        var savedGiftDays: Int? = nil
     }
+
+    /// 公告里送的会员没有 App Store 商品，服务端的商品 ID 固定是这个；和 yado_ai `GIFT_MEMBERSHIP_PRODUCT_ID` 一致。
+    static let giftProductID = "gift"
 
     /// 会员的商品 ID：服务端给过的就用，没给过时按本环境的 Bundle ID 拼出两档。
     private var memberProductIDs: Set<String> {
@@ -965,6 +990,8 @@ final class MembershipStore {
         cache.expiresAt = membership?.expiresAt
         cache.period = membership?.period?.rawValue
         cache.isSandbox = membership?.isSandbox ?? false
+        cache.isGift = membership?.productID == Self.giftProductID
+        cache.savedGiftDays = membership?.savedGiftDays
     }
 
     /// 按缓存和 StoreKit 的有效订阅算出当前状态。
@@ -1007,12 +1034,17 @@ final class MembershipStore {
         let mine = owned(active, token: cache?.appAccountToken, foreignTransactionIDs: foreignTransactionIDs)
         let latestMine = latest(of: mine)
         if let expiresAt = cache?.expiresAt, expiresAt > now {
+            // 同时有自己的 App Store 订阅时按订阅算
+            let isGift = cache?.isGift == true && latestMine == nil
             return .member(
                 Membership(
                     expiresAt: max(expiresAt, latestMine?.expiresAt ?? expiresAt),
-                    willAutoRenew: latestMine?.willAutoRenew,
+                    // 送的会员到期就结束，不能按「取不到就当会续费」显示
+                    willAutoRenew: latestMine?.willAutoRenew ?? (isGift ? false : nil),
                     period: cache?.period.flatMap(AIMembershipPeriod.init(rawValue:)),
-                    isSandbox: cache?.isSandbox ?? false
+                    isSandbox: cache?.isSandbox ?? false,
+                    isGift: isGift,
+                    savedGiftDays: cache?.savedGiftDays ?? 0
                 )
             )
         }
@@ -1075,7 +1107,10 @@ final class MembershipStore {
     /// 登录后 StoreKit 里有有效会员、服务端却说当前账号不是会员时（例如未登录时开通的、恢复购买、在别的设备上买的还没传上去），
     /// 把它传给服务端：不带 token 的订阅由第一个上传它的账号认领；服务端说属于另一个账号时记下来，本机功能照样解锁。
     private func uploadUnknownEntitlements() async {
-        guard ownerKey != nil, cache?.expiresAt.map({ $0 <= now() }) ?? true else { return }
+        // 服务端认定的会员是送的时，订阅它还不知道，照样要传
+        guard ownerKey != nil,
+              cache?.isGift == true || (cache?.expiresAt.map { $0 <= now() } ?? true)
+        else { return }
         for entitlement in entitlements where !foreignTransactionIDs.contains(entitlement.transactionID) {
             let transaction = AIStoreTransaction(
                 id: entitlement.transactionID,

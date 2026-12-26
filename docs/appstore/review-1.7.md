@@ -2,6 +2,7 @@ WHAT'S NEW IN 1.7
 1. Monthly Budget (free, no account needed): Profile > Budget. Drag the ruler or tap the amount, then "Set Budget". The border of the summary card on the Ledger tab then shows what is left to spend this month; tap the summary to open the budget page.
 2. Category budgets (Yado Asset Plus): on the budget page, Categories > "Add Category". Non-members see a demo first, then the membership page.
 3. Logging Gift (free, sign-in required): after recording entries on 7 different days in a calendar month, the user can open one gift with 21-50 random AI Points, once a month. It appears on the Ledger tab and in Profile > Daily Check-in, which also shows progress.
+4. Redeem Code: a button on the membership page and the AI Points page opens Apple's own offer code sheet. The app has no code field of its own; codes are App Store offer codes only.
 
 HOW TO REVIEW SCREENSHOT BOOKKEEPING (physical iPhone)
 1. Profile > "Sign In / Sign Up" > "Continue with Password" with the demo account (has AI Points). Make one AI entry (Ledger > "+") to accept the one-time AI consent.

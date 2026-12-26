@@ -13,6 +13,14 @@ struct ScreenshotLocalRecognitionTests {
     private let locale = Locale(identifier: "zh-Hans")
     private let now = Date(timeIntervalSince1970: 1_797_000_000)
 
+    /// 「记住的习惯」：每条测试各用一份临时的，不碰 App 自己存的。
+    private let habits: BookkeepingHabitStore
+
+    init() throws {
+        let defaults = try #require(UserDefaults(suiteName: "screenshot-habits-\(UUID().uuidString)"))
+        habits = BookkeepingHabitStore(defaults: defaults)
+    }
+
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
@@ -153,13 +161,36 @@ struct ScreenshotLocalRecognitionTests {
         #expect(ScreenshotAccountMatcher.match(paymentMethod: nil, candidates: all, defaultID: alipay.id)?.isMatched == false)
         #expect(match("某某银行(0000)") == nil)
         #expect(match("某某银行(0000)", [wechat]) == wechat.id)
+
+        // 对准了没有：尾号不一样、对得上好几个、卡种不一样的都是猜的，要问用户
+        func isMatched(_ payment: String, _ candidates: [ScreenshotAccountCandidate] = all, remembered: UUID? = nil) -> Bool? {
+            ScreenshotAccountMatcher.match(
+                paymentMethod: payment, candidates: candidates, rememberedID: remembered, defaultID: nil
+            )?.isMatched
+        }
+        #expect(isMatched("招商银行信用卡(4412)") == true)
+        #expect(isMatched("花呗") == true)
+        #expect(isMatched("招商银行储蓄卡(1234)") == false)
+        #expect(isMatched("招商银行") == false)
+        #expect(isMatched("招商银行", remembered: debit.id) == true)
+        let onlyDebit = ScreenshotAccountCandidate(id: UUID(), name: "招商银行", templateID: "debitCard.cmb")
+        #expect(isMatched("招商银行储蓄卡(1111)", [onlyDebit, wechat]) == true)
+        #expect(isMatched("招商银行信用卡(1111)", [onlyDebit, wechat]) == false)
+        // 用户亲手定过的比规则优先，已经不能记的不用
+        #expect(ScreenshotAccountMatcher.match(
+            paymentMethod: "招商银行信用卡(4412)", candidates: all, rememberedID: debit.id, defaultID: nil
+        )?.id == debit.id)
+        #expect(ScreenshotAccountMatcher.match(
+            paymentMethod: "某某银行(0000)", candidates: all, rememberedID: UUID(), defaultID: nil
+        ) == nil)
+
         #expect(ScreenshotAccountMatcher.lastFourDigits(in: "招商银行信用卡（4412）") == "4412")
         #expect(ScreenshotAccountMatcher.lastFourDigits(in: "储蓄卡 尾号1234") == "1234")
     }
 
     // MARK: - 写进账本
 
-    @Test("美团账单详情：按尾号记到招行信用卡，没记过时按商品说明猜成餐饮；改过分类后下次跟着改")
+    @Test("美团账单详情：按尾号记到招行信用卡，没定过时按商品说明猜成餐饮；只看流水不学，用户定过才跟着改")
     func recordsBillDetailAndLearnsCategory() throws {
         let dataContainer = try AccountDataContainer.inMemory()
         let container = dataContainer.modelContainer
@@ -167,9 +198,9 @@ struct ScreenshotLocalRecognitionTests {
         _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: container)
 
         let first = ScreenshotLocalBookkeeper.record(
-            lines: Self.alipayMeituan, container: container, locale: locale, calendar: calendar, now: now
+            lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar, now: now
         )
-        guard case let .recorded(change) = first else {
+        guard case let .recorded(change, _) = first else {
             Issue.record("没有记上：\(first)")
             return
         }
@@ -181,18 +212,47 @@ struct ScreenshotLocalRecognitionTests {
         #expect(transaction.transactionDay == 20261220)
         #expect(transaction.amount == Decimal(string: "14.90"))
 
+        // 流水里的分类变了（例如删分类时跟着挪过去）不算用户定的，下次照旧猜
         transaction.categoryRawValue = ExpenseCategory.travel.rawValue
         try context.save()
+        #expect(try recordedCategory(after: 30, in: container) == ExpenseCategory.dining.rawValue)
+
+        // 来回换过、不固定的商家，商品说明里看得出来就按商品说明，不照上次选的
+        let varied = BookkeepingHabitStore(defaults: try #require(UserDefaults(suiteName: "habits-\(UUID().uuidString)")))
+        let entry = try #require(BookkeepingHabitEntry(transaction: transaction))
+        for key in ["pets", "clothing", "pets"] {
+            var picked = entry
+            picked.transactionID = UUID()
+            picked.categoryKey = key
+            varied.learnCategory(of: picked, source: .edited)
+        }
+        let receipt = try #require(ScreenshotReceiptParser.parse(Self.alipayMeituan))
+        #expect(ScreenshotLocalBookkeeper.categoryKey(
+            for: receipt, direction: .expense, catalog: .presets, habits: varied
+        ).key != "pets")
+
+        habits.learnCategory(of: entry, source: .edited)
         let second = ScreenshotLocalBookkeeper.record(
-            lines: Self.alipayMeituan, container: container, locale: locale, calendar: calendar,
+            lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar,
             now: now.addingTimeInterval(60)
         )
-        guard case let .recorded(secondChange) = second else {
+        guard case let .recorded(secondChange, _) = second else {
             Issue.record("第二次没有记上：\(second)")
             return
         }
         let learned = try #require(try ModelContext(container).transaction(id: secondChange.transactionID))
         #expect(learned.categoryRawValue == ExpenseCategory.travel.rawValue)
+    }
+
+    /// 过几秒再记一次美团那张，返回记到的分类。
+    private func recordedCategory(after seconds: TimeInterval, in container: ModelContainer) throws -> String? {
+        let result = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar,
+            now: now.addingTimeInterval(seconds)
+        )
+        guard case let .recorded(change, _) = result else { return nil }
+        let recorded = try ModelContext(container).transaction(id: change.transactionID)
+        return recorded?.categoryRawValue
     }
 
     @Test("灵动岛里显示这一笔：备注、账户 · 分类、金额；记过了换成另一种提示；流水不在了不显示")
@@ -201,9 +261,9 @@ struct ScreenshotLocalRecognitionTests {
         let container = dataContainer.modelContainer
         _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
         let result = ScreenshotLocalBookkeeper.record(
-            lines: Self.alipayMeituan, container: container, locale: locale, calendar: calendar, now: now
+            lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar, now: now
         )
-        guard case let .recorded(change) = result else {
+        guard case let .recorded(change, _) = result else {
             Issue.record("没有记上：\(result)")
             return
         }
@@ -238,16 +298,16 @@ struct ScreenshotLocalRecognitionTests {
         _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
         _ = try insertAccount(.debitCard, template: "debitCard.icbc", name: "工商银行", in: container)
         #expect(ScreenshotLocalBookkeeper.record(
-            lines: Self.alipayTransfer, container: container, locale: locale, calendar: calendar, now: now
-        ) == .noAccount)
+            lines: Self.alipayTransfer, habits: habits, container: container, locale: locale, calendar: calendar, now: now
+        ) == .noAccount(paymentMethod: "余额宝(转出资金付款)"))
 
         let singleData = try AccountDataContainer.inMemory()
         let single = singleData.modelContainer
         let wechat = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: single)
         let result = ScreenshotLocalBookkeeper.record(
-            lines: Self.weChatTransfer, container: single, locale: locale, calendar: calendar, now: now
+            lines: Self.weChatTransfer, habits: habits, container: single, locale: locale, calendar: calendar, now: now
         )
-        guard case let .recorded(change) = result else {
+        guard case let .recorded(change, _) = result else {
             Issue.record("没有记上：\(result)")
             return
         }
@@ -258,7 +318,7 @@ struct ScreenshotLocalRecognitionTests {
         #expect(transaction.transactionDay == TransactionDay.encode(now, calendar: calendar))
 
         #expect(ScreenshotLocalBookkeeper.record(
-            lines: [line("今天天气不错", 0.10, 0.20, 0.50, 0.022)], container: single, locale: locale
+            lines: [line("今天天气不错", 0.10, 0.20, 0.50, 0.022)], habits: habits, container: single, locale: locale
         ) == .unrecognized)
     }
 
@@ -270,18 +330,19 @@ struct ScreenshotLocalRecognitionTests {
         _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", currencyCode: "XTS", in: container)
 
         #expect(ScreenshotLocalBookkeeper.record(
-            lines: Self.weChatTransfer, container: container, locale: locale, calendar: calendar, now: now
+            lines: Self.weChatTransfer, habits: habits, container: container, locale: locale, calendar: calendar, now: now
         ) == .exchangeRateUnavailable)
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<AccountTransaction>()) == 0)
 
         let suite = "screenshot-local-rate-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: ScreenshotDuplicateGuard(defaults: defaults),
             mode: .onDevice,
+            habits: habits,
             openContainer: { dataContainer },
             recognizeText: { _ in Self.weChatTransfer }
         )
@@ -299,11 +360,12 @@ struct ScreenshotLocalRecognitionTests {
         _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: dataContainer.modelContainer)
         let image = imageData()
 
-        let outcome = await ScreenshotAutoBookkeeper.record(
+        let outcome = try await ScreenshotAutoBookkeeper.record(
             image,
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: guardian,
             mode: .onDevice,
+            habits: habits,
             openContainer: { dataContainer },
             recognizeText: { _ in Self.alipayMeituan }
         )
@@ -315,11 +377,12 @@ struct ScreenshotLocalRecognitionTests {
         #expect(transactionID != nil)
         #expect(isSingleEntry)
 
-        let again = await ScreenshotAutoBookkeeper.record(
+        let again = try await ScreenshotAutoBookkeeper.record(
             image,
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: guardian,
             mode: .onDevice,
+            habits: habits,
             openContainer: { dataContainer },
             recognizeText: { _ in Self.alipayMeituan }
         )
@@ -329,11 +392,12 @@ struct ScreenshotLocalRecognitionTests {
         }
         #expect(duplicateID == transactionID)
 
-        let unrecognized = await ScreenshotAutoBookkeeper.record(
+        let unrecognized = try await ScreenshotAutoBookkeeper.record(
             imageData(color: .systemRed),
             dependencies: ScreenshotAutoBookkeepingDependencies(),
             duplicates: guardian,
             mode: .onDevice,
+            habits: habits,
             openContainer: { dataContainer },
             recognizeText: { _ in [] }
         )

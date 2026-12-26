@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>帮忙改进 AI · 开关动画</title>
+<style>
+@font-face { font-family:"NY"; src:url("file:///System/Library/Fonts/NewYork.ttf"); }
+body { --paper:#F2EFE7; --slip:#FBF9F3; --ink:#17181A; --onink:#F2EFE7; --l2:rgba(60,60,67,.66); --l3:rgba(60,60,67,.32); --red:#D5452B; --desk:#DCD9D1; --home:#F2EFE7; }
+body.dark { --paper:#1B1C1E; --slip:#232427; --ink:#F2EFE7; --onink:#17181A; --l2:rgba(235,235,245,.62); --l3:rgba(235,235,245,.3); --red:#F0674C; --desk:#060607; --home:#101112; }
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--desk);color:var(--ink);font-family:-apple-system,"PingFang SC",sans-serif;padding:26px 32px 60px}
+.serif{font-family:"NY","Songti SC",serif}
+h1{font-size:22px}
+.lead{font-size:13.5px;line-height:1.75;opacity:.8;max-width:900px;margin:6px 0 16px}
+.bar{display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap}
+.bar button{font:inherit;font-size:13px;padding:7px 14px;border-radius:16px;border:1px solid var(--l3);background:transparent;color:var(--ink);cursor:pointer}
+.bar button.on{background:var(--ink);color:var(--onink)}
+.row{display:flex;gap:44px;flex-wrap:wrap}
+.col{width:393px}
+.label{font-size:15px;font-weight:600;min-height:66px}
+.label small{display:block;font-weight:400;font-size:12.5px;line-height:1.6;opacity:.75;margin-top:3px}
+.phone{width:393px;height:640px;border-radius:44px;background:var(--home);position:relative;overflow:hidden;box-shadow:0 0 0 8px #1a1a1a,0 18px 46px rgba(0,0,0,.25)}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.28)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:34px 34px 0 0;padding:12px 24px 24px}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--l3);margin:0 auto 18px}
+.sheet h3{font-size:21px;margin-bottom:9px}
+.body{font-size:15.5px;line-height:1.55}
+.note{font-size:12.5px;line-height:1.55;color:var(--l2);margin-top:10px}
+.note u{color:var(--ink)}
+.slip{position:relative;margin:18px 0 18px;height:104px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;outline-offset:6px}
+.slip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.txt{position:absolute;left:78px;right:78px;top:50%;transform:translateY(-50%)}
+.b .txt{left:56px}
+.txt b{display:block;font-size:15.5px;margin-bottom:3px}
+.txt span{display:block;font-size:11.5px;line-height:1.5;color:var(--l2)}
+.gift{position:absolute;right:14px;top:50%;width:58px;text-align:center;transform:translateY(-50%)}
+.num{font-size:27px;font-weight:600;line-height:30px;height:30px;position:relative;font-variant-numeric:tabular-nums}
+.num .ghost{color:var(--l3)}
+.num .solid{position:absolute;inset:0;color:var(--ink)}
+.num small{font-size:12px;font-weight:500;color:inherit;margin-left:1px}
+.num .solid small{color:var(--ink)}
+.state{font-size:11px;color:var(--l2);margin-top:3px}
+.primary{width:100%;height:50px;border-radius:25px;background:var(--ink);color:var(--onink);display:grid;place-items:center;font-size:17px;font-weight:500}
+.ghostbtn{height:44px;display:grid;place-items:center;font-size:16px}
+body.bare h1,body.bare .lead,body.bare .bar,body.bare .label{display:none} body.bare{padding:16px}
+</style></head><body>
+<h1>帮忙改进 AI · 选中和取消的动画</h1>
+<p class="lead">点那一行就能开、关，中途再点会从当前位置折回去。选中时点数一颗颗送进来；取消时豆芽安静地收回去，数字不倒扣、不枯萎，不让人觉得自己做错了事。打开「减弱动态效果」时只淡入淡出。真正送点是在点「同意并继续」之后，每个账号一次；领过的再打开不再显示 60 点。</p>
+<div class="bar" id="bar"></div>
+<div class="row" id="row"></div>
+<script>
+const Q=new URLSearchParams(location.search), NS='http://www.w3.org/2000/svg';
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)}, mix=(a,b,t)=>a+(b-a)*t;
+const outC=x=>1-Math.pow(1-cl(x),3), inOut=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e};
+const W=345,H=104;
+// 手绘边：从左边中点出发，上下两笔在右边会合
+function edge(up){const r=18,j=(x,y,i)=>[x+Math.sin(i*2.7+(up?0:4))*.9,y+Math.cos(i*3.9+(up?1:2))*.9];const y1=up?1:H-1,s=up?-1:1,m=H/2;
+ const P=[[1,m],[1,y1-s*r],[1+r,y1],[W*.36,y1],[W*.7,y1],[W-1-r,y1],[W-1,y1-s*r],[W-1,m]].map((p,i)=>i==0||i==7?p:j(p[0],p[1],i));
+ return `M${P[0]} L${P[1]} Q${1},${y1} ${P[2]} C${P[3]} ${P[4]} ${P[5]} Q${W-1},${y1} ${P[6]} L${P[7]}`}
+const COPY=`<div class="grab"></div><h3 class="serif">让 AI 帮你记账？</h3><div class="body">你说的话、打的字和发的图，会连同相关的账户、分类和收支一起发给 AI 处理，处理方是阿里云百炼，会员选 DeepSeek 时是深度求索。芽豆只用来记这一笔，处理完不保存，除非你打开下面这一项。</div><div class="note">DeepSeek 可能会把去掉身份的内容用来改进它的模型；不选它，就不会发给它。<br><u>详细说明</u></div>`;
+class Slip{
+ constructor(v,host){this.v=v;host.innerHTML=`<div class="phone"><div class="dim"></div><div class="sheet">${COPY}<div class="slip ${v}" role="switch" aria-checked="false" tabindex="0"><svg viewBox="0 0 ${W} ${H}"></svg><div class="txt"><b>帮忙改进 AI</b><span>会留下去掉账号的对话文字，只用来改进芽豆的 AI。不含图片，30 天后删除，随时能关。</span></div><div class="gift"><div class="num serif"><div class="ghost">60<small>点</small></div><div class="solid"></div></div><div class="state">打开就送</div></div></div><div class="primary">同意并继续</div><div class="ghostbtn">暂不使用</div></div></div>`;
+  this.root=host.querySelector('.slip');this.svg=this.root.querySelector('svg');this.solid=this.root.querySelector('.solid');this.ghost=this.root.querySelector('.ghost');this.state=this.root.querySelector('.state');
+  this.on=false;this.g=0;this.f=0;this.t=9;this.from={g:0,f:0,o:0,n:60};this.o=0;this.n=60;
+  for(const u of[1,0])el('path',{d:edge(u),fill:'none',stroke:'var(--l3)','stroke-width':1},this.svg);
+  this.edges=[1,0].map(u=>el('path',{d:edge(u),fill:'none',stroke:'var(--ink)','stroke-width':1.5,'stroke-linecap':'round',pathLength:1},this.svg));
+  this[v]();
+  this.root.onclick=()=>this.toggle();this.root.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();this.toggle()}};
+  this.draw()}
+ toggle(){this.from={g:this.g,f:this.f,o:this.o,n:this.n};this.on=!this.on;this.t=0;this.root.setAttribute('aria-checked',this.on)}
+ trim(e,p){e.style.strokeDasharray=`${cl(p)} 2`;e.style.opacity=p<=.001?0:1}
+ // ── A 种豆 ──
+ a(){const s=.36,ox=-1,oy=6;this.sp=el('g',{transform:`translate(${ox} ${oy}) scale(${s})`,fill:'none',stroke:'var(--ink)','stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'},this.svg);this.S={s,ox,oy};
+  this.ground=el('path',{},this.sp);this.stem=el('path',{d:'M118 196C104 170 128 142 116 120C108 106 111 93 113 85',pathLength:1},this.sp);
+  this.stemRaw=el('path',{d:'M118 196C104 170 128 142 116 120C108 106 111 93 113 85',stroke:'none'},this.sp);
+  this.leafs=[['M114 150C92 126 60 124 50 140C66 158 98 162 114 150M62 141Q84 140 104 147',114,150,1],['M118 128C138 102 174 96 188 108C176 130 142 140 118 128',118,128,-1]].map(([d,x,y,k])=>({e:el('path',{d},this.sp),x,y,k}));
+  this.spark=['M82 44L74 36','M78 60L66 58','M98 32L95 21'].map(d=>el('path',{d,pathLength:1,'stroke-width':4,opacity:.6},this.sp));
+  this.beanG=el('g',{},this.sp);const id='c'+this.v;const cp=el('clipPath',{id},this.beanG);this.fillR=el('rect',{x:-30,width:60,height:60},cp);
+  this.beanFill=el('circle',{r:22,fill:'var(--red)',stroke:'none','clip-path':`url(#${id})`},this.beanG);this.ring=el('circle',{r:20,'stroke-dasharray':'9 8'},this.beanG);
+  this.fly=[...Array(6)].map(()=>el('circle',{r:3.6,fill:'var(--red)'},this.svg))}
+ stepA(dt){const T=this.t;if(this.on){this.f=Math.max(this.from.f,outC(T/.2));this.g=mix(this.from.g,1,inOut((T-.3)/.8))}
+  else{this.g=mix(this.from.g,0,inOut(T/.52));this.f=mix(this.from.f,0,ss(.42,.7,T))}}
+ drawA(){const{g,f,t}=this,on=this.on,S=this.S;
+  const stem=ss(0,.62,g),L=this.stemRaw.getTotalLength(),tip=this.stemRaw.getPointAtLength(L*stem);
+  let hop=0,sq=1,rip=0;
+  if(on&&this.from.g<.05){hop=t<.3?Math.sin(cl(t/.3)*Math.PI)*34:0;sq=t<.06?mix(1,.84,t/.06):t<.3?mix(.84,1.08,ss(.06,.16,t)):1-.2*Math.exp(-(t-.3)*13)*Math.cos((t-.3)*30);rip=t>.3?Math.exp(-(t-.3)*8)*Math.sin((t-.3)*34)*7:0}
+  if(!on){const u=t-.5;sq=u>0?1-.09*Math.exp(-u*14)*Math.cos(u*26):1}
+  const sway=on?Math.exp(-Math.max(0,t-.95)*4.2)*Math.sin(Math.max(0,t-.95)*15)*7:0;
+  this.ground.setAttribute('d',`M42 199C70 191 94 ${203+rip} 118 ${196+rip}C144 ${189+rip} 170 203 192 197`);
+  this.trim(this.stem,stem);
+  this.leafs.forEach((l,i)=>{const p=i?ss(.52,.94,g):ss(.4,.82,g),o=on?1+.12*Math.sin(p*Math.PI):1;l.e.setAttribute('transform',`translate(${l.x} ${l.y}) rotate(${l.k*(1-p)*62+l.k*sway}) scale(${Math.max(.001,p*o)}) translate(${-l.x} ${-l.y})`);l.e.style.opacity=ss(0,.12,p)});
+  const bx=tip.x-mix(0,1,stem),by=tip.y-22-hop;
+  this.beanG.setAttribute('transform',`translate(${bx} ${by+22*(1-sq)}) scale(${2-sq} ${sq})`);
+  this.fillR.setAttribute('y',mix(24,-24,f));this.ring.style.opacity=1-ss(.6,1,f);
+  this.spark.forEach((e,i)=>{const u=on?cl((t-.98-i*.05)/.22):0;e.style.strokeDasharray=`${u<.5?u*2:2-u*2} 2`;e.style.strokeDashoffset=u<.5?0:-(u*2-1);e.style.opacity=u>0&&u<1?.6:0});
+  this.edges.forEach(e=>this.trim(e,ss(.05,1,g)));
+  const p0=[S.ox+113*S.s,S.oy+62*S.s],p1=[W-43,H/2-9];let got=0;
+  this.fly.forEach((e,i)=>{const u=on?cl((t-.9-i*.06)/.42):0;if(u>=1)got++;const q=inOut(u)*.35+u*.65,h=34+((i*7)%5)*3;e.setAttribute('cx',mix(p0[0],p1[0],q));e.setAttribute('cy',mix(p0[1],p1[1],q)-Math.sin(q*Math.PI)*h);e.setAttribute('r',3.6*ss(0,.12,u)*(1-.35*ss(.85,1,u)));e.style.opacity=u>0&&u<1?1:0});
+  const last=on?t-.9-got*.06-.36:9,bump=on&&got?1+.1*Math.exp(-Math.max(0,last)*16):1;
+  this.number(on?got*10:this.from.n,on?(got?1:0):this.from.o*ss(0,.5,g),bump);this.state.textContent=on?'已打开':'打开就送'}
+ // ── B 落墨 ──
+ b(){this.c=[30,H/2];const[x,y]=this.c;this.ring=el('path',{fill:'none',stroke:'var(--ink)','stroke-width':1.4},this.svg);this.ring.setAttribute('d',`M${x+13} ${y-1}C${x+13.6} ${y+7} ${x+6} ${y+13.4} ${x-1} ${y+13}C${x-8.6} ${y+12.6} ${x-13.5} ${y+6} ${x-13} ${y-1}C${x-12.4} ${y-8} ${x-7} ${y-13.4} ${x+.6} ${y-13}C${x+8} ${y-12.6} ${x+12.8} ${y-7} ${x+13} ${y-1.6}`);
+  this.ink=el('path',{fill:'var(--ink)'},this.svg);this.drop=el('path',{fill:'var(--ink)'},this.svg);
+  this.tick=[`M${x-.5} ${y+7.5}C${x-1.4} ${y+4} ${x-.2} ${y+1.6} ${x} ${y-.6}`,`M${x} ${y+.6}C${x-2.6} ${y-3.6} ${x-6.4} ${y-3.8} ${x-7.6} ${y-2.6}C${x-6} ${y+.8} ${x-2.6} ${y+1.6} ${x} ${y+.6}`,`M${x} ${y-.6}C${x+1.6} ${y-5.6} ${x+6} ${y-7.4} ${x+8.4} ${y-6.4}C${x+7.6} ${y-2.6} ${x+3.6} ${y} ${x} ${y-.6}`].map(d=>el('path',{d,pathLength:1,fill:'none',stroke:'var(--paper)','stroke-width':1.5,'stroke-linecap':'round','stroke-linejoin':'round'},this.svg))}
+ stepB(){const T=this.t;if(this.on){this.g=mix(this.from.g,1,outC((T-.2)/.46));this.f=mix(this.from.f,1,cl((T-.44)/.46))}else{this.f=mix(this.from.f,0,cl(T/.24));this.g=mix(this.from.g,0,inOut((T-.16)/.4))}}
+ drawB(){const{g,f,t,on}=this,[x,y]=this.c,R=13.4*g;let d='';
+  for(let i=0;i<=28;i++){const a=i/28*Math.PI*2,w=1+(1-g)*g*.75*Math.sin(a*5+1.3)+(1-g)*g*.4*Math.sin(a*8+4);d+=(i?'L':'M')+(x+Math.cos(a)*R*w).toFixed(2)+' '+(y+Math.sin(a)*R*w).toFixed(2)}
+  this.ink.setAttribute('d',d+'Z');this.ink.style.opacity=g>.01?1:0;
+  let dy=null,k=1;if(on&&t<.2&&this.from.g<.05){dy=mix(-46,0,Math.pow(t/.2,2));k=ss(0,.05,t)}else if(!on&&t>.5&&t<.74){const u=(t-.5)/.24;dy=mix(0,-20,outC(u));k=1-u}
+  if(dy!==null){const r=3*k,Y=y+dy;this.drop.setAttribute('d',`M${x} ${Y-r*2.4}C${x+r*.5} ${Y-r} ${x+r} ${Y-r*.4} ${x+r} ${Y+r*.2}A${r} ${r} 0 1 1 ${x-r} ${Y+r*.2}C${x-r} ${Y-r*.4} ${x-r*.5} ${Y-r} ${x} ${Y-r*2.4}Z`)}this.drop.style.opacity=dy===null?0:1;
+  this.tick.forEach((e,i)=>this.trim(e,ss(i*.26,i*.26+.46,f)));this.edges.forEach(e=>this.trim(e,on?ss(.3,1,g):ss(0,1,g)));
+  this.number(on?Math.round(60*outC((t-.42)/.6)):this.from.n,on?ss(.4,.5,t):this.from.o*ss(0,.6,g),1);this.state.textContent=on?'已打开':'打开就送'}
+ number(n,o,s){this.n=n||60;this.o=o;this.solid.innerHTML=`${n}<small>点</small>`;this.solid.style.opacity=o;this.ghost.style.opacity=1-o;this.solid.style.transform=`scale(${s})`}
+ step(dt){this.t+=dt;this['step'+this.v.toUpperCase()](dt)}
+ draw(){this['draw'+this.v.toUpperCase()]()}
+}
+const INFO={a:['A 种豆（已选定）','豆子跳一下落进土里，长出登录页那株豆芽，六颗小豆飞去凑成 60 点；取消时叶子合上、茎收回，豆子落回地面。'],b:['B 落墨','一滴墨落进圈里洇开，勾出两片叶子当对勾，数字滚到 60；取消时叶子擦掉，墨缩成一滴提走。更安静、更快。']};
+const slips=[];for(const v of(Q.get('v')||'ab')){const c=document.createElement('div');c.className='col';c.innerHTML=`<div class="label">${INFO[v][0]}<small>${INFO[v][1]}</small></div><div></div>`;row.append(c);slips.push(new Slip(v,c.lastChild))}
+if(Q.get('dark'))document.body.classList.add('dark');if(Q.get('bare'))document.body.classList.add('bare');
+let speed=1,auto=false,clock=0;
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f(b);bar.append(b)};
+btn('慢放 ¼',b=>{speed=speed==1?.25:1;b.classList.toggle('on')});btn('自动演示',b=>{auto=!auto;clock=9;b.classList.toggle('on')});btn('深色',b=>{document.body.classList.toggle('dark');b.classList.toggle('on')});
+const run=T=>{for(let t=0;t<T-1e-6;t+=1/240)slips.forEach(s=>s.step(1/240));slips.forEach(s=>s.draw())};
+if(Q.has('at')){slips.forEach(s=>s.toggle());if(Q.get('dir')=='off'){run(+Q.get('mid')||2.5);slips.forEach(s=>s.toggle())}run(+Q.get('at'))}
+else{let last=0;requestAnimationFrame(function f(n){const dt=Math.min(.05,(n-last)/1000||0)*speed;last=n;clock+=dt;if(auto&&clock>2.4){clock=0;slips.forEach(s=>s.toggle())}slips.forEach(s=>{s.step(dt);s.draw()});requestAnimationFrame(f)})}
+</script></body></html>

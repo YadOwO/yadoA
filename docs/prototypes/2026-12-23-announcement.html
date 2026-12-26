@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>公告弹层：新功能、通知、祝福和礼物</title>
+<style>
+@font-face { font-family:"NY"; src:url("file:///System/Library/Fonts/NewYork.ttf"); font-weight:400 900; }
+body { --paper:#F2EFE7; --ink:#17181A; --l2:rgba(60,60,67,.66); --l3:rgba(60,60,67,.3); --red:#D5452B; --dim:rgba(0,0,0,.34); }
+body.dark { --paper:#101112; --ink:#F2EFE7; --l2:rgba(235,235,245,.64); --l3:rgba(235,235,245,.3); --red:#F0674C; --dim:rgba(0,0,0,.55); }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#DCD9D1; color:#1d1c1a; font-family:-apple-system,"PingFang SC",sans-serif; padding:30px 36px 44px; }
+body.dark { background:#2a2a2c; color:#e8e6e0; }
+.top { display:flex; align-items:center; gap:12px; margin-bottom:24px; } .top h1 { font-size:22px; margin-right:10px; }
+.b { font:inherit; font-size:13px; padding:7px 14px; border:0; border-radius:15px; background:#fff; color:#1d1c1a; box-shadow:0 0 0 1px #bbb inset; cursor:pointer; } .b.on { background:#1d1c1a; color:#fff; }
+.row { display:flex; gap:44px; } .col { width:393px; flex:none; }
+.cap { min-height:66px; font-size:16px; font-weight:600; } .cap small { display:block; font-weight:400; font-size:13px; line-height:1.6; opacity:.78; margin-top:3px; }
+.phone { width:393px; height:852px; position:relative; overflow:hidden; border-radius:54px; background:var(--paper) center/cover; color:var(--ink); box-shadow:0 0 0 9px #1a1a1a,0 20px 50px rgba(0,0,0,.25); }
+.isl { position:absolute; top:11px; left:50%; width:122px; height:36px; margin-left:-61px; border-radius:18px; background:#000; z-index:3; }
+.dim { position:absolute; inset:0; background:var(--dim); transition:opacity .35s; }
+.sheet { position:absolute; left:0; right:0; bottom:0; background:var(--paper); border-radius:38px 38px 0 0; padding:28px 24px 34px; overflow:hidden; transition:transform .52s cubic-bezier(.22,1,.3,1); }
+.off .sheet { transform:translateY(102%); } .off .dim { opacity:0; }
+.grab { position:absolute; top:6px; left:50%; margin-left:-18px; width:36px; height:5px; border-radius:3px; background:var(--l3); z-index:2; }
+.eye { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--l2); } .eye i { width:6px; height:6px; border-radius:50%; background:var(--red); }
+h2 { font-family:"NY","Songti SC",serif; font-weight:600; font-size:25px; line-height:1.36; margin-top:8px; }
+.msg { font-size:16px; line-height:1.5; color:var(--l2); margin-top:8px; }
+.clip { position:relative; margin-top:18px; height:237px; } .clip video { width:100%; height:100%; display:block; object-fit:cover; border-radius:20px; }
+.clip svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.cta { height:52px; border-radius:26px; background:var(--ink); color:var(--paper); display:grid; place-items:center; font-size:17px; font-weight:600; margin-top:22px; cursor:pointer; }
+.ok { height:44px; display:grid; place-items:center; font-size:16px; color:var(--l2); margin-top:6px; margin-bottom:-8px; cursor:pointer; }
+.gift { position:relative; margin-top:18px; padding:0 20px; } .gift svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.gift div { display:flex; justify-content:space-between; align-items:baseline; padding:15px 0; } .gift b { font:600 20px "NY","Songti SC",serif; } .gift span { font-size:13px; color:var(--l2); } .gift hr { border:0; border-top:1px solid var(--ink); opacity:.16; }
+</style></head><body>
+<div class="top"><h1>公告弹层</h1><button class="b" id="re">重新弹一次</button><button class="b" id="dk">深色</button></div>
+<div class="row">
+  <div class="col"><div class="cap">新功能 A（已选）<small>先看字，再看动画。和现有的截图记账介绍同一种排法。</small></div>
+    <div class="phone"><div class="isl"></div><div class="dim"></div><div class="sheet"><div class="grab"></div>
+      <div class="eye"><i></i>新功能</div><h2>预算，就是一条墨线</h2><p class="msg">浓的是还能花的，淡的是花掉的。</p>
+      <div class="clip"><video data-v muted autoplay loop playsinline></video><svg></svg></div>
+      <div class="cta">去看看</div><div class="ok">知道了</div></div></div></div>
+  <div class="col"><div class="cap">重要通知<small>没有动画，只说清楚一件事。文字是示例，不是真的要维护。</small></div>
+    <div class="phone"><div class="isl"></div><div class="dim"></div><div class="sheet"><div class="grab"></div>
+      <div class="eye"><i></i>通知</div><h2>今晚同步会停一会儿</h2><p class="msg">凌晨 2 点到 3 点维护服务器。记账照常用，同步会晚一点。</p>
+      <div class="cta">知道了</div></div></div></div>
+  <div class="col"><div class="cap">祝福 + 礼物<small>点「领取」马上到账。没登录时按钮是「登录后领取」。文字是示例。</small></div>
+    <div class="phone"><div class="isl"></div><div class="dim"></div><div class="sheet"><div class="grab"></div>
+      <div class="eye"><i></i>祝福</div><h2>新年快乐</h2><p class="msg">谢谢你陪芽豆走到新的一年。</p>
+      <div class="gift"><svg></svg><div><b>60 点</b><span>30 天内有效</span></div><hr><div><b>7 天会员</b><span>到期不扣费</span></div></div>
+      <div class="cta">领取</div><div class="ok">知道了</div></div></div></div>
+</div>
+<script>
+const $=q=>document.querySelector(q), A=q=>[...document.querySelectorAll(q)], D='2026-12-23-announcement/', reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* 手绘边：和 App 里 HandDrawnBox 一样，直线带一点抖 */
+function box(s){ const w=s.clientWidth,h=s.clientHeight,r=20,p=[],W=u=>(Math.sin(u*17+1)+Math.sin(u*41+2.3)*.5)*.7,a=Math.PI*r/2,g=[w-2*r,a,h-2*r,a,w-2*r,a,h-2*r,a],T=g.reduce((x,y)=>x+y);
+  for(let k=0;k<200;k++){ let l=k/200*T,i=0; while(l>g[i]) l-=g[i++]; const c=(x,y,q)=>[x+Math.cos(q+l/r)*r,y+Math.sin(q+l/r)*r],H=Math.PI/2; const q=[()=>[r+l,0],()=>c(w-r,r,-H),()=>[w,r+l],()=>c(w-r,h-r,0),()=>[w-r-l,h],()=>c(r,h-r,H),()=>[0,h-r-l],()=>c(r,r,2*H)][i](); p.push([q[0]+W(k/200),q[1]+W(k/200+.3)]); }
+  s.innerHTML=`<path d="${p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join('')}Z" fill="none" stroke="var(--ink)" stroke-opacity=".4" stroke-width="1.1"/>`; }
+function skin(){ const m=document.body.classList.contains('dark')?'dark':'light'; A('.phone').forEach(e=>e.style.backgroundImage=`url(${D}home-${m}.jpg)`);
+  A('[data-v]').forEach(v=>{ v.poster=`${D}budget-${m}.png`; if(!reduce) v.src=`${D}budget-${m}.mp4`; }); }
+function pop(){ A('.phone').forEach(e=>e.classList.add('off')); setTimeout(()=>A('.phone').forEach(e=>{ e.classList.remove('off'); const v=e.querySelector('video'); if(v){ v.currentTime=0; v.play().catch(()=>{}); } }),650); }
+$('#re').onclick=pop; $('#dk').onclick=e=>{ document.body.classList.toggle('dark'); e.target.classList.toggle('on'); skin(); };
+A('.cta,.ok').forEach(b=>b.onclick=()=>b.closest('.phone').classList.add('off'));
+if(new URLSearchParams(location.search).has('dark')){ document.body.classList.add('dark'); $('#dk').classList.add('on'); } skin(); A('.clip svg,.gift svg').forEach(s=>s.clientWidth&&box(s));
+</script></body></html>

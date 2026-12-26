@@ -1,5 +1,51 @@
 import SwiftUI
 
+/// 手绘线条「歪多少」的统一设置，全 App 和小组件的手绘图形都从这里取值。
+///
+/// 觉得太乱就调小，觉得太像电脑画的就调大；改这里，所有用到的页面一起生效，各图形里不要再写死幅度。
+/// 除 `blobReach`、`blobAngle` 是比例外，单位都是 pt。
+/// 印章、胶带、节日装饰和礼包撒花不在这里管，它们本来就该随意一些。
+enum HandDrawnStyle {
+    // MARK: 横线和竖线
+
+    /// 线的两头各自最多往里缩多少；越小，上下几条线的两头越齐。
+    static let ruleEndInset: CGFloat = 2
+
+    /// 线中途最多偏离直线多少。
+    static let ruleWave: CGFloat = 0.55
+
+    // MARK: 方框和小票
+
+    /// 四条边的两端最多偏离多少；越小，框越正。
+    static let edgeOffset: CGFloat = 0.65
+
+    /// 四条边中段最多鼓起或内凹多少。
+    static let edgeBow: CGFloat = 0.9
+
+    /// 小票缺口两旁的短边，两端最多偏离多少。
+    static let shortEdgeOffset: CGFloat = 0.4
+
+    /// 小票缺口两旁的短边，中段最多鼓起或内凹多少。
+    static let shortEdgeBow: CGFloat = 0.6
+
+    /// 收笔越过起笔点多长；预算墨线按它避开重叠的那一截。
+    static let closingOverrun: CGFloat = 12
+
+    /// 收笔比起笔点高出多少，看起来没有完全对上。
+    static let closingLift: CGFloat = 1.6
+
+    // MARK: 色块和圆圈
+
+    /// 图标色块的边缘最多鼓起或内凹多少，占半径的比例；越小越接近正圆。
+    static let blobReach: CGFloat = 0.045
+
+    /// 图标色块的控制点沿圆周最多错开多少，占相邻两点间隔的比例。
+    static let blobAngle: CGFloat = 0.11
+
+    /// 圆圈的半径最多起伏多少。
+    static let ringWave: CGFloat = 0.45
+}
+
 /// 手绘图形共用的确定性抖动来源。
 ///
 /// 同一个种子总是得到同一组偏移：线条看起来是随手画的，但重绘、滚动和外观切换时不会跳动。
@@ -58,7 +104,7 @@ struct HandDrawnRule: Shape {
         let centerLine = isVertical ? rect.midX : rect.midY
 
         var jitter = HandDrawnJitter(seed: seed)
-        let amplitude = min(thickness / 2, 1.1)
+        let amplitude = min(thickness / 2, HandDrawnStyle.ruleWave)
         let segmentCount = max(2, Int(length / 80))
         let step = length / CGFloat(segmentCount)
 
@@ -67,9 +113,9 @@ struct HandDrawnRule: Shape {
             var along = start + step * CGFloat(index)
             // 两端各自缩进一点，避免每条线都整整齐齐顶到边。
             if index == 0 {
-                along += (jitter.next() + 1) * 2
+                along += (jitter.next() + 1) / 2 * HandDrawnStyle.ruleEndInset
             } else if index == segmentCount {
-                along -= (jitter.next() + 1) * 2
+                along -= (jitter.next() + 1) / 2 * HandDrawnStyle.ruleEndInset
             }
             let across = centerLine + jitter.next() * amplitude
             points.append(isVertical ? CGPoint(x: across, y: along) : CGPoint(x: along, y: across))
@@ -105,7 +151,7 @@ struct HandDrawnBox: Shape {
         let radius = min(cornerRadius, min(rect.width, rect.height) / 2)
 
         /// 垂直于边方向的小幅偏移。
-        func wobble(_ scale: CGFloat = 1.3) -> CGFloat {
+        func wobble(_ scale: CGFloat = HandDrawnStyle.edgeOffset) -> CGFloat {
             jitter.next() * scale
         }
 
@@ -116,7 +162,7 @@ struct HandDrawnBox: Shape {
         // 上边
         path.addQuadCurve(
             to: CGPoint(x: rect.maxX - radius, y: rect.minY + wobble()),
-            control: CGPoint(x: rect.midX + wobble(12), y: rect.minY + wobble(1.8))
+            control: CGPoint(x: rect.midX + wobble(12), y: rect.minY + wobble(HandDrawnStyle.edgeBow))
         )
         // 右上角
         path.addQuadCurve(
@@ -126,7 +172,7 @@ struct HandDrawnBox: Shape {
         // 右边
         path.addQuadCurve(
             to: CGPoint(x: rect.maxX + wobble(), y: rect.maxY - radius),
-            control: CGPoint(x: rect.maxX + wobble(1.8), y: rect.midY + wobble(8))
+            control: CGPoint(x: rect.maxX + wobble(HandDrawnStyle.edgeBow), y: rect.midY + wobble(8))
         )
         // 右下角
         path.addQuadCurve(
@@ -136,7 +182,7 @@ struct HandDrawnBox: Shape {
         // 下边
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + radius, y: rect.maxY + wobble()),
-            control: CGPoint(x: rect.midX + wobble(12), y: rect.maxY + wobble(1.8))
+            control: CGPoint(x: rect.midX + wobble(12), y: rect.maxY + wobble(HandDrawnStyle.edgeBow))
         )
         // 左下角
         path.addQuadCurve(
@@ -146,11 +192,11 @@ struct HandDrawnBox: Shape {
         // 左边
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + wobble(), y: rect.minY + radius),
-            control: CGPoint(x: rect.minX + wobble(1.8), y: rect.midY + wobble(8))
+            control: CGPoint(x: rect.minX + wobble(HandDrawnStyle.edgeBow), y: rect.midY + wobble(8))
         )
         // 左上角收笔：越过起笔点一小段，并且没有完全对上。
         path.addQuadCurve(
-            to: CGPoint(x: start.x + 12, y: start.y - 1.6),
+            to: CGPoint(x: start.x + HandDrawnStyle.closingOverrun, y: start.y - HandDrawnStyle.closingLift),
             control: CGPoint(x: rect.minX + wobble(), y: rect.minY - 1)
         )
         return path
@@ -182,7 +228,7 @@ struct HandDrawnTicket: Shape {
         let notch = max(0, min(notchRadius, min(stub - radius, rect.width - stub - radius) / 2))
 
         /// 垂直于边方向的小幅偏移。
-        func wobble(_ scale: CGFloat = 1.3) -> CGFloat {
+        func wobble(_ scale: CGFloat = HandDrawnStyle.edgeOffset) -> CGFloat {
             jitter.next() * scale
         }
 
@@ -191,10 +237,10 @@ struct HandDrawnTicket: Shape {
         path.move(to: start)
 
         // 上边左段，到上缺口左沿
-        var end = CGPoint(x: notchX - notch, y: rect.minY + wobble(0.8))
+        var end = CGPoint(x: notchX - notch, y: rect.minY + wobble(HandDrawnStyle.shortEdgeOffset))
         path.addQuadCurve(
             to: end,
-            control: CGPoint(x: (start.x + end.x) / 2 + wobble(8), y: rect.minY + wobble(1.8))
+            control: CGPoint(x: (start.x + end.x) / 2 + wobble(8), y: rect.minY + wobble(HandDrawnStyle.edgeBow))
         )
         // 上缺口：向下凹进票面的半圆
         path.addArc(
@@ -208,7 +254,7 @@ struct HandDrawnTicket: Shape {
         end = CGPoint(x: rect.maxX - radius, y: rect.minY + wobble())
         path.addQuadCurve(
             to: end,
-            control: CGPoint(x: (notchX + notch + end.x) / 2 + wobble(3), y: rect.minY + wobble(1.2))
+            control: CGPoint(x: (notchX + notch + end.x) / 2 + wobble(3), y: rect.minY + wobble(HandDrawnStyle.shortEdgeBow))
         )
         // 右上角
         path.addQuadCurve(
@@ -218,7 +264,7 @@ struct HandDrawnTicket: Shape {
         // 右边
         path.addQuadCurve(
             to: CGPoint(x: rect.maxX + wobble(), y: rect.maxY - radius),
-            control: CGPoint(x: rect.maxX + wobble(1.8), y: rect.midY + wobble(6))
+            control: CGPoint(x: rect.maxX + wobble(HandDrawnStyle.edgeBow), y: rect.midY + wobble(6))
         )
         // 右下角
         path.addQuadCurve(
@@ -226,10 +272,10 @@ struct HandDrawnTicket: Shape {
             control: CGPoint(x: rect.maxX + wobble(), y: rect.maxY + wobble())
         )
         // 下边右段，到下缺口右沿
-        end = CGPoint(x: notchX + notch, y: rect.maxY + wobble(0.8))
+        end = CGPoint(x: notchX + notch, y: rect.maxY + wobble(HandDrawnStyle.shortEdgeOffset))
         path.addQuadCurve(
             to: end,
-            control: CGPoint(x: (rect.maxX - radius + end.x) / 2 + wobble(3), y: rect.maxY + wobble(1.2))
+            control: CGPoint(x: (rect.maxX - radius + end.x) / 2 + wobble(3), y: rect.maxY + wobble(HandDrawnStyle.shortEdgeBow))
         )
         // 下缺口：向上凹进票面的半圆
         path.addArc(
@@ -242,7 +288,7 @@ struct HandDrawnTicket: Shape {
         // 下边左段
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + radius, y: rect.maxY + wobble()),
-            control: CGPoint(x: (notchX - notch + rect.minX + radius) / 2 + wobble(8), y: rect.maxY + wobble(1.8))
+            control: CGPoint(x: (notchX - notch + rect.minX + radius) / 2 + wobble(8), y: rect.maxY + wobble(HandDrawnStyle.edgeBow))
         )
         // 左下角
         path.addQuadCurve(
@@ -252,11 +298,11 @@ struct HandDrawnTicket: Shape {
         // 左边
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + wobble(), y: rect.minY + radius),
-            control: CGPoint(x: rect.minX + wobble(1.8), y: rect.midY + wobble(6))
+            control: CGPoint(x: rect.minX + wobble(HandDrawnStyle.edgeBow), y: rect.midY + wobble(6))
         )
         // 左上角收笔：越过起笔点一小段，并且没有完全对上。
         path.addQuadCurve(
-            to: CGPoint(x: start.x + 12, y: start.y - 1.6),
+            to: CGPoint(x: start.x + HandDrawnStyle.closingOverrun, y: start.y - HandDrawnStyle.closingLift),
             control: CGPoint(x: rect.minX + wobble(), y: rect.minY - 1)
         )
         return path
@@ -279,9 +325,9 @@ struct HandDrawnBlob: Shape {
 
         var points: [CGPoint] = []
         for index in 0..<pointCount {
-            let angle = (CGFloat(index) + jitter.next() * 0.22) / CGFloat(pointCount) * 2 * .pi
+            let angle = (CGFloat(index) + jitter.next() * HandDrawnStyle.blobAngle) / CGFloat(pointCount) * 2 * .pi
             // 中点平滑会让曲线落在控制点内侧，这里把半径略放大以填满给定区域。
-            let reach = 1.04 + jitter.next() * 0.09
+            let reach = 1.04 + jitter.next() * HandDrawnStyle.blobReach
             points.append(
                 CGPoint(
                     x: center.x + cos(angle) * rect.width / 2 * reach,
@@ -333,7 +379,7 @@ struct HandDrawnRing: Shape {
         var points: [CGPoint] = []
         for index in 0...count {
             let angle = startAngle + CGFloat(index) / CGFloat(pointsPerTurn) * 2 * .pi
-            let reach = radius + jitter.next() * 0.9
+            let reach = radius + jitter.next() * HandDrawnStyle.ringWave
             points.append(CGPoint(x: center.x + cos(angle) * reach, y: center.y + sin(angle) * reach))
         }
 

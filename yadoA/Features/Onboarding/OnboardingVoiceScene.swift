@@ -23,15 +23,27 @@ struct OnboardingVoiceScene: View {
                     voiceCard
                         .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : 16)))
                 }
-                // 只淡入、不位移：豆子要落在图标上，位置得从一开始就是准的
+                // 出现时只淡入、不位移：豆子要落在图标上，位置得从一开始就是准的；
+                // 放完后往下挪着淡出，变成底部的「继续」（见 `OnboardingVoiceAsk`）
                 microphone
-                    .opacity(director.isMicVisible ? 1 : 0)
+                    .opacity(isMicShown ? 1 : 0)
+                    .offset(y: micDrop)
             }
             // 卡片出现之前也占满整个画布，麦克风从一开始就在正中，不会等卡片出来再挪位置
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 16)
             .padding(.bottom, OnboardingStageMetrics.size.height - 546)
         }
+    }
+
+    /// 「按住说话」是否显示；停下来问权限时让给底部的「继续」。
+    private var isMicShown: Bool {
+        director.isMicVisible && !director.isAskVisible
+    }
+
+    /// 「按住说话」往下挪多远；变成底部的「继续」时才挪。
+    private var micDrop: CGFloat {
+        director.isAskVisible ? director.askDrop : 0
     }
 
     /// 示例账本：一个“今天”的日期标题，下面是流水行，写法与首页明细相同。

@@ -322,9 +322,12 @@ struct MembershipSheet: View {
     // MARK: - 底部
 
     /// 固定在底部：会员显示到期日和管理订阅，非会员显示两档价格和开通按钮（不登录也能开通）。
+    /// 用着送的会员时没有订阅，也显示价格和开通按钮；价格没查到时只写到期日。
     private func footer(store: MembershipStore) -> some View {
-        VStack(spacing: 12) {
-            if let membership = store.membership {
+        /// 用着送的会员，而且有档位可买
+        let isBuyableGift = store.membership?.isGift == true && !store.offers.isEmpty
+        return VStack(spacing: 12) {
+            if let membership = store.membership, !isBuyableGift {
                 memberFooter(membership, store: store)
             } else if store.offers.isEmpty {
                 if store.isLoading {
@@ -348,7 +351,7 @@ struct MembershipSheet: View {
             } else {
                 purchaseFooter(store: store)
             }
-            finePrint(isMember: store.isMember)
+            finePrint(showsRenewalTerms: !store.isMember || isBuyableGift)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
@@ -393,6 +396,8 @@ struct MembershipSheet: View {
             }
             if !authStore.isAuthenticated {
                 quietNote(text("membership.guest.join_note"))
+            } else if let membership = store.membership, membership.isGift, let expiresAt = membership.expiresAt {
+                quietNote(String(format: text("membership.gift.join_note_format"), locale: locale, Self.dateText(expiresAt, locale: locale)))
             }
         }
     }
@@ -485,7 +490,8 @@ struct MembershipSheet: View {
         .accessibilityIdentifier(isYearly ? "membership-plan-year" : "membership-plan-month")
     }
 
-    /// 会员的底部：到期日、是否自动续费、管理订阅；点数不发到当前账号时（未登录、绑定在另一个账号）加一句说明。
+    /// 会员的底部：到期日、是否自动续费、管理订阅；点数不发到当前账号时（未登录、绑定在另一个账号）加一句说明，
+    /// 有送的会员先存着时写还存着几天。
     ///
     /// 有挽留优惠时（设计稿 `docs/prototypes/2026-12-20-retention-offers.html`）：关了自动续费的，到期日那行变小变淡，
     /// 下面一张「留下来」的手绘框，「管理订阅」退成一行字，免得两个大按钮抢；月付满 3 个月的，到期日下面多一行「换成年卡」。
@@ -510,6 +516,9 @@ struct MembershipSheet: View {
             if let note = Self.pointsRecipientNote(membership.pointsRecipient, monthlyPoints: store.monthlyPoints, locale: locale) {
                 quietNote(note)
             }
+            if membership.savedGiftDays > 0 {
+                quietNote(String(format: text("membership.member.savedGift_format"), locale: locale, membership.savedGiftDays))
+            }
             if let keepCard {
                 MembershipKeepCard(
                     offer: keepCard.offer,
@@ -532,7 +541,10 @@ struct MembershipSheet: View {
                     }
                 )
             }
-            if keepCard == nil {
+            if membership.isGift {
+                // 送的会员没有订阅可管理
+                EmptyView()
+            } else if keepCard == nil {
                 Button {
                     isManagingSubscriptions = true
                 } label: {
@@ -618,9 +630,11 @@ struct MembershipSheet: View {
     }
 
     /// 小字：自动续费说明；全部权益、使用条款、隐私政策。
-    private func finePrint(isMember: Bool) -> some View {
+    ///
+    /// - Parameter showsRenewalTerms: 是否写自动续费说明；页面上有开通按钮时必须写。
+    private func finePrint(showsRenewalTerms: Bool) -> some View {
         VStack(spacing: 5) {
-            if !isMember {
+            if showsRenewalTerms {
                 Text(text("membership.fine"))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1053,6 +1067,7 @@ struct MembershipPerk: Identifiable, Equatable {
                     titleNumber: monthlyPoints,
                     signedOutDetailKey: "membership.perk.points.detail.signedOut"
                 ),
+                MembershipPerk(id: "deepSeek", symbol: "water.waves", titleKey: "membership.perk.deepSeek.title", detailKey: "membership.perk.deepSeek.detail", titleNumber: nil),
             ]),
             Group(titleKey: "membership.group.insight", perks: [
                 MembershipPerk(id: "breakdown", symbol: "chart.pie", titleKey: "membership.perk.breakdown.title", detailKey: "membership.perk.breakdown.detail", titleNumber: nil),
