@@ -111,10 +111,7 @@ enum AIChatRoute: Hashable {
     /// 周期记账列表；规则在列表里查看和编辑。
     case recurringRules
 
-    /// 订阅列表；订阅在列表里查看和编辑。
-    case subscriptions
-
-    /// 一条订阅的详情：点结果卡片上的订阅，或在本页打开的订阅列表、周期记账里点开订阅。
+    /// 一条订阅的详情：点结果卡片上的订阅，或在本页打开的周期记账里点开订阅。
     case subscription(UUID)
 
     /// 「帮忙改进 AI」：点踩后把一句话交给芽豆，从谢谢下面的一行进来。
@@ -198,8 +195,6 @@ struct AIChatView: View {
                         AccountDetailView(accountID: id)
                     case .recurringRules:
                         RecurringRuleListView()
-                    case .subscriptions:
-                        UserSubscriptionListView()
                     case let .subscription(id):
                         UserSubscriptionDetailView(subscriptionID: id)
                     case .aiImprove:
@@ -207,7 +202,7 @@ struct AIChatView: View {
                     }
                 }
         }
-        // 本页打开的订阅列表、周期记账里点订阅：详情推在本页的导航路径上
+        // 本页打开的周期记账里点订阅：详情推在本页的导航路径上
         .environment(\.subscriptionDetailOpen, UserSubscriptionDetailOpenAction { id in
             guard path.last != .subscription(id) else { return }
             path.append(.subscription(id))

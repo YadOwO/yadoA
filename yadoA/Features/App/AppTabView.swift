@@ -641,14 +641,14 @@ struct AppTabView: View {
     /// - Parameter link: 要去的地方。
     private func openFromWidget(_ link: WidgetLink) {
         selectedTab = .home
+        // 记一笔表单开着时只切过去，不动表单
+        guard !isEditingHomeEntry else { return }
         switch link {
         case .home:
-            guard !isEditingHomeEntry else { return }
             // 盖在最上面的聊天页先收起，不然记账页被它挡住（截图记账「查看」没有流水时也走这里）
             voice.isChatPresented = false
             returnHomeToRoot()
         case .voice:
-            guard !isEditingHomeEntry else { return }
             returnHomeToRoot()
             // 离线模式没有语音入口，停在记账页即可
             guard isNetworkAllowed else { return }
@@ -659,10 +659,8 @@ struct AppTabView: View {
                 VoiceEntryBeacon.shared.showHint()
             }
         case let .newEntry(categoryKey):
-            guard !isEditingHomeEntry else { return }
             homePath = TabSplitPath.opening(newEntryRoute(categoryKey: categoryKey))
         case let .entry(transactionID):
-            guard !isEditingHomeEntry else { return }
             returnHomeToRoot()
             // 小票由记账页弹出，等它可见时取走（截图记账提示里的「查看」也走这里）。
             // 聊天页盖在最上面时先收起它，等全屏页关完（onDismiss）再交给记账页：同时关全屏页、弹小票会弹不出来

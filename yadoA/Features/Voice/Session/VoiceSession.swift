@@ -553,12 +553,7 @@ final class VoiceSession {
     ///   - accountID: 用户选的账户。
     /// - Returns: 是否改成功；处理中、这一轮已撤销、流水或账户不可用时为 false，数据不变。
     func confirmInferredAccount(turnID: UUID, changeID: UUID, accountID: UUID) -> Bool {
-        guard !isProcessing,
-              let turn = turns.first(where: { $0.id == turnID }),
-              !turn.isUndone,
-              let changeIndex = turn.changes.firstIndex(where: { $0.id == changeID }),
-              let entry = turn.changes[changeIndex].entryChange,
-              entry.kind == .created,
+        guard let (changeIndex, entry) = editableCreatedEntry(turnID: turnID, changeID: changeID),
               entry.inferredFields.contains(.account)
         else { return false }
         let executor = makeExecutor()
@@ -605,12 +600,7 @@ final class VoiceSession {
     ///   - changeID: 这笔流水的改动标识。
     /// - Returns: 是否成功；处理中、这一轮已撤销、没有建议或流水不可用时为 false。
     func createSuggestedCategory(turnID: UUID, changeID: UUID) -> Bool {
-        guard !isProcessing,
-              let turn = turns.first(where: { $0.id == turnID }),
-              !turn.isUndone,
-              let changeIndex = turn.changes.firstIndex(where: { $0.id == changeID }),
-              let entry = turn.changes[changeIndex].entryChange,
-              entry.kind == .created,
+        guard let (changeIndex, entry) = editableCreatedEntry(turnID: turnID, changeID: changeID),
               entry.inferredFields.contains(.category),
               let name = entry.suggestedCategoryName
         else { return false }
@@ -667,6 +657,17 @@ final class VoiceSession {
         type: VoiceEntryType?,
         categoryKey: String?
     ) -> VoiceEntryChange? {
+        guard let (changeIndex, entry) = editableCreatedEntry(turnID: turnID, changeID: changeID) else { return nil }
+        return settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: type, categoryKey: categoryKey)
+    }
+
+    /// 找到一笔还能就地改的新记流水：没有在处理下一句、这一轮没撤销，并且这项改动是新增流水。
+    ///
+    /// - Parameters:
+    ///   - turnID: 这笔流水所在的一轮。
+    ///   - changeID: 这笔流水的改动标识。
+    /// - Returns: 改动在这一轮里的位置和这笔新增；不能改时为 nil。
+    private func editableCreatedEntry(turnID: UUID, changeID: UUID) -> (changeIndex: Int, entry: VoiceEntryChange)? {
         guard !isProcessing,
               let turn = turns.first(where: { $0.id == turnID }),
               !turn.isUndone,
@@ -674,7 +675,7 @@ final class VoiceSession {
               let entry = turn.changes[changeIndex].entryChange,
               entry.kind == .created
         else { return nil }
-        return settleCreatedEntry(entry, at: changeIndex, turnID: turnID, type: type, categoryKey: categoryKey)
+        return (changeIndex, entry)
     }
 
     /// 改一笔新记流水的收支、分类，并让会话记录、这一轮的结果和对话记录都跟着变；没改成时为 nil，数据不变。
