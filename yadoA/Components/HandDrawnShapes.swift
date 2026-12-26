@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// 觉得太乱就调小，觉得太像电脑画的就调大；改这里，所有用到的页面一起生效，各图形里不要再写死幅度。
 /// 除 `blobReach`、`blobAngle` 是比例外，单位都是 pt。
-/// 印章、胶带、节日装饰和礼包撒花不在这里管，它们本来就该随意一些。
+/// 会员印用单独的 `stampEdgeOffset`、`stampEdgeBow`；胶带、节日装饰和礼包撒花不在这里管，它们本来就该随意一些。
 enum HandDrawnStyle {
     // MARK: 横线和竖线
 
@@ -21,6 +21,12 @@ enum HandDrawnStyle {
 
     /// 四条边中段最多鼓起或内凹多少。
     static let edgeBow: CGFloat = 0.9
+
+    /// 会员印四条边的两端最多偏离多少：比页面上的框歪一些，才像盖出来的。
+    static let stampEdgeOffset: CGFloat = 1.3
+
+    /// 会员印四条边中段最多鼓起或内凹多少。
+    static let stampEdgeBow: CGFloat = 1.8
 
     /// 小票缺口两旁的短边，两端最多偏离多少。
     static let shortEdgeOffset: CGFloat = 0.4
@@ -146,13 +152,19 @@ struct HandDrawnBox: Shape {
     /// 笔迹种子。
     var seed: UInt64 = 0
 
+    /// 四条边的两端最多偏离多少，默认和全 App 的框一致。
+    var edgeOffset: CGFloat = HandDrawnStyle.edgeOffset
+
+    /// 四条边中段最多鼓起或内凹多少，默认和全 App 的框一致。
+    var edgeBow: CGFloat = HandDrawnStyle.edgeBow
+
     func path(in rect: CGRect) -> Path {
         var jitter = HandDrawnJitter(seed: seed)
         let radius = min(cornerRadius, min(rect.width, rect.height) / 2)
 
-        /// 垂直于边方向的小幅偏移。
-        func wobble(_ scale: CGFloat = HandDrawnStyle.edgeOffset) -> CGFloat {
-            jitter.next() * scale
+        /// 垂直于边方向的小幅偏移，不传时按 `edgeOffset`。
+        func wobble(_ scale: CGFloat? = nil) -> CGFloat {
+            jitter.next() * (scale ?? edgeOffset)
         }
 
         var path = Path()
@@ -162,7 +174,7 @@ struct HandDrawnBox: Shape {
         // 上边
         path.addQuadCurve(
             to: CGPoint(x: rect.maxX - radius, y: rect.minY + wobble()),
-            control: CGPoint(x: rect.midX + wobble(12), y: rect.minY + wobble(HandDrawnStyle.edgeBow))
+            control: CGPoint(x: rect.midX + wobble(12), y: rect.minY + wobble(edgeBow))
         )
         // 右上角
         path.addQuadCurve(
@@ -172,7 +184,7 @@ struct HandDrawnBox: Shape {
         // 右边
         path.addQuadCurve(
             to: CGPoint(x: rect.maxX + wobble(), y: rect.maxY - radius),
-            control: CGPoint(x: rect.maxX + wobble(HandDrawnStyle.edgeBow), y: rect.midY + wobble(8))
+            control: CGPoint(x: rect.maxX + wobble(edgeBow), y: rect.midY + wobble(8))
         )
         // 右下角
         path.addQuadCurve(
@@ -182,7 +194,7 @@ struct HandDrawnBox: Shape {
         // 下边
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + radius, y: rect.maxY + wobble()),
-            control: CGPoint(x: rect.midX + wobble(12), y: rect.maxY + wobble(HandDrawnStyle.edgeBow))
+            control: CGPoint(x: rect.midX + wobble(12), y: rect.maxY + wobble(edgeBow))
         )
         // 左下角
         path.addQuadCurve(
@@ -192,7 +204,7 @@ struct HandDrawnBox: Shape {
         // 左边
         path.addQuadCurve(
             to: CGPoint(x: rect.minX + wobble(), y: rect.minY + radius),
-            control: CGPoint(x: rect.minX + wobble(HandDrawnStyle.edgeBow), y: rect.midY + wobble(8))
+            control: CGPoint(x: rect.minX + wobble(edgeBow), y: rect.midY + wobble(8))
         )
         // 左上角收笔：越过起笔点一小段，并且没有完全对上。
         path.addQuadCurve(
