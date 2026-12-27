@@ -64387,19 +64387,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in. Every screenshot uses AI points at your Quick voice model’s rate, even when no bill is found."
+            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in. Every screenshot uses AI points, even when no bill is found."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，扣多少和“快捷语音模型”一样，没认出账单也扣。"
+            "value" : "各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，没认出账单也扣。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各種付款截圖都能認，分類更準。要登入、連網。每截一張扣一次 AI 點數，扣多少和“快速語音模型”一樣，沒認出帳單也扣。"
+            "value" : "各種付款截圖都能認，分類更準。要登入、連網。每截一張扣一次 AI 點數，沒認出帳單也扣。"
           }
         }
       }

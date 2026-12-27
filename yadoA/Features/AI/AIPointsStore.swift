@@ -191,6 +191,13 @@ final class AIPointsStore {
         return tierList.pointsPerTurn(for: requestTier(for: scope)?.rawValue ?? tierList.defaultTier)
     }
 
+    /// 截图记账每张扣的点数，由服务端单独定，和用户选的模型无关；还没取到档位列表时为 nil。
+    ///
+    /// 价格随时可能调整，显示前先 `refresh()`，不要写死、也不要存下来。旧版服务端没单独给时，按快捷语音所用档位的点数。
+    var pointsPerScreenshot: Int? {
+        tierList?.screenshotPointsPerTurn ?? pointsPerTurn(for: .quickVoice)
+    }
+
     /// 为某个入口选择模型档位并保存在本机，不影响另一个入口；从下一句话开始生效，正在处理的一句沿用开始时的档位。
     ///
     /// - Parameters:

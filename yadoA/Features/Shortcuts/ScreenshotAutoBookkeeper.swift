@@ -202,7 +202,8 @@ enum ScreenshotAutoBookkeeper {
         let session = VoiceSession(
             container: container.modelContainer,
             api: api,
-            modelTier: { aiPoints.requestTier(for: $0) },
+            // 截图记账用什么模型由服务端定，不带用户在 AI 点数页选的
+            modelTier: { _ in nil },
             isMember: { dependencies.membership?.isMember ?? true },
             locale: locale,
             history: AIChatHistoryStore(container: container.modelContainer),
@@ -220,10 +221,6 @@ enum ScreenshotAutoBookkeeper {
         guard let turn = session.latestTurn else {
             job.finish(isRecorded: false)
             return .failed(failedText(VoiceSessionFailure.serviceUnavailable.message(locale: locale), locale: locale))
-        }
-        if turn.outcome == .failed(.membershipRequired) {
-            // 会员专属的模型用不了：下一张截图换回别的模型
-            aiPoints.noteMembersOnlyRefused()
         }
         // 问用户之前先收尾：弹窗开着时 App 被系统收走，也不会一直算「正在记」
         job.finish(isRecorded: !turn.changes.isEmpty, transactionID: viewedTransactionID(in: turn.changes))
@@ -785,14 +782,14 @@ enum ScreenshotAutoBookkeeper {
         }
     }
 
-    /// 「交给 AI 认（扣 2 点）」；现在用不了 AI 时为 nil，还没取到每句扣几点时只写会扣点数。
+    /// 「交给 AI 认（扣 1 点）」；现在用不了 AI 时为 nil，还没取到每张扣几点时只写会扣点数。
     private static func useAILabel(job: Job) -> String? {
         guard let aiPoints = job.dependencies.aiPoints,
               job.dependencies.authStore?.isAuthenticated == true,
               job.dependencies.privacyAgreement?.allowsNetwork == true,
               aiPoints.isAIProcessingConsented
         else { return nil }
-        guard let points = aiPoints.pointsPerTurn(for: .quickVoice) else {
+        guard let points = aiPoints.pointsPerScreenshot else {
             return job.text("shortcut.screenshot.ask.use_ai")
         }
         return AccountLocalization.formatted(

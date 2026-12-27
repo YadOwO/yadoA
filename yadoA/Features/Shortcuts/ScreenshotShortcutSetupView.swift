@@ -110,12 +110,8 @@ struct ScreenshotShortcutSetupView: View {
         .task { await refreshNotificationState() }
         // 自己找到了截图记账，升级后的截图记账介绍就不用再弹了
         .onAppear { ScreenshotIntroNotice.markSeen() }
-        // 直接从设置进来时可能还没查过档位和余额，查一次好写出每张扣几点
-        .task {
-            if let points, points.tierList == nil {
-                await points.refresh()
-            }
-        }
+        // 每张扣几点由服务端定、随时可能调整，每次打开都重新查
+        .task { await points?.refresh() }
         // 从系统设置开完通知回来时刷新
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -279,19 +275,19 @@ struct ScreenshotShortcutSetupView: View {
         .accessibilityIdentifier("screenshot-ai-note")
     }
 
-    /// AI 识别扣的点数，例如「每张截图扣 4 点 · 余额可截 30 张」；余额不够截一张时后半句用账本红。
+    /// AI 识别扣的点数，例如「每张截图扣 1 点 · 余额可截 120 张」；余额不够截一张时后半句用账本红。
     ///
-    /// 截图记账和快捷语音用同一个模型档位（`AIModelScope.quickVoice`），每张截图算一句。
+    /// 每张扣几点由服务端单独定（`AIPointsStore.pointsPerScreenshot`），和用户选的模型无关。
     /// 没登录、还没取到档位列表时为 nil，只留上面的文字说明；还没取到余额时只写每张扣几点。
     private var aiPointsLine: AttributedString? {
-        guard let points, let pointsPerTurn = points.pointsPerTurn(for: .quickVoice) else { return nil }
+        guard let points, let pointsPerScreenshot = points.pointsPerScreenshot else { return nil }
         var line = AttributedString(AccountLocalization.formatted(
             "shortcut.screenshot.mode.ai.points",
-            value: pointsPerTurn.formatted(.number.locale(locale)),
+            value: pointsPerScreenshot.formatted(.number.locale(locale)),
             locale: locale
         ))
-        guard let balance = points.balance, pointsPerTurn > 0 else { return line }
-        let left = max(balance, 0) / pointsPerTurn
+        guard let balance = points.balance, pointsPerScreenshot > 0 else { return line }
+        let left = max(balance, 0) / pointsPerScreenshot
         line += AttributedString(" · ")
         if left > 0 {
             line += AttributedString(AccountLocalization.formatted(
