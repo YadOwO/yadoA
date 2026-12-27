@@ -122,8 +122,9 @@ struct VoiceEntryHint: View {
         .allowsHitTesting(false)
         .onChange(of: beacon.isHintVisible) { _, isVisible in
             guard isVisible else { return }
+            // 读屏下没有按住的动作，念读屏的操作方式，不念「按住这里」
             AccessibilityNotification.Announcement(
-                AccountLocalization.string("onboarding.landing.hint", locale: locale)
+                AccountLocalization.string("voice.mic.hint", locale: locale)
             ).post()
         }
     }

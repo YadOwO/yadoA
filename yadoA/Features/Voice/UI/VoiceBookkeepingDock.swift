@@ -462,7 +462,9 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 aiFeedback?.forgetRecords()
             }
             // 用户自己改掉、撤销了 AI 刚记的，在这时看出来；没交成的反馈也在这时再交
-            .onChange(of: scenePhase, initial: true) { _, phase in
+            .onChange(of: scenePhase, initial: true) { oldPhase, phase in
+                // 从后台回来（例如点小组件进来）：之前预热的识别可能已经失效，丢掉重新预热
+                if oldPhase == .background { voice.input.discardPreparedRecognizer() }
                 if phase == .active { prepareRecognizer() }
                 guard phase != .inactive, let aiFeedback else { return }
                 let container = modelContext.container

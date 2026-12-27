@@ -323,6 +323,12 @@ struct ScreenshotShortcutSetupView: View {
             ) {
                 VStack(alignment: .leading, spacing: 10) {
                     backTapPath
+                    // 最常见的两种设错：绑成了系统自带的「截屏」，或者第一步没加就来这里找
+                    Label(text("shortcut.screenshot.setup.back_tap.pitfall"), systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("screenshot-shortcut-pitfall")
                     Label(text("shortcut.screenshot.setup.action_button"), systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -344,9 +350,14 @@ struct ScreenshotShortcutSetupView: View {
                 detail: text("shortcut.screenshot.setup.use.detail"),
                 isLast: true
             ) {
-                Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(text("shortcut.screenshot.setup.use.buttons"), systemImage: "exclamationmark.circle")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
         .padding(20)

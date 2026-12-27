@@ -43549,25 +43549,25 @@
       }
     },
     "onboarding.landing.hint" : {
-      "comment" : "首次引导结束时语音记账入口旁的提示",
+      "comment" : "首次引导结束、从小组件或控制中心来说一笔时，语音记账入口旁的提示",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap here and just say what you spent"
+            "value" : "Hold here to speak, release to send"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点这里，说一句话就能记一笔"
+            "value" : "按住这里说话，说完松手"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點這裡，說一句話就能記一筆"
+            "value" : "按住這裡說話，說完放開"
           }
         }
       }
@@ -49996,6 +49996,30 @@
         }
       }
     },
+    "shortcut.screenshot.setup.back_tap.pitfall" : {
+      "comment" : "截图记账引导页第二步的提醒：别绑成系统自带的截屏；列表里没有就是第一步没做",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t pick the system’s own Screenshot option. It only takes a screenshot and records nothing. If the shortcut isn’t in the list, finish step 1 first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "别选系统自带的“截屏”，那样只截图、不记账。列表里找不到这条快捷指令，就是第 1 步还没加好。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別選系統內建的截圖選項，那樣只截圖、不記帳。列表裡找不到這個捷徑，就是第 1 步還沒加好。"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.setup.create" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50315,6 +50339,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟付款結果頁，輕點背面兩下，幾秒後螢幕上方會提示記了哪一筆。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.use.buttons" : {
+      "comment" : "截图记账引导页第四步的提醒：普通截图不会触发记账",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots taken with the side and volume buttons aren’t recorded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平时用侧边按钮和音量键截的图，不会记账。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平時用側邊按鈕和音量鍵截的圖，不會記帳。"
           }
         }
       }
@@ -60439,6 +60487,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "語音記帳"
+          }
+        }
+      }
+    },
+    "voice.mic.notHeard" : {
+      "comment" : "按住说了话但没识别出文字时的一次性提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Didn’t catch that. Hold and try again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没听清，再按住说一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒聽清楚，再按住說一次"
           }
         }
       }

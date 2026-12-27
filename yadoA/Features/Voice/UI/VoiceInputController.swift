@@ -34,6 +34,11 @@ final class VoiceInputController {
     /// 手指上滑超过该距离（pt）时松手即取消。
     static let cancelDistance: CGFloat = 80
 
+    /// 松手后最多等多久拿最终文字；超过就用已经识别出的文字，没有文字时提示再说一次。
+    ///
+    /// 正常不到一秒；冷启动时要先加载识别模型，会慢一些，所以留得宽。不设上限的话，系统识别卡住时麦克风会一直转圈、按了没反应。
+    static let finishTimeout: Duration = .seconds(8)
+
     /// 端上语音识别。
     let recognizer: any VoiceSpeechRecognizing
 
@@ -45,6 +50,9 @@ final class VoiceInputController {
 
     /// 本实例使用的按住时长，测试时可缩短。
     private let holdDelay: Duration
+
+    /// 本实例使用的收尾等待上限，测试时可缩短。
+    private let finishTimeout: Duration
 
     /// 手指是否正按在按钮上。
     private(set) var isPressing = false
@@ -106,17 +114,20 @@ final class VoiceInputController {
     ///   - permission: 读取权限状态的动作，测试时可替换；为空时读取系统权限。
     ///   - requestPermission: 请求权限的动作，测试时可替换；为空时弹系统授权框。
     ///   - holdDelay: 按住满多久开始收音，测试时可替换；为空时使用 `VoiceInputController.holdDelay`。
+    ///   - finishTimeout: 松手后最多等多久，测试时可替换；为空时使用 `VoiceInputController.finishTimeout`。
     init(
         recognizer: (any VoiceSpeechRecognizing)? = nil,
         permission: (@MainActor () -> VoiceSpeechPermission)? = nil,
         requestPermission: (@MainActor () async -> VoiceSpeechPermission)? = nil,
-        holdDelay: Duration? = nil
+        holdDelay: Duration? = nil,
+        finishTimeout: Duration? = nil
     ) {
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的识别器，所以在初始化体内创建默认值
         self.recognizer = recognizer ?? VoiceSpeechRecognizer()
         self.permission = permission ?? { VoiceSpeechRecognizer.permission }
         self.requestPermission = requestPermission ?? { await VoiceSpeechRecognizer.requestPermission() }
         self.holdDelay = holdDelay ?? Self.holdDelay
+        self.finishTimeout = finishTimeout ?? Self.finishTimeout
     }
 
     /// 是否正在收音（含启动中）：手指按着且已按满时长，界面据此显示实时转写。
@@ -137,6 +148,11 @@ final class VoiceInputController {
     func prepareRecognizer(locale: Locale, contextualStrings: [String]) {
         guard permission() == .granted else { return }
         recognizer.prepare(locale: locale, contextualStrings: contextualStrings)
+    }
+
+    /// App 从后台回来时丢掉之前预热好的识别：在后台待过之后它可能已经失效，用它会听不到字；随后重新预热。
+    func discardPreparedRecognizer() {
+        recognizer.discardPreparation()
     }
 
     /// 手指按下：按住满 `holdDelay` 才开始收音。
@@ -275,8 +291,15 @@ final class VoiceInputController {
             AppHaptics.play(.commit)
             let startTask = startTask
             self.startTask = nil
+            let timeoutTask = Task {
+                guard (try? await Task.sleep(for: finishTimeout)) != nil else { return }
+                finishTimedOut(generation: generation, releasedAt: releasedAt, onText: onText)
+            }
             Task {
-                defer { signposter.endInterval("VoiceSpeechFinalize", finalizeSignpost) }
+                defer {
+                    timeoutTask.cancel()
+                    signposter.endInterval("VoiceSpeechFinalize", finalizeSignpost)
+                }
                 // 启动尚未完成时先等它结束，已采集的音频随后照常识别
                 await startTask?.value
                 // 等待期间离开了页面或结束了会话：识别已被取消，这次输入整个作废
@@ -289,11 +312,7 @@ final class VoiceInputController {
                 do {
                     let text = try await recognizer.stop()
                     guard generation == inputGeneration else { return }
-                    // 没识别到话时静默结束
-                    if !text.isEmpty {
-                        speechFinalizeDuration = ContinuousClock.now - releasedAt
-                        onText(text)
-                    }
+                    deliver(text, releasedAt: releasedAt, onText: onText)
                 } catch {
                     guard generation == inputGeneration else { return }
                     alert = Self.alert(for: error)
@@ -302,6 +321,39 @@ final class VoiceInputController {
         case nil:
             break
         }
+    }
+
+    /// 交出一句话的最终文字；没识别到话时提示再说一次，不能什么都不说，否则用户以为麦克风坏了。
+    ///
+    /// - Parameters:
+    ///   - text: 去掉首尾空白的转写文字。
+    ///   - releasedAt: 松手的时刻，用来算收尾耗时。
+    ///   - onText: 识别出文字时执行。
+    private func deliver(_ text: String, releasedAt: ContinuousClock.Instant, onText: (String) -> Void) {
+        guard !text.isEmpty else {
+            transientHint = AccountLocalization.string("voice.mic.notHeard", locale: locale)
+            return
+        }
+        speechFinalizeDuration = ContinuousClock.now - releasedAt
+        onText(text)
+    }
+
+    /// 松手后等了 `finishTimeout` 还没收尾：识别的启动或收尾卡住了，作废这次识别让麦克风恢复可用，已经识别出的文字照常交出去。
+    ///
+    /// - Parameters:
+    ///   - generation: 这次输入的编号；对不上说明已经作废或开始了新的一句，什么都不做。
+    ///   - releasedAt: 松手的时刻。
+    ///   - onText: 识别出文字时执行。
+    private func finishTimedOut(
+        generation: Int,
+        releasedAt: ContinuousClock.Instant,
+        onText: (String) -> Void
+    ) {
+        guard generation == inputGeneration, isFinishing else { return }
+        // 取消会清空转写文字，先取出来
+        let text = recognizer.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        cancel()
+        deliver(text, releasedAt: releasedAt, onText: onText)
     }
 
     /// 请求麦克风和语音识别权限，不收音：都允许了提示「好了，按住说话」，没允许的说明原因、给「去设置」。

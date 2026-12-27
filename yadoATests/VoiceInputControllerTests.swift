@@ -246,8 +246,8 @@ struct VoiceInputControllerTests {
         #expect(fixture.controller.alert == nil)
     }
 
-    @Test("按住说了话但没识别到文字时静默结束")
-    func emptyTextEndsSilently() async {
+    @Test("按住说了话但没识别到文字：不发送，提示再说一次")
+    func emptyTextShowsNotHeardHint() async {
         let fixture = Fixture()
         var received: [String] = []
 
@@ -256,8 +256,72 @@ struct VoiceInputControllerTests {
         await settle()
 
         #expect(received.isEmpty)
+        #expect(fixture.controller.transientHint == AccountLocalization.string("voice.mic.notHeard", locale: Fixture.locale))
+        #expect(!fixture.controller.isFinishing)
+    }
+
+    @Test("收尾卡住超过上限：作废这次识别、提示再说一次，之后可以重新按下")
+    func stuckFinishTimesOutAndRecovers() async {
+        let fixture = Fixture(finishTimeout: .milliseconds(50))
+        var received: [String] = []
+
+        await fixture.pressAndRelease { received.append($0) }
+        #expect(fixture.controller.isFinishing)
+        await waitForTimeout { fixture.recognizer.cancelCount == 1 }
+
+        #expect(received.isEmpty)
+        #expect(!fixture.controller.isFinishing)
+        #expect(fixture.controller.transientHint == AccountLocalization.string("voice.mic.notHeard", locale: Fixture.locale))
+
+        // 迟到的结果不再发送
+        fixture.recognizer.finishStop(with: "午饭 28")
+        await settle()
+        #expect(received.isEmpty)
+
+        fixture.press()
+        await waitUntil { fixture.recognizer.startCount == 2 }
+        #expect(fixture.controller.isRecording)
+    }
+
+    @Test("收尾卡住但已经识别出文字：把已有的文字交给会话")
+    func stuckFinishDeliversTranscript() async {
+        let fixture = Fixture(finishTimeout: .milliseconds(50))
+        var received: [String] = []
+
+        await fixture.pressAndRelease { received.append($0) }
+        fixture.recognizer.transcript = "午饭 28 "
+        await waitForTimeout { !received.isEmpty }
+
+        #expect(received == ["午饭 28"])
         #expect(fixture.controller.transientHint == nil)
         #expect(!fixture.controller.isFinishing)
+        fixture.recognizer.finishStop(with: "")
+    }
+
+    @Test("识别启动卡住时松手，超过上限同样恢复可用")
+    func stuckStartTimesOut() async {
+        let fixture = Fixture(finishTimeout: .milliseconds(50))
+        fixture.recognizer.holdsStart = true
+
+        fixture.press()
+        await waitUntil { fixture.recognizer.state == .starting }
+        fixture.controller.pressEnded(onText: { _ in })
+        #expect(fixture.controller.isFinishing)
+        await waitForTimeout { fixture.recognizer.cancelCount == 1 }
+
+        #expect(!fixture.controller.isFinishing)
+        fixture.recognizer.finishStart()
+        await settle()
+        #expect(fixture.controller.alert == nil)
+    }
+
+    @Test("从后台回来时丢掉旧的预热")
+    func discardsPreparedRecognizer() {
+        let fixture = Fixture()
+
+        fixture.controller.discardPreparedRecognizer()
+
+        #expect(fixture.recognizer.discardCount == 1)
     }
 
     @Test("已授权时进入记账页就预热识别模型")
@@ -419,10 +483,19 @@ struct VoiceInputControllerTests {
         let recognizer: FakeSpeechRecognizer
         let controller: VoiceInputController
 
-        init(holdDelay: Duration = .zero, permission: VoiceSpeechPermission = .granted) {
+        init(
+            holdDelay: Duration = .zero,
+            finishTimeout: Duration? = nil,
+            permission: VoiceSpeechPermission = .granted
+        ) {
             let recognizer = FakeSpeechRecognizer()
             self.recognizer = recognizer
-            controller = VoiceInputController(recognizer: recognizer, permission: { permission }, holdDelay: holdDelay)
+            controller = VoiceInputController(
+                recognizer: recognizer,
+                permission: { permission },
+                holdDelay: holdDelay,
+                finishTimeout: finishTimeout
+            )
         }
 
         /// 识别与提示使用的语言。
@@ -460,11 +533,25 @@ private func waitUntil(_ condition: () -> Bool) async {
     }
 }
 
+/// 按真实时间等待，直到条件成立或满 2 秒；用于等超时触发。
+@MainActor
+private func waitForTimeout(_ condition: () -> Bool) async {
+    for _ in 0..<200 {
+        if condition() { return }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+}
+
 /// 不接触麦克风的假识别器：默认启动立即进入收音，也可挂在启动中；松手后挂起，直到测试交出最终文字。
 @MainActor
 private final class FakeSpeechRecognizer: VoiceSpeechRecognizing {
     private(set) var state = VoiceSpeechRecognizer.State.idle
-    private(set) var transcript = ""
+
+    /// 截至目前的转写文字，测试可直接设置。
+    var transcript = ""
+
+    /// 丢掉预热的次数。
+    private(set) var discardCount = 0
 
     /// 真正开始收音的次数。
     private(set) var startCount = 0
@@ -492,6 +579,10 @@ private final class FakeSpeechRecognizer: VoiceSpeechRecognizing {
 
     func prepare(locale: Locale, contextualStrings: [String]) {
         preparedStrings.append(contextualStrings)
+    }
+
+    func discardPreparation() {
+        discardCount += 1
     }
 
     func start(locale: Locale, contextualStrings: [String]) async throws {
