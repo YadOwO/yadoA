@@ -63,6 +63,8 @@
 			membershipExceptions = (
 				Components/HandDrawnShapes.swift,
 				Components/HandDrawnTick.swift,
+				Features/Budget/BudgetFrameInk.swift,
+				Features/Budget/BudgetToday.swift,
 				Features/Shortcuts/ScreenshotResultActivityAttributes.swift,
 				Features/Widgets/WidgetControlIntents.swift,
 				Features/Widgets/WidgetSnapshot.swift,

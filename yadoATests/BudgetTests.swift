@@ -33,14 +33,21 @@ struct BudgetTests {
         )
     }
 
-    private static func status(budget: Decimal, spent: Decimal, day: Int) throws -> BudgetMonthStatus {
+    private static func status(
+        budget: Decimal,
+        spent: Decimal,
+        todaySpent: Decimal = 0,
+        day: Int
+    ) throws -> BudgetMonthStatus {
         let month = try #require(HomeMonth(value: 202612))
-        return try #require(BudgetMonthStatus(budget: budget, month: month, spent: spent, now: date(day), calendar: calendar))
+        return try #require(BudgetMonthStatus(
+            budget: budget, month: month, spent: spent, todaySpent: todaySpent, now: date(day), calendar: calendar
+        ))
     }
 
     // MARK: - 进度
 
-    @Test("还能花、还剩几天、每天约多少：今天也算一天")
+    @Test("还能花、还剩几天、剩下的平均每天约多少：今天也算一天")
     func remainingAndDailyAllowance() throws {
         let status = try Self.status(budget: 6_000, spent: 3_862.5, day: 22)
         #expect(status.remaining == 2_137.5)
@@ -55,9 +62,94 @@ struct BudgetTests {
     func noStatusWithoutBudgetOrOutsideCurrentMonth() throws {
         let december = try #require(HomeMonth(value: 202612))
         let november = try #require(HomeMonth(value: 202611))
-        #expect(BudgetMonthStatus(budget: nil, month: december, spent: 0, now: Self.date(5), calendar: Self.calendar) == nil)
-        #expect(BudgetMonthStatus(budget: 0, month: december, spent: 0, now: Self.date(5), calendar: Self.calendar) == nil)
-        #expect(BudgetMonthStatus(budget: 100, month: november, spent: 0, now: Self.date(5), calendar: Self.calendar) == nil)
+        for (budget, month) in [(nil, december), (0, december), (100, november)] as [(Decimal?, HomeMonth)] {
+            #expect(BudgetMonthStatus(
+                budget: budget, month: month, spent: 0, todaySpent: 0, now: Self.date(5), calendar: Self.calendar
+            ) == nil)
+        }
+    }
+
+    // MARK: - 今天还能花
+
+    @Test("今天还能花 50，花了 20 就是 30；额度零点定下来，记今天的账不会改它")
+    func todayLeftDropsByWhatWasSpent() throws {
+        // 昨天为止剩 1000，还有 20 天
+        let morning = try Self.status(budget: 1_500, spent: 500, day: 12).todayBudget
+        #expect(morning.quota == 50)
+        #expect(morning.state == .left(50))
+        let lunch = try Self.status(budget: 1_500, spent: 520, todaySpent: 20, day: 12).todayBudget
+        #expect(lunch.quota == 50)
+        #expect(lunch.state == .left(30))
+        #expect(abs(lunch.quotaLeftFraction - 0.6) < 0.0001)
+        let coffee = try Self.status(budget: 1_500, spent: 520.5, todaySpent: 20.5, day: 12).todayBudget
+        #expect(coffee.state == .left(29.5))
+    }
+
+    @Test("今天多花了不算这个月花超，明天起按剩下的重新平分")
+    func overTodayRedistributesFromTomorrow() throws {
+        let today = try Self.status(budget: 1_500, spent: 680, todaySpent: 180, day: 12).todayBudget
+        #expect(today.state == .overToday(130))
+        // 剩 820，还有 19 天
+        #expect(today.dailyFromTomorrow == 43)
+        #expect(today.quotaLeftFraction == 0)
+        // 今天花得少，明天就多一点
+        let frugal = try Self.status(budget: 1_500, spent: 500, day: 12).todayBudget
+        #expect(frugal.dailyFromTomorrow == 52)
+    }
+
+    @Test("这个月花超了只说这个月；最后一天剩多少就能花多少，不取整")
+    func overMonthAndLastDay() throws {
+        let over = try Self.status(budget: 1_500, spent: 1_642, todaySpent: 1_142, day: 12).todayBudget
+        #expect(over.state == .overMonth(142))
+        let lastDay = try Self.status(budget: 1_500, spent: 1_449.5, todaySpent: 50.25, day: 31).todayBudget
+        #expect(lastDay.daysLeft == 1)
+        #expect(lastDay.state == .left(50.5))
+        #expect(lastDay.dailyFromTomorrow == 0)
+    }
+
+    @Test("提前记在后面几天的不算今天花的，只让每天的额度变少")
+    func futureEntriesLowerQuotaOnly() throws {
+        let presentation = BudgetMonthPresentation(
+            budgets: [SpendingBudget(categoryKey: nil, amount: 1_500, createdAt: .now, updatedAt: .now)],
+            transactions: [
+                try Self.expense(200, day: 20261203),
+                try Self.expense(20, day: 20261212),
+                try Self.expense(300, day: 20261230),
+            ],
+            now: Self.date(12),
+            calendar: Self.calendar
+        )
+        let status = try #require(presentation.status)
+        #expect(status.spent == 520)
+        #expect(status.todaySpent == 20)
+        #expect(status.todayBudget.state == .left(30))
+    }
+
+    @Test("今天的金额：整数不带小数，有零头写全")
+    func todayMoney() {
+        let locale = Locale(identifier: "zh-Hans")
+        #expect(BudgetToday.money(30, locale: locale, currencyCode: "CNY") == "¥30")
+        #expect(BudgetToday.money(29.5, locale: locale, currencyCode: "CNY") == "¥29.50")
+    }
+
+    @Test("首页那两行：今天还能花、今天多花了、花超后还有几天；藏起金额时写圆点")
+    func homeNotes() throws {
+        func notes(spent: Decimal, todaySpent: Decimal, isVisible: Bool = true) throws -> HomeBudgetNotes {
+            HomeBudgetNotes(
+                status: try Self.status(budget: 1_500, spent: spent, todaySpent: todaySpent, day: 12),
+                isVisible: isVisible,
+                locale: Locale(identifier: "zh-Hans"),
+                currencyCode: "CNY"
+            )
+        }
+        #expect(try notes(spent: 520, todaySpent: 20).daily == "今天还能花 ¥30")
+        let overToday = try notes(spent: 680, todaySpent: 180)
+        #expect(overToday.daily == "今天多花了 ¥130")
+        #expect(!overToday.isOver)
+        let overMonth = try notes(spent: 1_642, todaySpent: 1_142)
+        #expect(overMonth.daily == "这个月还有 20 天")
+        #expect(overMonth.isOver)
+        #expect(try !notes(spent: 520, todaySpent: 20, isVisible: false).daily.contains("30"))
     }
 
     @Test("照现在的速度几号花完：撑得到月底、月初、已经花超时都不写")

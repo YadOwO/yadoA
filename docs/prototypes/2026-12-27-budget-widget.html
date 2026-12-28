@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>预算小组件 · 样稿</title>
+<style>
+@font-face { font-family:"NY"; src:url("file:///System/Library/Fonts/NewYork.ttf"); font-weight:400 900; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { --wbg:#F2EFE7; --ink:#17181A; --l2:rgba(60,60,67,.66); --red:#D5452B; --blur:none;
+  background:#DCD9D1; color:#1d1c1a; font-family:-apple-system,"PingFang SC",sans-serif; min-height:100vh; display:flex; gap:44px; justify-content:center; align-items:flex-start; padding:34px 28px; }
+body.dark { --wbg:#18191B; --ink:#F2EFE7; --l2:rgba(235,235,245,.62); --red:#F0674C; background:#2a2a2c; color:#e8e6e0; }
+/* 染色主屏：系统去掉纸面，所有颜色变成一种，只剩深浅 */
+body.tint { --wbg:rgba(255,236,200,.14); --ink:#F7DFAF; --l2:rgba(247,223,175,.68); --red:#F7DFAF; --blur:blur(20px) saturate(1.2); background:#2a2a2c; color:#e8e6e0; }
+.phone { width:393px; height:760px; flex:none; border-radius:54px; position:relative; overflow:hidden; color:#fff; box-shadow:0 0 0 9px #1a1a1a,0 20px 50px rgba(0,0,0,.25); user-select:none; -webkit-user-select:none; }
+.home { background:linear-gradient(165deg,#94a9bf 0%,#bcae9f 55%,#dcc3a2 100%); }
+.dark .home,.tint .home { background:linear-gradient(165deg,#1d2833 0%,#362d27 60%,#47382a 100%); }
+.lock { background:linear-gradient(170deg,#50617a 0%,#8a7f7c 60%,#b3977a 100%); }
+.dark .lock,.tint .lock { background:linear-gradient(170deg,#141c25 0%,#2a2422 60%,#3b2e22 100%); }
+.st { height:54px; display:flex; justify-content:space-between; align-items:center; padding:6px 34px 0 48px; font-weight:600; font-size:16px; } .st i { width:25px; height:12px; border-radius:4px; background:currentColor; }
+.isl { position:absolute; top:11px; left:50%; width:122px; height:36px; margin-left:-61px; border-radius:18px; background:#000; z-index:9; }
+.grid { padding:14px 27px 0; display:grid; grid-template-columns:158px 158px; justify-content:space-between; row-gap:26px; }
+.cap { font-size:12.5px; text-align:center; margin-top:7px; text-shadow:0 1px 3px rgba(0,0,0,.35); }
+.apps { display:grid; grid-template-columns:62px 62px; justify-content:space-between; align-content:space-between; height:158px; padding:4px 6px; } .apps i,.dock i { width:62px; height:62px; border-radius:15px; background:rgba(255,255,255,.28); }
+.dock { position:absolute; left:12px; right:12px; bottom:14px; height:92px; border-radius:38px; background:rgba(255,255,255,.2); display:flex; justify-content:space-around; align-items:center; }
+.dark .apps i,.tint .apps i,.dark .dock i,.tint .dock i { background:rgba(255,255,255,.13); } .dark .dock,.tint .dock { background:rgba(255,255,255,.1); }
+/* 小组件 */
+.w { width:158px; height:158px; border-radius:24px; background:var(--wbg); color:var(--ink); position:relative; overflow:hidden; box-shadow:0 4px 16px rgba(0,0,0,.14); cursor:pointer; transition:transform .15s; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); } .w:active { transform:scale(.97); }
+.w svg { position:absolute; inset:0; width:158px; height:158px; overflow:visible; pointer-events:none; }
+.k { font-size:12.5px; color:var(--l2); white-space:nowrap; } .n { font-family:"NY","Songti SC",serif; font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:-.01em; } .red { color:var(--red) !important; }
+.wa .in { position:absolute; left:22px; right:18px; top:24px; bottom:21px; display:flex; flex-direction:column; } .wa .n { font-size:36px; line-height:1.18; margin-top:1px; } .wa .ft { margin-top:auto; font-size:12.5px; line-height:1.5; color:var(--l2); }
+.wb .in { position:absolute; left:16px; right:14px; top:14px; } .wb .n { font-size:31px; line-height:1.18; }
+.wc .in { position:absolute; left:16px; right:16px; } .wc .t { top:15px; } .wc .m { top:92px; } .wc .t .n { font-size:31px; line-height:1.15; } .wc .m .n { font-size:18px; line-height:1.25; }
+/* 数字变化：和系统的数字滚动一个意思 */
+.n span { display:inline-block; } .n span.r { animation:roll .42s cubic-bezier(.2,.9,.3,1.1); } @keyframes roll { from { transform:translateY(-55%); opacity:0; filter:blur(2px); } }
+body.still .n span.r { animation:none; }
+/* 锁屏 */
+.date { text-align:center; margin-top:26px; font-size:19px; font-weight:600; } .clock { text-align:center; font-size:98px; font-weight:600; line-height:1.06; letter-spacing:-.02em; font-family:ui-rounded,-apple-system; }
+.acc { display:flex; gap:14px; justify-content:center; margin-top:18px; } .circ { width:76px; height:76px; border-radius:50%; background:rgba(0,0,0,.18); position:relative; display:grid; place-items:center; text-align:center; } .circ svg { position:absolute; inset:0; }
+.circ small { font-size:11px; opacity:.75; display:block; } .circ .n { font-size:21px; font-weight:600; line-height:1.1; }
+.rect { width:172px; height:76px; padding:2px 4px; } .rect small { font-size:13px; opacity:.78; display:block; white-space:nowrap; } .rect .n { font-size:25px; font-weight:600; line-height:1.2; }
+/* 说明 */
+.side { width:318px; } .side h1 { font-size:22px; margin-bottom:10px; } .side h3 { font-size:13px; margin:20px 0 8px; opacity:.6; } .side p { font-size:13.5px; line-height:1.75; opacity:.88; margin-bottom:8px; }
+.btns { display:flex; flex-wrap:wrap; gap:8px; } .b { font:inherit; font-size:13px; padding:7px 13px; border:0; border-radius:15px; background:#fff; color:#1d1c1a; box-shadow:0 0 0 1px #bbb inset; cursor:pointer; } .b.on { background:#1d1c1a; color:#fff; } .dark .b.on,.tint .b.on { background:#d9a441; color:#1d1c1a; }
+#calc { font-size:12.5px; line-height:1.8; padding:10px 12px; border-radius:12px; background:rgba(128,128,128,.14); white-space:pre-line; }
+</style></head><body>
+<div class="phone home"><div class="isl"></div><div class="st"><span>9:41</span><i></i></div>
+  <div class="grid">
+    <div><div class="w wa"><svg id="sa"></svg><div class="in"><div class="k" id="aK"></div><div class="n" id="aN"></div><div class="ft" id="aF"></div></div></div><div class="cap">A 框就是预算（推荐）</div></div>
+    <div><div class="w wb"><svg id="sb"></svg><div class="in"><div class="k" id="bK"></div><div class="n" id="bN"></div></div></div><div class="cap">B 一道坡</div></div>
+    <div><div class="w wc"><svg id="sc"></svg><div class="in t"><div class="k" id="cK"></div><div class="n" id="cN"></div></div><div class="in m"><div class="k" id="cL"></div><div class="n" id="cM"></div></div></div><div class="cap">C 两条线</div></div>
+    <div><div class="apps"><i></i><i></i><i></i><i></i></div></div>
+  </div><div class="dock"><i></i><i></i><i></i><i></i></div></div>
+<div class="phone lock"><div class="isl"></div><div class="st"><span></span><i></i></div>
+  <div class="date" id="lD"></div><div class="clock">9:41</div>
+  <div class="acc"><div class="circ"><svg id="sr" width="76" height="76"></svg><div><small id="rK"></small><div class="n" id="rN"></div></div></div>
+  <div class="rect"><small id="tK"></small><div class="n" id="tN"></div><small id="tF"></small></div></div></div>
+<div class="side"><h1>预算小组件</h1>
+  <p>大字是<b>今天还能花多少</b>，花 20 就少 20。线是<b>这个月的预算</b>，和首页的框一个意思：浓的是还剩的，淡的是花掉的，豆子是今天。</p>
+  <h3>试一试</h3><div class="btns"><button class="b" id="p20">花 ¥20</button><button class="b" id="p180">花一大笔 ¥180</button><button class="b" id="next">到明天</button><button class="b" id="over">这个月花超</button><button class="b" id="none">还没定预算</button><button class="b" id="reset">重来</button></div>
+  <h3>现在怎么算出来的</h3><div id="calc"></div>
+  <h3>查看</h3><div class="btns"><button class="b" id="dk">深色</button><button class="b" id="tn">染色主屏</button><button class="b" id="lk">手机锁着</button><button class="b" id="en">英文</button></div>
+</div>
+<script>
+const $=q=>document.querySelector(q), cl=(v,a,b)=>Math.max(a,Math.min(b,v)), lp=(a,b,t)=>a+(b-a)*t, LAST=31, BUDGET=1500;
+const PAST=[38,62,25,71,44,58,20,66,41,35,40];
+let days, noBudget=false, locked=false, en=false;
+const T={ zh:{today:'今天还能花',more:'今天多花了',over:'这个月超了',next:v=>`明天起每天约 ${v}`,left:v=>`本月剩 ${v}`,dl:n=>`还有 ${n} 天`,month:'本月还剩',none:'还没定预算',set:'点一下，定一个',short:'今天',mshort:'超了',last:'今天是最后一天',date:d=>`12月${d}日`,setShort:'定预算'},
+ en:{today:'Left for today',more:'Over for today',over:'Over this month',next:v=>`Then ${v} a day`,left:v=>`${v} left in Dec`,dl:n=>n==1?'1 day to go':`${n} days to go`,month:'Left this month',none:'No budget yet',set:'Tap to set one',short:'Today',mshort:'Over',last:'Last day of the month',date:d=>`Dec ${d}`,setShort:'Budget'} };
+const yen=v=>locked?'••••':'¥'+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2});
+const sum=a=>a.reduce((x,y)=>x+y,0), cut=v=>v>=10?Math.floor(v):Math.max(0,Math.round(v*100)/100);
+/* 今天的额度在零点定下来，今天花的从里面一分一分扣；明天再按剩下的重新平分 */
+function calc(){ const d=days.length, td=days[d-1], all=sum(days), before=all-td, dl=LAST-d+1, quota=cut((BUDGET-before)/dl), left=BUDGET-all;
+  return {d,td,all,before,dl,quota,left,today:quota-td,next:dl>1?cut(left/(dl-1)):0,mode:noBudget?'none':left<0?'over':quota-td<0?'more':'ok'}; }
+/* ---- 动画 ---- */
+const P={s:{x:0,v:0},d:{x:0,v:0},q:{x:1,v:0}}; let to={s:0,d:0,q:1};
+function step(dt){ for(const k in P){ const p=P[k]; p.v+=((to[k]-p.x)*60-p.v*14)*dt; p.x+=p.v*dt; } }
+const wob=(u,k=.45)=>(Math.sin(u*17+1)+Math.sin(u*41+2.3)*.5)*k;
+/* A：贴着小组件边缘走一圈，圆角和小组件同心 */
+const F={x:10,y:10,w:138,h:138,r:15};
+function frame(u){ const {x,y,w,h,r}=F,a=Math.PI*r/2,H=Math.PI/2,seg=[w-2*r,a,h-2*r,a,w-2*r,a,h-2*r,a]; let l=u*sum(seg),i=0; while(i<7&&l>seg[i]) l-=seg[i++];
+  const arc=(cx,cy,s)=>[cx+Math.cos(s+l/r)*r,cy+Math.sin(s+l/r)*r];
+  const p=[()=>[x+r+l,y],()=>arc(x+w-r,y+r,-H),()=>[x+w,y+r+l],()=>arc(x+w-r,y+h-r,0),()=>[x+w-r-l,y+h],()=>arc(x+r,y+h-r,H),()=>[x,y+h-r-l],()=>arc(x+r,y+r,Math.PI)][i](); const k=Math.sin(Math.PI*u); return [p[0]+wob(u)*k,p[1]+wob(u+.3)*k]; }
+const S={l:18,r:140,t:86,b:138}, sx=d=>lp(S.l,S.r,d/LAST), sy=r=>lp(S.b,S.t,cl(r,-.13,1));
+const cum=d=>{ let s=0; for(let i=0;i<days.length;i++) s+=days[i]*cl(d-i,0,1); return s; };
+function slope(u){ const s=cl(P.s.x,0,1),t=P.d.x*LAST,al=sum(days)||1; if(u<=s||s>=1){ const d=(s?cl(u/s,0,1):0)*t; return [sx(d),sy(1-cum(d*days.length/(t||1))*P.s.x/al)+wob(u,.3)]; } const q=(u-s)/(1-s); return [lp(sx(t),S.r,q),lp(sy(1-P.s.x),S.b,q)+wob(u,.3)*Math.sin(q*Math.PI)]; }
+const bar=y=>u=>[lp(17,141,u),y+wob(u,.4)], ring=u=>{ const g=-Math.PI/2+u*Math.PI*2; return [38+Math.cos(g)*34,38+Math.sin(g)*34]; };
+const pl=(f,a,b,c,w,o=1)=>{ if(b-a<.002) return ''; let d=''; for(let i=0;i<=90;i++){ const p=f(lp(a,b,i/90)); d+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1); } return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}" stroke-linecap="round" stroke-linejoin="round"/>`; };
+const BEAN='M-7.8 .4C-8 -5.2,-3.1 -6.4,.7 -5.9C6 -5.3,8.5 -1.4,7.4 2.4C6.4 6,3.2 4.9,.6 4.2C-2.5 3.6,-7.1 6.6,-7.8 .4Z';
+const bean=(p,z,c='var(--ink)')=>`<path d="${BEAN}" transform="translate(${p[0]} ${p[1]}) rotate(18) scale(${z})" fill="${c}" stroke="var(--wbg)" stroke-width="2.6" paint-order="stroke"/>`;
+/* 淡的花掉、浓的还剩、红的花超 */
+const line=(f,s,w)=>pl(f,0,cl(s,0,1),'var(--ink)',w*.85,.2)+pl(f,cl(s,0,1),1,'var(--ink)',w)+(s>1?pl(f,0,cl(s-1,0,1),'var(--red)',w*1.08):'');
+function draw(){ const c=calc(), I='var(--ink)';
+  if(noBudget){ $('#sa').innerHTML=pl(frame,0,1,I,2,.2); $('#sb').innerHTML=pl(bar(124),0,1,I,2,.2); $('#sc').innerHTML=pl(bar(74),0,1,I,2,.2); $('#sr').innerHTML=pl(ring,0,1,'#fff',4,.28); return; }
+  $('#sa').innerHTML=line(frame,P.s.x,2.4)+bean(frame(cl(P.d.x,.0005,1)),.95);
+  const s=P.s.x, end=[sx(P.d.x*LAST),sy(1-s)];
+  $('#sb').innerHTML=`<path d="M${S.l-2} ${S.b}H${S.r+2}" stroke="${I}" stroke-width="1" opacity=".22"/>`+pl(slope,0,cl(s,0,1),I,2,.2)+(s<1?pl(slope,s+.001,1,I,2.6):'')+bean(end,1,s>1?'var(--red)':I);
+  $('#sc').innerHTML=line(bar(74),1-P.q.x,2.4)+line(bar(140),s,2.4)+bean(bar(140)(cl(P.d.x,0,1)),.85);
+  $('#sr').innerHTML=pl(ring,0,1,'#fff',4,.28)+pl(ring,1-cl(P.q.x,0,1),1,'#fff',4); }
+/* ---- 文字 ---- */
+function num(id,s,size){ const e=$(id), old=e.dataset.s||''; if(size) e.style.fontSize=(s.length>8?size*.62:s.length>6?size*.78:size)+'px'; if(old===s) return; e.dataset.s=s; const o=old.padStart(s.length); e.innerHTML=[...s].map((ch,i)=>`<span class="${old&&ch!=o[i]?'r':''}">${ch==' '?'&nbsp;':ch}</span>`).join(''); }
+function words(){ const c=calc(), t=T[en?'en':'zh'], set=(id,s,r)=>{ const e=$(id); e.textContent=s; e.classList.toggle('red',!!r); };
+  const over=c.mode=='over', title={ok:t.today,more:t.more,over:t.over,none:t.none}[c.mode], val=noBudget?'':yen(over?c.left:c.today);
+  const tail=c.dl==1?t.last:t.dl(c.dl), second=c.mode=='more'&&c.dl>1?t.next(yen(c.next)):null;
+  for(const [k,n,z] of [['#aK','#aN',36],['#bK','#bN',31],['#cK','#cN',31]]){ set(k,title); num(n,noBudget?t.set:val,noBudget?17:z); if(noBudget) $(n).style.fontSize='17px'; $(n).classList.toggle('red',over); }
+  $('#aF').innerHTML=noBudget?'':over?tail:second?`${t.left(yen(c.left))}<br>${second}`:`${t.left(yen(c.left))}<br>${tail}`;
+  $('#aF').style.fontSize=en&&second?'11.5px':''; $('.wc .m').style.visibility=noBudget?'hidden':'';
+  set('#cL',over?tail:t.month); num('#cM',over?'':yen(c.left),18);
+  set('#rK',noBudget?'':over?t.mshort:t.short); num('#rN',noBudget?t.setShort:locked?'••':(c.mode=='more'?'−':'')+Math.abs(Math.round(over?c.left:c.today))); $('#rN').style.fontSize=noBudget?'14px':'';
+  set('#tK',title); num('#tN',noBudget?t.set:val); $('#tN').style.fontSize=noBudget?'18px':''; set('#tF',noBudget?'':over?tail:second||`${t.left(yen(c.left))} · ${tail}`); $('#tF').style.fontSize=en?'11.5px':'';
+  $('#lD').textContent=`${t.date(c.d)}  ${noBudget?t.none:title+' '+val}`; const L=v=>'¥'+v.toLocaleString();
+  $('#calc').textContent=noBudget?'没定预算时只有一句话，点了去定。':`今天的额度：昨天为止剩 ${L(BUDGET-c.before)} ÷ ${c.dl} 天 ≈ ${L(c.quota)}\n今天花了 ${L(c.td)}，${c.today<0?'多花了':'还能花'} ${L(Math.abs(c.today))}`+(c.dl>1&&c.left>0?`\n明天重新平分：每天约 ${L(c.next)}`:'');
+  to={s:c.all/BUDGET,d:c.d/LAST,q:c.quota>0?cl(c.today/c.quota,0,1):0}; }
+function spend(v){ noBudget=false; days[days.length-1]+=v; words(); }
+function reset(){ noBudget=false; days=[...PAST,0]; words(); }
+$('#p20').onclick=()=>spend(20); $('#p180').onclick=()=>spend(180); $('#over').onclick=()=>{ const c=calc(); spend(Math.max(c.left,0)+142); };
+$('#next').onclick=()=>{ noBudget=false; days.length>=LAST?days=[0]:days.push(0); words(); }; $('#none').onclick=()=>{ noBudget=!noBudget; words(); }; $('#reset').onclick=reset;
+const tog=(id,f)=>$(id).onclick=e=>{ f(e.target.classList.toggle('on')); words(); };
+tog('#dk',o=>{ document.body.classList.toggle('dark',o); }); tog('#tn',o=>document.body.classList.toggle('tint',o)); tog('#lk',o=>locked=o); tog('#en',o=>en=o);
+if(location.hash) document.body.classList.add('still'); reset(); for(const k in P) P[k].x=to[k];
+/* 截图用：#p20,dk 这样依次点按钮 */
+location.hash.slice(1).split(',').filter(Boolean).forEach(i=>$('#'+i)?.click()); if(location.hash) for(const k in P) P[k].x=to[k];
+draw(); let t0; (function loop(t){ const dt=Math.min(.04,((t||0)-(t0||t||0))/1000); t0=t; for(let i=0;i<4;i++) step(dt/4); draw(); requestAnimationFrame(loop); })();
+</script></body></html>

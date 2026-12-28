@@ -234,6 +234,13 @@ struct HomeOverviewMonthPresentation: Equatable {
 
     /// 当前月份是否没有可展示的真实流水。
     var isEmpty: Bool { dayGroups.isEmpty }
+
+    /// 某一天的支出合计；那天没有流水时是 0。
+    ///
+    /// - Parameter day: `YYYYMMDD` 业务日。
+    func expenseTotal(on day: Int) -> Decimal {
+        dayGroups.first { $0.transactionDay == day }?.expenseTotal ?? 0
+    }
 }
 
 /// 在可用真实数据月份中进行双向最近月份查找的纯导航器。

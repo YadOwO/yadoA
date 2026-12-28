@@ -59,6 +59,7 @@ enum WidgetSnapshotBuilder {
         ).presentation(for: month)
         let todayGroup = monthPresentation.dayGroups.first { $0.transactionDay == today }
         let recent = recentEntries(in: context, locale: locale, calendar: gregorian, catalog: catalog)
+        let budgets = (try? context.fetch(FetchDescriptor<SpendingBudget>())) ?? []
 
         return WidgetSnapshot(
             localeIdentifier: settings.localeIdentifier,
@@ -70,6 +71,7 @@ enum WidgetSnapshotBuilder {
             todayCount: todayGroup?.rows.count ?? 0,
             monthExpense: monthPresentation.expenseTotal,
             monthIncome: monthPresentation.incomeTotal,
+            monthlyBudget: budgets.first(where: \.isTotal)?.amount,
             recent: recent,
             categories: quickCategories(in: context, now: now, today: today, calendar: gregorian, locale: locale, catalog: catalog)
         )

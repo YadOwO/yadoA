@@ -25980,30 +25980,6 @@
         }
       }
     },
-    "budget.home.daily_format" : {
-      "comment" : "首页汇总框：每天约多少",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About %@ a day"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每天约 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每天約 %@"
-          }
-        }
-      }
-    },
     "budget.home.days_left_format" : {
       "comment" : "首页汇总框：花超后还有几天",
       "extractionState" : "manual",
@@ -26100,6 +26076,54 @@
         }
       }
     },
+    "budget.home.today_left_format" : {
+      "comment" : "首页汇总框：今天还能花多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天还能花 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天還能花 %@"
+          }
+        }
+      }
+    },
+    "budget.home.today_over_format" : {
+      "comment" : "首页汇总框：今天花得比额度多，这个月还没花超",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %@"
+          }
+        }
+      }
+    },
     "budget.left" : {
       "comment" : "预算页大字上面的小标题",
       "extractionState" : "manual",
@@ -26125,25 +26149,49 @@
       }
     },
     "budget.left.detail_format" : {
-      "comment" : "剩几天、每天约多少",
+      "comment" : "预算页：到月底还有几天，今天还能花多少",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Days left: %1$@ · about %2$@ a day"
+            "value" : "Days left: %1$@ · %2$@ left today"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到月底还有 %1$@ 天，每天约 %2$@"
+            "value" : "到月底还有 %1$@ 天，今天还能花 %2$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到月底還有 %1$@ 天，每天約 %2$@"
+            "value" : "到月底還有 %1$@ 天，今天還能花 %2$@"
+          }
+        }
+      }
+    },
+    "budget.left.over_today_format" : {
+      "comment" : "预算页：今天花得比额度多，明天起每天约多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ over today, then about %2$@ a day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %1$@，明天起每天约 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %1$@，明天起每天約 %2$@"
           }
         }
       }
