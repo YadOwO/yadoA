@@ -21,6 +21,9 @@ final class ScreenshotAutoBookkeepingDependencies {
     /// 会员状态：截图记账是会员功能，每次记之前先看是不是会员；AI 新建订阅、周期记账时还据此判断免费版上限。
     var membership: MembershipStore?
 
+    /// 不是会员的免费试用次数；没登记时按没有免费次数处理。
+    var freeTrial: ScreenshotFreeTrial?
+
     /// 隐私政策同意状态；中国大陆地区同意之前不联网。
     var privacyAgreement: PrivacyAgreementStore?
 
@@ -44,6 +47,7 @@ final class ScreenshotAutoBookkeepingDependencies {
         self.aiFeedback = aiFeedback
         self.membership = membership
         self.privacyAgreement = privacyAgreement
+        freeTrial = .shared
     }
 }
 
@@ -73,7 +77,7 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
     /// 没登录或登录失效，要打开 App 去登录；附带给用户的说明。这张截图不记，登录后再截一次。
     case needsSignIn(String)
 
-    /// 不是会员：截图记账是会员功能，要打开 App 的会员页；附带给用户的说明。这张截图不记，开通后再截一次。
+    /// 不是会员、免费次数也用完了（`ScreenshotFreeTrial`）：要打开 App 的会员页；附带给用户的说明。这张截图不记，开通后再截一次。
     case needsMembership(String)
 
     /// 弹窗问怎么记时用户选了「不记了」，什么都不用再提示。
@@ -82,7 +86,8 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 
 /// 后台截图记账：按用户选的识别方式读出金额、商家并记上一笔，不打开 App。
 ///
-/// 截图记账是会员功能，两种识别方式都要会员：不是会员时先返回 `needsMembership`，什么都不读、不扣点。
+/// 截图记账是会员功能，两种识别方式都要会员；不是会员的每台设备能先免费记成 10 张（`ScreenshotFreeTrial`），提示里写还剩几次。
+/// 免费次数用完后返回 `needsMembership`，什么都不读、不扣点。
 ///
 /// 选了「本机识别」时用系统文字识别加固定规则（`ScreenshotLocalBookkeeper`），不联网、不扣点、不用登录，
 /// 没认出来或对不上账户时问用户，问不了就打开 App 手动记。下面说的是「AI 识别」：
@@ -137,10 +142,76 @@ enum ScreenshotAutoBookkeeper {
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 
-        // 会员功能：不是会员就不记。没登记会员状态时（单元测试、预览）不拦
+        // 会员功能：不是会员的先用免费次数，用完了就不记。没登记会员状态时（单元测试、预览）不拦
         if let membership = dependencies.membership, await !membership.refreshEntitlementsIfNeeded() {
-            return .needsMembership(text("shortcut.screenshot.auto.membership"))
+            dependencies.freeTrial?.refresh()
+            guard let freeTrial = dependencies.freeTrial, freeTrial.remaining > 0 else {
+                return .needsMembership(text("shortcut.screenshot.auto.membership"))
+            }
+            let outcome = try await recordAllowed(
+                imageData,
+                dependencies: dependencies,
+                duplicates: duplicates,
+                mode: mode,
+                asker: asker,
+                habits: habits,
+                openContainer: openContainer,
+                recognizeText: recognizeText,
+                locale: locale
+            )
+            return countingFreeTry(outcome, freeTrial: freeTrial, locale: locale)
         }
+        return try await recordAllowed(
+            imageData,
+            dependencies: dependencies,
+            duplicates: duplicates,
+            mode: mode,
+            asker: asker,
+            habits: habits,
+            openContainer: openContainer,
+            recognizeText: recognizeText,
+            locale: locale
+        )
+    }
+
+    /// 免费试用的一张记完后：记成了才用掉一次，并在提示下面加一行还剩几次；没记成的原样返回，不算次数。
+    ///
+    /// - Parameters:
+    ///   - outcome: 这次的结果。
+    ///   - freeTrial: 免费次数。
+    ///   - locale: App 里选的语言。
+    /// - Returns: 带上剩余次数的结果。
+    static func countingFreeTry(
+        _ outcome: ScreenshotAutoBookkeepingOutcome,
+        freeTrial: ScreenshotFreeTrial,
+        locale: Locale
+    ) -> ScreenshotAutoBookkeepingOutcome {
+        guard case let .recorded(message, transactionID, isSingleEntry) = outcome else { return outcome }
+        freeTrial.consume()
+        let left = freeTrial.remaining
+        let line = left > 0
+            ? AccountLocalization.formatted(
+                "shortcut.screenshot.auto.trial.left",
+                value: left.formatted(.number.locale(locale)),
+                locale: locale
+            )
+            : AccountLocalization.string("shortcut.screenshot.auto.trial.last", locale: locale)
+        return .recorded(message + "\n" + line, transactionID: transactionID, isSingleEntry: isSingleEntry)
+    }
+
+    /// 会员，或还有免费次数时，按识别方式记这张截图；参数和 `record` 一样，默认值已经补齐。
+    private static func recordAllowed(
+        _ imageData: Data,
+        dependencies: ScreenshotAutoBookkeepingDependencies,
+        duplicates: ScreenshotDuplicateGuard,
+        mode: ScreenshotRecognitionMode,
+        asker: ScreenshotAsker?,
+        habits: BookkeepingHabitStore,
+        openContainer: () async throws -> AccountDataContainer,
+        recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?,
+        locale: Locale
+    ) async throws -> ScreenshotAutoBookkeepingOutcome {
+        func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 
         if mode == .onDevice {
             return try await recordOnDevice(

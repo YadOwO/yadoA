@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 /// 后台记不了（不允许联网），或用户选了「打开 App 手动记」时，
 /// 请求打开 App，退回原来的手动记账表单，截图放在表单上方作参考；没登录时请求打开 App 的登录页。
 /// 没同意「AI 记账说明」时也打开这张表单，上面直接弹出说明，同意了马上把这张截图记上。
-/// 截图记账是会员功能：不是会员时不记，提示一句，点「继续」打开 App 的会员页。
+/// 截图记账是会员功能：不是会员的先免费记成 10 张（`ScreenshotFreeTrial`），用完后不记，提示一句，点「继续」打开 App 的会员页。
 struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
     static let title: LocalizedStringResource = "shortcut.screenshot.action"
     static let description = IntentDescription("shortcut.screenshot.description")

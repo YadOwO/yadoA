@@ -31989,6 +31989,30 @@
         }
       }
     },
+    "developer.app.resetScreenshotTrial" : {
+      "comment" : "开发页：把截图记账的免费次数恢复成一次都没用过",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset screenshot free tries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置截图记账免费次数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置截圖記帳免費次數"
+          }
+        }
+      }
+    },
     "developer.app.previewUpdateNotice" : {
       "comment" : "开发页按钮：用示例版本预览「发现新版本」弹层",
       "extractionState" : "manual",
@@ -49746,25 +49770,73 @@
       }
     },
     "shortcut.screenshot.auto.membership" : {
-      "comment" : "后台截图记账：不是会员时快捷指令里的提示，点「继续」打开 App 的会员页",
+      "comment" : "后台截图记账：不是会员、免费次数也用完时快捷指令里的提示，点「继续」打开 App 的会员页",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screenshot Bookkeeping is part of Plus. Tap Continue to open the app and join, then take the screenshot again."
+            "value" : "Your free tries are used up. Tap Continue to open the app and join Plus, then take the screenshot again."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截图记账是会员功能。点「继续」打开 App 开通会员，开通后再截一次。"
+            "value" : "免费次数用完了。点「继续」打开 App 开通会员，开通后再截一次。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截圖記帳是會員功能。點「繼續」開啟 App 開通會員，開通後再截一次。"
+            "value" : "免費次數用完了。點「繼續」開啟 App 開通會員，開通後再截一次。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.trial.left" : {
+      "comment" : "后台截图记账：不是会员的记成一张后，跟在「已记 1 笔…」下面一行；%@ 为还剩几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free tries left: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还能免费试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還能免費試 %@ 次"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.trial.last" : {
+      "comment" : "后台截图记账：不是会员的刚用掉最后一次免费试用，跟在「已记 1 笔…」下面一行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That was your last free try"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费次数用完了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費次數用完了"
           }
         }
       }
@@ -50251,6 +50323,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開通會員後加入"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.trial.first" : {
+      "comment" : "截图记账引导页「立即添加」下面：不是会员、一次都没试过；%@ 为一共能试几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Plus needed for your first %@ screenshots"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不开会员也能先试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不開會員也能先試 %@ 次"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.trial.left" : {
+      "comment" : "截图记账引导页「立即添加」下面：不是会员、已经试过；%@ 为还剩几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free tries left: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还能免费试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還能免費試 %@ 次"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.trial.used_up" : {
+      "comment" : "截图记账引导页「开通会员后添加」下面：免费次数用完了",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your free tries are used up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费次数用完了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費次數用完了"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.trial.badge" : {
+      "comment" : "首次引导和升级介绍里截图记账标题下的小标；%@ 为一共能试几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ free tries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費試 %@ 次"
           }
         }
       }
