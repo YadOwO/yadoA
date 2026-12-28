@@ -202,6 +202,9 @@ final class VoiceSession {
     /// 写入「语音耗时」的记录；未启用语音耗时（`VoiceTimingFeature.isEnabled`）时为空，不保存耗时。
     private let timingStore: VoiceTimingStore?
 
+    /// 写入「AI 过程」的记录：说的话、每一步的工具和结果。启用条件和 `timingStore` 一样，未启用时为空，不保存内容。
+    private let traceStore: VoiceTraceStore?
+
     /// 对话记录；每轮结束和撤销时写入。测试和预览可以不提供。
     let history: AIChatHistoryStore?
 
@@ -232,6 +235,7 @@ final class VoiceSession {
     ///   - calendar: 记账日使用的日历。
     ///   - highlight: 首页变更提示通道；为空时用 App 共用的那一个。
     ///   - timingStore: 耗时记录；为空时启用了语音耗时则使用 App 共用的记录，否则不保存。
+    ///   - traceStore: 过程记录；为空时和耗时记录一样取默认值，但指定了 `timingStore` 时（测试）不写进 App 共用的记录。
     ///   - history: 对话记录；为空时不保存。
     ///   - habits: 「记住的习惯」；为空时不带给 AI，也不学。
     ///   - now: 时间源。
@@ -244,6 +248,7 @@ final class VoiceSession {
         calendar: Calendar = .current,
         highlight: HomeRecentEntryHighlight? = nil,
         timingStore: VoiceTimingStore? = nil,
+        traceStore: VoiceTraceStore? = nil,
         history: AIChatHistoryStore? = nil,
         habits: BookkeepingHabitStore? = nil,
         now: @escaping () -> Date = { .now }
@@ -257,6 +262,7 @@ final class VoiceSession {
         self.highlight = highlight ?? .shared
         // 默认参数在非隔离上下文中求值，碰不到主线程隔离的共用记录，所以在初始化体内取默认值
         self.timingStore = timingStore ?? (VoiceTimingFeature.isEnabled ? .shared : nil)
+        self.traceStore = traceStore ?? (timingStore == nil && VoiceTimingFeature.isEnabled ? .shared : nil)
         self.history = history
         self.habits = habits
         self.now = now
@@ -368,6 +374,8 @@ final class VoiceSession {
         let signposter = VoiceTimingLog.signposter
         let turnSignpost = signposter.beginInterval("VoiceTurn", id: signposter.makeSignpostID(), "turn \(turnIndex)")
         var requestTimings: [VoiceRequestTiming] = []
+        /// 每一步的响应和执行结果，给「AI 过程」用；先原样收着，本轮结束才整理。
+        var exchanges: [VoiceTraceExchange] = []
         // 每个返回点都要记下本轮耗时；会话已结束的不再记
         defer {
             signposter.endInterval("VoiceTurn", turnSignpost)
@@ -379,6 +387,7 @@ final class VoiceSession {
                     processingMs: VoiceTimingClock.milliseconds(since: turnStartedAt),
                     requests: requestTimings
                 )
+                recordTrace(turnID, source: source, firstRequest: firstRequest, exchanges: exchanges)
             }
         }
         events.append(userEvent(text: text, selectedOption: selectedOption, images: images, screenshot: screenshot))
@@ -408,11 +417,17 @@ final class VoiceSession {
                 ))
                 // 等待期间会话已结束（例如关闭卡片或进入二级页面），结果不再展示
                 guard turnGeneration == generation else { return }
+                exchanges.append(VoiceTraceExchange(requestIndex: requestIndex, response: response))
                 switch response {
                 case let .toolCalls(calls, canFinishLocally, followUpAsk):
                     let executionStartedAt = VoiceTimingClock.now
                     let executionSignpost = signposter.beginInterval("VoiceExecute", id: signposter.makeSignpostID())
+                    let firstEventIndex = events.count
                     let isAllSucceeded = executeToolCalls(calls, with: executor, turnID: turnID)
+                    exchanges[exchanges.count - 1].results = events[firstEventIndex...].compactMap { event in
+                        guard case let .toolResult(result) = event else { return nil }
+                        return result
+                    }
                     signposter.endInterval("VoiceExecute", executionSignpost)
                     requestTimings[requestTimings.count - 1].toolCallCount = calls.count
                     requestTimings[requestTimings.count - 1].executionMs = VoiceTimingClock.milliseconds(since: executionStartedAt)
@@ -1041,6 +1056,35 @@ final class VoiceSession {
         updateTurn(id) { $0.timing = timing }
         VoiceTimingLog.log(timing)
         timingStore?.append(timing)
+    }
+
+    /// 记下本轮的内容，供「开发 → AI 过程」翻看；没启用、或请求还没发出去时什么都不做。
+    ///
+    /// - Parameters:
+    ///   - id: 本轮标识，与本轮耗时记录相同。
+    ///   - source: 这句话的来源。
+    ///   - firstRequest: 本轮第一次发出的请求。
+    ///   - exchanges: 各步的响应与执行结果。
+    private func recordTrace(
+        _ id: UUID,
+        source: VoiceInputSource,
+        firstRequest: VoiceSessionTurnRequest?,
+        exchanges: [VoiceTraceExchange]
+    ) {
+        guard let traceStore, let firstRequest, let turn = turns.first(where: { $0.id == id }) else { return }
+        var resultText = turn.displayText
+        if case let .failed(failure) = turn.outcome {
+            resultText = failure.message(locale: locale)
+        }
+        traceStore.append(VoiceTurnTrace(
+            id: id,
+            userText: turn.userText,
+            source: source,
+            tier: turn.tier?.rawValue,
+            firstRequest: firstRequest,
+            exchanges: exchanges,
+            resultText: resultText
+        ))
     }
 
     private func appendTurn(_ turn: Turn) -> UUID {

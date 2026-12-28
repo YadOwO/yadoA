@@ -21,7 +21,7 @@ struct VoiceTimingRow: Identifiable, Equatable {
     var isTotal = false
 }
 
-/// 把一句话的耗时整理成一棵树：会话卡片的耗时面板、「语音耗时」页和导出文本共用。
+/// 把一句话的耗时整理成一棵树：会话卡片的耗时面板、「AI 过程」页和导出文本共用。
 ///
 /// ```
 /// 语音识别收尾          180ms

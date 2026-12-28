@@ -868,6 +868,65 @@ struct VoiceSessionTests {
         #expect(VoiceSessionSummary.text(for: [], locale: locale).isEmpty == false)
     }
 
+    @Test("AI 过程：每一步留下工具、参数、结果和回复，标识与耗时记录相同")
+    func recordsTurnTrace() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [
+            .success(.toolCalls([fixture.summarizeCall("c1")], canFinishLocally: false)),
+            .success(.toolCalls([fixture.createCall("c2", amount: "28", note: "午饭")], canFinishLocally: true)),
+        ]
+
+        await fixture.session.send("看看这个月花了多少，再记午饭 28", source: .voice)
+
+        let trace = try #require(fixture.traceStore.records.first)
+        #expect(fixture.traceStore.records.count == 1)
+        #expect(trace.id == fixture.timingStore.records.first?.id)
+        #expect(trace.userText == "看看这个月花了多少，再记午饭 28")
+        #expect(trace.source == .voice)
+        #expect(trace.request.contains("午饭 28"))
+        #expect(trace.resultText == fixture.session.latestTurn?.displayText)
+
+        let requestIndexes: [Int] = trace.steps.map(\.requestIndex)
+        #expect(requestIndexes == [1, 2])
+        let query = try #require(trace.steps.first)
+        let queryCall = try #require(query.calls.first)
+        #expect(queryCall.toolName == "summarize_transactions")
+        #expect(queryCall.input.contains("2026-10-31"))
+        #expect(queryCall.output?.contains("expenseTotal") == true)
+        #expect(!query.endsOnPhone)
+        let write = try #require(trace.steps.last)
+        #expect(write.calls.first?.isSuccess == true)
+        #expect(write.endsOnPhone)
+    }
+
+    @Test("AI 过程：请求失败时留下说的话和失败提示，没有步骤")
+    func recordsTraceOfFailedTurn() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.failure(.serviceUnavailable)]
+
+        await fixture.session.send("午饭 28")
+
+        let trace = try #require(fixture.traceStore.records.first)
+        #expect(trace.userText == "午饭 28")
+        #expect(trace.steps.isEmpty)
+        #expect(trace.resultText?.isEmpty == false)
+    }
+
+    @Test("AI 过程：图片只留大小，不留内容")
+    func traceDropsImageData() async throws {
+        let fixture = try Fixture()
+        fixture.api.responses = [.success(.reply(text: "没有找到可以记账的内容"))]
+        let image = VoiceImageUpload(fileName: "receipt.jpg", data: Data(repeating: 7, count: 30_720))
+
+        await fixture.session.send("", images: [image])
+
+        let trace = try #require(fixture.traceStore.records.first)
+        #expect(trace.source == .image)
+        #expect(trace.request.contains("30 KB"))
+        #expect(!trace.request.contains(image.data.base64EncodedString()))
+        #expect(trace.steps.first?.reply == "没有找到可以记账的内容")
+    }
+
     @Test("每句记录耗时：请求带句序号与请求序号，结束会话后重新编号")
     func recordsTurnTiming() async throws {
         let fixture = try Fixture()
@@ -1185,6 +1244,7 @@ struct VoiceSessionTests {
         let tierChoice: TestTierChoice
         let membership: TestMembership
         let timingStore = VoiceTimingStore(fileURL: nil)
+        let traceStore = VoiceTraceStore(fileURL: nil)
         let session: VoiceSession
 
         init() throws {
@@ -1224,6 +1284,7 @@ struct VoiceSessionTests {
                 locale: Locale(identifier: "zh-Hans"),
                 calendar: calendar,
                 timingStore: timingStore,
+                traceStore: traceStore,
                 now: { clock.date }
             )
         }

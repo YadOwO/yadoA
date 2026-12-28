@@ -380,7 +380,7 @@ nonisolated enum VoiceTimingLog {
 
 /// 耗时相关的开关。系统日志与 signpost 不受影响，始终输出。
 enum VoiceTimingFeature {
-    /// 「开发 → 语音耗时」的本机记录是否启用：与「开发」页面入口一致（`DeveloperTools.isEnabled`），Release 包一律关闭。
+    /// 「开发 → AI 过程」的本机记录（耗时和内容）是否启用：与「开发」页面入口一致（`DeveloperTools.isEnabled`），Release 包一律关闭。
     static var isEnabled: Bool { DeveloperTools.isEnabled }
 
     /// 会话卡片和聊天页上是否显示每句话的耗时：DEBUG 包和 TestFlight 包显示，App Store 包和截宣传图时不显示。
