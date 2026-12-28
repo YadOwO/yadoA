@@ -183,12 +183,10 @@ struct AccountDeletionSheet: View {
                     deleteButton(isRetry: lastFailure != nil)
                 } else {
                     // 登录已失效（凭证已清除）时没法重试，只能关掉后重新登录
-                    Button {
+                    Button(text("common.close")) {
                         dismiss()
-                    } label: {
-                        ProfilePrimaryButtonLabel(title: text("common.close"))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(InkCapsuleButtonStyle())
                     .accessibilityIdentifier("account-deletion-close")
                 }
 
@@ -322,12 +320,10 @@ struct AccountDeletionSheet: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Button {
+            Button(text("common.done")) {
                 dismiss()
-            } label: {
-                ProfilePrimaryButtonLabel(title: text("common.done"))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(InkCapsuleButtonStyle())
             .padding(.top, 10)
             .accessibilityIdentifier("account-deletion-done")
         }
@@ -356,12 +352,10 @@ struct AccountDeletionSheet: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Button {
+            Button(text("common.done")) {
                 dismiss()
-            } label: {
-                ProfilePrimaryButtonLabel(title: text("common.done"))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(InkCapsuleButtonStyle())
             .padding(.top, 10)
             .accessibilityIdentifier("account-deletion-switched-done")
         }
@@ -464,19 +458,10 @@ struct AccountDeletionSheet: View {
     /// - Parameter isRetry: 上次没注销完，按钮写「重试注销」。
     private func deleteButton(isRetry: Bool) -> some View {
         let canDelete = choice != nil && syncLifecycle != nil && !authStore.isBusy
-        return Button {
+        return Button(text(isRetry ? "account.delete.retry" : "account.delete.confirm")) {
             Task { await startDeletion() }
-        } label: {
-            Text(text(isRetry ? "account.delete.retry" : "account.delete.confirm"))
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 36)
-                .padding(.vertical, 16)
-                .background(Capsule().fill(Color.red))
-                .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .opacity(canDelete ? 1 : 0.35)
+        .buttonStyle(InkCapsuleButtonStyle(isDestructive: true))
         .disabled(!canDelete)
         .accessibilityIdentifier("account-deletion-confirm")
     }
@@ -818,7 +803,7 @@ private struct AccountDeletionVerifyContent: View {
         }
     }
 
-    /// 黑色胶囊主按钮，进行中转圈；不可用时变淡。
+    /// 墨色胶囊主按钮，进行中转圈；不可用时变灰。
     ///
     /// - Parameters:
     ///   - titleKey: 按钮文案键。
@@ -826,14 +811,11 @@ private struct AccountDeletionVerifyContent: View {
     ///   - action: 点击后执行的动作。
     private func primaryButton(_ titleKey: String, isEnabled: Bool, action: @escaping () async -> Void) -> some View {
         let canTap = isEnabled && !flow.isWorking
-        return Button {
+        return Button(text(titleKey)) {
             focusedField = nil
             Task { await action() }
-        } label: {
-            ProfilePrimaryButtonLabel(title: text(titleKey), isLoading: flow.isWorking)
         }
-        .buttonStyle(.plain)
-        .opacity(canTap || flow.isWorking ? 1 : 0.35)
+        .buttonStyle(InkCapsuleButtonStyle(isLoading: flow.isWorking))
         .disabled(!canTap)
         .frame(maxWidth: .infinity)
         .padding(.top, 4)

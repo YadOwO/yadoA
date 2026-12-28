@@ -147,12 +147,12 @@ struct BookkeepingHabitEditView: View {
         } label: {
             Text(title)
                 .font(.subheadline)
-                .foregroundStyle(isSelected ? Color(.paperBackground) : Color.primary)
+                .foregroundStyle(isSelected ? Color(.onAccent) : Color.primary)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
                 .background {
                     if isSelected {
-                        Capsule().fill(Color.primary)
+                        Capsule().fill(Color.accentColor)
                     } else {
                         Capsule().strokeBorder(Color.primary.opacity(0.24), lineWidth: 1)
                     }

@@ -128,6 +128,22 @@ nonisolated enum AIChatImageProcessor {
     ///   - qualities: 依次尝试的 JPEG 质量，第一个不超过体积上限的就用。
     /// - Returns: 压缩好的 JPEG；图片无法解码或压不到上限内时为 `nil`。
     static func compressedJPEG(from data: Data, maxPixelSize: Int, maxBytes: Int, qualities: [CGFloat]) -> Data? {
+        guard let image = downsampledImage(from: data, maxPixelSize: maxPixelSize) else { return nil }
+        for quality in qualities {
+            if let jpeg = encodeJPEG(image, quality: quality), jpeg.count <= maxBytes {
+                return jpeg
+            }
+        }
+        return nil
+    }
+
+    /// 解码图片并缩到给定的最长边以内，按方向信息转正；换头像时裁剪前也用它，免得几千万像素的原图整张解码。
+    ///
+    /// - Parameters:
+    ///   - data: 原始图片数据。
+    ///   - maxPixelSize: 最长边的像素上限；原图更小时不放大。
+    /// - Returns: 解码好的图片；数据不是图片时为 `nil`。
+    static func downsampledImage(from data: Data, maxPixelSize: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -135,13 +151,7 @@ nonisolated enum AIChatImageProcessor {
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
         ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        for quality in qualities {
-            if let jpeg = encodeJPEG(image, quality: quality), jpeg.count <= maxBytes {
-                return jpeg
-            }
-        }
-        return nil
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
     /// 在后台依次压缩几张图片，聊天输入栏和订阅页「截图导入」共用。

@@ -44841,6 +44841,54 @@
         }
       }
     },
+    "profile.avatar.crop.reset" : {
+      "comment" : "头像裁剪页：还原按钮的无障碍标签",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还原"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原"
+          }
+        }
+      }
+    },
+    "profile.avatar.crop.rotate" : {
+      "comment" : "头像裁剪页：旋转按钮的无障碍标签",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋转"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋轉"
+          }
+        }
+      }
+    },
     "profile.avatar.error.invalid_image" : {
       "comment" : "头像上传失败：选中的文件无法作为图片读取",
       "extractionState" : "manual",

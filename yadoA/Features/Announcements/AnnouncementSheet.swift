@@ -144,7 +144,7 @@ struct AnnouncementSheet: View {
                         }
                     }
                 }
-                .buttonStyle(OnboardingPrimaryButtonStyle())
+                .buttonStyle(OnboardingPrimaryButtonStyle(isLoading: claimPhase == .claiming))
                 .accessibilityIdentifier("announcement-primary")
 
                 Button(text("announcement.ok"), action: onClose)

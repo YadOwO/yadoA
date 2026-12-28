@@ -74,6 +74,9 @@
 - 所有面向用户的文案必须支持本地化，使用 iOS 原生本地化资源，不直接硬编码仅适用于单一语言的文案。
 - 新增面向用户的文案要同时提供 en、zh-Hans、zh-Hant 三种；繁体用台湾通行的说法（帳戶、記帳、資料、設定、登入等），不要只做逐字转换。`LocalizationCompletenessTests` 会检查三种语言是否齐全。
 - 所有界面必须同时适配浅色和深色外观；优先使用系统语义色或在 Asset Catalog 中配置的动态颜色，避免写死只适用于单一外观的颜色值。
+- 实底的胶囊主按钮用 `InkCapsuleButtonStyle`（`Components/InkCapsuleButtonStyle.swift`）；其他实底按钮、选中的实底标签用 `accentColor` 做底、`onAccent` 做字（或 `onAccentForeground()`），不要用 `Color.primary` 配 `systemBackground`：iOS 26 起半屏弹层是玻璃底，系统会把 `Color.primary` 的实底压暗，按钮几乎看不见。
+- 按钮不可点时换成灰底灰字，不要用 `.opacity` 整体变淡：`.plain` 样式会自己再淡一次，叠起来字看不见。
+- 自己写的弹层内容要铺 `paperPage()`，不要露出系统玻璃底。
 - 手绘线条歪多少统一在 `HandDrawnStyle`（`Components/HandDrawnShapes.swift`）里调，全 App 和小组件一起生效；新画手绘图形也从这里取值，不要在页面里写死幅度。
 
 ## 更新说明与升级介绍

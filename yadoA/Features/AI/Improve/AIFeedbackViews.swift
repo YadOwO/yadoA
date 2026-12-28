@@ -377,10 +377,10 @@ private struct AIFeedbackReasonChip: View {
                 .overlay {
                     ZStack {
                         if isOn {
-                            word(Color(.paperBackground))
+                            word(Color(.onAccent))
                                 .background {
-                                    box.fill(Color.primary)
-                                    box.stroke(Color.primary, style: Self.lineStyle)
+                                    box.fill(Color.accentColor)
+                                    box.stroke(Color.accentColor, style: Self.lineStyle)
                                 }
                                 .transition(.opacity)
                         }

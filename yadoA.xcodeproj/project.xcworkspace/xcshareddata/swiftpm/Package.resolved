@@ -26,6 +26,15 @@
         "revision" : "86a773522d235c8ed6a21fbf29d8646dd6b8a77b",
         "version" : "1.2.0"
       }
+    },
+    {
+      "identity" : "tocropviewcontroller",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/TimOliver/TOCropViewController.git",
+      "state" : {
+        "revision" : "ed49bd95ed34debf02968fe1ec0d9bdb3577ba93",
+        "version" : "3.3.0"
+      }
     }
   ],
   "version" : 3

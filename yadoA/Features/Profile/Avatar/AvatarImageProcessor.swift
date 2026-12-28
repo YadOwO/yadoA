@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// 把用户选中的图片处理成适合做头像的 JPEG：居中裁成正方形、缩到固定边长、压缩。
+/// 把用户选中的图片处理成适合做头像的 JPEG：选图后先解码给裁剪页（`AvatarCropView`）用，裁好的方图再缩到固定边长、压缩。
 ///
 /// 输出交给 yado_hub 的 `PUT /v1/profile/{product}/avatar`，hub 只收 1 B～1 MiB 的 JPEG（`ProfileAPI.avatarMaxBytes`）；
 /// 512×512 的 JPEG 远小于这个上限，超过时按无效图片处理，不发请求。
@@ -13,19 +13,22 @@ nonisolated enum AvatarImageProcessor {
     /// JPEG 压缩质量。
     static let compressionQuality: CGFloat = 0.82
 
-    /// 处理原始图片数据。
+    /// 裁剪页里图片的最长边（像素）：放大几倍后裁出来仍不小于 `outputSide`，又不用整张解码几千万像素的原图。
+    static let croppingMaxPixelSize = 3072
+
+    /// 解码相册导出的图片，按方向信息转正并缩到 `croppingMaxPixelSize` 以内，交给裁剪页。
     ///
     /// - Parameter data: 相册导出的原始数据（HEIC、JPEG、PNG 等）。
-    /// - Returns: 正方形 JPEG 数据。
+    /// - Returns: 方向已摆正的图片。
     /// - Throws: 无法解析为图片时抛出 `ProfileUpdateError.invalidImage`。
-    static func process(_ data: Data) throws -> Data {
-        guard let image = UIImage(data: data) else {
+    static func decodeForCropping(_ data: Data) throws -> UIImage {
+        guard let image = AIChatImageProcessor.downsampledImage(from: data, maxPixelSize: croppingMaxPixelSize) else {
             throw ProfileUpdateError.invalidImage
         }
-        return try process(image)
+        return UIImage(cgImage: image)
     }
 
-    /// 处理已解码的图片，会按 `imageOrientation` 摆正方向。
+    /// 把裁好的图片处理成上传用的 JPEG，会按 `imageOrientation` 摆正方向；不是正方形时居中裁成正方形。
     ///
     /// - Throws: 图片尺寸为 0、编码失败或结果超过 hub 的大小上限时抛出 `ProfileUpdateError.invalidImage`。
     static func process(_ image: UIImage) throws -> Data {

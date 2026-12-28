@@ -185,10 +185,32 @@ struct ProfileUpdateTests {
         #expect(smallOutput.size == CGSize(width: 200, height: 200))
     }
 
+    @Test("裁剪前解码：大图缩到上限以内、比例不变，小图不放大")
+    func decodeForCroppingLimitsSize() throws {
+        let limit = CGFloat(AvatarImageProcessor.croppingMaxPixelSize)
+        let largeData = try #require(makeImage(size: CGSize(width: limit * 2, height: limit)).jpegData(compressionQuality: 0.5))
+        let large = try AvatarImageProcessor.decodeForCropping(largeData)
+        #expect(large.size == CGSize(width: limit, height: limit / 2))
+
+        let smallData = try #require(makeImage(size: CGSize(width: 300, height: 200)).pngData())
+        let small = try AvatarImageProcessor.decodeForCropping(smallData)
+        #expect(small.size == CGSize(width: 300, height: 200))
+    }
+
+    @Test("裁剪前解码：按方向信息摆正，竖拍的照片不会躺着")
+    func decodeForCroppingAppliesOrientation() throws {
+        let landscape = try #require(makeImage(size: CGSize(width: 400, height: 200)).cgImage)
+        let rotated = UIImage(cgImage: landscape, scale: 1, orientation: .right)
+        let data = try #require(rotated.jpegData(compressionQuality: 0.8))
+        let decoded = try AvatarImageProcessor.decodeForCropping(data)
+        #expect(decoded.imageOrientation == .up)
+        #expect(decoded.size == CGSize(width: 200, height: 400))
+    }
+
     @Test("无法解析的数据视为无效图片")
     func invalidImageDataThrows() {
         #expect(throws: ProfileUpdateError.invalidImage) {
-            try AvatarImageProcessor.process(Data("not an image".utf8))
+            try AvatarImageProcessor.decodeForCropping(Data("not an image".utf8))
         }
     }
 

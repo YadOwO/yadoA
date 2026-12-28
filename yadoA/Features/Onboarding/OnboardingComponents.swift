@@ -104,16 +104,20 @@ struct OnboardingInkText: View {
 // MARK: - 按钮
 
 /// 引导的主按钮：iOS 26 是墨色的液态玻璃胶囊，更早的系统是墨色实底胶囊；按下时柔和地震一下。
+/// 不可点时换成浅灰底、灰字，和 `InkCapsuleButtonStyle` 一样。
 struct OnboardingPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
+    /// 标签里正在转圈：这时按钮通常不可点，但保持墨色底，反色的转圈才看得见。
+    var isLoading = false
+
     func makeBody(configuration: Configuration) -> some View {
+        let isActive = isEnabled || isLoading
         configuration.label
             .font(.body.weight(.semibold))
-            .onAccentForeground()
+            .foregroundStyle(isActive ? Color(.onAccent) : Color(uiColor: .secondaryLabel))
             .frame(maxWidth: .infinity, minHeight: 52)
-            .modifier(OnboardingPrimarySurface())
-            .opacity(isEnabled ? 1 : 0.4)
+            .modifier(OnboardingPrimarySurface(isActive: isActive))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(duration: 0.25, bounce: 0.4), value: configuration.isPressed)
             .appHaptic(.press, trigger: configuration.isPressed) { _, pressed in pressed }
@@ -121,10 +125,15 @@ struct OnboardingPrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// 主按钮的底：iOS 26 用墨色着色的交互玻璃，iOS 18 用墨色实底加一点投影。
+/// 主按钮的底：iOS 26 用墨色着色的交互玻璃，iOS 18 用墨色实底加一点投影；不可点时是浅灰底。
 private struct OnboardingPrimarySurface: ViewModifier {
+    /// 是否画成墨色底。
+    let isActive: Bool
+
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
+        if !isActive {
+            content.background(Capsule().fill(Color(uiColor: .tertiarySystemFill)))
+        } else if #available(iOS 26, *) {
             content.glassEffect(.regular.tint(Color.accentColor).interactive(), in: Capsule())
         } else {
             content

@@ -328,19 +328,11 @@ private struct BudgetPage: View {
     private func settingActions(categoryKey: String?) -> some View {
         let stored = budgets.first { $0.categoryKey == categoryKey }
         return VStack(spacing: 4) {
-            Button {
+            Button(text.string("budget.set.confirm")) {
                 confirm(categoryKey: categoryKey)
-            } label: {
-                Text(text.string("budget.set.confirm"))
-                    .font(.system(size: 17, weight: .semibold))
-                    .onAccentForeground()
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(Color.accentColor))
-                    .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(InkCapsuleButtonStyle(isFullWidth: true))
             .disabled(amount <= 0)
-            .opacity(amount > 0 ? 1 : 0.4)
             .accessibilityIdentifier("budget-confirm")
 
             Button {

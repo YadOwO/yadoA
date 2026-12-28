@@ -330,12 +330,10 @@ struct AccountCredentialChangeView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Button {
+            Button(text("common.done")) {
                 dismiss()
-            } label: {
-                ProfilePrimaryButtonLabel(title: text("common.done"))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(InkCapsuleButtonStyle())
             .padding(.top, 10)
             .accessibilityIdentifier(controlID("done"))
         }
@@ -445,7 +443,7 @@ struct AccountCredentialChangeView: View {
         }
     }
 
-    /// 黑色胶囊主按钮，进行中转圈；不可用时变淡。
+    /// 墨色胶囊主按钮，进行中转圈；不可用时变灰。
     ///
     /// - Parameters:
     ///   - titleKey: 按钮文案键。
@@ -453,14 +451,11 @@ struct AccountCredentialChangeView: View {
     ///   - action: 点击后执行的动作。
     private func primaryButton(_ titleKey: String, isEnabled: Bool, action: @escaping () async -> Void) -> some View {
         let canTap = isEnabled && !flow.isWorking
-        return Button {
+        return Button(text(titleKey)) {
             focusedField = nil
             Task { await action() }
-        } label: {
-            ProfilePrimaryButtonLabel(title: text(titleKey), isLoading: flow.isWorking)
         }
-        .buttonStyle(.plain)
-        .opacity(canTap || flow.isWorking ? 1 : 0.35)
+        .buttonStyle(InkCapsuleButtonStyle(isLoading: flow.isWorking))
         .disabled(!canTap)
         .frame(maxWidth: .infinity)
         .padding(.top, 4)

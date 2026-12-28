@@ -74,7 +74,7 @@ struct LightConsentPrompt<Notes: View>: View {
                     }
                 }
             }
-            .buttonStyle(OnboardingPrimaryButtonStyle())
+            .buttonStyle(OnboardingPrimaryButtonStyle(isLoading: isBusy))
             .accessibilityIdentifier(agreeIdentifier)
 
             Button(action: onDecline) {
