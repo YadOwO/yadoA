@@ -46,15 +46,15 @@ enum HomeBudgetFrameStore {
     #endif
 }
 
-/// 汇总框里预算那两行小字：支出下面写还能花多少，收入下面写每天约多少。
+/// 汇总框里预算那两行小字：支出下面写这个月还能花多少，收入下面写今天还能花多少。
 struct HomeBudgetNotes: Equatable {
     /// 「还能花 ¥2,137.50」「超了 ¥142.50」。
     let left: String
 
-    /// 「每天约 ¥213」「这个月还有 10 天」。
+    /// 「今天还能花 ¥30」「今天多花了 ¥130」；这个月花超了写「这个月还有 10 天」。
     let daily: String
 
-    /// 是否花超了，第一行写成红的。
+    /// 这个月是否花超了，第一行写成红的；只是今天多花了不算。
     let isOver: Bool
 
     /// - Parameters:
@@ -70,18 +70,38 @@ struct HomeBudgetNotes: Equatable {
             value: isVisible ? abs(status.remaining).formattedCurrency(locale: locale, currencyCode: currencyCode) : mask,
             locale: locale
         )
-        daily = status.isOver
-            ? AccountLocalization.formatted(
+
+        /// 今天那行的金额；藏起来时写成圆点。
+        func money(_ amount: Decimal) -> String {
+            isVisible ? BudgetToday.money(amount, locale: locale, currencyCode: currencyCode) : mask
+        }
+        daily = switch status.todayBudget.state {
+        case let .left(amount):
+            AccountLocalization.formatted("budget.home.today_left_format", value: money(amount), locale: locale)
+        case let .overToday(amount):
+            AccountLocalization.formatted("budget.home.today_over_format", value: money(amount), locale: locale)
+        case .overMonth:
+            AccountLocalization.formatted(
                 "budget.home.days_left_format",
                 value: status.daysLeft.formatted(.number.locale(locale)),
                 locale: locale
             )
-            : AccountLocalization.formatted(
-                "budget.home.daily_format",
-                value: isVisible
-                    ? BudgetDailyText.string(status.dailyAllowance(), locale: locale, currencyCode: currencyCode)
-                    : mask,
-                locale: locale
-            )
+        }
+    }
+}
+
+extension BudgetFrameValues {
+    /// - Parameter status: 总预算的进度。
+    init(_ status: BudgetMonthStatus) {
+        self.init(spent: status.spentFraction, day: status.dayFraction)
+    }
+
+    /// 豆子还站在前几天、没走到今天的样子。
+    ///
+    /// - Parameters:
+    ///   - status: 总预算的进度。
+    ///   - day: 豆子还站在几号。
+    init(_ status: BudgetMonthStatus, beanOn day: Int) {
+        self.init(spent: status.spentFraction, day: Double(day) / Double(max(status.dayCount, 1)), roll: -1)
     }
 }

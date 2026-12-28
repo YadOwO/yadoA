@@ -31,6 +31,9 @@ protocol VoiceSpeechRecognizing: AnyObject {
     /// 提前准备下一次识别要用的模型，按下后不用再等加载；不会打开麦克风。
     func prepare(locale: Locale, contextualStrings: [String])
 
+    /// 丢掉还没用上的预热，下次 `prepare` 或按下时重新创建；不影响正在进行的识别。
+    func discardPreparation()
+
     /// 开始收音并识别；只在空闲时生效。
     func start(locale: Locale, contextualStrings: [String]) async throws
 
@@ -50,6 +53,9 @@ protocol VoiceSpeechRecognizing: AnyObject {
 extension VoiceSpeechRecognizing {
     /// 默认没有音量；只有真实收音的实现才提供。
     var audioLevel: Float { 0 }
+
+    /// 默认没有预热可丢；只有真实预热的实现才提供。
+    func discardPreparation() {}
 }
 
 /// 按住说话期间的端上语音识别：管理权限、音频采集与识别实现，向界面提供实时转写文字。
@@ -197,6 +203,14 @@ final class VoiceSpeechRecognizer: VoiceSpeechRecognizing {
             }
         }
         preparation = (key, task)
+    }
+
+    /// 丢掉预热好的识别实现。
+    ///
+    /// 预热条件没变时 `prepare` 会一直沿用旧的那份，App 从后台回来时要先调用这里，才会重新创建。
+    func discardPreparation() {
+        preparation?.task.cancel()
+        preparation = nil
     }
 
     /// 开始收音并识别。

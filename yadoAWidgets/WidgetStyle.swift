@@ -92,6 +92,14 @@ extension WidgetSnapshot {
         return value.formatted(.currency(code: code ?? currencyCode).locale(locale))
     }
 
+    /// 预算小组件里的金额：整数不带小数，和首页、预算页写法一样；遮住金额时是「••••」。
+    ///
+    /// - Parameter value: 金额，不带正负号。
+    func budgetMoney(_ value: Decimal) -> String {
+        guard !hidesAmounts else { return "••••" }
+        return BudgetToday.money(value, locale: locale, currencyCode: currencyCode)
+    }
+
     /// 锁屏圆形小组件里的短金额：不带货币符号和小数，大了用「1.2万」「1.2K」。
     ///
     /// - Parameter value: 金额。
@@ -128,6 +136,15 @@ extension WidgetSnapshot {
     /// 文案。
     func text(_ key: String) -> String {
         WidgetText.string(key, locale: locale)
+    }
+
+    /// 带一个占位符的文案。
+    ///
+    /// - Parameters:
+    ///   - key: `Localizable.xcstrings` 里的键。
+    ///   - argument: 占位符的值。
+    func format(_ key: String, _ argument: CVarArg) -> String {
+        WidgetText.format(key, locale: locale, argument)
     }
 }
 

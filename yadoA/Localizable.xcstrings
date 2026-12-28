@@ -25980,30 +25980,6 @@
         }
       }
     },
-    "budget.home.daily_format" : {
-      "comment" : "首页汇总框：每天约多少",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "About %@ a day"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每天约 %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每天約 %@"
-          }
-        }
-      }
-    },
     "budget.home.days_left_format" : {
       "comment" : "首页汇总框：花超后还有几天",
       "extractionState" : "manual",
@@ -26100,6 +26076,54 @@
         }
       }
     },
+    "budget.home.today_left_format" : {
+      "comment" : "首页汇总框：今天还能花多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天还能花 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天還能花 %@"
+          }
+        }
+      }
+    },
+    "budget.home.today_over_format" : {
+      "comment" : "首页汇总框：今天花得比额度多，这个月还没花超",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %@"
+          }
+        }
+      }
+    },
     "budget.left" : {
       "comment" : "预算页大字上面的小标题",
       "extractionState" : "manual",
@@ -26125,25 +26149,49 @@
       }
     },
     "budget.left.detail_format" : {
-      "comment" : "剩几天、每天约多少",
+      "comment" : "预算页：到月底还有几天，今天还能花多少",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Days left: %1$@ · about %2$@ a day"
+            "value" : "Days left: %1$@ · %2$@ left today"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到月底还有 %1$@ 天，每天约 %2$@"
+            "value" : "到月底还有 %1$@ 天，今天还能花 %2$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到月底還有 %1$@ 天，每天約 %2$@"
+            "value" : "到月底還有 %1$@ 天，今天還能花 %2$@"
+          }
+        }
+      }
+    },
+    "budget.left.over_today_format" : {
+      "comment" : "预算页：今天花得比额度多，明天起每天约多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ over today, then about %2$@ a day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %1$@，明天起每天约 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天多花了 %1$@，明天起每天約 %2$@"
           }
         }
       }
@@ -31937,6 +31985,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預覽截圖記帳介紹"
+          }
+        }
+      }
+    },
+    "developer.app.resetScreenshotTrial" : {
+      "comment" : "开发页：把截图记账的免费次数恢复成一次都没用过",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset screenshot free tries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置截图记账免费次数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置截圖記帳免費次數"
           }
         }
       }
@@ -43549,25 +43621,25 @@
       }
     },
     "onboarding.landing.hint" : {
-      "comment" : "首次引导结束时语音记账入口旁的提示",
+      "comment" : "首次引导结束、从小组件或控制中心来说一笔时，语音记账入口旁的提示",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap here and just say what you spent"
+            "value" : "Hold here to speak, release to send"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点这里，说一句话就能记一笔"
+            "value" : "按住这里说话，说完松手"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點這裡，說一句話就能記一筆"
+            "value" : "按住這裡說話，說完放開"
           }
         }
       }
@@ -44837,6 +44909,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更換大頭貼"
+          }
+        }
+      }
+    },
+    "profile.avatar.crop.reset" : {
+      "comment" : "头像裁剪页：还原按钮的无障碍标签",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还原"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原"
+          }
+        }
+      }
+    },
+    "profile.avatar.crop.rotate" : {
+      "comment" : "头像裁剪页：旋转按钮的无障碍标签",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋转"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋轉"
           }
         }
       }
@@ -49650,25 +49770,73 @@
       }
     },
     "shortcut.screenshot.auto.membership" : {
-      "comment" : "后台截图记账：不是会员时快捷指令里的提示，点「继续」打开 App 的会员页",
+      "comment" : "后台截图记账：不是会员、免费次数也用完时快捷指令里的提示，点「继续」打开 App 的会员页",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screenshot Bookkeeping is part of Plus. Tap Continue to open the app and join, then take the screenshot again."
+            "value" : "Your free tries are used up. Tap Continue to open the app and join Plus, then take the screenshot again."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截图记账是会员功能。点「继续」打开 App 开通会员，开通后再截一次。"
+            "value" : "免费次数用完了。点「继续」打开 App 开通会员，开通后再截一次。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截圖記帳是會員功能。點「繼續」開啟 App 開通會員，開通後再截一次。"
+            "value" : "免費次數用完了。點「繼續」開啟 App 開通會員，開通後再截一次。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.trial.left" : {
+      "comment" : "后台截图记账：不是会员的记成一张后，跟在「已记 1 笔…」下面一行；%@ 为还剩几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free tries left: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还能免费试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還能免費試 %@ 次"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.trial.last" : {
+      "comment" : "后台截图记账：不是会员的刚用掉最后一次免费试用，跟在「已记 1 笔…」下面一行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That was your last free try"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费次数用完了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費次數用完了"
           }
         }
       }
@@ -49996,6 +50164,30 @@
         }
       }
     },
+    "shortcut.screenshot.setup.back_tap.pitfall" : {
+      "comment" : "截图记账引导页第二步的提醒：别绑成系统自带的截屏；列表里没有就是第一步没做",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t pick the system’s own Screenshot option. It only takes a screenshot and records nothing. If the shortcut isn’t in the list, finish step 1 first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "别选系统自带的“截屏”，那样只截图、不记账。列表里找不到这条快捷指令，就是第 1 步还没加好。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別選系統內建的截圖選項，那樣只截圖、不記帳。列表裡找不到這個捷徑，就是第 1 步還沒加好。"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.setup.create" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50131,6 +50323,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開通會員後加入"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.trial.first" : {
+      "comment" : "截图记账引导页「立即添加」下面：不是会员、一次都没试过；%@ 为一共能试几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Plus needed for your first %@ screenshots"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不开会员也能先试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不開會員也能先試 %@ 次"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.trial.left" : {
+      "comment" : "截图记账引导页「立即添加」下面：不是会员、已经试过；%@ 为还剩几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free tries left: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还能免费试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還能免費試 %@ 次"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.trial.used_up" : {
+      "comment" : "截图记账引导页「开通会员后添加」下面：免费次数用完了",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your free tries are used up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费次数用完了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費次數用完了"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.trial.badge" : {
+      "comment" : "首次引导和升级介绍里截图记账标题下的小标；%@ 为一共能试几次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ free tries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免费试 %@ 次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "免費試 %@ 次"
           }
         }
       }
@@ -50315,6 +50603,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟付款結果頁，輕點背面兩下，幾秒後螢幕上方會提示記了哪一筆。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.setup.use.buttons" : {
+      "comment" : "截图记账引导页第四步的提醒：普通截图不会触发记账",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots taken with the side and volume buttons aren’t recorded."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平时用侧边按钮和音量键截的图，不会记账。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平時用側邊按鈕和音量鍵截的圖，不會記帳。"
           }
         }
       }
@@ -60443,6 +60755,30 @@
         }
       }
     },
+    "voice.mic.notHeard" : {
+      "comment" : "按住说了话但没识别出文字时的一次性提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Didn’t catch that. Hold and try again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没听清，再按住说一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒聽清楚，再按住說一次"
+          }
+        }
+      }
+    },
     "voice.mic.releaseToSend" : {
       "comment" : "Shown on the tab bar mic while the user is holding it and speaking.",
       "extractionState" : "manual",
@@ -64387,19 +64723,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in. Every screenshot uses AI points at your Quick voice model’s rate, even when no bill is found."
+            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in. Every screenshot uses AI points, even when no bill is found."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，扣多少和“快捷语音模型”一样，没认出账单也扣。"
+            "value" : "各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，没认出账单也扣。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各種付款截圖都能認，分類更準。要登入、連網。每截一張扣一次 AI 點數，扣多少和“快速語音模型”一樣，沒認出帳單也扣。"
+            "value" : "各種付款截圖都能認，分類更準。要登入、連網。每截一張扣一次 AI 點數，沒認出帳單也扣。"
           }
         }
       }

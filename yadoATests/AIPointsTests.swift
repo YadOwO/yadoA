@@ -93,6 +93,42 @@ struct AIPointsTests {
         #expect(tierList.appDefaultTier == .precise)
     }
 
+    @Test("截图记账的点数：读服务端单独给的，和选了什么模型无关，刷新后跟着变；旧版服务端没给时按快捷语音的档位")
+    func readsScreenshotPoints() async throws {
+        let json = """
+        {"defaultTier":"standard","screenshotPointsPerTurn":1,"tiers":[
+          {"id":"standard","isAvailable":true,"pointsPerTurn":2},
+          {"id":"precise","isAvailable":true,"pointsPerTurn":4}
+        ]}
+        """
+        let tierList = try JSONDecoder().decode(AIModelTierList.self, from: Data(json.utf8))
+        #expect(tierList.screenshotPointsPerTurn == 1)
+
+        let api = FakeAIBillingAPI()
+        api.walletResults = [.success(AIWallet(balance: 5))]
+        api.tiersResult = .success(tierList)
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        #expect(store.pointsPerScreenshot == nil)
+
+        await store.refresh()
+        #expect(store.pointsPerTurn(for: .quickVoice) == 4)
+        #expect(store.pointsPerScreenshot == 1)
+        store.selectTier(.standard, for: .quickVoice)
+        #expect(store.pointsPerScreenshot == 1)
+
+        // 服务端调了价，下次刷新就用新的
+        var repriced = tierList
+        repriced.screenshotPointsPerTurn = 3
+        api.tiersResult = .success(repriced)
+        await store.refresh()
+        #expect(store.pointsPerScreenshot == 3)
+
+        // 旧版服务端没有这个字段
+        api.tiersResult = .success(AIModelTierList(defaultTier: tierList.defaultTier, tiers: tierList.tiers))
+        await store.refresh()
+        #expect(store.pointsPerScreenshot == 2)
+    }
+
     @Test("流水时间不是 ISO 8601 时整页解码失败")
     func rejectsMalformedTimestamp() {
         let json = #"{"entries":[{"id":"1","kind":"grant","points":1,"balanceAfter":1,"createdAt":"yesterday"}],"nextCursor":null}"#

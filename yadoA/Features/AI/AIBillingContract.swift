@@ -1071,6 +1071,7 @@ nonisolated enum AIModelTier: String, CaseIterable, Identifiable, Sendable {
 /// 模型档位用在哪里：快捷语音和 AI 对话各选各的，互不影响。
 ///
 /// 快捷语音是一级页面上按住麦克风说的话，在 AI 点数页选模型；AI 对话是聊天页里说的、打的话和发的图片，在聊天页的输入栏里选。
+/// 快捷指令截图记账不在这里：用什么模型、扣几点都由服务端单独定，见 `AIPointsStore.pointsPerScreenshot`。
 /// 两边没选过时都用 `AIModelTier.appDefault`（精准）。
 /// 两边共用同一个对话段，每句话按发出时所在的入口取档位。
 nonisolated enum AIModelScope: String, CaseIterable, Identifiable, Sendable {
@@ -1136,6 +1137,9 @@ nonisolated struct AIModelTierList: Decodable, Equatable, Sendable {
 
     /// 全部档位，按从普通到精准的顺序。
     let tiers: [Tier]
+
+    /// 截图记账每张扣的点数，由服务端单独定，和用户选的档位无关，随时可能调整。旧版服务端不带这个字段。
+    var screenshotPointsPerTurn: Int?
 
     /// 客户端认识且可用的档位，按服务端顺序，供用户选择。
     var selectableTiers: [AIModelTier] {

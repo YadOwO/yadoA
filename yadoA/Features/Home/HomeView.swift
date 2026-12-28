@@ -351,6 +351,9 @@ private struct HomeQueryContent: View {
                         budget: budgets.first(where: \.isTotal)?.amount,
                         month: activeMonth,
                         spent: monthPresentation.expenseTotal,
+                        todaySpent: monthPresentation.expenseTotal(
+                            on: TransactionDay.encode(today, calendar: environmentCalendar)
+                        ),
                         now: today,
                         calendar: environmentCalendar
                     ),

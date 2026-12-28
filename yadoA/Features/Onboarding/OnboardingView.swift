@@ -333,6 +333,11 @@ struct OnboardingView: View {
                 if store.step == .screenshot {
                     HStack(spacing: 7) {
                         MembershipBadge()
+                        ScreenshotBetaBadge(title: AccountLocalization.formatted(
+                            "shortcut.screenshot.trial.badge",
+                            value: ScreenshotFreeTrial.limit.formatted(.number.locale(locale)),
+                            locale: locale
+                        ))
                         ScreenshotBetaBadge(title: text("shortcut.screenshot.beta"))
                     }
                     .onboardingReveal(director.isScreenshotBadgeVisible)

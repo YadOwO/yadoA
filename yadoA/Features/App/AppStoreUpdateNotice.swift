@@ -579,14 +579,11 @@ struct AppUpdateAvailableSheet: View {
     /// 去更新、稍后提醒和跳过这个版本。
     private var actions: some View {
         VStack(spacing: 12) {
-            Button {
+            Button(text("appUpdate.notice.update")) {
                 openURL(release.storeURL)
                 onClose()
-            } label: {
-                ProfilePrimaryButtonLabel(title: text("appUpdate.notice.update"))
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(InkCapsuleButtonStyle())
             .accessibilityIdentifier("app-update-notice-update")
 
             Button(text("appUpdate.notice.later")) {

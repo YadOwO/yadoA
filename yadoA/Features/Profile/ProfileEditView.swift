@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// 只提交有变化的字段。用户名同时是登录标识，暂不开放修改，只展示并支持长按复制；
 /// 后续若开放，需由服务端控制修改频率，见 `docs/todos/2026-10-18-auth-profile-todo.md`。
-/// 点击头像可从相册选图，先在本地预览，点保存时才交给 yado_hub；头像和昵称都由 hub 审核通过后写进 Logto，
+/// 点击头像可从相册选图，选好先进裁剪页（`AvatarCropView`）调位置和大小，裁好在本地预览，点保存时才交给 yado_hub；头像和昵称都由 hub 审核通过后写进 Logto，
 /// 没通过时停在弹层上提示换一张图或换个名字。
 struct ProfileEditView: View {
     @Environment(\.locale) private var locale
@@ -29,11 +29,19 @@ struct ProfileEditView: View {
     @State private var pendingAvatarPreview: UIImage?
     /// 本次弹层中已保存成功的头像地址；之后改昵称失败、再点保存时不再重复上传。
     @State private var uploadedAvatarURL: URL?
-    /// 是否正在读取和处理选中的图片。
+    /// 是否正在读取选中的图片，或正在处理裁好的图片。
     @State private var isPreparingAvatar = false
+    /// 正在裁剪的图片；不为 nil 时盖上裁剪页。
+    @State private var croppingAvatar: CroppingAvatar?
 
     /// 弹层内容的实际高度，用作弹层高度，让弹层刚好包住内容而不是铺满全屏。
     @State private var contentHeight: CGFloat = 560
+
+    /// 交给裁剪页的一张图片；每次选图都是新的一份。
+    private struct CroppingAvatar: Identifiable {
+        let id = UUID()
+        let image: UIImage
+    }
 
     /// 名字输入框是否聚焦，保存时收起键盘。
     @FocusState private var isNameFocused: Bool
@@ -105,13 +113,23 @@ struct ProfileEditView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
+        .paperPage()
         // 高度随内容变化（如出现错误提示时自动长高）；超过屏幕时系统会截到最大高度，内容可滚动
         .presentationDetents([.height(contentHeight)])
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(isSaving || hasChanges)
         .onChange(of: name) { error = nil }
         .onChange(of: avatarSelection) { _, item in
-            prepareAvatar(from: item)
+            loadAvatar(from: item)
+        }
+        .fullScreenCover(item: $croppingAvatar) { cropping in
+            AvatarCropView(image: cropping.image) {
+                croppingAvatar = nil
+            } onCrop: { image in
+                croppingAvatar = nil
+                prepareAvatar(image)
+            }
+            .ignoresSafeArea()
         }
     }
 
@@ -126,10 +144,10 @@ struct ProfileEditView: View {
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "camera.fill")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color(uiColor: .systemBackground))
+                            .foregroundStyle(Color(.onAccent))
                             .frame(width: 32, height: 32)
-                            .background(Circle().fill(Color.primary))
-                            .overlay(Circle().strokeBorder(Color(uiColor: .systemBackground), lineWidth: 2))
+                            .background(Circle().fill(Color.accentColor))
+                            .overlay(Circle().strokeBorder(Color(.paperBackground), lineWidth: 2))
                     }
                     .overlay {
                         if isPreparingAvatar {
@@ -185,15 +203,12 @@ struct ProfileEditView: View {
         .accessibilityIdentifier("profile-edit-username")
     }
 
-    /// 黑色胶囊主按钮；深色外观下自动反色，保存中显示转圈。
+    /// 保存按钮；没有改动时是灰的，保存中显示转圈。
     private var saveButton: some View {
-        Button(action: save) {
-            ProfilePrimaryButtonLabel(title: text("profile.edit.save"), isLoading: isSaving)
-        }
-        .buttonStyle(.plain)
-        .opacity(canSave || isSaving ? 1 : 0.35)
-        .disabled(!canSave)
-        .accessibilityIdentifier("profile-edit-save")
+        Button(text("profile.edit.save"), action: save)
+            .buttonStyle(InkCapsuleButtonStyle(isLoading: isSaving))
+            .disabled(!canSave)
+            .accessibilityIdentifier("profile-edit-save")
     }
 
     /// 标题加胶囊输入框的一组字段。
@@ -252,25 +267,44 @@ struct ProfileEditView: View {
         submit()
     }
 
-    /// 读取并处理相册选中的图片，生成待上传的 JPEG 与本地预览。
-    private func prepareAvatar(from item: PhotosPickerItem?) {
+    /// 读取相册选中的图片，解码好后打开裁剪页。
+    ///
+    /// 选择器随即清空：在裁剪页点取消后，再选同一张图也能收到变化。
+    private func loadAvatar(from item: PhotosPickerItem?) {
         guard let item else { return }
+        avatarSelection = nil
+        runAvatarTask {
+            guard let raw = try await item.loadTransferable(type: Data.self) else {
+                throw ProfileUpdateError.invalidImage
+            }
+            // 解码较耗时，放到后台执行，避免卡住弹层动画
+            let image = try await Task.detached(priority: .userInitiated) {
+                try AvatarImageProcessor.decodeForCropping(raw)
+            }.value
+            croppingAvatar = CroppingAvatar(image: image)
+        }
+    }
+
+    /// 把裁好的图片处理成待上传的 JPEG 和本地预览。
+    private func prepareAvatar(_ image: UIImage) {
+        runAvatarTask {
+            let jpeg = try await Task.detached(priority: .userInitiated) {
+                try AvatarImageProcessor.process(image)
+            }.value
+            pendingAvatarData = jpeg
+            pendingAvatarPreview = UIImage(data: jpeg)
+            uploadedAvatarURL = nil
+        }
+    }
+
+    /// 执行一步头像处理：期间头像上转圈、不能保存，失败时把原因显示在保存按钮上方。
+    private func runAvatarTask(_ operation: @escaping () async throws -> Void) {
         isPreparingAvatar = true
         error = nil
         Task {
             defer { isPreparingAvatar = false }
             do {
-                guard let raw = try await item.loadTransferable(type: Data.self) else {
-                    throw ProfileUpdateError.invalidImage
-                }
-                // 解码与缩放较耗时，放到后台执行，避免卡住弹层动画
-                let jpeg = try await Task.detached(priority: .userInitiated) {
-                    try AvatarImageProcessor.process(raw)
-                }.value
-                pendingAvatarData = jpeg
-                pendingAvatarPreview = UIImage(data: jpeg)
-                uploadedAvatarURL = nil
-                error = nil
+                try await operation()
             } catch let updateError as ProfileUpdateError {
                 error = updateError
             } catch {
@@ -310,9 +344,8 @@ struct ProfileEditView: View {
         }
     }
 
-    /// 撤掉选中的新头像，回到当前头像；清空选择器，重新选同一张图时也能收到变化。
+    /// 撤掉选中的新头像，回到当前头像。
     private func discardPendingAvatar() {
-        avatarSelection = nil
         pendingAvatarData = nil
         pendingAvatarPreview = nil
         uploadedAvatarURL = nil

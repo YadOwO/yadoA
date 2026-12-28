@@ -74,6 +74,9 @@
 - 所有面向用户的文案必须支持本地化，使用 iOS 原生本地化资源，不直接硬编码仅适用于单一语言的文案。
 - 新增面向用户的文案要同时提供 en、zh-Hans、zh-Hant 三种；繁体用台湾通行的说法（帳戶、記帳、資料、設定、登入等），不要只做逐字转换。`LocalizationCompletenessTests` 会检查三种语言是否齐全。
 - 所有界面必须同时适配浅色和深色外观；优先使用系统语义色或在 Asset Catalog 中配置的动态颜色，避免写死只适用于单一外观的颜色值。
+- 实底的胶囊主按钮用 `InkCapsuleButtonStyle`（`Components/InkCapsuleButtonStyle.swift`）；其他实底按钮、选中的实底标签用 `accentColor` 做底、`onAccent` 做字（或 `onAccentForeground()`），不要用 `Color.primary` 配 `systemBackground`：iOS 26 起半屏弹层是玻璃底，系统会把 `Color.primary` 的实底压暗，按钮几乎看不见。
+- 按钮不可点时换成灰底灰字，不要用 `.opacity` 整体变淡：`.plain` 样式会自己再淡一次，叠起来字看不见。
+- 自己写的弹层内容要铺 `paperPage()`，不要露出系统玻璃底。
 - 手绘线条歪多少统一在 `HandDrawnStyle`（`Components/HandDrawnShapes.swift`）里调，全 App 和小组件一起生效；新画手绘图形也从这里取值，不要在页面里写死幅度。
 
 ## 更新说明与升级介绍
@@ -117,7 +120,7 @@
 - App 和扩展靠 App Group 传数据：dev `group.top.yado1225.yadoA.dev`，线上 `group.top.yado1225.yadoA`，写在两个 target 的构建设置 `YADO_APP_GROUP` 里，entitlements 和 Info.plist（`YadoAppGroup`）都从它取，代码读 `WidgetAppGroup.identifier`，不要按环境写死。
 - 小组件不读账本数据库。App 把要显示的东西算成一份摘要 `WidgetSnapshot`，写进 App Group 里的 JSON；账本保存、设置变化、退到后台时重写，内容没变就不刷新。数字的口径和首页一致（`WidgetSnapshotBuilder` 复用首页的查询和投影）。
 - 点小组件都是打开 App 再做事：URL `yadoa-widget://…`（`WidgetLink`）只在 App 和自己的小组件之间用，没有注册成对外的 URL scheme。控制中心按钮用 `StartVoiceEntryIntent` / `NewEntryIntent`，这两个 intent 两个 target 都编。
-- `yadoA/` 里也要编进扩展的文件（`WidgetSnapshot.swift`、`WidgetControlIntents.swift`、`HandDrawnShapes.swift`）登记在工程的「Exceptions for "yadoA" folder in "yadoAWidgets" target」里；这些文件只能用扩展里也有的类型，扩展专用的分支用 `#if WIDGET_EXTENSION`。
+- `yadoA/` 里也要编进扩展的文件（`WidgetSnapshot.swift`、`WidgetControlIntents.swift`、`HandDrawnShapes.swift`、`BudgetToday.swift`、`BudgetFrameInk.swift`）登记在工程的「Exceptions for "yadoA" folder in "yadoAWidgets" target」里；这些文件只能用扩展里也有的类型，扩展专用的分支用 `#if WIDGET_EXTENSION`。
 - 小组件的文字在 `yadoAWidgets/Localizable.xcstrings`，跟 App 的界面语言走（摘要里带 `localeIdentifier`），不跟系统语言。小组件上的金额只在手机解锁后显示：手机锁着时（锁屏、待机显示）系统带上 `.privacy` 遮罩原因，金额写成「••••」（`WidgetSnapshot.maskingAmounts(when:)`），金额文字另标 `privacySensitive` 兜底；不跟 App 的应用锁、也不跟首页汇总框的眼睛走。
 
 ## 对话文字交互

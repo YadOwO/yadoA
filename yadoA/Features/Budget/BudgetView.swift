@@ -328,19 +328,11 @@ private struct BudgetPage: View {
     private func settingActions(categoryKey: String?) -> some View {
         let stored = budgets.first { $0.categoryKey == categoryKey }
         return VStack(spacing: 4) {
-            Button {
+            Button(text.string("budget.set.confirm")) {
                 confirm(categoryKey: categoryKey)
-            } label: {
-                Text(text.string("budget.set.confirm"))
-                    .font(.system(size: 17, weight: .semibold))
-                    .onAccentForeground()
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Capsule().fill(Color.accentColor))
-                    .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(InkCapsuleButtonStyle(isFullWidth: true))
             .disabled(amount <= 0)
-            .opacity(amount > 0 ? 1 : 0.4)
             .accessibilityIdentifier("budget-confirm")
 
             Button {
@@ -620,10 +612,18 @@ private struct BudgetPage: View {
                 isWarning: true
             )
         }
+        // 今天那句和首页、小组件写同一个数
+        let today = status.todayBudget
+        let detail = switch today.state {
+        case let .overToday(amount):
+            text.format("budget.left.over_today_format", todayMoney(amount), dailyMoney(today.dailyFromTomorrow))
+        case let .left(amount), let .overMonth(amount):
+            text.format("budget.left.detail_format", days, todayMoney(amount))
+        }
         return Headline(
             label: text.string("budget.left"),
             amount: text.money(status.remaining),
-            detail: text.format("budget.left.detail_format", days, dailyMoney(status.dailyAllowance()))
+            detail: detail
         )
     }
 
@@ -708,6 +708,11 @@ private struct BudgetPage: View {
     /// 每天约多少：十块以上只写整数，再小的保留小数。
     private func dailyMoney(_ amount: Decimal) -> String {
         BudgetDailyText.string(amount, locale: locale, currencyCode: currencyCode)
+    }
+
+    /// 今天还能花、多花了多少：有零头才写小数。
+    private func todayMoney(_ amount: Decimal) -> String {
+        BudgetToday.money(amount, locale: locale, currencyCode: currencyCode)
     }
 
     // MARK: - 动作
@@ -929,7 +934,7 @@ struct BudgetCategoryRow: View {
     }
 }
 
-/// 「每天约 ¥213」里的金额怎么写，首页和预算页一样。
+/// 预算页「每天约 ¥213」里的金额怎么写；今天还能花多少用 `BudgetToday.money`。
 enum BudgetDailyText {
     /// 十块以上往下取整写整数，再小的按币种保留小数。
     ///

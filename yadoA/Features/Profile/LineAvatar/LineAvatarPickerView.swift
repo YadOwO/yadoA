@@ -100,10 +100,10 @@ struct LineAvatarPickerView: View {
                 Button(action: confirm) {
                     Text(text("lineAvatar.picker.confirm"))
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .foregroundStyle(Color(.onAccent))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(Capsule().fill(Color.primary))
+                        .background(Capsule().fill(Color.accentColor))
                         .contentShape(Capsule())
                 }
                 .accessibilityIdentifier("line-avatar-confirm")

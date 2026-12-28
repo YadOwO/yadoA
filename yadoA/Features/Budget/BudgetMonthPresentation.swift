@@ -1,6 +1,6 @@
 import Foundation
 
-/// 总预算在这个月的进度：花了多少、还能花多少、每天约多少。首页汇总框和预算页共用。
+/// 总预算在这个月的进度：花了多少、还能花多少、今天还能花多少。首页汇总框和预算页共用。
 struct BudgetMonthStatus: Equatable {
     /// 正在算的月份，一定是今天所在的月份。
     let month: HomeMonth
@@ -10,6 +10,9 @@ struct BudgetMonthStatus: Equatable {
 
     /// 这个月已经记的支出，和首页「支出」同一个数；提前记在后面几天的也算花掉了。
     let spent: Decimal
+
+    /// 其中记在今天的支出，不含提前记在后面几天的。
+    let todaySpent: Decimal
 
     /// 今天是几号。
     let today: Int
@@ -38,7 +41,12 @@ struct BudgetMonthStatus: Equatable {
     /// 今天，`YYYYMMDD`。
     var dayValue: Int { month.value * 100 + today }
 
-    /// 从今天起每天约能花多少。
+    /// 落到今天是多少，和小组件同一份算法。
+    var todayBudget: BudgetToday {
+        BudgetToday(budget: budget, spent: spent, todaySpent: todaySpent, today: today, dayCount: dayCount)
+    }
+
+    /// 剩下的钱平均到每天约多少，预算页往下拉豆子试花时比较用；今天还能花多少看 `todayBudget`。
     ///
     /// - Parameter extra: 假设今天再花掉多少。
     /// - Returns: 平均到每天的金额，不会是负数。
@@ -61,10 +69,18 @@ struct BudgetMonthStatus: Equatable {
     ///   - budget: 每月总预算；没设时为 `nil`。
     ///   - month: 首页正在看的月份。
     ///   - spent: 这个月的支出合计。
+    ///   - todaySpent: 其中记在今天的。
     ///   - now: 现在。
     ///   - calendar: 提供时区的日历。
     /// - Returns: 没设预算、预算不合法或看的不是本月时为 `nil`，首页和没有预算时一样。
-    init?(budget: Decimal?, month: HomeMonth, spent: Decimal, now: Date = .now, calendar source: Calendar = .current) {
+    init?(
+        budget: Decimal?,
+        month: HomeMonth,
+        spent: Decimal,
+        todaySpent: Decimal,
+        now: Date = .now,
+        calendar source: Calendar = .current
+    ) {
         guard let budget, budget > 0 else { return nil }
         let calendar = TransactionDay.gregorianCalendar(basedOn: source)
         let today = TransactionDay.encode(now, calendar: calendar)
@@ -74,6 +90,7 @@ struct BudgetMonthStatus: Equatable {
         self.month = month
         self.budget = budget
         self.spent = spent
+        self.todaySpent = todaySpent
         self.today = today % 100
         self.dayCount = dayCount
     }
@@ -157,7 +174,10 @@ struct BudgetMonthPresentation {
         let monthValue = today / 100
         var daily = [Decimal](repeating: 0, count: max(today % 100, 1))
         var byCategory: [String: Decimal] = [:]
+        // 只算记在今天的；`daily` 最后一格还并进了提前记在后面几天的
+        var todaySpent: Decimal = 0
         for expense in Self.expenses(in: transactions) where expense.day / 100 == monthValue {
+            if expense.day == today { todaySpent += expense.amount }
             let day = min(max(expense.day % 100, 1), daily.count)
             daily[day - 1] += expense.amount
             byCategory[expense.categoryKey, default: 0] += expense.amount
@@ -170,6 +190,7 @@ struct BudgetMonthPresentation {
             budget: savedTotal ?? budgets.first(where: \.isTotal)?.amount,
             month: month,
             spent: cumulative.last ?? 0,
+            todaySpent: todaySpent,
             now: now,
             calendar: source
         )

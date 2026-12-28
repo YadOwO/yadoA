@@ -5,10 +5,10 @@ import SwiftUI
 /// 记好的结果只用通知横幅提示，所以开通知单独一步，先说清楚没开就收不到、只能在快捷指令的提示框里点「完成」。
 /// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别不用点数但只认常见付款页，在步骤前面先说清楚。
 ///
-/// 截图记账是会员功能：谁都能进来看（这一页本身就是演示，不另弹功能演示），非会员标题旁贴「会员」小标，
-/// 第一步的「立即添加」换成「开通会员后添加」，点了打开会员页；开通后按钮换回来，接着往下设置。
+/// 截图记账是会员功能，不是会员的每台设备能先免费记成 10 张（`ScreenshotFreeTrial`）：谁都能进来看，非会员标题旁贴「会员」小标，
+/// 「立即添加」照样能点，下面写还能免费试几次；次数用完后按钮换成「开通会员后添加」，点了打开会员页，开通后再换回来。
 /// 用 AI 识别、还没同意「AI 记账说明」的，点「立即添加」时先弹出说明，免得第一次敲背面才被拦下；不同意也照样能添加。
-/// 真正拦的是后台：不是会员时截图不记（见 `ScreenshotAutoBookkeeper`），官网教程页的模板链接、会员到期后留在手机里的快捷指令都绕不过去。
+/// 真正拦的是后台：不是会员、免费次数也用完时截图不记（见 `ScreenshotAutoBookkeeper`），官网教程页的模板链接、会员到期后留在手机里的快捷指令都绕不过去。
 /// 头图下面有「看教学视频」，在 App 内打开官网的教学页。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
@@ -18,6 +18,8 @@ struct ScreenshotShortcutSetupView: View {
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
     /// 会员状态；没注入时（预览）按会员处理，不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
+    /// 不是会员的免费次数；和后台截图记账是同一份，在后台记完这里的数字也跟着变。
+    private let freeTrial = ScreenshotFreeTrial.shared
     /// 登录状态；没登录时不提前问「AI 记账说明」。预览中没有注入时为 nil。
     @Environment(AuthStore.self) private var authStore: AuthStore?
     /// 是否正弹着「AI 记账说明」（点第一步的「立即添加」、还没同意时）。
@@ -110,12 +112,8 @@ struct ScreenshotShortcutSetupView: View {
         .task { await refreshNotificationState() }
         // 自己找到了截图记账，升级后的截图记账介绍就不用再弹了
         .onAppear { ScreenshotIntroNotice.markSeen() }
-        // 直接从设置进来时可能还没查过档位和余额，查一次好写出每张扣几点
-        .task {
-            if let points, points.tierList == nil {
-                await points.refresh()
-            }
-        }
+        // 每张扣几点由服务端定、随时可能调整，每次打开都重新查
+        .task { await points?.refresh() }
         // 从系统设置开完通知回来时刷新
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
@@ -133,7 +131,7 @@ struct ScreenshotShortcutSetupView: View {
             VStack(spacing: 6) {
                 HStack(spacing: 6) {
                     ScreenshotBetaBadge(title: text("shortcut.screenshot.beta"))
-                    if isLocked {
+                    if !isMember {
                         MembershipBadge()
                     }
                 }
@@ -279,19 +277,19 @@ struct ScreenshotShortcutSetupView: View {
         .accessibilityIdentifier("screenshot-ai-note")
     }
 
-    /// AI 识别扣的点数，例如「每张截图扣 4 点 · 余额可截 30 张」；余额不够截一张时后半句用账本红。
+    /// AI 识别扣的点数，例如「每张截图扣 1 点 · 余额可截 120 张」；余额不够截一张时后半句用账本红。
     ///
-    /// 截图记账和快捷语音用同一个模型档位（`AIModelScope.quickVoice`），每张截图算一句。
+    /// 每张扣几点由服务端单独定（`AIPointsStore.pointsPerScreenshot`），和用户选的模型无关。
     /// 没登录、还没取到档位列表时为 nil，只留上面的文字说明；还没取到余额时只写每张扣几点。
     private var aiPointsLine: AttributedString? {
-        guard let points, let pointsPerTurn = points.pointsPerTurn(for: .quickVoice) else { return nil }
+        guard let points, let pointsPerScreenshot = points.pointsPerScreenshot else { return nil }
         var line = AttributedString(AccountLocalization.formatted(
             "shortcut.screenshot.mode.ai.points",
-            value: pointsPerTurn.formatted(.number.locale(locale)),
+            value: pointsPerScreenshot.formatted(.number.locale(locale)),
             locale: locale
         ))
-        guard let balance = points.balance, pointsPerTurn > 0 else { return line }
-        let left = max(balance, 0) / pointsPerTurn
+        guard let balance = points.balance, pointsPerScreenshot > 0 else { return line }
+        let left = max(balance, 0) / pointsPerScreenshot
         line += AttributedString(" · ")
         if left > 0 {
             line += AttributedString(AccountLocalization.formatted(
@@ -317,7 +315,17 @@ struct ScreenshotShortcutSetupView: View {
                 title: text("shortcut.screenshot.setup.create"),
                 detail: text("shortcut.screenshot.setup.create.detail")
             ) {
-                addShortcutButton
+                VStack(alignment: .leading, spacing: 8) {
+                    addShortcutButton
+                    if let freeTrialLine {
+                        Label(freeTrialLine, systemImage: "gift")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("screenshot-shortcut-free-trial")
+                    }
+                }
             }
 
             ScreenshotShortcutStep(
@@ -327,6 +335,12 @@ struct ScreenshotShortcutSetupView: View {
             ) {
                 VStack(alignment: .leading, spacing: 10) {
                     backTapPath
+                    // 最常见的两种设错：绑成了系统自带的「截屏」，或者第一步没加就来这里找
+                    Label(text("shortcut.screenshot.setup.back_tap.pitfall"), systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("screenshot-shortcut-pitfall")
                     Label(text("shortcut.screenshot.setup.action_button"), systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -348,9 +362,14 @@ struct ScreenshotShortcutSetupView: View {
                 detail: text("shortcut.screenshot.setup.use.detail"),
                 isLast: true
             ) {
-                Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(text("shortcut.screenshot.setup.use.buttons"), systemImage: "exclamationmark.circle")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label(text("shortcut.screenshot.setup.use.note"), systemImage: "info.circle")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
         .padding(20)
@@ -363,12 +382,28 @@ struct ScreenshotShortcutSetupView: View {
         }
     }
 
-    /// 截图记账对当前用户是否锁着（不是会员）；没注入会员状态时（预览）不锁。
-    private var isLocked: Bool {
-        !(membership?.isMember ?? true)
+    /// 当前用户是不是会员；没注入会员状态时（预览）按会员处理。
+    private var isMember: Bool {
+        membership?.isMember ?? true
     }
 
-    /// 打开已发布的预设模板；不是会员时换成「开通会员后添加」，点了打开会员页。
+    /// 截图记账对当前用户是否锁着：不是会员，免费次数也用完了。
+    private var isLocked: Bool {
+        !isMember && freeTrial.remaining == 0
+    }
+
+    /// 「立即添加」下面那一行：能先免费试几次、还剩几次，或已经用完；会员不显示。
+    private var freeTrialLine: String? {
+        guard !isMember else { return nil }
+        guard freeTrial.remaining > 0 else { return text("shortcut.screenshot.setup.trial.used_up") }
+        return AccountLocalization.formatted(
+            freeTrial.isUntouched ? "shortcut.screenshot.setup.trial.first" : "shortcut.screenshot.setup.trial.left",
+            value: freeTrial.remaining.formatted(.number.locale(locale)),
+            locale: locale
+        )
+    }
+
+    /// 打开已发布的预设模板；不是会员、免费次数也用完时换成「开通会员后添加」，点了打开会员页。
     /// 新系统显示玻璃效果，iOS 18 保留原生实色按钮。
     @ViewBuilder
     private var addShortcutButton: some View {
