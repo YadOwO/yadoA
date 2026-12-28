@@ -258,6 +258,15 @@ struct BeanShelfTests {
         #expect(sealed.isSealed)
     }
 
+    @Test("封罐送的点数请没登录的人领到 2 月 28 日，3 月起不再请")
+    func sealGiftAvailability() {
+        let gift = BeanJarEdition.newYear.gift
+        #expect(gift.month == "2027-01")
+        #expect(gift.isAvailable(now: date(2027, 1, 10), calendar: calendar))
+        #expect(gift.isAvailable(now: date(2027, 2, 28), calendar: calendar))
+        #expect(!gift.isAvailable(now: date(2027, 3, 1), calendar: calendar))
+    }
+
     @Test("别的月份记得再多也不是特别版")
     func otherMonthsHaveNoEdition() throws {
         let transactions = try (1...20).map { try expense("20", day: 20261200 + $0) }

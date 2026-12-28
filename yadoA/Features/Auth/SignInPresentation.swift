@@ -18,6 +18,9 @@ nonisolated enum SignInReason: Equatable {
     /// 截图记账（敲两下手机背面）时没登录，从快捷指令点「继续」打开 App。
     case screenshotBookkeeping
 
+    /// 没登录时封好了活动月份的罐子，点「登录后领取点数」。
+    case jarGift
+
     /// 登录页上的说明文案键。
     var messageLocalizationKey: String {
         switch self {
@@ -31,6 +34,8 @@ nonisolated enum SignInReason: Equatable {
             "bill_import.signIn.reason"
         case .screenshotBookkeeping:
             "shortcut.screenshot.signIn.message"
+        case .jarGift:
+            "bean.jar.gift.signIn.message"
         }
     }
 
@@ -47,6 +52,8 @@ nonisolated enum SignInReason: Equatable {
             "bill_import.signIn.title"
         case .screenshotBookkeeping:
             "voice.signIn.title"
+        case .jarGift:
+            "bean.jar.gift.signIn"
         }
     }
 }

@@ -12813,6 +12813,29 @@
         }
       }
     },
+    "ai.entry.grant.jarGift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First Jar of the Year Gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐赠送"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐贈送"
+          }
+        }
+      }
+    },
     "ai.entry.grant.ledgerGift" : {
       "comment" : "明细中打开记账礼包的标题",
       "extractionState" : "manual",
@@ -16876,6 +16899,98 @@
         }
       }
     },
+    "bean.jar.gift.claim" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collect %@ AI Points"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收下 %@ 点 AI 点数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收下 %@ 點 AI 點數"
+          }
+        }
+      }
+    },
+    "bean.jar.gift.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ points added"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 点已到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 點已入帳"
+          }
+        }
+      }
+    },
+    "bean.jar.gift.signIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In to Collect Points"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后领取点数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後領取點數"
+          }
+        }
+      }
+    },
+    "bean.jar.gift.signIn.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to collect the AI points for sealing your jar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后，就能领取封罐送的 AI 点数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後，就能領取封罐送的 AI 點數。"
+          }
+        }
+      }
+    },
     "bean.jar.headline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17386,6 +17501,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 月記滿 10 天，這一罐就是新年特別版。"
+          }
+        }
+      }
+    },
+    "bean.shelf.edition.rule.gift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record on 10 days in January and this jar becomes a New Year edition, with %@ AI points for you."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 月记满 10 天，这一罐就是新年特别版，还送 %@ 点 AI 点数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 月記滿 10 天，這一罐就是新年特別版，還送 %@ 點 AI 點數。"
           }
         }
       }
@@ -32719,6 +32857,98 @@
         }
       }
     },
+    "developer.jarGift.done.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset. Open the shelf again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已重置，可以重新打开豆架。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已重置，可以重新打開豆架。"
+          }
+        }
+      }
+    },
+    "developer.jarGift.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev only. Turn it on, then open this month’s jar: one recorded day seals it. With no entries you see the page before sealing."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 环境可用。打开开关，再去豆架点开这个月：记过一天账就会封罐；一天都没记时，看到的是封罐前的样子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有 dev 環境可用。打開開關，再去豆架點開這個月：記過一天帳就會封罐；一天都沒記時，看到的是封罐前的樣子。"
+          }
+        }
+      }
+    },
+    "developer.jarGift.newYear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treat this month as the New Year jar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把这个月当作新年第一罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把這個月當作新年第一罐"
+          }
+        }
+      }
+    },
+    "developer.jarGift.reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start over (also clears check-ins)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从头再来（会清空签到记录）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從頭再來（會清空簽到記錄）"
+          }
+        }
+      }
+    },
     "developer.ledgerGift.done.reset" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33443,6 +33673,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "節日裝飾"
+          }
+        }
+      }
+    },
+    "developer.section.jarGift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year jar test"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐测试"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新年第一罐測試"
           }
         }
       }
