@@ -464,8 +464,10 @@ private struct BeanJarDetailContent: View {
     // MARK: - 封好送的点数
 
     /// 封好这一罐送的点数的状态；没有活动、没登录、还没查到时为 `nil`。
+    /// 登录失效自动退出后，`AIPointsStore` 里可能还留着上一个账号的状态，所以这里要再看一次登录态。
     private var giftStatus: AIJarGiftStatus? {
-        jar.edition.flatMap { points?.jarGiftStatus(month: $0.gift.month) }
+        guard authStore?.isAuthenticated == true, let gift = jar.edition?.gift else { return nil }
+        return points?.jarGiftStatus(month: gift.month)
     }
 
     /// 现在能收下几点：罐子封好、动画播完、还没领过；其余为 `nil`。
