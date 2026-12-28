@@ -174,6 +174,11 @@ struct DeveloperView: View {
                     ScreenshotIntroNotice.shared.presentPreview()
                 }
                 .accessibilityIdentifier("developer-preview-screenshot-intro")
+                // 截图记账的免费次数存在钥匙串里，卸载重装也不清，只能从这里重置
+                Button(text("developer.app.resetScreenshotTrial")) {
+                    ScreenshotFreeTrial.shared.resetForTesting()
+                }
+                .accessibilityIdentifier("developer-reset-screenshot-trial")
                 // 管理后台发的公告；示例写死在 App 里，不联网、不上报、不真的发礼物
                 Button(text("developer.app.previewAnnouncement.feature")) {
                     AnnouncementStore.shared.presentPreview(.previewFeature)

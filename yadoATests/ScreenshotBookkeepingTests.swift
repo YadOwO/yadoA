@@ -76,10 +76,11 @@ struct ScreenshotBookkeepingTests {
         #expect(!didOpenContainer)
     }
 
-    @Test("截图记账是会员功能：不是会员时两种识别方式都不记、不碰账本，改为打开会员页", arguments: [ScreenshotRecognitionMode.ai, .onDevice])
+    @Test("截图记账是会员功能：不是会员、免费次数也用完时两种识别方式都不记、不碰账本，改为打开会员页", arguments: [ScreenshotRecognitionMode.ai, .onDevice])
     func autoBookkeepingRequiresMembership(mode: ScreenshotRecognitionMode) async throws {
         let dependencies = ScreenshotAutoBookkeepingDependencies()
         dependencies.membership = makeMembershipStore(entitlements: [])
+        dependencies.freeTrial = makeFreeTrial(used: ScreenshotFreeTrial.limit)
         var didOpenContainer = false
         let outcome = try await ScreenshotAutoBookkeeper.record(
             imageData(),
@@ -100,6 +101,65 @@ struct ScreenshotBookkeepingTests {
         }
         #expect(!message.isEmpty)
         #expect(!didOpenContainer)
+    }
+
+    @Test("不是会员、还有免费次数：照常放行；这张没记成，不算次数")
+    func freeTrialLetsNonMembersThrough() async throws {
+        let dependencies = ScreenshotAutoBookkeepingDependencies()
+        dependencies.membership = makeMembershipStore(entitlements: [])
+        let freeTrial = makeFreeTrial(used: ScreenshotFreeTrial.limit - 1)
+        dependencies.freeTrial = freeTrial
+        // 过了会员这一关；AI 识别没登记登录状态，接着按「要打开 App」处理
+        let outcome = try await ScreenshotAutoBookkeeper.record(
+            imageData(),
+            dependencies: dependencies,
+            mode: .ai
+        ) {
+            try AccountDataContainer.inMemory()
+        }
+        #expect(outcome == .needsApp(nil))
+        #expect(freeTrial.remaining == 1)
+    }
+
+    @Test("免费试用：记成一张才扣一次，提示下面写还剩几次；最后一次说用完了，没记成的原样返回")
+    func freeTrialCountsOnlyRecordedScreenshots() {
+        let locale = Locale(identifier: "zh-Hans")
+        let freeTrial = makeFreeTrial(used: ScreenshotFreeTrial.limit - 2)
+        func count(_ outcome: ScreenshotAutoBookkeepingOutcome) -> ScreenshotAutoBookkeepingOutcome {
+            ScreenshotAutoBookkeeper.countingFreeTry(outcome, freeTrial: freeTrial, locale: locale)
+        }
+
+        for outcome: ScreenshotAutoBookkeepingOutcome in [
+            .duplicate("记过了", transactionID: nil), .replied("不是付款记录"), .failed("网络不通"), .needsApp(nil), .skipped
+        ] {
+            #expect(count(outcome) == outcome)
+        }
+        #expect(freeTrial.remaining == 2)
+
+        let id = UUID()
+        #expect(count(.recorded("已记 1 笔", transactionID: id, isSingleEntry: true))
+            == .recorded("已记 1 笔\n还能免费试 1 次", transactionID: id, isSingleEntry: true))
+        #expect(count(.recorded("已记 1 笔", transactionID: id, isSingleEntry: true))
+            == .recorded("已记 1 笔\n免费次数用完了", transactionID: id, isSingleEntry: true))
+        #expect(freeTrial.remaining == 0)
+    }
+
+    @Test("免费次数读不出来时不写回去，免得盖掉存着的数字；读得出来以存着的为准")
+    func freeTrialKeepsStoredCountWhenUnreadable() {
+        var stored = 4
+        var isReadable = false
+        let freeTrial = ScreenshotFreeTrial(storage: .init(
+            load: { isReadable ? stored : nil },
+            save: { stored = $0 }
+        ))
+        freeTrial.consume()
+        #expect(stored == 4)
+        #expect(freeTrial.usedCount == 1)
+
+        isReadable = true
+        freeTrial.consume()
+        #expect(stored == 5)
+        #expect(freeTrial.remaining == ScreenshotFreeTrial.limit - 5)
     }
 
     @Test("未登录开通的会员只记在 StoreKit 里：后台没刷新过会员状态也照常放行")
@@ -355,6 +415,12 @@ struct ScreenshotBookkeepingTests {
 
     /// 生成无账单信息的测试图，验证实际解码和参数传递；`overlay` 在蓝底上再画点东西。
     /// 一个没登录、不联网、没有缓存的会员状态；StoreKit 里的有效订阅由参数给。
+    /// 只存在内存里的免费次数。
+    private func makeFreeTrial(used: Int) -> ScreenshotFreeTrial {
+        var stored = used
+        return ScreenshotFreeTrial(storage: .init(load: { stored }, save: { stored = $0 }))
+    }
+
     private func makeMembershipStore(entitlements: [AIStoreSubscriptionEntitlement]) -> MembershipStore {
         let storeKit = FakeMembershipStoreKit()
         storeKit.entitlements = entitlements
