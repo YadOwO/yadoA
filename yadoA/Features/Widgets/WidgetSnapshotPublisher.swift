@@ -58,6 +58,30 @@ enum WidgetSnapshotBuilder {
             catalog: catalog
         ).presentation(for: month)
         let todayGroup = monthPresentation.dayGroups.first { $0.transactionDay == today }
+        // 预记到之后日期的流水按日带进摘要，到了那天或下个月不打开 App 也能算上
+        var upcomingGroups = monthPresentation.dayGroups.filter { $0.transactionDay > today }
+        if let nextMonth = month.adding(months: 1, calendar: gregorian) {
+            let nextTransactions = (try? context.fetch(HomeOverviewPresentation.descriptor(for: nextMonth))) ?? []
+            if !nextTransactions.isEmpty {
+                upcomingGroups += HomeOverviewPresentation(
+                    transactions: nextTransactions,
+                    now: now,
+                    calendar: gregorian,
+                    locale: locale,
+                    catalog: catalog
+                ).presentation(for: nextMonth).dayGroups
+            }
+        }
+        let upcoming = upcomingGroups
+            .map { group in
+                WidgetSnapshot.UpcomingDay(
+                    day: group.transactionDay,
+                    expense: group.expenseTotal,
+                    income: group.incomeTotal,
+                    count: group.rows.count
+                )
+            }
+            .sorted { $0.day < $1.day }
         let recent = recentEntries(in: context, locale: locale, calendar: gregorian, catalog: catalog)
         let budgets = (try? context.fetch(FetchDescriptor<SpendingBudget>())) ?? []
 
@@ -72,6 +96,7 @@ enum WidgetSnapshotBuilder {
             monthExpense: monthPresentation.expenseTotal,
             monthIncome: monthPresentation.incomeTotal,
             monthlyBudget: budgets.first(where: \.isTotal)?.amount,
+            upcoming: upcoming,
             recent: recent,
             categories: quickCategories(in: context, now: now, today: today, calendar: gregorian, locale: locale, catalog: catalog)
         )

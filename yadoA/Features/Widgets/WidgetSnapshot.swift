@@ -67,6 +67,9 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// 每月总预算；没设时为 nil。旧版本 App 写的摘要里没有这一项，也当作没设。
     var monthlyBudget: Decimal?
 
+    /// `day` 之后、直到下个月底预记流水的按日合计；旧版本 App 写的摘要里为 nil，当作没有。
+    var upcoming: [UpcomingDay]?
+
     /// 最近几笔收支，顺序和首页列表一致。
     var recent: [Entry]
 
@@ -76,11 +79,26 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// 写进摘要文件的字段；`hidesAmounts` 是小组件渲染时才定的，不存。
     private enum CodingKeys: String, CodingKey {
         case version, localeIdentifier, currencyCode, hasEntries, isVoiceAvailable
-        case day, todayExpense, todayCount, monthExpense, monthIncome, monthlyBudget, recent, categories
+        case day, todayExpense, todayCount, monthExpense, monthIncome, monthlyBudget, upcoming, recent, categories
     }
 
     /// 生成摘要那天所在的 `YYYYMM`。
     var month: Int { day / 100 }
+
+    /// 预记在之后某一天的收支合计。
+    nonisolated struct UpcomingDay: Codable, Equatable, Sendable {
+        /// 记账日 `YYYYMMDD`。
+        let day: Int
+
+        /// 那一天的支出合计。
+        let expense: Decimal
+
+        /// 那一天的收入合计。
+        let income: Decimal
+
+        /// 那一天记了几笔收支。
+        let count: Int
+    }
 
     /// 一笔收支在小组件上的样子。
     nonisolated struct Entry: Codable, Equatable, Sendable, Identifiable {
@@ -114,7 +132,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         var id: String { key }
     }
 
-    /// 某一刻该显示的「今天」「本月」数字：摘要之后跨了天或跨了月，对应的数字清零。
+    /// 某一刻该显示的「今天」「本月」数字：摘要之后跨了天或跨了月，改用 `upcoming` 里预记到那一天、那个月的合计，没有则为零。
     ///
     /// 小组件的时间线在零点换一条，App 没有打开过也能按新的一天显示。
     /// - Parameters:
@@ -125,12 +143,16 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         let displayDay = Self.dayValue(of: date, calendar: calendar)
         let isSameDay = displayDay == day
         let isSameMonth = displayDay / 100 == month
+        let upcomingDays = upcoming ?? []
+        let upcomingToday = upcomingDays.first { $0.day == displayDay }
+        // 同一个月的合计本来就含这个月里预记的流水，只有跨月时才从 upcoming 里加
+        let upcomingThisMonth = upcomingDays.filter { $0.day / 100 == displayDay / 100 }
         return Figures(
             day: displayDay,
-            todayExpense: isSameDay ? todayExpense : 0,
-            todayCount: isSameDay ? todayCount : 0,
-            monthExpense: isSameMonth ? monthExpense : 0,
-            monthIncome: isSameMonth ? monthIncome : 0
+            todayExpense: isSameDay ? todayExpense : upcomingToday?.expense ?? 0,
+            todayCount: isSameDay ? todayCount : upcomingToday?.count ?? 0,
+            monthExpense: isSameMonth ? monthExpense : upcomingThisMonth.reduce(Decimal.zero) { $0 + $1.expense },
+            monthIncome: isSameMonth ? monthIncome : upcomingThisMonth.reduce(Decimal.zero) { $0 + $1.income }
         )
     }
 

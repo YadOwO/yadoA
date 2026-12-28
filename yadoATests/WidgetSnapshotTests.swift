@@ -80,19 +80,49 @@ struct WidgetSnapshotTests {
         #expect(nextMonth.state == .left(48))
     }
 
+    @Test("预记到之后日期的流水：到了那天算进今天，跨月后算进本月")
+    func figuresCountUpcomingEntries() throws {
+        var snapshot = sampleSnapshot(day: 20260911)
+        snapshot.monthlyBudget = 1_500
+        snapshot.monthExpense = 820
+        snapshot.todayExpense = 20
+        snapshot.upcoming = [
+            WidgetSnapshot.UpcomingDay(day: 20260912, expense: 300, income: 0, count: 1),
+            WidgetSnapshot.UpcomingDay(day: 20261001, expense: 100, income: 0, count: 1)
+        ]
+
+        // 今天之前花了 820 - 300 = 520，剩 980，还有 19 天，每天 51，预记的 300 超了 249
+        let nextDay = snapshot.figures(at: try date(2026, 9, 12, hour: 0), calendar: utcCalendar)
+        #expect(nextDay.todayExpense == 300)
+        #expect(nextDay.todayCount == 1)
+        #expect(nextDay.monthExpense == 820)
+        let budget = try #require(snapshot.budget(at: nextDay))
+        #expect(budget.state == .overToday(249))
+
+        let dayAfter = snapshot.figures(at: try date(2026, 9, 13, hour: 0), calendar: utcCalendar)
+        #expect(dayAfter.todayExpense == 0)
+        #expect(dayAfter.monthExpense == 820)
+
+        let nextMonth = snapshot.figures(at: try date(2026, 10, 1, hour: 0), calendar: utcCalendar)
+        #expect(nextMonth.todayExpense == 100)
+        #expect(nextMonth.monthExpense == 100)
+    }
+
     // MARK: - 摘要文件
 
-    @Test("旧版本写的摘要没有预算这一项，照样读得出来，当作没设")
+    @Test("旧版本写的摘要没有预算、预记合计这两项，照样读得出来，当作没有")
     func storeReadsSnapshotWithoutBudget() throws {
         let url = temporaryFile()
         defer { try? FileManager.default.removeItem(at: url) }
         let encoded = try JSONEncoder().encode(sampleSnapshot(day: 20260915))
         var object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         object["monthlyBudget"] = nil
+        object["upcoming"] = nil
         try JSONSerialization.data(withJSONObject: object).write(to: url)
 
         let snapshot = try #require(WidgetSnapshotStore.read(from: url))
         #expect(snapshot.monthlyBudget == nil)
+        #expect(snapshot.upcoming == nil)
         #expect(snapshot.todayCount == 3)
     }
 
@@ -181,6 +211,37 @@ struct WidgetSnapshotTests {
         #expect(snapshot.recent.map(\.amount) == [12_000, -30, -32])
         #expect(snapshot.recent[1].title == "拿铁")
         #expect(snapshot.currencyCode == "CNY")
+    }
+
+    @Test("预记流水按日带进摘要：只带今天之后、到下个月底的")
+    func builderCarriesUpcomingDays() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let context = ModelContext(container)
+        let accountID = UUID()
+        let base = try date(2026, 9, 15, hour: 8)
+        let today = try expense(.dining, 10, day: 20260915, note: "", savedAt: base, accountID: accountID)
+        let tomorrow = try expense(.dining, 300, day: 20260916, note: "", savedAt: base, accountID: accountID)
+        let nextMonth = try expense(.shopping, 100, day: 20261002, note: "", savedAt: base, accountID: accountID)
+        let tooFar = try expense(.shopping, 50, day: 20261101, note: "", savedAt: base, accountID: accountID)
+        for transaction in [today, tomorrow, nextMonth, tooFar] {
+            context.insert(transaction)
+        }
+        try context.save()
+
+        let snapshot = WidgetSnapshotBuilder.make(
+            in: context,
+            settings: settings(),
+            now: try date(2026, 9, 15, hour: 20),
+            calendar: utcCalendar
+        )
+
+        let expected: [WidgetSnapshot.UpcomingDay] = [
+            WidgetSnapshot.UpcomingDay(day: 20260916, expense: 300, income: 0, count: 1),
+            WidgetSnapshot.UpcomingDay(day: 20261002, expense: 100, income: 0, count: 1)
+        ]
+        #expect(snapshot.upcoming == expected)
+        #expect(snapshot.monthExpense == 310)
+        #expect(snapshot.todayExpense == 10)
     }
 
     @Test("空账本：没有最近几笔，标成还没记账")
