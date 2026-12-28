@@ -37,7 +37,7 @@ nonisolated struct VoiceServerTiming: Codable, Equatable, Sendable {
         /// 耗时（毫秒）。
         let durationMs: Double
 
-        /// 附加说明；模型生成阶段为 token 数，如 `in=3100 out=98`。
+        /// 附加说明；模型生成阶段为 token 数和带了哪几类工具，如 `in=3100 out=98 tools=base+accounts`。
         let detail: String?
 
         /// 阶段种类：去掉序号后的名字，如 `ttft`。
@@ -57,10 +57,19 @@ nonisolated struct VoiceServerTiming: Codable, Equatable, Sendable {
         /// - Parameter key: `in` 或 `out`。
         /// - Returns: token 数；没有时为空。
         func tokens(_ key: String) -> Int? {
-            detail?.split(separator: " ").lazy.compactMap { pair -> Int? in
+            value(key).flatMap { Int($0) }
+        }
+
+        /// 这次调用带了哪几类工具，如 `["base", "accounts"]`，与 yado_ai 的 `loadedGroups` 一致；旧服务端没有时为空数组。
+        var toolGroups: [String] {
+            value("tools")?.split(separator: "+").map(String.init) ?? []
+        }
+
+        /// 附加说明里 `key=value` 的一项。
+        private func value(_ key: String) -> Substring? {
+            detail?.split(separator: " ").lazy.compactMap { pair -> Substring? in
                 let parts = pair.split(separator: "=", maxSplits: 1)
-                guard parts.count == 2, parts[0] == key else { return nil }
-                return Int(parts[1])
+                return parts.count == 2 && parts[0] == key ? parts[1] : nil
             }.first
         }
     }
@@ -74,6 +83,17 @@ nonisolated struct VoiceServerTiming: Codable, Equatable, Sendable {
     /// 全部模型调用的输出 token 数。
     var outputTokens: Int {
         spans.compactMap { $0.tokens("out") }.reduce(0, +)
+    }
+
+    /// 每次模型调用带了哪几类工具，按先后排列；旧服务端没有时为空数组。
+    var toolGroupsByCall: [[String]] {
+        spans.filter { $0.kind == "gen" }.map(\.toolGroups).filter { !$0.isEmpty }
+    }
+
+    /// 是否因为第一次带的工具不够，全部带上又问了一次模型：带的工具比上一次多就是。
+    var didLoadMoreTools: Bool {
+        let groups = toolGroupsByCall
+        return zip(groups, groups.dropFirst()).contains { $0.count < $1.count }
     }
 
     /// 解析 `Server-Timing` 响应头。
