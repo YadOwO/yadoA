@@ -10,6 +10,7 @@ struct YadoWidgetBundle: WidgetBundle {
         SpeakWidget()
         MonthWidget()
         QuickEntryWidget()
+        BudgetWidget()
         VoiceEntryControl()
         NewEntryControl()
         ScreenshotResultActivityWidget()

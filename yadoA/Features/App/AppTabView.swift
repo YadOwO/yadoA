@@ -80,7 +80,7 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 豆架上某个月的一罐：月初明细最上面「11月这一罐盖好了」那一行点进来，见 `BeanShelfHomeHint`。
     case beanJar(HomeMonth)
 
-    /// 每月预算：设了预算以后点首页的汇总框进来。
+    /// 每月预算：设了预算以后点首页的汇总框进来，或点预算小组件进来（没设过时进去就是定预算）。
     case budget
 
     /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
@@ -638,6 +638,7 @@ struct AppTabView: View {
     /// 按小组件、控制中心按钮的意思打开记账页。
     ///
     /// 都先切到记账页。记一笔表单开着时只切过去，不动表单；其他二级页面在单栏时收回一级页面（两栏时一级页面一直在左栏）。
+    /// 预算小组件在记账页里打开预算页，和点首页的汇总框一样。
     /// - Parameter link: 要去的地方。
     private func openFromWidget(_ link: WidgetLink) {
         selectedTab = .home
@@ -670,6 +671,10 @@ struct AppTabView: View {
             } else {
                 widgetRouter.pendingQuickEdit = transactionID
             }
+        case .budget:
+            // 盖在最上面的聊天页先收起，不然预算页被它挡住；已经在预算页时路径不变，停在原处
+            voice.isChatPresented = false
+            homePath = TabSplitPath.opening(HomeRoute.budget)
         }
     }
 

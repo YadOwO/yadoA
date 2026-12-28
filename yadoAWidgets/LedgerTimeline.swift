@@ -15,16 +15,20 @@ struct LedgerEntry: TimelineEntry {
     }
 }
 
-/// 三个桌面小组件共用的时间线：读 App 写的摘要，零点换一条，让「今天」「本月」按新的日子显示。
+/// 几个小组件共用的时间线：读 App 写的摘要，零点换一条，让「今天」「本月」按新的日子显示。
 struct LedgerTimelineProvider: TimelineProvider {
+    /// 添加小组件时的预览要不要有预算才用真实数据；预算小组件用，没设预算时预览给示例，看得出长什么样。
+    var previewNeedsBudget = false
+
     func placeholder(in context: Context) -> LedgerEntry {
         LedgerEntry(date: .now, snapshot: .sample)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (LedgerEntry) -> Void) {
-        // 添加小组件时的预览：还没记过账就给示例数据，看得出长什么样
+        // 添加小组件时的预览：还没记过账（预算小组件是还没设预算）就给示例数据，看得出长什么样
         let stored = WidgetSnapshotStore.read()
-        let snapshot = context.isPreview && stored?.hasEntries != true ? WidgetSnapshot.sample : (stored ?? .empty)
+        let hasContent = previewNeedsBudget ? stored?.monthlyBudget != nil : stored?.hasEntries == true
+        let snapshot = context.isPreview && !hasContent ? WidgetSnapshot.sample : (stored ?? .empty)
         completion(LedgerEntry(date: .now, snapshot: snapshot))
     }
 
@@ -64,16 +68,21 @@ extension WidgetSnapshot {
         let locale = Locale.current
         let text = { (key: String) in WidgetText.string(key, locale: locale) }
         let currency = locale.currency?.identifier ?? "CNY"
+        let day = WidgetSnapshot.dayValue(of: .now)
+        // 预算按今天是几号倒推，哪天看预览都是今天还能花 50
+        let daysLeft = BudgetToday.dayCount(ofMonthContaining: day) - day % 100 + 1
+        let budget = Decimal(3_396.5) + Decimal(136 * daysLeft)
         return WidgetSnapshot(
             localeIdentifier: locale.identifier,
             currencyCode: currency,
             hasEntries: true,
             isVoiceAvailable: true,
-            day: WidgetSnapshot.dayValue(of: .now),
+            day: day,
             todayExpense: 86,
             todayCount: 3,
             monthExpense: 3_482.5,
             monthIncome: 12_000,
+            monthlyBudget: budget,
             recent: [
                 Entry(id: UUID(), title: text("widget.sample.lunch"), symbolName: "fork.knife", amount: -32, currencyCode: currency),
                 Entry(id: UUID(), title: text("widget.sample.latte"), symbolName: "cup.and.saucer", amount: -30, currencyCode: currency),

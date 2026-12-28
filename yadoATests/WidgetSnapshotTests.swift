@@ -15,7 +15,8 @@ struct WidgetSnapshotTests {
             .voice,
             .newEntry(categoryKey: nil),
             .newEntry(categoryKey: "dining"),
-            .entry(try #require(UUID(uuidString: "6E1F7C3A-1D2B-4C5D-8E9F-0A1B2C3D4E5F")))
+            .entry(try #require(UUID(uuidString: "6E1F7C3A-1D2B-4C5D-8E9F-0A1B2C3D4E5F"))),
+            .budget
         ]
         for link in links {
             #expect(WidgetLink(url: link.url) == link)
@@ -54,7 +55,46 @@ struct WidgetSnapshotTests {
         #expect(laterSameMonth.monthExpense == 3_482.5)
     }
 
+    @Test("预算：过了零点按剩下的钱重新平分，到了下个月从头算；没设预算时没有")
+    func budgetRollsOverAcrossDayAndMonth() throws {
+        var snapshot = sampleSnapshot(day: 20260911)
+        #expect(snapshot.budget(at: snapshot.figures(at: try date(2026, 9, 11, hour: 9), calendar: utcCalendar)) == nil)
+
+        // 昨天为止花了 500，今天花了 20，9 月还有 20 天
+        snapshot.monthlyBudget = 1_500
+        snapshot.monthExpense = 520
+        snapshot.todayExpense = 20
+        func budget(on date: Date) throws -> BudgetToday {
+            try #require(snapshot.budget(at: snapshot.figures(at: date, calendar: utcCalendar)))
+        }
+        #expect(try budget(on: date(2026, 9, 11, hour: 23)).state == .left(30))
+
+        // 剩 980，还有 19 天
+        let nextDay = try budget(on: date(2026, 9, 12, hour: 0))
+        #expect(nextDay.daysLeft == 19)
+        #expect(nextDay.state == .left(51))
+
+        let nextMonth = try budget(on: date(2026, 10, 1, hour: 0))
+        #expect(nextMonth.dayCount == 31)
+        #expect(nextMonth.spent == 0)
+        #expect(nextMonth.state == .left(48))
+    }
+
     // MARK: - 摘要文件
+
+    @Test("旧版本写的摘要没有预算这一项，照样读得出来，当作没设")
+    func storeReadsSnapshotWithoutBudget() throws {
+        let url = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let encoded = try JSONEncoder().encode(sampleSnapshot(day: 20260915))
+        var object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        object["monthlyBudget"] = nil
+        try JSONSerialization.data(withJSONObject: object).write(to: url)
+
+        let snapshot = try #require(WidgetSnapshotStore.read(from: url))
+        #expect(snapshot.monthlyBudget == nil)
+        #expect(snapshot.todayCount == 3)
+    }
 
     @Test("摘要写进文件再读出来一样；内容没变时不重写")
     func storeWritesOnlyChanges() throws {
@@ -200,6 +240,24 @@ struct WidgetSnapshotTests {
             .filter { !used.contains($0) }
             .prefix(2)
         #expect(keys == used + filler)
+    }
+
+    @Test("每月总预算带进摘要，分类预算不算")
+    func builderCarriesMonthlyBudget() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let repository = LocalBudgetRepository(container: container)
+        func snapshot() throws -> WidgetSnapshot {
+            WidgetSnapshotBuilder.make(
+                in: ModelContext(container),
+                settings: settings(),
+                now: try date(2026, 9, 15, hour: 20),
+                calendar: utcCalendar
+            )
+        }
+        try repository.setBudget(500, categoryKey: "dining")
+        #expect(try snapshot().monthlyBudget == nil)
+        try repository.setBudget(6_000, categoryKey: nil)
+        #expect(try snapshot().monthlyBudget == 6_000)
     }
 
     @Test("设置原样带进摘要")

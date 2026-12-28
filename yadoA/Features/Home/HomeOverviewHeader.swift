@@ -346,7 +346,7 @@ private struct HomeSummaryColumn: View {
     /// 是否为收入列，用于稳定生成自动化标识。
     let isIncome: Bool
 
-    /// 金额下面的一行小字：设了预算时写还能花多少、每天约多少；为 `nil` 时不占位置。
+    /// 金额下面的一行小字：设了预算时写这个月、今天还能花多少；为 `nil` 时不占位置。
     var note: String?
 
     /// 小字是否写成红的（花超了）。
