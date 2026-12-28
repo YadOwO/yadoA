@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// 最近若干句 AI 记账的过程内容，保存在本机缓存目录，供「我的 → 开发 → AI 过程」翻看。
 ///
