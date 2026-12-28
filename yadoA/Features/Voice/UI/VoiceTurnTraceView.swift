@@ -70,17 +70,22 @@ struct VoiceTurnTraceView: View {
         }
     }
 
-    /// 一次请求：工具调用、追问或回复，标题带耗时，第二行是模型读写了多少 token。
+    /// 一次请求：工具调用、追问或回复，标题带耗时，下面是带了哪几类工具、模型读写了多少 token。
     private func stepSection(_ request: VoiceRequestTiming) -> some View {
         let step = trace?.steps.first { $0.requestIndex == request.index }
+        let details = [toolGroupSummary(request), tokenSummary(request)].compactMap { $0 }
         return Section(stepTitle(request)) {
-            if let tokens = tokenSummary(request) {
-                Text(tokens)
+            if !details.isEmpty {
+                Text(details.joined(separator: "\n"))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            if modelCallCount(request) > 1 {
+            if request.server?.didLoadMoreTools == true {
+                Label(text("voice.trace.toolsLoaded"), systemImage: "plus.circle")
+                    .font(.subheadline)
+            }
+            if retryCount(request) > 0 {
                 Label(text("voice.trace.retried"), systemImage: "arrow.counterclockwise")
                     .font(.subheadline)
             }
@@ -133,9 +138,18 @@ struct VoiceTurnTraceView: View {
         return "\(title) · \(VoiceTimingBreakdown.format(request.durationMs))"
     }
 
-    /// 这一步服务端调了几次模型；大于 1 说明第一次的回答没通过检查。
-    private func modelCallCount(_ request: VoiceRequestTiming) -> Int {
-        request.server?.spans.filter { $0.kind == "gen" }.count ?? 0
+    /// 这一步因为回答没通过检查重做了几次；为了多带工具再问的那一次不算。
+    private func retryCount(_ request: VoiceRequestTiming) -> Int {
+        guard let server = request.server else { return 0 }
+        let callCount = server.spans.filter { $0.kind == "gen" }.count
+        return callCount - 1 - (server.didLoadMoreTools ? 1 : 0)
+    }
+
+    /// 如「带的工具：流水、账户」，取最后一次调用带的；旧服务端没给时为空。
+    private func toolGroupSummary(_ request: VoiceRequestTiming) -> String? {
+        guard let groups = request.server?.toolGroupsByCall.last else { return nil }
+        let names = groups.map { text("voice.trace.toolGroup.\($0)") }.joined(separator: text("voice.trace.toolGroup.separator"))
+        return String(format: text("voice.trace.toolGroups"), locale: locale, names)
     }
 
     /// 模型读了、写了多少 token，重做的也算进去；服务端没给时为空。

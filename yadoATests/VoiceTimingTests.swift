@@ -87,6 +87,25 @@ struct VoiceTimingTests {
         #expect(VoiceTimingStore(fileURL: url).records.isEmpty)
     }
 
+    @Test("耗时头里带了哪几类工具：比上一次多说明工具没带够、又问了一次；旧服务端没有时为空")
+    func parsesToolGroups() throws {
+        let loaded = try #require(VoiceServerTiming.parse(
+            #"gen-1;dur=300;desc="in=4900 out=26 tools=base", gen-2;dur=400;desc="in=12100 out=70 tools=base+accounts+recurring", total;dur=900"#
+        ))
+        #expect(loaded.toolGroupsByCall == [["base"], ["base", "accounts", "recurring"]])
+        #expect(loaded.didLoadMoreTools)
+        #expect(loaded.outputTokens == 96)
+
+        let retried = try #require(VoiceServerTiming.parse(
+            #"gen-1;dur=300;desc="in=4900 out=26 tools=base", gen-2;dur=400;desc="in=5000 out=70 tools=base", total;dur=900"#
+        ))
+        #expect(!retried.didLoadMoreTools)
+
+        let old = try #require(VoiceServerTiming.parse(#"gen-1;dur=300;desc="in=3100 out=98", total;dur=900"#))
+        #expect(old.toolGroupsByCall.isEmpty)
+        #expect(!old.didLoadMoreTools)
+    }
+
     @Test("AI 过程记录写入文件后可重新读出，清空时文件一起删掉")
     func storesTraces() throws {
         let url = FileManager.default.temporaryDirectory
