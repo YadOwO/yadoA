@@ -836,7 +836,8 @@ enum ScreenshotAutoBookkeeper {
             if recognized == nil { recognized = await job.recognizeText(job.imageData) }
             return try await recordLocally(lines: recognized ?? [], typedAmount: amount, job: job)
         case .useAI:
-            return try await record(
+            // 会员和免费次数在最外层的 `record` 已经查过，那里也会统一扣一次；这里再走 `record` 会扣两次
+            return try await recordAllowed(
                 job.imageData,
                 dependencies: job.dependencies,
                 duplicates: job.duplicates,
@@ -844,7 +845,8 @@ enum ScreenshotAutoBookkeeper {
                 asker: asker,
                 habits: job.habits,
                 openContainer: { job.container },
-                recognizeText: job.recognizeText
+                recognizeText: job.recognizeText,
+                locale: job.locale
             )
         case .openApp:
             return .needsApp(nil)
