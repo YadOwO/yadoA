@@ -121,12 +121,17 @@ private struct VoiceTimingRowView: View {
     }
 }
 
-/// 「我的 → 开发 → 语音耗时」：最近若干句的耗时，可逐句展开、导出成文本或清空。
+/// 「我的 → 开发 → AI 过程」：最近若干句，点进去看这句话的每一步（`VoiceTurnTraceView`）；耗时可导出成文本，也可全部清空。
+///
+/// 导出的只有耗时，不含用户说的话。
 struct VoiceTimingHistoryView: View {
     @Environment(\.locale) private var locale
 
     /// 耗时记录。
     var store: VoiceTimingStore = .shared
+
+    /// 过程内容，按标识和耗时记录对上。
+    var traceStore: VoiceTraceStore = .shared
 
     /// 是否在确认清空。
     @State private var isClearConfirmationPresented = false
@@ -145,18 +150,10 @@ struct VoiceTimingHistoryView: View {
                     }
                     Section {
                         ForEach(records) { record in
-                            DisclosureGroup {
-                                VoiceTimingRowsView(rows: VoiceTimingBreakdown.rows(for: record, locale: locale))
-                                    .padding(.vertical, 4)
+                            NavigationLink {
+                                VoiceTurnTraceView(timing: record, trace: traceStore.record(id: record.id))
                             } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(VoiceTimingBreakdown.summary(for: record, locale: locale))
-                                        .font(.subheadline.weight(.medium))
-                                        .monospacedDigit()
-                                    Text(record.recordedAt.formatted(date: .abbreviated, time: .standard))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
+                                row(record)
                             }
                         }
                     }
@@ -185,7 +182,26 @@ struct VoiceTimingHistoryView: View {
             isPresented: $isClearConfirmationPresented,
             titleVisibility: .visible
         ) {
-            Button(text("voice.timing.history.clear"), role: .destructive) { store.clear() }
+            Button(text("voice.timing.history.clear"), role: .destructive) {
+                store.clear()
+                traceStore.clear()
+            }
+        }
+    }
+
+    /// 一句话的一行：说的话（截图、图片写来源，没留下内容的不写），下面是耗时概要和时间。
+    private func row(_ record: VoiceTurnTiming) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let trace = traceStore.record(id: record.id) {
+                Text(trace.userText.isEmpty ? text("voice.trace.source.\(trace.source.rawValue)") : trace.userText)
+                    .lineLimit(2)
+            }
+            Text(VoiceTimingBreakdown.summary(for: record, locale: locale))
+                .font(.subheadline)
+                .monospacedDigit()
+            Text(record.recordedAt.formatted(date: .abbreviated, time: .standard))
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 

@@ -55,7 +55,7 @@ nonisolated enum AuthConfig {
         /// 这套环境的语音会话卡片上，耗时概要那一行能不能点开整棵耗时树（`VoiceTurnTimingView`）。
         ///
         /// 耗时概要本身只在 DEBUG 包和 TestFlight 包显示（`VoiceTimingFeature.isSummaryVisible`），这里只管能不能展开：
-        /// 线上环境（DebugProd、TestFlight 包）只留总耗时，免得卡片被耗时明细撑高；要逐步细看去「开发 → 语音耗时」。
+        /// 线上环境（DebugProd、TestFlight 包）只留总耗时，免得卡片被耗时明细撑高；要逐步细看去「开发 → AI 过程」。
         let isVoiceTimingDetailAvailable: Bool
 
         /// 截图记账设置页「立即添加」打开的快捷指令模板（iCloud 共享链接），点开后系统直接显示「添加快捷指令」。
