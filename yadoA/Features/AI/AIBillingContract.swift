@@ -773,8 +773,37 @@ nonisolated struct AIImproveGiftStatus: Decodable, Equatable, Sendable {
     let points: Int
 }
 
-/// 领「帮忙改进 AI」赠点的结果，`POST /v1/billing/ai-improve-gift` 的响应。
-nonisolated struct AIImproveGiftResult: Decodable, Equatable, Sendable {
+/// 封罐赠点的状态，`GET /v1/billing/jar-gift` 的响应。罐子封没封好由本机账本判断，服务端不知道。
+nonisolated struct AIJarGiftStatus: Decodable, Equatable, Sendable {
+    /// 哪个活动月份的罐子，`YYYY-MM`。
+    let month: String
+
+    /// 罐子封好能领的点数。
+    let points: Int
+
+    /// 这个账号领过没有；每个账号每个活动只送一次。
+    let isClaimed: Bool
+
+    /// 现在在不在能领的时间里。
+    let isOpen: Bool
+
+    /// 领取是不是已经结束。
+    let isEnded: Bool
+
+    /// 罐子封好的话，现在点一下就能领。
+    var isClaimable: Bool { isOpen && !isClaimed }
+
+    /// 还值得跟用户提送点：没领过、也没结束。
+    var isPromised: Bool { !isClaimed && !isEnded }
+
+    /// 领过以后的样子。
+    var claimed: AIJarGiftStatus {
+        AIJarGiftStatus(month: month, points: points, isClaimed: true, isOpen: isOpen, isEnded: isEnded)
+    }
+}
+
+/// 领一份只送一次的点数的结果，`POST /v1/billing/ai-improve-gift`、`POST /v1/billing/jar-gift` 的响应。
+nonisolated struct AIOneTimeGiftResult: Decodable, Equatable, Sendable {
     /// 送的点数。
     let points: Int
 
@@ -1228,6 +1257,9 @@ extension AICreditEntry {
     /// 打开「帮忙改进 AI」送的点数的原因标签，与 yado_ai `AI_IMPROVE_GIFT_REASON` 一致。
     static let improveGiftReason = "ai_improve_gift"
 
+    /// 封好活动月份的罐子送的点数的原因标签，与 yado_ai `JAR_GIFT_REASON` 一致。
+    static let jarGiftReason = "jar_gift"
+
     /// 每日签到赠送的原因标签，与 yado_ai 签到发放写入的流水 reason 一致。
     static let dailyCheckInReason = "daily_check_in"
 
@@ -1301,6 +1333,8 @@ extension AICreditEntry {
                 "ai.entry.grant.announcementGift"
             } else if reason == improveGiftReason {
                 "ai.entry.grant.improveGift"
+            } else if reason == jarGiftReason {
+                "ai.entry.grant.jarGift"
             } else if let giftTier = AICheckInGiftTier(entryReason: reason) {
                 giftTier.entryTitleKey
             } else {

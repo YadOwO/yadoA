@@ -36,7 +36,7 @@ struct SignInPresentationTests {
         #expect(!presentation.isPresented)
     }
 
-    @Test("每个原因的弹窗标题和说明都有中英文案", arguments: [SignInReason.voiceBookkeeping, .feedback, .checkIn, .billImport, .screenshotBookkeeping])
+    @Test("每个原因的弹窗标题和说明都有中英文案", arguments: [SignInReason.voiceBookkeeping, .feedback, .checkIn, .billImport, .screenshotBookkeeping, .jarGift])
     func promptCopyIsLocalized(reason: SignInReason) {
         for identifier in ["zh-Hans", "en"] {
             let locale = Locale(identifier: identifier)

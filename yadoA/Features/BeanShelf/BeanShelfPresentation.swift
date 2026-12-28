@@ -5,7 +5,11 @@ import Foundation
 /// 只看账本里这个月有几天记过账，不另外存「拿到了没有」：以后补记也算，删到不够天数会变回普通罐子，换手机、恢复备份后也还在。
 struct BeanJarEdition: Equatable {
     /// 新年第一罐：2027 年 1 月记满 10 天。
-    static let newYear = BeanJarEdition(month: HomeMonth(year: 2027, month: 1)!, requiredDays: 10)
+    static let newYear = BeanJarEdition(
+        month: HomeMonth(year: 2027, month: 1)!,
+        requiredDays: 10,
+        gift: BeanJarGift(month: "2027-01", lastDay: 20_270_228)
+    )
 
     /// 全部活动月份。
     static let all = [newYear]
@@ -16,11 +20,17 @@ struct BeanJarEdition: Equatable {
     /// 要记满几天。
     let requiredDays: Int
 
+    /// 封好送的点数。
+    let gift: BeanJarGift
+
     /// 某个月的活动；没有活动时为 `nil`。
     ///
     /// - Parameter month: 自然年月。
     static func edition(for month: HomeMonth) -> BeanJarEdition? {
-        all.first { $0.month == month }
+        #if DEBUG
+        if let edition = BeanJarEditionDebug.edition, edition.month == month { return edition }
+        #endif
+        return all.first { $0.month == month }
     }
 
     /// 某个月已经封好的特别版；没有活动或没记满时为 `nil`。
@@ -39,6 +49,49 @@ struct BeanJarEdition: Equatable {
         max(0, requiredDays - recordedDays)
     }
 }
+
+/// 封好活动月份的罐子送的一份 AI 点数。送几点、领过没有以服务端为准（`AIPointsStore.refreshJarGift`），
+/// 这里只写查哪一份，和没登录时提醒到哪天。
+struct BeanJarGift: Equatable {
+    /// 服务端认的活动月份，`YYYY-MM`，和 yado_ai `BILLING_CONFIG.jarGifts` 对应。
+    let month: String
+
+    /// 能领的最后一天 `YYYYMMDD`；过了以后不再请没登录的人去登录领取。
+    let lastDay: Int
+
+    /// 今天还在不在能领的日子里。
+    ///
+    /// - Parameters:
+    ///   - now: 现在。
+    ///   - calendar: 提供时区的日历。
+    func isAvailable(now: Date = .now, calendar: Calendar = .current) -> Bool {
+        TransactionDay.encode(now, calendar: TransactionDay.gregorianCalendar(basedOn: calendar)) <= lastDay
+    }
+}
+
+#if DEBUG
+/// 「开发」页测封罐用的开关，只在开发包里有。
+enum BeanJarEditionDebug {
+    /// 「把这个月当作新年第一罐」的存储键。
+    static let storageKey = "developer.beanJar.treatsCurrentMonthAsNewYear"
+
+    /// 打开时，这个月记过一天账就封罐，领的还是新年第一罐那份点数；没打开时为 `nil`。
+    static var edition: BeanJarEdition? {
+        guard UserDefaults.standard.bool(forKey: storageKey) else { return nil }
+        return BeanJarEdition(
+            month: HomeMonth.containing(.now, calendar: .current),
+            requiredDays: 1,
+            gift: BeanJarEdition.newYear.gift
+        )
+    }
+
+    /// 忘掉播过的封罐动画和看过的罐子，可以从头再走一遍。
+    static func reset() {
+        UserDefaults.standard.removeObject(forKey: BeanJarCeremonyStore.key)
+        UserDefaults.standard.removeObject(forKey: BeanShelfHomeHint.seenKey)
+    }
+}
+#endif
 
 /// 豆架上的一罐：一个自然月，记过账的一天一颗豆。按年月当名字。
 struct BeanShelfJar: Identifiable, Equatable {

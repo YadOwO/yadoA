@@ -4,7 +4,7 @@ import SwiftUI
 /// 点开豆架上的一罐：大罐子和几条小字，左右滑动看别的月份，下面能进那个月的报告、能分享。
 ///
 /// 活动月份（`BeanJarEdition`）还没记满时，这一页就是活动页：右边一天一笔，按钮是「记一笔」；
-/// 记满后第一次打开时，盖子落下、贴上封条、盖上红印。
+/// 记满后第一次打开时，盖子落下、贴上封条、盖上红印，然后页底可以收下送的 AI 点数。
 struct BeanJarPage: View {
     /// 架上的罐子，和豆架共用，点开时不用重读。
     private let store = BeanShelfStore.shared
@@ -134,6 +134,12 @@ private struct BeanJarDetailContent: View {
     @Environment(\.beanShelfNavigation) private var navigation
     /// 是不是正停在这一页；封罐动画等滑到了才播。
     @Environment(\.isBeanJarSelected) private var isSelected
+    /// 当前账号的 AI 点数，领封罐送的点数用；预览中没有注入时为 nil。
+    @Environment(AIPointsStore.self) private var points: AIPointsStore?
+    /// 登录状态；预览中没有注入时为 nil。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
+    /// 打开登录页；预览中没有注入时为 nil。
+    @Environment(SignInPresentation.self) private var signInPresentation: SignInPresentation?
 
     /// 哪一罐。
     let jar: BeanShelfJar
@@ -155,6 +161,15 @@ private struct BeanJarDetailContent: View {
 
     /// 红印落下的次数，用来震一下。
     @State private var stampCount = 0
+
+    /// 封罐动画播完了没有；播完才拿出送的点数，不和动画抢。
+    @State private var isCeremonyDone: Bool
+
+    /// 是不是正在领点数；用来拦住重复点击。
+    @State private var isClaimingGift = false
+
+    /// 点数到账、没领成时的轻提示。
+    @State private var toast: AppToast?
 
     /// 正在分享的图；不为空时打开分享页。
     @State private var shareContent: BillShareContent?
@@ -182,6 +197,7 @@ private struct BeanJarDetailContent: View {
         // 还没播过封罐动画的特别版先开着盖，免得一打开先闪一下封好的样子
         let waitsForCeremony = jar.edition != nil && !BeanJarCeremonyStore.hasPlayed(jar.id)
         _ceremony = State(initialValue: waitsForCeremony ? 0 : 1)
+        _isCeremonyDone = State(initialValue: !waitsForCeremony)
     }
 
     var body: some View {
@@ -213,7 +229,12 @@ private struct BeanJarDetailContent: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(content) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bean-jar-\(jar.id)")
+        .appToast($toast)
         .task(id: isSelected && jar.isSealed) { await playCeremonyIfNeeded() }
+        .task(id: needsGiftStatus) {
+            guard needsGiftStatus, let gift = jar.edition?.gift else { return }
+            await points?.refreshJarGift(month: gift.month)
+        }
         .task(id: isSelected) {
             // 看过这一罐了，首页那一行不用再提醒
             guard isSelected else { return }
@@ -265,7 +286,12 @@ private struct BeanJarDetailContent: View {
                 jar.recordedDays.formatted(.number.locale(locale))
             )
         }
-        if jar.daysLeftToSeal != nil { return shelfText.string("bean.shelf.edition.rule") }
+        if jar.daysLeftToSeal != nil {
+            guard let giftStatus, giftStatus.isPromised else { return shelfText.string("bean.shelf.edition.rule") }
+            return AccountLocalization.formatted(
+                "bean.shelf.edition.rule.gift", value: pointsText(giftStatus.points), locale: locale
+            )
+        }
         if jar.days.isEmpty { return shelfText.string("bean.jar.empty.caption") }
         // 看结余时有豆子带颜色，这个月的也要先说清楚颜色是什么意思
         if jar.isCurrent, !measure.isBalance { return shelfText.string("bean.jar.current.caption") }
@@ -388,13 +414,29 @@ private struct BeanJarDetailContent: View {
     }
 
     /// 页底的按钮：活动还没记满、这个月还没有豆时是「记一笔」，其余是「分享」。
+    /// 封好的特别版还有点数没领时，「收下 100 点」在上、「分享」在下；没登录时反过来，不拿登录挡着分享。
     @ViewBuilder
     private func actionBar(_ content: BillShareContent?) -> some View {
         if let content, jar.daysLeftToSeal == nil {
-            Button(shelfText.string("bill.share.title")) { shareContent = content }
-                .buttonStyle(OnboardingPrimaryButtonStyle())
-                .accessibilityIdentifier("bean-jar-share")
-                .ledgerBottomBar()
+            VStack(spacing: 4) {
+                if let claimablePoints {
+                    claimButton(claimablePoints)
+                    secondaryButton("bill.share.title", identifier: "bean-jar-share") { shareContent = content }
+                } else {
+                    Button(shelfText.string("bill.share.title")) { shareContent = content }
+                        .buttonStyle(OnboardingPrimaryButtonStyle())
+                        .accessibilityIdentifier("bean-jar-share")
+                    if offersGiftSignIn {
+                        secondaryButton("bean.jar.gift.signIn", identifier: "bean-jar-gift-sign-in") {
+                            ReviewPromptStore.shared.discardSeenJar()
+                            signInPresentation?.present(reason: .jarGift)
+                        }
+                    }
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: claimablePoints)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: offersGiftSignIn)
+            .ledgerBottomBar()
         } else if jar.isCurrent, let navigation {
             Button(shelfText.string("expense.entry.action")) {
                 ReviewPromptStore.shared.discardSeenJar()
@@ -406,6 +448,79 @@ private struct BeanJarDetailContent: View {
         }
     }
 
+    /// 主按钮下面的一个文字按钮。
+    private func secondaryButton(_ key: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(shelfText.string(key))
+                .font(.body.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - 封好送的点数
+
+    /// 封好这一罐送的点数的状态；没有活动、没登录、还没查到时为 `nil`。
+    /// 登录失效自动退出后，`AIPointsStore` 里可能还留着上一个账号的状态，所以这里要再看一次登录态。
+    private var giftStatus: AIJarGiftStatus? {
+        guard authStore?.isAuthenticated == true, let gift = jar.edition?.gift else { return nil }
+        return points?.jarGiftStatus(month: gift.month)
+    }
+
+    /// 现在能收下几点：罐子封好、动画播完、还没领过；其余为 `nil`。
+    private var claimablePoints: Int? {
+        guard jar.isSealed, isCeremonyDone, let giftStatus, giftStatus.isClaimable else { return nil }
+        return giftStatus.points
+    }
+
+    /// 要不要请没登录的人去登录领取。
+    private var offersGiftSignIn: Bool {
+        guard jar.isSealed, isCeremonyDone, signInPresentation != nil, authStore?.isAuthenticated == false else { return false }
+        return jar.edition?.gift.isAvailable(calendar: calendar) == true
+    }
+
+    /// 要不要查这份点数：停在活动的罐子上、登录了才查；中途去登录，回来时再查。
+    private var needsGiftStatus: Bool {
+        isSelected && (jar.isSealed || jar.daysLeftToSeal != nil) && authStore?.isAuthenticated == true
+    }
+
+    /// 「收下 100 点 AI 点数」。
+    private func claimButton(_ claimable: Int) -> some View {
+        Button {
+            Task { await claimGift() }
+        } label: {
+            if isClaimingGift {
+                ProgressView().tint(Color(.onAccent))
+            } else {
+                Text(AccountLocalization.formatted("bean.jar.gift.claim", value: pointsText(claimable), locale: locale))
+            }
+        }
+        .buttonStyle(OnboardingPrimaryButtonStyle(isLoading: isClaimingGift))
+        .disabled(isClaimingGift)
+        .accessibilityIdentifier("bean-jar-gift-claim")
+    }
+
+    /// 收下点数，到账和没领成都说一声。
+    private func claimGift() async {
+        guard !isClaimingGift, let points, let gift = jar.edition?.gift else { return }
+        isClaimingGift = true
+        defer { isClaimingGift = false }
+        switch await points.claimJarGift(month: gift.month) {
+        case let .success(claimed):
+            toast = .success(AccountLocalization.formatted("bean.jar.gift.done", value: pointsText(claimed), locale: locale))
+        case .failure:
+            toast = .error(shelfText.string("announcement.gift.failed"))
+        }
+    }
+
+    /// 点数按界面语言写。
+    private func pointsText(_ value: Int) -> String {
+        value.formatted(.number.locale(locale))
+    }
+
     // MARK: - 封罐
 
     /// 特别版第一次被看到时播一遍封罐；每个活动只播一次，开了「减弱动态效果」时直接是封好的样子。
@@ -414,11 +529,13 @@ private struct BeanJarDetailContent: View {
         guard isSelected, jar.isSealed else { return }
         guard !BeanJarCeremonyStore.hasPlayed(jar.id) else {
             ceremony = 1
+            isCeremonyDone = true
             return
         }
         guard !reduceMotion else {
             BeanJarCeremonyStore.markPlayed(jar.id)
             ceremony = 1
+            isCeremonyDone = true
             stampCount += 1
             return
         }
@@ -435,6 +552,7 @@ private struct BeanJarDetailContent: View {
         try? await Task.sleep(for: .milliseconds(Int(Self.ceremonyDuration * 1000) - 60))
         guard !Task.isCancelled else { return }
         stampCount += 1
+        isCeremonyDone = true
     }
 }
 

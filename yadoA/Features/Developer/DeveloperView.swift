@@ -33,6 +33,12 @@ struct DeveloperView: View {
     /// 当作这个月已经记满天数，不用真的记七天就有记账礼包，见 `LedgerGiftDebug`。
     @AppStorage(LedgerGiftDebug.fullMonthKey) private var treatsLedgerMonthAsFull = false
 
+    /// 把这个月当作新年第一罐，见 `BeanJarEditionDebug`。
+    @AppStorage(BeanJarEditionDebug.storageKey) private var treatsMonthAsNewYearJar = false
+
+    /// 最近一次封罐测试操作的结果，显示在这一组的脚注里。
+    @State private var jarGiftToolResult: String?
+
     /// 评分弹窗记下的状态文字；评分状态存在 UserDefaults 里，每次操作后重新取。
     @State private var reviewPromptDescription = ""
 
@@ -104,6 +110,7 @@ struct DeveloperView: View {
             if AppEnvironment.current == .dev, let aiPoints {
                 checkInToolsSection(aiPoints)
                 ledgerGiftToolsSection(aiPoints)
+                jarGiftToolsSection(aiPoints)
             }
 
             budgetToolsSection
@@ -331,6 +338,32 @@ struct DeveloperView: View {
         }
     }
 
+    /// 封罐和赠点测试：把这个月当作新年第一罐，从头再走一遍。
+    ///
+    /// - Parameter aiPoints: 当前账号的 AI 点数。
+    private func jarGiftToolsSection(_ aiPoints: AIPointsStore) -> some View {
+        Section {
+            Toggle(text("developer.jarGift.newYear"), isOn: $treatsMonthAsNewYearJar)
+                .accessibilityIdentifier("developer-jar-gift-new-year")
+
+            Button(text("developer.jarGift.reset"), role: .destructive) {
+                resetJarGift(aiPoints)
+            }
+            .disabled(isResettingCheckIn)
+            .accessibilityIdentifier("developer-jar-gift-reset")
+        } header: {
+            Text(text("developer.section.jarGift"))
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if let jarGiftToolResult {
+                    Text(jarGiftToolResult)
+                        .foregroundStyle(.primary)
+                }
+                Text(text("developer.jarGift.footer"))
+            }
+        }
+    }
+
     /// DeepSeek 入场动画：打开模型选择页重播，不占次数；次数清零后，从正常入口进去又能看 3 次完整版。
     private var deepSeekEntranceSection: some View {
         Section {
@@ -433,6 +466,31 @@ struct DeveloperView: View {
                 ledgerGiftToolResult = text("developer.ledgerGift.done.reset")
             case let .failure(error):
                 ledgerGiftToolResult = AccountLocalization.formatted(
+                    "developer.checkIn.failed",
+                    value: String(describing: error),
+                    locale: locale
+                )
+            }
+        }
+    }
+
+    /// 封罐动画重新播；登录了的话，服务端的赠点也能再领一次（和签到一起清空）。
+    private func resetJarGift(_ aiPoints: AIPointsStore) {
+        BeanJarEditionDebug.reset()
+        guard authStore.userID != nil else {
+            jarGiftToolResult = text("developer.jarGift.done.reset")
+            return
+        }
+        isResettingCheckIn = true
+        jarGiftToolResult = nil
+        Task {
+            let result = await aiPoints.resetCheckInForTesting(AICheckInResetOptions(streak: 0))
+            isResettingCheckIn = false
+            switch result {
+            case .success:
+                jarGiftToolResult = text("developer.jarGift.done.reset")
+            case let .failure(error):
+                jarGiftToolResult = AccountLocalization.formatted(
                     "developer.checkIn.failed",
                     value: String(describing: error),
                     locale: locale

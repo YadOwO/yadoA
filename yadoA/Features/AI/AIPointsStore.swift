@@ -75,6 +75,9 @@ final class AIPointsStore {
     /// 打开「帮忙改进 AI」送的点数领过没有；没登录、还没查到为 nil，这时界面先不写送多少点。
     private(set) var improveGift: AIImproveGiftStatus?
 
+    /// 最近查的那个活动月份的封罐赠点；没登录、还没查到为 nil，这时界面不提送点。
+    private var jarGift: AIJarGiftStatus?
+
     /// 在本机看过签到引导的账号。按账号保存：换个账号登录，第一次看到签到气泡时再说明一次。
     private var checkInGuideShownUserIDs: Set<String>
 
@@ -698,6 +701,66 @@ final class AIPointsStore {
         return result.points
     }
 
+    // MARK: - 封罐赠点
+
+    /// 某个活动月份的封罐赠点；没登录、还没查到时为 nil。
+    ///
+    /// - Parameter month: 哪个活动月份，`YYYY-MM`。
+    func jarGiftStatus(month: String) -> AIJarGiftStatus? {
+        jarGift?.month == month ? jarGift : nil
+    }
+
+    /// 查封罐赠点。领过了、已经能领的不再查；还没到时间的下次进来再查一次。查不到时不改状态。
+    ///
+    /// - Parameter month: 哪个活动月份，`YYYY-MM`。
+    func refreshJarGift(month: String) async {
+        guard isNetworkAllowed(), let owner = currentOwnerKey() else { return }
+        adopt(owner)
+        if let known = jarGiftStatus(month: month), known.isClaimed || known.isOpen { return }
+        guard let status = try? await api.fetchJarGiftStatus(month: month),
+              isCurrentOwner(owner),
+              // 等的时候已经领到了：这次查到的是领之前的
+              jarGiftStatus(month: month)?.isClaimed != true
+        else { return }
+        jarGift = status
+    }
+
+    /// 领封罐赠点，罐子封好了才调用；每个账号每个活动只送一次。
+    ///
+    /// 早就领过（上次领到了但没收到回复、别的设备领的）也按领到算，余额重新拉一次，不在本机重复加。
+    ///
+    /// - Parameter month: 哪个活动月份，`YYYY-MM`。
+    /// - Returns: 送的点数；没领成时为对应错误，可以再点一次。
+    func claimJarGift(month: String) async -> Result<Int, AIBillingAPIError> {
+        guard isNetworkAllowed() else { return .failure(.network) }
+        guard let owner = currentOwnerKey() else { return .failure(.notSignedIn) }
+        adopt(owner)
+        do {
+            let result = try await api.claimJarGift(month: month)
+            guard isCurrentOwner(owner) else { return .success(result.points) }
+            jarGift = jarGiftStatus(month: month)?.claimed
+            if result.isDuplicate {
+                await refresh()
+            } else {
+                noteAppliedWrite(beginWrite())
+                balance = result.balance
+                failure = nil
+                insertGrantLot(
+                    points: result.points,
+                    reason: AICreditEntry.jarGiftReason,
+                    createdAt: .now,
+                    expiresAt: result.expiresAt
+                )
+            }
+            return .success(result.points)
+        } catch {
+            let apiError = error as? AIBillingAPIError ?? .network
+            // 已经结束了（409）：清掉状态，不再写能领
+            if apiError == .invalidContract, isCurrentOwner(owner) { jarGift = nil }
+            return .failure(apiError)
+        }
+    }
+
     /// 开发测试用：在服务端清空当前账号的签到、礼包和打开记录，再补出截至昨天的连签；成功后换上重置后的签到状态并刷新余额。
     ///
     /// 只有 dev 环境的服务端开放这个接口，只有 dev 包的「开发」页调用。已入账的点数保留，补连签时服务端另发 1 点。
@@ -718,8 +781,9 @@ final class AIPointsStore {
             // 服务端顺带清掉了记账礼包的打开记录，重新查
             ledgerGiftStatusVersion += 1
             ledgerGiftStatus = nil
-            // 「帮忙改进 AI」的赠点也能再领一次
+            // 「帮忙改进 AI」和封罐的赠点也能再领一次
             improveGift = nil
+            jarGift = nil
             await refresh()
             return .success(status)
         } catch {
@@ -899,6 +963,7 @@ final class AIPointsStore {
         ledgerGiftStatus = nil
         ledgerGiftEarnedMonths = []
         improveGift = nil
+        jarGift = nil
         isCheckingIn = false
         isOpeningGift = false
         ownerKey = nil
