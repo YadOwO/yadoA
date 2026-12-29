@@ -17,6 +17,9 @@ final class WidgetLaunchRouter {
     /// 等记账页取走、要弹出小票的流水。
     var pendingQuickEdit: UUID?
 
+    /// 要打开页面（而不是弹某一笔的小票）的跳转次数；记账页据此收起盖在上面的日历。
+    private(set) var pageOpenCount = 0
+
     init() {}
 
     /// 收下一次跳转；后来的覆盖还没处理的。
@@ -24,6 +27,8 @@ final class WidgetLaunchRouter {
     /// - Parameter link: 要去的地方。
     func receive(_ link: WidgetLink) {
         pending = link
+        // 点某一笔时日历由弹小票的流程自己收起，这里不计
+        if case .entry = link {} else { pageOpenCount += 1 }
         // 从小组件、控制中心按钮来是为了马上记一笔，这次不弹「发现新版本」
         AppUpdateNotice.shared.suppressForThisVisit()
     }

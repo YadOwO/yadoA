@@ -311,8 +311,11 @@ final class AIPointsShop {
         do {
             let result = try await api.submitPurchase(signedTransaction: transaction.signedTransaction)
             await transaction.finish()
-            // 服务端只要有这个账号的任何购买记录，新人包资格就没了；不重新拉列表，免得和补传交易互相调用
-            offers.removeAll { $0.item.isStarter }
+            // 服务端只要有这个账号付过钱的购买记录，新人包资格就没了（免费兑换码不算，新人包留着）；
+            // 不重新拉列表，免得和补传交易互相调用
+            if !transaction.isFree {
+                offers.removeAll { $0.item.isStarter }
+            }
             await didCredit()
             return .delivered(result)
         } catch let error as AIStoreUploadError {

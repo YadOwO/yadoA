@@ -1,42 +1,56 @@
 import SwiftData
 import SwiftUI
 
-/// 导航栏中部的月份入口，点击后打开月份选择。
+/// 导航栏中部的月份：衬线字加一个向下的小箭头，首页和日历共用。
+struct HomeMonthSelectorLabel: View {
+    /// 当前语言环境下的月份标题。
+    let formattedMonth: String
+
+    /// 首页按住弹出的小卡是否开着，开着时箭头朝上。
+    var isOpen = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(formattedMonth)
+                .font(.system(.headline, design: .serif))
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+                // 换月时只有变了的数字滚过去
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.3), value: formattedMonth)
+            Image(systemName: "chevron.down")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// 日历顶部的月份入口，点开年月滚轮。
 struct HomeMonthSelectorButton: View {
     @Environment(\.locale) private var locale
 
     /// 当前语言环境下的月份标题。
     let formattedMonth: String
 
+    /// 自动化标识。
+    let identifier: String
+
     /// 用户点击月份入口后的回调。
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Text(formattedMonth)
-                    .font(.system(.headline, design: .serif))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            HomeMonthSelectorLabel(formattedMonth: formattedMonth)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-            Text(
-                AccountLocalization.formatted(
-                    "home.month.selector.accessibility",
-                    value: formattedMonth,
-                    locale: locale
-                )
-            )
+            AccountLocalization.formatted("home.month.selector.accessibility", value: formattedMonth, locale: locale)
         )
-        .accessibilityIdentifier("home-month-selector")
+        .accessibilityIdentifier(identifier)
     }
 }
 

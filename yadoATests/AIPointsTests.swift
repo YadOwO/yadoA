@@ -503,7 +503,8 @@ struct AIPointsTests {
             "checkIn.guide.dismiss", "ai.entry.grant.monthlyGift", "ai.entry.grant.yearlyGift",
             "ai.entry.grant.ledgerGift", "checkIn.gift.ledger", "checkIn.gift.earned.ledger", "home.ledgerGift.hint",
             "checkIn.milestone.ledger.days", "checkIn.milestone.ledger.done", "checkIn.milestone.ledger.rule",
-            "checkIn.rules.ledgerGift",
+            "checkIn.rules.ledgerGift", "ai.entry.grant.jarGift", "bean.jar.gift.claim", "bean.jar.gift.done",
+            "bean.jar.gift.signIn", "bean.jar.gift.signIn.message", "bean.shelf.edition.rule.gift",
         ]
         for key in keys {
             for locale in [english, simplifiedChinese] {
@@ -874,8 +875,8 @@ struct AIPointsTests {
         api.walletResults = [.success(AIWallet(balance: 100))]
         api.improveGiftStatus = .success(AIImproveGiftStatus(isClaimed: false, points: 60))
         api.improveGiftResults = [
-            .success(AIImproveGiftResult(points: 60, isDuplicate: false, balance: 160, expiresAt: expiresAt)),
-            .success(AIImproveGiftResult(points: 60, isDuplicate: true, balance: 160, expiresAt: expiresAt))
+            .success(AIOneTimeGiftResult(points: 60, isDuplicate: false, balance: 160, expiresAt: expiresAt)),
+            .success(AIOneTimeGiftResult(points: 60, isDuplicate: true, balance: 160, expiresAt: expiresAt))
         ]
         let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
         await store.refresh()
@@ -902,6 +903,119 @@ struct AIPointsTests {
 
         let signedOut = AIPointsStore(api: FakeAIBillingAPI(), defaults: .isolated()) { nil }
         #expect(await signedOut.claimImproveGift() == nil)
+    }
+
+    @Test("封罐赠点：领到后更新余额和批次；上次领到了没收到回复，再点一次也算领到、不重复加")
+    func claimsJarGiftOnce() async {
+        let expiresAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let api = FakeAIBillingAPI()
+        api.walletResults = [.success(AIWallet(balance: 200))]
+        api.jarGiftStatus = .success(Self.jarGift())
+        api.jarGiftResults = [
+            .success(AIOneTimeGiftResult(points: 100, isDuplicate: false, balance: 200, expiresAt: expiresAt)),
+            .success(AIOneTimeGiftResult(points: 100, isDuplicate: true, balance: 200, expiresAt: expiresAt))
+        ]
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        #expect(store.jarGiftStatus(month: "2027-01") == nil)
+
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == true)
+        #expect(store.jarGiftStatus(month: "2028-01") == nil)
+
+        #expect(await store.claimJarGift(month: "2027-01") == .success(100))
+        #expect(store.balance == 200)
+        #expect(store.lots.map(\.reason) == [AICreditEntry.jarGiftReason])
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimed == true)
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == false)
+
+        #expect(await store.claimJarGift(month: "2027-01") == .success(100))
+        #expect(store.balance == 200)
+    }
+
+    @Test("封罐赠点：没到时间只提送点、不能领，下次再查；结束了就不提；没领成时能再点")
+    func jarGiftFollowsServerWindow() async {
+        let api = FakeAIBillingAPI()
+        api.jarGiftStatus = .success(Self.jarGift(isOpen: false))
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isPromised == true)
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == false)
+
+        api.jarGiftStatus = .success(Self.jarGift())
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == true)
+
+        // 没联上网：还能再点
+        #expect(await store.claimJarGift(month: "2027-01") == .failure(.network))
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == true)
+        // 服务端说已经结束：不再写能领
+        api.jarGiftResults = [.failure(.invalidContract)]
+        #expect(await store.claimJarGift(month: "2027-01") == .failure(.invalidContract))
+        #expect(store.jarGiftStatus(month: "2027-01") == nil)
+
+        api.jarGiftStatus = .success(Self.jarGift(isOpen: false, isEnded: true))
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isPromised == false)
+    }
+
+    @Test("封罐赠点：能领的再查一次，别的设备领过就不再写能领；查不到时不改状态")
+    func jarGiftClaimedElsewhere() async {
+        let api = FakeAIBillingAPI()
+        api.jarGiftStatus = .success(Self.jarGift())
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == true)
+
+        api.jarGiftStatus = .failure(.network)
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == true)
+
+        api.jarGiftStatus = .success(AIJarGiftStatus(month: "2027-01", points: 100, isClaimed: true, isOpen: true, isEnded: false))
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimed == true)
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == false)
+    }
+
+    @Test("封罐赠点：没登录不查也领不了，换账号后不沿用上一个账号的")
+    func jarGiftBelongsToAccount() async {
+        var userID: String?
+        let api = FakeAIBillingAPI()
+        api.jarGiftStatus = .success(Self.jarGift())
+        let store = AIPointsStore(api: api, defaults: .isolated()) { userID }
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01") == nil)
+        #expect(await store.claimJarGift(month: "2027-01") == .failure(.notSignedIn))
+
+        userID = "user-1"
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01") != nil)
+
+        userID = "user-2"
+        api.jarGiftStatus = .failure(.network)
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01") == nil)
+    }
+
+    @Test("封罐赠点的接口：查询带产品和月份，领取用 POST 带同样两项；能解出服务端的响应")
+    func jarGiftContract() throws {
+        let api = AIBillingAPI { "abc" }
+        let status = api.makeURLRequest(.jarGiftStatus(month: "2027-01"), token: "abc")
+        #expect(status.url?.path == "/v1/billing/jar-gift")
+        #expect(status.url?.query?.contains("month=2027-01") == true)
+        #expect(status.url?.query?.contains("product=") == true)
+        let claim = api.makeURLRequest(.claimJarGift(month: "2027-01"), token: "abc")
+        #expect(claim.httpMethod == "POST")
+        #expect(claim.url?.path == "/v1/billing/jar-gift")
+        let body = try JSONDecoder().decode([String: String].self, from: try #require(claim.httpBody))
+        #expect(body["month"] == "2027-01")
+
+        let json = #"{"month":"2027-01","points":100,"validDays":90,"isClaimed":false,"isOpen":true,"isEnded":false}"#
+        #expect(try JSONDecoder().decode(AIJarGiftStatus.self, from: Data(json.utf8)) == Self.jarGift())
+    }
+
+    /// 新年第一罐的赠点。
+    private static func jarGift(isOpen: Bool = true, isEnded: Bool = false) -> AIJarGiftStatus {
+        AIJarGiftStatus(month: "2027-01", points: 100, isClaimed: false, isOpen: isOpen, isEnded: isEnded)
     }
 
     @Test("AI 记账同意：默认未同意，按账号保存，换账号不继承，未登录不生效，可以撤回")
@@ -2335,10 +2449,19 @@ private final class FakeAIBillingAPI: AIBillingFetching {
     var improveGiftStatus: Result<AIImproveGiftStatus, AIBillingAPIError> = .failure(.network)
 
     /// 依次返回的领取结果；用完后重复最后一个。
-    var improveGiftResults: [Result<AIImproveGiftResult, AIBillingAPIError>] = [.failure(.network)]
+    var improveGiftResults: [Result<AIOneTimeGiftResult, AIBillingAPIError>] = [.failure(.network)]
 
     /// 领「帮忙改进 AI」赠点的次数。
     private(set) var improveGiftClaims = 0
+
+    /// 封罐赠点的状态。
+    var jarGiftStatus: Result<AIJarGiftStatus, AIBillingAPIError> = .failure(.network)
+
+    /// 依次返回的封罐赠点领取结果；用完后重复最后一个。
+    var jarGiftResults: [Result<AIOneTimeGiftResult, AIBillingAPIError>] = [.failure(.network)]
+
+    /// 领封罐赠点的次数。
+    private(set) var jarGiftClaims = 0
 
     /// 依次查询过的签到日历月份。
     private(set) var requestedMonths: [String] = []
@@ -2434,7 +2557,17 @@ private final class FakeAIBillingAPI: AIBillingFetching {
         try improveGiftStatus.get()
     }
 
-    func claimImproveGift() async throws -> AIImproveGiftResult {
+    func fetchJarGiftStatus(month: String) async throws -> AIJarGiftStatus {
+        try jarGiftStatus.get()
+    }
+
+    func claimJarGift(month: String) async throws -> AIOneTimeGiftResult {
+        let index = min(jarGiftClaims, jarGiftResults.count - 1)
+        jarGiftClaims += 1
+        return try jarGiftResults[index].get()
+    }
+
+    func claimImproveGift() async throws -> AIOneTimeGiftResult {
         let index = min(improveGiftClaims, improveGiftResults.count - 1)
         improveGiftClaims += 1
         return try improveGiftResults[index].get()

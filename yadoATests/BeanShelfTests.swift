@@ -258,6 +258,15 @@ struct BeanShelfTests {
         #expect(sealed.isSealed)
     }
 
+    @Test("封罐送的点数请没登录的人领到 2 月 28 日，3 月起不再请")
+    func sealGiftAvailability() {
+        let gift = BeanJarEdition.newYear.gift
+        #expect(gift.month == "2027-01")
+        #expect(gift.isAvailable(now: date(2027, 1, 10), calendar: calendar))
+        #expect(gift.isAvailable(now: date(2027, 2, 28), calendar: calendar))
+        #expect(!gift.isAvailable(now: date(2027, 3, 1), calendar: calendar))
+    }
+
     @Test("别的月份记得再多也不是特别版")
     func otherMonthsHaveNoEdition() throws {
         let transactions = try (1...20).map { try expense("20", day: 20261200 + $0) }
@@ -332,6 +341,44 @@ struct BeanShelfTests {
         #expect(third != nil)
         let later = BeanShelfHomeHint.make(entries: entries, seenMonth: 202612, offeredMonth: 0, today: 20270123)
         #expect(later == nil)
+    }
+
+    @Test("封好的点数没领就一直写「收下」，看过、过了三天、到了二月都还在，领了才消失")
+    func giftHintStaysUntilClaimed() throws {
+        let entries = try (3...12).map { try expense("20", day: 20270100 + $0) }
+        /// 服务端说的领取状态。
+        func status(isClaimed: Bool = false, isOpen: Bool = true) -> AIJarGiftStatus {
+            AIJarGiftStatus(month: "2027-01", points: 100, isClaimed: isClaimed, isOpen: isOpen, isEnded: !isOpen)
+        }
+        /// 某一天要写的那一行。
+        func hint(today: Int, seenMonth: Int = 202612, status: AIJarGiftStatus) -> BeanShelfHomeHint? {
+            BeanShelfHomeHint.make(entries: entries, seenMonth: seenMonth, offeredMonth: 0, today: today) {
+                $0 == status.month ? status : nil
+            }
+        }
+
+        // 刚封好：排在订阅提示前面
+        let sameDay = hint(today: 20270112, status: status())
+        #expect(sameDay == BeanShelfHomeHint(month: Self.january, kind: .gift(points: 100)))
+        // 看过没领、过了三天、二月初和二月底：还在，但让订阅提示先写
+        let later = BeanShelfHomeHint(month: Self.january, kind: .gift(points: 100), yieldsToSubscriptions: true)
+        for (today, seenMonth) in [(20270112, 202701), (20270120, 202612), (20270201, 202701), (20270228, 202612)] {
+            let shown = hint(today: today, seenMonth: seenMonth, status: status())
+            #expect(shown == later, "\(today)")
+        }
+        // 领了、领取结束都不写
+        let claimed = hint(today: 20270112, status: status(isClaimed: true))
+        #expect(claimed == nil)
+        let ended = hint(today: 20270301, seenMonth: 202702, status: status(isOpen: false))
+        #expect(ended == nil)
+        // 还没封好时不写，也不用查点数
+        let notYet = BeanShelfHomeHint.make(
+            entries: Array(entries.dropLast()), seenMonth: 202612, offeredMonth: 0, today: 20270112
+        ) { _ in status() }
+        #expect(notYet == nil)
+        #expect(BeanShelfHomeHint.sealedEdition(entries: Array(entries.dropLast()), today: 20270112) == nil)
+        #expect(BeanShelfHomeHint.sealedEdition(entries: entries, today: 20270112)?.gift.month == "2027-01")
+        #expect(BeanShelfHomeHint.sealedEdition(entries: entries, today: 20270301) == nil)
     }
 
     @Test("还开着盖的罐子看过不算，盖好的才算；看旧罐子不会往回改")

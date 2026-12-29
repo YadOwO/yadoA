@@ -171,6 +171,9 @@ nonisolated struct AIStoreSubscriptionEntitlement: Equatable, Sendable {
     /// 是否是家人共享来的订阅（不是这个 Apple 账号自己买的）：共享来的管不了续费，也用不了挽留优惠。
     var isFamilyShared = false
 
+    /// 这一期是否没花钱（例如免费兑换码换来的）；上传时带上，免得当成付费购买把新人包撤掉。
+    var isFree = false
+
     /// 一笔订阅交易此刻还算不算有效会员：没退款（撤销），也没到期；没有到期时刻的按有效算。
     ///
     /// - Parameters:
@@ -208,6 +211,9 @@ struct AIStoreTransaction: Sendable {
     /// 是否是用兑换码换来的交易。
     let isOfferCode: Bool
 
+    /// 是否没花钱（免费兑换码换来的）；打折的兑换码付了钱，不算。
+    let isFree: Bool
+
     /// 结束这笔交易；只能在服务端入账成功（或确定永远入不了账）之后调用，否则 StoreKit 不会再交付它。
     let finish: @Sendable () async -> Void
 
@@ -218,6 +224,7 @@ struct AIStoreTransaction: Sendable {
         signedTransaction: String,
         appAccountToken: UUID? = nil,
         isOfferCode: Bool = false,
+        isFree: Bool = false,
         finish: @escaping @Sendable () async -> Void
     ) {
         self.id = id
@@ -225,6 +232,7 @@ struct AIStoreTransaction: Sendable {
         self.signedTransaction = signedTransaction
         self.appAccountToken = appAccountToken
         self.isOfferCode = isOfferCode
+        self.isFree = isFree
         self.finish = finish
     }
 }
@@ -514,7 +522,8 @@ final class AIStoreKitClient: AIStoreKitProviding {
                     autoRenewProductID: renewal?.autoRenewProductID,
                     renewalOfferID: renewal?.offerID,
                     firstPurchasedAt: transaction.originalPurchaseDate,
-                    isFamilyShared: transaction.ownershipType == .familyShared
+                    isFamilyShared: transaction.ownershipType == .familyShared,
+                    isFree: transaction.price == 0
                 )
             )
         }
@@ -643,6 +652,7 @@ final class AIStoreKitClient: AIStoreKitProviding {
             signedTransaction: verification.jwsRepresentation,
             appAccountToken: transaction.appAccountToken,
             isOfferCode: transaction.offer?.type == .code,
+            isFree: transaction.price == 0,
             finish: { await transaction.finish() }
         )
     }

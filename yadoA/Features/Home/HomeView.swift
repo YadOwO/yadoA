@@ -12,6 +12,14 @@ struct HomeView: View {
     /// 最多取一条收支，仅用于判断账本是否为空；搜索只覆盖收支，空账本时隐藏搜索入口。
     @Query private var anyBookkeepingEntry: [AccountTransaction]
 
+    /// 回到前台时重新决定豆架那一行读哪段流水：App 一直没退出、跨过了月初或活动开始的日子时，不会还停在旧的范围上。
+    @Environment(\.scenePhase) private var scenePhase
+
+    #if DEBUG
+    /// 「开发」页把这个月当作新年第一罐的开关；拨动后重新决定豆架那一行读哪段流水。
+    @AppStorage(BeanJarEditionDebug.storageKey) private var treatsMonthAsNewYearJar = false
+    #endif
+
     /// 长按流水选择“再记一笔”后，带着预填好的草稿进入新增页面。
     private let onRepeatEntry: (DiningExpenseDraft) -> Void
 
@@ -26,6 +34,11 @@ struct HomeView: View {
     }
 
     var body: some View {
+        // 读一下才会跟着重建下面的查询
+        let _ = scenePhase
+        #if DEBUG
+        let _ = treatsMonthAsNewYearJar
+        #endif
         HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
             .navigationTitle(AppTab.home.title(locale: locale))
             // 标题仅供返回按钮和辅助功能使用，导航栏中部由月份入口占据。
@@ -88,7 +101,7 @@ private struct HomeQueryContent: View {
     /// 预算：设了每月总预算时，本月的汇总框就是预算。
     @Query private var budgets: [SpendingBudget]
 
-    /// 月初看上个月有没有支出、活动月份看记了几天，决定写不写「11月这一罐盖好了」；平时是空的。
+    /// 月初看上个月有没有支出、活动月份看记了几天，决定写不写「11月这一罐盖好了」；封罐送的点数能领到哪天就读到哪天，平时是空的。
     @Query private var beanShelfEntries: [AccountTransaction]
 
     /// 在豆架上看过的最晚一罐，看过就不再提醒。
@@ -99,6 +112,9 @@ private struct HomeQueryContent: View {
 
     /// 当前账号的点数与礼包，看有没有能开的记账礼包；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+
+    /// 登录状态，没登录时不查封罐送的点数；预览中没有注入时为 nil。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
 
     /// 点数充值，开礼包时折算价值；预览中没有注入时为 nil。
     @Environment(AIPointsShop.self) private var aiPointsShop: AIPointsShop?
@@ -124,8 +140,26 @@ private struct HomeQueryContent: View {
     /// 当前已提交的月份；首次出现时按数据选定。放在这一层而不是按月重建的子视图里，iPhone Duo 开合时不丢。
     @State private var selectedMonth: HomeMonth?
 
-    /// 是否展示月份选择 Sheet。
+    /// 是否打开日历；换月、看某一天都在里面。
+    @State private var isCalendarPresented = false
+
+    /// 按住顶部月份弹出的小卡；这一层只传给标题和小卡，自己不读，手指滑动时首页不用重算。
+    @State private var monthMenu = HomeMonthMenu()
+
+    /// 是否打开年月滚轮：按住顶部月份、选「其他月份」时用，不经过日历。
     @State private var isMonthPickerPresented = false
+
+    /// 是否正从顶部月份上弹出日历引导。
+    @State private var isCalendarGuidePresented = false
+
+    /// 日历引导看过没有，只弹一次；自己打开过日历也算看过。
+    @AppStorage(HomeCalendarGuideCard.seenKey) private var didSeeCalendarGuide = false
+
+    /// 预算引导看过没有；设了预算、还没看过时让它先弹。
+    @AppStorage(HomeBudgetGuideCard.seenKey) private var didSeeBudgetGuide = false
+
+    /// 在日历里点了一笔、正在半屏小票里修改的流水；小票由日历弹出，收起日历时一并清空。
+    @State private var calendarQuickEdit: HomeQuickEditRequest?
 
     /// 悬浮麦克风按钮占用的底部高度，列表末尾据此留白，保证最后一条流水能滚到按钮上方；麦克风在 Tab Bar 附属栏里时为 0。
     @State private var addButtonClearance: CGFloat = 76
@@ -154,7 +188,7 @@ private struct HomeQueryContent: View {
     /// 单栏时点了一行后在半屏小票里正在修改的流水；为空时小票收起。两栏时小票放在右栏，不用它。
     @State private var quickEdit: HomeQuickEditRequest?
 
-    /// 小票里点了「查看详情」：等小票收起后再打开这笔流水的详情。
+    /// 小票或日历里要看详情：等它们收起后再打开这笔流水的详情。
     @State private var pendingDetailTransactionID: UUID?
 
     /// 小组件上点了一笔：记账页可见时取走，弹出这一笔的小票。
@@ -207,13 +241,33 @@ private struct HomeQueryContent: View {
                 }
             }
         }
+        // 按住顶部月份弹出的小卡，盖在明细和语音卡片上面
+        .overlay {
+            HomeMonthMenuOverlay(
+                menu: monthMenu,
+                month: activeMonth,
+                onSelectMonth: { selectedMonth = $0 },
+                onPickOtherMonth: { isMonthPickerPresented = true }
+            )
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                // 与月份投影里的标题同一写法，标题只取决于月份本身
-                HomeMonthSelectorButton(
-                    formattedMonth: activeMonth.formatted(locale: locale, calendar: environmentCalendar)
-                ) {
-                    isMonthPickerPresented = true
+                HomeMonthSelector(
+                    month: activeMonth,
+                    today: today,
+                    menu: monthMenu,
+                    onOpenCalendar: {
+                        didSeeCalendarGuide = true
+                        isCalendarPresented = true
+                    },
+                    // 会按住了，引导要说的也就知道了
+                    onOpenMenu: { didSeeCalendarGuide = true }
+                )
+                .popover(isPresented: $isCalendarGuidePresented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                    HomeCalendarGuideCard { isCalendarGuidePresented = false }
+                        // 真正弹出来才算看过，弹不出来下次还有机会
+                        .onAppear { didSeeCalendarGuide = true }
+                        .presentationCompactAdaptation(.popover)
                 }
             }
         }
@@ -247,16 +301,37 @@ private struct HomeQueryContent: View {
         .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in
             openWidgetQuickEditIfNeeded(animated: true)
         }
-        .sheet(isPresented: $isMonthPickerPresented) {
+        // 日历或年月滚轮开着时从小组件打开别的页面，先收起来，免得挡住
+        .onChange(of: widgetRouter.pageOpenCount) { _, _ in
+            closeCalendarForWidget()
+        }
+        .sheet(isPresented: $isCalendarPresented, onDismiss: calendarDidClose) {
+            HomeCalendarView(
+                initialMonth: activeMonth,
+                catalog: catalog,
+                accounts: accounts,
+                rowMarks: rowMarks,
+                today: today,
+                quickEdit: $calendarQuickEdit,
+                onMonthChange: { selectedMonth = $0 },
+                makeQuickEdit: { transactionID, field in
+                    fetchTransaction(id: transactionID).flatMap { quickEditRequest(for: $0, focus: field) }
+                },
+                onSaveQuickEdit: { try saveQuickEdit($0) },
+                onOpenDetail: openRoute == nil ? nil : { (transactionID: UUID) in
+                    pendingDetailTransactionID = transactionID
+                    isCalendarPresented = false
+                }
+            )
+        }
+        .sheet(isPresented: $isMonthPickerPresented, onDismiss: { openWidgetQuickEditIfNeeded(animated: false) }) {
             NavigationStack {
                 HomeMonthPickerView(
                     initialMonth: activeMonth,
-                    onCancel: {
-                        isMonthPickerPresented = false
-                    },
+                    onCancel: { isMonthPickerPresented = false },
                     onConfirm: { month in
-                        selectedMonth = month
                         isMonthPickerPresented = false
+                        selectedMonth = month
                     }
                 )
             }
@@ -283,21 +358,14 @@ private struct HomeQueryContent: View {
             Button(text("common.close"), role: .cancel) {}
         }
         .sheet(item: $quickEdit, onDismiss: openPendingDetail) { request in
-            NavigationStack {
-                DiningExpenseQuickEditView(
-                    draft: request.draft,
-                    configuration: .quickEdit,
-                    onOpenDetail: openRoute == nil ? nil : {
-                        pendingDetailTransactionID = request.draft.id
-                        quickEdit = nil
-                    },
-                    initialFocus: request.initialFocus,
-                    save: { try saveQuickEdit($0) }
-                )
-            }
-            // 半屏：上面还看得到列表；键盘起来时系统把小票整体托到键盘上方
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            HomeQuickEditSheet(
+                request: request,
+                onOpenDetail: openRoute == nil ? nil : {
+                    pendingDetailTransactionID = request.draft.id
+                    quickEdit = nil
+                },
+                save: { try saveQuickEdit($0) }
+            )
         }
         // 记账页是启动页时在账本里找像订阅的支出，结果写在明细最上面那一行；点开的候选清单也挂在这里
         .startPageSubscriptionHintHost(
@@ -314,6 +382,15 @@ private struct HomeQueryContent: View {
             refreshToday()
         }
         .refreshesLedgerGift()
+        // 罐子封好了才查送的点数领过没有，没领过就在明细最上面写「收下 100 点」
+        .task(id: JarGiftTrigger(
+            month: sealedJarGiftMonth,
+            isAuthenticated: authStore?.isAuthenticated == true,
+            isActive: scenePhase == .active
+        )) {
+            guard let sealedJarGiftMonth, authStore?.isAuthenticated == true, scenePhase == .active else { return }
+            await aiPoints?.refreshJarGift(month: sealedJarGiftMonth)
+        }
         .fullScreenCover(item: $openingLedgerGift) { gift in
             CheckInGiftOpeningView(
                 gift: gift,
@@ -322,6 +399,23 @@ private struct HomeQueryContent: View {
                 onClose: { openingLedgerGift = nil }
             )
         }
+    }
+
+    /// 什么变了要重新查封罐送的点数。
+    private struct JarGiftTrigger: Equatable {
+        /// 已经封好、还在能领的日子里的活动月份；没有时为 nil。
+        let month: String?
+        /// 是否登录着。
+        let isAuthenticated: Bool
+        /// 是否在前台。
+        let isActive: Bool
+    }
+
+    /// 已经封好、还在能领的日子里的活动月份，`YYYY-MM`；没有时为 nil。
+    private var sealedJarGiftMonth: String? {
+        BeanShelfHomeHint.sealedEdition(
+            entries: beanShelfEntries, today: TransactionDay.encode(.now, calendar: environmentCalendar)
+        )?.gift.month
     }
 
     /// 日子换了才更新 `today`，同一天里回到前台不用重新算首页。
@@ -343,20 +437,25 @@ private struct HomeQueryContent: View {
         editableTransactionIDs: Set<UUID>,
         activeMonth: HomeMonth
     ) -> some View {
-        GeometryReader { geometry in
+        let budget = BudgetMonthStatus(
+            budget: budgets.first(where: \.isTotal)?.amount,
+            month: activeMonth,
+            spent: monthPresentation.expenseTotal,
+            todaySpent: monthPresentation.expenseTotal(on: TransactionDay.encode(today, calendar: environmentCalendar)),
+            now: today,
+            calendar: environmentCalendar
+        )
+        let isCalendarGuideDue = isVisible && scenePhase == .active && HomeCalendarGuideCard.isDue(
+            didSee: didSeeCalendarGuide,
+            recordedDays: monthPresentation.dayGroups.count,
+            awaitsBudgetGuide: budget != nil && !didSeeBudgetGuide
+        )
+
+        return GeometryReader { geometry in
             VStack(spacing: 0) {
                 let header = HomeOverviewHeader(
                     monthPresentation: monthPresentation,
-                    budget: BudgetMonthStatus(
-                        budget: budgets.first(where: \.isTotal)?.amount,
-                        month: activeMonth,
-                        spent: monthPresentation.expenseTotal,
-                        todaySpent: monthPresentation.expenseTotal(
-                            on: TransactionDay.encode(today, calendar: environmentCalendar)
-                        ),
-                        now: today,
-                        calendar: environmentCalendar
-                    ),
+                    budget: budget,
                     areAmountsVisible: $areAmountsVisible
                 )
                 // 关了自动续费的会员到期前 7 天，汇总框上面放一张「留下来」小卡；没有时不占位置
@@ -427,6 +526,36 @@ private struct HomeQueryContent: View {
                 }
             }
         }
+        .task(id: isCalendarGuideDue) {
+            guard isCalendarGuideDue else { return }
+            await presentCalendarGuide()
+        }
+    }
+
+    /// 首页站稳以后从顶部月份上弹出日历引导。
+    ///
+    /// 公告、「发现新版本」、截图记账介绍排在它前面，等它们有结论再决定；弹过公告或「发现新版本」就留到以后再弹。
+    /// 这时有别的弹层、正在说话、或刚记完一笔还在播提示时不弹，下次回到首页再看；UI 自动化里不弹，免得挡住用例。
+    private func presentCalendarGuide() async {
+        guard !LaunchPopupTiming.isUITesting,
+              (try? await Task.sleep(for: .milliseconds(1200))) != nil
+        else { return }
+        // 排在前面的弹层还没有结论时先等着；任务被取消时直接退出
+        while AnnouncementStore.shared.isDeciding
+            || AppUpdateNotice.shared.isChecking
+            || AppUpdateNotice.shared.pendingRelease != nil
+            || ScreenshotIntroNotice.shared.isPending {
+            guard (try? await Task.sleep(for: LaunchPopupTiming.retryInterval)) != nil else { return }
+        }
+        guard !AnnouncementStore.shared.hasPresentedThisVisit,
+              !AppUpdateNotice.shared.hasPresentedThisLaunch,
+              // 等的时候可能已经自己打开过日历
+              !didSeeCalendarGuide,
+              LaunchPopupTiming.isScreenFree,
+              !voice.input.isRecording, !voice.input.isFinishing, !voice.isProcessing,
+              rowMarks.isEmpty, !monthMenu.isOpen
+        else { return }
+        isCalendarGuidePresented = true
     }
 }
 
@@ -475,9 +604,10 @@ extension HomeQueryContent {
         return gift
     }
 
-    /// 明细最上面那一句「11月这一罐盖好了」。看的是本月，或月初打开时停在刚盖好的那个月才写。
+    /// 明细最上面那一句「11月这一罐盖好了」，或封好以后「收下 100 点」。看的是本月，或月初打开时停在刚盖好的那个月才写。
     ///
     /// 同时只写一句：今天、明天要扣费的订阅更急，让它先写；其余的订阅提示让给豆架，过三天或看过就还回去。
+    /// 点数一直没领时这一句会留着，过了三天或看过以后让所有订阅提示先写。
     ///
     /// - Parameters:
     ///   - month: 正在看的月份。
@@ -486,14 +616,18 @@ extension HomeQueryContent {
     private func beanShelfHint(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> BeanShelfHomeHint? {
         if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
         let today = TransactionDay.encode(.now, calendar: environmentCalendar)
+        let isSignedIn = authStore?.isAuthenticated == true
         let hint = BeanShelfHomeHint.make(
             entries: beanShelfEntries,
             seenMonth: seenBeanJarMonth,
             offeredMonth: offeredBeanJarMonth,
-            today: today
+            today: today,
+            // 登录失效后 `AIPointsStore` 里可能还留着上一个账号的状态，没登录就不看
+            gift: { isSignedIn ? aiPoints?.jarGiftStatus(month: $0) : nil }
         )
         guard let hint,
-              month.value == today / 100 || month == hint.month
+              month.value == today / 100 || month == hint.month,
+              !hint.yieldsToSubscriptions || subscriptionHint == nil
         else { return nil }
         return hint
     }
@@ -548,16 +682,12 @@ extension HomeQueryContent {
     ///   - focus: 行上点的是金额或备注时，小票打开后停在那一项并整段选中；为空时不弹键盘。
     private func beginQuickEdit(transactionID: UUID, focus: BookkeepingEntryFormField?) {
         guard let transaction = fetchTransaction(id: transactionID) else { return }
-        guard let draft = DiningExpenseEditDraft(
-            transaction: transaction,
-            ledgerCurrencyCode: ledgerCurrencyCode,
-            catalog: catalog
-        ) else {
+        guard let request = quickEditRequest(for: transaction, focus: focus) else {
             openRoute?(HomeRoute.transactionDetail(transactionID))
             return
         }
         guard let openRoute, openRoute.isExpanded else {
-            quickEdit = HomeQuickEditRequest(draft: draft, initialFocus: focus)
+            quickEdit = request
             return
         }
         // 右栏已经在改这一笔：留着正在改的内容，不重新打开
@@ -566,7 +696,23 @@ extension HomeQueryContent {
            openedRoute.transactionID == transactionID {
             return
         }
-        openRoute(HomeRoute.editEntry(draft, focus: focus))
+        openRoute(HomeRoute.editEntry(request.draft, focus: focus))
+    }
+
+    /// 为一笔流水准备半屏小票；这笔流水编辑不了（例如币种和账本不同）时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - transaction: 要修改的流水。
+    ///   - focus: 小票打开后停在哪一项；为空时不弹键盘。
+    private func quickEditRequest(
+        for transaction: AccountTransaction,
+        focus: BookkeepingEntryFormField?
+    ) -> HomeQuickEditRequest? {
+        DiningExpenseEditDraft(
+            transaction: transaction,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            catalog: catalog
+        ).map { HomeQuickEditRequest(draft: $0, initialFocus: focus) }
     }
 
     /// 保存小票里的修改；成功后就地播放「划掉旧值、写上新值」，日期改到别处时切过去并滚到这一笔。
@@ -597,7 +743,14 @@ extension HomeQueryContent {
         }
     }
 
-    /// 小票收起后打开它请求的详情页。
+    /// 日历收起后，打开它请求的详情页，或接着处理等它让开的小组件点按。
+    private func calendarDidClose() {
+        calendarQuickEdit = nil
+        openPendingDetail()
+        openWidgetQuickEditIfNeeded(animated: false)
+    }
+
+    /// 小票或日历收起后打开它们请求的详情页。
     private func openPendingDetail() {
         guard let transactionID = pendingDetailTransactionID else { return }
         pendingDetailTransactionID = nil
@@ -681,7 +834,20 @@ extension HomeQueryContent {
     /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
     private func openWidgetQuickEditIfNeeded(animated: Bool) {
         guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
+        isCalendarGuidePresented = false
+        monthMenu.close()
+        // 年月滚轮开着时同样弹不出小票：先收起来，收完再回到这里
+        if isMonthPickerPresented {
+            isMonthPickerPresented = false
+            return
+        }
+        // 日历还开着时弹不出小票：先收起日历，收完再回到这里；日历里正改着一笔时不打断它
+        if isCalendarPresented, calendarQuickEdit == nil {
+            isCalendarPresented = false
+            return
+        }
         widgetRouter.pendingQuickEdit = nil
+        guard !isCalendarPresented else { return }
         guard quickEdit == nil, let transaction = fetchTransaction(id: transactionID) else { return }
         present([HomeRecentEntryHighlight.Entry(
             id: transaction.id,
@@ -699,6 +865,15 @@ extension HomeQueryContent {
         } else {
             openRoute?(HomeRoute.transactionDetail(transactionID))
         }
+    }
+
+    /// 小组件要打开别的页面时收起年月滚轮和日历；日历里正改着一笔时不收，免得丢掉改到一半的内容。
+    private func closeCalendarForWidget() {
+        isCalendarGuidePresented = false
+        monthMenu.close()
+        isMonthPickerPresented = false
+        guard isCalendarPresented, calendarQuickEdit == nil else { return }
+        isCalendarPresented = false
     }
 
     /// 首页可见时取走语音卡片上点选的流水并定位；从别的 Tab 切过来时首页还没出现，等出现时再取。
@@ -801,8 +976,8 @@ extension HomeQueryContent {
     }
 }
 
-/// 首页点一行打开半屏小票的请求。
-private struct HomeQuickEditRequest: Identifiable {
+/// 首页或日历里点一行打开半屏小票的请求。
+struct HomeQuickEditRequest: Identifiable {
     /// 从这笔流水生成的编辑草稿。
     let draft: DiningExpenseEditDraft
 
@@ -812,11 +987,38 @@ private struct HomeQuickEditRequest: Identifiable {
     var id: UUID { draft.id }
 }
 
-/// 首页按月读取流水的一层：只查当前月和前后最近的各一笔，换月时随新的 `month` 重新查询。
+/// 半屏小票：首页和日历点一笔打开的都是它。
+struct HomeQuickEditSheet: View {
+    /// 要修改的流水和打开后停在哪一项。
+    let request: HomeQuickEditRequest
+
+    /// 小票末尾「查看详情」的动作；为空时不显示这一行。
+    let onOpenDetail: (() -> Void)?
+
+    /// 保存修改；失败时抛出，小票保留草稿并提示重试。
+    let save: DiningExpenseEditSaveAction
+
+    var body: some View {
+        NavigationStack {
+            DiningExpenseQuickEditView(
+                draft: request.draft,
+                configuration: .quickEdit,
+                onOpenDetail: onOpenDetail,
+                initialFocus: request.initialFocus,
+                save: save
+            )
+        }
+        // 半屏：上面还看得到列表；键盘起来时系统把小票整体托到键盘上方
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+}
+
+/// 首页和日历按月读取流水的一层：只查当前月和前后最近的各一笔，换月时随新的 `month` 重新查询。
 ///
-/// 选中的月份、提示、滚动请求等状态都留在 `HomeQueryContent`，这里不存任何状态，
+/// 选中的月份、提示、滚动请求等状态都留在 `HomeQueryContent`（日历留在 `HomeCalendarView`），这里不存任何状态，
 /// 换月或 iPhone Duo 开合时只是换一组查询条件。
-private struct HomeMonthQuery<Content: View>: View {
+struct HomeMonthQuery<Content: View>: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var environmentCalendar
     @Environment(\.ledgerCurrencyCode) private var ledgerCurrencyCode

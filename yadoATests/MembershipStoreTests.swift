@@ -608,6 +608,23 @@ struct MembershipStoreTests {
         #expect(store.notice == nil)
     }
 
+    @Test("上传订阅：没花钱的权益按免费交易交付")
+    func uploadsFreeEntitlementAsFree() async {
+        let api = FakeMembershipAPI(page: page(membership: nil))
+        let storeKit = FakeMembershipStoreKit()
+        var free = entitlement(token: nil, id: 6)
+        free.isFree = true
+        storeKit.entitlements = [free]
+        var deliveredFreeFlags: [Bool] = []
+        let store = makeStore(api: api, storeKit: storeKit) { transaction in
+            deliveredFreeFlags.append(transaction.isFree)
+            return .deferred(nil)
+        }
+        await store.refresh()
+        let expectedFlags: [Bool] = [true]
+        #expect(deliveredFreeFlags == expectedFlags)
+    }
+
     // MARK: - 挽留优惠
 
     /// 年付挽留优惠 ID，和 App Store Connect 一致。

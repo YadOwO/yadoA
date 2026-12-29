@@ -344,4 +344,92 @@ struct BillImportConverterTests {
         #expect(plain.candidates.count == 2)
         #expect(plain.failures.count == 5)
     }
+
+    // MARK: - 按固定叫法跳过转账和余额调整
+
+    /// 表头是「日期、金额、分类、备注」的账单，对照表里一条跳过规则都没有。
+    private func convertCategories(_ rows: [[String]]) -> BillImportConversion {
+        let table = BillImportTable(fileName: "a.csv", rows: [["日期", "金额", "分类", "备注"]] + rows)
+        let conversion = BillImportConverter.convert(
+            table,
+            recipe: Support.recipe(categoryColumn: 2, noteColumns: [3]),
+            ledgerCurrency: "CNY",
+            today: 20_240_331
+        )
+        expectBalanced(conversion)
+        return conversion
+    }
+
+    @Test("对照表漏掉的转账、初始金额、更新余额也跳过（2026-12-28 用户反馈的那份账单）")
+    func skipsTransfersTheRecipeMissed() {
+        let conversion = convertCategories([
+            ["2024-03-05", "-8.90", "餐饮", "三明治"],
+            ["2024-03-05", "-100", "转出", "转出到「招商银行」"],
+            ["2024-03-05", "100", "转入", "从「微信余额」转入"],
+            ["2024-03-06", "-5.11", "日用", "保鲜盒"],
+            ["2024-03-06", "-2500", "转出", "更新余额"],
+            ["2024-03-06", "2500", "新建卡片", "初始金额"],
+            ["2024-03-07", "-0.10", "人情", "爱心捐"],
+        ])
+        #expect(conversion.candidates.map(\.sourceRow) == [1, 4, 7])
+        #expect(conversion.skipped.count == 4)
+        #expect(conversion.skipped.allSatisfy { $0.reason == .notIncomeOrExpense })
+    }
+
+    @Test("转账排在 30 行以后、分类超过 60 种，AI 看不到时手机照样认得出")
+    func skipsTransfersHiddenFromTheSample() {
+        let ordinary = (0..<70).map { ["2024-03-05", "-10", "分类\($0)", "买东西"] }
+        let conversion = convertCategories(ordinary + [
+            ["2024-03-04", "-100", "转出", "转出到「招商银行」"],
+            ["2024-03-04", "100", " 轉入 ", ""],
+            ["2024-03-04", "300", "Transfer In", ""],
+            ["2024-03-04", "-200", "負債變更", ""],
+        ])
+        #expect(conversion.candidates.count == 70)
+        #expect(conversion.skipped.count == 4)
+    }
+
+    @Test("分类列几乎只有转入转出的是银行流水，照常导入")
+    func keepsBankStatementMoves() {
+        let conversion = convertCategories([
+            ["2024-03-05", "-100", "转出", "房租"],
+            ["2024-03-06", "8000", "转入", "工资"],
+            ["2024-03-07", "-2", "手续费", ""],
+        ])
+        #expect(conversion.candidates.count == 3)
+        #expect(conversion.skipped.isEmpty)
+    }
+
+    @Test("只有整格对上才跳过；分类叫「转账」「还款」的意思不明确，也不跳过")
+    func keepsAmbiguousCategories() {
+        let conversion = convertCategories([
+            ["2024-03-05", "-10", "餐饮", ""],
+            ["2024-03-05", "-10", "交通", ""],
+            ["2024-03-05", "-10", "日用", "转出一件旧衣服的运费"],
+            ["2024-03-05", "-1", "转出手续费", ""],
+            ["2024-03-05", "-200", "转账", "给爸妈"],
+            ["2024-03-05", "-500", "还款", "车贷"],
+        ])
+        #expect(conversion.candidates.count == 6)
+        #expect(conversion.skipped.isEmpty)
+    }
+
+    @Test("「转账」和「支出」「收入」写在同一列时跳过，对照表把它当成支出也一样")
+    func skipsTransfersInKindColumn() {
+        let table = BillImportTable(fileName: "a.csv", rows: [
+            ["日期", "金额", "类型"],
+            ["2024-03-05", "28", "支出"],
+            ["2024-03-06", "100", "收入"],
+            ["2024-03-07", "500", "转账"],
+            ["2024-03-08", "50", "转入"],
+        ])
+        let recipe = Support.recipe(
+            amount: .init(mode: .direction, column: 1, expenseColumn: nil, incomeColumn: nil, negativeIs: nil),
+            direction: .init(column: 2, expense: ["支出", "转账"], income: ["收入", "转入"], skip: [])
+        )
+        let conversion = BillImportConverter.convert(table, recipe: recipe, ledgerCurrency: "CNY", today: 20_240_331)
+        expectBalanced(conversion)
+        #expect(conversion.candidates.map(\.sourceRow) == [1, 2])
+        #expect(conversion.skipped.count == 2)
+    }
 }
