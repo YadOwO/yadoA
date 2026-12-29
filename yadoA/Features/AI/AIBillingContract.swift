@@ -1222,9 +1222,6 @@ nonisolated enum AIModelTierGate: Equatable, Sendable {
 
     /// 会员专属，会员在另一个芽豆账号上（或还没登录）。
     case memberAccount
-
-    /// 多了一家处理内容的公司，先问一次同不同意；只有大陆的 DeepSeek 会走到。
-    case consent
 }
 
 // MARK: - 展示

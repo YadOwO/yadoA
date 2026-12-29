@@ -103,7 +103,6 @@ struct ScreenshotShortcutSetupView: View {
         // 同意、不同意或向下滑关掉，都接着去添加快捷指令：不同意的也能关掉开关，只在手机上认
         .sheet(isPresented: $isConsentPresented, onDismiss: openShortcutTemplate) {
             AIProcessingConsentSheet(
-                includesDeepSeek: true,
                 offersImprove: true,
                 onAccept: { isConsentPresented = false },
                 onDecline: { isConsentPresented = false }

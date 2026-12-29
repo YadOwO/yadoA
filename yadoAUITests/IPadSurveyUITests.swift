@@ -544,7 +544,7 @@ final class IPadSurveyUITests: XCTestCase {
     @MainActor
     func testOnboarding() throws {
         // 当作没同意过 AI 记账说明，保证停下来时先弹小卡，不是系统权限弹窗
-        let app = launch(["--ui-testing-onboarding", "-ai.processingConsentUserIDs.2026-12", "()"])
+        let app = launch(["--ui-testing-onboarding", "-ai.processingConsentUserIDs.2026-12-29", "()"])
         let skip = app.buttons["onboarding-skip"].firstMatch
         guard waitExists(skip, timeout: 25) else {
             note("20-onboarding-1-voice", "开场放完后没有等到「跳过」")

@@ -44,8 +44,6 @@ final class AIPointsStore {
     /// 按账号保存：同一台设备换账号时，新账号要重新同意；同一个用户 ID 换到另一套服务器时也要重新同意。
     private var aiProcessingConsentEntries: Set<String>
 
-    /// 在本机同意过把内容发给 DeepSeek 的账号，条目和 `aiProcessingConsentEntries` 一样是“服务器地区:用户 ID”。
-    private var deepSeekConsentEntries: Set<String>
 
     /// 服务端刚拒绝过会员专属档位的账号键（403 `MEMBERSHIP_REQUIRED`）：先退回精准，免得接着说的每一句都失败。
     /// 只存在内存里；用户重新选会员专属档位、或重开 App 后再试。
@@ -135,8 +133,7 @@ final class AIPointsStore {
         selectedTiers = AIModelScope.allCases.reduce(into: [:]) { result, scope in
             result[scope] = defaults.string(forKey: scope.storageKey).flatMap(AIModelTier.init(rawValue:))
         }
-        aiProcessingConsentEntries = Set(defaults.stringArray(forKey: Self.aiProcessingConsentStorageKey) ?? [])
-        deepSeekConsentEntries = Set(defaults.stringArray(forKey: Self.deepSeekConsentStorageKey) ?? [])
+        aiProcessingConsentEntries = Self.loadAIProcessingConsent(from: defaults)
         // 旧版本的同意记录不再算数，顺手清掉
         for key in Self.retiredAIProcessingConsentStorageKeys {
             defaults.removeObject(forKey: key)
@@ -227,7 +224,7 @@ final class AIPointsStore {
         tierList?.isMembersOnly(tier) ?? (tier == .deepseek)
     }
 
-    /// 用户点了某个档位，选中之前还要过哪一关：先看会员，再看要不要同意把内容发给 DeepSeek。
+    /// 用户点了某个档位，选中之前要不要先开通会员。把内容发给哪家模型，“AI 记账说明”里已经一次说清，这里不再问。
     ///
     /// - Parameter tier: 用户点的档位。
     func gate(for tier: AIModelTier) -> AIModelTierGate {
@@ -238,7 +235,7 @@ final class AIPointsStore {
             case .otherAccount: return .memberAccount
             }
         }
-        return tier == .deepseek && !isDeepSeekConsented ? .consent : .open
+        return .open
     }
 
     /// 现在发一句话能不能用这个档位；不能时按精准发送。
@@ -254,44 +251,36 @@ final class AIPointsStore {
         membersOnlyRefusedOwner = currentOwnerKey()
     }
 
-    /// 保存已同意把内容发给 DeepSeek 的账号的本机偏好键；以后接收方变了就换新键，重新征得同意。
-    static let deepSeekConsentStorageKey = "ai.deepSeekConsentUserIDs.2026-12"
-
-    /// 当前账号能不能把内容发给 DeepSeek。
-    ///
-    /// 大陆的内容直接发给深度求索。1.8 起“AI 记账说明”里就写明了它，同意时一起记下，之后选 DeepSeek 不再问；
-    /// 以前同意的说明里没有它，或者是在导入账单那张卡上同意的，第一次选 DeepSeek 时补问一次。
-    /// 其他地区仍经 OpenRouter 转发，接收方没变，“AI 记账说明”已经包含，不另问。
-    var isDeepSeekConsented: Bool {
-        guard currentServerRegion() == .mainland else { return true }
-        guard let owner = currentOwnerKey() else { return false }
-        return deepSeekConsentEntries.contains(owner)
-    }
-
-    /// 记下当前账号同意把内容发给 DeepSeek；未登录时不做任何事。
-    func grantDeepSeekConsent() {
-        guard let owner = currentOwnerKey() else { return }
-        deepSeekConsentEntries.insert(owner)
-        defaults.set(deepSeekConsentEntries.sorted(), forKey: Self.deepSeekConsentStorageKey)
-    }
-
-    /// 撤回当前账号对 DeepSeek 的同意：撤回“AI 记账说明”时一起撤，再选 DeepSeek 时重新问。
-    private func revokeDeepSeekConsent() {
-        guard let owner = currentOwnerKey(), deepSeekConsentEntries.remove(owner) != nil else { return }
-        defaults.set(deepSeekConsentEntries.sorted(), forKey: Self.deepSeekConsentStorageKey)
-    }
-
     // MARK: - 同意状态
 
     /// 保存已同意“AI 记账说明”的账号的本机偏好键。
     ///
-    /// 键名带版本：第三方信息共享清单新增了模型服务商（2026-12 起中国大陆以外的账号改用 OpenRouter），
-    /// 按隐私政策要在下次使用 AI 前重新征得同意，所以换了新键，之前的同意不再算数。以后再新增接收方时同样换键，
-    /// 并把旧键加进 `retiredAIProcessingConsentStorageKeys`。新键里的条目是“服务器地区:用户 ID”，旧键里只有用户 ID。
-    static let aiProcessingConsentStorageKey = "ai.processingConsentUserIDs.2026-12"
+    /// 键名带版本：说明里的接收方变了，按隐私政策要在下次使用 AI 前重新征得同意，就换新键，之前的同意不再算数，
+    /// 并把旧键加进 `retiredAIProcessingConsentStorageKeys`。条目是“服务器地区:用户 ID”。
+    /// - 2026-12：中国大陆以外的账号改用 OpenRouter；
+    /// - 2026-12-29：同意一次就包括全部 AI 模型。大陆以前说的是会员选了 DeepSeek 才发给深度求索，所以大陆要重新同意；
+    ///   其他地区仍只发给 OpenRouter，上一版的同意照样算数（见 `loadAIProcessingConsent(from:)`）。
+    static let aiProcessingConsentStorageKey = "ai.processingConsentUserIDs.2026-12-29"
 
-    /// 已作废的同意记录键；启动时删掉，不再读取。
-    static let retiredAIProcessingConsentStorageKeys = ["ai.processingConsentUserIDs"]
+    /// 上一版的同意记录键，只有其他地区的条目还算数。
+    private static let previousAIProcessingConsentStorageKey = "ai.processingConsentUserIDs.2026-12"
+
+    /// 已作废的同意记录键；启动时删掉，不再读取。最后一个是以前单独问的“内容会发给 DeepSeek”。
+    static let retiredAIProcessingConsentStorageKeys = [
+        "ai.processingConsentUserIDs", previousAIProcessingConsentStorageKey, "ai.deepSeekConsentUserIDs.2026-12"
+    ]
+
+    /// 读取同意记录；升级后第一次读时，把上一版里大陆以外的同意搬到新键。
+    ///
+    /// - Parameter defaults: 本机偏好。
+    /// - Returns: 还算数的条目。
+    private static func loadAIProcessingConsent(from defaults: UserDefaults) -> Set<String> {
+        if let entries = defaults.stringArray(forKey: aiProcessingConsentStorageKey) { return Set(entries) }
+        let kept = (defaults.stringArray(forKey: previousAIProcessingConsentStorageKey) ?? [])
+            .filter { $0.hasPrefix(ServerRegion.global.accountKey(for: "")) }
+        if !kept.isEmpty { defaults.set(kept, forKey: aiProcessingConsentStorageKey) }
+        return Set(kept)
+    }
 
     /// 读取未登录试用 AI 时所连服务器地区的动作；由根导航接上 `GuestAITrialStore.region`。
     /// 没接上时返回 nil，未登录一律按没同意处理。
@@ -309,20 +298,13 @@ final class AIPointsStore {
 
     /// 同意或撤回当前账号（未登录时为本机的未登录试用）的“AI 记账说明”，从下一次使用 AI 开始生效。
     ///
-    /// - Parameters:
-    ///   - isConsented: 用户是否同意。
-    ///   - includingDeepSeek: 用户看到的说明里是否写明了选 DeepSeek 时会发给深度求索；写了就一起记下，之后选它不再问。
-    ///     没写的入口（导入账单）不能传 true。只在大陆有用，撤回时不管传什么都一起撤。
-    func setAIProcessingConsented(_ isConsented: Bool, includingDeepSeek: Bool = false) {
+    /// - Parameter isConsented: 用户是否同意。
+    func setAIProcessingConsented(_ isConsented: Bool) {
         guard let entry = aiProcessingConsentEntry() else { return }
         if isConsented {
             aiProcessingConsentEntries.insert(entry)
-            if includingDeepSeek, currentServerRegion() == .mainland {
-                grantDeepSeekConsent()
-            }
         } else {
             aiProcessingConsentEntries.remove(entry)
-            revokeDeepSeekConsent()
         }
         defaults.set(aiProcessingConsentEntries.sorted(), forKey: Self.aiProcessingConsentStorageKey)
     }
