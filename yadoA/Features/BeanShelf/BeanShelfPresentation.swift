@@ -33,6 +33,17 @@ struct BeanJarEdition: Equatable {
         return all.first { $0.month == month }
     }
 
+    /// 今天能领点数的活动：从活动月份开始，到能领的最后一天；没有时为 `nil`。
+    ///
+    /// - Parameter today: 今天的 `YYYYMMDD`。
+    static func withGift(on today: Int) -> BeanJarEdition? {
+        var editions = all
+        #if DEBUG
+        if let edition = BeanJarEditionDebug.edition { editions.insert(edition, at: 0) }
+        #endif
+        return editions.first { today / 100 >= $0.month.value && today <= $0.gift.lastDay }
+    }
+
     /// 某个月已经封好的特别版；没有活动或没记满时为 `nil`。
     ///
     /// - Parameters:
@@ -40,6 +51,13 @@ struct BeanJarEdition: Equatable {
     ///   - recordedDays: 这个月有几天记过账。
     static func sealed(month: HomeMonth, recordedDays: Int) -> BeanJarEdition? {
         edition(for: month).flatMap { $0.daysLeft(recordedDays: recordedDays) == 0 ? $0 : nil }
+    }
+
+    /// 到今天为止有没有可能记满：活动月份的日子还没过够天数时，月初不用多读这个月的流水。
+    ///
+    /// - Parameter today: 今天的 `YYYYMMDD`。
+    func canBeSealed(on today: Int) -> Bool {
+        today / 100 > month.value || (today / 100 == month.value && today % 100 >= requiredDays)
     }
 
     /// 还差几天；已经记满时为 0。

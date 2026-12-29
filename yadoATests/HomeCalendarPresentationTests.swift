@@ -18,6 +18,23 @@ struct HomeCalendarPresentationTests {
         return calendar
     }
 
+    // MARK: - 引导和换月
+
+    @Test("引导：这个月记满三天才弹，看过不弹，预算引导没弹过时让它先来")
+    func guideWaitsForEnoughDays() {
+        #expect(HomeCalendarGuideCard.isDue(didSee: false, recordedDays: 3, awaitsBudgetGuide: false))
+        #expect(!HomeCalendarGuideCard.isDue(didSee: false, recordedDays: 2, awaitsBudgetGuide: false))
+        #expect(!HomeCalendarGuideCard.isDue(didSee: true, recordedDays: 9, awaitsBudgetGuide: false))
+        #expect(!HomeCalendarGuideCard.isDue(didSee: false, recordedDays: 9, awaitsBudgetGuide: true))
+    }
+
+    @Test("按住月份列出最近六个月，从本月往前，跨年也对")
+    func listsRecentMonths() throws {
+        let day = try #require(calendar.date(from: DateComponents(year: 2027, month: 2, day: 28)))
+        let months = HomeMonthSelectorMenu.recentMonths(today: day, calendar: calendar)
+        #expect(months.map(\.value) == [202_702, 202_701, 202_612, 202_611, 202_610, 202_609])
+    }
+
     // MARK: - 排格子
 
     @Test("每个月从 1 号排到月末，1 号前面按每周起始日空格")

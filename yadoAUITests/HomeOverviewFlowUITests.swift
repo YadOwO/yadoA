@@ -118,6 +118,28 @@ final class HomeOverviewFlowUITests: XCTestCase {
         XCTAssertTrue(selector.wait(for: \.label, toEqual: nextMonth, timeout: 4))
     }
 
+    /// 按住顶部的月份，不进日历直接换到上个月；「其他月份」打开滚轮。
+    @MainActor
+    func testHoldingMonthTitleSwitchesMonthDirectly() throws {
+        let app = launchHomeFixtureInEnglish()
+        let selector = app.buttons["home-month-selector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 3))
+
+        selector.press(forDuration: 0.8)
+        let previousMonth = monthLabel(offset: -1)
+        let item = app.buttons[previousMonth.replacingOccurrences(of: "Selected month, ", with: "")]
+        XCTAssertTrue(item.waitForExistence(timeout: 3))
+        item.tap()
+        XCTAssertTrue(selector.wait(for: \.label, toEqual: previousMonth, timeout: 4))
+        XCTAssertFalse(app.descendants(matching: .any)["home-calendar-grid"].exists)
+
+        selector.press(forDuration: 0.8)
+        let other = app.buttons["Other Month…"]
+        XCTAssertTrue(other.waitForExistence(timeout: 3))
+        other.tap()
+        XCTAssertTrue(app.navigationBars["Select Month"].waitForExistence(timeout: 3))
+    }
+
     /// 点日历下面的一笔，弹出和首页一样的半屏小票。
     @MainActor
     func testTappingCalendarEntryOpensQuickEdit() throws {
