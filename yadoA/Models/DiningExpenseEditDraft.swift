@@ -140,9 +140,11 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
     }
 
     /// 退回来的金额；收入、没点开、没填或填了 0 时为 `nil`，保存出来就是没有退款。
+    /// 末尾小数点还没输完时（「30.」）按 30 算，避免这时保存丢掉退款。
     var refundedAmount: Decimal? {
-        guard entryType == .expense, let refundText,
-              let refunded = AccountAmountParser.cnyAmount(fromNormalized: refundText),
+        guard entryType == .expense, let refundText else { return nil }
+        let completedText = refundText.hasSuffix(".") ? String(refundText.dropLast()) : refundText
+        guard let refunded = AccountAmountParser.cnyAmount(fromNormalized: completedText),
               refunded > 0
         else { return nil }
         return refunded

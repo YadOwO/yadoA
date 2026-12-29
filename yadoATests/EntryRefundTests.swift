@@ -116,6 +116,18 @@ struct EntryRefundTests {
         #expect(!draft.hasSameContent(as: original))
         #expect(draft.netAmount == 70)
 
+        // 末尾小数点还没输完时按 30 算，不能当成没有退款
+        draft.refundText = "30."
+        #expect(draft.refundedAmount == 30)
+        #expect(draft.netAmount == 70)
+        #expect(draft.hasSavableAmount)
+        #expect(!draft.hasSameContent(as: original))
+        draft.refundText = "0."
+        #expect(draft.refundedAmount == nil)
+        draft.refundText = "130."
+        #expect(!draft.hasSavableAmount)
+        draft.refundText = "30"
+
         // 改成收入后退款不算数
         draft.entryType = .income
         #expect(draft.refundedAmount == nil)
