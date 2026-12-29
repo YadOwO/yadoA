@@ -3,7 +3,7 @@ import Foundation
 /// 本机识别猜分类用的关键词：商家名、商品说明里有这些字就归到对应的预置分类。
 ///
 /// 只在没记过这个商家、页面也没写分类时才用；顺序就是优先级，先出现的先比。
-/// 「美团」「支付宝」这种什么都卖的平台不放进来，靠商品说明（「必胜汉堡-美团App」）来猜；
+/// 「美团」「抖音」这种什么都卖的平台不放进来，先靠商品说明（「必胜汉堡-美团App」）来猜，都没有才按 `platforms`；
 /// 纯数字的（「12306」「711」）也不放，商品说明里的订单号会碰上。
 nonisolated enum ScreenshotCategoryKeywords {
     /// 支出：（关键词，预置支出分类 key）。
@@ -33,6 +33,12 @@ nonisolated enum ScreenshotCategoryKeywords {
         (["红包", "礼物", "鲜花"], "socialGifts")
     ]
 
+    /// 什么都卖的平台最常花在哪：页面上只写了平台名时，交给 AI 也看不出更多，就按这个记，标成猜的。
+    static let platforms: [(name: String, key: String)] = [
+        ("美团", "dining"),
+        ("抖音", "shopping")
+    ]
+
     /// 收入：（关键词，预置收入分类 key）。
     static let income: [(keywords: [String], key: String)] = [
         (["退款"], "refund"),
@@ -42,6 +48,15 @@ nonisolated enum ScreenshotCategoryKeywords {
         (["收益", "分红", "理财"], "investment"),
         (["红包", "转账"], "gifts")
     ]
+
+    /// 商家是不是只写了平台名，是的话按平台最常花在哪猜一个支出分类。
+    ///
+    /// - Parameter merchant: 商家名。
+    /// - Returns: 预置支出分类 key；不是这些平台时为 nil。
+    static func platformKey(for merchant: String?) -> String? {
+        guard let merchant else { return nil }
+        return platforms.first { merchant.contains($0.name) }?.key
+    }
 
     /// 按关键词找预置分类 key；依次看各段文字，先找到的为准。
     ///

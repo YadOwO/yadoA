@@ -233,7 +233,10 @@ final class BookkeepingHabitStore {
         source: BookkeepingHabit.Source,
         at date: Date = .now
     ) -> BookkeepingHabitLesson? {
-        guard accountID != Account.unlinkedID, let name = BookkeepingHabitName.paymentMethod(method) else { return nil }
+        // 改流水时改成「不关联账户」是不想动余额，不算；弹窗里明说以后都不关联的才算
+        guard accountID != Account.unlinkedID || source == .asked,
+              let name = BookkeepingHabitName.paymentMethod(method)
+        else { return nil }
         return accountLesson(update(name, subject: .paymentMethod, source: source, at: date) {
             $0.pickAccount(accountID, transactionID: transactionID)
         })

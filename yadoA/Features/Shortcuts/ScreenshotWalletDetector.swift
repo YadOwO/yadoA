@@ -14,6 +14,20 @@ nonisolated enum ScreenshotWallet: String, Equatable, Sendable {
         case .alipay: "virtualAccount.alipay"
         }
     }
+
+    /// 页面没写付款方式时，按这个名字记住用户给这个钱包选的账户。
+    var methodName: String {
+        switch self {
+        case .wechat: "微信"
+        case .alipay: "支付宝"
+        }
+    }
+
+    /// 一个账户是不是这个钱包：按模板认，自己起名的虚拟账户（「微信零钱」）按名字认。
+    func isAccount(_ candidate: ScreenshotAccountCandidate) -> Bool {
+        candidate.templateID == templateID
+            || (candidate.templateID?.hasPrefix("virtualAccount.") == true && candidate.name.contains(methodName))
+    }
 }
 
 /// 看颜色认微信、支付宝的付款成功页：页面上常常不写 App 的名字，只看文字认不出来。

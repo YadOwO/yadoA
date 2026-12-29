@@ -127,8 +127,27 @@ nonisolated enum ScreenshotAccountMatcher {
         return (shortest.id, containing.count == 1)
     }
 
+    /// 这个账户有没有可能就是截图里的那张卡：两边都有尾号的看尾号，否则看银行和卡种。
+    ///
+    /// - Parameters:
+    ///   - candidate: 账本里的账户。
+    ///   - base: 去掉括号的付款方式，例如「招商银行信用卡」。
+    ///   - templateIDs: 这张卡对应的账户模板；界面是英文、繁体时账户名和截图里的写法不一样，要靠它认。
+    ///   - lastFourDigits: 截图里的卡号后四位。
+    static func couldBeCard(
+        _ candidate: ScreenshotAccountCandidate,
+        named base: String,
+        templateIDs: [String],
+        lastFourDigits: String?
+    ) -> Bool {
+        if let lastFourDigits, let tail = candidate.lastFourDigits, !tail.isEmpty { return tail == lastFourDigits }
+        if let templateID = candidate.templateID, templateIDs.contains(templateID) { return true }
+        let name = baseName(candidate.name)
+        return name.count >= 2 && (base.contains(name) || name.contains(base)) && !isOtherCardType(candidate, than: base)
+    }
+
     /// 付款方式写着信用卡而账户是储蓄卡，或反过来：账户只叫「招商银行」时名字看不出来，要看模板。
-    private static func isOtherCardType(_ candidate: ScreenshotAccountCandidate, than base: String) -> Bool {
+    static func isOtherCardType(_ candidate: ScreenshotAccountCandidate, than base: String) -> Bool {
         let template = candidate.templateID ?? ""
         if base.contains("信用卡") { return template.hasPrefix("debitCard.") }
         if base.contains("储蓄卡") || base.contains("借记卡") { return template.hasPrefix("creditCard.") }
