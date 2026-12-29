@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 麦克风旁的打字入口：键盘图标，点开聊天页，打字和发图片都在那里。
 ///
@@ -169,7 +170,7 @@ struct AIChatView: View {
     private var history: AIChatHistoryStore? { session?.history }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: navigationPath) {
             messageList
                 .background(Color(.paperBackground).ignoresSafeArea())
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -205,7 +206,7 @@ struct AIChatView: View {
         // 本页打开的周期记账里点订阅：详情推在本页的导航路径上
         .environment(\.subscriptionDetailOpen, UserSubscriptionDetailOpenAction { id in
             guard path.last != .subscription(id) else { return }
-            path.append(.subscription(id))
+            navigationPath.wrappedValue.append(.subscription(id))
         })
         .task {
             history?.loadLatest()
@@ -271,6 +272,22 @@ struct AIChatView: View {
         .alert(text("voice.undo.failed"), isPresented: undoFailureBinding) {
             Button(text("common.close"), role: .cancel) {}
         }
+    }
+
+    /// 本页的导航路径；往里走之前先收起键盘。
+    ///
+    /// 打完字直接点结果卡片时，输入框还占着键盘：不先收的话，返回时系统会把键盘再弹出来，输入栏却留在屏幕底部，被键盘盖住。
+    /// 点卡片和 `NavigationLink` 进详情都从这里经过。要赶在推入页面之前收完，所以直接让系统收，不等 `FocusState` 下一次刷新。
+    private var navigationPath: Binding<[AIChatRoute]> {
+        Binding(
+            get: { path },
+            set: { newPath in
+                if newPath.count > path.count {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+                path = newPath
+            }
+        )
     }
 
     // MARK: - 顶部
@@ -517,7 +534,7 @@ struct AIChatView: View {
         case .recurring: .recurringRules
         case .subscription: .subscription(targetID)
         }
-        path.append(route)
+        navigationPath.wrappedValue.append(route)
     }
 
     /// 入场动效播完：不再重播；有改动时红豆泛开一圈，表示这一轮结束。
