@@ -383,9 +383,10 @@ struct BillImportConverterTests {
             ["2024-03-04", "-100", "转出", "转出到「招商银行」"],
             ["2024-03-04", "100", " 轉入 ", ""],
             ["2024-03-04", "300", "Transfer In", ""],
+            ["2024-03-04", "-200", "負債變更", ""],
         ])
         #expect(conversion.candidates.count == 70)
-        #expect(conversion.skipped.count == 3)
+        #expect(conversion.skipped.count == 4)
     }
 
     @Test("分类列几乎只有转入转出的是银行流水，照常导入")

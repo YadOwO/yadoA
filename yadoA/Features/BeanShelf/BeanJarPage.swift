@@ -140,6 +140,8 @@ private struct BeanJarDetailContent: View {
     @Environment(AuthStore.self) private var authStore: AuthStore?
     /// 打开登录页；预览中没有注入时为 nil。
     @Environment(SignInPresentation.self) private var signInPresentation: SignInPresentation?
+    /// 隐私政策同意状态；离线模式下不请用户登录。预览中没有注入时为 nil，按允许联网处理。
+    @Environment(PrivacyAgreementStore.self) private var privacyAgreement: PrivacyAgreementStore?
 
     /// 哪一罐。
     let jar: BeanShelfJar
@@ -477,8 +479,14 @@ private struct BeanJarDetailContent: View {
     }
 
     /// 要不要请没登录的人去登录领取。
+    /// 离线模式（未同意隐私政策）下不请登录：`AuthStore.signIn` 此时直接返回，点了没反应。
     private var offersGiftSignIn: Bool {
-        guard jar.isSealed, isCeremonyDone, signInPresentation != nil, authStore?.isAuthenticated == false else { return false }
+        guard jar.isSealed,
+              isCeremonyDone,
+              privacyAgreement?.allowsNetwork ?? true,
+              signInPresentation != nil,
+              authStore?.isAuthenticated == false
+        else { return false }
         return jar.edition?.gift.isAvailable(calendar: calendar) == true
     }
 

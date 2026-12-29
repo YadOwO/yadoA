@@ -36,7 +36,7 @@ nonisolated enum BillImportEntryLabel: Equatable, Sendable {
                 "初始金额", "初始余额", "期初金额", "期初余额", "新建卡片", "新建账户", "新增账户",
                 "更新余额", "余额更新", "余额调整", "调整余额", "余额变更", "变更余额", "修改余额", "余额校正", "负债变更",
                 "初始金額", "初始餘額", "期初金額", "期初餘額", "新建帳戶", "新增帳戶",
-                "更新餘額", "餘額更新", "餘額調整", "調整餘額", "餘額變更", "變更餘額", "修改餘額", "餘額校正",
+                "更新餘額", "餘額更新", "餘額調整", "調整餘額", "餘額變更", "變更餘額", "修改餘額", "餘額校正", "負債變更",
                 "openingbalance", "startingbalance", "initialbalance", "initialamount",
                 "balanceadjustment", "adjustbalance", "balanceupdate", "updatebalance",
             ]),
