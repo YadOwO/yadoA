@@ -2,7 +2,8 @@ import Foundation
 
 /// 截图记账的默认说明：AI 识别时芽豆随图告诉 AI 的那段话，用户在「给 AI 的补充」页能看、不能改。
 ///
-/// 正本在 yado_ai（`prompt.ts` 的 `SCREENSHOT_PROMPTS`）：认截图时由服务端直接用最新的那份，改了不用等 App 发版。
+/// 正本在 yado_ai（管理员在 yado_console「截图识别」里改，没改过时是 `prompt.ts` 的 `SCREENSHOT_PROMPTS`）：
+/// 认截图时由服务端直接用最新的那份，改了不用等 App 发版。
 /// App 从 `GET /v1/yadoa/voice-session/screenshot-prompt` 取一份存在手机里给用户看；还没取到、没联网时用上次存的，
 /// 从没取到过时用随 App 带的那份（`shortcut.screenshot.auto.prompt`）。
 /// 这里取到的也会随截图放在 `text` 里，只给还不认识 `screenshot` 字段的旧服务端用。
@@ -12,9 +13,6 @@ enum ScreenshotDefaultPrompts {
 
     /// 取默认说明的接口路径，不用登录、不扣点。
     static let path = "v1/yadoa/voice-session/screenshot-prompt"
-
-    /// 单次请求的超时：取不到就显示手上这份，不让用户等。
-    static let requestTimeout: TimeInterval = 10
 
     /// 接口的响应：三种界面语言一次给全，换语言时不用再取。
     private struct Response: Decodable {
@@ -34,7 +32,7 @@ enum ScreenshotDefaultPrompts {
 
     /// 从服务端取一次最新的默认说明并存下；取不到（没联网、旧服务端没有这个接口）时保留手上这份，不提示。
     ///
-    /// 调用前要先确认允许联网。没登录时本机没存地区，按 App Store 地区现算该连哪套服务器。
+    /// 调用前要先确认允许联网。
     ///
     /// - Parameters:
     ///   - isSignedIn: 是否已登录。
@@ -47,20 +45,7 @@ enum ScreenshotDefaultPrompts {
         session: URLSession = .shared,
         defaults: UserDefaults = .standard
     ) async {
-        let baseURL: URL
-        if let endpoint {
-            baseURL = endpoint
-        } else if isSignedIn {
-            baseURL = AuthConfig.aiServiceURL
-        } else {
-            baseURL = AuthConfig.aiServiceURL(for: await GuestAITrial.resolveRegion())
-        }
-        var request = URLRequest(url: baseURL.appending(path: path))
-        request.timeoutInterval = requestTimeout
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        AppVersion.apply(to: &request)
-        guard let (data, response) = try? await session.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200,
+        guard let data = await ScreenshotServerContent.fetch(path, isSignedIn: isSignedIn, endpoint: endpoint, session: session),
               let prompts = try? JSONDecoder().decode(Response.self, from: data).prompts
         else { return }
         let usable = prompts.filter { !$0.value.isEmpty }

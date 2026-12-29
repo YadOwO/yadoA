@@ -83,58 +83,8 @@ nonisolated enum ScreenshotReceiptParser {
         case amount
     }
 
-    /// 顶部状态栏（时间、信号、电量）大致的下沿，在它上面的字都不看。
-    static let statusBarBottom = 0.06
-
-    /// 金额的字至少要比页面上字的中位数大多少倍，才算这一页的主金额。
-    static let heroAmountScale = 1.5
-
-    /// 付款页上一定会有的字样，一个都没有的截图不当付款页。
-    static let pageMarkers = [
-        "支付成功", "付款成功", "交易成功", "转账成功", "收款成功", "退款成功", "支付完成", "付款完成", "交易完成",
-        "已支付", "已收款", "已存入", "已退款", "确认收款", "账单详情", "交易详情",
-        "支付时间", "付款时间", "交易时间", "付款方式", "支付方式", "交易方式", "收款方", "商户全称", "付款卡"
-    ]
-
-    /// 没付成的字样，有就不记。
-    static let failureMarkers = [
-        "支付失败", "付款失败", "交易失败", "转账失败", "交易关闭", "已关闭", "已取消", "待支付", "待付款", "已撤销"
-    ]
-
-    /// 没带正负号时，表示钱进来的字样。「确认收款」「对方已收款」是付款人看到的，不算。
-    static let incomeMarkers = ["收款成功", "你已收款", "已存入"]
-
-    /// 没带正负号时，表示退款的字样。退款页上常常还写着原来的付款方式，所以有它就是收入，不再看付款字样。
-    static let refundMarkers = ["退款成功", "已退款", "退款到账"]
-
-    /// 没带正负号时，表示钱付出去的字样；收款方、商户这几栏也只有付款的人看得到。
-    static let expenseMarkers = [
-        "支付成功", "付款成功", "转账成功", "支付完成", "付款完成", "已支付", "实付",
-        "付款方式", "支付方式", "付款卡", "扣款卡", "支付卡", "付款账户", "收款方", "收款人", "商户全称"
-    ]
-
-    /// 金额上方不当商家的状态字样。
-    static let statusMarkers = [
-        "成功", "失败", "完成", "处理中", "等待", "详情", "已收款", "确认收款", "已存入", "退款", "回首页", "全部账单", "已支付"
-    ]
-
-    /// 各栏的标签；同一行认标签时最长的先比，「收款方全称」不会被当成「收款方」。
-    static let labels = labelList.sorted { $0.name.count > $1.name.count }
-
-    /// 各栏的标签，按栏排列。
-    private static let labelList: [(name: String, field: Field)] = [
-        ("收款方全称", .fullName), ("商户全称", .fullName),
-        ("收款方", .merchant), ("收款人", .merchant), ("商户名称", .merchant), ("商家", .merchant),
-        ("交易对方", .merchant), ("对方账户", .merchant),
-        ("付款方式", .payment), ("支付方式", .payment), ("交易方式", .payment), ("付款卡", .payment),
-        ("扣款卡", .payment), ("支付卡", .payment), ("付款账户", .payment),
-        ("支付时间", .time), ("付款时间", .time), ("交易时间", .time), ("转账时间", .time), ("创建时间", .time),
-        ("收款时间", .time), ("到账时间", .time), ("退款时间", .time),
-        ("商品说明", .item), ("商品名称", .item), ("商品", .item), ("转账说明", .item), ("转账备注", .item),
-        ("付款说明", .item),
-        ("账单分类", .category), ("交易分类", .category),
-        ("支付金额", .amount), ("付款金额", .amount), ("实付金额", .amount), ("交易金额", .amount), ("订单金额", .amount)
-    ]
+    /// 正在用的规则：词和数都在里面，服务端能更新。
+    private static var rules: ScreenshotRules { ScreenshotRulesStore.current }
 
     /// 读一张截图。
     ///
@@ -143,8 +93,8 @@ nonisolated enum ScreenshotReceiptParser {
     static func parse(_ rawLines: [ScreenshotTextLine]) -> ScreenshotReceipt? {
         let lines = cleanedLines(rawLines)
         let texts = lines.map(\.text)
-        guard texts.contains(where: { text in pageMarkers.contains { text.contains($0) } }),
-              !texts.contains(where: { text in failureMarkers.contains { text.contains($0) } })
+        guard texts.contains(where: { text in rules.page.paid.contains { text.contains($0) } }),
+              !texts.contains(where: { text in rules.page.failed.contains { text.contains($0) } })
         else { return nil }
 
         let fields = labeledFields(in: lines)
@@ -152,12 +102,6 @@ nonisolated enum ScreenshotReceiptParser {
         guard let amount = hero?.amount ?? fields[.amount].flatMap({ parsedAmount($0) }) else { return nil }
         return receipt(in: lines, fields: fields, amount: amount, hero: hero?.line)
     }
-
-    /// 规则处理不了的字样：提现、还款、充值是在自己的账户之间转，退款要找到原来那笔，几笔合在一起的要分开记。
-    static let unsupportedMarkers = ["提现", "还款", "充值", "转入成功", "转出成功", "转出到", "退款", "合并支付", "合并付款", "亲属卡", "亲情卡", "代付"]
-
-    /// 整行以这些字结尾的，是在自己的账户之间转钱，不是收支。
-    static let ownTransferSuffixes = ["提现", "提现成功", "还款", "还款成功", "转入成功", "转出成功"]
 
     /// 这一页是不是没读懂：有一项时整张交给 AI，本机读出的都不作数。
     ///
@@ -169,7 +113,7 @@ nonisolated enum ScreenshotReceiptParser {
     /// - Returns: 没读懂的原因；读懂了为 nil。
     static func pageDoubt(about receipt: ScreenshotReceipt, in rawLines: [ScreenshotTextLine]) -> ScreenshotLocalDoubt? {
         let lines = cleanedLines(rawLines)
-        if receipt.isRefund || lines.contains(where: { line in unsupportedMarkers.contains { line.text.contains($0) } }) {
+        if receipt.isRefund || lines.contains(where: { line in rules.page.unsupported.contains { line.text.contains($0) } }) {
             return .unsupported
         }
         // 微信、支付宝的金额总写两位小数；没有的可能是小数点没认出来，9.90 会变成 990
@@ -191,7 +135,7 @@ nonisolated enum ScreenshotReceiptParser {
 
     /// 是不是提现、还款这类在自己的账户之间转钱的页面。
     static func isOwnTransfer(in rawLines: [ScreenshotTextLine]) -> Bool {
-        cleanedLines(rawLines).contains { line in ownTransferSuffixes.contains { line.text.hasSuffix($0) } }
+        cleanedLines(rawLines).contains { line in rules.page.ownTransferEndings.contains { line.text.hasSuffix($0) } }
     }
 
     /// 页面主金额所在的那段字，原样返回；没有时为 nil。
@@ -227,7 +171,7 @@ nonisolated enum ScreenshotReceiptParser {
         rawLines.compactMap { line -> ScreenshotTextLine? in
             var cleaned = line
             cleaned.text = normalized(line.text)
-            guard !cleaned.text.isEmpty, cleaned.maxY > statusBarBottom else { return nil }
+            guard !cleaned.text.isEmpty, cleaned.maxY > rules.amount.statusBarBottom else { return nil }
             return cleaned
         }
     }
@@ -289,8 +233,8 @@ nonisolated enum ScreenshotReceiptParser {
         case .some(.plus): return (.income, false)
         case nil: break
         }
-        if texts.contains(where: { text in refundMarkers.contains { text.contains($0) } }) { return (.income, false) }
-        let isIncome = texts.contains { text in incomeMarkers.contains { text.contains($0) } }
+        if texts.contains(where: { text in rules.direction.refund.contains { text.contains($0) } }) { return (.income, false) }
+        let isIncome = texts.contains { text in rules.direction.income.contains { text.contains($0) } }
         let isExpense = texts.contains(where: isPaidOut)
         return (isIncome ? .income : .expense, isIncome == isExpense)
     }
@@ -299,7 +243,7 @@ nonisolated enum ScreenshotReceiptParser {
     private static func isPaidOut(_ text: String) -> Bool {
         // 「收款方式」是收款的人看到的，别当成「收款方」
         let text = text.replacingOccurrences(of: "收款方式", with: "")
-        if expenseMarkers.contains(where: { text.contains($0) }) { return true }
+        if rules.direction.expense.contains(where: { text.contains($0) }) { return true }
         if let counterparty = transferCounterparty(in: text), counterparty != "你" { return true }
         return text.hasSuffix("已收款") && text != "已收款" && !text.hasSuffix("你已收款")
     }
@@ -332,8 +276,7 @@ nonisolated enum ScreenshotReceiptParser {
 
     /// 文字识别常把字母认错的店名（「luckin」认成「Iuckin」「luCkin」），对得上就换回正确写法：
     /// 名字每次不一样，记住的习惯对不上，记进账本也不好看。
-    static let latinBrands = ["luckin coffee"]
-
+    ///
     /// 店名只差在容易认混的字母（I、l、1、|，O、0，大小写）时，换成正确写法；对不上的原样返回。
     static func correctedBrand(_ name: String) -> String {
         func folded(_ text: String) -> String {
@@ -346,7 +289,7 @@ nonisolated enum ScreenshotReceiptParser {
             })
         }
         let key = folded(name)
-        return latinBrands.first { folded($0) == key } ?? name
+        return rules.merchant.brands.first { folded($0) == key } ?? name
     }
 
     /// 商家名去掉遮住的部分：「hh(**红)」→「hh」；剩下空的为 nil。
@@ -386,7 +329,7 @@ nonisolated enum ScreenshotReceiptParser {
 
     /// 认一行的标签：整行就是标签，或者标签后面跟着冒号、空格和值。
     static func label(of text: String) -> LabelMatch? {
-        for label in labels {
+        for label in ScreenshotRulesStore.labels {
             if text == label.name { return LabelMatch(field: label.field, inlineValue: "") }
             guard text.hasPrefix(label.name) else { continue }
             let rest = text.dropFirst(label.name.count)
@@ -484,7 +427,7 @@ nonisolated enum ScreenshotReceiptParser {
         guard let best = candidates.max(by: { $0.line.height < $1.line.height }) else { return nil }
         let heights = lines.map(\.height).sorted()
         let median = heights[heights.count / 2]
-        guard best.line.height >= median * heroAmountScale else { return nil }
+        guard best.line.height >= median * rules.amount.minScale else { return nil }
         return best
     }
 
@@ -517,7 +460,7 @@ nonisolated enum ScreenshotReceiptParser {
                 }
                 .min { $0.minX < $1.minX }?.text
             guard let name, label(of: name) == nil, !name.contains("金额"), !name.contains("合计"), !name.contains("优惠"),
-                  !statusMarkers.contains(where: { name.contains($0) })
+                  !rules.merchant.skip.contains(where: { name.contains($0) })
             else { continue }
             return name
         }
@@ -536,7 +479,7 @@ nonisolated enum ScreenshotReceiptParser {
             .sorted { $0.maxY > $1.maxY }
         for line in above.prefix(2) {
             let text = line.text
-            if statusMarkers.contains(where: { text.contains($0) }) || parsedAmount(text) != nil || label(of: text) != nil {
+            if rules.merchant.skip.contains(where: { text.contains($0) }) || parsedAmount(text) != nil || label(of: text) != nil {
                 continue
             }
             return text

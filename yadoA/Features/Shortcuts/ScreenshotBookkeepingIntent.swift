@@ -85,6 +85,13 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         let data = screenshot.data
         // 坏图、超大图直接报错，不扣点数、不打开 App
         _ = try ScreenshotBookkeepingRequest(data: data)
+        // 有人只用快捷指令、很少打开 App，识别规则也在这里顺带更新；和记账同时进行，不让用户等，下一张截图起用。
+        // 选了只在手机上识别的，这里不联网，等打开 App 时再更新
+        let dependencies = ScreenshotAutoBookkeepingDependencies.shared
+        if ScreenshotRecognitionMode.current() == .ai, dependencies.privacyAgreement?.allowsNetwork == true {
+            let isSignedIn = dependencies.authStore?.isAuthenticated ?? false
+            Task { await ScreenshotServerContent.refreshRules(isSignedIn: isSignedIn) }
+        }
         let locale = ScreenshotAutoBookkeeper.appLocale()
         let outcome = try await ScreenshotAutoBookkeeper.record(data, asker: asker)
         if case .recorded(_, .some, _) = outcome {

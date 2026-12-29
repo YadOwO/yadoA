@@ -142,6 +142,8 @@ enum ScreenshotAutoBookkeeper {
         openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]? = { await ScreenshotTextRecognizer.recognize($0) }
     ) async throws -> ScreenshotAutoBookkeepingOutcome {
+        // 上次取到的识别规则从这张起用
+        ScreenshotRulesStore.reload()
         // 默认值放到函数体里取：写成参数默认值时，主线程上的共享对象会在调用方的上下文里求值
         let dependencies = dependencies ?? .shared
         let duplicates = duplicates ?? .shared
@@ -454,7 +456,7 @@ enum ScreenshotAutoBookkeeper {
         return .settled(tagged(recordedOutcome(entry, job: job), "on-device"))
     }
 
-    /// 开发版在提示最后写明这张是本机记的还是交给了 AI、为什么，方便对着截图试；线上包原样返回。
+    /// 开发版在提示最后写明这张是本机记的还是交给了 AI、为什么、用的哪份识别规则，方便对着截图试；线上包原样返回。
     ///
     /// - Parameters:
     ///   - outcome: 这次的结果。
@@ -465,7 +467,12 @@ enum ScreenshotAutoBookkeeper {
     ) -> ScreenshotAutoBookkeepingOutcome {
         #if ENV_DEV
         guard case let .recorded(message, transactionID, isSingleEntry) = outcome else { return outcome }
-        return .recorded("\(message)\n[\(tag)]", transactionID: transactionID, isSingleEntry: isSingleEntry)
+        // 用的是服务端发布的规则时写上发布时刻，看得出手机收到新规则没有
+        let version = ScreenshotRulesStore.currentVersion
+        let rules = version == ScreenshotRules.builtInVersion
+            ? ""
+            : " · rules " + Date(timeIntervalSince1970: TimeInterval(version)).formatted(date: .numeric, time: .shortened)
+        return .recorded("\(message)\n[\(tag)\(rules)]", transactionID: transactionID, isSingleEntry: isSingleEntry)
         #else
         return outcome
         #endif

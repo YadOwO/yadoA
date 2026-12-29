@@ -35,20 +35,8 @@ nonisolated enum ScreenshotWallet: String, Equatable, Sendable {
 /// - 微信：「支付成功」和它左边的气泡标志是微信绿（#07C160），底是白的或深色的；
 /// - 支付宝：整块蓝底（#1677FF）上白色的「支付成功」。
 ///
-/// 只认这两种品牌色，范围收得很窄：别的 App 也有绿色、蓝色的成功页，拿不准时返回 nil。
+/// 只认这两种品牌色，范围收得很窄（`ScreenshotRules.WalletColors`）：别的 App 也有绿色、蓝色的成功页，拿不准时返回 nil。
 nonisolated enum ScreenshotWalletDetector {
-    /// 付款成功的字样，颜色在它附近取。
-    static let statusMarkers = ["支付成功", "付款成功", "转账成功", "支付完成", "付款完成"]
-
-    /// 取样区域里微信绿至少占多少；只有字和标志的笔画有颜色，占得不多。
-    static let minimumGreenShare = 0.03
-
-    /// 有颜色的像素里微信绿至少占多少：别家的绿色偏黄或偏青，混不进来；图片压缩后笔画边缘会变淡，所以不要求全部。
-    static let minimumGreenPurity = 0.8
-
-    /// 取样区域里支付宝蓝至少占多少；它是底色，字只占一小部分。
-    static let minimumBlueShare = 0.6
-
     /// 看一张截图是哪个钱包的付款页。
     ///
     /// - Parameters:
@@ -56,19 +44,24 @@ nonisolated enum ScreenshotWalletDetector {
     ///   - lines: 这张图的文字识别结果，用来找「支付成功」在哪里。
     /// - Returns: 认出的钱包；没有付款成功的字样、颜色对不上或图片读不出来时为 nil。
     static func detect(_ data: Data, lines: [ScreenshotTextLine]) async -> ScreenshotWallet? {
-        guard let status = lines.filter({ line in statusMarkers.contains { line.text.contains($0) } })
+        let colors = ScreenshotRulesStore.current.wallet
+        guard let status = lines.filter({ line in colors.markers.contains { line.text.contains($0) } })
             .min(by: { $0.minY < $1.minY })
         else { return nil }
         return await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
             else { return nil }
-            return detect(image, status: status)
+            return detect(image, status: status, colors: colors)
         }.value
     }
 
     /// 在「支付成功」和它左边的标志这一块里数颜色。
-    static func detect(_ image: CGImage, status: ScreenshotTextLine) -> ScreenshotWallet? {
+    static func detect(
+        _ image: CGImage,
+        status: ScreenshotTextLine,
+        colors: ScreenshotRules.WalletColors
+    ) -> ScreenshotWallet? {
         let width = Double(image.width)
         let height = Double(image.height)
         let lineHeight = status.height * height
@@ -96,7 +89,7 @@ nonisolated enum ScreenshotWalletDetector {
         for row in 0..<cropped.height {
             for column in 0..<cropped.width {
                 let offset = row * context.bytesPerRow + column * 4
-                switch brand(red: pixels[offset], green: pixels[offset + 1], blue: pixels[offset + 2]) {
+                switch brand(red: pixels[offset], green: pixels[offset + 1], blue: pixels[offset + 2], colors: colors) {
                 case .wechat: green += 1
                 case .alipay: blue += 1
                 case .other: other += 1
@@ -105,9 +98,9 @@ nonisolated enum ScreenshotWalletDetector {
             }
         }
         let total = Double(cropped.width * cropped.height)
-        if Double(blue) / total >= minimumBlueShare { return .alipay }
-        if Double(green) / total >= minimumGreenShare,
-           Double(green) / Double(green + blue + other) >= minimumGreenPurity { return .wechat }
+        if Double(blue) / total >= colors.alipayShare { return .alipay }
+        if Double(green) / total >= colors.wechatShare,
+           Double(green) / Double(green + blue + other) >= colors.wechatPurity { return .wechat }
         return nil
     }
 
@@ -124,15 +117,16 @@ nonisolated enum ScreenshotWalletDetector {
     }
 
     /// 按色相、饱和度、亮度给一个像素分类。
-    static func brand(red: UInt8, green: UInt8, blue: UInt8) -> PixelKind {
+    static func brand(red: UInt8, green: UInt8, blue: UInt8, colors: ScreenshotRules.WalletColors) -> PixelKind {
         let r = Double(red) / 255
         let g = Double(green) / 255
         let b = Double(blue) / 255
         let high = max(r, g, b)
         let delta = high - min(r, g, b)
         guard high >= 0.35, delta / high >= 0.55 else { return .plain }
-        if high == g, (140...158).contains(60 * ((b - r) / delta + 2)) { return .wechat }
-        if high == b, high >= 0.85, delta / high >= 0.8, (208...222).contains(60 * ((r - g) / delta + 4)) { return .alipay }
+        func isIn(_ range: [Double], _ hue: Double) -> Bool { range[0] <= hue && hue <= range[1] }
+        if high == g, isIn(colors.wechatHue, 60 * ((b - r) / delta + 2)) { return .wechat }
+        if high == b, high >= 0.85, delta / high >= 0.8, isIn(colors.alipayHue, 60 * ((r - g) / delta + 4)) { return .alipay }
         return .other
     }
 }
