@@ -572,6 +572,17 @@ struct AIPointsShopTests {
         }
     }
 
+    @Test("免费兑换码换来的点数入账后，新人包还在")
+    func keepsStarterOfferAfterFreeRedemption() async {
+        let result = AIStorePurchaseResult(status: .credited, points: 60, balance: 158)
+        let (shop, storeKit) = await Self.shopShowingStarter(uploadResult: .success(result))
+
+        #expect(await shop.deliver(Self.transaction(3, isFree: true, finishedIDs: storeKit)) == .delivered(result))
+        #expect(storeKit.finishedIDs == [3])
+        #expect(shop.offers.map(\.id) == ["starter", "p60"])
+        #expect(shop.starterOffer != nil)
+    }
+
     @Test("付了款但没传成：交易不结束，提示稍后到账；下次补传成功后结束")
     func keepsTransactionWhenUploadFails() async throws {
         let api = FakeStoreAPI()
@@ -931,17 +942,20 @@ struct AIPointsShopTests {
     /// - Parameters:
     ///   - id: 交易 ID。
     ///   - appAccountToken: 购买时带的账号标识；不传表示没带。
+    ///   - isFree: 是否是免费兑换码换来的。
     ///   - storeKit: 记下结束过的交易的假 StoreKit。
     static func transaction(
         _ id: UInt64,
         appAccountToken: UUID? = nil,
+        isFree: Bool = false,
         finishedIDs storeKit: FakeStoreKit? = nil
     ) -> AIStoreTransaction {
         AIStoreTransaction(
             id: id,
             productID: "p300",
             signedTransaction: "jws-\(id)",
-            appAccountToken: appAccountToken
+            appAccountToken: appAccountToken,
+            isFree: isFree
         ) { [weak storeKit] in
             await MainActor.run { [weak storeKit] in storeKit?.finishedIDs.append(id) }
         }
