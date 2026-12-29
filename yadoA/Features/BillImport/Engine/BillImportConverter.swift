@@ -53,7 +53,8 @@ nonisolated enum BillImportConverter {
             dateOrder: order,
             ledgerCurrency: ledgerCurrency,
             today: today,
-            timeZone: timeZone
+            timeZone: timeZone,
+            nonEntryRule: BillImportNonEntryRule(rows: rows[start...], categoryColumn: recipe.categoryColumn)
         )
         let headerCells = recipe.headerRow.flatMap { rows.indices.contains($0) ? rows[$0] : nil }
 
@@ -152,6 +153,9 @@ private nonisolated struct RowEvaluator {
     /// 时区比这边早的地方已经过了零点（美西上午 8 点后北京已是第二天），当天的账不能算成「晚于今天」。
     let latestDay: Int
 
+    /// 按固定叫法认转账和余额调整，兜住对照表漏掉的。
+    private let nonEntryRule: BillImportNonEntryRule
+
     /// 收/支列各种取值去空白后的集合。
     private let directionExpense: Set<String>
     private let directionIncome: Set<String>
@@ -166,13 +170,15 @@ private nonisolated struct RowEvaluator {
         dateOrder: BillImportRecipe.DateOrder,
         ledgerCurrency: String,
         today: Int,
-        timeZone: TimeZone
+        timeZone: TimeZone,
+        nonEntryRule: BillImportNonEntryRule
     ) {
         self.recipe = recipe
         self.dateOrder = dateOrder
         self.ledgerCurrency = ledgerCurrency.uppercased()
         self.today = today
         self.timeZone = timeZone
+        self.nonEntryRule = nonEntryRule
         latestDay = BillImportConverter.day(after: today)
         directionExpense = Set((recipe.direction?.expense ?? []).map(BillImportNormalize.compact))
         directionIncome = Set((recipe.direction?.income ?? []).map(BillImportNormalize.compact))
@@ -219,11 +225,14 @@ private nonisolated struct RowEvaluator {
         }
     }
 
-    /// 判断一行：先跳过规则和收/支列的跳过值，再日期、币种、金额、收支方向。
+    /// 判断一行：先跳过规则、转账和余额调整的固定叫法、收/支列的跳过值，再日期、币种、金额、收支方向。
     func evaluate(_ cells: [String], row: Int, date: BillImportValueParser.ParsedDate?) -> RowOutcome {
         // 跳过的行即使金额、日期古怪也算跳过
         for rule in skipRules where cell(cells, rule.column).contains(rule.contains) {
             return .skip(rule.reason)
+        }
+        if nonEntryRule.matches(cells) {
+            return .skip(.notIncomeOrExpense)
         }
         var directionKind: BillImportKind?
         if let direction = recipe.direction {

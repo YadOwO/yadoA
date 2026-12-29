@@ -23734,19 +23734,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not income or expense: transfers, investments, repayments, top-ups"
+            "value" : "Not income or expense: transfers, investments, repayments, top-ups, balance changes"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不算收支：转账、理财、还款、充值提现"
+            "value" : "不算收支：转账、理财、还款、充值提现、余额调整"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不算收支：轉帳、理財、還款、儲值提領"
+            "value" : "不算收支：轉帳、理財、還款、儲值提領、餘額調整"
           }
         }
       }
