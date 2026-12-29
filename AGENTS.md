@@ -85,6 +85,11 @@
 - 升级后弹一次的功能介绍弹层也照这个风格。
 - 各版本的文案和细则在 `docs/appstore/listing.md`（「更新说明怎么写」）。
 
+## 登录凭证
+
+- 取 access token 只走 `AuthStore` 的 `accessTokenFor…()`，不要直接调 Logto SDK：它不排队，同时换两次 token 会让整个登录作废、App 自己退出。
+- 只有服务器明确说登录无效才能退出登录，断网、超时、5xx 都不算。原因和细则见 `docs/rules/login-session-rules.md`。
+
 ## 公告
 
 - 管理后台（yado_console「公告」）发布、存在 yado_hub，打开 App 时弹出：新功能、通知、祝福、礼物。代码在 `Features/Announcements/`，版式照 `docs/prototypes/2026-12-23-announcement.html`。

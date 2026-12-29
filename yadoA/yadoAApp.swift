@@ -225,11 +225,13 @@ struct yadoAApp: App {
 
     /// 启动时登录的账号在广州服务器上时，系统地区不是中国大陆也要先同意隐私政策（同意之前不联网）。
     ///
+    /// 启动时没读出来的凭证在回到前台时补读成功后，也会再调用一次。
+    ///
     /// Debug 构建的 UI 自动化（`--ui-testing-in-memory`）下不管，同意卡只按启动参数出现，见 `makePrivacyAgreement()`。
     ///
     /// - Parameters:
     ///   - privacyAgreement: 隐私政策同意状态。
-    ///   - authStore: 刚建好的登录状态。
+    ///   - authStore: 刚建好或刚补读过凭证的登录状态。
     private static func applyMainlandAccountAgreement(_ privacyAgreement: PrivacyAgreementStore, authStore: AuthStore) {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--ui-testing-in-memory") { return }
@@ -308,6 +310,11 @@ struct yadoAApp: App {
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
+                // 要在下面几项联网刷新之前：启动时没读出来的登录凭证先补读
+                if authStore.reloadCredentialsIfUnread() {
+                    // 启动时还不知道登录的是哪个账号，要在发任何请求之前重做一次大陆账号的隐私同意检查
+                    Self.applyMainlandAccountAgreement(privacyAgreement, authStore: authStore)
+                }
                 Task { await membership.refresh() }
                 // 控制中心按钮的动作万一在小组件进程里执行，要去的地方记在 App Group 里，这里取走
                 WidgetLaunchRouter.shared.collectHandoff()
