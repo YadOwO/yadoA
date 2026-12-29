@@ -923,7 +923,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 
 ```
 · 首页日历：每天结余一眼看清
-· 新年第一罐封好，送 100 点
+· 新年第一罐封好，送点数
 · 导入账单，转账不再算进收支
 · 新装后第一次按住说话更稳
 ```
@@ -932,7 +932,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 
 ```
 · 首頁日曆：每天結餘一眼看清
-· 新年第一罐封好，送 100 點
+· 新年第一罐封好，送點數
 · 匯入帳單，轉帳不再算進收支
 · 新安裝後第一次按住說話更穩
 ```
@@ -941,7 +941,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 
 ```
 • Home calendar: see each day's balance
-• Fill your New Year jar, get 100 AI Points
+• Fill your New Year jar, get AI Points
 • Imports no longer count transfers as spending
 • Steadier first hold-to-speak after installing
 ```
