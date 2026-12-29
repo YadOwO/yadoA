@@ -171,6 +171,9 @@ nonisolated struct AIStoreSubscriptionEntitlement: Equatable, Sendable {
     /// 是否是家人共享来的订阅（不是这个 Apple 账号自己买的）：共享来的管不了续费，也用不了挽留优惠。
     var isFamilyShared = false
 
+    /// 这一期是否没花钱（例如免费兑换码换来的）；上传时带上，免得当成付费购买把新人包撤掉。
+    var isFree = false
+
     /// 一笔订阅交易此刻还算不算有效会员：没退款（撤销），也没到期；没有到期时刻的按有效算。
     ///
     /// - Parameters:
@@ -519,7 +522,8 @@ final class AIStoreKitClient: AIStoreKitProviding {
                     autoRenewProductID: renewal?.autoRenewProductID,
                     renewalOfferID: renewal?.offerID,
                     firstPurchasedAt: transaction.originalPurchaseDate,
-                    isFamilyShared: transaction.ownershipType == .familyShared
+                    isFamilyShared: transaction.ownershipType == .familyShared,
+                    isFree: transaction.price == 0
                 )
             )
         }

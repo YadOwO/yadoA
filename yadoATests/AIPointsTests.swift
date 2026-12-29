@@ -958,6 +958,24 @@ struct AIPointsTests {
         #expect(store.jarGiftStatus(month: "2027-01")?.isPromised == false)
     }
 
+    @Test("封罐赠点：能领的再查一次，别的设备领过就不再写能领；查不到时不改状态")
+    func jarGiftClaimedElsewhere() async {
+        let api = FakeAIBillingAPI()
+        api.jarGiftStatus = .success(Self.jarGift())
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == true)
+
+        api.jarGiftStatus = .failure(.network)
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == true)
+
+        api.jarGiftStatus = .success(AIJarGiftStatus(month: "2027-01", points: 100, isClaimed: true, isOpen: true, isEnded: false))
+        await store.refreshJarGift(month: "2027-01")
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimed == true)
+        #expect(store.jarGiftStatus(month: "2027-01")?.isClaimable == false)
+    }
+
     @Test("封罐赠点：没登录不查也领不了，换账号后不沿用上一个账号的")
     func jarGiftBelongsToAccount() async {
         var userID: String?

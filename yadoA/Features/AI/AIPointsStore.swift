@@ -710,13 +710,13 @@ final class AIPointsStore {
         jarGift?.month == month ? jarGift : nil
     }
 
-    /// 查封罐赠点。领过了、已经能领的不再查；还没到时间的下次进来再查一次。查不到时不改状态。
+    /// 查封罐赠点。只有领过了的不再查；能领的也要重新查，可能已经在别的设备上领过了。查不到时不改状态。
     ///
     /// - Parameter month: 哪个活动月份，`YYYY-MM`。
     func refreshJarGift(month: String) async {
         guard isNetworkAllowed(), let owner = currentOwnerKey() else { return }
         adopt(owner)
-        if let known = jarGiftStatus(month: month), known.isClaimed || known.isOpen { return }
+        if jarGiftStatus(month: month)?.isClaimed == true { return }
         guard let status = try? await api.fetchJarGiftStatus(month: month),
               isCurrentOwner(owner),
               // 等的时候已经领到了：这次查到的是领之前的

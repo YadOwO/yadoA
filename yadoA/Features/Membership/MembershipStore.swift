@@ -1117,6 +1117,7 @@ final class MembershipStore {
                 productID: entitlement.productID,
                 signedTransaction: entitlement.signedTransaction,
                 appAccountToken: entitlement.appAccountToken,
+                isFree: entitlement.isFree,
                 finish: {}
             )
             record(await deliver(transaction), transactionID: entitlement.transactionID)

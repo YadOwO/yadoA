@@ -521,10 +521,23 @@ private struct HomeQueryContent: View {
 
     /// 首页站稳以后从顶部月份上弹出日历引导。
     ///
+    /// 公告、「发现新版本」、截图记账介绍排在它前面，等它们有结论再决定；弹过公告或「发现新版本」就留到以后再弹。
     /// 这时有别的弹层、正在说话、或刚记完一笔还在播提示时不弹，下次回到首页再看；UI 自动化里不弹，免得挡住用例。
     private func presentCalendarGuide() async {
         guard !LaunchPopupTiming.isUITesting,
-              (try? await Task.sleep(for: .milliseconds(1200))) != nil,
+              (try? await Task.sleep(for: .milliseconds(1200))) != nil
+        else { return }
+        // 排在前面的弹层还没有结论时先等着；任务被取消时直接退出
+        while AnnouncementStore.shared.isDeciding
+            || AppUpdateNotice.shared.isChecking
+            || AppUpdateNotice.shared.pendingRelease != nil
+            || ScreenshotIntroNotice.shared.isPending {
+            guard (try? await Task.sleep(for: LaunchPopupTiming.retryInterval)) != nil else { return }
+        }
+        guard !AnnouncementStore.shared.hasPresentedThisVisit,
+              !AppUpdateNotice.shared.hasPresentedThisLaunch,
+              // 等的时候可能已经自己打开过日历
+              !didSeeCalendarGuide,
               LaunchPopupTiming.isScreenFree,
               !voice.input.isRecording, !voice.input.isFinishing, !voice.isProcessing,
               rowMarks.isEmpty
