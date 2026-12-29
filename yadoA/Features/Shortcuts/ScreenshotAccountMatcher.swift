@@ -20,14 +20,6 @@ nonisolated struct ScreenshotAccountCandidate: Equatable, Sendable {
 /// 对得上好几个、或只有名字像而尾号不一样的，挑最像的一个，但算没对准，由调用方问用户。
 /// 完全对不上时用默认记账账户；没设默认、又只有一个能记的账户时用它；都不行为 nil，由用户自己选。
 nonisolated enum ScreenshotAccountMatcher {
-    /// 付款方式里的字样对应的钱包账户模板；「花呗」要排在「支付宝」前面。
-    static let walletAliases: [(keywords: [String], templateID: String)] = [
-        (["花呗"], "creditCard.huabei"),
-        (["白条"], "creditCard.baitiao"),
-        (["零钱", "微信"], "virtualAccount.wechat"),
-        (["余额宝", "账户余额", "支付宝"], "virtualAccount.alipay")
-    ]
-
     /// 对账户。
     ///
     /// - Parameters:
@@ -70,8 +62,8 @@ nonisolated enum ScreenshotAccountMatcher {
         } else if let named = bestNameMatch(base, in: candidates) {
             return named
         }
-        for alias in walletAliases where alias.keywords.contains(where: { base.contains($0) }) {
-            let wallets = candidates.filter { $0.templateID == alias.templateID }
+        for alias in ScreenshotRulesStore.current.account.wallets where alias.keywords.contains(where: { base.contains($0) }) {
+            let wallets = candidates.filter { $0.templateID == alias.key }
             if let wallet = wallets.first { return (wallet.id, wallets.count == 1) }
         }
         return nil

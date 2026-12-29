@@ -243,26 +243,8 @@ enum ScreenshotLocalBookkeeper {
         }
         let habit = habits.habit(forMerchant: receipt.merchant, isIncome: direction == .income)
         if let key = usable(habit?.categoryKey) { return (key, false, false) }
-        if let platform = receipt.platformCategory {
-            let kind: BillImportKind = direction == .income ? .income : .expense
-            let mapped = BillImportBuiltInFormat.alipayCategoryMap.first { $0.source == platform && $0.kind == kind }
-            if let key = usable(mapped?.target), key != BookkeepingCategoryKey.other { return (key, false, false) }
-        }
-        if direction == .income, receipt.isRefund, let key = usable(IncomeCategory.refund.rawValue) {
-            return (key, false, false)
-        }
-        let isVarying = habit?.isCategoryVarying == true
-        let texts = (isVarying ? [receipt.item] : [receipt.merchant, receipt.item, receipt.fullName]).compactMap { $0 }
-        if let key = usable(ScreenshotCategoryKeywords.key(for: texts, isIncome: direction == .income)) {
-            return (key, false, false)
-        }
-        if receipt.isTransfer, !isVarying {
-            let transferKey = direction == .income ? IncomeCategory.gifts.rawValue : ExpenseCategory.socialGifts.rawValue
-            if let key = usable(transferKey) { return (key, false, false) }
-        }
-        if direction == .expense, !isVarying, let key = usable(ScreenshotCategoryKeywords.platformKey(for: receipt.merchant)) {
-            return (key, true, false)
-        }
+        let guesses = ScreenshotCategoryKeywords.guesses(for: receipt, isVarying: habit?.isCategoryVarying == true)
+        if let guess = guesses.first(where: { usable($0.key) != nil }) { return (guess.key, guess.isPlatformOnly, false) }
         return (BookkeepingCategoryKey.other, true, true)
     }
 }

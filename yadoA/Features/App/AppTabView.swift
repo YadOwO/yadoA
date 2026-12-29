@@ -486,7 +486,7 @@ struct AppTabView: View {
             // 跨过零点后服务端的「今天」也换了，重新看今天签没签
             Task { await aiPoints?.refreshCheckInStatus() }
         }
-        // App 启动、回到前台、换账号或退出登录时刷新意见反馈未读数和签到状态
+        // App 启动、回到前台、换账号或退出登录时刷新意见反馈未读数、签到状态和截图识别规则
         .modifier(ProfileBadgeRefreshModifier(trigger: feedbackUnreadTrigger, feedback: feedback, aiPoints: aiPoints))
         // 换账号或退出登录时读那个账号自己的记录；退出登录时清空
         .onChange(of: authStore.userID, initial: true) { _, userID in
@@ -1090,7 +1090,7 @@ private struct FeedbackUnreadTrigger: Equatable {
     let isNetworkAllowed: Bool
 }
 
-/// 按 `FeedbackUnreadTrigger` 的时机刷新「我的」Tab 角标用到的数据：意见反馈未读数和签到状态。
+/// 按 `FeedbackUnreadTrigger` 的时机刷新「我的」Tab 角标用到的数据：意见反馈未读数和签到状态；顺带更新截图识别规则。
 ///
 /// 从 `AppTabView.body` 拆出来，缩短修饰符链；只在 App 处于前台时刷新。
 private struct ProfileBadgeRefreshModifier: ViewModifier {
@@ -1114,6 +1114,11 @@ private struct ProfileBadgeRefreshModifier: ViewModifier {
             .task(id: trigger) {
                 guard trigger.isActive else { return }
                 await aiPoints?.refreshCheckInStatus()
+            }
+            // 顺带更新截图记账的识别规则，下一张截图起用；一小时内取过的不再取
+            .task(id: trigger) {
+                guard trigger.isActive, trigger.isNetworkAllowed else { return }
+                await ScreenshotServerContent.refreshRules(isSignedIn: trigger.userID != nil)
             }
     }
 }
