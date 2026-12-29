@@ -217,8 +217,7 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
 
     /// “AI 记账说明”里“发给谁”一段的本地化文案键：两地的 AI 服务商和处理地点不同（广州只用境内的，美国用 OpenRouter）。
     ///
-    /// 美国的服务商会换，完整名单以第三方信息共享清单为准；大陆写明平时是哪家、选 DeepSeek 时是哪家，
-    /// 用户在这里同意过，之后选 DeepSeek 就不用再问。
+    /// 写全会用到的服务商，同意一次就包括全部模型，之后换哪个模型都不再问；完整名单以第三方信息共享清单为准。
     var aiConsentRecipientLocalizationKey: String {
         switch self {
         case .global: "ai.consent.recipient.body.global"
@@ -231,16 +230,6 @@ nonisolated enum ServerRegion: String, CaseIterable, Sendable {
         switch self {
         case .global: "ai.consent.prompt.recipient.global"
         case .mainland: "ai.consent.prompt.recipient.mainland"
-        }
-    }
-
-    /// 同一句「发给谁」，但把 DeepSeek 也写进去的说法的本地化文案键：AI 记账的小卡用，一次问清，之后选 DeepSeek 不再问。
-    ///
-    /// 其他地区选 DeepSeek 时仍经 OpenRouter 转发，接收方没变，用原来那句。
-    var aiConsentPromptRecipientWithDeepSeekLocalizationKey: String {
-        switch self {
-        case .global: aiConsentPromptRecipientLocalizationKey
-        case .mainland: "ai.consent.prompt.recipient.mainland.deepseek"
         }
     }
 }

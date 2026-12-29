@@ -932,6 +932,11 @@ private struct BookkeepingSearchRowView: View {
     /// 当前语言环境。
     let locale: Locale
 
+    /// 金额和退款小字的对齐：横排时靠右，辅助功能字号竖排时靠左。
+    private var amountAlignment: HorizontalAlignment {
+        dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
+    }
+
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: row.symbolName)
@@ -962,12 +967,17 @@ private struct BookkeepingSearchRowView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(row.formattedAmount)
-                    .font(.system(.body, design: .serif).monospacedDigit())
-                    .foregroundStyle(row.matchesAmount ? Color(.ledgerRed) : Color.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .layoutPriority(1)
+                VStack(alignment: amountAlignment, spacing: 2) {
+                    Text(row.formattedAmount)
+                        .font(.system(.body, design: .serif).monospacedDigit())
+                        .foregroundStyle(row.matchesAmount ? Color(.ledgerRed) : Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if let refundText = row.refundText {
+                        EntryRefundCaption(text: refundText)
+                    }
+                }
+                .layoutPriority(1)
             }
         }
         .frame(minHeight: 44)

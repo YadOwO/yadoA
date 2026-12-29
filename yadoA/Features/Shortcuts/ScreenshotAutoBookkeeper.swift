@@ -99,14 +99,25 @@ enum ScreenshotAutoBookkeepingOutcome: Equatable {
 /// 没同意「AI 记账说明」时返回 `needsConsent`，由快捷指令打开 App 弹出说明，同意了接着记这一张（`ScreenshotConsentFlow`）；
 /// 没登录时返回 `needsSignIn`，由快捷指令打开 App 的登录页。
 ///
-/// 带了 `ScreenshotAsker` 时，拿不准的弹窗问，只问缺的那一项。两种识别方式问多少不一样：
-/// - AI 识别先替用户决定、记完告诉用户，只有不问就会记错或记不了才弹：收支没看准、要不要新建 AI 建议的分类、没认出付款信息。
+/// 不管「拿不准时交给 AI」开没开，都先在本机按规则读，样样有依据的直接记，图不发出去。拿不准的：
+/// - 开着（`ScreenshotRecognitionMode.ai`）：交给 AI。页面读懂了的，认准的几项定死，AI 只补剩下的（`ScreenshotKnownFields`），
+///   AI 没帮上忙时改为问用户；页面没读懂的，由 AI 整张看。
+/// - 关着（`.onDevice`）：弹窗问用户，图不出手机。
+///
+/// 带了 `ScreenshotAsker` 时，拿不准的弹窗问，只问缺的那一项。开着和关着问多少不一样：
+/// - 交给 AI 的先替用户决定、记完告诉用户，只有不问就会记错或记不了才弹：收支没看准、要不要新建 AI 建议的分类、没认出付款信息。
 ///   账户、分类拿不准时 AI 挑最可能的，在提示里写明哪几项是猜的。
-/// - 本机识别只会按规则对、不会猜，拿不准就问，但答过的记下来，收进「记住的习惯」（`BookkeepingHabitStore`），一样的不再问：
+/// - 不交给 AI 时，本机只会按规则对、不会猜，拿不准就问，但答过的记下来，收进「记住的习惯」（`BookkeepingHabitStore`），一样的不再问：
 ///   收支没看准、分类落到「其他」、付款方式没对准账户、没认出付款信息。截图没写付款方式的记到默认账户，只在提示里说明。
 ///
+/// 开着关着都会问的一件事：说不准从哪个账户付的（`ScreenshotPendingAccount`），这笔先记在「不关联账户」，不悄悄记到现金：
+/// - 截图里的卡或钱包账本里还没有：问要不要添加、记到已有的账户，还是就不关联；每种付款方式选一次就记住。
+/// - 认不出是哪个 App，又只剩现金可记：开着时先问 AI，AI 也认不出再问记到哪个账户。
+///
+/// 用户定过的习惯一定生效：AI 记的也在写进账本前由 App 盖上去（`ScreenshotAIEntryRules`）。
+///
 /// 收支、分类、账户都是先记上再问，按回答改；用户关掉弹窗，这笔也还在。对不上账户又没有默认账户时才先问再记。
-/// 一张截图记了几笔时不问，免得连弹好几次。没认出付款信息时让用户选自己填金额、打开 App 手动记，或不记；
+/// 一张截图记了几笔时不问，免得连弹好几次，没认准账户的照样不关联账户，写在提示里。没认出付款信息时让用户选自己填金额、打开 App 手动记，或不记；
 /// 本机识别时还能选交给 AI，点数用在明处。
 ///
 /// 还没记上时弹窗弹不出来（`ScreenshotAskerError.notShown`），一律改为打开 App 手动记，不会没有下文。
@@ -134,6 +145,8 @@ enum ScreenshotAutoBookkeeper {
         openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]? = { await ScreenshotTextRecognizer.recognize($0) }
     ) async throws -> ScreenshotAutoBookkeepingOutcome {
+        // 上次取到的识别规则从这张起用
+        ScreenshotRulesStore.reload()
         // 默认值放到函数体里取：写成参数默认值时，主线程上的共享对象会在调用方的上下文里求值
         let dependencies = dependencies ?? .shared
         let duplicates = duplicates ?? .shared
@@ -209,7 +222,8 @@ enum ScreenshotAutoBookkeeper {
         habits: BookkeepingHabitStore,
         openContainer: () async throws -> AccountDataContainer,
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?,
-        locale: Locale
+        locale: Locale,
+        triesOnDeviceFirst: Bool = true
     ) async throws -> ScreenshotAutoBookkeepingOutcome {
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 
@@ -224,6 +238,30 @@ enum ScreenshotAutoBookkeeper {
                 recognizeText: recognizeText,
                 locale: locale
             )
+        }
+
+        /// 开发版提示里写的：交给了 AI，本机拿不准的是哪一项
+        var aiTag = "AI"
+        /// 页面读懂了、只是个别项拿不准时，本机读出的内容。
+        var reading: LocalReading?
+        if triesOnDeviceFirst {
+            switch await recordIfCertain(
+                imageData,
+                dependencies: dependencies,
+                duplicates: duplicates,
+                asker: asker,
+                habits: habits,
+                openContainer: openContainer,
+                recognizeText: recognizeText,
+                locale: locale
+            ) {
+            case let .settled(outcome): return outcome
+            case let .needsAI(doubt, understood, seen):
+                reading = understood
+                // 有「+」的是 AI 只补这一项，没有的是整张交给 AI
+                aiTag = understood == nil ? "AI: \(doubt.rawValue)" : "on-device + AI: \(doubt.rawValue)"
+                if let seen { aiTag += " · \(seen)" }
+            }
         }
 
         guard let authStore = dependencies.authStore,
@@ -281,13 +319,24 @@ enum ScreenshotAutoBookkeeper {
             habits: habits
         )
         session.observeFeedback(with: dependencies.aiFeedback, container: container.modelContainer)
-        // 发给模型的是服务端自己的默认说明加用户的补充；这里带的默认说明只给还不认识 `screenshot` 的旧服务端用
+        /// 先记在「不关联账户」的几笔，记上以后要问用户。
+        var pendings: [ScreenshotPendingAccount] = []
+        // 发给模型的是服务端自己的默认说明；这里带的一份只给还不认识 `screenshot` 的旧服务端用
         await session.send(
-            ScreenshotDefaultPrompts.text(for: locale),
+            text("shortcut.screenshot.auto.prompt"),
             images: [VoiceImageUpload(fileName: fileName, data: jpeg)],
             scope: .quickVoice,
             source: .screenshot,
-            screenshot: VoiceScreenshotRequest(note: ScreenshotAINote.current())
+            screenshot: VoiceScreenshotRequest(),
+            knownFields: reading?.known,
+            adjustingCalls: { calls in
+                let adjustment = ScreenshotAIEntryRules.adjust(
+                    calls, known: reading?.known, wallet: reading?.wallet,
+                    container: container.modelContainer, locale: locale, habits: habits
+                )
+                pendings += adjustment.pendings
+                return adjustment
+            }
         )
         guard let turn = session.latestTurn else {
             job.finish(isRecorded: false)
@@ -298,24 +347,151 @@ enum ScreenshotAutoBookkeeper {
         if !turn.changes.isEmpty { job.publishWidgetSnapshot() }
         if turn.changes.count == 1, let change = turn.changes.first?.entryChange, change.kind == .created {
             // AI 已经挑了最可能的分类和账户，只问收支、要不要新建它建议的分类，其他猜的写在提示里
-            let settled = await settle(change, job: job, editor: EntryEditor(
+            // 记失败又重来的一步也会留下一条，真记在「不关联账户」的才问
+            let isUnlinked = habitEntry(of: change.transactionID, in: container)?.accountID == Account.unlinkedID
+            let settled = await settle(change, pending: isUnlinked ? pendings.last : nil, job: job, editor: EntryEditor(
                 asksEveryCategory: false,
                 update: { change, type, categoryKey in
                     session.confirmInferredCategory(
                         turnID: turn.id, changeID: change.id, type: type, categoryKey: categoryKey
                     )
                 },
+                move: { change, accountID in
+                    guard session.confirmInferredAccount(turnID: turn.id, changeID: change.id, accountID: accountID)
+                    else { return nil }
+                    return session.latestTurn?.changes.first?.entryChange
+                },
                 createSuggestedCategory: { change in
                     guard session.createSuggestedCategory(turnID: turn.id, changeID: change.id) else { return nil }
                     return session.latestTurn?.changes.first?.entryChange
                 }
             ))
-            return recordedOutcome(settled, job: job)
+            return tagged(recordedOutcome(settled, job: job), aiTag)
+        }
+        // 本机读懂了、只差一两项，AI 却没帮上（没网、出错、没看懂）：不浪费已经认准的，记下来，差的那项问用户
+        if turn.changes.isEmpty, let reading, !needsApp(turn) {
+            let outcome = try await recordLocally(lines: reading.lines, typedAmount: nil, wallet: reading.wallet, job: job)
+            return tagged(outcome, "on-device, AI failed")
         }
         if turn.changes.isEmpty, job.asker != nil, let reason = unrecognizedReason(of: turn, locale: locale) {
             return try await askHowToRecord(reason, lines: nil, offersAI: false, job: job)
         }
-        return outcome(of: turn, locale: locale, hasSingleAccount: !job.hasSeveralAccounts())
+        return tagged(outcome(
+            of: turn, locale: locale, hasSingleAccount: !job.hasSeveralAccounts(), pendingCount: pendings.count
+        ), aiTag)
+    }
+
+    /// AI 识别先在本机看一遍的结果。
+    private enum LocalFirstResult {
+        /// 有结果了，不用再交给 AI：记上了，或这张截图记过。
+        case settled(ScreenshotAutoBookkeepingOutcome)
+
+        /// 本机拿不准，交给 AI；附带是哪一项，页面读懂了时本机读出的内容，和没当成付款页时读到了哪些字（只写在开发版提示里）。
+        case needsAI(ScreenshotLocalDoubt, LocalReading? = nil, seen: String? = nil)
+    }
+
+    /// 本机读懂了的一页。
+    private struct LocalReading {
+        /// 已经认准的几项，AI 改不了。
+        let known: ScreenshotKnownFields
+
+        /// 文字识别的结果，AI 没帮上时接着在本机记。
+        let lines: [ScreenshotTextLine]
+
+        /// 看颜色认出的钱包。
+        let wallet: ScreenshotWallet?
+    }
+
+    /// 这一轮没记上是因为要去 App 里登录或先建账户，这时不能改在本机记。
+    private static func needsApp(_ turn: VoiceSession.Turn) -> Bool {
+        switch turn.outcome {
+        case .accountRequired, .failed(.signInRequired), .failed(.sessionExpired): true
+        default: false
+        }
+    }
+
+    /// 在本机按规则看一遍，样样有依据才记；拿不准的什么都不写，交给 AI。
+    ///
+    /// 只有账本里还没有这张卡、这个钱包时，记上以后问用户一次：AI 也不知道该记到哪。
+    /// 不需要登录、联网和「AI 记账说明」。
+    private static func recordIfCertain(
+        _ imageData: Data,
+        dependencies: ScreenshotAutoBookkeepingDependencies,
+        duplicates: ScreenshotDuplicateGuard,
+        asker: ScreenshotAsker?,
+        habits: BookkeepingHabitStore,
+        openContainer: () async throws -> AccountDataContainer,
+        recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?,
+        locale: Locale
+    ) async -> LocalFirstResult {
+        // 先只看页面，不碰账本：大多数交给 AI 的在这里就走了
+        guard let lines = await recognizeText(imageData) else { return .needsAI(.notPaymentPage, seen: "OCR failed") }
+        guard let receipt = ScreenshotReceiptParser.parse(lines) else {
+            return .needsAI(.notPaymentPage, seen: lines.prefix(8).map(\.text).joined(separator: " / "))
+        }
+        if let doubt = ScreenshotReceiptParser.pageDoubt(about: receipt, in: lines) { return .needsAI(doubt) }
+        let wallet = await ScreenshotWalletDetector.detect(imageData, lines: lines)
+        // 账本打不开时由后面 AI 那一步报错
+        guard let container = try? await openContainer() else { return .needsAI(.notSaved) }
+        let job = Job(
+            imageData: imageData,
+            dependencies: dependencies,
+            duplicates: duplicates,
+            container: container,
+            locale: locale,
+            asker: asker,
+            habits: habits,
+            recognizeText: recognizeText
+        )
+        if let duplicate = job.duplicateOutcome() { return .settled(duplicate) }
+        let result = ScreenshotLocalBookkeeper.record(
+            lines: lines,
+            wallet: wallet,
+            onlyIfCertain: true,
+            habits: habits,
+            container: container.modelContainer,
+            locale: locale
+        )
+        guard case let .recorded(change, receipt, pending) = result else {
+            // 交给 AI 时会重新标成「正在记」
+            job.finish(isRecorded: false)
+            if case let .uncertain(doubt, known) = result {
+                return .needsAI(doubt, known.map { LocalReading(known: $0, lines: lines, wallet: wallet) })
+            }
+            return .needsAI(.notSaved)
+        }
+        job.finish(isRecorded: true, transactionID: change.transactionID)
+        job.publishWidgetSnapshot()
+        var entry = SettledEntry(change: change)
+        if pending != nil {
+            entry = await settle(
+                change, pending: pending, job: job,
+                editor: localEditor(receipt: receipt, job: job, asksOnlyPendingAccount: true)
+            )
+        }
+        return .settled(tagged(recordedOutcome(entry, job: job), "on-device"))
+    }
+
+    /// 开发版在提示最后写明这张是本机记的还是交给了 AI、为什么、用的哪份识别规则，方便对着截图试；线上包原样返回。
+    ///
+    /// - Parameters:
+    ///   - outcome: 这次的结果。
+    ///   - tag: 谁记的、为什么。
+    private static func tagged(
+        _ outcome: ScreenshotAutoBookkeepingOutcome,
+        _ tag: String
+    ) -> ScreenshotAutoBookkeepingOutcome {
+        #if ENV_DEV
+        guard case let .recorded(message, transactionID, isSingleEntry) = outcome else { return outcome }
+        // 用的是服务端发布的规则时写上发布时刻，看得出手机收到新规则没有
+        let version = ScreenshotRulesStore.currentVersion
+        let rules = version == ScreenshotRules.builtInVersion
+            ? ""
+            : " · rules " + Date(timeIntervalSince1970: TimeInterval(version)).formatted(date: .numeric, time: .shortened)
+        return .recorded("\(message)\n[\(tag)\(rules)]", transactionID: transactionID, isSingleEntry: isSingleEntry)
+        #else
+        return outcome
+        #endif
     }
 
     /// 本机识别：读文字、按规则记一笔。不需要登录、联网和「AI 记账说明」，也不扣点。
@@ -352,7 +528,16 @@ enum ScreenshotAutoBookkeeper {
             job.finish(isRecorded: false)
             return .failed(job.text("shortcut.screenshot.error.invalid"))
         }
-        return try await recordLocally(lines: lines, typedAmount: nil, job: job)
+        // 提现、还款不是收支，金额看不准的不能照着记：和没认出来一样，让用户选怎么记
+        if ScreenshotReceiptParser.isOwnTransfer(in: lines) || ScreenshotReceiptParser.isAmountUnclear(in: lines) {
+            job.finish(isRecorded: false)
+            guard asker != nil else { return .needsApp(job.text("shortcut.screenshot.local.unrecognized")) }
+            return try await askHowToRecord(
+                job.text("shortcut.screenshot.ask.unrecognized"), lines: lines, offersAI: true, job: job
+            )
+        }
+        let wallet = await ScreenshotWalletDetector.detect(imageData, lines: lines)
+        return try await recordLocally(lines: lines, typedAmount: nil, wallet: wallet, job: job)
     }
 
     /// 在本机把一笔写进账本：金额从页面上读，或用户自己填；对不上账户、又没有默认账户时先让用户选。
@@ -360,12 +545,14 @@ enum ScreenshotAutoBookkeeper {
     /// - Parameters:
     ///   - lines: 截图的文字识别结果。
     ///   - typedAmount: 用户自己填的金额；为 nil 时从页面上读。
+    ///   - wallet: 看颜色认出的钱包。
     ///   - job: 这次截图记账。
     /// - Returns: 这次的结果。
     /// - Throws: 选账户、选怎么记时弹窗被关掉。
     private static func recordLocally(
         lines: [ScreenshotTextLine],
         typedAmount: Decimal?,
+        wallet: ScreenshotWallet? = nil,
         job: Job
     ) async throws -> ScreenshotAutoBookkeepingOutcome {
         func attempt(accountID: UUID? = nil) -> ScreenshotLocalResult {
@@ -373,6 +560,7 @@ enum ScreenshotAutoBookkeeper {
                 lines: lines,
                 typedAmount: typedAmount,
                 accountID: accountID,
+                wallet: wallet,
                 habits: job.habits,
                 container: job.container.modelContainer,
                 locale: job.locale
@@ -400,12 +588,14 @@ enum ScreenshotAutoBookkeeper {
             }
         }
         switch result {
-        case let .recorded(change, receipt):
+        case let .recorded(change, receipt, pending):
             job.finish(isRecorded: true, transactionID: change.transactionID)
             job.publishWidgetSnapshot()
-            let settled = await settle(change, job: job, editor: localEditor(receipt: receipt, job: job))
+            let settled = await settle(
+                change, pending: pending, job: job, editor: localEditor(receipt: receipt, job: job)
+            )
             return recordedOutcome(settled, job: job)
-        case .unrecognized:
+        case .unrecognized, .uncertain:
             job.finish(isRecorded: false)
             guard job.asker != nil else { return .needsApp(job.text("shortcut.screenshot.local.unrecognized")) }
             return try await askHowToRecord(
@@ -518,6 +708,9 @@ enum ScreenshotAutoBookkeeper {
         /// 改收支、分类，为 nil 的不改；没改成时返回 nil。
         let update: (VoiceEntryChange, VoiceEntryType?, String?) -> VoiceEntryChange?
 
+        /// 把这笔改到用户定下的账户；没改成时返回 nil。
+        let move: (VoiceEntryChange, UUID) -> VoiceEntryChange?
+
         /// 新建 AI 建议的分类并把这笔移过去；本机识别没有建议，为 nil。
         var createSuggestedCategory: ((VoiceEntryChange) -> VoiceEntryChange?)? = nil
 
@@ -545,6 +738,12 @@ enum ScreenshotAutoBookkeeper {
         /// 用户选的有没有存上。
         var isSaved = true
 
+        /// 说不准从哪个账户付的，用户也还没说怎么办；这笔还在「不关联账户」。
+        var pending: ScreenshotPendingAccount?
+
+        /// 用户选了添加，账户已经建好；余额从 0 算起，要告诉用户。
+        var hasAddedAccount = false
+
         init(change: VoiceEntryChange) {
             self.change = change
             guessed = Set(change.inferredFields)
@@ -552,7 +751,13 @@ enum ScreenshotAutoBookkeeper {
     }
 
     /// 本机识别记的这笔直接改账本；用户给付款方式选的账户记下来，下次不再问。
-    private static func localEditor(receipt: ScreenshotReceipt, job: Job) -> EntryEditor {
+    ///
+    /// `asksOnlyPendingAccount`：交给 AI 的开关开着时，猜的分类、账户只写在提示里，不问。
+    private static func localEditor(
+        receipt: ScreenshotReceipt,
+        job: Job,
+        asksOnlyPendingAccount: Bool = false
+    ) -> EntryEditor {
         /// 按 `patch` 改这笔，`fields` 是用户这次定下来的字段；没改成时返回 nil。
         func update(
             _ change: VoiceEntryChange,
@@ -577,21 +782,24 @@ enum ScreenshotAutoBookkeeper {
             AccountQuestion(paymentMethod: method) { change, accountID in
                 let patch = VoiceTransactionPatch(accountId: accountID.uuidString)
                 guard let updated = update(change, patch, confirming: [.account]) else { return nil }
-                job.habits.learnPaymentMethod(
-                    method, accountID: accountID, transactionID: change.transactionID, source: .asked
+                job.habits.learnAskedPaymentMethod(
+                    method, accountID: accountID, transactionID: change.transactionID
                 )
                 return updated
             }
         }
         return EntryEditor(
-            asksEveryCategory: true,
+            asksEveryCategory: !asksOnlyPendingAccount,
             update: { change, type, categoryKey in
                 var confirmed: Set<VoiceInferredField> = []
                 if type != nil { confirmed.insert(.type) }
                 if categoryKey != nil { confirmed.insert(.category) }
                 return update(change, VoiceTransactionPatch(type: type, categoryId: categoryKey), confirming: confirmed)
             },
-            account: account
+            move: { change, accountID in
+                update(change, VoiceTransactionPatch(accountId: accountID.uuidString), confirming: [.account])
+            },
+            account: asksOnlyPendingAccount ? nil : account
         )
     }
 
@@ -604,6 +812,18 @@ enum ScreenshotAutoBookkeeper {
         case suggested
     }
 
+    /// 账本里还没有这张卡、这个钱包时，用户选的办法。
+    private enum NewAccountAnswer {
+        /// 照截图添加；附带账户模板。
+        case create(String)
+
+        /// 记到已有的账户，接着选哪个。
+        case existing
+
+        /// 不关联账户。
+        case unlinked
+    }
+
     /// 记上之后，把没认准的收支、分类、账户依次问清楚，按回答改这一笔。
     ///
     /// 先记后问：用户关掉弹窗、弹窗弹不出来，或弹窗开着时 App 被系统收走，这笔都还在，只是没答的几项按猜的记，提示里会写明。
@@ -611,16 +831,25 @@ enum ScreenshotAutoBookkeeper {
     ///
     /// - Parameters:
     ///   - change: 刚记上的这笔。
+    ///   - pending: 说不准从哪个账户付的，最后问；不用问时为 nil。
     ///   - job: 这次截图记账。
     ///   - editor: 问哪几项、怎么改这笔。
     /// - Returns: 问完之后的这笔。
-    private static func settle(_ change: VoiceEntryChange, job: Job, editor: EntryEditor) async -> SettledEntry {
+    private static func settle(
+        _ change: VoiceEntryChange,
+        pending: ScreenshotPendingAccount? = nil,
+        job: Job,
+        editor: EntryEditor
+    ) async -> SettledEntry {
         var entry = SettledEntry(change: change)
+        entry.pending = pending
         let asksType = change.inferredFields.contains(.type)
         let canAskCategory = editor.asksEveryCategory || change.suggestedCategoryName != nil
         var asksCategory = change.inferredFields.contains(.category) && canAskCategory
-        let accountQuestion = change.inferredFields.contains(.account) && job.hasSeveralAccounts() ? editor.account : nil
-        guard let asker = job.asker, asksType || asksCategory || accountQuestion != nil,
+        let accountQuestion = pending == nil && change.inferredFields.contains(.account) && job.hasSeveralAccounts()
+            ? editor.account
+            : nil
+        guard let asker = job.asker, asksType || asksCategory || accountQuestion != nil || pending != nil,
               var type = entryType(of: change.transactionID, in: job.container)
         else { return entry }
 
@@ -691,6 +920,46 @@ enum ScreenshotAutoBookkeeper {
                 )
                 _ = apply(accountQuestion.move(entry.change, picked), settling: [.account])
             }
+            if let pending {
+                let chosen: UUID?
+                var isAdded = false
+                switch pending {
+                case let .missing(newAccount):
+                    let answer = try await asker.pick(
+                        newAccountQuestionText(newAccount, for: entry.change, locale: job.locale),
+                        from: newAccountOptions(newAccount, job: job)
+                    )
+                    switch answer {
+                    case let .create(templateID):
+                        chosen = newAccount.create(
+                            templateID: templateID, in: job.container.modelContainer, locale: job.locale
+                        )
+                        isAdded = true
+                    case .existing:
+                        chosen = try await asker.pick(
+                            job.text("shortcut.screenshot.ask.account"),
+                            from: accountOptions(for: entry.change.transactionID, job: job)
+                        )
+                    case .unlinked:
+                        chosen = Account.unlinkedID
+                    }
+                case let .unknown(method):
+                    chosen = try await asker.pick(
+                        unknownAccountQuestionText(method, for: entry.change, locale: job.locale),
+                        from: accountOptions(for: entry.change.transactionID, job: job)
+                            + [ScreenshotAsker.Option(label: job.text("account.unlinked.name"), value: Account.unlinkedID)]
+                    )
+                }
+                guard apply(chosen.flatMap { editor.move(entry.change, $0) }, settling: [.account]), let accountID = chosen
+                else { return entry }
+                if let settled = habitEntry(of: entry.change.transactionID, in: job.container) {
+                    ScreenshotLocalBookkeeper.learnAskedAccount(
+                        accountID, method: pending.method, entry: settled, habits: job.habits
+                    )
+                }
+                entry.pending = nil
+                entry.hasAddedAccount = isAdded
+            }
         } catch {
             // 用户关掉了弹窗或弹不出来：这笔已经记上，照常提示记了什么、哪几项是猜的
         }
@@ -703,10 +972,58 @@ enum ScreenshotAutoBookkeeper {
         for change: VoiceEntryChange,
         locale: Locale
     ) -> String {
-        let method = AccountLocalization.formatted(
-            "shortcut.screenshot.ask.account.method", value: question.paymentMethod, locale: locale
+        unknownAccountQuestionText(question.paymentMethod, for: change, locale: locale)
+    }
+
+    /// 问记到哪个账户；知道是哪种付款方式的写明「选一次，以后都这样记」，不知道的下次还要问，不能这么说。
+    private static func unknownAccountQuestionText(
+        _ method: String?,
+        for change: VoiceEntryChange,
+        locale: Locale
+    ) -> String {
+        let question = method.map {
+            AccountLocalization.formatted("shortcut.screenshot.ask.account.method", value: $0, locale: locale)
+        } ?? AccountLocalization.string("shortcut.screenshot.ask.account", locale: locale)
+        return "\(summary(of: change, includesAccount: false, locale: locale))\n\(question)"
+    }
+
+    /// 「已记 1 笔：美团 ¥26.10（餐饮）」换行，「账本里还没有「招商银行信用卡(4412)」。」换行，「选一次，以后都这样记。」
+    private static func newAccountQuestionText(
+        _ newAccount: ScreenshotNewAccount,
+        for change: VoiceEntryChange,
+        locale: Locale
+    ) -> String {
+        let question = AccountLocalization.formatted(
+            "shortcut.screenshot.ask.new_account", value: newAccount.title(locale: locale), locale: locale
         )
-        return "\(summary(of: change, includesAccount: false, locale: locale))\n\(method)"
+        return "\(summary(of: change, includesAccount: false, locale: locale))\n\(question)"
+    }
+
+    /// 账本里还没有这个账户时的选项：照截图添加、记到已有的账户、不关联账户；一个账户都没有时没有第二项。
+    private static func newAccountOptions(
+        _ newAccount: ScreenshotNewAccount,
+        job: Job
+    ) -> [ScreenshotAsker.Option<NewAccountAnswer>] {
+        // 看不出储蓄卡还是信用卡的，两种各给一项
+        var options = newAccount.templateIDs.map { templateID in
+            let key = if !newAccount.isCard {
+                "shortcut.screenshot.ask.new_account.add_wallet"
+            } else if newAccount.templateIDs.count == 1 {
+                "shortcut.screenshot.ask.new_account.add"
+            } else if templateID.hasPrefix(AccountType.creditCard.rawValue) {
+                "shortcut.screenshot.ask.new_account.add_credit"
+            } else {
+                "shortcut.screenshot.ask.new_account.add_debit"
+            }
+            return ScreenshotAsker.Option(label: job.text(key), value: NewAccountAnswer.create(templateID))
+        }
+        if !job.accountCandidates().isEmpty {
+            options.append(ScreenshotAsker.Option(
+                label: job.text("shortcut.screenshot.ask.new_account.existing"), value: .existing
+            ))
+        }
+        options.append(ScreenshotAsker.Option(label: job.text("account.unlinked.name"), value: .unlinked))
+        return options
     }
 
     /// 能记进去的账户，这笔现在记在的那个排在最前面，其余按创建先后。
@@ -720,7 +1037,7 @@ enum ScreenshotAutoBookkeeper {
         return sorted.map { ScreenshotAsker.Option(label: $0.name, value: $0.id) }
     }
 
-    /// 收支换了方向之后，不用问就知道的分类：用户给这个商家定过的，或称呼里的关键词对上的；都没有时为 nil。
+    /// 收支换了方向之后，不用问就知道的分类：用户给这个商家定过的，或称呼里有自建分类名、关键词的；都没有时为 nil。
     private static func knownCategoryKey(
         for change: VoiceEntryChange,
         direction: BookkeepingEntryType,
@@ -730,6 +1047,7 @@ enum ScreenshotAutoBookkeeper {
         let catalog = VoiceToolExecutor.catalog(in: context)
         let candidates = [
             job.habits.habit(forMerchant: change.label, isIncome: direction == .income)?.categoryKey,
+            ScreenshotLocalBookkeeper.customCategoryKey(in: [change.label], direction: direction, catalog: catalog),
             ScreenshotCategoryKeywords.key(for: [change.label], isIncome: direction == .income)
         ]
         return candidates.compactMap { $0 }.first { key in
@@ -846,7 +1164,9 @@ enum ScreenshotAutoBookkeeper {
                 habits: job.habits,
                 openContainer: { job.container },
                 recognizeText: job.recognizeText,
-                locale: job.locale
+                locale: job.locale,
+                // 本机刚看过、没认出来，用户才选的 AI
+                triesOnDeviceFirst: false
             )
         case .openApp:
             return .needsApp(nil)
@@ -906,9 +1226,20 @@ enum ScreenshotAutoBookkeeper {
     /// 一笔记上、问完之后的结果；用户选的没存上时在提示里说清楚，否则写明哪几项还是猜的。
     private static func recordedOutcome(_ entry: SettledEntry, job: Job) -> ScreenshotAutoBookkeepingOutcome {
         let recorded = summary(of: entry.change, locale: job.locale)
-        let message = entry.isSaved
-            ? noting(entry.guessed, in: recorded, hasSingleAccount: !job.hasSeveralAccounts(), locale: job.locale)
+        // 没选就关掉弹窗的，账户不是猜的，是还没关联：单独写一行
+        let guessed = entry.pending == nil ? entry.guessed : entry.guessed.subtracting([.account])
+        var message = entry.isSaved
+            ? noting(guessed, in: recorded, hasSingleAccount: !job.hasSeveralAccounts(), locale: job.locale)
             : AccountLocalization.formatted("shortcut.screenshot.ask.save_failed", value: recorded, locale: job.locale)
+        if entry.isSaved, let pending = entry.pending {
+            message += "\n" + (pending.newAccount.map {
+                AccountLocalization.formatted(
+                    "shortcut.screenshot.auto.account_missing", value: $0.title(locale: job.locale), locale: job.locale
+                )
+            } ?? job.text("shortcut.screenshot.auto.account_unknown"))
+        } else if entry.hasAddedAccount {
+            message += "\n" + job.text("shortcut.screenshot.auto.account_added")
+        }
         return .recorded(message, transactionID: entry.change.transactionID, isSingleEntry: true)
     }
 
@@ -984,19 +1315,28 @@ enum ScreenshotAutoBookkeeper {
     ///   - turn: 截图这一轮。
     ///   - locale: 文案语言。
     ///   - hasSingleAccount: 能记进去的账户是不是只有一个；只有一个时不说账户是猜的。
+    ///   - pendingCount: 几笔没认准账户、先不关联；一次记了几笔的不弹窗问，在提示里写明。
     /// - Returns: 给快捷指令的结果。
     static func outcome(
         of turn: VoiceSession.Turn,
         locale: Locale,
-        hasSingleAccount: Bool = false
+        hasSingleAccount: Bool = false,
+        pendingCount: Int = 0
     ) -> ScreenshotAutoBookkeepingOutcome {
         if !turn.changes.isEmpty {
             let recorded = VoiceSessionSummary.text(
                 for: turn.changes, locale: locale, includesCategory: true, includesAccount: true
             )
-            let guessed = Set(turn.changes.compactMap(\.entryChange).flatMap(\.inferredFields))
+            let fields = turn.changes.compactMap(\.entryChange).map(\.inferredFields)
+            var guessed = Set(fields.joined())
+            // 没关联账户的不是猜的；除了它们还有别的才说账户是猜的
+            if fields.count(where: { $0.contains(.account) }) <= pendingCount { guessed.remove(.account) }
+            var message = noting(guessed, in: recorded, hasSingleAccount: hasSingleAccount, locale: locale)
+            if pendingCount > 0 {
+                message += "\n" + AccountLocalization.string("shortcut.screenshot.auto.accounts_unlinked", locale: locale)
+            }
             return .recorded(
-                noting(guessed, in: recorded, hasSingleAccount: hasSingleAccount, locale: locale),
+                message,
                 transactionID: viewedTransactionID(in: turn.changes),
                 isSingleEntry: turn.changes.count == 1 && turn.changes.first?.entryChange?.kind == .created
             )

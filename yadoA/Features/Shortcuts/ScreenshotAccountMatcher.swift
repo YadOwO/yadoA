@@ -13,46 +13,25 @@ nonisolated struct ScreenshotAccountCandidate: Equatable, Sendable {
 
     /// 卡号后四位。
     var lastFourDigits: String?
+
+    /// 建这个账户的时刻，和用户定下习惯的时刻比先后。
+    var createdAt: Date?
+
+    /// 是不是现金账户：付款截图上的钱不是现金付的，没有依据不能记到这里。
+    var isCash = false
 }
 
-/// 按截图里的付款方式对账户，规则和 AI 识别时一样：用户亲手定过的最准，其次卡号尾号，再是名字，最后按钱包别名。
+/// 按截图里的付款方式对账户：先看卡号尾号，再看名字，最后按钱包别名。
 ///
-/// 对得上好几个、或只有名字像而尾号不一样的，挑最像的一个，但算没对准，由调用方问用户。
-/// 完全对不上时用默认记账账户；没设默认、又只有一个能记的账户时用它；都不行为 nil，由用户自己选。
+/// 对得上好几个、或只有名字像而尾号不一样的，挑最像的一个，但算没对准。
+/// 用户定过的习惯、对不上时怎么办，在 `ScreenshotAccountDecision`。
 nonisolated enum ScreenshotAccountMatcher {
-    /// 付款方式里的字样对应的钱包账户模板；「花呗」要排在「支付宝」前面。
-    static let walletAliases: [(keywords: [String], templateID: String)] = [
-        (["花呗"], "creditCard.huabei"),
-        (["白条"], "creditCard.baitiao"),
-        (["零钱", "微信"], "virtualAccount.wechat"),
-        (["余额宝", "账户余额", "支付宝"], "virtualAccount.alipay")
-    ]
-
-    /// 对账户。
-    ///
-    /// - Parameters:
-    ///   - paymentMethod: 截图里的付款方式，例如「招商银行信用卡(4412)」；页面上没有时为 nil。
-    ///   - candidates: 能记进去的账户（启用、币种和账本一致，不含「不关联账户」）。
-    ///   - rememberedID: 用户亲手给这种付款方式定过的账户；还能记的话就用它，规则对出别的也听用户的。
-    ///   - defaultID: 默认记账账户。
-    /// - Returns: 账户 ID 和是不是对准了（没对准的是猜的，或退回了默认账户、唯一账户）；都没有时为 nil。
-    static func match(
-        paymentMethod: String?,
-        candidates: [ScreenshotAccountCandidate],
-        rememberedID: UUID? = nil,
-        defaultID: UUID?
-    ) -> (id: UUID, isMatched: Bool)? {
-        if let rememberedID, candidates.contains(where: { $0.id == rememberedID }) {
-            return (rememberedID, true)
-        }
-        if let guess = paymentMethod.flatMap({ matchPayment($0, in: candidates) }) { return guess }
-        if let defaultID, candidates.contains(where: { $0.id == defaultID }) {
-            return (defaultID, false)
-        }
-        return candidates.count == 1 ? (candidates[0].id, false) : nil
+    /// 截图上写着用现金付的：「现金」「现金支付」。带「红包」「抵用券」这类的不算。
+    static func isCashPayment(_ paymentMethod: String) -> Bool {
+        ["现金", "現金", "现金支付", "現金支付", "现金付款", "現金付款"].contains(baseName(paymentMethod))
     }
 
-    /// 只按付款方式对账户；完全对不上为 nil，对得上好几个时挑最像的、`isMatched` 为 false。
+    /// 按付款方式对账户；完全对不上为 nil，对得上好几个时挑最像的、`isMatched` 为 false。
     static func matchPayment(
         _ paymentMethod: String,
         in candidates: [ScreenshotAccountCandidate]
@@ -70,11 +49,30 @@ nonisolated enum ScreenshotAccountMatcher {
         } else if let named = bestNameMatch(base, in: candidates) {
             return named
         }
-        for alias in walletAliases where alias.keywords.contains(where: { base.contains($0) }) {
-            let wallets = candidates.filter { $0.templateID == alias.templateID }
+        for alias in ScreenshotRulesStore.current.account.wallets where alias.keywords.contains(where: { base.contains($0) }) {
+            let wallets = candidates.filter { $0.templateID == alias.key }
             if let wallet = wallets.first { return (wallet.id, wallets.count == 1) }
         }
         return nil
+    }
+
+    /// 明确就是这种付款方式的那一个账户；对不上、只是像的，或有好几个分不清时为 nil。
+    ///
+    /// - Parameters:
+    ///   - method: 截图里的付款方式，或只认出是哪个钱包时它的名字（`ScreenshotWallet.methodName`）。
+    ///   - candidates: 能记进去的账户。
+    static func certainAccount(
+        for method: String,
+        in candidates: [ScreenshotAccountCandidate]
+    ) -> ScreenshotAccountCandidate? {
+        let id: UUID?
+        if let wallet = ScreenshotWallet(methodName: method) {
+            id = wallet.accountID(in: candidates)
+        } else {
+            let match = matchPayment(method, in: candidates)
+            id = match?.isMatched == true ? match?.id : nil
+        }
+        return candidates.first { $0.id == id }
     }
 
     /// 去掉括号里的部分：「招商银行信用卡(4412)」→「招商银行信用卡」，「余额宝(转出资金付款)」→「余额宝」。
@@ -127,8 +125,27 @@ nonisolated enum ScreenshotAccountMatcher {
         return (shortest.id, containing.count == 1)
     }
 
+    /// 这个账户有没有可能就是截图里的那张卡：两边都有尾号的看尾号，否则看银行和卡种。
+    ///
+    /// - Parameters:
+    ///   - candidate: 账本里的账户。
+    ///   - base: 去掉括号的付款方式，例如「招商银行信用卡」。
+    ///   - templateIDs: 这张卡对应的账户模板；界面是英文、繁体时账户名和截图里的写法不一样，要靠它认。
+    ///   - lastFourDigits: 截图里的卡号后四位。
+    static func couldBeCard(
+        _ candidate: ScreenshotAccountCandidate,
+        named base: String,
+        templateIDs: [String],
+        lastFourDigits: String?
+    ) -> Bool {
+        if let lastFourDigits, let tail = candidate.lastFourDigits, !tail.isEmpty { return tail == lastFourDigits }
+        if let templateID = candidate.templateID, templateIDs.contains(templateID) { return true }
+        let name = baseName(candidate.name)
+        return name.count >= 2 && (base.contains(name) || name.contains(base)) && !isOtherCardType(candidate, than: base)
+    }
+
     /// 付款方式写着信用卡而账户是储蓄卡，或反过来：账户只叫「招商银行」时名字看不出来，要看模板。
-    private static func isOtherCardType(_ candidate: ScreenshotAccountCandidate, than base: String) -> Bool {
+    static func isOtherCardType(_ candidate: ScreenshotAccountCandidate, than base: String) -> Bool {
         let template = candidate.templateID ?? ""
         if base.contains("信用卡") { return template.hasPrefix("debitCard.") }
         if base.contains("储蓄卡") || base.contains("借记卡") { return template.hasPrefix("creditCard.") }

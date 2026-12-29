@@ -166,19 +166,64 @@ struct ScreenshotAskTests {
         #expect(answers.asked.count == 2)
     }
 
-    @Test("用户在 App 里把那笔改到别的账户：这种付款方式下次就记到那个账户，不再问")
+    @Test("用户在 App 里把那笔改到别的账户：连着两次改成同一个，这种付款方式以后就记到那个账户，不再问")
     func followsCorrectedAccount() async throws {
         let fixture = try Fixture()
         let accounts = try fixture.insertCMBCards()
-        let answers = ScriptedAnswers([.dismiss])
+        let answers = ScriptedAnswers([.dismiss, .dismiss])
         let first = try await fixture.record(Self.starbucksByCMB, answers: answers)
         let recorded = try fixture.recordedTransaction(first)
         let correctedID = try #require(accounts.first { $0 != recorded.accountID })
         try fixture.move(recorded.id, to: correctedID)
 
         let second = try await fixture.record(Self.starbucksByCMB, color: .systemRed, answers: answers)
-        #expect(try fixture.recordedTransaction(second).accountID == correctedID)
-        #expect(answers.asked.count == 1)
+        #expect(answers.asked.count == 2)
+        try fixture.move(try fixture.recordedTransaction(second).id, to: correctedID)
+
+        let third = try await fixture.record(Self.starbucksByCMB, color: .systemGreen, answers: answers)
+        #expect(try fixture.recordedTransaction(third).accountID == correctedID)
+        #expect(answers.asked.count == 2)
+    }
+
+    @Test("默认账户是现金、认不出是哪个 App：先不关联账户再问记到哪；关掉弹窗的写明原因；同一家店连着两次选现金就记住")
+    func asksInsteadOfUsingCash() async throws {
+        let fixture = try Fixture()
+        let cash = try fixture.insertAccount("现金", template: nil, type: .cash)
+        try fixture.setDefaultAccount(cash)
+        let page = ScreenshotLocalRecognitionTests.weChatTransferReceived
+        let cashName = try #require(fixture.accountName(cash, locale: locale))
+        let answers = ScriptedAnswers([.dismiss, .choice(cashName), .choice(cashName)])
+
+        let first = try await fixture.record(page, answers: answers)
+        #expect(try fixture.recordedTransaction(first).accountID == Account.unlinkedID)
+        #expect(try fixture.balance(of: cash) == 1000)
+        #expect(message(first).contains(text("shortcut.screenshot.auto.account_unknown")))
+        #expect(!message(first).contains(guessNote([.account])))
+        let options: [String] = [cashName, text("account.unlinked.name")]
+        #expect(answers.asked.first?.options == options)
+        #expect(answers.asked.first?.question.contains(text("shortcut.screenshot.ask.account")) == true)
+
+        for color in [UIColor.systemRed, .systemGreen, .systemOrange] {
+            let outcome = try await fixture.record(page, color: color, answers: answers)
+            #expect(try fixture.recordedTransaction(outcome).accountID == cash)
+        }
+        #expect(answers.asked.count == 3)
+    }
+
+    @Test("没写付款方式、认不出是哪个 App：弹窗里同一家店连着两次选「不关联账户」就记住，不再问")
+    func remembersUnlinkedChoiceForMerchant() async throws {
+        let fixture = try Fixture()
+        let cash = try fixture.insertAccount("现金", template: nil, type: .cash)
+        try fixture.setDefaultAccount(cash)
+        let page = ScreenshotLocalRecognitionTests.weChatTransferReceived
+        let unlinked = text("account.unlinked.name")
+        let answers = ScriptedAnswers([.choice(unlinked), .choice(unlinked)])
+
+        for color in [UIColor.systemRed, .systemGreen, .systemOrange] {
+            let outcome = try await fixture.record(page, color: color, answers: answers)
+            #expect(try fixture.recordedTransaction(outcome).accountID == Account.unlinkedID)
+        }
+        #expect(answers.asked.count == 2)
     }
 
     @Test("截图没写付款方式：直接记到默认账户，不问，提示里写明账户是猜的；只有一个账户时不写")
@@ -231,6 +276,100 @@ struct ScreenshotAskTests {
         #expect(try fixture.recordedTransaction(outcome).accountID == debit)
     }
 
+    // MARK: - 账本里还没有的卡和钱包
+
+    @Test("账本里没有这张卡：选添加就照截图建好、这笔记进去，提示余额从 0 算起；下次直接记到这张卡")
+    func addsMissingCard() async throws {
+        let fixture = try Fixture()
+        let wallet = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        try fixture.setDefaultAccount(wallet)
+        let answers = ScriptedAnswers([.choice(text("shortcut.screenshot.ask.new_account.add"))])
+
+        let first = try await fixture.record(ScreenshotLocalRecognitionTests.alipayPaid, mode: .ai, answers: answers)
+        let accountID = try fixture.recordedTransaction(first).accountID
+        let context = ModelContext(fixture.container.modelContainer)
+        let found = try context.account(id: accountID)
+        let card = try #require(found)
+        #expect(card.templateID == "creditCard.cmb")
+        #expect(card.lastFourDigits == "4412")
+        #expect(card.balance == Decimal(string: "26.10"))
+        #expect(try fixture.balance(of: wallet) == 1000)
+        #expect(message(first).contains(text("shortcut.screenshot.auto.account_added")))
+        // 只有分类是猜的，账户不算
+        #expect(message(first).contains(guessNote([.category])))
+        let options: [String] = [
+            text("shortcut.screenshot.ask.new_account.add"),
+            text("shortcut.screenshot.ask.new_account.existing"),
+            text("account.unlinked.name")
+        ]
+        #expect(answers.asked.first?.options == options)
+        #expect(answers.asked.first?.question.contains("4412") == true)
+
+        let second = try await fixture.record(
+            ScreenshotLocalRecognitionTests.alipayPaid, color: .systemRed, mode: .ai, answers: answers
+        )
+        #expect(try fixture.recordedTransaction(second).accountID == accountID)
+        #expect(answers.asked.count == 1)
+    }
+
+    @Test("账本里没有这张卡：选不关联账户就记住，下次不再问，提示里也不说账户是猜的")
+    func remembersUnlinkedChoice() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let answers = ScriptedAnswers([.choice(text("account.unlinked.name"))])
+        for color in [UIColor.systemBlue, .systemRed] {
+            let outcome = try await fixture.record(
+                ScreenshotLocalRecognitionTests.alipayPaid, color: color, mode: .ai, answers: answers
+            )
+            #expect(try fixture.recordedTransaction(outcome).accountID == Account.unlinkedID)
+            #expect(message(outcome).contains(text("account.unlinked.name")))
+            #expect(message(outcome).contains(guessNote([.category])))
+        }
+        #expect(answers.asked.count == 1)
+    }
+
+    @Test("账本里没有这张卡：关掉弹窗的留在「不关联账户」并写明原因，下次再问；选已有的账户就记住那个")
+    func asksAgainAfterDismissingMissingCard() async throws {
+        let fixture = try Fixture()
+        let wallet = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let walletName = try #require(fixture.accountName(wallet, locale: locale))
+        let answers = ScriptedAnswers([
+            .dismiss, .choice(text("shortcut.screenshot.ask.new_account.existing")), .choice(walletName)
+        ])
+        let page = ScreenshotLocalRecognitionTests.alipayPaid
+
+        let first = try await fixture.record(page, mode: .ai, answers: answers)
+        #expect(try fixture.recordedTransaction(first).accountID == Account.unlinkedID)
+        let method = try #require(ScreenshotReceiptParser.parse(page)?.paymentMethod)
+        #expect(message(first).contains(AccountLocalization.formatted(
+            "shortcut.screenshot.auto.account_missing", value: method, locale: locale
+        )))
+
+        for color in [UIColor.systemRed, .systemGreen] {
+            let outcome = try await fixture.record(page, color: color, mode: .ai, answers: answers)
+            #expect(try fixture.recordedTransaction(outcome).accountID == wallet)
+        }
+        #expect(answers.asked.count == 3)
+    }
+
+    @Test("只写了银行名：储蓄卡、信用卡各给一项，选哪种就建哪种")
+    func offersBothCardTypes() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let answers = ScriptedAnswers([.choice(text("shortcut.screenshot.ask.new_account.add_debit"))])
+        let outcome = try await fixture.record(Self.starbucksByCMB, answers: answers)
+        let accountID = try fixture.recordedTransaction(outcome).accountID
+        let context = ModelContext(fixture.container.modelContainer)
+        #expect(try context.account(id: accountID)?.templateID == "debitCard.cmb")
+        let options: [String] = [
+            text("shortcut.screenshot.ask.new_account.add_debit"),
+            text("shortcut.screenshot.ask.new_account.add_credit"),
+            text("shortcut.screenshot.ask.new_account.existing"),
+            text("account.unlinked.name")
+        ]
+        #expect(answers.asked.first?.options == options)
+    }
+
     // MARK: - 没认出付款信息
 
     @Test("没认出：没登录时不给「交给 AI」；自己填金额后照样记上，读得出的收款方用作备注")
@@ -267,6 +406,23 @@ struct ScreenshotAskTests {
             _ = try await fixture.record([], answers: answers)
         }
         #expect(try fixture.transactionCount() == 0)
+    }
+
+    @Test("本机识别：主金额没写两位小数的，先问怎么记，选「不记了」什么都不写")
+    func asksWhenAmountHasNoCents() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let answers = ScriptedAnswers([.choice(text("shortcut.screenshot.ask.skip"))])
+        let page: [ScreenshotTextLine] = [
+            Self.line("阿强小铺", 0.40, 0.20, 0.20, 0.022),
+            Self.line("¥990", 0.35, 0.25, 0.30, 0.05),
+            Self.line("支付成功", 0.42, 0.32, 0.16, 0.022),
+            Self.line("支付方式", 0.06, 0.40, 0.15, 0.022), Self.line("零钱", 0.35, 0.40, 0.08, 0.022)
+        ]
+
+        #expect(try await fixture.record(page, answers: answers) == .skipped)
+        #expect(try fixture.transactionCount() == 0)
+        #expect(answers.asked.count == 1)
     }
 
     // MARK: - 弹窗
@@ -337,16 +493,18 @@ struct ScreenshotAskTests {
         }
 
         /// 用本机识别记一张截图，文字直接给；颜色不同的算不同的截图。
+        /// 默认颜色必须是中性色：蓝色、绿色会被认成支付宝、微信的页面。
         func record(
             _ lines: [ScreenshotTextLine],
-            color: UIColor = .systemBlue,
+            color: UIColor = .white,
+            mode: ScreenshotRecognitionMode = .onDevice,
             answers: ScriptedAnswers
         ) async throws -> ScreenshotAutoBookkeepingOutcome {
             try await ScreenshotAutoBookkeeper.record(
                 Self.imageData(color: color),
                 dependencies: ScreenshotAutoBookkeepingDependencies(),
                 duplicates: duplicates,
-                mode: .onDevice,
+                mode: mode,
                 asker: answers.asker,
                 habits: habits,
                 openContainer: { container },
@@ -356,7 +514,7 @@ struct ScreenshotAskTests {
 
         func insertAccount(
             _ name: String,
-            template: String,
+            template: String?,
             type: AccountType = .virtualAccount,
             lastFour: String? = nil
         ) throws -> UUID {

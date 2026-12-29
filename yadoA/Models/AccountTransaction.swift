@@ -9,7 +9,7 @@ enum AccountTransactionValidationError: Error, Equatable {
     /// 类型与支出、余额快照等专属字段组合不匹配。
     case invalidPayload
 
-    /// 支出金额必须大于零，且最多精确到 CNY 的两位小数。
+    /// 支出金额必须大于零（全额退款的可以是零），且最多精确到 CNY 的两位小数。
     case invalidAmount
 
     /// 余额调整的前后值、差额或 CNY 精度不自洽。
@@ -166,7 +166,7 @@ final class AccountTransaction {
     /// 收支引用的分类 key（预置 rawValue 或 `custom.<uuid>`）；余额调整必须为 `nil`。
     var categoryRawValue: String?
 
-    /// 收支和转账以正数保存的精确金额；其他类型必须为 `nil`。
+    /// 收支和转账以正数保存的精确金额，有退款的支出是退款之后的金额，全退时为 0；其他类型必须为 `nil`。
     var amount: Decimal?
 
     /// 余额调整保存时从账户重新读取的调整前余额。
@@ -212,12 +212,56 @@ final class AccountTransaction {
     /// 转账的 `amount` 是从转出账户扣的金额，按转出账户余额的币种记。只有转账能带它，见 `transferInAmount(_:)`。
     var counterpartAmount: Decimal?
 
+    /// 这笔支出退回来的金额，大于零；没有退款时为 `nil`。
+    ///
+    /// 币种和用户填的金额一致：外币记录按原币，其余按账本币种。`amount`（和 `originalAmount`）已经是退款之后的数，
+    /// 不要再减一次；全退时 `amount` 是 0。读它用 `refund`，规则见 `docs/rules/refund-rules.md`。
+    var refundedAmount: Decimal?
+
+    /// 这笔支出上的退款；没有退款、不是支出或金额不合法时为 `nil`。
+    var refund: EntryRefund? {
+        guard let refundedAmount = Self.validRefundedAmount(refundedAmount, typeRawValue: typeRawValue),
+              let amount
+        else { return nil }
+        let foreign = foreignAmount
+        return EntryRefund(
+            amount: refundedAmount,
+            paidAmount: (foreign?.amount ?? amount) + refundedAmount,
+            currencyCode: foreign?.currencyCode ?? currencyCode
+        )
+    }
+
+    /// 退款之前付的主货币金额；没有退款时就是 `amount`。导入账单查重、折算到外币账户时用它和原价比。
+    ///
+    /// - Parameter amount: 收支载荷里的主货币金额（退款之后的）。
+    /// - Returns: 加回退款的主货币金额；外币记录按锁定的汇率折算。
+    func paidLedgerAmount(_ amount: Decimal) -> Decimal {
+        guard let refund else { return amount }
+        guard let foreign = foreignAmount else { return refund.paidAmount }
+        return ForeignAmount.converting(refund.paidAmount, rate: foreign.rate, into: currencyCode)
+    }
+
+    /// 只有支出能带退款；金额要大于零、最多两位小数，否则当作没有退款。
+    ///
+    /// - Parameters:
+    ///   - value: 持久化或备份里的退款金额。
+    ///   - typeRawValue: 流水类型的持久化值。
+    /// - Returns: 合法的退款金额。
+    static func validRefundedAmount(_ value: Decimal?, typeRawValue: String) -> Decimal? {
+        guard typeRawValue == AccountTransactionType.expense.rawValue,
+              let value, value > 0, AccountAmountParser.hasCNYPrecision(value)
+        else { return nil }
+        return value
+    }
+
     /// 外币记账的原币信息；三个字段不全或不合法、或原币就是流水自己的币种时为 `nil`，按普通记录处理。
     var foreignAmount: ForeignAmount? {
         guard let foreign = ForeignAmount(
             amount: originalAmount,
             currencyCode: originalCurrencyCode,
-            rate: exchangeRate
+            rate: exchangeRate,
+            // 全退的外币支出原币金额是 0，币种和汇率还要留着，改回来时用
+            allowsZero: Self.validRefundedAmount(refundedAmount, typeRawValue: typeRawValue) != nil
         ), foreign.currencyCode != currencyCode
         else { return nil }
         return foreign
@@ -291,7 +335,8 @@ final class AccountTransaction {
             balanceBefore: balanceBefore,
             balanceAfter: balanceAfter,
             balanceDelta: balanceDelta,
-            counterpartAccountID: counterpartAccountID
+            counterpartAccountID: counterpartAccountID,
+            refundedAmount: refundedAmount
         )
     }
 
@@ -332,7 +377,8 @@ final class AccountTransaction {
     ///   - id: 页面草稿生命周期内保持稳定的流水 UUID。
     ///   - accountID: 流水绑定账户的稳定 UUID。
     ///   - categoryKey: 用户选择的支出分类 key。
-    ///   - amount: 大于零且最多两位小数的 CNY 支出金额。
+    ///   - amount: 大于零且最多两位小数的 CNY 支出金额；有退款时是退款之后的金额，全退可以是 0。
+    ///   - refundedAmount: 退回来的金额；没有退款传 `nil`。
     ///   - transactionDay: 用户选择的 `YYYYMMDD` 公历记账日。
     ///   - note: 允许为空的备注原始值。
     ///   - savedAt: 注入的保存时间，便于同日排序与确定性测试。
@@ -346,7 +392,8 @@ final class AccountTransaction {
         currencyCode: String,
         transactionDay: Int,
         note: String = "",
-        savedAt: Date = .now
+        savedAt: Date = .now,
+        refundedAmount: Decimal? = nil
     ) throws -> AccountTransaction {
         try validatingPersistedFields(
             id: id,
@@ -360,7 +407,8 @@ final class AccountTransaction {
             currencyCode: currencyCode,
             transactionDay: transactionDay,
             note: note,
-            savedAt: savedAt
+            savedAt: savedAt,
+            refundedAmount: refundedAmount
         )
     }
 
@@ -566,7 +614,8 @@ final class AccountTransaction {
         currencyCode: String,
         transactionDay: Int,
         note: String = "",
-        savedAt: Date = .now
+        savedAt: Date = .now,
+        refundedAmount: Decimal? = nil
     ) throws -> AccountTransaction {
         guard TransactionDay.isValid(transactionDay) else {
             throw AccountTransactionValidationError.invalidTransactionDay
@@ -578,7 +627,8 @@ final class AccountTransaction {
             balanceBefore: balanceBefore,
             balanceAfter: balanceAfter,
             balanceDelta: balanceDelta,
-            counterpartAccountID: counterpartAccountID
+            counterpartAccountID: counterpartAccountID,
+            refundedAmount: refundedAmount
         )
         if let counterpartAccountID {
             guard counterpartAccountID != accountID else {
@@ -586,7 +636,7 @@ final class AccountTransaction {
             }
         }
 
-        return AccountTransaction(
+        let transaction = AccountTransaction(
             id: id,
             accountID: accountID,
             typeRawValue: typeRawValue,
@@ -601,6 +651,9 @@ final class AccountTransaction {
             note: sanitizedOptionalText(note),
             savedAt: savedAt
         )
+        // 不合法的退款不写进去，按没有退款收下
+        transaction.refundedAmount = validRefundedAmount(refundedAmount, typeRawValue: typeRawValue)
+        return transaction
     }
 
     /// 校验类型专属字段矩阵并返回不可混用的业务载荷。
@@ -611,7 +664,8 @@ final class AccountTransaction {
         balanceBefore: Decimal?,
         balanceAfter: Decimal?,
         balanceDelta: Decimal?,
-        counterpartAccountID: UUID?
+        counterpartAccountID: UUID?,
+        refundedAmount: Decimal?
     ) throws -> AccountTransactionPayload {
         guard let transactionType = AccountTransactionType(rawValue: typeRawValue) else {
             throw AccountTransactionValidationError.unknownType(typeRawValue)
@@ -632,7 +686,10 @@ final class AccountTransaction {
             else {
                 throw AccountTransactionValidationError.invalidPayload
             }
-            guard amount > 0, AccountAmountParser.hasCNYPrecision(amount) else {
+            // 只有全额退款的支出可以是 0
+            let isFullyRefunded = amount == 0
+                && validRefundedAmount(refundedAmount, typeRawValue: typeRawValue) != nil
+            guard amount > 0 || isFullyRefunded, AccountAmountParser.hasCNYPrecision(amount) else {
                 throw AccountTransactionValidationError.invalidAmount
             }
             return .expense(categoryKey: categoryRawValue, amount: amount)

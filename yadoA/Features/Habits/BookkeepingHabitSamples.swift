@@ -53,11 +53,10 @@ enum BookkeepingHabitSamples {
             )
         }
         for (offset, method) in ["中国银行(8888)", "招商银行(9999)"].enumerated() {
-            store.learnPaymentMethod(
+            store.learnAskedPaymentMethod(
                 method,
                 accountID: accountIDs[min(offset, accountIDs.count - 1)],
                 transactionID: transactionIDs[7 + offset],
-                source: .asked,
                 at: date(7 + offset, before: now)
             )
         }

@@ -97,7 +97,7 @@ struct AIProcessingConsentDetails: View {
 /// 贴底的小弹层，高度随内容；四段完整说明放在「详细说明」后面，点开是同一份 `AIProcessingConsentDetails`。
 /// 点“同意并继续”先把同意写进 `AIPointsStore`，再通知调用方；点“暂不使用”或向下滑关掉都等同于不同意。
 /// 弹层只继承挂载点外面的环境，读不到根导航环境里的语音状态，所以语音状态显式传入。
-/// 导入账单这类不经过语音状态的入口用 `init(guestTrial:titleKey:messageKey:includesDeepSeek:onAccept:onDecline:)`，自己处理同意或不同意，
+/// 导入账单这类不经过语音状态的入口用 `init(guestTrial:titleKey:messageKey:onAccept:onDecline:)`，自己处理同意或不同意，
 /// 小卡正文换成那个入口自己的说法（发出去的东西不一样）。
 struct AIProcessingConsentSheet: View {
     @Environment(\.locale) private var locale
@@ -119,9 +119,6 @@ struct AIProcessingConsentSheet: View {
     /// 小卡正文的文案 key；正文里有一个 `%@`，填「发给谁」。
     private let messageKey: String
 
-    /// 同意后内容会不会按所选模型发给 DeepSeek；会的入口（AI 记账）在大陆把它一起写明、一次问清。
-    private let includesDeepSeek: Bool
-
     /// 卡上要不要放「帮忙改进 AI」的开关：只有 AI 记账放，导入账单不收这些。
     private let offersImprove: Bool
 
@@ -137,7 +134,6 @@ struct AIProcessingConsentSheet: View {
     init(voice: VoiceBookkeepingState) {
         self.init(
             guestTrial: voice.guestTrial,
-            includesDeepSeek: true,
             offersImprove: true,
             onAccept: { voice.acceptAIConsent() },
             onDecline: { voice.declineAIConsent() }
@@ -150,7 +146,6 @@ struct AIProcessingConsentSheet: View {
     ///   - guestTrial: 未登录时的免费试用；入口只给登录用户用时传 nil。
     ///   - titleKey: 小卡标题的文案 key。
     ///   - messageKey: 小卡正文的文案 key，正文里一个 `%@` 填「发给谁」。
-    ///   - includesDeepSeek: 这个入口会不会按所选模型把内容发给 DeepSeek；导入账单固定用默认的服务商，传 false。
     ///   - offersImprove: 卡上要不要放「帮忙改进 AI」的开关；只有 AI 记账传 true。
     ///   - onAccept: 点了“同意并继续”（同意已写进 `AIPointsStore`）。
     ///   - onDecline: 点了“暂不使用”。
@@ -158,7 +153,6 @@ struct AIProcessingConsentSheet: View {
         guestTrial: GuestAITrialStore? = nil,
         titleKey: String = "ai.consent.prompt.title",
         messageKey: String = "ai.consent.prompt.message",
-        includesDeepSeek: Bool = false,
         offersImprove: Bool = false,
         onAccept: @escaping () -> Void,
         onDecline: @escaping () -> Void
@@ -166,7 +160,6 @@ struct AIProcessingConsentSheet: View {
         self.guestTrial = guestTrial
         self.titleKey = titleKey
         self.messageKey = messageKey
-        self.includesDeepSeek = includesDeepSeek
         self.offersImprove = offersImprove
         self.onAccept = onAccept
         self.onDecline = onDecline
@@ -175,7 +168,7 @@ struct AIProcessingConsentSheet: View {
     /// 完整说明是否打开着。
     @State private var isDetailsPresented = false
 
-    /// 「帮忙改进 AI」是否选上；默认不选，点「同意并继续」才生效，点「暂不使用」就当没选过。
+    /// 「帮忙改进 AI」是否选上；先跟这个账号现在的一样（没打开过就是不选），点「同意并继续」才生效，点「暂不使用」就当没动过。
     @State private var isImproveOn = false
 
     /// 是否是未登录试用时弹出的说明。
@@ -195,11 +188,6 @@ struct AIProcessingConsentSheet: View {
         isGuest && guestTrial != nil ? serverRegion : nil
     }
 
-    /// 要不要在这张卡上写明 DeepSeek：只有大陆会直接发给它；没登录用不了会员专属的模型，登录后还会再问，先不提。
-    private var mentionsDeepSeek: Bool {
-        includesDeepSeek && !isGuest && serverRegion == .mainland
-    }
-
     /// 要不要显示「帮忙改进 AI」：没登录时没有账号可记、也没处送点，不显示。
     private var showsImprove: Bool {
         offersImprove && !isGuest && feedback != nil
@@ -210,11 +198,7 @@ struct AIProcessingConsentSheet: View {
         String(
             format: text(showsImprove ? "ai.consent.prompt.message.improve" : messageKey),
             locale: locale,
-            text(
-                mentionsDeepSeek
-                    ? serverRegion.aiConsentPromptRecipientWithDeepSeekLocalizationKey
-                    : serverRegion.aiConsentPromptRecipientLocalizationKey
-            )
+            text(serverRegion.aiConsentPromptRecipientLocalizationKey)
         )
     }
 
@@ -227,8 +211,8 @@ struct AIProcessingConsentSheet: View {
             agreeIdentifier: "ai-consent-agree",
             declineIdentifier: "ai-consent-decline",
             onAgree: {
-                points?.setAIProcessingConsented(true, includingDeepSeek: mentionsDeepSeek)
-                if showsImprove, isImproveOn { enableImprove() }
+                points?.setAIProcessingConsented(true)
+                applyImprove()
                 onAccept()
             },
             onDecline: {
@@ -241,8 +225,8 @@ struct AIProcessingConsentSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("ai-consent-guest-trial")
             }
-            if mentionsDeepSeek {
-                // DeepSeek 可能拿去改进模型，和别家不一样，要在同意之前说清
+            if serverRegion == .mainland {
+                // 大陆的内容会直接发给 DeepSeek，它可能拿去改进模型，和别家不一样，要在同意之前说清
                 Text(text("ai.consent.prompt.deepseekNote"))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("ai-consent-deepseek-note")
@@ -264,6 +248,8 @@ struct AIProcessingConsentSheet: View {
             }
         }
         .lightConsentSheet()
+        // 说明改过要重新同意时，以前打开过「帮忙改进 AI」的不能显示成关着
+        .onAppear { isImproveOn = feedback?.isImproveEnabled == true }
         .task {
             if showsImprove { await points?.refreshImproveGift() }
         }
@@ -273,6 +259,16 @@ struct AIProcessingConsentSheet: View {
         // 让弹层自成容器：按钮保留各自的标识，不被弹层这一层的标识盖掉
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ai-consent-sheet")
+    }
+
+    /// 卡上的「帮忙改进 AI」动过就照着改；没显示开关、没动过时什么都不做。
+    private func applyImprove() {
+        guard showsImprove, let feedback, isImproveOn != feedback.isImproveEnabled else { return }
+        if isImproveOn {
+            enableImprove()
+        } else {
+            feedback.setImproveEnabled(false)
+        }
     }
 
     /// 打开「帮忙改进 AI」并领赠点；卡马上就关了，到账时用全局的轻提示说一声。
@@ -358,8 +354,7 @@ struct AIProcessingConsentView: View {
                     ProfileSettingsSection(nil, seed: "ai.processingConsent") {
                         Toggle(isOn: Binding(
                             get: { points.isAIProcessingConsented },
-                            // 上面的说明已写明选 DeepSeek 时会发给谁
-                            set: { points.setAIProcessingConsented($0, includingDeepSeek: true) }
+                            set: { points.setAIProcessingConsented($0) }
                         )) {
                             Label(text("ai.processingConsent.toggle"), systemImage: "checkmark.shield")
                                 .labelStyle(ProfileSettingsLabelStyle())

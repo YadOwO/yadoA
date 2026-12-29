@@ -87,7 +87,9 @@ struct VoiceSessionContext: Equatable {
                 defaultAccountID: defaultAccountID,
                 ledgerCurrencyCode: currencyCode
             ),
-            paymentHabits: paymentHabits(from: habits, accounts: accounts, ledgerCurrencyCode: currencyCode)
+            paymentHabits: paymentHabits(
+                from: habits, accounts: accounts, ledgerCurrencyCode: currencyCode, locale: locale
+            )
         )
     }
 

@@ -150,6 +150,7 @@ enum ExcelExportRows {
             row.kind = entry.entryType == .income ? .income : .expense
             row.amount = entry.amount
             row.categoryTitle = payload.categoryTitle(locale: locale, catalog: catalog)
+            row.refundedAmount = transaction.refund?.amount
             if let foreign = transaction.foreignAmount {
                 row.originalAmount = foreign.amount
                 row.originalCurrencyCode = foreign.currencyCode

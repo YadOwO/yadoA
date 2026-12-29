@@ -315,6 +315,9 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
     /// 跨币种转账时转入账户收到的金额（`Decimal.description`）；其他流水为 `nil`，只在有值时写出。
     let counterpartAmount: String?
 
+    /// 这笔支出退回来的金额（`Decimal.description`）；没有退款时为 `nil`，只在有值时写出。
+    let refundedAmount: String?
+
     /// 从持久化流水生成值快照。
     init(_ transaction: AccountTransaction) {
         id = transaction.id
@@ -333,11 +336,12 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
         recurringRuleID = transaction.recurringRuleID
         foreign = transaction.foreignAmount.map(BackupForeignAmount.init)
         counterpartAmount = transaction.transactionType == .transfer ? transaction.counterpartAmount?.description : nil
+        refundedAmount = transaction.refund?.amount.description
     }
 
     /// 编码流水快照；所有字段都写入，`nil` 可选值以 JSON `null` 保留。
     ///
-    /// 只有后来新增的 `recurringRuleID`、原币字段和转入金额在为空时省略：普通流水的内容哈希不变，升级后不会被当成修改重新上传。
+    /// 只有后来新增的 `recurringRuleID`、原币字段、转入金额和退款金额在为空时省略：普通流水的内容哈希不变，升级后不会被当成修改重新上传。
     /// UUID 显式使用小写连字符字符串，避免依赖 Foundation 默认编码的大小写。
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -357,6 +361,7 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
         try container.encodeIfPresent(recurringRuleID?.backupJSONString, forKey: .recurringRuleID)
         try foreign?.encode(to: &container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate)
         try container.encodeIfPresent(counterpartAmount, forKey: .counterpartAmount)
+        try container.encodeIfPresent(refundedAmount, forKey: .refundedAmount)
     }
 
     /// 成员逐一初始化，供测试构造精确夹具。
@@ -376,8 +381,10 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
         savedAt: Date,
         recurringRuleID: UUID? = nil,
         foreign: BackupForeignAmount? = nil,
-        counterpartAmount: String? = nil
+        counterpartAmount: String? = nil,
+        refundedAmount: String? = nil
     ) {
+        self.refundedAmount = refundedAmount
         self.foreign = foreign
         self.counterpartAmount = counterpartAmount
         self.id = id
@@ -419,6 +426,7 @@ nonisolated struct BackupTransaction: Codable, Equatable, Sendable {
             from: container, amountKey: .originalAmount, currencyKey: .originalCurrencyCode, rateKey: .exchangeRate
         )
         counterpartAmount = try? container.decodeIfPresent(String.self, forKey: .counterpartAmount)
+        refundedAmount = try? container.decodeIfPresent(String.self, forKey: .refundedAmount)
     }
 }
 
@@ -965,6 +973,7 @@ extension BackupTransaction {
         case originalCurrencyCode
         case exchangeRate
         case counterpartAmount
+        case refundedAmount
     }
 }
 
@@ -1020,13 +1029,18 @@ nonisolated struct BackupForeignAmount: Equatable, Sendable {
     }
 
     /// 校验后的原币信息；任何一个值不合法时为 `nil`，调用方按普通记录处理。
-    var validated: ForeignAmount? {
+    var validated: ForeignAmount? { validated(allowsZero: false) }
+
+    /// 校验后的原币信息；任何一个值不合法时为 `nil`。
+    ///
+    /// - Parameter allowsZero: 原币金额能不能是 0；只有全额退款的支出传 `true`。
+    func validated(allowsZero: Bool) -> ForeignAmount? {
         let posix = Locale(identifier: "en_US_POSIX")
         guard let amount = Decimal(string: originalAmount, locale: posix),
               AccountAmountParser.hasCNYPrecision(amount),
               let rate = Decimal(string: exchangeRate, locale: posix)
         else { return nil }
-        return ForeignAmount(amount: amount, currencyCode: originalCurrencyCode, rate: rate)
+        return ForeignAmount(amount: amount, currencyCode: originalCurrencyCode, rate: rate, allowsZero: allowsZero)
     }
 
     /// 从记录的容器里读三个原币字段；任何一个缺失时为 `nil`。

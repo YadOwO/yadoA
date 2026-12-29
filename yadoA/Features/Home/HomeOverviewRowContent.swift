@@ -101,6 +101,11 @@ struct HomeOverviewRowContent: View {
         showsPrevious ? revision?.previous ?? row : row
     }
 
+    /// 金额和退款小字的对齐：横排时靠右，辅助功能字号竖排时靠左。
+    private var amountAlignment: HorizontalAlignment {
+        dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
+    }
+
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
@@ -148,15 +153,22 @@ struct HomeOverviewRowContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 // 金额修改时数字逐位滚动到新值。
-                Text(displayed.formattedAmount)
-                    .font(.system(.body, design: .serif).monospacedDigit())
-                    .foregroundStyle(isAddedMarked ? Color(.ledgerRed) : Color.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .contentTransition(.numericText())
-                    .modifier(revisionMarks(isChanged: revision?.isAmountChanged, marksWithoutVisibleChanges: true, seed: 3))
-                    .modifier(FieldTapTarget(field: .amount, outset: 10, action: onTapField))
-                    .layoutPriority(1)
+                VStack(alignment: amountAlignment, spacing: 2) {
+                    Text(displayed.formattedAmount)
+                        .font(.system(.body, design: .serif).monospacedDigit())
+                        .foregroundStyle(isAddedMarked ? Color(.ledgerRed) : Color.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .contentTransition(.numericText())
+                        .modifier(revisionMarks(isChanged: revision?.isAmountChanged, marksWithoutVisibleChanges: true, seed: 3))
+                        .modifier(FieldTapTarget(field: .amount, outset: 10, action: onTapField))
+                    if let refundText = displayed.refundText {
+                        EntryRefundCaption(text: refundText)
+                            .contentTransition(.interpolate)
+                            .transition(.opacity)
+                    }
+                }
+                .layoutPriority(1)
             }
             .opacity(deletedOpacity)
             // 像在账本上把这一笔划掉：一条红色墨线从左到右穿过标题和金额。

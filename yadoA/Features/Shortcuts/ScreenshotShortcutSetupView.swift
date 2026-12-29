@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// 截图记账引导页：先选识别方式，再用一张示意图和四步卡片说明如何添加快捷指令、绑定轻点背面、开启通知。
+/// 截图记账引导页：先选拿不准时要不要交给 AI，再用一张示意图和四步卡片说明如何添加快捷指令、绑定轻点背面、开启通知。
 ///
 /// 记好的结果只用通知横幅提示，所以开通知单独一步，先说清楚没开就收不到、只能在快捷指令的提示框里点「完成」。
-/// 功能还是 Beta 版。识别方式二选一：AI 识别每张扣 AI 点数，本机识别不用点数但只认常见付款页，在步骤前面先说清楚。
+/// 功能还是 Beta 版。都先在手机上认，拿不准的交给 AI（扣点数）还是问用户，用一个开关选，在步骤前面先说清楚。
 ///
 /// 截图记账是会员功能，不是会员的每台设备能先免费记成 10 张（`ScreenshotFreeTrial`）：谁都能进来看，非会员标题旁贴「会员」小标，
 /// 「立即添加」照样能点，下面写还能免费试几次；次数用完后按钮换成「开通会员后添加」，点了打开会员页，开通后再换回来。
-/// 用 AI 识别、还没同意「AI 记账说明」的，点「立即添加」时先弹出说明，免得第一次敲背面才被拦下；不同意也照样能添加。
+/// 开着「拿不准时交给 AI」、还没同意「AI 记账说明」的，点「立即添加」时先弹出说明，免得第一次敲背面才被拦下；不同意也照样能添加。
 /// 真正拦的是后台：不是会员、免费次数也用完时截图不记（见 `ScreenshotAutoBookkeeper`），官网教程页的模板链接、会员到期后留在手机里的快捷指令都绕不过去。
 /// 头图下面有「看教学视频」，在 App 内打开官网的教学页。
 struct ScreenshotShortcutSetupView: View {
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
-    /// 当前账号的 AI 点数，用来在 AI 识别下面写明每张扣几点、余额还能截几张；预览中没有注入时为 nil。
+    /// 当前账号的 AI 点数，用来写明交给 AI 的每张扣几点、余额还够几张；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var points: AIPointsStore?
     /// 会员状态；没注入时（预览）按会员处理，不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
@@ -28,8 +28,6 @@ struct ScreenshotShortcutSetupView: View {
     @State private var isPresentingMembership = false
     @State private var cannotOpenShortcuts = false
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
-    /// 用户写给 AI 的补充，「AI 识别」下面那一行显示开头几个字。
-    @AppStorage(ScreenshotAINote.storageKey) private var aiNote = ""
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
     /// 是否在 App 内打开官网的教学页。
@@ -100,10 +98,9 @@ struct ScreenshotShortcutSetupView: View {
                 .ignoresSafeArea()
         }
         .membershipSheet(isPresented: $isPresentingMembership)
-        // 同意、不同意或向下滑关掉，都接着去添加快捷指令：不同意的也能改用本机识别
+        // 同意、不同意或向下滑关掉，都接着去添加快捷指令：不同意的也能关掉开关，只在手机上认
         .sheet(isPresented: $isConsentPresented, onDismiss: openShortcutTemplate) {
             AIProcessingConsentSheet(
-                includesDeepSeek: true,
                 offersImprove: true,
                 onAccept: { isConsentPresented = false },
                 onDecline: { isConsentPresented = false }
@@ -168,10 +165,9 @@ struct ScreenshotShortcutSetupView: View {
 
     // MARK: - 识别方式
 
-    /// 选识别方式：AI 识别（什么截图都认、扣点）和本机识别（不用点数、只认常见付款页），下面一句 Beta 提示。
+    /// 先说明手机自己先认，再放一个开关「拿不准时交给 AI」，下面一句 Beta 提示。
     ///
-    /// 选完马上存进偏好设置，下次轻点背面就按新的方式记，不用重新添加快捷指令。
-    /// 选着 AI 识别时下面多一行「给 AI 的补充」；本机识别不看补充，不显示。
+    /// 拨动马上存进偏好设置，下次轻点背面就按新的来，不用重新添加快捷指令。
     private var modePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text("shortcut.screenshot.mode.title"))
@@ -181,15 +177,15 @@ struct ScreenshotShortcutSetupView: View {
                 .accessibilityAddTraits(.isHeader)
 
             VStack(spacing: 0) {
-                modeRow(.ai, systemImage: "sparkles")
-                if recognitionMode == .ai {
-                    Divider()
-                        .padding(.leading, 50)
-                    aiNoteRow
-                }
+                modeRow(
+                    systemImage: "iphone",
+                    title: "shortcut.screenshot.local.title",
+                    detail: "shortcut.screenshot.local.detail"
+                )
+                .accessibilityElement(children: .combine)
                 Divider()
-                    .padding(.leading, recognitionMode == .ai ? 0 : 50)
-                modeRow(.onDevice, systemImage: "iphone")
+                    .padding(.leading, 50)
+                fallbackRow
             }
             .background {
                 HandDrawnBox(cornerRadius: 18, seed: 57)
@@ -208,76 +204,70 @@ struct ScreenshotShortcutSetupView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 一种识别方式：左边勾选圈，标题下面一句说明（能认什么、要不要点数）。
-    private func modeRow(_ mode: ScreenshotRecognitionMode, systemImage: String) -> some View {
-        let isSelected = recognitionMode == mode
-        return Button {
-            recognitionMode = mode
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(text("shortcut.screenshot.mode.\(mode.localizationKey).title"), systemImage: systemImage)
-                        .font(.subheadline.weight(.semibold))
+    /// 拿不准时是不是交给 AI。
+    private var usesAI: Bool { recognitionMode == .ai }
+
+    /// 截图去哪里的那一句。
+    private var privacyKey: String {
+        usesAI ? "shortcut.screenshot.privacy" : "shortcut.screenshot.privacy.on_device"
+    }
+
+    /// 「拿不准时交给 AI」开关：说明跟着开关变，开着时写每张扣几点。
+    private var fallbackRow: some View {
+        Toggle(isOn: Binding(get: { usesAI }, set: { recognitionMode = $0 ? .ai : .onDevice })) {
+            VStack(alignment: .leading, spacing: 4) {
+                modeRow(
+                    systemImage: "sparkles",
+                    title: "shortcut.screenshot.fallback.title",
+                    detail: usesAI ? "shortcut.screenshot.fallback.on" : "shortcut.screenshot.fallback.off",
+                    isInset: false
+                )
+                if usesAI, let line = aiPointsLine {
+                    Text(line)
+                        .font(.footnote.weight(.semibold))
+                        .monospacedDigit()
                         .foregroundStyle(.primary)
-                    Text(text("shortcut.screenshot.mode.\(mode.localizationKey).detail"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if mode == .ai, let line = aiPointsLine {
-                        Text(line)
-                            .font(.footnote.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("screenshot-mode-ai-points")
-                    }
+                        .padding(.leading, 38)
+                        .accessibilityIdentifier("screenshot-mode-ai-points")
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 14)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("screenshot-mode-\(mode.rawValue)")
+        .padding(.horizontal, 12)
+        .padding(.vertical, 14)
+        .accessibilityIdentifier("screenshot-ai-fallback")
     }
 
-    /// 「给 AI 的补充」：点进去写自己的记法，右边显示写了什么，没写时是「没写」。
-    private var aiNoteRow: some View {
-        let summary = ScreenshotAINote.summary(aiNote, locale: locale)
-        return NavigationLink {
-            ScreenshotAINoteView()
-        } label: {
-            HStack(spacing: 10) {
-                Text(text("shortcut.screenshot.ai_note.title"))
-                    .layoutPriority(1)
-                Spacer(minLength: 8)
-                Text(summary.isEmpty ? text("shortcut.screenshot.ai_note.empty") : summary)
+    /// 一行说明：左边图标，标题下面一句话。
+    ///
+    /// - Parameters:
+    ///   - systemImage: 图标。
+    ///   - title: 标题的文案 key。
+    ///   - detail: 说明的文案 key。
+    ///   - isInset: 要不要自带四周留白；放进开关里时由开关留。
+    private func modeRow(systemImage: String, title: String, detail: String, isInset: Bool = true) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(text(title))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(text(detail))
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.subheadline)
-            .padding(.leading, 50)
-            .padding(.trailing, 14)
-            .padding(.vertical, 14)
-            .contentShape(.rect)
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("screenshot-ai-note")
+        .padding(.horizontal, isInset ? 12 : 0)
+        .padding(.vertical, isInset ? 14 : 0)
     }
 
-    /// AI 识别扣的点数，例如「每张截图扣 1 点 · 余额可截 120 张」；余额不够截一张时后半句用账本红。
+    /// 交给 AI 扣的点数，例如「交给 AI 的每张扣 1 点 · 余额够 120 张」；余额不够一张时后半句用账本红。
     ///
     /// 每张扣几点由服务端单独定（`AIPointsStore.pointsPerScreenshot`），和用户选的模型无关。
     /// 没登录、还没取到档位列表时为 nil，只留上面的文字说明；还没取到余额时只写每张扣几点。
@@ -451,10 +441,10 @@ struct ScreenshotShortcutSetupView: View {
 
     /// 点「立即添加」时要不要先弹「AI 记账说明」。
     ///
-    /// 本机识别用不到 AI，不问。没登录的也不问：同意按账号记，登录后还得再同意一次，等登录后第一次截图时再问。
+    /// 不交给 AI 的不问。没登录的也不问：同意按账号记，登录后还得再同意一次，等登录后第一次截图时再问。
     ///
     /// - Parameters:
-    ///   - mode: 选着的识别方式。
+    ///   - mode: 拿不准时交给 AI 还是问用户。
     ///   - isSignedIn: 是否已登录。
     ///   - isConsented: 当前账号是否已同意「AI 记账说明」。
     /// - Returns: 要先弹说明时为 true。
@@ -534,10 +524,10 @@ struct ScreenshotShortcutSetupView: View {
 
     // MARK: - 隐私
 
-    /// 截图涉及支付信息，在页面底部用一句话交代图片去向：AI 识别发给 AI，本机识别不出手机。
+    /// 截图涉及支付信息，在页面底部用一句话交代图片去向：拿不准时发给 AI，或一直不出手机。
     private var privacyNote: some View {
         Label(
-            text(recognitionMode == .onDevice ? "shortcut.screenshot.privacy.on_device" : "shortcut.screenshot.privacy"),
+            text(privacyKey),
             systemImage: "lock.fill"
         )
             .font(.footnote)

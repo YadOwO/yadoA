@@ -145,10 +145,13 @@ final class LocalLedgerCurrencyRepository {
         guard foreign.currencyCode != code else { return (foreign.amount, nil) }
         guard let rate = exchangeRate?(foreign.currencyCode, code)
             ?? ExchangeRateStore.shared.rate(from: foreign.currencyCode, to: code),
-            let updated = ForeignAmount(amount: foreign.amount, currencyCode: foreign.currencyCode, rate: rate)
+            let updated = ForeignAmount(
+                amount: foreign.amount, currencyCode: foreign.currencyCode, rate: rate, allowsZero: true
+            )
         else { return (nil, foreign) }
         let converted = updated.convertedAmount(into: code)
-        guard converted > 0 else { return (nil, foreign) }
+        // 全额退款的支出原币就是 0，折过来也是 0
+        guard converted > 0 || foreign.amount == 0 else { return (nil, foreign) }
         return (converted, updated)
     }
 
@@ -166,6 +169,11 @@ final class LocalLedgerCurrencyRepository {
         guard let (entryType, oldAmount) = try? transaction.validatedPayload().bookkeepingAmount else { return }
         let (newAmount, updated) = reconverted(foreign, to: code)
         guard let newAmount else {
+            // 全额退款的支出两边都是 0，反算不出汇率，原币信息照旧留着
+            guard foreign.amount > 0 else {
+                transaction.setForeignAmount(foreign)
+                return
+            }
             transaction.setForeignAmount(
                 ForeignAmount.rate(from: foreign.amount, to: oldAmount).flatMap {
                     ForeignAmount(amount: foreign.amount, currencyCode: foreign.currencyCode, rate: $0)

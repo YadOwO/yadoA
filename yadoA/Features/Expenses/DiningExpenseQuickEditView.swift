@@ -4,6 +4,7 @@ import SwiftUI
 /// 编辑记账入口：持有已有流水的草稿，页面本身与新增记账共用 `BookkeepingEntryForm`。
 ///
 /// 详情页的「编辑」打开整页票据；首页点一行打开半屏小票（`.quickEdit`），小票末尾多一行「查看详情」。
+/// 分类或账户是照「记住的习惯」定的，末尾多一行「按你的习惯记的」，点了改那条习惯；用户改掉这一项就不显示了。
 /// 两栏展开时首页点一行不弹小票，同一张小票放在右栏（`HomeEntryEditPage`），保存、取消改由调用方收尾。
 struct DiningExpenseQuickEditView: View {
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +14,8 @@ struct DiningExpenseQuickEditView: View {
     @State private var isDiscardConfirmationPresented = false
     /// 丢弃确认是不是由「查看详情」触发的；确认丢弃后去详情，而不是只关闭。
     @State private var opensDetailAfterDiscard = false
+    /// 正在改的习惯：点了「按你的习惯记的」打开的那条。
+    @State private var editingHabit: BookkeepingHabit?
     /// 所编辑的流水；在分类管理里随分类一起删除后结果变为空。
     @Query private var transactions: [AccountTransaction]
 
@@ -78,6 +81,9 @@ struct DiningExpenseQuickEditView: View {
             },
             initialFocus: initialFocus
         ) {
+            ForEach(BookkeepingHabitStore.shared.appliedHabits(of: BookkeepingHabitEntry(flow.draft))) { habit in
+                habitRow(habit)
+            }
             if let onOpenDetail {
                 detailRow(onOpenDetail)
             }
@@ -98,6 +104,13 @@ struct DiningExpenseQuickEditView: View {
                 .disabled(flow.isSaving)
                 .accessibilityIdentifier("expense-edit-cancel")
             }
+        }
+        .sheet(item: $editingHabit) { habit in
+            NavigationStack {
+                BookkeepingHabitEditView(habit: habit, store: .shared)
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .interactiveDismissDisabled(
             flow.isSaving || hasUnsavedChanges
@@ -129,7 +142,7 @@ struct DiningExpenseQuickEditView: View {
         }
     }
 
-    /// 改了分类或账户的，记进「记住的习惯」并轻提示一句：下次同一个商家照着记，用户当场就知道。
+    /// 改了分类或账户的，记进「记住的习惯」并轻提示一句：下次照着记，或原来那条不再用了，用户当场就知道。
     ///
     /// 这一页马上就关，提示交给 `AppToastCenter` 弹在回到的页面上。
     private func learnHabits() {
@@ -151,24 +164,40 @@ struct DiningExpenseQuickEditView: View {
         }
     }
 
+    /// 「按你的习惯记的：早餐店」：告诉用户为什么这么记，点了去改那条习惯；没保存的修改还留在小票上。
+    private func habitRow(_ habit: BookkeepingHabit) -> some View {
+        linkRow(
+            AccountLocalization.formatted("quick_edit.habit", value: habit.name, locale: locale),
+            identifier: "\(configuration.identifierPrefix)-habit-\(habit.id.uuidString)"
+        ) {
+            editingHabit = habit
+        }
+    }
+
     /// 小票最后一行：进入原来的详情页，看语音原话等编辑里没有的内容。
     private func detailRow(_ action: @escaping () -> Void) -> some View {
+        linkRow(text("quick_edit.open_detail"), identifier: "\(configuration.identifierPrefix)-open-detail") {
+            // 改了一半去详情会丢掉这些修改，先确认
+            if hasUnsavedChanges {
+                opensDetailAfterDiscard = true
+                isDiscardConfirmationPresented = true
+            } else {
+                action()
+            }
+        }
+    }
+
+    /// 小票末尾打开别的页面的一行：上面一条手绘横线，右边一个箭头。
+    private func linkRow(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             HandDrawnRule(seed: 65)
                 .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
                 .frame(height: 3)
                 .accessibilityHidden(true)
-            Button {
-                // 改了一半去详情会丢掉这些修改，先确认
-                if hasUnsavedChanges {
-                    opensDetailAfterDiscard = true
-                    isDiscardConfirmationPresented = true
-                } else {
-                    action()
-                }
-            } label: {
+            Button(action: action) {
                 HStack(spacing: 8) {
-                    Text(text("quick_edit.open_detail"))
+                    Text(title)
+                        .lineLimit(1)
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -181,7 +210,7 @@ struct DiningExpenseQuickEditView: View {
             }
             .buttonStyle(.plain)
             .disabled(flow.isSaving)
-            .accessibilityIdentifier("\(configuration.identifierPrefix)-open-detail")
+            .accessibilityIdentifier(identifier)
         }
     }
 

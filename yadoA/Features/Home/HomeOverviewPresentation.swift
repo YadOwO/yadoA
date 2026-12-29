@@ -138,6 +138,9 @@ struct HomeOverviewRowPresentation: Identifiable, Equatable {
 
     /// 包含主行、金额、日期和副行的完整播报文本。
     let accessibilityLabel: String
+
+    /// 金额下面的退款小字，例如「已退 ¥30.00」；没有退款时为 `nil`。
+    var refundText: String? = nil
 }
 
 /// 一笔流水修改前后在首页行上可见字段的差异，决定修改提示动画里哪些地方要"划掉旧值、写上新值"。
@@ -160,9 +163,12 @@ struct HomeOverviewRowRevision: Equatable {
     /// 带收支方向的金额是否变化；收支类型切换时符号变化也算。
     var isAmountChanged: Bool { previous.formattedAmount != current.formattedAmount }
 
+    /// 金额下面的退款小字是否变化；金额同时变时跟着金额一起换，不单独划线。
+    var isRefundChanged: Bool { previous.refundText != current.refundText }
+
     /// 行上是否有任何可见变化；只改了账户或同月日期时为 `false`。
     var hasVisibleChanges: Bool {
-        isSymbolChanged || isTitleChanged || isSubtitleChanged || isAmountChanged
+        isSymbolChanged || isTitleChanged || isSubtitleChanged || isAmountChanged || isRefundChanged
     }
 }
 
@@ -651,7 +657,8 @@ struct HomeOverviewPresentation {
             symbolName: symbolName,
             formattedAmount: historyRow.formattedAmount,
             subtitle: historyRow.subtitle,
-            accessibilityLabel: historyRow.accessibilityLabel
+            accessibilityLabel: historyRow.accessibilityLabel,
+            refundText: historyRow.refundText
         )
     }
 

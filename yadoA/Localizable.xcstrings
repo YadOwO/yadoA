@@ -12061,43 +12061,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "handled by third-party model providers in mainland China"
+            "value" : "handled by Alibaba Cloud Model Studio or DeepSeek"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "处理方是中国境内的第三方模型服务商"
+            "value" : "处理方是阿里云百炼或深度求索（DeepSeek）"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "處理方是中國境內的第三方模型服務商"
-          }
-        }
-      }
-    },
-    "ai.consent.prompt.recipient.mainland.deepseek" : {
-      "comment" : "首次使用 AI 记账小卡正文里的半句「发给谁」，广州服务器（中国大陆）",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "handled by Alibaba Cloud Model Studio, or by DeepSeek when a member chooses that model"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "处理方是阿里云百炼，会员选 DeepSeek 时是深度求索"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "處理方是阿里雲百煉，會員選 DeepSeek 時是深度求索"
+            "value" : "處理方是阿里雲百煉或深度求索（DeepSeek）"
           }
         }
       }
@@ -12109,19 +12085,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DeepSeek may use de-identified content to improve its models. Nothing goes to DeepSeek unless you choose it."
+            "value" : "DeepSeek may use de-identified content to improve its models."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DeepSeek 可能会把去掉身份的内容用来改进它的模型；不选它，就不会发给它。"
+            "value" : "DeepSeek 可能会把去掉身份的内容用来改进它的模型。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DeepSeek 可能會把去掉身分的內容用來改進它的模型；不選它，就不會傳給它。"
+            "value" : "DeepSeek 可能會把去掉身分的內容用來改進它的模型。"
           }
         }
       }
@@ -12205,19 +12181,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content goes to the {app} servers in the United States first, which send it through OpenRouter to third-party AI model providers (Qwen models, or DeepSeek models when you choose DeepSeek) for processing. Processing may take place in the United States or other countries or regions. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to OpenRouter or the model providers."
+            "value" : "This content goes to the {app} servers in the United States first, which send it through OpenRouter to third-party AI model providers (such as Qwen and DeepSeek models) for processing. Processing may take place in the United States or other countries or regions. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to OpenRouter or the model providers."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些内容先发到芽豆在美国的服务器，再经 OpenRouter 转给第三方 AI 模型服务商（通义千问 Qwen 系列模型，选了 DeepSeek 时是 DeepSeek 系列模型）处理，处理地点可能在美国或其他国家和地区，详情见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给 OpenRouter 或模型服务商。"
+            "value" : "这些内容先发到芽豆在美国的服务器，再经 OpenRouter 转给第三方 AI 模型服务商（例如通义千问、DeepSeek 等模型）处理，处理地点可能在美国或其他国家和地区，详情见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给 OpenRouter 或模型服务商。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些內容先傳到芽豆在美國的伺服器，再經 OpenRouter 轉給第三方 AI 模型服務商（通義千問 Qwen 系列模型，選了 DeepSeek 時是 DeepSeek 系列模型）處理，處理地點可能在美國或其他國家和地區，詳情請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給 OpenRouter 或模型服務商。"
+            "value" : "這些內容先傳到芽豆在美國的伺服器，再經 OpenRouter 轉給第三方 AI 模型服務商（例如通義千問、DeepSeek 等模型）處理，處理地點可能在美國或其他國家和地區，詳情請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給 OpenRouter 或模型服務商。"
           }
         }
       }
@@ -12229,19 +12205,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This content goes to the {app} servers in mainland China first, which then pass it to a third-party model provider in China: Alibaba Cloud Model Studio by default, or DeepSeek when a member chooses the DeepSeek model. DeepSeek may use de-identified content to improve its models. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to the model providers."
+            "value" : "This content goes to the {app} servers in mainland China first, which then pass it to a third-party model provider in China: Alibaba Cloud Model Studio or DeepSeek, depending on the model you choose and our settings. DeepSeek may use de-identified content to improve its models. See the [Third-Party Sharing List](yadoa-legal://sharing) for details. Your account identifier is not sent to the model providers."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些内容先发到芽豆在中国境内的服务器，再转给中国境内的第三方模型服务商处理：平时是阿里云百炼，会员选了 DeepSeek 时是深度求索。DeepSeek 可能会把去掉身份的内容用来改进它的模型。详情见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给模型服务商。"
+            "value" : "这些内容先发到芽豆在中国境内的服务器，再转给中国境内的第三方模型服务商处理：阿里云百炼或深度求索（DeepSeek），用哪家看你选的模型和芽豆的设置。DeepSeek 可能会把去掉身份的内容用来改进它的模型。详情见[《第三方信息共享清单》](yadoa-legal://sharing)。不会把你的账号标识发给模型服务商。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這些內容先傳到芽豆在中國境內的伺服器，再轉給中國境內的第三方模型服務商處理：平時是阿里雲百煉，會員選了 DeepSeek 時是深度求索。DeepSeek 可能會把去掉身分的內容用來改進它的模型。詳情請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給模型服務商。"
+            "value" : "這些內容先傳到芽豆在中國境內的伺服器，再轉給中國境內的第三方模型服務商處理：阿里雲百煉或深度求索（DeepSeek），用哪家看你選的模型和芽豆的設定。DeepSeek 可能會把去掉身分的內容用來改進它的模型。詳情請見[《第三方資訊共享清單》](yadoa-legal://sharing)。不會把你的帳號識別資訊傳給模型服務商。"
           }
         }
       }
@@ -12431,126 +12407,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點數明細"
-          }
-        }
-      }
-    },
-    "ai.deepseek.consent.agree" : {
-      "comment" : "DeepSeek 同意小卡：主按钮",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agree and Use"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同意并使用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同意並使用"
-          }
-        }
-      }
-    },
-    "ai.deepseek.consent.decline" : {
-      "comment" : "DeepSeek 同意小卡：次按钮",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Now"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先不用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先不用"
-          }
-        }
-      }
-    },
-    "ai.deepseek.consent.message" : {
-      "comment" : "DeepSeek 同意小卡：正文，只在大陆出现",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When you use it, what you say, type, or send as a picture goes to DeepSeek along with the related accounts, categories, and transactions. Your account identifier is not included."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用它的时候，你说的话、打的字和发的图，会连同相关的账户、分类和收支一起发给深度求索处理。不带你的账号。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用它的時候，你說的話、打的字和傳的圖，會連同相關的帳戶、分類和收支一起傳給深度求索處理。不帶你的帳號。"
-          }
-        }
-      }
-    },
-    "ai.deepseek.consent.note" : {
-      "comment" : "DeepSeek 同意小卡：小字，带第三方信息共享清单链接",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DeepSeek handles this under its own privacy policy and may use it to improve its models. You can switch back to another model anytime. See the [Third-Party Sharing List](yadoa-legal://sharing) for details."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DeepSeek 按自己的隐私政策处理这些内容，可能会用来改进模型。随时可以换回别的模型，详情见[《第三方信息共享清单》](yadoa-legal://sharing)。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DeepSeek 依自己的隱私政策處理這些內容，可能會用來改進模型。隨時可以換回別的模型，詳情請見[《第三方資訊共享清單》](yadoa-legal://sharing)。"
-          }
-        }
-      }
-    },
-    "ai.deepseek.consent.title" : {
-      "comment" : "DeepSeek 同意小卡：标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your content goes to DeepSeek"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内容会发给 DeepSeek"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "內容會傳給 DeepSeek"
           }
         }
       }
@@ -34649,6 +34505,30 @@
         }
       }
     },
+    "excel_export.column.refunded" : {
+      "comment" : "导出的表格：明细表表头，这笔支出退回来的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退款"
+          }
+        }
+      }
+    },
     "excel_export.column.to_account" : {
       "comment" : "导出的表格：明细表表头，转账的转入账户",
       "extractionState" : "manual",
@@ -36124,6 +36004,222 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存失敗，草稿已保留，請重試。"
+          }
+        }
+      }
+    },
+    "expense.refund.add" : {
+      "comment" : "编辑支出：金额下面的小字入口，点开填退了多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Refund"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有退款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有退款"
+          }
+        }
+      }
+    },
+    "expense.refund.all" : {
+      "comment" : "把退款填成全部金额的小按钮，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退"
+          }
+        }
+      }
+    },
+    "expense.refund.exceeds.format" : {
+      "comment" : "退款填得比付的多，不能保存，%@ 是付的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ at most"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多退 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多退 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.full.format" : {
+      "comment" : "全部退款时的说明，%@ 是 ¥0.00",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fully refunded, counts as %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退了，这笔算 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退了，這筆算 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.net.format" : {
+      "comment" : "退款下面的说明，%@ 是付的减去退的，例如 ¥70.00",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实际花了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "實際花了 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.paid" : {
+      "comment" : "有退款的支出：退款之前付的钱，放在金额左边，也是详情里的项目名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付了"
+          }
+        }
+      }
+    },
+    "expense.refund.refunded" : {
+      "comment" : "有退款的支出：退回来的钱，输入框左边的项目名，也是详情里的项目名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退了"
+          }
+        }
+      }
+    },
+    "expense.refund.summary.format" : {
+      "comment" : "列表里金额下面的小字，%@ 是退回来的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.summary.full" : {
+      "comment" : "列表里金额下面的小字：全部退款",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fully refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已全额退款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已全額退款"
           }
         }
       }
@@ -47376,6 +47472,29 @@
         }
       }
     },
+    "quick_edit.habit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded from your habit: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按你的习惯记的：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按你的習慣記的：%@"
+          }
+        }
+      }
+    },
     "recurring.action.delete" : {
       "comment" : "周期记账操作",
       "extractionState" : "manual",
@@ -49530,292 +49649,6 @@
         }
       }
     },
-    "shortcut.screenshot.ai_note.clear" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清空"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清空"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.default" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What Yado tells AI by default"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆默认告诉 AI 的话"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆預設告訴 AI 的話"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.empty" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没写"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒寫"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.example.keyword" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anything that says “Metro” goes to Transportation"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写着“一卡通”的都算交通"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "寫著「悠遊卡」的都算交通"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.example.person" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transfers to Mom go to Gifts"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转给妈妈的归到人情"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轉給媽媽的歸到人情"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.example.store" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convenience stores go to Dining"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "便利店都算餐饮"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "便利商店都算餐飲"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.examples" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ideas"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以这样写"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以這樣寫"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.heading" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Have your own rules? Tell AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你有自己的记法？告诉 AI"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你有自己的記法？告訴 AI"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.placeholder" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For example: Convenience stores go to Dining"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比如：便利店都算餐饮"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例如：便利商店都算餐飲"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.restored" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back to default"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已恢复默认"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已恢復預設"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.saved" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved for your next screenshot"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已保存，下次截图就按这个来"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已儲存，下次截圖就照這個來"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.subtitle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI reads this with every screenshot. No extra points."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 认截图时会一起看，不多扣点数。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 認截圖時會一起看，不多扣點數。"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.title" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notes for AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "给 AI 的补充"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "給 AI 的補充"
-          }
-        }
-      }
-    },
     "shortcut.screenshot.ask.account" : {
       "localizations" : {
         "en" : {
@@ -50010,6 +49843,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@\n這筆怎麼記？"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t in your accounts yet.\nPick once and it’s remembered."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本里还没有「%@」。\n选一次，以后都这样记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本裡還沒有「%@」。\n選一次，以後都這樣記。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add this card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加这张卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增這張卡"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add_credit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add it as a credit card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加，是信用卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增，是信用卡"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add_debit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add it as a debit card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加，是储蓄卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增，是儲蓄卡"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add_wallet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add this account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加这个账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增這個帳戶"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.existing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use an existing account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记到已有的账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記到已有的帳戶"
           }
         }
       }
@@ -50210,6 +50181,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "交給 AI 認（扣 %@ 點）"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.account_added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account added with a balance of 0. Change it in Accounts."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加这个账户，余额从 0 算起，可以到账户页改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已新增這個帳戶，餘額從 0 算起，可以到帳戶頁改。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.account_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t in your accounts yet, so no account was set. Tap to change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本里还没有「%@」，先没关联账户，点开可以改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本裡還沒有「%@」，先沒關聯帳戶，點開可以改。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.account_unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t tell which account was used, so no account was set. Tap to change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没认出是从哪个账户付的，先没关联账户，点开可以改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒認出是從哪個帳戶付的，先沒關聯帳戶，點開可以改。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.accounts_unlinked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entries with an unclear account have no account set. Tap to change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没认准账户的先没关联账户，点开可以改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒認準帳戶的先沒關聯帳戶，點開可以改。"
           }
         }
       }
@@ -50499,19 +50562,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send a screenshot to Yado Asset and record the transaction automatically (AI recognition uses AI points). Use Take Screenshot before this action."
+            "value" : "Send a screenshot to Yado Asset and record the transaction automatically (uses AI points when AI helps). Use Take Screenshot before this action."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截图，自动在芽豆账本记一笔（选 AI 识别时会用 AI 点数）。请在此动作前添加“截屏”。"
+            "value" : "接收截图，自动在芽豆账本记一笔（拿不准时交给 AI 会用 AI 点数）。请在此动作前添加“截屏”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截圖，自動在芽豆帳本記一筆（選 AI 辨識時會用 AI 點數）。請在此動作前加入“拍攝螢幕截圖”。"
+            "value" : "接收截圖，自動在芽豆帳本記一筆（拿不準時交給 AI 會用 AI 點數）。請在此動作前加入“拍攝螢幕截圖”。"
           }
         }
       }
@@ -50585,6 +50648,72 @@
         }
       }
     },
+    "shortcut.screenshot.fallback.off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ll be asked about anything unclear, and your answers are remembered. The screenshot never leaves your phone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不准的弹窗问你，答过的会记住。截图不离开手机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不準的跳出視窗問你，答過的會記住。截圖不離開手機。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.fallback.on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI only fills in what your phone isn’t sure about, and reads the whole page if it’s unfamiliar. Needs internet and a sign-in."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机认准的不变，AI 只补拿不准的；没见过的页面由 AI 整张看。要登录、联网。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機認準的不變，AI 只補拿不準的；沒見過的頁面由 AI 整張看。要登入、連網。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.fallback.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let AI help when unsure"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不准时交给 AI"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不準時交給 AI"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.input" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50604,6 +50733,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "截圖"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For common payment pages like WeChat Pay and Alipay, it’s recorded right away when every detail is clear. Nothing is uploaded and no points are used."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微信、支付宝这类常见付款页，每一项都认准了就直接记，截图不上传，也不用点数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微信、支付寶這類常見付款頁，每一項都認準了就直接記，截圖不上傳，也不用點數。"
           }
         }
       }
@@ -50637,19 +50788,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The screenshot is sent to AI only to read this payment."
+            "value" : "Screenshots your phone can read aren’t uploaded. Others are sent to AI only to read this payment."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截图只用来识别这一笔，会发给 AI 读取。"
+            "value" : "手机能认准的不上传；拿不准的会发给 AI 读取，只用来识别这一笔。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截圖只用來辨識這一筆，會傳給 AI 讀取。"
+            "value" : "手機能認準的不上傳；拿不準的會傳給 AI 讀取，只用來辨識這一筆。"
           }
         }
       }
@@ -66468,63 +66619,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How to read screenshots"
+            "value" : "How screenshots are read"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "识别方式"
+            "value" : "怎么认截图"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "辨識方式"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.ai.title" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 识别"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 辨識"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.ai.detail" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in. Every screenshot uses AI points, even when no bill is found."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，没认出账单也扣。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各種付款截圖都能認，分類更準。要登入、連網。每截一張扣一次 AI 點數，沒認出帳單也扣。"
+            "value" : "怎麼認截圖"
           }
         }
       }
@@ -66534,19 +66641,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ pts per screenshot"
+            "value" : "%@ pts for each one AI reads"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每张截图扣 %@ 点"
+            "value" : "交给 AI 的每张扣 %@ 点"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每張截圖扣 %@ 點"
+            "value" : "交給 AI 的每張扣 %@ 點"
           }
         }
       }
@@ -66556,19 +66663,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screenshots left: %@"
+            "value" : "Enough for %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "余额可截 %@ 张"
+            "value" : "余额够 %@ 张"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "餘額可截 %@ 張"
+            "value" : "餘額夠 %@ 張"
           }
         }
       }
@@ -66578,64 +66685,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not enough points for a screenshot"
+            "value" : "Not enough points"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "余额不够截一张"
+            "value" : "余额不够一张"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "餘額不夠截一張"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.on_device.title" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On device"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本机识别"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本機辨識"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.on_device.detail" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only. Asks you when it isn’t sure, and remembers your answers."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，认不准的弹窗问你，答过的会记住。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，認不準的跳出視窗問你，答過的會記住。"
+            "value" : "餘額不夠一張"
           }
         }
       }
@@ -66645,19 +66707,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With On device, the screenshot is read on your phone and never uploaded."
+            "value" : "The screenshot is read on your phone and never uploaded."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本机识别时，截图只在手机上读取，不会上传。"
+            "value" : "截图只在手机上读取，不会上传。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本機辨識時，截圖只在手機上讀取，不會上傳。"
+            "value" : "截圖只在手機上讀取，不會上傳。"
           }
         }
       }
@@ -66724,6 +66786,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本機還沒有人民幣匯率，換算不了這筆金額，開啟 App 手動記吧。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your phone reads it first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机自己先认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機自己先認"
           }
         }
       }
@@ -66958,6 +67042,29 @@
         }
       }
     },
+    "habit.category.pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used once you pick the same category again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再选一次同样的分类就照着记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再選一次同樣的分類就照著記"
+          }
+        }
+      }
+    },
     "habit.category.varying" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67023,6 +67130,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再選一次同樣的帳戶就照著記"
+          }
+        }
+      }
+    },
+    "habit.account.replaced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You now have a “%@” account, so this isn’t used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经有「%@」账户了，这条不用了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經有「%@」帳戶了，這條不用了"
           }
         }
       }
@@ -67322,6 +67452,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記住了，%1$@以後記到%2$@"
+          }
+        }
+      }
+    },
+    "habit.toast.dropped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ won’t use %2$@ anymore"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后%1$@不再记到%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後%1$@不再記到%2$@"
           }
         }
       }

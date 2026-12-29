@@ -177,7 +177,6 @@ struct ScreenshotConsentModifier: ViewModifier {
                 .appToast($bindable.toast)
                 .sheet(isPresented: $bindable.isConsentPresented, onDismiss: { flow.finishConsent() }) {
                     AIProcessingConsentSheet(
-                        includesDeepSeek: true,
                         offersImprove: true,
                         onAccept: { flow.acceptConsent() },
                         onDecline: { flow.declineConsent() }

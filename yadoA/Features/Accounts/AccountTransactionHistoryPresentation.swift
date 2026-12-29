@@ -29,6 +29,9 @@ struct AccountTransactionHistoryRowPresentation: Identifiable, Equatable {
 
     /// 包含主行、金额、余额关系、日期和副行的完整播报文本。
     let accessibilityLabel: String
+
+    /// 金额下面的退款小字，例如「已退 ¥30.00」；没有退款时为 `nil`。
+    var refundText: String? = nil
 }
 
 /// 账户详情里同一业务日的一组流水。
@@ -324,9 +327,11 @@ enum AccountTransactionHistoryPresentation {
             spokenBalanceTransition = nil
         }
 
+        let refundText = transaction.refund?.summaryText(locale: locale)
         let spokenParts = [
             title,
             formattedAmount,
+            refundText,
             spokenBalanceTransition,
             formattedDate,
             subtitle
@@ -348,7 +353,8 @@ enum AccountTransactionHistoryPresentation {
             balanceTransition: balanceTransition,
             formattedDate: formattedDate,
             subtitle: subtitle,
-            accessibilityLabel: spokenParts.joined(separator: ", ")
+            accessibilityLabel: spokenParts.joined(separator: ", "),
+            refundText: refundText
         )
     }
 

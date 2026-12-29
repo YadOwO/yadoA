@@ -18,8 +18,11 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
     /// 收入方向下使用的分类 key。
     var incomeCategoryKey: String
 
-    /// 系统数字键盘维护的金额字符缓冲区；选了外币时是原币金额。
+    /// 系统数字键盘维护的金额字符缓冲区；选了外币时是原币金额，有退款时是退款之前付的钱。
     var amountText: String
+
+    /// 「退了」一栏的字符缓冲区，和 `amountText` 同一种币；`nil` 表示没点开退款，空字符串表示点开了还没填。
+    var refundText: String?
 
     /// 选的外币和汇率；为空表示按主货币记。编辑外币记录时带着当初锁定的汇率。
     var foreignCurrency: ForeignCurrencySelection?
@@ -42,6 +45,7 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
     ///   - transactionDay: 有效的公历业务日。
     ///   - note: 允许为空的备注。
     ///   - foreignCurrency: 选的外币和汇率，默认按主货币记。
+    ///   - refundText: 退款金额字符，默认没点开退款。
     init(
         id: UUID,
         accountID: UUID,
@@ -51,8 +55,10 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
         amountText: String,
         transactionDay: Int,
         note: String = "",
-        foreignCurrency: ForeignCurrencySelection? = nil
+        foreignCurrency: ForeignCurrencySelection? = nil,
+        refundText: String? = nil
     ) {
+        self.refundText = refundText
         self.id = id
         self.accountID = accountID
         self.entryType = entryType
@@ -90,17 +96,19 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
         }
         // 外币记录编辑的是原币金额，汇率沿用当初锁定的那个
         let foreign = transaction.foreignAmount
-        var value = foreign?.amount ?? entry.amount
+        // 有退款的填回付了多少、退了多少
+        let refund = transaction.refund
         self.init(
             id: transaction.id,
             accountID: transaction.accountID,
             entryType: entry.entryType,
             expenseCategoryKey: expenseCategoryKey,
             incomeCategoryKey: incomeCategoryKey,
-            amountText: NSDecimalString(&value, Locale(identifier: "en_US_POSIX")),
+            amountText: AmountExpression.amountText(refund?.paidAmount ?? foreign?.amount ?? entry.amount),
             transactionDay: transaction.transactionDay,
             note: transaction.note ?? "",
-            foreignCurrency: foreign.map { ForeignCurrencySelection($0) }
+            foreignCurrency: foreign.map { ForeignCurrencySelection($0) },
+            refundText: refund.map { AmountExpression.amountText($0.amount) }
         )
     }
 
@@ -110,19 +118,20 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
     ///   - currencyCode: 写进替换值的币种，即当前账本币种。
     ///   - savedAt: 替换值的保存时间。
     func validatedTransaction(currencyCode: String, savedAt: Date) throws -> AccountTransaction {
-        try AccountTransaction.validating(
-            draft: DiningExpenseDraft(
-                id: id, accountID: accountID, entryType: entryType,
-                expenseCategoryKey: expenseCategoryKey, incomeCategoryKey: incomeCategoryKey,
-                amountText: amountText, transactionDay: transactionDay, note: note,
-                foreignCurrency: foreignCurrency
-            ),
-            currencyCode: currencyCode,
-            savedAt: savedAt
+        try AccountTransaction.validating(draft: savedDraft, currencyCode: currencyCode, savedAt: savedAt)
+    }
+
+    /// 换成新增记账的草稿，金额、退款和外币的折算规则都用它那一份。
+    private var savedDraft: DiningExpenseDraft {
+        DiningExpenseDraft(
+            id: id, accountID: accountID, entryType: entryType,
+            expenseCategoryKey: expenseCategoryKey, incomeCategoryKey: incomeCategoryKey,
+            amountText: amountText, transactionDay: transactionDay, note: note,
+            foreignCurrency: foreignCurrency, refundedAmount: refundedAmount
         )
     }
 
-    /// 按页面统一的英文句点格式解析精确金额。
+    /// 按页面统一的英文句点格式解析精确金额；有退款时是退款之前付的钱。
     var amount: Decimal? {
         guard let amount = AccountAmountParser.cnyAmount(fromNormalized: amountText),
               amount > 0
@@ -130,15 +139,31 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
         return amount
     }
 
-    /// 选了外币时配上原币金额的原币信息；按主货币记、没有汇率或金额不合法时为 `nil`。
-    var foreignAmount: ForeignAmount? {
-        foreignCurrency?.foreignAmount(amount: amount)
+    /// 退回来的金额；收入、没点开、没填或填了 0 时为 `nil`，保存出来就是没有退款。
+    /// 末尾小数点还没输完时（「30.」）按 30 算，避免这时保存丢掉退款。
+    var refundedAmount: Decimal? {
+        guard entryType == .expense, let refundText else { return nil }
+        let completedText = refundText.hasSuffix(".") ? String(refundText.dropLast()) : refundText
+        guard let refunded = AccountAmountParser.cnyAmount(fromNormalized: completedText),
+              refunded > 0
+        else { return nil }
+        return refunded
     }
 
-    /// 金额和币种是否已经可以保存：金额合法，选了外币时还要有汇率。
-    var hasSavableAmount: Bool {
-        amount != nil && (foreignCurrency == nil || foreignAmount != nil)
+    /// 退款之后实际花的钱，按填的币种；金额不合法、退的比付的多时为 `nil`，全退时为 0。
+    var netAmount: Decimal? { savedDraft.netAmount }
+
+    /// 退的比付的多，不能保存。
+    var isRefundExceedingAmount: Bool {
+        guard let amount, let refundedAmount else { return false }
+        return refundedAmount > amount
     }
+
+    /// 选了外币时配上原币金额（退款之后的）的原币信息；按主货币记、没有汇率或金额不合法时为 `nil`。
+    var foreignAmount: ForeignAmount? { savedDraft.foreignAmount }
+
+    /// 金额和币种是否已经可以保存：金额合法、退款不超过付的钱，选了外币时还要有汇率。
+    var hasSavableAmount: Bool { savedDraft.hasSavableAmount }
 
     /// 保存出来是否和另一份草稿一样，用于判断有没有需要确认才能丢弃的修改。
     ///
@@ -152,6 +177,7 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
             && entryType == other.entryType
             && categoryKey == other.categoryKey
             && (amount != nil || other.amount != nil ? amount == other.amount : amountText == other.amountText)
+            && refundedAmount == other.refundedAmount
             && transactionDay == other.transactionDay
             && trimmedNote == other.trimmedNote
             && foreignCurrency == other.foreignCurrency
@@ -293,6 +319,25 @@ final class DiningExpenseEditFlow: ObservableObject {
         else { return }
 
         draft.amountText = normalizedAmountText
+        markAsEditing()
+    }
+
+    /// 接收「退了」一栏的输入，规则和金额一样。
+    ///
+    /// - Parameters:
+    ///   - refundText: 文本框当前尝试写入的金额字符。
+    ///   - decimalSeparator: 当前系统区域使用的小数分隔符。
+    ///   - fractionDigits: 允许的小数位数。
+    func updateRefundText(_ refundText: String, decimalSeparator: String, fractionDigits: Int) {
+        guard !isSaving,
+              let normalizedRefundText = AccountAmountParser.normalizedLiveAmountText(
+                  refundText,
+                  decimalSeparator: decimalSeparator,
+                  fractionDigits: fractionDigits
+              )
+        else { return }
+
+        draft.refundText = normalizedRefundText
         markAsEditing()
     }
 

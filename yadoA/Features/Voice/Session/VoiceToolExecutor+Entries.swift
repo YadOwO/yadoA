@@ -82,6 +82,10 @@ extension VoiceToolExecutor {
         case let .success(resolved):
             updated.amount = resolved.amount
             updated.foreign = resolved.foreign
+            // 记着退款的改金额，说的是列表里那个数（退款之后的），退款照旧；换了币种退款就对不上了，不再保留
+            if resolved.foreign?.currencyCode != previous.foreign?.currencyCode {
+                updated.refundedAmount = nil
+            }
         case let .failure(code):
             return (.failure(code), nil)
         }
