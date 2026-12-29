@@ -140,6 +140,22 @@ final class HomeOverviewFlowUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Select Month"].waitForExistence(timeout: 3))
     }
 
+    /// 按住顶部的月份不松手，滑到第二行再松开，直接换到上个月。
+    @MainActor
+    func testHoldingAndSlidingPicksMonthInOneGesture() throws {
+        let app = launchHomeFixtureInEnglish()
+        let selector = app.buttons["home-month-selector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 3))
+
+        // 小卡贴着标题下面 4pt，第一行上面留 7pt，一行 46pt（见 `HomeMonthMenuLayout`）
+        let title = selector.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let secondRow = title.withOffset(CGVector(dx: 0, dy: selector.frame.height / 2 + 4 + 7 + 46 * 1.5))
+        title.press(forDuration: 0.8, thenDragTo: secondRow, withVelocity: .slow, thenHoldForDuration: 0.2)
+
+        XCTAssertTrue(selector.wait(for: \.label, toEqual: monthLabel(offset: -1), timeout: 4))
+        XCTAssertTrue(app.descendants(matching: .any)["home-month-menu"].waitForNonExistence(timeout: 3))
+    }
+
     /// 点日历下面的一笔，弹出和首页一样的半屏小票。
     @MainActor
     func testTappingCalendarEntryOpensQuickEdit() throws {

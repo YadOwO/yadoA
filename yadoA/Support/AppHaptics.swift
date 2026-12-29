@@ -97,6 +97,45 @@ enum AppHaptics {
     }
 }
 
+/// 一段连续操作（按住、跟着手指滑）用的触感：手指按下时先唤醒马达，后面每一下都跟得上手，不会慢半拍。
+///
+/// 轻重和 `AppHaptics` 完全一样，也受同一个总开关控制，只是反复用同一组发生器。
+final class AppHapticsSession {
+    private let medium = UIImpactFeedbackGenerator(style: .medium)
+    private let light = UIImpactFeedbackGenerator(style: .light)
+    private let selection = UISelectionFeedbackGenerator()
+
+    /// 手指刚按下时调用；唤醒只管一两秒，之后每震一下会接着续上。
+    func prepare() {
+        guard AppHaptics.isEnabled() else { return }
+        medium.prepare()
+        light.prepare()
+        selection.prepare()
+    }
+
+    /// 播放一次触感；开关关闭时不播放。
+    ///
+    /// - Parameter haptic: 要播放的语义事件。
+    func play(_ haptic: AppHaptic) {
+        guard AppHaptics.isEnabled() else { return }
+        switch haptic {
+        case .begin:
+            PromoRecording.haptic(haptic)
+            medium.impactOccurred()
+        case .selection:
+            PromoRecording.haptic(haptic)
+            selection.selectionChanged()
+        case .commit:
+            PromoRecording.haptic(haptic)
+            light.impactOccurred(intensity: 0.7)
+        default:
+            AppHaptics.play(haptic)
+        }
+        selection.prepare()
+        light.prepare()
+    }
+}
+
 /// `EnvironmentValues.appHapticsMuted` 的环境键，默认不静音。
 private nonisolated struct AppHapticsMutedKey: EnvironmentKey {
     static var defaultValue: Bool { false }
