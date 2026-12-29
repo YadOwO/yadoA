@@ -1290,81 +1290,49 @@ struct AIPointsTests {
         #expect(store.requestTier(for: .quickVoice) == .deepseek)
     }
 
-    @Test("大陆同意写明了 DeepSeek 的 AI 记账说明后，选 DeepSeek 不再问；撤回一起撤，再同意又都有了")
-    func consentCoveringDeepSeekAsksOnce() {
-        let defaults = UserDefaults.isolated()
-        var userID = "user-1"
-        var region = ServerRegion.mainland
-        func makeStore() -> AIPointsStore {
+    @Test("同意一次 AI 记账说明就包括全部模型：会员选 DeepSeek 直接选中，大陆也不再另问")
+    func oneConsentCoversEveryModel() {
+        for region in ServerRegion.allCases {
             let store = AIPointsStore(
-                api: FakeAIBillingAPI(), defaults: defaults,
-                currentUserID: { userID }, currentServerRegion: { region }
+                api: FakeAIBillingAPI(), defaults: .isolated(),
+                currentUserID: { "user-1" }, currentServerRegion: { region }
             )
             store.membersOnlyAccess = { .member }
-            return store
+            store.setAIProcessingConsented(true)
+            #expect(store.gate(for: .deepseek) == .open)
+            store.selectTier(.deepseek, for: .chat)
+            #expect(store.requestTier(for: .chat) == .deepseek)
         }
-        let store = makeStore()
-        store.setAIProcessingConsented(true, includingDeepSeek: true)
-        #expect(store.isAIProcessingConsented)
-        #expect(store.gate(for: .deepseek) == .open)
-        // 重启后还在
-        #expect(makeStore().gate(for: .deepseek) == .open)
-
-        // 别的账号不继承
-        userID = "user-2"
-        #expect(!store.isAIProcessingConsented)
-        #expect(store.gate(for: .deepseek) == .consent)
-
-        userID = "user-1"
-        store.setAIProcessingConsented(false)
-        #expect(store.gate(for: .deepseek) == .consent)
-        store.setAIProcessingConsented(true, includingDeepSeek: true)
-        #expect(store.gate(for: .deepseek) == .open)
-
-        // 在美国服务器上同意的说明没提深度求索，不会算成大陆也同意了
-        userID = "user-3"
-        region = .global
-        store.setAIProcessingConsented(true, includingDeepSeek: true)
-        region = .mainland
-        #expect(store.gate(for: .deepseek) == .consent)
     }
 
-    @Test("以前的说明或导入账单那张卡没提 DeepSeek，大陆选它要补问：按账号和地区记，重启后还在，撤回 AI 记账说明时一起撤；其他地区不另问")
-    func deepSeekConsentIsMainlandOnly() {
+    @Test("升级后大陆要重新同意一次（以前说的是会员选了 DeepSeek 才发给它），其他地区的同意照样算数")
+    func consentCoveringEveryModelAsksMainlandAgain() {
         let defaults = UserDefaults.isolated()
-        var userID = "user-1"
+        let oldKey = "ai.processingConsentUserIDs.2026-12"
+        defaults.set(["global:user-1", "global:guest", "mainland:user-1", "mainland:guest"], forKey: oldKey)
+        defaults.set(["mainland:user-1"], forKey: "ai.deepSeekConsentUserIDs.2026-12")
         var region = ServerRegion.mainland
         func makeStore() -> AIPointsStore {
-            let store = AIPointsStore(
+            AIPointsStore(
                 api: FakeAIBillingAPI(), defaults: defaults,
-                currentUserID: { userID }, currentServerRegion: { region }
+                currentUserID: { "user-1" }, currentServerRegion: { region }
             )
-            store.membersOnlyAccess = { .member }
-            return store
         }
         let store = makeStore()
-        store.selectTier(.deepseek, for: .chat)
-        #expect(store.gate(for: .deepseek) == .consent)
-        // 没同意之前不会把内容发给 DeepSeek
-        #expect(store.requestTier(for: .chat) == .precise)
-
-        store.setAIProcessingConsented(true)
-        #expect(store.gate(for: .deepseek) == .consent)
-        store.grantDeepSeekConsent()
-        #expect(store.gate(for: .deepseek) == .open)
-        #expect(store.requestTier(for: .chat) == .deepseek)
-        #expect(makeStore().gate(for: .deepseek) == .open)
-
-        userID = "user-2"
-        #expect(store.gate(for: .deepseek) == .consent)
+        #expect(!store.isAIProcessingConsented)
         region = .global
-        #expect(store.gate(for: .deepseek) == .open)
-
-        userID = "user-1"
+        #expect(store.isAIProcessingConsented)
+        #expect(defaults.object(forKey: oldKey) == nil)
+        #expect(defaults.object(forKey: "ai.deepSeekConsentUserIDs.2026-12") == nil)
+        // 重启后还在；大陆同意过一次就不再问
+        #expect(makeStore().isAIProcessingConsented)
         region = .mainland
+        store.setAIProcessingConsented(true)
+        #expect(makeStore().isAIProcessingConsented)
+        // 撤回后不会从旧记录里又冒出来
+        region = .global
         store.setAIProcessingConsented(false)
-        #expect(store.gate(for: .deepseek) == .consent)
-        #expect(makeStore().gate(for: .deepseek) == .consent)
+        #expect(!makeStore().isAIProcessingConsented)
     }
 
     @Test("余额不够精准、够 DeepSeek 时：会员提示换模型，非会员不提示")

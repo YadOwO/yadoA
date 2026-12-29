@@ -98,7 +98,6 @@ struct OnboardingView: View {
         .sheet(isPresented: $voiceAsk.isConsentPresented, onDismiss: { voiceAsk.finishConsent() }) {
             AIProcessingConsentSheet(
                 guestTrial: GuestAITrialStore(),
-                includesDeepSeek: true,
                 onAccept: { voiceAsk.acceptConsent() },
                 onDecline: { voiceAsk.declineConsent() }
             )

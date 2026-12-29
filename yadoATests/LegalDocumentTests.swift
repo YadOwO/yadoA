@@ -79,24 +79,18 @@ struct LegalDocumentTests {
         }
     }
 
-    @Test("AI 记账小卡和说明页在大陆三种语言下都写明 DeepSeek，以及它可能拿去改进模型；导入账单那句不提")
-    func mainlandAIConsentNamesDeepSeek() {
+    @Test("AI 同意卡和说明页在大陆三种语言下都写明两家服务商，DeepSeek 可能拿去改进模型，不再说只有会员选了才发给它")
+    func mainlandAIConsentNamesEveryProvider() {
         let region = ServerRegion.mainland
         for locale in [english, simplifiedChinese, traditionalChinese] {
-            for key in [
-                region.aiConsentPromptRecipientWithDeepSeekLocalizationKey,
-                region.aiConsentRecipientLocalizationKey,
-                "ai.consent.prompt.deepseekNote",
-            ] {
-                #expect(AccountLocalization.string(key, locale: locale).contains("DeepSeek"))
+            let providers = [region.aiConsentPromptRecipientLocalizationKey, region.aiConsentRecipientLocalizationKey]
+                .map { AccountLocalization.string($0, locale: locale) }
+            for text in providers {
+                #expect(text.contains("DeepSeek"))
+                #expect(["Alibaba", "阿里云百炼", "阿里雲百煉"].contains { text.contains($0) })
+                #expect(!["member", "会员", "會員"].contains { text.contains($0) })
             }
-            let billImport = AccountLocalization.string(region.aiConsentPromptRecipientLocalizationKey, locale: locale)
-            #expect(!billImport.contains("DeepSeek"))
+            #expect(AccountLocalization.string("ai.consent.prompt.deepseekNote", locale: locale).contains("DeepSeek"))
         }
-        // 其他地区经 OpenRouter 转发，接收方没变，还是原来那句
-        #expect(
-            ServerRegion.global.aiConsentPromptRecipientWithDeepSeekLocalizationKey
-                == ServerRegion.global.aiConsentPromptRecipientLocalizationKey
-        )
     }
 }

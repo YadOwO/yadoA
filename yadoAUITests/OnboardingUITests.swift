@@ -95,7 +95,7 @@ final class OnboardingUITests: XCTestCase {
             "--ui-testing-in-memory", "--ui-testing-onboarding",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             // 别的用例同意过 AI 记账说明时会留在模拟器里，这里当作没同意过，保证先弹小卡
-            "-ai.processingConsentUserIDs.2026-12", "()",
+            "-ai.processingConsentUserIDs.2026-12-29", "()",
         ]
         // 麦克风恢复成没问过，拒绝过的话引导不会停下来问
         app.resetAuthorizationStatus(for: .microphone)
