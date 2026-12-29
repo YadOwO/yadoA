@@ -1,12 +1,15 @@
 import SwiftData
 import SwiftUI
 
-/// 导航栏中部的月份入口，点击后打开月份选择。
+/// 导航栏中部的月份入口：首页点开日历，日历里点开年月滚轮。
 struct HomeMonthSelectorButton: View {
     @Environment(\.locale) private var locale
 
     /// 当前语言环境下的月份标题。
     let formattedMonth: String
+
+    /// 自动化标识；首页和日历里各有一个。
+    var identifier = "home-month-selector"
 
     /// 用户点击月份入口后的回调。
     let action: () -> Void
@@ -36,7 +39,7 @@ struct HomeMonthSelectorButton: View {
                 )
             )
         )
-        .accessibilityIdentifier("home-month-selector")
+        .accessibilityIdentifier(identifier)
     }
 }
 
