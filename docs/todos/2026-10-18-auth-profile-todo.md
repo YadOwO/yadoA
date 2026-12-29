@@ -32,6 +32,9 @@ topic: auth-profile
 - [x] **会话失效后界面仍显示已登录**（2026-10-20 随语音记账完成）
   - `refreshProfile` 与 `accessTokenForAIService` 遇到 `invalid_grant` / `invalid_target` 或缺少 refresh token 时清除本地凭证，界面回到未登录。
   - `updateProfile` 仍只报“不允许修改”，未接入同样的清理。
+- [ ] **App 会自己退出登录**
+  - 2026-12-29 App 端已修（换 token 排队、切后台也换完、没收到回复马上再试一次），原因和规则见 `docs/rules/login-session-rules.md`。
+  - 待办：真机确认；要不要把 Logto 的 refresh token 有效期从 14 天改成 90 天，由维护者决定。
 - [ ] **回到前台不刷新资料**
   - 目前只在“我的”页 `.task(id: isAuthenticated)` 时刷新；监听 `scenePhase` 变为 `.active` 时也调用 `refreshProfile()`。
 - [ ] **社交登录用户的身份验证**

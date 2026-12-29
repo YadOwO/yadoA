@@ -7,7 +7,7 @@ import StoreKit
 /// 登录状态中心：封装 Logto 客户端，向界面暴露登录态与用户信息。
 ///
 /// 登录由 SDK 打开 Logto 托管的登录页完成，App 自身不接触用户密码；
-/// 凭证的持久化与续期由 SDK 处理（存于 Keychain）。
+/// 凭证的持久化与续期由 SDK 处理（存于 Keychain），但 SDK 不排队，换 token 和退出登录都要经过 `tokenGate`。
 /// 登录与否不影响本地账本：记账、账户等数据始终保存在本机，不读取登录身份。
 @Observable
 final class AuthStore {
@@ -60,6 +60,14 @@ final class AuthStore {
     /// 建 `client` 时用的 Logto 地址，用来判断地区变了以后要不要重建。
     private var clientEndpoint: String
 
+    /// 换 access token、退出登录都经它排队：几个请求同时拿同一个 refresh token 去换，会让整个登录作废。
+    ///
+    /// 不要绕过它直接调 `client.getAccessToken`、`client.fetchUserInfo` 或 `client.signOut`。
+    private let tokenGate = AccessTokenGate()
+
+    /// 启动时钥匙串还打不开、凭证没读出来（例如手机重启后没解锁过，系统就提前拉起了 App），等 `reloadCredentialsIfUnread()` 补读。
+    @ObservationIgnored private var isCredentialUnread = false
+
     /// 读取 App Store 地区（StoreKit `Storefront.countryCode`）的动作，登录时用来判断服务器地区；读到空值时返回 nil。
     ///
     /// 登录时经 `ServerRegion.lookUpStorefront(timeout:read:)` 调用，最多等 `ServerRegion.storefrontTimeout`。
@@ -79,20 +87,12 @@ final class AuthStore {
     ) {
         self.isNetworkAllowed = isNetworkAllowed
         self.storefrontCountryCode = storefrontCountryCode
-        var client = Self.makeClient()
-        // 删掉重装后存下的地区没了、钥匙串里的凭证还在：按凭证的签发方把地区改回去，再按那套服务器建客户端。
-        // 钥匙串不分地区，新客户端读到的还是同一份凭证
-        if client.isAuthenticated,
-           let issuer = try? client.getIdTokenClaims().iss,
-           let region = ServerRegion.forIssuer(issuer, environment: AppEnvironment.current),
-           region != ServerRegion.current {
-            ServerRegion.save(region, to: .standard)
-            client = Self.makeClient()
-        }
+        let client = Self.makeClientMatchingStoredCredentials()
         self.client = client
         clientEndpoint = AuthConfig.endpoint
         isAuthenticated = client.isAuthenticated
         profile = Self.readProfile(from: client)
+        isCredentialUnread = !client.isAuthenticated && StoredRefreshToken.read() == .unreadable
         #if DEBUG
         // 截内购审核图时点数页要显示已登录的样子；只改界面状态，没有凭证，真实请求照样会失败
         if AppStoreScreenshotFixture.signsInDemoAccount {
@@ -100,6 +100,16 @@ final class AuthStore {
             profile = AppStoreScreenshotFixture.demoProfile
         }
         #endif
+    }
+
+    /// 启动时没能打开钥匙串的，回到前台时再读一次凭证，免得明明登录着却显示没登录；其他情况什么都不做。
+    func reloadCredentialsIfUnread() {
+        guard isCredentialUnread, !isBusy, !client.isAuthenticated, StoredRefreshToken.read() != .unreadable else { return }
+        isCredentialUnread = false
+        client = Self.makeClientMatchingStoredCredentials()
+        clientEndpoint = AuthConfig.endpoint
+        isAuthenticated = client.isAuthenticated
+        profile = Self.readProfile(from: client)
     }
 
     /// 发起登录，弹出 Logto 托管的登录 / 注册页。
@@ -142,8 +152,7 @@ final class AuthStore {
         defer { isBusy = false }
 
         let signedOutUserID = userID
-        // 返回值仅表示“撤销远端 refresh token 失败”，本地凭证此时已清空，可安全忽略
-        await client.signOut()
+        await signOutClient()
         isAuthenticated = client.isAuthenticated
         profile = nil
         resetServerRegionAfterSignOut()
@@ -211,13 +220,11 @@ final class AuthStore {
         // 重新走托管页期间 `sub` 可能已换成另一个账号，结果由 `reauthenticate` 自己写回
         guard isNetworkAllowed(), !isReauthenticating else { return }
         guard client.isAuthenticated else { return }
-        let userInfo: LogtoCore.UserInfoResponse
-        do {
-            userInfo = try await client.fetchUserInfo()
-        } catch {
-            await clearCredentialsIfRevoked(error)
-            return
-        }
+        // 不用 SDK 的 `fetchUserInfo()`：它会绕过 `tokenGate` 自己去换 token。凭证失效时 `issueToken` 已经清掉凭证
+        guard let token = try? await issueToken(for: nil),
+              let endpoint = client.oidcConfig?.userinfoEndpoint,
+              let userInfo = try? await LogtoCore.fetchUserInfo(userInfoEndpoint: endpoint, accessToken: token)
+        else { return }
         // 等待期间可能已退出登录，此时不能把资料写回
         guard isAuthenticated else { return }
         profile = AccountProfile(
@@ -227,7 +234,7 @@ final class AuthStore {
         )
     }
 
-    /// 获取调用 AI 交互服务的 access token；SDK 会缓存并在过期时用 refresh token 续期。
+    /// 获取调用 AI 交互服务的 access token；没过期的直接用，过期时用 refresh token 续期。
     ///
     /// - Returns: 面向 `AuthConfig.aiServiceResource` 的 access token。
     /// - Throws: `ServiceAuthError`，见 `accessToken(forResource:)`。
@@ -235,7 +242,7 @@ final class AuthStore {
         try await accessToken(forResource: AuthConfig.aiServiceResource)
     }
 
-    /// 获取调用 yadoA 后端（云端同步）的 access token；SDK 会缓存并在过期时用 refresh token 续期。
+    /// 获取调用 yadoA 后端（云端同步）的 access token；没过期的直接用，过期时用 refresh token 续期。
     ///
     /// - Returns: 面向 `AuthConfig.syncServiceResource` 的 access token。
     /// - Throws: `ServiceAuthError`，见 `accessToken(forResource:)`。
@@ -243,7 +250,7 @@ final class AuthStore {
         try await accessToken(forResource: AuthConfig.syncServiceResource)
     }
 
-    /// 获取调用芽豆公共服务（意见反馈等）的 access token；SDK 会缓存并在过期时用 refresh token 续期。
+    /// 获取调用芽豆公共服务（意见反馈等）的 access token；没过期的直接用，过期时用 refresh token 续期。
     ///
     /// - Returns: 面向 `AuthConfig.hubServiceResource` 的 access token。
     /// - Throws: `ServiceAuthError`，见 `accessToken(forResource:)`。
@@ -351,6 +358,8 @@ final class AuthStore {
             isReauthenticating = false
             isBusy = false
         }
+        // 等已经在换的 token 换完：它晚于登录成功回来的话，会用旧登录的 refresh token 盖掉新的
+        await tokenGate.exclusively {}
 
         var extraParams: [String: String] = [:]
         if requiringStepUp {
@@ -375,7 +384,7 @@ final class AuthStore {
         if result == .switchedAccount {
             // SDK 清空全部凭证后再撤销 refresh token，撤销失败可以忽略；signOut 会先离开主 actor，
             // 到它返回之前 `isReauthenticating` 仍为 true，期间不会发放原账号缓存的 resource token
-            await client.signOut()
+            await signOutClient()
             isAuthenticated = client.isAuthenticated
             profile = nil
             resetServerRegionAfterSignOut()
@@ -397,11 +406,10 @@ final class AuthStore {
         guard isNetworkAllowed() else { throw AccountProfileError.network }
         guard client.isAuthenticated else { throw AccountProfileError.reauthenticationRequired }
         do {
-            return try await client.getAccessToken(for: nil)
+            return try await issueToken(for: nil)
+        } catch ServiceAuthError.sessionExpired {
+            throw AccountProfileError.reauthenticationRequired
         } catch {
-            if await clearCredentialsIfRevoked(error) {
-                throw AccountProfileError.reauthenticationRequired
-            }
             throw AccountProfileError.network
         }
     }
@@ -440,26 +448,55 @@ final class AuthStore {
     private func accessToken(forResource resource: String) async throws -> String {
         guard isNetworkAllowed(), !isReauthenticating else { throw ServiceAuthError.unavailable }
         guard client.isAuthenticated else { throw ServiceAuthError.notSignedIn }
-        do {
-            return try await client.getAccessToken(for: resource)
-        } catch {
-            if await clearCredentialsIfRevoked(error) {
-                throw ServiceAuthError.sessionExpired
+        return try await issueToken(for: resource)
+    }
+
+    /// 经 `tokenGate` 排队取 access token，只在服务器明确说登录无效时才清掉本地凭证。
+    ///
+    /// - Parameter resource: API resource 标识；nil 表示 Logto 自身的用户接口。
+    /// - Returns: access token。
+    /// - Throws: 登录失效（含排队期间退出了登录）时为 `ServiceAuthError.sessionExpired`；断网、超时、服务器出错等为 `ServiceAuthError.unavailable`。
+    private func issueToken(for resource: String?) async throws -> String {
+        try await tokenGate.token(for: resource) { [self] in
+            // 轮到时再看一次：排队期间可能已经退出登录，或开始重新走托管页
+            guard client.isAuthenticated else { throw ServiceAuthError.sessionExpired }
+            guard resource == nil || !isReauthenticating else { throw ServiceAuthError.unavailable }
+            do {
+                let token = try await client.getAccessToken(for: resource)
+                StoredRefreshToken.ensureSaved(client.refreshToken)
+                return token
+            } catch {
+                if Self.isNoResponse(error) { throw AccessTokenGate.NoResponse() }
+                throw await clearCredentialsIfRevoked(error) ? ServiceAuthError.sessionExpired : ServiceAuthError.unavailable
             }
-            throw ServiceAuthError.unavailable
         }
+    }
+
+    /// 清掉 SDK 存的全部凭证，并撤销远端的 refresh token。
+    ///
+    /// 排在正在换的 token 后面：它晚于清空回来的话，会把凭证又写回钥匙串。
+    /// SDK 先清本机再撤销远端，撤销失败可以忽略。
+    private func signOutClient() async {
+        await tokenGate.exclusively { [self] in
+            _ = await client.signOut()
+        }
+        tokenGate.forgetTokens()
     }
 
     /// 凭证已失效时清除本地凭证并回到未登录状态；网络等临时失败不处理。
     ///
-    /// - Parameter error: 获取 token 或刷新资料时 SDK 抛出的错误。
+    /// 只在 `issueToken` 排到的那次操作里调用，所以直接调 SDK 退出，不再排队。
+    ///
+    /// - Parameter error: 获取 token 时 SDK 抛出的错误。
     /// - Returns: 是否判定为凭证失效并已清除。
-    @discardableResult
     private func clearCredentialsIfRevoked(_ error: Error) async -> Bool {
         guard Self.isCredentialRevoked(error) else { return false }
+        // SDK 手里没有 refresh token，但钥匙串里有、或暂时打不开：是没读出来，不是登录失效
+        if client.refreshToken == nil, StoredRefreshToken.read() != .missing { return false }
         let signedOutUserID = userID
         // 远端 refresh token 已不可用，撤销失败可以忽略；SDK 会先清空本地凭证
         await client.signOut()
+        tokenGate.forgetTokens()
         isAuthenticated = client.isAuthenticated
         profile = nil
         resetServerRegionAfterSignOut()
@@ -473,22 +510,22 @@ final class AuthStore {
     /// - Logto token 接口返回 400，且错误为 `invalid_grant`（refresh token 过期、被撤销或用户被删除）
     ///   或 `invalid_target`（登录时没有申请所需的 API resource，例如新增 resource 前已登录的设备）。
     ///
-    /// 资料接口的错误会把 token 错误包在 `innerError` 里，因此沿 `innerError` 逐层查找。
+    /// 断网、超时、5xx 都不算。
     static func isCredentialRevoked(_ error: Error) -> Bool {
-        var current: Error? = error
-        while let error = current {
-            if let tokenError = error as? LogtoClientErrors.AccessToken {
-                if tokenError.type == .noRefreshTokenFound { return true }
-                current = tokenError.innerError
-            } else if let userInfoError = error as? LogtoClientErrors.UserInfo {
-                current = userInfoError.innerError
-            } else if case let .withCode(code, _, data)? = error as? LogtoErrors.Response {
-                return isRevokedTokenResponse(statusCode: code, body: data)
-            } else {
-                return false
-            }
-        }
-        return false
+        guard let tokenError = error as? LogtoClientErrors.AccessToken else { return false }
+        if tokenError.type == .noRefreshTokenFound { return true }
+        guard case let .withCode(code, _, data)? = tokenError.innerError as? LogtoErrors.Response else { return false }
+        return isRevokedTokenResponse(statusCode: code, body: data)
+    }
+
+    /// 判断换 token 时是不是没收到服务器的回复（断网、超时、连接中断）。
+    ///
+    /// SDK 把这些都报成 `notHttpResponse`，不带原来的 `URLError`；取登录配置时断网也算，外面包的是 `OidcConfig`。
+    static func isNoResponse(_ error: Error) -> Bool {
+        let innerError = (error as? LogtoClientErrors.AccessToken)?.innerError
+            ?? (error as? LogtoClientErrors.OidcConfig)?.innerError
+        guard case .notHttpResponse? = innerError as? LogtoErrors.Response else { return false }
+        return true
     }
 
     /// 判断 Logto token 接口的错误响应是否表示凭证已不可用。
@@ -517,6 +554,20 @@ final class AuthStore {
     /// refresh token 的 scope 在登录时就定了，新增 scope 之前登录的设备要重新登录一次才能拿到，
     /// 「账号与安全」页会识别出来并提示重新登录（见 `AccountSecurityInfo.needsReauthentication`）。
     static let additionalScopes = [UserScope.email.rawValue, UserScope.identities.rawValue]
+
+    /// 按钥匙串里的凭证建客户端：凭证属于另一个地区的服务器时，先把存下的地区改过去。
+    ///
+    /// 删掉重装后存下的地区没了、钥匙串里的凭证还在时会这样。钥匙串不分地区，重建的客户端读到的还是同一份凭证。
+    private static func makeClientMatchingStoredCredentials() -> LogtoClient {
+        let client = makeClient()
+        guard client.isAuthenticated,
+              let issuer = try? client.getIdTokenClaims().iss,
+              let region = ServerRegion.forIssuer(issuer, environment: AppEnvironment.current),
+              region != ServerRegion.current
+        else { return client }
+        ServerRegion.save(region, to: .standard)
+        return makeClient()
+    }
 
     private static func makeClient() -> LogtoClient {
         // LogtoConfig 仅在 endpoint 不是合法 URL 时抛错，属于配置写错，应尽早暴露

@@ -308,6 +308,8 @@ struct yadoAApp: App {
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
+                // 要在下面几项联网刷新之前：启动时没读出来的登录凭证先补读
+                authStore.reloadCredentialsIfUnread()
                 Task { await membership.refresh() }
                 // 控制中心按钮的动作万一在小组件进程里执行，要去的地方记在 App Group 里，这里取走
                 WidgetLaunchRouter.shared.collectHandoff()
