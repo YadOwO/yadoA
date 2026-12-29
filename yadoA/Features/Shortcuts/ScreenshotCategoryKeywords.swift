@@ -1,6 +1,6 @@
 import Foundation
 
-/// 本机识别按规则猜分类：页面上写的分类 → 退款 → 关键词 → 转账、红包归人情 → 平台最常花在哪。
+/// 本机识别按规则猜分类：页面上写的分类（太笼统的先放着）→ 退款 → 关键词 → 转账、红包归人情 → 太笼统的页面分类 → 平台最常花在哪。
 ///
 /// 只在没记过这个商家时用（`ScreenshotLocalBookkeeper.categoryKey`）；关键词在 `ScreenshotRules.CategoryWords`，顺序就是优先级。
 nonisolated enum ScreenshotCategoryKeywords {
@@ -10,6 +10,8 @@ nonisolated enum ScreenshotCategoryKeywords {
         var key: String
         /// 只凭平台名猜的，记的时候标成猜的。
         var isPlatformOnly = false
+        /// 只凭页面上太笼统的分类猜的（「日用百货」）：能问 AI 就问，不能问时按它记，标成猜的。
+        var isVague = false
     }
 
     /// 猜一笔花在哪，按可信程度排列；调用方用第一个账本里还有的。
@@ -20,17 +22,25 @@ nonisolated enum ScreenshotCategoryKeywords {
     static func guesses(for receipt: ScreenshotReceipt, isVarying: Bool = false) -> [Guess] {
         let isIncome = receipt.direction == .income
         var keys: [String?] = []
+        var vagueKey: String?
         if let platform = receipt.platformCategory {
             let kind: BillImportKind = isIncome ? .income : .expense
             let mapped = BillImportBuiltInFormat.alipayCategoryMap.first { $0.source == platform && $0.kind == kind }
             // 支付宝归「其他」的说明不了什么，接着往下猜
-            keys.append(mapped?.target == "other" ? nil : mapped?.target)
+            let key = mapped?.target == "other" ? nil : mapped?.target
+            if !isIncome, ScreenshotRulesStore.current.category.vague.contains(platform) {
+                vagueKey = key
+            } else {
+                keys.append(key)
+            }
         }
         if isIncome, receipt.isRefund { keys.append("refund") }
         let texts = isVarying ? [receipt.item] : [receipt.merchant, receipt.item, receipt.fullName]
         keys.append(key(for: texts.compactMap { $0 }, isIncome: isIncome))
         if receipt.isTransfer, !isVarying { keys.append(isIncome ? "gifts" : "socialGifts") }
         var guesses = keys.compactMap { $0.map { Guess(key: $0) } }
+        // 排在平台前面：页面写着「日用百货」的「美团」多半不是吃的，别按平台归餐饮
+        if let vagueKey { guesses.append(Guess(key: vagueKey, isVague: true)) }
         if !isIncome, !isVarying, let platform = platformKey(for: receipt.merchant) {
             guesses.append(Guess(key: platform, isPlatformOnly: true))
         }

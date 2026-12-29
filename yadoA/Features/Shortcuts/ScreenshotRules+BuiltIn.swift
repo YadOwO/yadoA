@@ -6,7 +6,7 @@ import Foundation
 /// yado_ai 里也有一份（`screenshot/default-rules.ts`），没发布过时给管理端看，按 yado_ai `tools/screenshot-agent` 的说明重新生成。
 nonisolated extension ScreenshotRules {
     /// 自带这份写于什么时候（Unix 秒）；服务端发布得更晚才用服务端的。
-    static let builtInVersion = 1_798_535_000
+    static let builtInVersion = 1_798_545_275
 
     static let builtIn = ScreenshotRules(
         page: builtInPage,
@@ -113,7 +113,9 @@ nonisolated extension ScreenshotRules {
                 "哈啰", "青桔", "单车", "一嗨"
             ]),
             Group(key: "communication", keywords: ["话费", "流量", "宽带", "中国移动", "中国联通", "中国电信"]),
-            Group(key: "housing", keywords: ["电费", "水费", "燃气", "物业", "房租", "租金", "国家电网", "南方电网", "自如", "贝壳"]),
+            Group(key: "housing", keywords: [
+                "电费", "水费", "燃气", "物业", "房租", "租金", "国家电网", "南方电网", "自如", "贝壳", "电力", "生活缴费"
+            ]),
             Group(key: "dailyNecessities", keywords: [
                 "超市", "便利", "罗森", "全家", "7-Eleven", "美宜佳", "盒马", "永辉", "沃尔玛", "山姆", "大润发", "物美",
                 "朴朴", "叮咚", "多多买菜", "美团优选", "生鲜", "水果", "菜市场", "日用"
@@ -147,6 +149,7 @@ nonisolated extension ScreenshotRules {
             Group(key: "reimbursement", keywords: ["报销"]),
             Group(key: "investment", keywords: ["收益", "分红", "理财"]),
             Group(key: "gifts", keywords: ["红包", "转账"])
-        ]
+        ],
+        vague: ["日用百货"]
     )
 }

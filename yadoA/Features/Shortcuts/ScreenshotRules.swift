@@ -114,6 +114,8 @@ nonisolated struct ScreenshotRules: Codable, Equatable, Sendable {
         var platforms: [Group]
         /// 收入：预置收入分类 key 和字样。
         var income: [Group]
+        /// 页面上写的分类里太笼统的（支付宝的「日用百货」，零食、纸巾都算），不照抄。
+        var vague: [String]
     }
 }
 
@@ -147,7 +149,7 @@ nonisolated extension ScreenshotRules {
             page.paid, page.failed, page.unsupported, page.ownTransferEndings,
             direction.refund, direction.income, direction.expense,
             labels.merchant, labels.fullName, labels.payment, labels.time, labels.item, labels.category, labels.amount,
-            merchant.skip, merchant.brands, wallet.markers
+            merchant.skip, merchant.brands, wallet.markers, category.vague
         ]
         let groups = [account.wallets, account.banks, category.expense, category.platforms, category.income]
         let words = lists + groups.flatMap { $0.map(\.keywords) }
