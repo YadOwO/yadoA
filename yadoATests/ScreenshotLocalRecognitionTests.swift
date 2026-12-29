@@ -552,6 +552,28 @@ struct ScreenshotLocalRecognitionTests {
         #expect(meituan.categoryRawValue == ExpenseCategory.dining.rawValue)
         #expect(platform.inferredFields == [.category])
 
+        // 页面分类写着「日用百货」、关键词又对不上：太笼统，交给 AI 定分类；不能问 AI 时按它记，标成猜的
+        let vague = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipaySnack, onlyIfCertain: true, habits: habits, container: container,
+            locale: locale, calendar: calendar, now: now
+        )
+        guard case let .uncertain(.category, snack?) = vague else {
+            Issue.record("只写着「日用百货」的应交给 AI 定分类")
+            return
+        }
+        #expect(snack.accountID == credit)
+        #expect(snack.amount == 5)
+        #expect(snack.categoryKey == nil)
+        guard case let .recorded(guessed, _, _) = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipaySnack, habits: habits, container: container, locale: locale, calendar: calendar, now: now
+        ) else {
+            Issue.record("不问 AI 时应照样记上")
+            return
+        }
+        let snackEntry = try #require(try ModelContext(container).transaction(id: guessed.transactionID))
+        #expect(snackEntry.categoryRawValue == ExpenseCategory.dailyNecessities.rawValue)
+        #expect(guessed.inferredFields == [.category])
+
         // 账本里没有这张卡、又看不出花在哪：账户定成「不关联账户」，AI 只补分类，记完再问要不要添加
         let otherData = try AccountDataContainer.inMemory()
         _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: otherData.modelContainer)
@@ -750,6 +772,22 @@ struct ScreenshotLocalRecognitionTests {
         if item.text == "美团" { item.text = "云帆商贸" }
         return item
     }
+
+    /// 支付宝账单详情：自动售货机买的零食，页面分类写着「日用百货」。
+    static let alipaySnack: [ScreenshotTextLine] = [
+        ocr("账单详情", 0.417, 0.079, 0.164, 0.0190),
+        ocr("高边", 0.461, 0.205, 0.075, 0.0170),
+        ocr("-5.00", 0.405, 0.242, 0.190, 0.0330),
+        ocr("自动扣款成功", 0.390, 0.290, 0.219, 0.0165),
+        ocr("支付时间", 0.063, 0.397, 0.139, 0.0160),
+        ocr("2026-12-29 09:36:31", 0.308, 0.397, 0.340, 0.0160),
+        ocr("付款方式", 0.063, 0.435, 0.139, 0.0160),
+        ocr("招商银行信用卡(4412)", 0.308, 0.435, 0.360, 0.0160),
+        ocr("商品说明", 0.063, 0.474, 0.139, 0.0160),
+        ocr("牛海哥鲍烧八爪鱼24g x 2", 0.308, 0.474, 0.392, 0.0160),
+        ocr("账单分类", 0.063, 0.685, 0.139, 0.0160),
+        ocr("日用百货", 0.761, 0.685, 0.139, 0.0160)
+    ]
 
     /// 微信转账、对方还没收款（921×2000）。
     static let weChatTransfer: [ScreenshotTextLine] = [

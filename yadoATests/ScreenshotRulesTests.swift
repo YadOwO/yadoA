@@ -53,7 +53,8 @@ struct ScreenshotRulesTests {
             ["wallet": ["wechatHue": [158, 140]]],
             ["wallet": ["wechatHue": [140]]],
             ["wallet": ["alipayShare": 0]],
-            ["category": ["expense": "dining"]]
+            ["category": ["expense": "dining"]],
+            ["category": ["vague": [""]]]
         ]
         for rules in broken {
             #expect(ScreenshotRules.merged(from: rules) == nil)
@@ -114,6 +115,13 @@ struct ScreenshotRulesTests {
         }
         let written: [String] = ["transportation", "dining"]
         #expect(keys(receipt("瑞幸咖啡", platform: "交通出行")) == written)
+        // 「日用百货」太笼统：先看关键词，只剩它时标成说不准，也排在平台前面
+        let snack: [ScreenshotCategoryKeywords.Guess] = [.init(key: "dailyNecessities", isVague: true)]
+        #expect(ScreenshotCategoryKeywords.guesses(for: receipt("高边", platform: "日用百货")) == snack)
+        let coffee: [String] = ["dining", "dailyNecessities"]
+        #expect(keys(receipt("瑞幸咖啡", platform: "日用百货")) == coffee)
+        let meituan: [String] = ["dailyNecessities", "dining"]
+        #expect(keys(receipt("美团", platform: "日用百货")) == meituan)
         let transfer: [String] = ["socialGifts"]
         #expect(keys(receipt("小王", isTransfer: true)) == transfer)
         let platform = ScreenshotCategoryKeywords.guesses(for: receipt("美团"))
