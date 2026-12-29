@@ -50254,6 +50254,144 @@
         }
       }
     },
+    "shortcut.screenshot.ask.new_account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t in your accounts yet.\nPick once and it’s remembered."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本里还没有「%@」。\n选一次，以后都这样记。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本裡還沒有「%@」。\n選一次，以後都這樣記。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add this card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加这张卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增這張卡"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add_credit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add it as a credit card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加，是信用卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增，是信用卡"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add_debit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add it as a debit card"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加，是储蓄卡"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增，是儲蓄卡"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.add_wallet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add this account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加这个账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增這個帳戶"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.ask.new_account.existing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use an existing account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记到已有的账户"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記到已有的帳戶"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.ask.open_app" : {
       "localizations" : {
         "en" : {
@@ -50450,6 +50588,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "交給 AI 認（扣 %@ 點）"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.account_added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account added with a balance of 0. Change it in Accounts."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加这个账户，余额从 0 算起，可以到账户页改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已新增這個帳戶，餘額從 0 算起，可以到帳戶頁改。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.account_missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t in your accounts yet, so no account was set. Tap to change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本里还没有「%@」，先没关联账户，点开可以改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本裡還沒有「%@」，先沒關聯帳戶，點開可以改。"
           }
         }
       }

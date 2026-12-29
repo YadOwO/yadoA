@@ -40,7 +40,7 @@ struct BookkeepingHabitText {
             }
         }
         if let accountID = habit.accountID {
-            parts.append(accountNames[accountID] ?? text("habit.account.missing"))
+            parts.append(accountName(accountID))
         }
         // 商家的账户只选过一次，还没到照着记的次数
         if parts.isEmpty || (parts.count == 1 && habit.subject == .merchant(isIncome: true)) {
@@ -61,6 +61,12 @@ struct BookkeepingHabitText {
         }
         let day = habit.updatedAt.formatted(.dateTime.month().day().locale(locale))
         return AccountLocalization.formatted("habit.origin.\(habit.source.rawValue)", value: day, locale: locale)
+    }
+
+    /// 习惯里的账户名称；不能记了的写「账户不在了」一类的说明，用户选过不关联的写「不关联账户」。
+    func accountName(_ id: UUID) -> String {
+        if id == Account.unlinkedID { return text("account.unlinked.name") }
+        return accountNames[id] ?? text("habit.account.missing")
     }
 
     /// 分类名称；已删除时为 nil。

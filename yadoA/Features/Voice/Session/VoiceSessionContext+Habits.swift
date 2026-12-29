@@ -79,9 +79,10 @@ extension VoiceSessionContext {
     ) -> [VoicePaymentHabit] {
         let accountIDs = habitAccountIDs(accounts, ledgerCurrencyCode: ledgerCurrencyCode)
         let options = habits.compactMap { habit -> VoicePaymentHabit? in
-            guard habit.subject == .paymentMethod, let accountID = habit.accountID, accountIDs.contains(accountID) else {
-                return nil
-            }
+            // 用户在截图记账的弹窗里选过「不关联账户」的也带上，AI 看整张图时才不会记到别的卡
+            guard habit.subject == .paymentMethod, let accountID = habit.accountID,
+                  accountIDs.contains(accountID) || accountID == Account.unlinkedID
+            else { return nil }
             return VoicePaymentHabit(method: habit.name, accountId: accountID.uuidString)
         }
         return Array(options.prefix(VoiceSessionLimits.maxPaymentHabits))

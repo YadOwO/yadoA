@@ -254,6 +254,7 @@ nonisolated enum ScreenshotReceiptParser {
             .lazy
             .compactMap { name in name.flatMap { cleanedName($0) } }
             .first
+            .map { correctedBrand($0) }
         let platformCategory = fields[.category]
         return ScreenshotReceipt(
             direction: flow.value,
@@ -327,6 +328,25 @@ nonisolated enum ScreenshotReceiptParser {
             trimmed.removeLast()
         }
         return String(trimmed)
+    }
+
+    /// 文字识别常把字母认错的店名（「luckin」认成「Iuckin」「luCkin」），对得上就换回正确写法：
+    /// 名字每次不一样，记住的习惯对不上，记进账本也不好看。
+    static let latinBrands = ["luckin coffee"]
+
+    /// 店名只差在容易认混的字母（I、l、1、|，O、0，大小写）时，换成正确写法；对不上的原样返回。
+    static func correctedBrand(_ name: String) -> String {
+        func folded(_ text: String) -> String {
+            String(text.lowercased().compactMap { character -> Character? in
+                switch character {
+                case "i", "1", "|": "l"
+                case "0": "o"
+                default: character.isWhitespace ? nil : character
+                }
+            })
+        }
+        let key = folded(name)
+        return latinBrands.first { folded($0) == key } ?? name
     }
 
     /// 商家名去掉遮住的部分：「hh(**红)」→「hh」；剩下空的为 nil。

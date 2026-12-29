@@ -198,7 +198,7 @@ struct BookkeepingHabitEditView: View {
     /// 账户现在的值。
     private func accountValue(content: BookkeepingHabitText) -> String {
         guard let accountID else { return text("habit.account.unset") }
-        return content.accountNames[accountID] ?? text("habit.account.missing")
+        return content.accountName(accountID)
     }
 
     /// 能选的账户，顺序和账户页一致。

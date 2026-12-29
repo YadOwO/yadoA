@@ -29,6 +29,9 @@ struct ScreenshotKnownFields: Equatable {
     /// 页面上写的记账日 `YYYY-MM-DD`；没写时为 nil。
     var date: String?
 
+    /// 账本里还没有的那张卡或钱包：这时 `accountID` 是「不关联账户」，记上以后要问用户；没有时为 nil。
+    var newAccount: ScreenshotNewAccount?
+
     /// 用认准的几项盖住 AI 给的参数。
     ///
     /// - Parameter input: AI 给的新增流水。

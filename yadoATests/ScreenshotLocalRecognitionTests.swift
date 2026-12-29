@@ -135,6 +135,9 @@ struct ScreenshotLocalRecognitionTests {
         #expect(ScreenshotReceiptParser.parsedAmount("最高领20元红包") == nil)
         #expect(ScreenshotReceiptParser.cleanedName("hh(**红)") == "hh")
         #expect(ScreenshotReceiptParser.cleanedName("星巴克(国贸店)") == "星巴克(国贸店)")
+        #expect(ScreenshotReceiptParser.correctedBrand("Iuckin coffee") == "luckin coffee")
+        #expect(ScreenshotReceiptParser.correctedBrand("IuCkin coffee") == "luckin coffee")
+        #expect(ScreenshotReceiptParser.correctedBrand("lucky coffee") == "lucky coffee")
     }
 
     // MARK: - 对账户
@@ -200,7 +203,7 @@ struct ScreenshotLocalRecognitionTests {
         let first = ScreenshotLocalBookkeeper.record(
             lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar, now: now
         )
-        guard case let .recorded(change, _) = first else {
+        guard case let .recorded(change, _, _) = first else {
             Issue.record("没有记上：\(first)")
             return
         }
@@ -236,7 +239,7 @@ struct ScreenshotLocalRecognitionTests {
             lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar,
             now: now.addingTimeInterval(60)
         )
-        guard case let .recorded(secondChange, _) = second else {
+        guard case let .recorded(secondChange, _, _) = second else {
             Issue.record("第二次没有记上：\(second)")
             return
         }
@@ -250,7 +253,7 @@ struct ScreenshotLocalRecognitionTests {
             lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar,
             now: now.addingTimeInterval(seconds)
         )
-        guard case let .recorded(change, _) = result else { return nil }
+        guard case let .recorded(change, _, _) = result else { return nil }
         let recorded = try ModelContext(container).transaction(id: change.transactionID)
         return recorded?.categoryRawValue
     }
@@ -263,7 +266,7 @@ struct ScreenshotLocalRecognitionTests {
         let result = ScreenshotLocalBookkeeper.record(
             lines: Self.alipayMeituan, habits: habits, container: container, locale: locale, calendar: calendar, now: now
         )
-        guard case let .recorded(change, _) = result else {
+        guard case let .recorded(change, _, _) = result else {
             Issue.record("没有记上：\(result)")
             return
         }
@@ -291,15 +294,58 @@ struct ScreenshotLocalRecognitionTests {
         ) == nil)
     }
 
-    @Test("付款方式对不上、又没有默认账户和唯一账户时不记；只有一个账户时转账记到它、归人情")
+    @Test("账本里还没有的卡和钱包：认得出是什么的才算；有可能就是它的账户时不算")
+    func detectsMissingAccount() throws {
+        let credit = ScreenshotAccountCandidate(id: UUID(), name: "招商银行信用卡", templateID: "creditCard.cmb", lastFourDigits: "4412")
+        let noTail = ScreenshotAccountCandidate(id: UUID(), name: "China Merchants Bank Debit Card", templateID: "debitCard.cmb")
+        let wechat = ScreenshotAccountCandidate(id: UUID(), name: "微信", templateID: "virtualAccount.wechat")
+        func detect(
+            _ method: String?, _ candidates: [ScreenshotAccountCandidate], wallet: ScreenshotWallet? = nil
+        ) -> ScreenshotNewAccount? {
+            ScreenshotNewAccount.detect(paymentMethod: method, wallet: wallet, in: candidates)
+        }
+        // 尾号不一样是另一张卡；写明了卡种的只有一种，只写银行名的两种都给
+        let other = try #require(detect("招商银行信用卡(1234)", [credit, wechat]))
+        #expect(other.templateIDs == ["creditCard.cmb"])
+        #expect(other.lastFourDigits == "1234")
+        #expect(other.note == nil)
+        #expect(detect("招商银行(9999)", [credit])?.templateIDs == ["debitCard.cmb", "creditCard.cmb"])
+        // 模板里没有的银行建成「其他银行」，银行名写进备注
+        let unlisted = try #require(detect("平安银行储蓄卡(5678)", [credit, noTail]))
+        #expect(unlisted.templateIDs == ["debitCard.other"])
+        #expect(unlisted.note == "平安银行储蓄卡")
+        #expect(detect("招商银行信用卡(4412)", [credit]) == nil)
+        #expect(detect("招商银行储蓄卡(5678)", [noTail]) == nil)
+
+        #expect(detect("零钱", [credit])?.templateIDs == ["virtualAccount.wechat"])
+        #expect(detect("零钱", [wechat]) == nil)
+        #expect(detect("花呗", [wechat])?.templateIDs == ["creditCard.huabei"])
+        // 认错的字不拿去问用户
+        #expect(detect("天额", [credit]) == nil)
+
+        // 页面没写付款方式：看是哪个钱包的页面
+        #expect(detect(nil, [credit], wallet: .wechat)?.method == "微信")
+        #expect(detect(nil, [wechat], wallet: .wechat) == nil)
+        #expect(detect(nil, [credit]) == nil)
+    }
+
+    @Test("付款方式对不上的先记到「不关联账户」；没写付款方式、又没有默认账户和唯一账户时不记；只有一个账户时转账记到它、归人情")
     func handlesAccountFallbacks() throws {
         let dataContainer = try AccountDataContainer.inMemory()
         let container = dataContainer.modelContainer
         _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
         _ = try insertAccount(.debitCard, template: "debitCard.icbc", name: "工商银行", in: container)
         #expect(ScreenshotLocalBookkeeper.record(
+            lines: Self.weChatTransfer, habits: habits, container: container, locale: locale, calendar: calendar, now: now
+        ) == .noAccount(paymentMethod: nil))
+        guard case let .recorded(unlinked, _, newAccount?) = ScreenshotLocalBookkeeper.record(
             lines: Self.alipayTransfer, habits: habits, container: container, locale: locale, calendar: calendar, now: now
-        ) == .noAccount(paymentMethod: "余额宝(转出资金付款)"))
+        ) else {
+            Issue.record("账本里没有支付宝时应先记到「不关联账户」")
+            return
+        }
+        #expect(newAccount.templateIDs == ["virtualAccount.alipay"])
+        #expect(try ModelContext(container).transaction(id: unlinked.transactionID)?.accountID == Account.unlinkedID)
 
         let singleData = try AccountDataContainer.inMemory()
         let single = singleData.modelContainer
@@ -307,7 +353,7 @@ struct ScreenshotLocalRecognitionTests {
         let result = ScreenshotLocalBookkeeper.record(
             lines: Self.weChatTransfer, habits: habits, container: single, locale: locale, calendar: calendar, now: now
         )
-        guard case let .recorded(change, _) = result else {
+        guard case let .recorded(change, _, _) = result else {
             Issue.record("没有记上：\(result)")
             return
         }
@@ -467,7 +513,7 @@ struct ScreenshotLocalRecognitionTests {
         }
         #expect(record([], nil) == .uncertain(.notPaymentPage, known: nil))
         guard case let .uncertain(.account, noAccount?) = record(Self.weChatPaid, nil),
-              case let .uncertain(.category, noCategory?) = record(Self.alipayPaid, .alipay),
+              case let .uncertain(.category, noCategory?) = record(Self.alipayUnknownShop, .alipay),
               case let .uncertain(.category, transfer?) = record(Self.weChatTransfer, .wechat)
         else {
             Issue.record("读懂了页面、只差一项时应带上认准的几项")
@@ -480,13 +526,13 @@ struct ScreenshotLocalRecognitionTests {
         #expect(noCategory.amount == Decimal(string: "26.10"))
         #expect(noCategory.type == .expense)
         #expect(noCategory.categoryKey == nil)
-        #expect(noCategory.merchant == "美团")
+        #expect(noCategory.merchant == "云帆商贸")
         #expect(transfer.accountID == wechat)
         #expect(transfer.isAccountGuessed)
         #expect(transfer.categoryKey == nil)
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<AccountTransaction>()) == 0)
 
-        guard case let .recorded(change, _) = record(Self.weChatPaid, .wechat) else {
+        guard case let .recorded(change, _, _) = record(Self.weChatPaid, .wechat) else {
             Issue.record("微信付款页应直接记上")
             return
         }
@@ -495,6 +541,31 @@ struct ScreenshotLocalRecognitionTests {
         #expect(transaction.categoryRawValue == ExpenseCategory.dining.rawValue)
         #expect(transaction.amount == Decimal(string: "9.90"))
         #expect(change.inferredFields == [.account])
+
+        // 只写了平台名：按平台最常花在哪记，标成猜的，不交给 AI
+        guard case let .recorded(platform, _, _) = record(Self.alipayPaid, .alipay) else {
+            Issue.record("支付宝美团付款页应直接记上")
+            return
+        }
+        let meituan = try #require(try ModelContext(container).transaction(id: platform.transactionID))
+        #expect(meituan.accountID == credit)
+        #expect(meituan.categoryRawValue == ExpenseCategory.dining.rawValue)
+        #expect(platform.inferredFields == [.category])
+
+        // 账本里没有这张卡、又看不出花在哪：账户定成「不关联账户」，AI 只补分类，记完再问要不要添加
+        let otherData = try AccountDataContainer.inMemory()
+        _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: otherData.modelContainer)
+        guard case let .uncertain(.category, missing?) = ScreenshotLocalBookkeeper.record(
+            lines: Self.alipayUnknownShop, wallet: .alipay, onlyIfCertain: true, habits: habits,
+            container: otherData.modelContainer, locale: locale, calendar: calendar, now: now
+        ) else {
+            Issue.record("没有这张卡时不该拿账户去问 AI")
+            return
+        }
+        #expect(missing.accountID == Account.unlinkedID)
+        #expect(missing.isAccountGuessed)
+        #expect(missing.paymentMethod != nil)
+        #expect(missing.newAccount?.templateIDs == ["creditCard.cmb"])
     }
 
     @Test("看颜色认钱包：微信绿的字、支付宝蓝的底；别家的绿色和没有颜色的不认")
@@ -672,6 +743,13 @@ struct ScreenshotLocalRecognitionTests {
         ocr("支付宝积分", 0.346, 0.387, 0.184, 0.017),
         ocr("完成", 0.461, 0.928, 0.076, 0.017)
     ]
+
+    /// 同一页，换成看不出卖什么的商家。
+    static let alipayUnknownShop: [ScreenshotTextLine] = alipayPaid.map { item in
+        var item = item
+        if item.text == "美团" { item.text = "云帆商贸" }
+        return item
+    }
 
     /// 微信转账、对方还没收款（921×2000）。
     static let weChatTransfer: [ScreenshotTextLine] = [
