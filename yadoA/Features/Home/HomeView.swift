@@ -250,6 +250,10 @@ private struct HomeQueryContent: View {
         .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in
             openWidgetQuickEditIfNeeded(animated: true)
         }
+        // 日历开着时从小组件打开别的页面，先收起日历，免得挡住
+        .onChange(of: widgetRouter.pageOpenCount) { _, _ in
+            closeCalendarForWidget()
+        }
         .sheet(isPresented: $isCalendarPresented, onDismiss: calendarDidClose) {
             HomeCalendarView(
                 initialMonth: activeMonth,
@@ -725,6 +729,12 @@ extension HomeQueryContent {
         } else {
             openRoute?(HomeRoute.transactionDetail(transactionID))
         }
+    }
+
+    /// 小组件要打开别的页面时收起日历；日历里正改着一笔时不收，免得丢掉改到一半的内容。
+    private func closeCalendarForWidget() {
+        guard isCalendarPresented, calendarQuickEdit == nil else { return }
+        isCalendarPresented = false
     }
 
     /// 首页可见时取走语音卡片上点选的流水并定位；从别的 Tab 切过来时首页还没出现，等出现时再取。
