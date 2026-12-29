@@ -87,6 +87,10 @@ nonisolated struct ScreenshotRules: Codable, Equatable, Sendable {
     nonisolated struct WalletColors: Codable, Equatable, Sendable {
         /// 付款成功的字样，颜色在它附近取。
         var markers: [String]
+        /// 微信转账页才有的字样，有就是微信，不用看颜色。
+        var wechatWords: [String]
+        /// 对方收了款的字样，标志在它正上方，看那里是不是微信绿。
+        var iconMarkers: [String]
         /// 微信绿的色相范围，两个数，单位是度。
         var wechatHue: [Double]
         /// 取样区域里微信绿至少占多少。
@@ -149,7 +153,7 @@ nonisolated extension ScreenshotRules {
             page.paid, page.failed, page.unsupported, page.ownTransferEndings,
             direction.refund, direction.income, direction.expense,
             labels.merchant, labels.fullName, labels.payment, labels.time, labels.item, labels.category, labels.amount,
-            merchant.skip, merchant.brands, wallet.markers, category.vague
+            merchant.skip, merchant.brands, wallet.markers, wallet.wechatWords, wallet.iconMarkers, category.vague
         ]
         let groups = [account.wallets, account.banks, category.expense, category.platforms, category.income]
         let words = lists + groups.flatMap { $0.map(\.keywords) }

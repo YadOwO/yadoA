@@ -17,7 +17,7 @@ nonisolated struct ScreenshotReceipt: Equatable, Sendable {
     /// 大于零的金额：页面上的人民币金额，或用户自己填的账本币种金额。
     var amount: Decimal
 
-    /// 这笔的商家或对方，用作备注：金额上方的名字、「待某某确认收款」里的人、「收款方」一栏；遮了的「(**红)」去掉。
+    /// 这笔的商家或对方，用作备注：金额上方的名字、「待某某确认收款」「某某已收款」里的人、「收款方」一栏；遮了的「(**红)」去掉。
     var merchant: String?
 
     /// 「收款方全称」「商户全称」，只用来猜分类。
@@ -194,7 +194,7 @@ nonisolated enum ScreenshotReceiptParser {
         let counterparty = lines.lazy.compactMap { transferCounterparty(in: $0.text) }.first
         let title = hero.flatMap { titleMerchant(above: $0, in: lines) }
         let row = hero.flatMap { rowMerchant(below: $0, amount: amount.value, in: lines) }
-        let merchant = [counterparty, title, fields[.merchant], row, fields[.fullName]]
+        let merchant = [counterparty.flatMap { unnamed.contains($0) ? nil : $0 }, title, fields[.merchant], row, fields[.fullName]]
             .lazy
             .compactMap { name in name.flatMap { cleanedName($0) } }
             .first
@@ -433,11 +433,21 @@ nonisolated enum ScreenshotReceiptParser {
 
     // MARK: - 商家
 
-    /// 「待唐加红确认收款」「转账给唐加红」里的人；不是这种句子时为 nil。
+    /// 不是名字的称呼，不当商家。
+    private static let unnamed: Set<String> = ["你", "您", "对方", "商家", "商户", "收款方"]
+
+    /// 「待唐加红确认收款」「待唐加红收款」「唐加红已收款」「转账给唐加红」里的人；不是这种句子时为 nil。
     static func transferCounterparty(in text: String) -> String? {
-        if text.hasPrefix("待"), text.hasSuffix("确认收款") {
-            let name = text.dropFirst().dropLast("确认收款".count)
+        if text.hasPrefix("待"), text.hasSuffix("收款") {
+            let rest = text.dropFirst().dropLast("收款".count)
+            let name = rest.hasSuffix("确认") ? rest.dropLast("确认".count) : rest
             return name.isEmpty ? nil : String(name)
+        }
+        if text.hasSuffix("已收款") {
+            let name = String(text.dropLast("已收款".count)).trimmingCharacters(in: .whitespaces)
+            // 「对方已收款」没写是谁；带标点的是一句话，不是名字
+            let isName = !name.isEmpty && !unnamed.contains(name) && !name.contains { ",，.。:;；!！".contains($0) }
+            return isName ? name : nil
         }
         if text.hasPrefix("转账给") {
             let name = text.dropFirst("转账给".count).trimmingCharacters(in: .whitespaces)

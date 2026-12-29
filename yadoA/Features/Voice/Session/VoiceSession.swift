@@ -304,6 +304,7 @@ final class VoiceSession {
     ///   - source: 这句话的来源，用于点数明细的标题；不传时按 `VoiceSession.inputSource(images:speechFinalizeDuration:)` 推断。
     ///   - screenshot: 快捷指令截图记账时传，要和 `images` 一起。这时 `rawText` 是默认说明，不是用户说的话，不记进这一轮的 `userText`。
     ///   - knownFields: 截图记账时本机已经认准的几项；传了就只记这一笔，AI 给的参数写进账本前用它盖住。
+    ///   - adjustingCalls: 截图记账时在写进账本前再改一次 AI 要做的操作；不改的原样返回。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
@@ -312,7 +313,8 @@ final class VoiceSession {
         scope: AIModelScope = .quickVoice,
         source: VoiceInputSource? = nil,
         screenshot: VoiceScreenshotRequest? = nil,
-        knownFields: ScreenshotKnownFields? = nil
+        knownFields: ScreenshotKnownFields? = nil,
+        adjustingCalls: (([VoiceToolCall]) -> [VoiceToolCall])? = nil
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -423,7 +425,8 @@ final class VoiceSession {
                 switch response {
                 case let .toolCalls(receivedCalls, canFinishLocally, followUpAsk):
                     let hasChanges = turns.first(where: { $0.id == turnID })?.changes.isEmpty == false
-                    let calls = knownFields?.reconciled(receivedCalls, isRecorded: hasChanges) ?? receivedCalls
+                    let knownCalls = knownFields?.reconciled(receivedCalls, isRecorded: hasChanges) ?? receivedCalls
+                    let calls = adjustingCalls?(knownCalls) ?? knownCalls
                     // 截图里认准的那笔已经记上，或 AI 要做的不是记这一笔：到此为止，没记上的由截图记账接着问用户
                     if calls.isEmpty, knownFields != nil {
                         if hasChanges {

@@ -53,6 +53,8 @@ struct ScreenshotRulesTests {
             ["wallet": ["wechatHue": [158, 140]]],
             ["wallet": ["wechatHue": [140]]],
             ["wallet": ["alipayShare": 0]],
+            ["wallet": ["wechatWords": [""]]],
+            ["wallet": ["iconMarkers": [String]()]],
             ["category": ["expense": "dining"]],
             ["category": ["vague": [""]]]
         ]
@@ -122,8 +124,14 @@ struct ScreenshotRulesTests {
         #expect(keys(receipt("瑞幸咖啡", platform: "日用百货")) == coffee)
         let meituan: [String] = ["dailyNecessities", "dining"]
         #expect(keys(receipt("美团", platform: "日用百货")) == meituan)
-        let transfer: [String] = ["socialGifts"]
-        #expect(keys(receipt("小王", isTransfer: true)) == transfer)
+        // 转账：对方名字对得上关键词的算准，只看得出是转账的说不准
+        let transfer: [ScreenshotCategoryKeywords.Guess] = [.init(key: "socialGifts", isTransferOnly: true)]
+        #expect(ScreenshotCategoryKeywords.guesses(for: receipt("小王", isTransfer: true)) == transfer)
+        for platform in [nil, "转账红包"] {
+            let breakfast = ScreenshotCategoryKeywords.guesses(for: receipt("早餐店", platform: platform, isTransfer: true))
+            #expect(breakfast.first == .init(key: "dining"))
+            #expect(breakfast.first?.isUnsure == false)
+        }
         let platform = ScreenshotCategoryKeywords.guesses(for: receipt("美团"))
         #expect(platform == [ScreenshotCategoryKeywords.Guess(key: "dining", isPlatformOnly: true)])
         #expect(keys(receipt("美团"), isVarying: true).isEmpty)

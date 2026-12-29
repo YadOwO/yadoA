@@ -40,6 +40,36 @@ struct ScreenshotLocalRecognitionTests {
         #expect(receipt.transactionDay == nil)
     }
 
+    @Test("微信转账详情：「某某已收款」「待某某收款」都是付出去的，备注写某某，不写「你」「对方」")
+    func parsesWeChatTransferDetail() throws {
+        for lines in [Self.weChatTransferReceived, Self.weChatTransferPending] {
+            let receipt = try #require(ScreenshotReceiptParser.parse(lines))
+            #expect(receipt.direction == .expense)
+            #expect(!receipt.isDirectionUncertain)
+            #expect(receipt.merchant == "巷口面馆")
+            #expect(receipt.isTransfer)
+            #expect(receipt.transactionDay == 20261220)
+            #expect(ScreenshotReceiptParser.pageDoubt(about: receipt, in: lines) == nil)
+        }
+        #expect(ScreenshotReceiptParser.transferCounterparty(in: "待唐加红确认收款") == "唐加红")
+        #expect(ScreenshotReceiptParser.transferCounterparty(in: "待收款") == nil)
+        for text in ["已收款", "你已收款", "对方已收款", "付款成功，商家已收款", "1天内对方未收款，将退还给你。提醒对方收款"] {
+            #expect(ScreenshotReceiptParser.transferCounterparty(in: text) == nil)
+        }
+        func page(_ status: String) throws -> ScreenshotReceipt {
+            try #require(ScreenshotReceiptParser.parse([
+                line(status, 0.40, 0.251, 0.20, 0.017), line("¥2.00", 0.355, 0.295, 0.283, 0.046),
+                line("转账时间", 0.07, 0.40, 0.13, 0.018), line("账单详情", 0.43, 0.914, 0.13, 0.016)
+            ]))
+        }
+        #expect(try page("你已收款").direction == .income)
+        let other = try page("待对方收款")
+        #expect(other.direction == .expense)
+        #expect(other.merchant == nil)
+        // 别人转来、自己还没收的不当支出
+        #expect(try page("待你收款").isDirectionUncertain)
+    }
+
     @Test("支付宝转账成功：广告里的「10元」「20元红包」不当金额，收款方去掉遮住的部分")
     func parsesAlipayTransferWithAds() throws {
         let receipt = try #require(ScreenshotReceiptParser.parse(Self.alipayTransfer))
@@ -590,6 +620,32 @@ struct ScreenshotLocalRecognitionTests {
         #expect(missing.newAccount?.templateIDs == ["creditCard.cmb"])
     }
 
+    @Test("转账给「面馆」：有微信账户的在手机上直接记成餐饮；没有的先不关联账户、问要不要添加，都不交给 AI")
+    func recordsTransferToShopOnDevice() throws {
+        for lines in [Self.weChatTransferReceived, Self.weChatTransferPending] {
+            for hasWeChat in [true, false] {
+                let dataContainer = try AccountDataContainer.inMemory()
+                let container = dataContainer.modelContainer
+                _ = try insertAccount(.cash, template: nil, name: "现金", in: container)
+                let wechat = hasWeChat
+                    ? try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: container)
+                    : nil
+                let result = ScreenshotLocalBookkeeper.record(
+                    lines: lines, wallet: .wechat, onlyIfCertain: true, habits: habits, container: container,
+                    locale: locale, calendar: calendar, now: now
+                )
+                guard case let .recorded(change, _, newAccount) = result else {
+                    Issue.record("应在手机上直接记上：\(result)")
+                    continue
+                }
+                let transaction = try #require(try ModelContext(container).transaction(id: change.transactionID))
+                #expect(transaction.accountID == (wechat ?? Account.unlinkedID))
+                #expect(transaction.categoryRawValue == ExpenseCategory.dining.rawValue)
+                #expect(newAccount?.templateIDs == (hasWeChat ? nil : ["virtualAccount.wechat"]))
+            }
+        }
+    }
+
     @Test("看颜色认钱包：微信绿的字、支付宝蓝的底；别家的绿色和没有颜色的不认")
     func detectsWalletByColor() async {
         func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> UIColor {
@@ -607,6 +663,38 @@ struct ScreenshotLocalRecognitionTests {
         #expect(await detect(color(22, 119, 255), on: .white) == nil)
         #expect(await detect(.black, on: .white) == nil)
         #expect(await ScreenshotWalletDetector.detect(paidPage(text: color(7, 193, 96), background: .white), lines: []) == nil)
+    }
+
+    @Test("微信转账页：「某某已收款」看正上方的绿色标志，还没收款的看只有微信才写的字")
+    func detectsWeChatTransferPage() async {
+        func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> UIColor {
+            UIColor(red: red / 255, green: green / 255, blue: blue / 255, alpha: 1)
+        }
+        func detect(_ icon: UIColor, _ lines: [ScreenshotTextLine], on background: UIColor = .white) async -> ScreenshotWallet? {
+            await ScreenshotWalletDetector.detect(transferPage(icon: icon, background: background), lines: lines)
+        }
+        let green = color(7, 193, 96)
+        let waiting = color(16, 174, 255)
+        #expect(await detect(green, Self.weChatTransferReceived) == .wechat)
+        #expect(await detect(green, Self.weChatTransferReceived, on: color(25, 25, 25)) == .wechat)
+        #expect(await detect(waiting, Self.weChatTransferPending) == .wechat)
+        // 别的 App 的绿色、蓝色标志不算
+        #expect(await detect(color(52, 199, 89), Self.weChatTransferReceived) == nil)
+        #expect(await detect(color(22, 119, 255), Self.weChatTransferReceived) == nil)
+        #expect(await detect(green, [line("交易成功", 0.40, 0.251, 0.20, 0.017)]) == nil)
+    }
+
+    /// 微信转账页的上半部分：状态那行字正上方画一个圆形标志。
+    private func transferPage(icon: UIColor, background: UIColor) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 400, height: 869)
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            background.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            icon.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 177, y: 137, width: 46, height: 46))
+        }
     }
 
     /// 付款成功页的顶部：在「支付成功」的位置画几道竖条当作笔画。
@@ -696,6 +784,55 @@ struct ScreenshotLocalRecognitionTests {
         #expect(Decimal(string: reversed.amount) == known.amount)
         #expect(reversed.categoryId == BookkeepingCategoryKey.other)
         #expect(reversed.inferredFields == [.category])
+    }
+
+    @Test("AI 记的一笔，账本里没有截图里的钱包：先记到「不关联账户」再问，不从默认的现金里扣；用户定过的照着记")
+    func unlinksMissingWalletFromAI() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        let cash = try insertAccount(.cash, template: nil, name: "现金", in: container)
+        func adjust(
+            _ method: String?, note: String? = "巷口面馆", in container: ModelContainer, count: Int = 1
+        ) throws -> (inputs: [VoiceCreateTransactionInput], newAccount: ScreenshotNewAccount?) {
+            var input = VoiceCreateTransactionInput(
+                type: .expense, amount: "2", accountId: cash.uuidString, categoryId: "dining", date: "2026-12-20",
+                note: note, inferredFields: [.account, .category]
+            )
+            input.paymentMethod = method
+            let calls = (0..<count).map { VoiceToolCall.createTransaction(id: "\($0)", input: input) }
+            let result = ScreenshotNewAccount.unlinkingMissing(in: calls, container: container, locale: locale, habits: habits)
+            let inputs = result.calls.compactMap { call -> VoiceCreateTransactionInput? in
+                guard case let .createTransaction(_, input) = call else { return nil }
+                return input
+            }
+            return (inputs, result.newAccount)
+        }
+
+        // 只认出是微信、写着「零钱」、写着没有的卡，都先不关联账户
+        for (method, template) in [
+            ("微信", "virtualAccount.wechat"), ("零钱", "virtualAccount.wechat"), ("招商银行信用卡(4412)", "creditCard.cmb")
+        ] {
+            let result = try adjust(method, in: container)
+            #expect(result.inputs.first?.accountId == Account.unlinkedID.uuidString)
+            #expect(result.inputs.first?.inferredFields == [.category, .account])
+            #expect(result.newAccount?.templateIDs == [template])
+        }
+        // 没写、认不出是什么、一次记几笔的，照 AI 的
+        #expect(try adjust(nil, in: container).inputs.first?.accountId == cash.uuidString)
+        #expect(try adjust("天额", in: container).newAccount == nil)
+        #expect(try adjust("微信", in: container, count: 2).newAccount == nil)
+
+        // 用户在弹窗里定过的照着记，不再问
+        habits.learnPaymentMethod("微信", accountID: cash, transactionID: UUID(), source: .asked, at: now)
+        let remembered = try adjust("微信", in: container)
+        #expect(remembered.inputs.first?.accountId == cash.uuidString)
+        #expect(remembered.inputs.first?.inferredFields == [.category])
+        #expect(remembered.newAccount == nil)
+
+        // 账本里有微信的不动
+        let otherData = try AccountDataContainer.inMemory()
+        _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: otherData.modelContainer)
+        #expect(try adjust("零钱", in: otherData.modelContainer).inputs.first?.accountId == cash.uuidString)
     }
 
     // MARK: - 夹具
@@ -797,6 +934,29 @@ struct ScreenshotLocalRecognitionTests {
         ocr("待唐加红确认收款", 0.347, 0.200, 0.309, 0.0190),
         ocr("¥0.01", 0.365, 0.245, 0.264, 0.0463),
         ocr("完成", 0.461, 0.831, 0.082, 0.0176)
+    ]
+
+    /// 微信转账详情、对方已经收款（1280×2781）；店名和时间换过。
+    static let weChatTransferReceived: [ScreenshotTextLine] = [
+        ocr("19:57 4", 0.114, 0.026, 0.152, 0.018),
+        ocr("巷口面馆已收款", 0.388, 0.251, 0.221, 0.017),
+        ocr("¥2.00", 0.355, 0.295, 0.283, 0.046),
+        ocr("转账时间", 0.069, 0.398, 0.133, 0.018),
+        ocr("收款时间", 0.072, 0.424, 0.129, 0.018),
+        ocr("2026年12月20日 19:56:05", 0.530, 0.400, 0.397, 0.016),
+        ocr("2026年12月20日 19:56:24", 0.527, 0.426, 0.401, 0.016),
+        ocr("账单详情", 0.432, 0.914, 0.133, 0.016)
+    ]
+
+    /// 微信转账详情、对方还没收款（1280×2781）；店名和时间换过。
+    static let weChatTransferPending: [ScreenshotTextLine] = [
+        ocr("20:09イ", 0.107, 0.026, 0.161, 0.018),
+        ocr("待巷口面馆收款", 0.388, 0.251, 0.221, 0.017),
+        ocr("¥1.00", 0.362, 0.296, 0.269, 0.045),
+        ocr("1天内对方未收款，将退还给你。提醒对方收款", 0.177, 0.360, 0.640, 0.020),
+        ocr("转账时间", 0.069, 0.429, 0.133, 0.018),
+        ocr("2026年12月20日 20:08:59", 0.524, 0.430, 0.404, 0.016),
+        ocr("账单详情", 0.432, 0.914, 0.133, 0.017)
     ]
 
     /// 支付宝转账成功，下面是优惠券和外卖广告（921×2000）。

@@ -31,7 +31,7 @@ enum ScreenshotLocalResult: Equatable {
 /// 写入走 AI 记账同一个执行器（`VoiceToolExecutor.create`），余额联动、外币换算、校验都和 AI 记的一样；
 /// 页面上的金额按人民币理解，账本不是人民币时按本机汇率换算。
 /// 分类的顺序：用户亲手给这个商家定过的（`BookkeepingHabitStore`，包括「其他」）→ 页面上写的分类（支付宝「账单分类」，
-/// 「日用百货」这种太笼统的排到关键词后面，能问 AI 时不算准）→ 退款 → 关键词 → 转账、红包归人情 → 平台最常花在哪（「美团」归餐饮，算猜的）→ 其他。不看以前的流水：那里面分不出哪些是用户定的、哪些是猜的。
+/// 「日用百货」这种太笼统的排到关键词后面，能问 AI 时不算准）→ 退款 → 关键词 → 转账、红包归人情（能问 AI 时不算准）→ 平台最常花在哪（「美团」归餐饮，算猜的）→ 其他。不看以前的流水：那里面分不出哪些是用户定的、哪些是猜的。
 /// 账本里还没有截图里的那张卡或钱包时，先记到「不关联账户」，不从别的账户里扣（`ScreenshotNewAccount`）。
 /// 收支没看准、分类落到「其他」、账户没对准的照样记上，在变更的 `inferredFields` 里标出来，由调用方接着问用户。
 enum ScreenshotLocalBookkeeper {
@@ -105,11 +105,7 @@ enum ScreenshotLocalBookkeeper {
             // 只剩默认账户可用的算没把握；只有一个账户时没得选
             let hasAccountEvidence = target?.isMatched == true || newAccount != nil || merchantID != nil || walletID != nil
                 || accountCandidates.count == 1
-            // 转账、红包给了谁看得出、花在哪看不出，只有用户给这个人定过分类才算准
-            let hasCategoryEvidence = !category.isUnsure && !receipt.isDirectionUncertain && (
-                !receipt.isTransfer
-                    || habits.habit(forMerchant: receipt.merchant, isIncome: direction == .income)?.categoryKey == category.key
-            )
+            let hasCategoryEvidence = !category.isUnsure && !receipt.isDirectionUncertain
             let doubt: ScreenshotLocalDoubt? = if receipt.isDirectionUncertain {
                 .direction
             } else if !hasAccountEvidence {
@@ -231,7 +227,7 @@ enum ScreenshotLocalBookkeeper {
     /// 用户给这个商家来回换过分类的（什么都卖的商家），商家名说明不了买了什么：只看页面上写的分类和商品，看不出就问。
     ///
     /// - Returns: 分类 key；是不是猜的（按平台、太笼统的页面分类猜的，或兜底的）；是不是说不准、有 AI 时该问 AI 的
-    ///   （只有太笼统的页面分类，或什么都对不上、按「其他」兜底的）。
+    ///   （只有太笼统的页面分类、只看得出是转账，或什么都对不上、按「其他」兜底的）。
     static func categoryKey(
         for receipt: ScreenshotReceipt,
         direction: BookkeepingEntryType,
@@ -246,7 +242,7 @@ enum ScreenshotLocalBookkeeper {
         if let key = usable(habit?.categoryKey) { return (key, false, false) }
         let guesses = ScreenshotCategoryKeywords.guesses(for: receipt, isVarying: habit?.isCategoryVarying == true)
         if let guess = guesses.first(where: { usable($0.key) != nil }) {
-            return (guess.key, guess.isPlatformOnly || guess.isVague, guess.isVague)
+            return (guess.key, guess.isPlatformOnly || guess.isVague, guess.isUnsure)
         }
         return (BookkeepingCategoryKey.other, true, true)
     }
