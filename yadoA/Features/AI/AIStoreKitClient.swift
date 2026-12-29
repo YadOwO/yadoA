@@ -208,6 +208,9 @@ struct AIStoreTransaction: Sendable {
     /// 是否是用兑换码换来的交易。
     let isOfferCode: Bool
 
+    /// 是否没花钱（免费兑换码换来的）；打折的兑换码付了钱，不算。
+    let isFree: Bool
+
     /// 结束这笔交易；只能在服务端入账成功（或确定永远入不了账）之后调用，否则 StoreKit 不会再交付它。
     let finish: @Sendable () async -> Void
 
@@ -218,6 +221,7 @@ struct AIStoreTransaction: Sendable {
         signedTransaction: String,
         appAccountToken: UUID? = nil,
         isOfferCode: Bool = false,
+        isFree: Bool = false,
         finish: @escaping @Sendable () async -> Void
     ) {
         self.id = id
@@ -225,6 +229,7 @@ struct AIStoreTransaction: Sendable {
         self.signedTransaction = signedTransaction
         self.appAccountToken = appAccountToken
         self.isOfferCode = isOfferCode
+        self.isFree = isFree
         self.finish = finish
     }
 }
@@ -643,6 +648,7 @@ final class AIStoreKitClient: AIStoreKitProviding {
             signedTransaction: verification.jwsRepresentation,
             appAccountToken: transaction.appAccountToken,
             isOfferCode: transaction.offer?.type == .code,
+            isFree: transaction.price == 0,
             finish: { await transaction.finish() }
         )
     }
