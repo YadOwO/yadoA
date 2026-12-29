@@ -13,6 +13,9 @@ nonisolated struct ScreenshotAccountCandidate: Equatable, Sendable {
 
     /// 卡号后四位。
     var lastFourDigits: String?
+
+    /// 建这个账户的时刻，和用户定下习惯的时刻比先后。
+    var createdAt: Date?
 }
 
 /// 按截图里的付款方式对账户，规则和 AI 识别时一样：用户亲手定过的最准，其次卡号尾号，再是名字，最后按钱包别名。

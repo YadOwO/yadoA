@@ -646,6 +646,43 @@ struct ScreenshotLocalRecognitionTests {
         }
     }
 
+    @Test("付款方式记到了现金，后来才新建微信、招行卡：以后记到新建的账户；账户先有的仍照习惯记到现金")
+    func followsAccountCreatedAfterHabit() throws {
+        for isAccountNewer in [true, false] {
+            let dataContainer = try AccountDataContainer.inMemory()
+            let container = dataContainer.modelContainer
+            let createdAt = now.addingTimeInterval(isAccountNewer ? 60 : -60)
+            let cash = try insertAccount(.cash, template: nil, name: "现金", in: container)
+            let wechat = try insertAccount(
+                .virtualAccount, template: "virtualAccount.wechat", name: "微信", createdAt: createdAt, in: container
+            )
+            let credit = try insertAccount(
+                .creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", createdAt: createdAt, in: container
+            )
+            for method in ["微信", "招商银行信用卡(4412)"] {
+                habits.learnPaymentMethod(method, accountID: cash, transactionID: UUID(), source: .asked, at: now)
+            }
+            // 微信付款页没写付款方式，照旧标成猜的
+            let pages: [(lines: [ScreenshotTextLine], wallet: ScreenshotWallet, account: UUID, isGuess: Bool)] = [
+                (Self.weChatPaid, .wechat, wechat, true), (Self.alipayMeituan, .alipay, credit, false)
+            ]
+            for page in pages {
+                let result = ScreenshotLocalBookkeeper.record(
+                    lines: page.lines, wallet: page.wallet, habits: habits, container: container,
+                    locale: locale, calendar: calendar, now: now
+                )
+                guard case let .recorded(change, _, newAccount) = result else {
+                    Issue.record("没有记上：\(result)")
+                    continue
+                }
+                let transaction = try #require(try ModelContext(container).transaction(id: change.transactionID))
+                #expect(transaction.accountID == (isAccountNewer ? page.account : cash))
+                #expect(change.inferredFields.contains(.account) == (isAccountNewer && page.isGuess))
+                #expect(newAccount == nil)
+            }
+        }
+    }
+
     @Test("看颜色认钱包：微信绿的字、支付宝蓝的底；别家的绿色和没有颜色的不认")
     func detectsWalletByColor() async {
         func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> UIColor {
@@ -851,12 +888,13 @@ struct ScreenshotLocalRecognitionTests {
         name: String,
         lastFour: String? = nil,
         currencyCode: String = "CNY",
+        createdAt: Date? = nil,
         in container: ModelContainer
     ) throws -> UUID {
         let account = Account(
             id: UUID(), typeRawValue: type.rawValue, templateID: template, name: name,
             note: nil, lastFourDigits: lastFour, balance: 1000, currencyCode: currencyCode,
-            createdAt: now, updatedAt: now
+            createdAt: createdAt ?? now, updatedAt: now
         )
         let context = ModelContext(container)
         context.insert(account)

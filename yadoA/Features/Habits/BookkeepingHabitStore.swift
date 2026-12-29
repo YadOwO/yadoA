@@ -157,12 +157,18 @@ final class BookkeepingHabitStore {
         return stored.habits.first { $0.isEnabled && $0.key == key && $0.subject == .merchant(isIncome: isIncome) }
     }
 
-    /// 某种付款方式定过的账户；没定过、去掉了勾或总开关关着时为 nil。账户还能不能记由调用方判断。
+    /// 某种付款方式定过的账户；没定过、去掉了勾、总开关关着，或后来新建了它的账户（`BookkeepingHabit.isOutdated`）时为 nil。
+    /// 定过的账户还能不能记由调用方判断。
     ///
-    /// - Parameter method: 截图里的付款方式，例如「招商银行(9999)」。
-    func accountID(forPaymentMethod method: String) -> UUID? {
-        guard isEnabled, let key = BookkeepingHabitName.paymentMethod(method)?.key else { return nil }
-        return stored.habits.first { $0.isEnabled && $0.key == key && $0.subject == .paymentMethod }?.accountID
+    /// - Parameters:
+    ///   - method: 截图里的付款方式，例如「招商银行(9999)」。
+    ///   - accounts: 能记进去的账户。
+    func accountID(forPaymentMethod method: String, in accounts: [ScreenshotAccountCandidate]) -> UUID? {
+        guard isEnabled, let key = BookkeepingHabitName.paymentMethod(method)?.key,
+              let habit = stored.habits.first(where: { $0.isEnabled && $0.key == key && $0.subject == .paymentMethod }),
+              !habit.isOutdated(in: accounts)
+        else { return nil }
+        return habit.accountID
     }
 
     // MARK: - 学

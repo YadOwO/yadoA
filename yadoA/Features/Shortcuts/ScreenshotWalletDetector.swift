@@ -23,6 +23,12 @@ nonisolated enum ScreenshotWallet: String, Equatable, Sendable {
         }
     }
 
+    /// 按 `methodName` 找回是哪个钱包；不是微信、支付宝的名字时为 nil。
+    init?(methodName: String) {
+        guard let wallet = [Self.wechat, .alipay].first(where: { $0.methodName == methodName }) else { return nil }
+        self = wallet
+    }
+
     /// 一个账户是不是这个钱包：按模板认，自己起名的虚拟账户（「微信零钱」）按名字认。
     func isAccount(_ candidate: ScreenshotAccountCandidate) -> Bool {
         candidate.templateID == templateID

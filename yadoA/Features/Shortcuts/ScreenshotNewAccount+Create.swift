@@ -26,15 +26,14 @@ extension ScreenshotNewAccount {
         guard let newAccount = detect(paymentMethod: method, wallet: nil, in: candidates) else { return (calls, nil) }
 
         func isUsable(_ id: UUID) -> Bool { candidates.contains { $0.id == id } }
-        let remembered = habits.accountID(forPaymentMethod: method)
+        let remembered = habits.accountID(forPaymentMethod: method, in: candidates)
         input.inferredFields.removeAll { $0 == .account }
         if let remembered, remembered == Account.unlinkedID || isUsable(remembered) {
             input.accountId = remembered.uuidString
             return ([.createTransaction(id: id, input: input)], nil)
         }
-        let isWalletNameOnly = method == ScreenshotWallet.wechat.methodName || method == ScreenshotWallet.alipay.methodName
         input.inferredFields.append(.account)
-        if isWalletNameOnly,
+        if ScreenshotWallet(methodName: method) != nil,
            let merchantID = habits.habit(forMerchant: input.note, isIncome: input.type == .income)?.accountID,
            isUsable(merchantID) {
             input.accountId = merchantID.uuidString
