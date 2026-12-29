@@ -360,13 +360,19 @@ private struct HomeLedgerRule: View {
     }
 }
 
-/// 首页原生列表中的日期分组标题。
-private struct HomeOverviewDayHeader: View {
+/// 首页明细和日历里的日期标题：日期、星期、当天收支，下面压一条墨线。
+struct HomeOverviewDayHeader: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
 
     /// 当前日期组数据。
     let day: HomeOverviewDayPresentation
+
+    /// 是否在星期后面写上「今天」；首页明细按日期倒着排，不用写，日历里写。
+    var isToday = false
+
+    /// 自动化标识的前缀，后面接业务日。
+    var identifierPrefix = "home-day"
 
     var body: some View {
         VStack(spacing: 7) {
@@ -393,7 +399,7 @@ private struct HomeOverviewDayHeader: View {
         .padding(.top, 2)
         .textCase(nil)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("home-day-\(day.transactionDay)")
+        .accessibilityIdentifier("\(identifierPrefix)-\(day.transactionDay)")
     }
 
     /// 日期与星期并排，日期使用主文字色以便快速定位。
@@ -402,15 +408,24 @@ private struct HomeOverviewDayHeader: View {
             Text(day.formattedDate)
                 .font(.system(.callout, design: .serif, weight: .medium))
                 .foregroundStyle(.primary)
-            Text(day.formattedWeekday)
+            Text(weekday)
                 .font(.caption)
         }
     }
 
-    /// 当日收支摘要，数字等宽以便上下对齐。
+    /// 星期；是今天时后面跟一个「今天」。
+    private var weekday: String {
+        guard isToday else { return day.formattedWeekday }
+        return "\(day.formattedWeekday) · \(AccountLocalization.string("home.calendar.today", locale: locale))"
+    }
+
+    /// 当日收支摘要，数字等宽以便上下对齐；没有记账的日子（只在日历里会出现）不写两个 0。
+    @ViewBuilder
     private var summaryLabel: some View {
-        Text(daySummary)
-            .font(.caption.monospacedDigit())
+        if !day.rows.isEmpty {
+            Text(daySummary)
+                .font(.caption.monospacedDigit())
+        }
     }
 
     /// 当前日期组的收入和支出摘要。

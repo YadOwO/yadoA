@@ -73,7 +73,7 @@ final class HomeOverviewFlowUITests: XCTestCase {
     }
 
     @MainActor
-    func testFixtureShowsHomeDataAndMonthPickerCanCancel() throws {
+    func testFixtureShowsHomeDataAndCalendarOpensMonthPicker() throws {
         let app = launchHomeFixtureInEnglish()
 
         XCTAssertTrue(app.navigationBars["Ledger"].waitForExistence(timeout: 3))
@@ -84,12 +84,61 @@ final class HomeOverviewFlowUITests: XCTestCase {
         XCTAssertFalse(app.otherElements["home-details-empty"].exists)
 
         app.buttons["home-month-selector"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home-calendar-grid"].waitForExistence(timeout: 3))
+
+        app.buttons["home-calendar-month"].tap()
         XCTAssertTrue(app.navigationBars["Select Month"].waitForExistence(timeout: 3))
 
         let cancel = app.buttons["home-month-picker-cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 2))
         cancel.tap()
-        XCTAssertTrue(app.buttons["home-month-selector"].waitForExistence(timeout: 2))
+
+        let close = app.buttons["home-calendar-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 2))
+        close.tap()
+        XCTAssertTrue(app.buttons["home-month-selector"].wait(for: \.isHittable, toEqual: true, timeout: 3))
+    }
+
+    /// 在日历里翻到别的月份再关掉，首页停在翻到的那个月。
+    @MainActor
+    func testCalendarFlipsMonthAndHomeFollows() throws {
+        let app = launchHomeFixtureInEnglish()
+        let selector = app.buttons["home-month-selector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 3))
+        selector.tap()
+
+        let calendarMonth = app.buttons["home-calendar-month"]
+        XCTAssertTrue(calendarMonth.waitForExistence(timeout: 3))
+        app.buttons["home-calendar-next"].tap()
+        let nextMonth = monthLabel(offset: 1)
+        XCTAssertTrue(calendarMonth.wait(for: \.label, toEqual: nextMonth, timeout: 3))
+        XCTAssertTrue(app.buttons["home-calendar-today"].waitForExistence(timeout: 2))
+
+        app.buttons["home-calendar-close"].tap()
+        XCTAssertTrue(selector.wait(for: \.label, toEqual: nextMonth, timeout: 4))
+    }
+
+    /// 点日历下面的一笔，弹出和首页一样的半屏小票。
+    @MainActor
+    func testTappingCalendarEntryOpensQuickEdit() throws {
+        let app = launchHomeFixtureInEnglish()
+        let selector = app.buttons["home-month-selector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 3))
+        selector.tap()
+
+        // 夹具里本月的一笔记在 8 号，日历默认停在今天
+        let day = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'home-calendar-day-' AND identifier ENDSWITH '08'")
+        ).firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 3))
+        day.tap()
+
+        let entry = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'home-calendar-transaction-'")
+        ).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 3))
+        entry.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
+        XCTAssertTrue(app.textFields["quick-edit-amount"].waitForExistence(timeout: 3))
     }
 
     @MainActor
