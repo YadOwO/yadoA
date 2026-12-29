@@ -5,6 +5,7 @@ import SwiftUI
 /// 记账页明细最上面的一行：「11月这一罐盖好了　看看 ›」。
 ///
 /// 月初头三天提醒上个月的罐子盖好了；活动月份记满的那天起三天，提醒特别版封好了。看过那一罐就不再写。
+/// 特别版封好还送点数：登录了、还没领时改写「收下 100 点」，一直写到领了或领取结束，不受三天和看没看过的限制。
 /// 月初那句写过一次、用户没理会，以后每个月都不写，哪天自己打开过豆架再恢复：只想记账的人最多见到一次。
 /// 和订阅提示共用一个位置，同时只写一句，先后见 `HomeQueryContent`。
 struct BeanShelfHomeHint: Equatable {
@@ -14,6 +15,8 @@ struct BeanShelfHomeHint: Equatable {
         case closed
         /// 活动记满了，贴上了封条。
         case sealed
+        /// 贴上了封条，送的点数还没领。
+        case gift(points: Int)
     }
 
     /// 出现几天。
@@ -31,7 +34,10 @@ struct BeanShelfHomeHint: Equatable {
     /// 为什么写这一行。
     let kind: Kind
 
-    /// 今天要写哪一行，需要读哪段流水：月初读上个月，活动月份读这个月，平时什么都不读。
+    /// 送的点数一直没领、已经提醒过了：别的提示要写时让它们先写。
+    var yieldsToSubscriptions = false
+
+    /// 今天要写哪一行，需要读哪段流水：月初读上个月；活动罐子的点数还能领时读活动那个月；平时什么都不读。
     ///
     /// - Parameters:
     ///   - now: 现在。
@@ -40,17 +46,24 @@ struct BeanShelfHomeHint: Equatable {
     static func descriptor(now: Date = .now, calendar: Calendar = .current) -> FetchDescriptor<AccountTransaction> {
         let today = TransactionDay.encode(now, calendar: TransactionDay.gregorianCalendar(basedOn: calendar))
         guard let month = HomeMonth(value: today / 100) else { return emptyDescriptor }
+        let edition = BeanJarEdition.withGift(on: today)
         if today % 100 <= visibleDays {
             let previous = BillReportScope.month(month).previous
-            var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(
-                from: previous.startDay, through: previous.endDay
+            guard let edition, edition.canBeSealed(on: today) else {
+                var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(
+                    from: previous.startDay, through: previous.endDay
+                )
+                // 记过一笔就有一罐，不用全读
+                descriptor.fetchLimit = 1
+                return descriptor
+            }
+            let scope = BillReportScope.month(edition.month)
+            return AccountTransaction.bookkeepingEntriesDescriptor(
+                from: min(previous.startDay, scope.startDay), through: max(previous.endDay, scope.endDay)
             )
-            // 记过一笔就有一罐，不用全读
-            descriptor.fetchLimit = 1
-            return descriptor
         }
-        guard BeanJarEdition.edition(for: month) != nil else { return emptyDescriptor }
-        let scope = BillReportScope.month(month)
+        guard let edition else { return emptyDescriptor }
+        let scope = BillReportScope.month(edition.month)
         return AccountTransaction.bookkeepingEntriesDescriptor(from: scope.startDay, through: scope.endDay)
     }
 
@@ -68,14 +81,25 @@ struct BeanShelfHomeHint: Equatable {
     ///   - seenMonth: 看过的最晚一罐 `YYYYMM`。
     ///   - offeredMonth: 月初那句写过、还没被理会的一罐 `YYYYMM`；没有时为 0。
     ///   - today: 今天的 `YYYYMMDD`。
+    ///   - gift: 某个活动月份（`YYYY-MM`）封罐送的点数领过没有；没登录、还没查到时为 `nil`，这时只写「封好了」。
     /// - Returns: 要写的那一行；没有时为 `nil`。
     static func make(
         entries: [AccountTransaction],
         seenMonth: Int,
         offeredMonth: Int,
-        today: Int
+        today: Int,
+        gift: (String) -> AIJarGiftStatus? = { _ in nil }
     ) -> BeanShelfHomeHint? {
         guard let month = HomeMonth(value: today / 100) else { return nil }
+        let giftEdition = sealedEdition(entries: entries, today: today)
+        let giftStatus = giftEdition.flatMap { gift($0.gift.month) }
+        if let giftEdition, let giftStatus, giftStatus.isClaimable {
+            let isNew = giftEdition.month.value > seenMonth
+                && isJustSealed(giftEdition, entries: entries, today: today)
+            return BeanShelfHomeHint(
+                month: giftEdition.month, kind: .gift(points: giftStatus.points), yieldsToSubscriptions: !isNew
+            )
+        }
         if today % 100 <= visibleDays {
             let previous = BillReportScope.month(month).previous
             guard case let .month(previousMonth) = previous,
@@ -86,14 +110,37 @@ struct BeanShelfHomeHint: Equatable {
             else { return nil }
             return BeanShelfHomeHint(month: previousMonth, kind: .closed)
         }
-        guard let edition = BeanJarEdition.edition(for: month), month.value > seenMonth else { return nil }
-        let scope = BillReportScope.month(month)
-        let days = Set(entries.map { $0.transactionDay }.filter { scope.contains(day: $0) }).sorted()
-        guard days.count >= edition.requiredDays else { return nil }
-        // 记满的那一天起算三天；提前记了未来日期、第 10 天还没到时什么都不写
-        let sealedDay = days[edition.requiredDays - 1]
-        guard today >= sealedDay, today - sealedDay < visibleDays else { return nil }
+        guard let edition = BeanJarEdition.edition(for: month), month.value > seenMonth,
+              // 点数领过了就不再写
+              giftStatus?.isClaimed != true,
+              isJustSealed(edition, entries: entries, today: today)
+        else { return nil }
         return BeanShelfHomeHint(month: month, kind: .sealed)
+    }
+
+    /// 已经封好、送的点数还在能领的日子里的活动；没有时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - entries: `descriptor(now:calendar:)` 读到的流水。
+    ///   - today: 今天的 `YYYYMMDD`。
+    static func sealedEdition(entries: [AccountTransaction], today: Int) -> BeanJarEdition? {
+        guard let edition = BeanJarEdition.withGift(on: today),
+              let day = sealedDay(of: edition, entries: entries), today >= day
+        else { return nil }
+        return edition
+    }
+
+    /// 是不是刚封好：记满的那一天起算三天；提前记了未来日期、第 10 天还没到时不算。
+    private static func isJustSealed(_ edition: BeanJarEdition, entries: [AccountTransaction], today: Int) -> Bool {
+        guard today / 100 == edition.month.value, let day = sealedDay(of: edition, entries: entries) else { return false }
+        return today >= day && today - day < visibleDays
+    }
+
+    /// 活动月份记满的那一天 `YYYYMMDD`；没记满时为 `nil`。
+    private static func sealedDay(of edition: BeanJarEdition, entries: [AccountTransaction]) -> Int? {
+        let scope = BillReportScope.month(edition.month)
+        let days = Set(entries.map { $0.transactionDay }.filter { scope.contains(day: $0) }).sorted()
+        return days.count >= edition.requiredDays ? days[edition.requiredDays - 1] : nil
     }
 
     /// 看过一罐：盖好或封好的才算，还开着盖的不算（下个月初还要提醒它盖好了）。
@@ -104,6 +151,12 @@ struct BeanShelfHomeHint: Equatable {
     private static func markSeen(_ jar: BeanShelfJar, defaults: UserDefaults = .standard) {
         guard !jar.isCurrent || jar.isSealed, jar.month.value > defaults.integer(forKey: seenKey) else { return }
         defaults.set(jar.month.value, forKey: seenKey)
+    }
+
+    /// 还没领的点数；别的提示为 `nil`。
+    var claimablePoints: Int? {
+        guard case let .gift(points) = kind else { return nil }
+        return points
     }
 
     /// 月初那句写出来了，记下是哪一罐。特别版封好只会有一次，不用记。
@@ -155,7 +208,7 @@ struct BeanShelfHomeHintRow: View {
                     .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Text(text.string("bean.shelf.hint.open"))
+                Text(actionTitle)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 LedgerChevron()
@@ -166,7 +219,7 @@ struct BeanShelfHomeHintRow: View {
         .buttonStyle(.plain)
         // 自己画了右箭头，不再叠系统的
         .navigationLinkIndicatorVisibility(.hidden)
-        .accessibilityLabel(title)
+        .accessibilityLabel(hint.claimablePoints == nil ? title : "\(title), \(actionTitle)")
         .accessibilityIdentifier("home-bean-jar")
         .onAppear { hint.markOffered() }
     }
@@ -175,8 +228,16 @@ struct BeanShelfHomeHintRow: View {
     private var title: String {
         switch hint.kind {
         case .closed: AccountLocalization.formatted("bean.shelf.hint.closed", value: text.monthTitle(hint.month), locale: locale)
-        case .sealed: text.string("bean.shelf.hint.sealed")
+        case .sealed, .gift: text.string("bean.shelf.hint.sealed")
         }
+    }
+
+    /// 右边的「看看」；点数还没领时写「收下 100 点」，点进去封罐动画播完就能领。
+    private var actionTitle: String {
+        guard let points = hint.claimablePoints else { return text.string("bean.shelf.hint.open") }
+        return AccountLocalization.formatted(
+            "bean.shelf.hint.claim", value: points.formatted(.number.locale(locale)), locale: locale
+        )
     }
 
     /// 文案工具。

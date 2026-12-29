@@ -17805,6 +17805,30 @@
         }
       }
     },
+    "bean.shelf.hint.claim" : {
+      "comment" : "首页明细最上面一行的右边：特别版封好了，送的点数还没领；%@ 为点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collect %@ Points"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收下 %@ 点"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收下 %@ 點"
+          }
+        }
+      }
+    },
     "bean.shelf.hint.closed" : {
       "extractionState" : "manual",
       "localizations" : {

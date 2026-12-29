@@ -12,6 +12,14 @@ struct HomeView: View {
     /// 最多取一条收支，仅用于判断账本是否为空；搜索只覆盖收支，空账本时隐藏搜索入口。
     @Query private var anyBookkeepingEntry: [AccountTransaction]
 
+    /// 回到前台时重新决定豆架那一行读哪段流水：App 一直没退出、跨过了月初或活动开始的日子时，不会还停在旧的范围上。
+    @Environment(\.scenePhase) private var scenePhase
+
+    #if DEBUG
+    /// 「开发」页把这个月当作新年第一罐的开关；拨动后重新决定豆架那一行读哪段流水。
+    @AppStorage(BeanJarEditionDebug.storageKey) private var treatsMonthAsNewYearJar = false
+    #endif
+
     /// 长按流水选择“再记一笔”后，带着预填好的草稿进入新增页面。
     private let onRepeatEntry: (DiningExpenseDraft) -> Void
 
@@ -26,6 +34,11 @@ struct HomeView: View {
     }
 
     var body: some View {
+        // 读一下才会跟着重建下面的查询
+        let _ = scenePhase
+        #if DEBUG
+        let _ = treatsMonthAsNewYearJar
+        #endif
         HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
             .navigationTitle(AppTab.home.title(locale: locale))
             // 标题仅供返回按钮和辅助功能使用，导航栏中部由月份入口占据。
@@ -88,7 +101,7 @@ private struct HomeQueryContent: View {
     /// 预算：设了每月总预算时，本月的汇总框就是预算。
     @Query private var budgets: [SpendingBudget]
 
-    /// 月初看上个月有没有支出、活动月份看记了几天，决定写不写「11月这一罐盖好了」；平时是空的。
+    /// 月初看上个月有没有支出、活动月份看记了几天，决定写不写「11月这一罐盖好了」；封罐送的点数能领到哪天就读到哪天，平时是空的。
     @Query private var beanShelfEntries: [AccountTransaction]
 
     /// 在豆架上看过的最晚一罐，看过就不再提醒。
@@ -99,6 +112,9 @@ private struct HomeQueryContent: View {
 
     /// 当前账号的点数与礼包，看有没有能开的记账礼包；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
+
+    /// 登录状态，没登录时不查封罐送的点数；预览中没有注入时为 nil。
+    @Environment(AuthStore.self) private var authStore: AuthStore?
 
     /// 点数充值，开礼包时折算价值；预览中没有注入时为 nil。
     @Environment(AIPointsShop.self) private var aiPointsShop: AIPointsShop?
@@ -319,6 +335,15 @@ private struct HomeQueryContent: View {
             refreshToday()
         }
         .refreshesLedgerGift()
+        // 罐子封好了才查送的点数领过没有，没领过就在明细最上面写「收下 100 点」
+        .task(id: JarGiftTrigger(
+            month: sealedJarGiftMonth,
+            isAuthenticated: authStore?.isAuthenticated == true,
+            isActive: scenePhase == .active
+        )) {
+            guard let sealedJarGiftMonth, authStore?.isAuthenticated == true, scenePhase == .active else { return }
+            await aiPoints?.refreshJarGift(month: sealedJarGiftMonth)
+        }
         .fullScreenCover(item: $openingLedgerGift) { gift in
             CheckInGiftOpeningView(
                 gift: gift,
@@ -327,6 +352,23 @@ private struct HomeQueryContent: View {
                 onClose: { openingLedgerGift = nil }
             )
         }
+    }
+
+    /// 什么变了要重新查封罐送的点数。
+    private struct JarGiftTrigger: Equatable {
+        /// 已经封好、还在能领的日子里的活动月份；没有时为 nil。
+        let month: String?
+        /// 是否登录着。
+        let isAuthenticated: Bool
+        /// 是否在前台。
+        let isActive: Bool
+    }
+
+    /// 已经封好、还在能领的日子里的活动月份，`YYYY-MM`；没有时为 nil。
+    private var sealedJarGiftMonth: String? {
+        BeanShelfHomeHint.sealedEdition(
+            entries: beanShelfEntries, today: TransactionDay.encode(.now, calendar: environmentCalendar)
+        )?.gift.month
     }
 
     /// 日子换了才更新 `today`，同一天里回到前台不用重新算首页。
@@ -480,7 +522,7 @@ extension HomeQueryContent {
         return gift
     }
 
-    /// 明细最上面那一句「11月这一罐盖好了」。看的是本月，或月初打开时停在刚盖好的那个月才写。
+    /// 明细最上面那一句「11月这一罐盖好了」，或封好以后「收下 100 点」。看的是本月，或月初打开时停在刚盖好的那个月才写。
     ///
     /// 同时只写一句：今天、明天要扣费的订阅更急，让它先写；其余的订阅提示让给豆架，过三天或看过就还回去。
     ///
@@ -491,14 +533,18 @@ extension HomeQueryContent {
     private func beanShelfHint(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> BeanShelfHomeHint? {
         if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
         let today = TransactionDay.encode(.now, calendar: environmentCalendar)
+        let isSignedIn = authStore?.isAuthenticated == true
         let hint = BeanShelfHomeHint.make(
             entries: beanShelfEntries,
             seenMonth: seenBeanJarMonth,
             offeredMonth: offeredBeanJarMonth,
-            today: today
+            today: today,
+            // 登录失效后 `AIPointsStore` 里可能还留着上一个账号的状态，没登录就不看
+            gift: { isSignedIn ? aiPoints?.jarGiftStatus(month: $0) : nil }
         )
         guard let hint,
-              month.value == today / 100 || month == hint.month
+              month.value == today / 100 || month == hint.month,
+              !hint.yieldsToSubscriptions || subscriptionHint == nil
         else { return nil }
         return hint
     }
