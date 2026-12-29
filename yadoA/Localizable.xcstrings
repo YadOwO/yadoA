@@ -32199,6 +32199,30 @@
         }
       }
     },
+    "developer.app.resetCalendarGuide" : {
+      "comment" : "开发页：首页日历引导重新弹一次",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Calendar Guide Again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日历引导重新弹一次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日曆引導重新彈一次"
+          }
+        }
+      }
+    },
     "developer.app.version" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36912,6 +36936,78 @@
         }
       }
     },
+    "home.calendar.guide.hold" : {
+      "comment" : "首页日历引导：按住顶部月份",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch and hold to switch months."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住，直接换月份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住，直接換月份。"
+          }
+        }
+      }
+    },
+    "home.calendar.guide.tap" : {
+      "comment" : "首页日历引导：点一下顶部月份",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to see your balance for each day."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点一下，看每天的结余。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下，看每天的結餘。"
+          }
+        }
+      }
+    },
+    "home.calendar.guide.title" : {
+      "comment" : "首页日历引导小卡的标题，从顶部月份上弹出",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Calendar Is Here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里有日历了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡有日曆了"
+          }
+        }
+      }
+    },
     "home.calendar.next_month" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37356,6 +37452,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "午餐花了多少？"
+          }
+        }
+      }
+    },
+    "home.month.menu.other" : {
+      "comment" : "按住首页顶部月份弹出的列表最后一项，打开年月滚轮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Month…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他月份…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他月份…"
           }
         }
       }

@@ -186,6 +186,12 @@ struct DeveloperView: View {
                     ScreenshotFreeTrial.shared.resetForTesting()
                 }
                 .accessibilityIdentifier("developer-reset-screenshot-trial")
+                // 首页顶部月份上弹一次的日历引导；这个月记满 3 天才弹
+                Button(text("developer.app.resetCalendarGuide")) {
+                    UserDefaults.standard.removeObject(forKey: HomeCalendarGuideCard.seenKey)
+                    AppToastCenter.shared.show(.success(text("developer.budget.done")))
+                }
+                .accessibilityIdentifier("developer-reset-calendar-guide")
                 // 管理后台发的公告；示例写死在 App 里，不联网、不上报、不真的发礼物
                 Button(text("developer.app.previewAnnouncement.feature")) {
                     AnnouncementStore.shared.presentPreview(.previewFeature)

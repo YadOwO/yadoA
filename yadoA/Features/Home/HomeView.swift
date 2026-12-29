@@ -143,6 +143,18 @@ private struct HomeQueryContent: View {
     /// 是否打开日历；换月、看某一天都在里面。
     @State private var isCalendarPresented = false
 
+    /// 是否打开年月滚轮：按住顶部月份、选「其他月份」时用，不经过日历。
+    @State private var isMonthPickerPresented = false
+
+    /// 是否正从顶部月份上弹出日历引导。
+    @State private var isCalendarGuidePresented = false
+
+    /// 日历引导看过没有，只弹一次；自己打开过日历也算看过。
+    @AppStorage(HomeCalendarGuideCard.seenKey) private var didSeeCalendarGuide = false
+
+    /// 预算引导看过没有；设了预算、还没看过时让它先弹。
+    @AppStorage(HomeBudgetGuideCard.seenKey) private var didSeeBudgetGuide = false
+
     /// 在日历里点了一笔、正在半屏小票里修改的流水；小票由日历弹出，收起日历时一并清空。
     @State private var calendarQuickEdit: HomeQuickEditRequest?
 
@@ -228,11 +240,21 @@ private struct HomeQueryContent: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                // 与月份投影里的标题同一写法，标题只取决于月份本身
-                HomeMonthSelectorButton(
-                    formattedMonth: activeMonth.formatted(locale: locale, calendar: environmentCalendar)
-                ) {
-                    isCalendarPresented = true
+                HomeMonthSelectorMenu(
+                    month: activeMonth,
+                    today: today,
+                    onOpenCalendar: {
+                        didSeeCalendarGuide = true
+                        isCalendarPresented = true
+                    },
+                    onSelectMonth: { selectedMonth = $0 },
+                    onPickOtherMonth: { isMonthPickerPresented = true }
+                )
+                .popover(isPresented: $isCalendarGuidePresented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                    HomeCalendarGuideCard { isCalendarGuidePresented = false }
+                        // 真正弹出来才算看过，弹不出来下次还有机会
+                        .onAppear { didSeeCalendarGuide = true }
+                        .presentationCompactAdaptation(.popover)
                 }
             }
         }
@@ -266,7 +288,7 @@ private struct HomeQueryContent: View {
         .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in
             openWidgetQuickEditIfNeeded(animated: true)
         }
-        // 日历开着时从小组件打开别的页面，先收起日历，免得挡住
+        // 日历或年月滚轮开着时从小组件打开别的页面，先收起来，免得挡住
         .onChange(of: widgetRouter.pageOpenCount) { _, _ in
             closeCalendarForWidget()
         }
@@ -288,6 +310,18 @@ private struct HomeQueryContent: View {
                     isCalendarPresented = false
                 }
             )
+        }
+        .sheet(isPresented: $isMonthPickerPresented, onDismiss: { openWidgetQuickEditIfNeeded(animated: false) }) {
+            NavigationStack {
+                HomeMonthPickerView(
+                    initialMonth: activeMonth,
+                    onCancel: { isMonthPickerPresented = false },
+                    onConfirm: { month in
+                        isMonthPickerPresented = false
+                        selectedMonth = month
+                    }
+                )
+            }
         }
         .alert(
             text("bookkeeping.delete.title"),
@@ -390,20 +424,25 @@ private struct HomeQueryContent: View {
         editableTransactionIDs: Set<UUID>,
         activeMonth: HomeMonth
     ) -> some View {
-        GeometryReader { geometry in
+        let budget = BudgetMonthStatus(
+            budget: budgets.first(where: \.isTotal)?.amount,
+            month: activeMonth,
+            spent: monthPresentation.expenseTotal,
+            todaySpent: monthPresentation.expenseTotal(on: TransactionDay.encode(today, calendar: environmentCalendar)),
+            now: today,
+            calendar: environmentCalendar
+        )
+        let isCalendarGuideDue = isVisible && scenePhase == .active && HomeCalendarGuideCard.isDue(
+            didSee: didSeeCalendarGuide,
+            recordedDays: monthPresentation.dayGroups.count,
+            awaitsBudgetGuide: budget != nil && !didSeeBudgetGuide
+        )
+
+        return GeometryReader { geometry in
             VStack(spacing: 0) {
                 let header = HomeOverviewHeader(
                     monthPresentation: monthPresentation,
-                    budget: BudgetMonthStatus(
-                        budget: budgets.first(where: \.isTotal)?.amount,
-                        month: activeMonth,
-                        spent: monthPresentation.expenseTotal,
-                        todaySpent: monthPresentation.expenseTotal(
-                            on: TransactionDay.encode(today, calendar: environmentCalendar)
-                        ),
-                        now: today,
-                        calendar: environmentCalendar
-                    ),
+                    budget: budget,
                     areAmountsVisible: $areAmountsVisible
                 )
                 // 关了自动续费的会员到期前 7 天，汇总框上面放一张「留下来」小卡；没有时不占位置
@@ -474,6 +513,23 @@ private struct HomeQueryContent: View {
                 }
             }
         }
+        .task(id: isCalendarGuideDue) {
+            guard isCalendarGuideDue else { return }
+            await presentCalendarGuide()
+        }
+    }
+
+    /// 首页站稳以后从顶部月份上弹出日历引导。
+    ///
+    /// 这时有别的弹层、正在说话、或刚记完一笔还在播提示时不弹，下次回到首页再看；UI 自动化里不弹，免得挡住用例。
+    private func presentCalendarGuide() async {
+        guard !LaunchPopupTiming.isUITesting,
+              (try? await Task.sleep(for: .milliseconds(1200))) != nil,
+              LaunchPopupTiming.isScreenFree,
+              !voice.input.isRecording, !voice.input.isFinishing, !voice.isProcessing,
+              rowMarks.isEmpty
+        else { return }
+        isCalendarGuidePresented = true
     }
 }
 
@@ -525,6 +581,7 @@ extension HomeQueryContent {
     /// 明细最上面那一句「11月这一罐盖好了」，或封好以后「收下 100 点」。看的是本月，或月初打开时停在刚盖好的那个月才写。
     ///
     /// 同时只写一句：今天、明天要扣费的订阅更急，让它先写；其余的订阅提示让给豆架，过三天或看过就还回去。
+    /// 点数一直没领时这一句会留着，过了三天或看过以后让所有订阅提示先写。
     ///
     /// - Parameters:
     ///   - month: 正在看的月份。
@@ -751,6 +808,12 @@ extension HomeQueryContent {
     /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
     private func openWidgetQuickEditIfNeeded(animated: Bool) {
         guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
+        isCalendarGuidePresented = false
+        // 年月滚轮开着时同样弹不出小票：先收起来，收完再回到这里
+        if isMonthPickerPresented {
+            isMonthPickerPresented = false
+            return
+        }
         // 日历还开着时弹不出小票：先收起日历，收完再回到这里；日历里正改着一笔时不打断它
         if isCalendarPresented, calendarQuickEdit == nil {
             isCalendarPresented = false
@@ -777,8 +840,10 @@ extension HomeQueryContent {
         }
     }
 
-    /// 小组件要打开别的页面时收起日历；日历里正改着一笔时不收，免得丢掉改到一半的内容。
+    /// 小组件要打开别的页面时收起年月滚轮和日历；日历里正改着一笔时不收，免得丢掉改到一半的内容。
     private func closeCalendarForWidget() {
+        isCalendarGuidePresented = false
+        isMonthPickerPresented = false
         guard isCalendarPresented, calendarQuickEdit == nil else { return }
         isCalendarPresented = false
     }
