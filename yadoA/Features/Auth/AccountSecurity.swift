@@ -376,6 +376,8 @@ nonisolated enum AccountReauthenticationResult: Equatable, Sendable {
     case succeeded
 
     /// 用户关掉了托管页，凭证不变。
+    ///
+    /// 例外：打开托管页前排队等待期间登录已失效时也是它，这时凭证已经清掉，托管页不会打开。
     case cancelled
 
     /// 托管页里登录的是另一个账号；为了不让本机数据和别的账号混在一起，已退出登录，需要重新登录。

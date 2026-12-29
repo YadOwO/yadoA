@@ -103,13 +103,16 @@ final class AuthStore {
     }
 
     /// 启动时没能打开钥匙串的，回到前台时再读一次凭证，免得明明登录着却显示没登录；其他情况什么都不做。
-    func reloadCredentialsIfUnread() {
-        guard isCredentialUnread, !isBusy, !client.isAuthenticated, StoredRefreshToken.read() != .unreadable else { return }
+    ///
+    /// - Returns: true 表示这次补读了凭证，调用方要接着重做启动时的大陆账号隐私政策同意检查。
+    func reloadCredentialsIfUnread() -> Bool {
+        guard isCredentialUnread, !isBusy, !client.isAuthenticated, StoredRefreshToken.read() != .unreadable else { return false }
         isCredentialUnread = false
         client = Self.makeClientMatchingStoredCredentials()
         clientEndpoint = AuthConfig.endpoint
         isAuthenticated = client.isAuthenticated
         profile = Self.readProfile(from: client)
+        return true
     }
 
     /// 发起登录，弹出 Logto 托管的登录 / 注册页。
@@ -349,7 +352,8 @@ final class AuthStore {
     ///   - requiringStepUp: 是否要求 step-up（附带 `stepUpExtraParams`）。
     ///   - requiringFreshLogin: 是否要求托管页重新登录（附带 `freshLoginExtraParams`），ID token 会带新的 `auth_time`；
     ///     注销前验证身份时为 true，默认 false。
-    /// - Returns: 结果；用户关掉托管页时为 `.cancelled`，凭证不变。
+    /// - Returns: 结果；用户关掉托管页时为 `.cancelled`，凭证不变。排队等待期间登录已失效时也返回 `.cancelled`，
+    ///   这时凭证已经清掉，不会打开托管页。
     func reauthenticate(requiringStepUp: Bool, requiringFreshLogin: Bool = false) async -> AccountReauthenticationResult {
         guard isNetworkAllowed(), !isBusy, let originalUserID = userID else { return .cancelled }
         isBusy = true
@@ -360,6 +364,8 @@ final class AuthStore {
         }
         // 等已经在换的 token 换完：它晚于登录成功回来的话，会用旧登录的 refresh token 盖掉新的
         await tokenGate.exclusively {}
+        // 等待期间，排在前面的刷新可能发现登录已失效、清掉了凭证（客户端可能已按默认地区重建），不能再用它打开托管页
+        guard userID == originalUserID else { return .cancelled }
 
         var extraParams: [String: String] = [:]
         if requiringStepUp {

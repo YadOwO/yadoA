@@ -81,7 +81,8 @@ final class PrivacyAgreementStore {
 
     /// 启动时登录的账号在广州服务器上：系统地区不是中国大陆也要先同意（见 `requiresAgreement(isSignedIn:serverRegion:)`）。
     ///
-    /// 只在 App 启动、还没发任何请求时调用（`yadoAApp.init` 建好 `AuthStore` 之后），不在使用中途打开，
+    /// 只在 App 启动、还没发任何请求时调用（`yadoAApp.init` 建好 `AuthStore` 之后）；启动时没读出来的凭证
+    /// 在回到前台时补读成功后，也会调用一次。本次使用中新登录时不打开，
     /// 免得同意卡突然盖住登录后的同步询问和引导；登录后的下一次启动起生效。
     func requireAgreementForMainlandAccount() {
         requiresAgreement = true
