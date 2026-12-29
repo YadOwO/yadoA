@@ -51,6 +51,9 @@ final class HomeMonthMenu {
     /// 选中以后等对钩写完再收起。
     @ObservationIgnored private var closeTask: Task<Void, Never>?
 
+    /// 打开这次小卡时是否开着「减弱动态效果」。
+    @ObservationIgnored private var reducesMotion = false
+
     /// 按住时列出的月份：从本月往前，新的在上。
     ///
     /// - Parameters:
@@ -80,6 +83,7 @@ final class HomeMonthMenu {
     func open(months: [HomeMonth], reducesMotion: Bool = false) {
         isPressing = false
         guard !isOpen, !months.isEmpty else { return }
+        self.reducesMotion = reducesMotion
         let layout = HomeMonthMenuLayout(
             container: containerFrame, title: titleFrame, rowHeight: rowHeight, maxMonthCount: months.count
         )
@@ -110,9 +114,17 @@ final class HomeMonthMenu {
         let index = layout.rowIndex(at: location)
         guard index != focusedIndex else { return }
         if index != nil, ticks { haptics.play(.selection) }
-        // 从一行滑到另一行时灰底跟着走；刚进来、滑出去时原地淡入淡出
+        // 从一行滑到另一行时灰底跟着走（减弱动态效果时直接跳过去）；刚进来、滑出去时原地淡入淡出
         let moves = index != nil && focusedIndex != nil
-        withAnimation(moves ? .snappy(duration: 0.18) : .easeOut(duration: 0.12)) { focusedIndex = index }
+        let animation: Animation?
+        if !moves {
+            animation = .easeOut(duration: 0.12)
+        } else if !reducesMotion {
+            animation = .snappy(duration: 0.18)
+        } else {
+            animation = nil
+        }
+        withAnimation(animation) { focusedIndex = index }
     }
 
     /// 手指松开：停在哪一行就选哪一行；不在小卡上时留着小卡，还能再点。
@@ -131,7 +143,7 @@ final class HomeMonthMenu {
         guard isOpen, pickedItem == nil, items.indices.contains(index) else { return }
         let item = items[index]
         haptics.play(.commit)
-        withAnimation(.easeOut(duration: 0.2)) { pickedItem = item }
+        withAnimation(reducesMotion ? nil : .easeOut(duration: 0.2)) { pickedItem = item }
         guard item != .other else { return close() }
         closeTask = Task { [weak self] in
             guard (try? await Task.sleep(for: .milliseconds(230))) != nil else { return }
@@ -243,11 +255,8 @@ struct HomeMonthSelector: View {
         let title = month.formatted(locale: locale, calendar: calendar)
         HomeMonthSelectorLabel(formattedMonth: title, isOpen: menu.isOpen)
             // 按着时慢慢沉下去，弹出小卡的那一刻弹回来
-            .scaleEffect(menu.isPressing && !reduceMotion ? 0.94 : 1)
-            .animation(
-                menu.isPressing ? .easeOut(duration: 0.28) : .spring(response: 0.32, dampingFraction: 0.5),
-                value: menu.isPressing
-            )
+            .scaleEffect(pressScale)
+            .animation(pressAnimation, value: menu.isPressing)
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
@@ -265,6 +274,14 @@ struct HomeMonthSelector: View {
                 AccessibilityNotification.ScreenChanged().post()
             }
             .accessibilityIdentifier("home-month-selector")
+    }
+
+    /// 标题的缩放：按着时缩小一点，减弱动态效果时不缩。
+    private var pressScale: CGFloat { menu.isPressing && !reduceMotion ? 0.94 : 1 }
+
+    /// 缩放的动画：按下时慢慢沉，松开时弹回来。
+    private var pressAnimation: Animation {
+        menu.isPressing ? .easeOut(duration: 0.28) : .spring(response: 0.32, dampingFraction: 0.5)
     }
 
     /// 手指走到了哪一步。
@@ -297,6 +314,9 @@ struct HomeMonthSelector: View {
 /// 盖在首页上的一层：小卡从标题下面弹出来，碰到别处就收起；没打开时不挡任何操作。
 struct HomeMonthMenuOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 两栏展开时右栏正显示的页面；收成一栏时为 nil。
+    @Environment(\.tabRouteSelection) private var selectedRoute
 
     /// 一行的高度，跟着字号走。
     @ScaledMetric(relativeTo: .body) private var rowHeight = HomeMonthMenuLayout.standardRowHeight
@@ -345,6 +365,8 @@ struct HomeMonthMenuOverlay: View {
             }
         }
         .onDisappear { menu.close() }
+        // 两栏时打开别的页面只换右栏，这一页不会消失，要在这里收起小卡
+        .onChange(of: selectedRoute) { _, _ in menu.close() }
     }
 
     /// 小卡从标题那里长出来、缩回去；减少动态效果时只淡入淡出。

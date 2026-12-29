@@ -115,7 +115,8 @@ struct HomeMonthMenuTests {
         probe.recognizer.touchesMoved([touch], with: UIEvent())
         probe.recognizer.touchesEnded([touch], with: UIEvent())
         probe.recognizer.reset()
-        #expect(probe.events == [.pressed, .tapped])
+        let expected: [HoldAndSlideRecognizer.Event] = [.pressed, .tapped]
+        #expect(probe.events == expected)
     }
 
     @Test("按住以后抖一下不算滑，挪开了才报位置，松手带上最后的位置")
@@ -130,9 +131,10 @@ struct HomeMonthMenuTests {
         probe.recognizer.touchesMoved([touch], with: UIEvent())
         touch.point.y = 150
         probe.recognizer.touchesEnded([touch], with: UIEvent())
-        #expect(probe.events == [
+        let expected: [HoldAndSlideRecognizer.Event] = [
             .pressed, .held, .slid(CGPoint(x: 200, y: 140)), .released(CGPoint(x: 200, y: 150))
-        ])
+        ]
+        #expect(probe.events == expected)
     }
 
     @Test("按住以后一直没挪就松手，不带位置")
@@ -142,7 +144,8 @@ struct HomeMonthMenuTests {
         probe.recognizer.touchesBegan([touch], with: UIEvent())
         probe.recognizer.completeHold()
         probe.recognizer.touchesEnded([touch], with: UIEvent())
-        #expect(probe.events == [.pressed, .held, .released(nil)])
+        let expected: [HoldAndSlideRecognizer.Event] = [.pressed, .held, .released(nil)]
+        #expect(probe.events == expected)
     }
 
     @Test("还没弹出就滑走、被系统打断都只作废一次，之后按够时间也不弹")
@@ -155,7 +158,8 @@ struct HomeMonthMenuTests {
         probe.recognizer.completeHold()
         probe.recognizer.touchesEnded([touch], with: UIEvent())
         probe.recognizer.reset()
-        #expect(probe.events == [.pressed, .cancelled])
+        let expected: [HoldAndSlideRecognizer.Event] = [.pressed, .cancelled]
+        #expect(probe.events == expected)
     }
 
     // MARK: - 夹具
