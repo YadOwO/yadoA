@@ -487,7 +487,8 @@ enum FinanceSchemaV4: VersionedSchema {
 /// （`AccountTransaction.counterpartAmount`），支持外币账户。
 ///
 /// 两个都是可空字段，从 V4 轻量迁移即可，老账户都是普通账户、老转账都是同币种。
-/// V6 改了订阅，订阅引用 `FinanceSchemaV3.UserSubscription` 冻结的副本；其余直接引用顶层模型。
+/// V6 改了订阅，订阅引用 `FinanceSchemaV3.UserSubscription` 冻结的副本；V9 改了流水，流水冻结成本枚举里的嵌套类
+/// `FinanceSchemaV5.AccountTransaction`（V5 到 V8 四版里一样）；其余直接引用顶层模型。
 enum FinanceSchemaV5: VersionedSchema {
     /// 版本号，比 V4 的 12.0.0 大。
     static let versionIdentifier = Schema.Version(13, 0, 0)
@@ -496,7 +497,7 @@ enum FinanceSchemaV5: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         [
             Account.self,
-            AccountTransaction.self,
+            FinanceSchemaV5.AccountTransaction.self,
             BookkeepingPreference.self,
             BookkeepingCategory.self,
             RecurringRule.self,
@@ -510,13 +511,79 @@ enum FinanceSchemaV5: VersionedSchema {
     static var schema: Schema {
         Schema(versionedSchema: Self.self)
     }
+
+    /// V5 到 V8 的账户流水，只用于迁移和迁移测试建旧库，禁止修改字段。
+    ///
+    /// 照抄 V9 改动前顶层 `AccountTransaction` 的存储属性：有跨币种转账的转入金额，没有退款金额。
+    @Model
+    final class AccountTransaction {
+        @Attribute(.unique) var id: UUID
+        var accountID: UUID
+        var typeRawValue: String
+        var categoryRawValue: String?
+        var amount: Decimal?
+        var balanceBefore: Decimal?
+        var balanceAfter: Decimal?
+        var balanceDelta: Decimal?
+        var counterpartAccountID: UUID?
+        var currencyCode: String
+        var transactionDay: Int
+        var note: String?
+        var savedAt: Date
+        var recurringRuleID: UUID?
+        var originalAmount: Decimal?
+        var originalCurrencyCode: String?
+        var exchangeRate: Decimal?
+        var counterpartAmount: Decimal?
+
+        init(
+            id: UUID,
+            accountID: UUID,
+            typeRawValue: String,
+            categoryRawValue: String?,
+            amount: Decimal?,
+            balanceBefore: Decimal?,
+            balanceAfter: Decimal?,
+            balanceDelta: Decimal?,
+            counterpartAccountID: UUID?,
+            currencyCode: String,
+            transactionDay: Int,
+            note: String?,
+            savedAt: Date,
+            recurringRuleID: UUID? = nil,
+            originalAmount: Decimal? = nil,
+            originalCurrencyCode: String? = nil,
+            exchangeRate: Decimal? = nil,
+            counterpartAmount: Decimal? = nil
+        ) {
+            self.id = id
+            self.accountID = accountID
+            self.typeRawValue = typeRawValue
+            self.categoryRawValue = categoryRawValue
+            self.amount = amount
+            self.balanceBefore = balanceBefore
+            self.balanceAfter = balanceAfter
+            self.balanceDelta = balanceDelta
+            self.counterpartAccountID = counterpartAccountID
+            self.currencyCode = currencyCode
+            self.transactionDay = transactionDay
+            self.note = note
+            self.savedAt = savedAt
+            self.recurringRuleID = recurringRuleID
+            self.originalAmount = originalAmount
+            self.originalCurrencyCode = originalCurrencyCode
+            self.exchangeRate = exchangeRate
+            self.counterpartAmount = counterpartAmount
+        }
+    }
 }
 
 /// 本地财务库第六版：订阅加开始日（`UserSubscription.startDay`）和价格变化（`UserSubscription.priceHistoryData`），
 /// 供详情页算累计已付、列出涨价记录。
 ///
 /// 两个都是可空字段，从 V5 轻量迁移即可，老订阅都没填开始日、没有价格变化。
-/// V7 改了订阅（加试用结束日），订阅冻结成本枚举里的嵌套类 `FinanceSchemaV6.UserSubscription`；其余直接引用顶层模型。
+/// V7 改了订阅（加试用结束日），订阅冻结成本枚举里的嵌套类 `FinanceSchemaV6.UserSubscription`；
+/// V9 改了流水，流水引用 `FinanceSchemaV5.AccountTransaction`；其余直接引用顶层模型。
 enum FinanceSchemaV6: VersionedSchema {
     /// 版本号，比 V5 的 13.0.0 大。
     static let versionIdentifier = Schema.Version(14, 0, 0)
@@ -525,7 +592,7 @@ enum FinanceSchemaV6: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         [
             Account.self,
-            AccountTransaction.self,
+            FinanceSchemaV5.AccountTransaction.self,
             BookkeepingPreference.self,
             BookkeepingCategory.self,
             RecurringRule.self,
@@ -606,7 +673,8 @@ enum FinanceSchemaV6: VersionedSchema {
 /// 本地财务库第七版：订阅加试用结束日（`UserSubscription.trialEndDay`），
 /// 记下曾经是试用的订阅哪天结束试用，算累计已付时跳过试用期，不再把试用开始那天当成一次推算扣费。
 ///
-/// 只加一个可空字段，从 V6 轻量迁移即可，老订阅没有试用结束日，仍按原样推算。V8 只新增模型，所以本版本仍直接引用顶层模型。
+/// 只加一个可空字段，从 V6 轻量迁移即可，老订阅没有试用结束日，仍按原样推算。V8 只新增模型；
+/// V9 改了流水，流水引用 `FinanceSchemaV5.AccountTransaction`；其余直接引用顶层模型。
 enum FinanceSchemaV7: VersionedSchema {
     /// 版本号，比 V6 的 14.0.0 大。
     static let versionIdentifier = Schema.Version(15, 0, 0)
@@ -615,7 +683,7 @@ enum FinanceSchemaV7: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         [
             Account.self,
-            AccountTransaction.self,
+            FinanceSchemaV5.AccountTransaction.self,
             BookkeepingPreference.self,
             BookkeepingCategory.self,
             RecurringRule.self,
@@ -633,12 +701,40 @@ enum FinanceSchemaV7: VersionedSchema {
 
 /// 本地财务库第八版：新增每月预算（`SpendingBudget`）。
 ///
-/// 只多一个模型，原有模型都没改，从 V7 轻量迁移即可。它是当前最新版本，`models` 直接引用顶层模型。
+/// 只多一个模型，原有模型都没改，从 V7 轻量迁移即可。V9 改了流水，流水引用 `FinanceSchemaV5.AccountTransaction`；其余直接引用顶层模型。
 enum FinanceSchemaV8: VersionedSchema {
     /// 版本号，比 V7 的 15.0.0 大。
     static let versionIdentifier = Schema.Version(16, 0, 0)
 
-    /// 本版本包含的全部顶层模型：V7 的 8 个加上预算。
+    /// 本版本包含的全部模型：V7 的 8 个加上预算；流水是冻结的副本。
+    static var models: [any PersistentModel.Type] {
+        [
+            Account.self,
+            FinanceSchemaV5.AccountTransaction.self,
+            BookkeepingPreference.self,
+            BookkeepingCategory.self,
+            RecurringRule.self,
+            SyncLedgerEntry.self,
+            AIChatTurnRecord.self,
+            UserSubscription.self,
+            SpendingBudget.self,
+        ]
+    }
+
+    /// 本版本的 Schema 实例，供容器配置和迁移测试建库使用。
+    static var schema: Schema {
+        Schema(versionedSchema: Self.self)
+    }
+}
+
+/// 本地财务库第九版：流水加退款金额（`AccountTransaction.refundedAmount`），支持在原来那笔支出上记退款。
+///
+/// 只加一个可空字段，从 V8 轻量迁移即可，老流水都没有退款。它是当前最新版本，`models` 直接引用顶层模型。
+enum FinanceSchemaV9: VersionedSchema {
+    /// 版本号，比 V8 的 16.0.0 大。
+    static let versionIdentifier = Schema.Version(17, 0, 0)
+
+    /// 本版本包含的全部顶层模型，与 V8 是同样的 9 个。
     static var models: [any PersistentModel.Type] {
         [
             Account.self,
@@ -675,6 +771,7 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             FinanceSchemaV6.self,
             FinanceSchemaV7.self,
             FinanceSchemaV8.self,
+            FinanceSchemaV9.self,
         ]
     }
 
@@ -695,6 +792,8 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: FinanceSchemaV6.self, toVersion: FinanceSchemaV7.self),
             // V8 只新增预算模型，轻量迁移
             .lightweight(fromVersion: FinanceSchemaV7.self, toVersion: FinanceSchemaV8.self),
+            // V9 只给流水加一个可空字段（退款金额），轻量迁移
+            .lightweight(fromVersion: FinanceSchemaV8.self, toVersion: FinanceSchemaV9.self),
         ]
     }
 }

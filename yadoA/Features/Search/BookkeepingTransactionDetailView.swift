@@ -273,6 +273,22 @@ private struct BookkeepingTransactionDetailQueryContent: View {
                 )
                 .accessibilityIdentifier("bookkeeping-detail-category")
 
+                // 有退款的写清付了多少、退了多少，上面的大字金额是实际花的
+                if let paidAmountText = presentation.paidAmountText {
+                    LedgerField(
+                        title: AccountLocalization.string("expense.refund.paid", locale: locale),
+                        value: paidAmountText
+                    )
+                    .accessibilityIdentifier("bookkeeping-detail-paid-amount")
+                }
+                if let refundedAmountText = presentation.refundedAmountText {
+                    LedgerField(
+                        title: AccountLocalization.string("expense.refund.refunded", locale: locale),
+                        value: refundedAmountText
+                    )
+                    .accessibilityIdentifier("bookkeeping-detail-refunded-amount")
+                }
+
                 // 外币记的账写出原币金额和记账时锁定的汇率，上面的大字金额是折算后的主货币
                 if let originalAmountText = presentation.originalAmountText {
                     LedgerField(

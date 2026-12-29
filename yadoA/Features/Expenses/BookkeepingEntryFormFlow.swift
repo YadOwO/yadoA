@@ -26,6 +26,18 @@ protocol BookkeepingEntryFormFlow: ObservableObject {
     /// 选的外币和汇率；为空表示按主货币记。
     var formForeignCurrency: ForeignCurrencySelection? { get }
 
+    /// 能不能记退款：只有编辑已有的一笔时可以，新记一笔和周期记账没有。
+    var supportsRefund: Bool { get }
+
+    /// 「退了」一栏的金额字符，和金额同一种币；没点开退款时为 `nil`。
+    var formRefundText: String? { get }
+
+    /// 填的退款；没填或填了 0 时为 `nil`。
+    var formRefundedAmount: Decimal? { get }
+
+    /// 退款之后实际花的钱；金额没填好、退的比付的多时为 `nil`。
+    var formNetAmount: Decimal? { get }
+
     /// 当前是否正在保存。
     var isSaving: Bool { get }
 
@@ -65,8 +77,24 @@ protocol BookkeepingEntryFormFlow: ObservableObject {
     /// 写入外币的汇率（本机后来取到了汇率，或用户手改了主货币金额）；没选外币时忽略。
     func updateExchangeRate(_ rate: Decimal)
 
+    /// 接收「退了」一栏的输入，规则和金额一样；传空字符串即点开还没填。
+    func updateRefundText(_ refundText: String, decimalSeparator: String, fractionDigits: Int)
+
     /// 执行一次显式保存，仅在持久化成功后调用 `onSaved`。
     func submit(onSaved: @escaping @MainActor () -> Void) async
+}
+
+/// 不能记退款的流程（新记一笔、周期记账）用的默认实现。
+extension BookkeepingEntryFormFlow {
+    var supportsRefund: Bool { false }
+
+    var formRefundText: String? { nil }
+
+    var formRefundedAmount: Decimal? { nil }
+
+    var formNetAmount: Decimal? { nil }
+
+    func updateRefundText(_ refundText: String, decimalSeparator: String, fractionDigits: Int) {}
 }
 
 /// 新增记账流程：分类需要用户明确确认。
@@ -112,6 +140,14 @@ extension DiningExpenseEditFlow: BookkeepingEntryFormFlow {
 
     var formNote: String { draft.note }
 
+    var supportsRefund: Bool { true }
+
+    var formRefundText: String? { draft.refundText }
+
+    var formRefundedAmount: Decimal? { draft.refundedAmount }
+
+    var formNetAmount: Decimal? { draft.netAmount }
+
     var isEntryRemoved: Bool { isTransactionRemoved }
 
     func selectEntryType(_ entryType: BookkeepingEntryType) {
@@ -136,6 +172,9 @@ extension DiningExpenseEditFlow: BookkeepingEntryFormFlow {
         update {
             $0.foreignCurrency = selection
             $0.amountText = AmountExpression.droppingFractionDigits(from: $0.amountText, fractionDigits: fractionDigits)
+            $0.refundText = $0.refundText.map {
+                AmountExpression.droppingFractionDigits(from: $0, fractionDigits: fractionDigits)
+            }
         }
     }
 

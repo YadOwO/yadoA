@@ -173,6 +173,12 @@ nonisolated struct SyncRemoteRecord: Decodable, Equatable, Sendable {
         SyncEntityType(rawValue: entityTypeRawValue)
     }
 
+    /// 是不是记了退款的流水（内容里有 `BackupTransaction.refundedAmount`）。
+    var carriesRefund: Bool {
+        guard entityType == .transaction, case let .object(fields)? = payload else { return false }
+        return fields[BackupTransaction.CodingKeys.refundedAmount.rawValue] != nil
+    }
+
     private enum CodingKeys: String, CodingKey {
         case entityType, recordId, modifiedAt, isDeleted, payload, serverVersion
     }

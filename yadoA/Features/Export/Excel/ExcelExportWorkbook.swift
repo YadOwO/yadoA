@@ -55,6 +55,9 @@ nonisolated struct ExcelExportEntryRow: Equatable, Sendable {
 
     /// 外币记账的原币币种；普通记录为 nil。
     var originalCurrencyCode: String?
+
+    /// 这笔支出退回来的金额，币种和用户填的一致（外币记录是原币）；`amount`、`originalAmount` 已经是退款之后的。没有退款为 nil。
+    var refundedAmount: Decimal? = nil
 }
 
 /// 账户表的一行。「不关联账户」不出现在账户表里。
@@ -141,6 +144,7 @@ nonisolated struct ExcelExportText: Equatable, Sendable {
             "excel_export.column.original_currency",
             "excel_export.column.to_amount",
             "excel_export.column.to_currency",
+            "excel_export.column.refunded",
         ].map(text)
         accountHeaders = [
             "excel_export.account_column.name",
@@ -166,8 +170,8 @@ nonisolated struct ExcelExportText: Equatable, Sendable {
 
 /// 把读出来的明细和账户排成两张工作表：「明细」和「账户」。纯值计算，在后台线程调用。
 nonisolated enum ExcelExportWorkbook {
-    /// 明细表各列的宽度：日期、类型、金额、币种、分类、账户、转入账户、备注、原币金额、原币币种、转入金额、转入币种。
-    static let entryColumnWidths: [Double] = [12, 12, 14, 8, 12, 20, 20, 32, 14, 12, 14, 12]
+    /// 明细表各列的宽度：日期、类型、金额、币种、分类、账户、转入账户、备注、原币金额、原币币种、转入金额、转入币种、已退款。
+    static let entryColumnWidths: [Double] = [12, 12, 14, 8, 12, 20, 20, 32, 14, 12, 14, 12, 14]
 
     /// 账户表各列的宽度：名称、类型、币种、余额 / 欠款、计入净资产、状态、备注。
     static let accountColumnWidths: [Double] = [24, 12, 8, 16, 12, 10, 32]
@@ -228,6 +232,7 @@ nonisolated enum ExcelExportWorkbook {
             textCell(entry.originalCurrencyCode),
             numberCell(entry.counterpartAmount),
             textCell(entry.counterpartCurrencyCode),
+            numberCell(entry.refundedAmount),
         ]
     }
 

@@ -6,7 +6,7 @@ import Foundation
 /// 搜索都只用它；这里的原币信息只用来显示，以及改原币金额时按锁定的汇率重算主货币金额。
 /// 汇率的意思是「1 原币 = 多少主货币」。规则见 `docs/rules/multi-currency-rules.md`。
 nonisolated struct ForeignAmount: Hashable, Sendable {
-    /// 大于零的原币金额，最多两位小数（无小数的币种是整数）。
+    /// 大于零的原币金额，最多两位小数（无小数的币种是整数）；全额退款的支出是 0。
     let amount: Decimal
 
     /// 原币的 ISO 4217 代码，和主货币不同。
@@ -25,8 +25,9 @@ nonisolated struct ForeignAmount: Hashable, Sendable {
     ///   - amount: 原币金额，必须大于零。
     ///   - currencyCode: 原币代码，必须是三位大写字母。
     ///   - rate: 汇率，必须大于零。
-    init?(amount: Decimal?, currencyCode: String?, rate: Decimal?) {
-        guard let amount, amount > 0,
+    ///   - allowsZero: 原币金额能不能是 0；只有全额退款的支出传 `true`。
+    init?(amount: Decimal?, currencyCode: String?, rate: Decimal?, allowsZero: Bool = false) {
+        guard let amount, amount > 0 || (allowsZero && amount == 0),
               let currencyCode, BookkeepingCurrency.isWellFormed(currencyCode),
               let rate, rate > 0
         else { return nil }
@@ -126,10 +127,12 @@ nonisolated struct ForeignCurrencySelection: Hashable, Sendable {
 
     /// 配上原币金额后的原币信息；没有汇率或金额不合法时为 `nil`。
     ///
-    /// - Parameter amount: 表单里填的原币金额。
+    /// - Parameters:
+    ///   - amount: 表单里填的原币金额；有退款时是退款之后的。
+    ///   - allowsZero: 原币金额能不能是 0；只有全额退款的支出传 `true`。
     /// - Returns: 可以保存的原币信息。
-    func foreignAmount(amount: Decimal?) -> ForeignAmount? {
-        ForeignAmount(amount: amount, currencyCode: currencyCode, rate: rate)
+    func foreignAmount(amount: Decimal?, allowsZero: Bool = false) -> ForeignAmount? {
+        ForeignAmount(amount: amount, currencyCode: currencyCode, rate: rate, allowsZero: allowsZero)
     }
 }
 

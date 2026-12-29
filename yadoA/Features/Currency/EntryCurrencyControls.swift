@@ -40,6 +40,9 @@ struct EntryCurrencyControls: View {
     /// 用户填了主货币金额，反算出的新汇率。
     let onUpdateRate: (Decimal) -> Void
 
+    /// 点「有退款」；为空时不显示这个入口。
+    var onAddRefund: (() -> Void)? = nil
+
     @State private var isPresentingPicker = false
     /// 是否打开外币记账的会员功能演示。
     @State private var isPresentingFeaturePreview = false
@@ -51,7 +54,16 @@ struct EntryCurrencyControls: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            currencyButton
+            HStack(spacing: 6) {
+                currencyButton
+                if let onAddRefund {
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.2))
+                        .frame(width: 1, height: 11)
+                        .accessibilityHidden(true)
+                    refundButton(onAddRefund)
+                }
+            }
             if let selection {
                 conversionLine(selection)
             }
@@ -134,6 +146,20 @@ struct EntryCurrencyControls: View {
         )
         .accessibilityHint(lockedCurrencyCode == nil ? "" : text("currency.entry.locked_hint"))
         .accessibilityIdentifier("\(identifierPrefix)-currency")
+    }
+
+    /// 「有退款」：和币种按钮一样的灰色小字，用不到的人不会被它打扰。
+    private func refundButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(text("expense.refund.add"))
+                .font(.system(.footnote, design: .serif, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 44, minHeight: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("\(identifierPrefix)-add-refund")
     }
 
     /// 折算说明：有汇率时是「≈ 主货币金额 · 1 外币 = 汇率 主货币」，没有时是提示。点它填主货币金额。

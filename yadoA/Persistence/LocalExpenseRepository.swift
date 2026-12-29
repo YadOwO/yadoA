@@ -236,7 +236,10 @@ final class LocalExpenseRepository {
         transaction.amount = replacement.amount
         transaction.transactionDay = replacement.transactionDay
         transaction.note = replacement.note
-        transaction.setForeignAmount(replacement.foreignAmount)
+        // 先取原币再写退款：全退的外币支出原币金额是 0，靠退款金额才认得出来
+        let foreign = replacement.foreignAmount
+        transaction.refundedAmount = replacement.refund?.amount
+        transaction.setForeignAmount(foreign)
     }
 
     /// 原子删除一笔收支，并撤销其对当前账户余额的影响；不允许删除调整快照。
@@ -287,9 +290,14 @@ final class LocalExpenseRepository {
         let accountCode = account.balanceCurrencyCode
         let foreign = transaction.foreignAmount
         guard foreign?.currencyCode != accountCode else { return }
+        // 有退款的按退款之前付的钱折算，再按同样的比例拆出退款：全退的金额是 0，直接折算不出汇率
+        let refund = transaction.refund
+        let paidForeign = refund.flatMap { refund in
+            foreign.flatMap { ForeignAmount(amount: refund.paidAmount, currencyCode: $0.currencyCode, rate: $0.rate) }
+        } ?? foreign
         let fitted = ForeignAmount.fitted(
-            mainAmount: amount,
-            foreign: foreign,
+            mainAmount: transaction.paidLedgerAmount(amount),
+            foreign: paidForeign,
             accountCurrencyCode: accountCode,
             mainCurrencyCode: transaction.currencyCode
         ) { from, to in
@@ -297,7 +305,22 @@ final class LocalExpenseRepository {
             return ExchangeRateStore.shared.rate(from: from, to: to)
         }
         guard let fitted else { throw ExpenseRepositoryError.exchangeRateUnavailable(accountCode) }
-        transaction.setForeignAmount(fitted)
+        guard let refund else {
+            transaction.setForeignAmount(fitted)
+            return
+        }
+        let refunded = min(
+            ForeignAmount.rounded(
+                refund.amount * fitted.amount / refund.paidAmount,
+                fractionDigits: BookkeepingCurrency.inputFractionDigits(for: accountCode)
+            ),
+            fitted.amount
+        )
+        // 退款太小、折过去舍入成零时当作没有退款
+        transaction.refundedAmount = refunded > 0 ? refunded : nil
+        transaction.setForeignAmount(ForeignAmount(
+            amount: fitted.amount - refunded, currencyCode: fitted.currencyCode, rate: fitted.rate, allowsZero: true
+        ))
     }
 
     /// 修改与删除共用的合法收支边界，拒绝币种和账本币种不一致的流水以及损坏载荷。

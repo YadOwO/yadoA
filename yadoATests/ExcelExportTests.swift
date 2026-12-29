@@ -281,6 +281,7 @@ struct ExcelExportTests {
             .empty,
             .number(100),
             .text("USD"),
+            .empty,
         ]
         #expect(cells == expected)
         #expect(cells.count == text.entryHeaders.count)

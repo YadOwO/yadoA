@@ -895,8 +895,13 @@ private struct AccountTransactionHistoryRow: View {
 
     /// 已带明确正负方向的本地化 CNY 金额。
     private var amount: some View {
-        Text(presentation.formattedAmount)
-            .font(.system(.body, design: .serif).monospacedDigit())
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(presentation.formattedAmount)
+                .font(.system(.body, design: .serif).monospacedDigit())
+            if let refundText = presentation.refundText {
+                EntryRefundCaption(text: refundText)
+            }
+        }
     }
 }
 
