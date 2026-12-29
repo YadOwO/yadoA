@@ -31,7 +31,7 @@ struct HomeCalendarPresentationTests {
     @Test("按住月份列出最近六个月，从本月往前，跨年也对")
     func listsRecentMonths() throws {
         let day = try #require(calendar.date(from: DateComponents(year: 2027, month: 2, day: 28)))
-        let months = HomeMonthSelectorMenu.recentMonths(today: day, calendar: calendar)
+        let months = HomeMonthMenu.recentMonths(today: day, calendar: calendar)
         #expect(months.map(\.value) == [202_702, 202_701, 202_612, 202_611, 202_610, 202_609])
     }
 

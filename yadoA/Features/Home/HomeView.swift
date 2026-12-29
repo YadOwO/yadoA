@@ -143,6 +143,9 @@ private struct HomeQueryContent: View {
     /// 是否打开日历；换月、看某一天都在里面。
     @State private var isCalendarPresented = false
 
+    /// 按住顶部月份弹出的小卡；这一层只传给标题和小卡，自己不读，手指滑动时首页不用重算。
+    @State private var monthMenu = HomeMonthMenu()
+
     /// 是否打开年月滚轮：按住顶部月份、选「其他月份」时用，不经过日历。
     @State private var isMonthPickerPresented = false
 
@@ -238,17 +241,27 @@ private struct HomeQueryContent: View {
                 }
             }
         }
+        // 按住顶部月份弹出的小卡，盖在明细和语音卡片上面
+        .overlay {
+            HomeMonthMenuOverlay(
+                menu: monthMenu,
+                month: activeMonth,
+                onSelectMonth: { selectedMonth = $0 },
+                onPickOtherMonth: { isMonthPickerPresented = true }
+            )
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                HomeMonthSelectorMenu(
+                HomeMonthSelector(
                     month: activeMonth,
                     today: today,
+                    menu: monthMenu,
                     onOpenCalendar: {
                         didSeeCalendarGuide = true
                         isCalendarPresented = true
                     },
-                    onSelectMonth: { selectedMonth = $0 },
-                    onPickOtherMonth: { isMonthPickerPresented = true }
+                    // 会按住了，引导要说的也就知道了
+                    onOpenMenu: { didSeeCalendarGuide = true }
                 )
                 .popover(isPresented: $isCalendarGuidePresented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
                     HomeCalendarGuideCard { isCalendarGuidePresented = false }
@@ -540,7 +553,7 @@ private struct HomeQueryContent: View {
               !didSeeCalendarGuide,
               LaunchPopupTiming.isScreenFree,
               !voice.input.isRecording, !voice.input.isFinishing, !voice.isProcessing,
-              rowMarks.isEmpty
+              rowMarks.isEmpty, !monthMenu.isOpen
         else { return }
         isCalendarGuidePresented = true
     }
@@ -822,6 +835,7 @@ extension HomeQueryContent {
     private func openWidgetQuickEditIfNeeded(animated: Bool) {
         guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
         isCalendarGuidePresented = false
+        monthMenu.close()
         // 年月滚轮开着时同样弹不出小票：先收起来，收完再回到这里
         if isMonthPickerPresented {
             isMonthPickerPresented = false
@@ -856,6 +870,7 @@ extension HomeQueryContent {
     /// 小组件要打开别的页面时收起年月滚轮和日历；日历里正改着一笔时不收，免得丢掉改到一半的内容。
     private func closeCalendarForWidget() {
         isCalendarGuidePresented = false
+        monthMenu.close()
         isMonthPickerPresented = false
         guard isCalendarPresented, calendarQuickEdit == nil else { return }
         isCalendarPresented = false

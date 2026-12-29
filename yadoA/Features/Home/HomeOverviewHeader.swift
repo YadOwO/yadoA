@@ -2,9 +2,12 @@ import SwiftData
 import SwiftUI
 
 /// 导航栏中部的月份：衬线字加一个向下的小箭头，首页和日历共用。
-private struct HomeMonthSelectorLabel: View {
+struct HomeMonthSelectorLabel: View {
     /// 当前语言环境下的月份标题。
     let formattedMonth: String
+
+    /// 首页按住弹出的小卡是否开着，开着时箭头朝上。
+    var isOpen = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -12,9 +15,13 @@ private struct HomeMonthSelectorLabel: View {
                 .font(.system(.headline, design: .serif))
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
+                // 换月时只有变了的数字滚过去
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.3), value: formattedMonth)
             Image(systemName: "chevron.down")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.accentColor)
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
                 .accessibilityHidden(true)
         }
         .frame(minHeight: 44)
@@ -44,80 +51,6 @@ struct HomeMonthSelectorButton: View {
             AccountLocalization.formatted("home.month.selector.accessibility", value: formattedMonth, locale: locale)
         )
         .accessibilityIdentifier(identifier)
-    }
-}
-
-/// 首页顶部的月份：点一下打开日历；按住弹出最近几个月，点一个直接换过去，不用先进日历。
-struct HomeMonthSelectorMenu: View {
-    @Environment(\.locale) private var locale
-    @Environment(\.calendar) private var calendar
-
-    /// 按住时列几个月，含本月。
-    static let recentMonthCount = 6
-
-    /// 首页正在看的月份。
-    let month: HomeMonth
-
-    /// 今天，从它往前列月份。
-    let today: Date
-
-    /// 点了一下：打开日历。
-    let onOpenCalendar: () -> Void
-
-    /// 按住后选了一个月。
-    let onSelectMonth: (HomeMonth) -> Void
-
-    /// 按住后要选更早的月份：打开年月滚轮。
-    let onPickOtherMonth: () -> Void
-
-    /// 按住时列出的月份：从本月往前，新的在上。
-    ///
-    /// - Parameters:
-    ///   - today: 今天。
-    ///   - calendar: 提供时区的日历。
-    static func recentMonths(today: Date, calendar: Calendar) -> [HomeMonth] {
-        let current = HomeMonth.containing(today, calendar: calendar)
-        return (0 ..< recentMonthCount).compactMap { current.adding(months: -$0, calendar: calendar) }
-    }
-
-    var body: some View {
-        Menu {
-            ForEach(Self.recentMonths(today: today, calendar: calendar), id: \.value) { recent in
-                Button {
-                    onSelectMonth(recent)
-                } label: {
-                    if recent == month {
-                        Label(title(recent), systemImage: "checkmark")
-                    } else {
-                        Text(title(recent))
-                    }
-                }
-            }
-            Divider()
-            Button(text("home.month.menu.other"), systemImage: "calendar", action: onPickOtherMonth)
-        } label: {
-            HomeMonthSelectorLabel(formattedMonth: title(month))
-        } primaryAction: {
-            onOpenCalendar()
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        // 列表从标题往下展开，本月一直在最上面
-        .menuOrder(.fixed)
-        .accessibilityLabel(
-            AccountLocalization.formatted("home.month.selector.accessibility", value: title(month), locale: locale)
-        )
-        .accessibilityIdentifier("home-month-selector")
-    }
-
-    /// 「2026年12月」，与月份投影里的标题同一写法。
-    private func title(_ month: HomeMonth) -> String {
-        month.formatted(locale: locale, calendar: calendar)
-    }
-
-    /// 按应用当前语言解析文案。
-    private func text(_ key: String) -> String {
-        AccountLocalization.string(key, locale: locale)
     }
 }
 
