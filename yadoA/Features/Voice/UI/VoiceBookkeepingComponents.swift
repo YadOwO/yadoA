@@ -112,7 +112,7 @@ struct VoiceMicAccessory: View {
         }
     }
 
-    /// 按住说话的区域：图标与文字加上透明触摸层。
+    /// 按住说话的区域：图标与文字，整块都能按住。
     private var holdArea: some View {
         HStack(spacing: 8) {
             if isBusy {
@@ -148,9 +148,9 @@ struct VoiceMicAccessory: View {
             voice.accessoryMinY = nil
         }
         .contentShape(Rectangle())
-        .overlay {
-            VoiceMicTouchArea(
-                isCircular: false,
+        // 附属栏里不能用 `VoiceMicTouchArea`：Tab Bar 自带的手势会取消交给 UIKit 控件的触摸
+        .gesture(
+            VoiceMicPressGesture(
                 onPressBegan: {
                     guard !isBusy, !controller.isPressing else { return false }
                     voice.beginPress(isSignedIn: authStore.isAuthenticated, locale: locale)
@@ -160,8 +160,7 @@ struct VoiceMicAccessory: View {
                 onPressEnded: { controller.pressEnded(onText: { voice.send($0) }) },
                 onPressCancelled: { controller.cancel() }
             )
-            .accessibilityHidden(true)
-        }
+        )
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: controller.isRecording)
         .appHaptic(.selection, trigger: controller.isCancelArmed)
         // 首次引导结束时豆子落到这里

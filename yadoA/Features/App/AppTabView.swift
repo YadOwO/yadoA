@@ -347,6 +347,10 @@ struct AppTabView: View {
     @State private var profileToast: AppToast?
     /// 语音记账的共享状态；麦克风可能在 Tab Bar 附属栏里，与各一级页面的会话卡片分属两处，由这里统一持有。
     @State private var voice = VoiceBookkeepingState()
+    /// 手指按着附属栏里的麦克风时，底部导航先不更新，见 `TabViewHold`。
+    @State private var tabViewHold = TabViewHold()
+    /// 松手后补上按住期间没做的更新时加一。
+    @State private var tabViewVersion = 0
     /// 余额走势的数据缓存，账户页、资产分析页和账户详情共用；切 Tab 时保留，回来不用重新汇总流水。
     @State private var balanceHistory = BalanceHistoryStore()
     /// 记账、账户、“我的”是否展开成两栏；由当前显示的两栏容器按可用宽度回报，几个 Tab 宽度相同，共用一个值。
@@ -455,12 +459,15 @@ struct AppTabView: View {
         // 麦克风在四个一级页面常显，进入二级页面时收起；离线模式（没同意隐私政策）下不显示
         .voiceMicAccessoryIfAvailable(isEnabled: isAtTabRoot && isNetworkAllowed, voice: voice)
         // 系统 Tab Bar 原地重排时图标与标题会错位，顺序变化时整体重建；
+        // 同意隐私政策、允许联网后也整体重建：iOS 26 上附属栏要是后来才补上，第一次按住麦克风时系统会把它拆掉重建，按着的这一下就断了。
         // 各导航路径保存在本视图，重建后仍然保留。
-        .id(startPage)
+        .id(TabViewIdentity(startPage: startPage, isNetworkAllowed: isNetworkAllowed))
     }
 
     var body: some View {
-        tabView
+        HeldTabView(content: tabView, hold: tabViewHold, version: tabViewVersion)
+            .equatable()
+            .modifier(TabViewHoldRelease(hold: tabViewHold, input: voice.input) { tabViewVersion += 1 })
         // 页面关掉以后才弹的轻提示，见 `AppToastCenter`
         .appToastCenterHost()
         // 会话、计时与弹层挂在 .id 外面，重排 Tab 时不会重建
@@ -833,6 +840,90 @@ struct AppTabView: View {
                 profilePath.append(route)
             })
         }
+    }
+}
+
+/// 底部导航的身份：其中一项变了就整体重建，见 `AppTabView.tabView`。
+private struct TabViewIdentity: Hashable {
+    /// 启动页面，决定 Tab 的顺序。
+    let startPage: AppStartPage
+
+    /// 是否允许联网，决定有没有麦克风附属栏。
+    let isNetworkAllowed: Bool
+}
+
+/// 手指按着附属栏里的麦克风时，让底部导航先不更新，松手后再补上。
+///
+/// iOS 26 上底部导航每更新一次（回到前台、点数或未读数刷新等），系统就把附属栏拆掉重建，按着的这一下随之中断；
+/// iOS 27 起附属栏一直是同一个，不用管。
+@MainActor
+private final class TabViewHold {
+    /// 按住说话的交互逻辑；由 `TabViewHoldRelease` 放进来。
+    weak var input: VoiceInputController?
+
+    /// 按住期间有没有跳过更新；松手后据此决定要不要补。
+    private(set) var hasSkippedUpdate = false
+
+    /// 这次更新要不要跳过。
+    func shouldSkipUpdate() -> Bool {
+        if #available(iOS 27, *) { return false }
+        guard VoiceMicPlacement.usesTabBarAccessory, input?.isPressing == true else { return false }
+        hasSkippedUpdate = true
+        return true
+    }
+
+    /// 取走跳过标记。
+    ///
+    /// - Returns: 按住期间跳过过更新时为 true。
+    func takeSkippedUpdate() -> Bool {
+        defer { hasSkippedUpdate = false }
+        return hasSkippedUpdate
+    }
+}
+
+/// 更新前先问 `TabViewHold` 的底部导航；只挡住 `AppTabView` 传下来的更新，各页面自己的状态和数据照常刷新。
+private struct HeldTabView<Content: View>: View, Equatable {
+    /// 底部导航本身。
+    let content: Content
+
+    /// 决定要不要先不更新。
+    let hold: TabViewHold
+
+    /// 松手后补更新时加一，让 `AppTabView` 重新算一遍内容。
+    let version: Int
+
+    var body: some View { content }
+
+    /// SwiftUI 据此决定要不要更新：按着麦克风时当作没变，其他时候一律更新。
+    ///
+    /// 在这里现查是否按着，不让 `AppTabView` 的 `body` 去读：否则按下本身就会引起一次更新。
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        guard Thread.isMainThread else { return false }
+        let hold = rhs.hold
+        return MainActor.assumeIsolated { hold.shouldSkipUpdate() }
+    }
+}
+
+/// 松开麦克风时，把按住期间跳过的更新补上。单独一个修饰符读按住状态，不牵动 `AppTabView`。
+///
+/// 不要改成垫在底部导航后面的视图（`background`）：iOS 27 上那样点 Tab 会切到旁边的页面。
+private struct TabViewHoldRelease: ViewModifier {
+    /// 记着有没有跳过更新。
+    let hold: TabViewHold
+
+    /// 按住说话的交互逻辑。
+    let input: VoiceInputController
+
+    /// 需要补更新时调用。
+    let onRelease: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { hold.input = input }
+            .onChange(of: input.isPressing) { _, isPressing in
+                guard !isPressing, hold.takeSkippedUpdate() else { return }
+                onRelease()
+            }
     }
 }
 
