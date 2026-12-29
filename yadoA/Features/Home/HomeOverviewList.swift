@@ -132,16 +132,16 @@ struct HomeOverviewList: View {
                 .scrollBounceBehavior(allowsBoundaryBounce ? .always : .basedOnSize)
                 .accessibilityIdentifier("home-details-scroll")
                 .onScrollGeometryChange(for: HomeMonthScrollInteraction.Pull?.self) { geometry in
-                    pull(for: geometry)
+                    pull(for: geometry, visibleHeight: containerGeometry.size.height)
                 } action: { _, pull in
                     interaction.update(pull)
                 }
                 .onScrollPhaseChange { oldPhase, phase, context in
                     if phase == .interacting {
                         interaction.beginDragging()
-                        interaction.update(pull(for: context.geometry))
+                        interaction.update(pull(for: context.geometry, visibleHeight: containerGeometry.size.height))
                     } else if oldPhase == .interacting {
-                        interaction.update(pull(for: context.geometry))
+                        interaction.update(pull(for: context.geometry, visibleHeight: containerGeometry.size.height))
                         interaction.endDragging()
                     }
                     if phase == .idle,
@@ -276,8 +276,20 @@ struct HomeOverviewList: View {
     }
 
     /// 把原生几何归约为离散的提示状态。
-    private func pull(for geometry: ScrollGeometry) -> HomeMonthScrollInteraction.Pull? {
-        HomeMonthScrollInteraction.pull(
+    ///
+    /// - Parameters:
+    ///   - geometry: 滚动容器的原生几何。
+    ///   - visibleHeight: 顶部汇总栏和底部栏之间的可视高度；空状态按它算边界，原因见 `HomeMonthScrollInteraction`。
+    private func pull(for geometry: ScrollGeometry, visibleHeight: CGFloat) -> HomeMonthScrollInteraction.Pull? {
+        guard !monthPresentation.isEmpty else {
+            return HomeMonthScrollInteraction.pull(
+                offsetY: geometry.contentOffset.y,
+                contentHeight: geometry.contentSize.height,
+                visibleHeight: visibleHeight,
+                topInset: geometry.contentInsets.top
+            )
+        }
+        return HomeMonthScrollInteraction.pull(
             offsetY: geometry.contentOffset.y,
             contentHeight: geometry.contentSize.height,
             containerHeight: geometry.containerSize.height,
