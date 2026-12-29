@@ -417,6 +417,194 @@ struct ScreenshotLocalRecognitionTests {
         #expect(ScreenshotRecognitionMode.current(defaults: defaults) == .ai)
     }
 
+    // MARK: - AI 识别先在本机看一遍
+
+    @Test("支付宝付款成功：商家在金额下面那行的左边；写了付款方式、优惠券的金额不算")
+    func parsesAlipayPaidPage() throws {
+        let receipt = try #require(ScreenshotReceiptParser.parse(Self.alipayPaid))
+        #expect(receipt.amount == Decimal(string: "26.10"))
+        #expect(receipt.merchant == "美团")
+        #expect(receipt.paymentMethod == "招商银行信用卡 (4412)")
+        #expect(ScreenshotReceiptParser.pageDoubt(about: receipt, in: Self.alipayPaid) == nil)
+    }
+
+    @Test("页面没读懂的整张交给 AI：提现、退款、两个一样醒目的金额、两遍认的数不一样、没有小数")
+    func reportsDoubtsOnThePage() throws {
+        func doubt(_ lines: [ScreenshotTextLine]) throws -> ScreenshotLocalDoubt? {
+            ScreenshotReceiptParser.pageDoubt(about: try #require(ScreenshotReceiptParser.parse(lines)), in: lines)
+        }
+        #expect(try doubt(Self.weChatPaid) == nil)
+        #expect(try doubt(Self.alipayMeituan) == nil)
+        // 转账给人读得懂，只是看不出花在哪
+        #expect(try doubt(Self.weChatTransfer) == nil)
+        #expect(try doubt(Self.weChatPaid + [line("零钱提现", 0.30, 0.60, 0.20, 0.018)]) == .unsupported)
+        #expect(try doubt(Self.weChatPaid + [line("已退款", 0.30, 0.60, 0.20, 0.018)]) == .unsupported)
+        #expect(try doubt(Self.alipayPaid + [line("¥18.00", 0.35, 0.60, 0.29, 0.036)]) == .amount)
+        func replacingHero(_ change: (inout ScreenshotTextLine) -> Void) -> [ScreenshotTextLine] {
+            Self.weChatPaid.map { item in
+                var item = item
+                if item.text == "¥9.90" { change(&item) }
+                return item
+            }
+        }
+        #expect(try doubt(replacingHero { $0.isAmountDisputed = true }) == .amount)
+        #expect(try doubt(replacingHero { $0.text = "¥990" }) == .amount)
+        #expect(ScreenshotReceiptParser.isOwnTransfer(in: [line("零钱提现", 0.30, 0.20, 0.20, 0.018)]))
+        #expect(!ScreenshotReceiptParser.isOwnTransfer(in: Self.alipayTransfer))
+    }
+
+    @Test("样样有依据才记：微信付款页记到微信账户、账户标成猜的；认不出是哪个 App 或看不出花在哪就不记")
+    func recordsOnlyWhenCertain() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        let wechat = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: container)
+        let credit = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
+        func record(_ lines: [ScreenshotTextLine], _ wallet: ScreenshotWallet?) -> ScreenshotLocalResult {
+            ScreenshotLocalBookkeeper.record(
+                lines: lines, wallet: wallet, onlyIfCertain: true, habits: habits, container: container,
+                locale: locale, calendar: calendar, now: now
+            )
+        }
+        #expect(record([], nil) == .uncertain(.notPaymentPage, known: nil))
+        guard case let .uncertain(.account, noAccount?) = record(Self.weChatPaid, nil),
+              case let .uncertain(.category, noCategory?) = record(Self.alipayPaid, .alipay),
+              case let .uncertain(.category, transfer?) = record(Self.weChatTransfer, .wechat)
+        else {
+            Issue.record("读懂了页面、只差一项时应带上认准的几项")
+            return
+        }
+        #expect(noAccount.accountID == nil)
+        #expect(noAccount.categoryKey == ExpenseCategory.dining.rawValue)
+        #expect(noCategory.accountID == credit)
+        #expect(!noCategory.isAccountGuessed)
+        #expect(noCategory.amount == Decimal(string: "26.10"))
+        #expect(noCategory.type == .expense)
+        #expect(noCategory.categoryKey == nil)
+        #expect(noCategory.merchant == "美团")
+        #expect(transfer.accountID == wechat)
+        #expect(transfer.isAccountGuessed)
+        #expect(transfer.categoryKey == nil)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<AccountTransaction>()) == 0)
+
+        guard case let .recorded(change, _) = record(Self.weChatPaid, .wechat) else {
+            Issue.record("微信付款页应直接记上")
+            return
+        }
+        let transaction = try #require(try ModelContext(container).transaction(id: change.transactionID))
+        #expect(transaction.accountID == wechat)
+        #expect(transaction.categoryRawValue == ExpenseCategory.dining.rawValue)
+        #expect(transaction.amount == Decimal(string: "9.90"))
+        #expect(change.inferredFields == [.account])
+    }
+
+    @Test("看颜色认钱包：微信绿的字、支付宝蓝的底；别家的绿色和没有颜色的不认")
+    func detectsWalletByColor() async {
+        func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> UIColor {
+            UIColor(red: red / 255, green: green / 255, blue: blue / 255, alpha: 1)
+        }
+        let status = [line("支付成功", 0.40, 0.077, 0.22, 0.022)]
+        func detect(_ text: UIColor, on background: UIColor) async -> ScreenshotWallet? {
+            await ScreenshotWalletDetector.detect(paidPage(text: text, background: background), lines: status)
+        }
+        #expect(await detect(color(7, 193, 96), on: .white) == .wechat)
+        #expect(await detect(color(7, 193, 96), on: color(35, 35, 35)) == .wechat)
+        #expect(await detect(.white, on: color(22, 119, 255)) == .alipay)
+        // 系统绿的成功页是别的 App；支付宝的蓝色只当字、不当底时也不算
+        #expect(await detect(color(52, 199, 89), on: .white) == nil)
+        #expect(await detect(color(22, 119, 255), on: .white) == nil)
+        #expect(await detect(.black, on: .white) == nil)
+        #expect(await ScreenshotWalletDetector.detect(paidPage(text: color(7, 193, 96), background: .white), lines: []) == nil)
+    }
+
+    /// 付款成功页的顶部：在「支付成功」的位置画几道竖条当作笔画。
+    private func paidPage(text: UIColor, background: UIColor) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 400, height: 860)
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            background.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            text.setFill()
+            for index in 0..<8 { context.fill(CGRect(x: 160 + index * 11, y: 68, width: 4, height: 16)) }
+        }
+    }
+
+    @Test("选了 AI 识别：本机有把握的直接记，没登录也行；拿不准的照旧走 AI，不碰账本")
+    func aiModeRecordsLocallyWhenCertain() async throws {
+        let suite = "screenshot-local-first-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let guardian = ScreenshotDuplicateGuard(defaults: defaults)
+        let dataContainer = try AccountDataContainer.inMemory()
+        _ = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: dataContainer.modelContainer)
+        func record(_ image: Data, _ lines: [ScreenshotTextLine]) async throws -> ScreenshotAutoBookkeepingOutcome {
+            try await ScreenshotAutoBookkeeper.record(
+                image,
+                dependencies: ScreenshotAutoBookkeepingDependencies(),
+                duplicates: guardian,
+                mode: .ai,
+                habits: habits,
+                openContainer: { dataContainer },
+                recognizeText: { _ in lines }
+            )
+        }
+        let image = imageData()
+        guard case let .recorded(message, transactionID, _) = try await record(image, Self.alipayMeituan) else {
+            Issue.record("有把握的应直接记上")
+            return
+        }
+        #expect(message.contains("美团"))
+        guard case let .duplicate(_, duplicateID) = try await record(image, Self.alipayMeituan) else {
+            Issue.record("同一张截图应提示重复")
+            return
+        }
+        #expect(duplicateID == transactionID)
+
+        // 拿不准的走到 AI 那一步；没登记登录状态，改为打开 App
+        #expect(try await record(imageData(color: .systemRed), Self.weChatTransfer) == .needsApp(nil))
+        #expect(try ModelContext(dataContainer.modelContainer).fetchCount(FetchDescriptor<AccountTransaction>()) == 1)
+    }
+
+    @Test("AI 改不了认准的几项：金额、收支、账户用本机的，分类用 AI 的；多记的、转账都不要")
+    func knownFieldsOverrideAI() throws {
+        let account = UUID()
+        let known = ScreenshotKnownFields(
+            amount: try #require(Decimal(string: "26.10")), type: .expense, accountID: account, isAccountGuessed: false,
+            categoryKey: nil, merchant: "美团", paymentMethod: "招商银行信用卡(4412)", date: nil
+        )
+        func input(_ amount: String, _ type: VoiceEntryType, _ category: String) -> VoiceCreateTransactionInput {
+            VoiceCreateTransactionInput(
+                type: type, amount: amount, accountId: UUID().uuidString, categoryId: category, date: "2026-12-29",
+                note: "外卖", inferredFields: [.account, .category]
+            )
+        }
+        let calls: [VoiceToolCall] = [
+            .createTransaction(id: "a", input: input("10", .expense, "shopping")),
+            .createTransaction(id: "b", input: input("26.10", .expense, "dining"))
+        ]
+        let result = known.reconciled(calls, isRecorded: false)
+        guard result.count == 1, case let .createTransaction(id, fixed) = result[0] else {
+            Issue.record("应只剩一笔")
+            return
+        }
+        #expect(id == "b")
+        #expect(Decimal(string: fixed.amount) == known.amount)
+        #expect(fixed.accountId == account.uuidString)
+        #expect(fixed.categoryId == "dining")
+        #expect(fixed.note == "美团")
+        #expect(fixed.date == "2026-12-29")
+        #expect(fixed.inferredFields == [.category])
+        #expect(known.reconciled(calls, isRecorded: true).isEmpty)
+        #expect(known.reconciled([], isRecorded: false).isEmpty)
+
+        // AI 看反了方向：方向用本机的，它挑的收入分类对不上，归「其他」并标成猜的
+        let reversed = known.applied(to: input("2610", .income, "salary"))
+        #expect(reversed.type == .expense)
+        #expect(Decimal(string: reversed.amount) == known.amount)
+        #expect(reversed.categoryId == BookkeepingCategoryKey.other)
+        #expect(reversed.inferredFields == [.category])
+    }
+
     // MARK: - 夹具
 
     private func line(_ text: String, _ x: Double, _ y: Double, _ width: Double, _ height: Double) -> ScreenshotTextLine {
@@ -456,6 +644,34 @@ struct ScreenshotLocalRecognitionTests {
             context.fill(CGRect(origin: .zero, size: size))
         }
     }
+
+    /// 微信付款成功：页面上没有「微信」两个字，也没写付款方式（921×2000）。
+    static let weChatPaid: [ScreenshotTextLine] = [
+        ocr("14:454", 0.11, 0.025, 0.16, 0.019),
+        ocr("• 支付成功", 0.39, 0.077, 0.22, 0.022),
+        ocr("luckin coffee", 0.38, 0.176, 0.23, 0.016),
+        ocr("¥9.90", 0.35, 0.216, 0.29, 0.047),
+        ocr("心摇一摇，有优惠", 0.32, 0.344, 0.39, 0.038),
+        ocr("返回商家", 0.42, 0.829, 0.16, 0.020)
+    ]
+
+    /// 支付宝付款成功，下面是优惠券和积分（921×2000，位置照截图量的）。
+    static let alipayPaid: [ScreenshotTextLine] = [
+        ocr("14:32", 0.137, 0.018, 0.107, 0.017),
+        ocr("支付成功", 0.446, 0.076, 0.161, 0.019),
+        ocr("完成", 0.897, 0.066, 0.068, 0.016),
+        ocr("¥26.10", 0.341, 0.124, 0.313, 0.040),
+        ocr("美团", 0.055, 0.199, 0.061, 0.015),
+        ocr("¥ 26.10", 0.830, 0.200, 0.115, 0.013),
+        ocr("付款方式", 0.055, 0.225, 0.125, 0.015),
+        ocr("招商银行信用卡 (4412) >", 0.592, 0.224, 0.355, 0.017),
+        ocr("加入粉丝群得5张共63.00元优惠券", 0.063, 0.258, 0.404, 0.014),
+        ocr("10元", 0.254, 0.287, 0.082, 0.016),
+        ocr("外卖大额神券10元...", 0.351, 0.286, 0.336, 0.017),
+        ocr("+15", 0.254, 0.388, 0.075, 0.016),
+        ocr("支付宝积分", 0.346, 0.387, 0.184, 0.017),
+        ocr("完成", 0.461, 0.928, 0.076, 0.017)
+    ]
 
     /// 微信转账、对方还没收款（921×2000）。
     static let weChatTransfer: [ScreenshotTextLine] = [

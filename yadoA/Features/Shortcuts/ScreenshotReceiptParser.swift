@@ -42,6 +42,28 @@ nonisolated struct ScreenshotReceipt: Equatable, Sendable {
     var isRefund: Bool
 }
 
+/// 本机规则拿不准、要交给 AI 的原因。
+nonisolated enum ScreenshotLocalDoubt: String, Equatable, Sendable {
+    /// 没有付款字样、没付成，或文字读不出来。
+    case notPaymentPage
+    /// 提现、还款、退款这类，规则处理不了。
+    case unsupported
+    /// 主金额不明显，或有好几个。
+    case amount
+    /// 说不清是付出去还是收进来。
+    case direction
+    /// 没读出商家。
+    case merchant
+    /// 付款方式对不上账户，也认不出是哪个 App。
+    case account
+    /// 看不出花在哪。
+    case category
+    /// 用户写了「给 AI 的补充」，只有 AI 看得懂。
+    case note
+    /// 没记成：缺汇率、保存出错。
+    case notSaved
+}
+
 /// 按固定规则读微信、支付宝等付款结果页和账单详情页。
 ///
 /// 只看文字和位置，不认哪个 App：
@@ -131,6 +153,59 @@ nonisolated enum ScreenshotReceiptParser {
         return receipt(in: lines, fields: fields, amount: amount, hero: hero?.line)
     }
 
+    /// 规则处理不了的字样：提现、还款、充值是在自己的账户之间转，退款要找到原来那笔，几笔合在一起的要分开记。
+    static let unsupportedMarkers = ["提现", "还款", "充值", "转入成功", "转出成功", "转出到", "退款", "合并支付", "合并付款", "亲属卡", "亲情卡", "代付"]
+
+    /// 整行以这些字结尾的，是在自己的账户之间转钱，不是收支。
+    static let ownTransferSuffixes = ["提现", "提现成功", "还款", "还款成功", "转入成功", "转出成功"]
+
+    /// 这一页是不是没读懂：有一项时整张交给 AI，本机读出的都不作数。
+    ///
+    /// 只看页面本身；读懂了的，账户、分类等哪几项拿得准由 `ScreenshotLocalBookkeeper` 接着看。
+    ///
+    /// - Parameters:
+    ///   - receipt: `parse` 从同一张截图读出的一笔。
+    ///   - rawLines: 文字识别的结果。
+    /// - Returns: 没读懂的原因；读懂了为 nil。
+    static func pageDoubt(about receipt: ScreenshotReceipt, in rawLines: [ScreenshotTextLine]) -> ScreenshotLocalDoubt? {
+        let lines = cleanedLines(rawLines)
+        if receipt.isRefund || lines.contains(where: { line in unsupportedMarkers.contains { line.text.contains($0) } }) {
+            return .unsupported
+        }
+        // 微信、支付宝的金额总写两位小数；没有的可能是小数点没认出来，9.90 会变成 990
+        guard let hero = heroAmount(in: lines), hero.amount.value == receipt.amount, hasCents(hero.line.text),
+              !isAmountUnclear(in: rawLines)
+        else { return .amount }
+        return nil
+    }
+
+    /// 主金额靠不住：放大再认一遍的数不一样，或旁边还有一个差不多大的数，分不清该记哪个。
+    static func isAmountUnclear(in rawLines: [ScreenshotTextLine]) -> Bool {
+        let lines = cleanedLines(rawLines)
+        guard let hero = heroAmount(in: lines) else { return false }
+        return hero.line.isAmountDisputed || lines.contains { line in
+            guard line != hero.line, let other = parsedAmount(line.text) else { return false }
+            return other.value != hero.amount.value && line.height >= hero.line.height * 0.7
+        }
+    }
+
+    /// 是不是提现、还款这类在自己的账户之间转钱的页面。
+    static func isOwnTransfer(in rawLines: [ScreenshotTextLine]) -> Bool {
+        cleanedLines(rawLines).contains { line in ownTransferSuffixes.contains { line.text.hasSuffix($0) } }
+    }
+
+    /// 页面主金额所在的那段字，原样返回；没有时为 nil。
+    static func heroLine(in rawLines: [ScreenshotTextLine]) -> ScreenshotTextLine? {
+        guard let hero = heroAmount(in: cleanedLines(rawLines))?.line else { return nil }
+        return rawLines.first { $0.minX == hero.minX && $0.minY == hero.minY && $0.height == hero.height }
+    }
+
+    /// 金额是不是写了两位小数。
+    private static func hasCents(_ text: String) -> Bool {
+        let digits = text.filter { $0.isASCII && ($0.isNumber || $0 == ".") }
+        return digits.split(separator: ".", omittingEmptySubsequences: false).last?.count == 2 && digits.contains(".")
+    }
+
     /// 没认出金额、由用户自己填时，页面上还能读出的商家、付款方式、时间照样用上。
     ///
     /// - Parameters:
@@ -174,7 +249,8 @@ nonisolated enum ScreenshotReceiptParser {
         let flow = direction(sign: amount.sign, texts: texts)
         let counterparty = lines.lazy.compactMap { transferCounterparty(in: $0.text) }.first
         let title = hero.flatMap { titleMerchant(above: $0, in: lines) }
-        let merchant = [counterparty, title, fields[.merchant], fields[.fullName]]
+        let row = hero.flatMap { rowMerchant(below: $0, amount: amount.value, in: lines) }
+        let merchant = [counterparty, title, fields[.merchant], row, fields[.fullName]]
             .lazy
             .compactMap { name in name.flatMap { cleanedName($0) } }
             .first
@@ -403,6 +479,27 @@ nonisolated enum ScreenshotReceiptParser {
         if text.hasPrefix("转账给") {
             let name = text.dropFirst("转账给".count).trimmingCharacters(in: .whitespaces)
             return name.isEmpty ? nil : name
+        }
+        return nil
+    }
+
+    /// 金额下面写着「美团　¥26.10」的那一行左边的字：支付宝付款成功页把商家写在这里，右边再写一遍金额。
+    static func rowMerchant(
+        below hero: ScreenshotTextLine,
+        amount: Decimal,
+        in lines: [ScreenshotTextLine]
+    ) -> String? {
+        for value in lines where value != hero && value.minY >= hero.maxY && parsedAmount(value.text)?.value == amount {
+            let name = lines
+                .filter { line in
+                    line != value && line.maxX <= value.minX
+                        && abs(line.midY - value.midY) <= max(line.height, value.height) * 0.6
+                }
+                .min { $0.minX < $1.minX }?.text
+            guard let name, label(of: name) == nil, !name.contains("金额"), !name.contains("合计"), !name.contains("优惠"),
+                  !statusMarkers.contains(where: { name.contains($0) })
+            else { continue }
+            return name
         }
         return nil
     }

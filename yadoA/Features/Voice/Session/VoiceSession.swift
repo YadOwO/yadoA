@@ -303,6 +303,7 @@ final class VoiceSession {
     ///   - scope: 这句话从哪个入口发出，决定用哪边选的模型档位；同一个对话段里两边的句子可以用不同档位。
     ///   - source: 这句话的来源，用于点数明细的标题；不传时按 `VoiceSession.inputSource(images:speechFinalizeDuration:)` 推断。
     ///   - screenshot: 快捷指令截图记账时传，要和 `images` 一起。这时 `rawText` 是默认说明，不是用户说的话，不记进这一轮的 `userText`。
+    ///   - knownFields: 截图记账时本机已经认准的几项；传了就只记这一笔，AI 给的参数写进账本前用它盖住。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
@@ -310,7 +311,8 @@ final class VoiceSession {
         images: [VoiceImageUpload] = [],
         scope: AIModelScope = .quickVoice,
         source: VoiceInputSource? = nil,
-        screenshot: VoiceScreenshotRequest? = nil
+        screenshot: VoiceScreenshotRequest? = nil,
+        knownFields: ScreenshotKnownFields? = nil
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -419,7 +421,18 @@ final class VoiceSession {
                 guard turnGeneration == generation else { return }
                 exchanges.append(VoiceTraceExchange(requestIndex: requestIndex, response: response))
                 switch response {
-                case let .toolCalls(calls, canFinishLocally, followUpAsk):
+                case let .toolCalls(receivedCalls, canFinishLocally, followUpAsk):
+                    let hasChanges = turns.first(where: { $0.id == turnID })?.changes.isEmpty == false
+                    let calls = knownFields?.reconciled(receivedCalls, isRecorded: hasChanges) ?? receivedCalls
+                    // 截图里认准的那笔已经记上，或 AI 要做的不是记这一笔：到此为止，没记上的由截图记账接着问用户
+                    if calls.isEmpty, knownFields != nil {
+                        if hasChanges {
+                            finishTurnLocally(turnID)
+                        } else {
+                            updateTurn(turnID) { $0.outcome = .reply("") }
+                        }
+                        return
+                    }
                     let executionStartedAt = VoiceTimingClock.now
                     let executionSignpost = signposter.beginInterval("VoiceExecute", id: signposter.makeSignpostID())
                     let firstEventIndex = events.count
@@ -433,6 +446,11 @@ final class VoiceSession {
                     requestTimings[requestTimings.count - 1].executionMs = VoiceTimingClock.milliseconds(since: executionStartedAt)
                     let nextPhase: Turn.Phase = calls.contains(where: \.isQuery) ? .searching : .writing
                     updateTurn(turnID) { $0.phase = nextPhase }
+                    // 截图里认准的只有这一笔，记上就完，不用再问 AI 一次，也不接着追问
+                    if knownFields != nil, isAllSucceeded {
+                        finishTurnLocally(turnID)
+                        return
+                    }
                     // 随调用下发的追问：全部成功时直接显示，不必为同一个问题再请求一次
                     if let followUpAsk, isAllSucceeded {
                         askUser(turnID, question: followUpAsk.question, options: followUpAsk.options)

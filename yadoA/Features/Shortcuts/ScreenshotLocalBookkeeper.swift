@@ -18,6 +18,10 @@ enum ScreenshotLocalResult: Equatable {
 
     /// 写进账本失败（例如保存出错、账本打不开）。
     case failed
+
+    /// 只有样样有依据才记（`onlyIfCertain`）时，有一项拿不准，没有记；附带是哪一项，和已经认准的几项。
+    /// 页面没读懂时 `known` 为 nil，读出的都不作数。
+    case uncertain(ScreenshotLocalDoubt, known: ScreenshotKnownFields?)
 }
 
 /// 本机识别：把截图里读出的一笔记进账本，不联网、不扣点。
@@ -34,6 +38,8 @@ enum ScreenshotLocalBookkeeper {
     ///   - lines: 截图的文字识别结果。
     ///   - typedAmount: 没认出来、由用户自己填的金额，按账本币种；为 nil 时从页面上读。
     ///   - accountID: 用户选的账户；为 nil 时按付款方式对。
+    ///   - wallet: 看颜色认出的钱包；页面没写付款方式时记到它的账户，仍算猜的（付的可能是里面绑的卡）。
+    ///   - onlyIfCertain: 是不是样样有依据才记；为 true 时有一项拿不准就不记，返回 `uncertain`。
     ///   - habits: 「记住的习惯」；用户选了账户时记住这种付款方式，没选的盯着，以后改了账户就跟着学。
     ///   - container: 账本容器。
     ///   - locale: 文案语言。
@@ -44,6 +50,8 @@ enum ScreenshotLocalBookkeeper {
         lines: [ScreenshotTextLine],
         typedAmount: Decimal? = nil,
         accountID: UUID? = nil,
+        wallet: ScreenshotWallet? = nil,
+        onlyIfCertain: Bool = false,
         habits: BookkeepingHabitStore,
         container: ModelContainer,
         locale: Locale,
@@ -52,7 +60,10 @@ enum ScreenshotLocalBookkeeper {
     ) -> ScreenshotLocalResult {
         let recognized = typedAmount.map { ScreenshotReceiptParser.receipt(from: lines, typedAmount: $0) }
             ?? ScreenshotReceiptParser.parse(lines)
-        guard let receipt = recognized else { return .unrecognized }
+        guard let receipt = recognized else { return onlyIfCertain ? .uncertain(.notPaymentPage, known: nil) : .unrecognized }
+        if onlyIfCertain, let doubt = ScreenshotReceiptParser.pageDoubt(about: receipt, in: lines) {
+            return .uncertain(doubt, known: nil)
+        }
         let context = container.makeManualSaveContext()
         let currencyCode = BookkeepingCurrency.currentOrFallback(in: context)
 
@@ -60,21 +71,57 @@ enum ScreenshotLocalBookkeeper {
         let preference = try? context.canonicalBookkeepingPreference()
         let direction: BookkeepingEntryType = receipt.direction == .income ? .income : .expense
         let accountCandidates = candidates(from: accounts, currencyCode: currencyCode, locale: locale)
-        // 没写付款方式时，先看这个商家习惯用哪个账户，再退回默认账户；两样都算猜的
+        // 没写付款方式时，先看这个商家习惯用哪个账户，再看是哪个钱包的页面，最后退回默认账户；都算猜的
         let merchantID = receipt.paymentMethod == nil
             ? habits.habit(forMerchant: receipt.merchant, isIncome: direction == .income)?.accountID
                 .flatMap { id in accountCandidates.contains { $0.id == id } ? id : nil }
             : nil
+        let walletID = receipt.paymentMethod == nil ? walletAccountID(wallet, in: accountCandidates) : nil
         let matched = accountID.map { (id: $0, isMatched: true) } ?? ScreenshotAccountMatcher.match(
             paymentMethod: receipt.paymentMethod,
             candidates: accountCandidates,
             rememberedID: receipt.paymentMethod.flatMap { habits.accountID(forPaymentMethod: $0) },
-            defaultID: merchantID ?? BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts)
+            defaultID: merchantID ?? walletID ?? BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts)
         )
-        guard let account = matched else { return .noAccount(paymentMethod: receipt.paymentMethod) }
-
         let catalog = VoiceToolExecutor.catalog(in: context)
         let category = categoryKey(for: receipt, direction: direction, catalog: catalog, habits: habits)
+        if onlyIfCertain {
+            // 只剩默认账户可用的算没把握；只有一个账户时没得选
+            let hasAccountEvidence = matched?.isMatched == true || merchantID != nil || walletID != nil
+                || accountCandidates.count == 1
+            // 转账、红包给了谁看得出、花在哪看不出，只有用户给这个人定过分类才算准
+            let hasCategoryEvidence = !category.isFallback && !receipt.isDirectionUncertain && (
+                !receipt.isTransfer
+                    || habits.habit(forMerchant: receipt.merchant, isIncome: direction == .income)?.categoryKey == category.key
+            )
+            let doubt: ScreenshotLocalDoubt? = if receipt.isDirectionUncertain {
+                .direction
+            } else if !hasAccountEvidence {
+                .account
+            } else if !hasCategoryEvidence {
+                .category
+            } else if receipt.merchant == nil {
+                .merchant
+            } else {
+                nil
+            }
+            if let doubt {
+                // 页面上是人民币；账本是别的币种时要折算，整张交给 AI，免得两边算的不一样
+                guard currencyCode == "CNY" else { return .uncertain(doubt, known: nil) }
+                return .uncertain(doubt, known: ScreenshotKnownFields(
+                    amount: receipt.amount,
+                    type: receipt.isDirectionUncertain ? nil : VoiceEntryType(direction),
+                    accountID: hasAccountEvidence ? matched?.id : nil,
+                    isAccountGuessed: matched?.isMatched != true && accountCandidates.count > 1,
+                    categoryKey: hasCategoryEvidence ? category.key : nil,
+                    merchant: receipt.merchant,
+                    // 没对上账户的可能是认错了字（「余额」认成「天额」），不算认准
+                    paymentMethod: matched?.isMatched == true ? receipt.paymentMethod : nil,
+                    date: receipt.transactionDay.map { VoiceToolExecutor.dateString(from: $0) }
+                ))
+            }
+        }
+        guard let account = matched else { return .noAccount(paymentMethod: receipt.paymentMethod) }
         var inferredFields: [VoiceInferredField] = []
         if !account.isMatched { inferredFields.append(.account) }
         if receipt.isDirectionUncertain { inferredFields.append(.type) }
@@ -132,6 +179,13 @@ enum ScreenshotLocalBookkeeper {
                 locale: locale
             )
         }
+    }
+
+    /// 钱包页面对应的账户；没有这个账户，或有好几个分不清时为 nil。
+    static func walletAccountID(_ wallet: ScreenshotWallet?, in candidates: [ScreenshotAccountCandidate]) -> UUID? {
+        guard let wallet else { return nil }
+        let matches = candidates.filter { $0.templateID == wallet.templateID }
+        return matches.count == 1 ? matches[0].id : nil
     }
 
     /// 从全部账户里挑出能记进去的。

@@ -1,8 +1,8 @@
 import Foundation
 
-/// 截图记账「给 AI 的补充」：用户自己的记法，AI 认截图时接在默认说明后面一起看，不多扣点数。存在本机偏好设置。
+/// 截图记账「给 AI 的补充」：用户自己的记法，AI 认截图时接在默认说明后面一起看。写了就每张都由 AI 整张看，本机规则看不懂这段话。存在本机偏好设置。
 ///
-/// 默认说明（`ScreenshotDefaultPrompts`）不能改，清空补充就是恢复默认；只有 AI 识别用得上，本机识别不看它。
+/// 默认说明（`ScreenshotDefaultPrompts`）不能改，清空补充就是恢复默认；关着「拿不准时交给 AI」时用不上。
 enum ScreenshotAINote {
     /// 偏好设置里的键；截图记账页用 `@AppStorage` 读同一个键。
     static let storageKey = "screenshotBookkeeping.aiNote"

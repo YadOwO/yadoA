@@ -50017,19 +50017,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI reads this with every screenshot. No extra points."
+            "value" : "With notes, AI reads every screenshot and follows them. Your phone no longer reads it first."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI 认截图时会一起看，不多扣点数。"
+            "value" : "写了以后，每张截图都由 AI 照着认，手机不再自己先认。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI 認截圖時會一起看，不多扣點數。"
+            "value" : "寫了以後，每張截圖都由 AI 照著認，手機不再自己先認。"
           }
         }
       }
@@ -50739,19 +50739,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send a screenshot to Yado Asset and record the transaction automatically (AI recognition uses AI points). Use Take Screenshot before this action."
+            "value" : "Send a screenshot to Yado Asset and record the transaction automatically (uses AI points when AI helps). Use Take Screenshot before this action."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截图，自动在芽豆账本记一笔（选 AI 识别时会用 AI 点数）。请在此动作前添加“截屏”。"
+            "value" : "接收截图，自动在芽豆账本记一笔（拿不准时交给 AI 会用 AI 点数）。请在此动作前添加“截屏”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收截圖，自動在芽豆帳本記一筆（選 AI 辨識時會用 AI 點數）。請在此動作前加入“拍攝螢幕截圖”。"
+            "value" : "接收截圖，自動在芽豆帳本記一筆（拿不準時交給 AI 會用 AI 點數）。請在此動作前加入“拍攝螢幕截圖”。"
           }
         }
       }
@@ -50825,6 +50825,94 @@
         }
       }
     },
+    "shortcut.screenshot.fallback.note_unused" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your notes for AI aren’t used while this is off."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你写的「给 AI 的补充」这时用不上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你寫的「給 AI 的補充」這時用不上。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.fallback.off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ll be asked about anything unclear, and your answers are remembered. The screenshot never leaves your phone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不准的弹窗问你，答过的会记住。截图不离开手机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不準的跳出視窗問你，答過的會記住。截圖不離開手機。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.fallback.on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI only fills in what your phone isn’t sure about, and reads the whole page if it’s unfamiliar. Needs internet and a sign-in."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机认准的不变，AI 只补拿不准的；没见过的页面由 AI 整张看。要登录、联网。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機認準的不變，AI 只補拿不準的；沒見過的頁面由 AI 整張看。要登入、連網。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.fallback.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let AI help when unsure"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不准时交给 AI"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拿不準時交給 AI"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.input" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50844,6 +50932,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "截圖"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.detail" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For common payment pages like WeChat Pay and Alipay, it’s recorded right away when every detail is clear. Nothing is uploaded and no points are used."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微信、支付宝这类常见付款页，每一项都认准了就直接记，截图不上传，也不用点数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微信、支付寶這類常見付款頁，每一項都認準了就直接記，截圖不上傳，也不用點數。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.detail.note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve written notes for AI, so AI reads every screenshot."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你写了「给 AI 的补充」，每张截图都由 AI 照着认。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你寫了「給 AI 的補充」，每張截圖都由 AI 照著認。"
           }
         }
       }
@@ -50877,19 +51009,41 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "Screenshots your phone can read aren’t uploaded. Others are sent to AI only to read this payment."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机能认准的不上传；拿不准的会发给 AI 读取，只用来识别这一笔。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機能認準的不上傳；拿不準的會傳給 AI 讀取，只用來辨識這一筆。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.privacy.note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "The screenshot is sent to AI only to read this payment."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截图只用来识别这一笔，会发给 AI 读取。"
+            "value" : "截图会发给 AI 读取，只用来识别这一笔。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "截圖只用來辨識這一筆，會傳給 AI 讀取。"
+            "value" : "截圖會傳給 AI 讀取，只用來辨識這一筆。"
           }
         }
       }
@@ -66708,63 +66862,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How to read screenshots"
+            "value" : "How screenshots are read"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "识别方式"
+            "value" : "怎么认截图"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "辨識方式"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.ai.title" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 识别"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 辨識"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.ai.detail" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reads almost any payment screenshot and picks categories more accurately. Needs internet and a sign-in. Every screenshot uses AI points, even when no bill is found."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各种付款截图都能认，分类更准。要登录、联网。每截一张扣一次 AI 点数，没认出账单也扣。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "各種付款截圖都能認，分類更準。要登入、連網。每截一張扣一次 AI 點數，沒認出帳單也扣。"
+            "value" : "怎麼認截圖"
           }
         }
       }
@@ -66774,19 +66884,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ pts per screenshot"
+            "value" : "%@ pts for each one AI reads"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每张截图扣 %@ 点"
+            "value" : "交给 AI 的每张扣 %@ 点"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每張截圖扣 %@ 點"
+            "value" : "交給 AI 的每張扣 %@ 點"
           }
         }
       }
@@ -66796,19 +66906,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screenshots left: %@"
+            "value" : "Enough for %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "余额可截 %@ 张"
+            "value" : "余额够 %@ 张"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "餘額可截 %@ 張"
+            "value" : "餘額夠 %@ 張"
           }
         }
       }
@@ -66818,64 +66928,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not enough points for a screenshot"
+            "value" : "Not enough points"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "余额不够截一张"
+            "value" : "余额不够一张"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "餘額不夠截一張"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.on_device.title" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On device"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本机识别"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本機辨識"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.mode.on_device.detail" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uses no points. The screenshot never leaves your phone. Reads payment results and bill details from WeChat Pay, Alipay and similar apps only. Asks you when it isn’t sure, and remembers your answers."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不用点数，截图不离开手机。只认微信、支付宝这类付款结果页和账单详情页，认不准的弹窗问你，答过的会记住。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不用點數，截圖不離開手機。只認微信、支付寶這類付款結果頁和帳單詳情頁，認不準的跳出視窗問你，答過的會記住。"
+            "value" : "餘額不夠一張"
           }
         }
       }
@@ -66885,19 +66950,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With On device, the screenshot is read on your phone and never uploaded."
+            "value" : "The screenshot is read on your phone and never uploaded."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本机识别时，截图只在手机上读取，不会上传。"
+            "value" : "截图只在手机上读取，不会上传。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本機辨識時，截圖只在手機上讀取，不會上傳。"
+            "value" : "截圖只在手機上讀取，不會上傳。"
           }
         }
       }
@@ -66964,6 +67029,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本機還沒有人民幣匯率，換算不了這筆金額，開啟 App 手動記吧。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.local.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your phone reads it first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机自己先认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機自己先認"
           }
         }
       }
