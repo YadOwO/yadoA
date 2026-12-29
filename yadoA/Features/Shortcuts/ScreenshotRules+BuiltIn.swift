@@ -6,7 +6,7 @@ import Foundation
 /// yado_ai 里也有一份（`screenshot/default-rules.ts`），没发布过时给管理端看，按 yado_ai `tools/screenshot-agent` 的说明重新生成。
 nonisolated extension ScreenshotRules {
     /// 自带这份写于什么时候（Unix 秒）；服务端发布得更晚才用服务端的。
-    static let builtInVersion = 1_798_545_275
+    static let builtInVersion = 1_798_547_049
 
     static let builtIn = ScreenshotRules(
         page: builtInPage,
@@ -64,6 +64,9 @@ nonisolated extension ScreenshotRules {
 
     private static let builtInWallet = WalletColors(
         markers: ["支付成功", "付款成功", "转账成功", "支付完成", "付款完成"],
+        // 转账页还没收款时标志是蓝色的钟，看颜色认不出，好在这两句只有微信写
+        wechatWords: ["将退还给你", "提醒对方收款"],
+        iconMarkers: ["已收款"],
         // 微信绿 #07C160；只有字和标志的笔画有颜色，占得不多。图片压缩后笔画边缘会变淡，所以纯度不要求全部
         wechatHue: [140, 158],
         wechatShare: 0.03,
@@ -99,7 +102,8 @@ nonisolated extension ScreenshotRules {
         // 「美团」「抖音」这种什么都卖的平台不放进来，放在 platforms；纯数字的（「12306」「711」）也不放，商品说明里的订单号会碰上
         expense: [
             Group(key: "dining", keywords: [
-                "美团外卖", "饿了么", "外卖", "餐饮", "餐厅", "饭店", "食堂", "小吃", "快餐", "火锅", "烧烤", "面馆", "米线", "麻辣烫",
+                "美团外卖", "饿了么", "外卖", "餐饮", "餐厅", "餐馆", "饭店", "饭馆", "食堂", "早餐", "早点", "早茶", "夜宵", "小吃", "快餐", "火锅", "烧烤",
+                "面馆", "米线", "米粉", "馄饨", "麻辣烫",
                 "咖啡", "奶茶", "茶饮", "饮品", "甜品", "面包", "蛋糕", "烘焙", "汉堡", "披萨", "炸鸡",
                 "星巴克", "Starbucks", "瑞幸", "luckin", "coffee", "库迪", "麦当劳", "肯德基", "KFC", "必胜客", "汉堡王",
                 "德克士", "塔斯汀", "华莱士", "海底捞", "西贝",

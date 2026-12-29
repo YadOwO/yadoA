@@ -316,14 +316,26 @@ enum ScreenshotAutoBookkeeper {
             habits: habits
         )
         session.observeFeedback(with: dependencies.aiFeedback, container: container.modelContainer)
+        let note = ScreenshotAINote.current()
+        /// 账本里还没有的那张卡或钱包，记上以后要问用户。
+        var newAccount = reading?.known.newAccount
         // 发给模型的是服务端自己的默认说明加用户的补充；这里带的默认说明只给还不认识 `screenshot` 的旧服务端用
         await session.send(
             ScreenshotDefaultPrompts.text(for: locale),
             images: [VoiceImageUpload(fileName: fileName, data: jpeg)],
             scope: .quickVoice,
             source: .screenshot,
-            screenshot: VoiceScreenshotRequest(note: ScreenshotAINote.current()),
-            knownFields: reading?.known
+            screenshot: VoiceScreenshotRequest(note: note),
+            knownFields: reading?.known,
+            adjustingCalls: { calls in
+                // 本机认准了账户的不动；用户写了补充的，记到哪个账户听补充的
+                guard note.isEmpty, reading?.known.accountID == nil else { return calls }
+                let adjusted = ScreenshotNewAccount.unlinkingMissing(
+                    in: calls, container: container.modelContainer, locale: locale, habits: habits
+                )
+                newAccount = adjusted.newAccount ?? newAccount
+                return adjusted.calls
+            }
         )
         guard let turn = session.latestTurn else {
             job.finish(isRecorded: false)
@@ -334,7 +346,7 @@ enum ScreenshotAutoBookkeeper {
         if !turn.changes.isEmpty { job.publishWidgetSnapshot() }
         if turn.changes.count == 1, let change = turn.changes.first?.entryChange, change.kind == .created {
             // AI 已经挑了最可能的分类和账户，只问收支、要不要新建它建议的分类，其他猜的写在提示里
-            let settled = await settle(change, newAccount: reading?.known.newAccount, job: job, editor: EntryEditor(
+            let settled = await settle(change, newAccount: newAccount, job: job, editor: EntryEditor(
                 asksEveryCategory: false,
                 update: { change, type, categoryKey in
                     session.confirmInferredCategory(

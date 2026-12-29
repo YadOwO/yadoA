@@ -30,9 +30,10 @@ nonisolated enum ScreenshotWallet: String, Equatable, Sendable {
     }
 }
 
-/// 看颜色认微信、支付宝的付款成功页：页面上常常不写 App 的名字，只看文字认不出来。
+/// 认微信、支付宝的付款页：页面上常常不写 App 的名字，要看颜色，或只有它才写的字。
 ///
-/// - 微信：「支付成功」和它左边的气泡标志是微信绿（#07C160），底是白的或深色的；
+/// - 微信付款成功：「支付成功」和它左边的气泡标志是微信绿（#07C160），底是白的或深色的；
+/// - 微信转账：「某某已收款」正上方的圆形标志是微信绿；还没收款的写着「将退还给你」「提醒对方收款」；
 /// - 支付宝：整块蓝底（#1677FF）上白色的「支付成功」。
 ///
 /// 只认这两种品牌色，范围收得很窄（`ScreenshotRules.WalletColors`）：别的 App 也有绿色、蓝色的成功页，拿不准时返回 nil。
@@ -41,37 +42,48 @@ nonisolated enum ScreenshotWalletDetector {
     ///
     /// - Parameters:
     ///   - data: 快捷指令传来的原始图片。
-    ///   - lines: 这张图的文字识别结果，用来找「支付成功」在哪里。
-    /// - Returns: 认出的钱包；没有付款成功的字样、颜色对不上或图片读不出来时为 nil。
+    ///   - lines: 这张图的文字识别结果，用来找「支付成功」「已收款」在哪里。
+    /// - Returns: 认出的钱包；没有这些字样、颜色对不上或图片读不出来时为 nil。
     static func detect(_ data: Data, lines: [ScreenshotTextLine]) async -> ScreenshotWallet? {
         let colors = ScreenshotRulesStore.current.wallet
-        guard let status = lines.filter({ line in colors.markers.contains { line.text.contains($0) } })
-            .min(by: { $0.minY < $1.minY })
-        else { return nil }
+        /// 写着其中一个字样的最上面那行。
+        func top(_ words: [String]) -> ScreenshotTextLine? {
+            lines.filter { line in words.contains { line.text.contains($0) } }.min { $0.minY < $1.minY }
+        }
+        if top(colors.wechatWords) != nil { return .wechat }
+        let beside = top(colors.markers)
+        guard let status = beside ?? top(colors.iconMarkers) else { return nil }
+        let isIconAbove = beside == nil
         return await Task.detached(priority: .userInitiated) {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
             else { return nil }
-            return detect(image, status: status, colors: colors)
+            return detect(image, status: status, isIconAbove: isIconAbove, colors: colors)
         }.value
     }
 
-    /// 在「支付成功」和它左边的标志这一块里数颜色。
+    /// 在标志那一块里数颜色：「支付成功」的标志在它左边，连字一起数；「某某已收款」的在它正上方，隔着几行字的高度。
     static func detect(
         _ image: CGImage,
         status: ScreenshotTextLine,
+        isIconAbove: Bool = false,
         colors: ScreenshotRules.WalletColors
     ) -> ScreenshotWallet? {
         let width = Double(image.width)
         let height = Double(image.height)
         let lineHeight = status.height * height
         // 文字识别有时把标志也框进来、有时没有，统一往左多取两个字高
-        let area = CGRect(
+        let area = (isIconAbove ? CGRect(
+            x: status.midX * width - lineHeight * 3,
+            y: status.minY * height - lineHeight * 7,
+            width: lineHeight * 6,
+            height: lineHeight * 6
+        ) : CGRect(
             x: status.minX * width - lineHeight * 2,
             y: status.minY * height - lineHeight * 0.3,
             width: status.width * width + lineHeight * 2.3,
             height: lineHeight * 1.6
-        ).integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
+        )).integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
         guard !area.isEmpty, let cropped = image.cropping(to: area),
               let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
