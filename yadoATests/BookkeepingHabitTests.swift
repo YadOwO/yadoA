@@ -108,9 +108,62 @@ struct BookkeepingHabitTests {
         var new = old
         new.accountID = card
         #expect(store.learnEdit(from: old, to: new, at: start) == .account(name: "招商银行(9999)", accountID: card))
-        #expect(store.accountID(forPaymentMethod: "招商银行（9999）") == card)
-        #expect(store.accountID(forPaymentMethod: "招商银行(1234)") == nil)
+        #expect(store.accountID(forPaymentMethod: "招商银行（9999）", in: []) == card)
+        #expect(store.accountID(forPaymentMethod: "招商银行(1234)", in: []) == nil)
         #expect(store.habit(forMerchant: "瑞幸", isIncome: false) == nil)
+    }
+
+    // MARK: - 后来新建了账户
+
+    @Test("付款方式的习惯定下以后才新建了明确就是它的账户：听账户的；账户先有、或建好以后又选过的，听习惯的")
+    func newerAccountOutranksPaymentHabit() {
+        let cash = candidate("现金", minute: -9)
+        let cases: [(method: String, name: String, templateID: String, tail: String?)] = [
+            ("微信", "微信", "virtualAccount.wechat", nil),
+            ("零钱", "WeChat", "virtualAccount.wechat", nil),
+            ("支付宝", "支付宝", "virtualAccount.alipay", nil),
+            ("花呗", "花呗", "creditCard.huabei", nil),
+            ("招商银行信用卡(4412)", "招商银行信用卡", "creditCard.cmb", "4412")
+        ]
+        for item in cases {
+            for choice in [cash.id, Account.unlinkedID] {
+                func remembered(accountMinute: Int) -> UUID? {
+                    let account = candidate(item.name, item.templateID, tail: item.tail, minute: accountMinute)
+                    return store.accountID(forPaymentMethod: item.method, in: [cash, account])
+                }
+                pickPayment(item.method, choice, minute: 0)
+                #expect(store.accountID(forPaymentMethod: item.method, in: [cash]) == choice)
+                #expect(remembered(accountMinute: -1) == choice)
+                #expect(remembered(accountMinute: 1) == nil)
+                // 建好账户以后又选了一次：习惯是后定的
+                pickPayment(item.method, choice, minute: 2)
+                #expect(remembered(accountMinute: 1) == choice)
+            }
+        }
+        // 不删用户的习惯，只是不照着用
+        #expect(store.habits.count == cases.count)
+    }
+
+    @Test("后来新建的账户只是像、对得上好几个，或习惯本来就指向它：仍听习惯；商家的习惯不受影响")
+    func keepsPaymentHabitWhenNewerAccountIsNotCertain() throws {
+        let cash = candidate("现金", minute: -9)
+        let wechat = candidate("微信", "virtualAccount.wechat", minute: 1)
+        let secondWeChat = candidate("微信零钱通", "virtualAccount.wechat", minute: 1)
+        let credit = candidate("招商银行信用卡", "creditCard.cmb", minute: 1)
+        let otherCredit = candidate("招商银行信用卡", "creditCard.cmb", tail: "8888", minute: 1)
+        let debit = candidate("招商银行储蓄卡", "debitCard.cmb", minute: 1)
+        for method in ["微信", "招商银行(9999)", "招商银行信用卡(4412)"] { pickPayment(method, cash.id, minute: 0) }
+
+        #expect(store.accountID(forPaymentMethod: "微信", in: [cash, wechat, secondWeChat]) == cash.id)
+        #expect(store.accountID(forPaymentMethod: "招商银行(9999)", in: [cash, credit, debit]) == cash.id)
+        #expect(store.accountID(forPaymentMethod: "招商银行信用卡(4412)", in: [cash, otherCredit]) == cash.id)
+
+        pickPayment("微信", wechat.id, minute: 0)
+        #expect(store.accountID(forPaymentMethod: "微信", in: [cash, wechat]) == wechat.id)
+
+        for minute in 3...4 { pickAccount("支付宝", cash.id, minute: minute) }
+        let merchant = try #require(store.habit(forMerchant: "支付宝", isIncome: false))
+        #expect(!merchant.isOutdated(in: [cash, candidate("支付宝", "virtualAccount.alipay", minute: 9)]))
     }
 
     // MARK: - 只学用户定的
@@ -230,7 +283,7 @@ struct BookkeepingHabitTests {
         #expect(store.habits.filter(\.isCategoryVarying).map(\.name) == ["美团"])
         #expect(category("工资", isIncome: true) == "salary")
         #expect(account("滴滴") == wallet)
-        #expect(store.accountID(forPaymentMethod: "招商银行(9999)") == card)
+        #expect(store.accountID(forPaymentMethod: "招商银行(9999)", in: []) == card)
 
         BookkeepingHabitSamples.clear(store)
         #expect(store.habits.map(\.name) == ["瑞幸"])
@@ -263,6 +316,22 @@ struct BookkeepingHabitTests {
         ]
         #expect(context.noteHabits == notes)
         let payments: [VoicePaymentHabit] = [VoicePaymentHabit(method: "招商银行(9999)", accountId: wechat.uuidString)]
+        #expect(context.paymentHabits == payments)
+    }
+
+    @Test("发给 AI：付款方式的习惯定下以后才新建了它的账户的不带，账户先有的照带")
+    func omitsOutdatedPaymentHabits() throws {
+        let ledger = try Ledger()
+        let cash = try ledger.addAccount("现金")
+        _ = try ledger.addAccount("花呗", templateID: "creditCard.huabei")
+        for method in ["微信", "花呗"] { pickPayment(method, cash, minute: 1) }
+        pickPayment("支付宝", Account.unlinkedID, minute: 1)
+        let later = start.addingTimeInterval(120)
+        _ = try ledger.addAccount("微信", templateID: "virtualAccount.wechat", createdAt: later)
+        _ = try ledger.addAccount("支付宝", templateID: "virtualAccount.alipay", createdAt: later)
+
+        let context = ledger.voiceContext(habits: store.activeHabits, defaultAccount: cash)
+        let payments: [VoicePaymentHabit] = [VoicePaymentHabit(method: "花呗", accountId: cash.uuidString)]
         #expect(context.paymentHabits == payments)
     }
 
@@ -319,6 +388,27 @@ struct BookkeepingHabitTests {
         )
     }
 
+    /// 用户在弹窗里给一种付款方式选了账户，每次是不同的一笔。
+    private func pickPayment(_ method: String, _ account: UUID, minute: Int) {
+        store.learnPaymentMethod(
+            method, accountID: account, transactionID: UUID(), source: .asked,
+            at: start.addingTimeInterval(Double(minute) * 60)
+        )
+    }
+
+    /// 能记进去的一个账户，`minute` 是建它的时刻。
+    private func candidate(
+        _ name: String,
+        _ templateID: String? = nil,
+        tail: String? = nil,
+        minute: Int
+    ) -> ScreenshotAccountCandidate {
+        ScreenshotAccountCandidate(
+            id: UUID(), name: name, templateID: templateID, lastFourDigits: tail,
+            createdAt: start.addingTimeInterval(Double(minute) * 60)
+        )
+    }
+
     /// 照着记的分类。
     private func category(_ note: String, isIncome: Bool = false) -> String? {
         store.habit(forMerchant: note, isIncome: isIncome)?.categoryKey
@@ -338,10 +428,14 @@ struct BookkeepingHabitTests {
             data = try AccountDataContainer.inMemory()
         }
 
-        func addAccount(_ name: String, isActive: Bool = true) throws -> UUID {
-            let now = Date(timeIntervalSince1970: 1_797_000_000)
+        func addAccount(
+            _ name: String,
+            templateID: String = "virtualAccount.other",
+            isActive: Bool = true,
+            createdAt now: Date = Date(timeIntervalSince1970: 1_797_000_000)
+        ) throws -> UUID {
             let account = Account(
-                id: UUID(), typeRawValue: AccountType.virtualAccount.rawValue, templateID: "virtualAccount.other", name: name,
+                id: UUID(), typeRawValue: AccountType.virtualAccount.rawValue, templateID: templateID, name: name,
                 note: nil, lastFourDigits: nil, balance: 1000, currencyCode: "CNY", createdAt: now, updatedAt: now,
                 deactivatedAt: isActive ? nil : now
             )

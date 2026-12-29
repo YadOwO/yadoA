@@ -80,9 +80,10 @@ enum ScreenshotLocalBookkeeper {
                 .flatMap { id in accountCandidates.contains { $0.id == id } ? id : nil }
             : nil
         let walletID = receipt.paymentMethod == nil ? walletAccountID(wallet, in: accountCandidates) : nil
-        // 用户给这种付款方式定过的；页面没写付款方式时看给这个钱包定过的，但商家有自己的习惯账户时听商家的
+        // 用户给这种付款方式定过的（定过以后才新建了它的账户的不算）；页面没写付款方式时看给这个钱包定过的，
+        // 但商家有自己的习惯账户时听商家的
         let rememberedID = (receipt.paymentMethod ?? (merchantID == nil ? wallet?.methodName : nil))
-            .flatMap { habits.accountID(forPaymentMethod: $0) }
+            .flatMap { habits.accountID(forPaymentMethod: $0, in: accountCandidates) }
         let matched = accountID.map { (id: $0, isMatched: true) } ?? ScreenshotAccountMatcher.match(
             paymentMethod: receipt.paymentMethod,
             candidates: accountCandidates,
@@ -196,15 +197,37 @@ enum ScreenshotLocalBookkeeper {
     }
 
     /// 钱包页面对应的账户；没有这个账户，或有好几个分不清时为 nil。
-    static func walletAccountID(_ wallet: ScreenshotWallet?, in candidates: [ScreenshotAccountCandidate]) -> UUID? {
+    nonisolated static func walletAccountID(
+        _ wallet: ScreenshotWallet?,
+        in candidates: [ScreenshotAccountCandidate]
+    ) -> UUID? {
         guard let wallet else { return nil }
         let exact = candidates.filter { $0.templateID == wallet.templateID }
         let matches = exact.isEmpty ? candidates.filter { wallet.isAccount($0) } : exact
         return matches.count == 1 ? matches[0].id : nil
     }
 
+    /// 明确就是这种付款方式的那一个账户；对不上、只是像的，或有好几个分不清时为 nil。
+    ///
+    /// - Parameters:
+    ///   - method: 截图里的付款方式，或只认出是哪个钱包时它的名字（`ScreenshotWallet.methodName`）。
+    ///   - candidates: 能记进去的账户。
+    nonisolated static func certainAccount(
+        for method: String,
+        in candidates: [ScreenshotAccountCandidate]
+    ) -> ScreenshotAccountCandidate? {
+        let id: UUID?
+        if let wallet = ScreenshotWallet(methodName: method) {
+            id = walletAccountID(wallet, in: candidates)
+        } else {
+            let match = ScreenshotAccountMatcher.matchPayment(method, in: candidates)
+            id = match?.isMatched == true ? match?.id : nil
+        }
+        return candidates.first { $0.id == id }
+    }
+
     /// 从全部账户里挑出能记进去的。
-    private static func candidates(
+    static func candidates(
         from accounts: [Account],
         currencyCode: String,
         locale: Locale
@@ -217,7 +240,8 @@ enum ScreenshotLocalBookkeeper {
                     id: account.id,
                     name: names[account.id] ?? account.name,
                     templateID: account.templateID,
-                    lastFourDigits: account.lastFourDigits
+                    lastFourDigits: account.lastFourDigits,
+                    createdAt: account.createdAt
                 )
             }
     }

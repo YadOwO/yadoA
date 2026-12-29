@@ -105,6 +105,20 @@ nonisolated struct BookkeepingHabit: Codable, Equatable, Identifiable, Sendable 
         }
     }
 
+    /// 付款方式的习惯定下以后，账本里才新建了明确就是它的账户：谁后定的听谁的，这条先不照着用。
+    ///
+    /// 例如先选了「微信 → 现金」，后来建了微信账户。只看能唯一对准的账户，只是像的、对得上好几个的仍听习惯；
+    /// 账户先有、习惯后定的也听习惯。商家的习惯不受影响。
+    ///
+    /// - Parameter accounts: 能记进去的账户。
+    func isOutdated(in accounts: [ScreenshotAccountCandidate]) -> Bool {
+        guard subject == .paymentMethod,
+              let account = ScreenshotLocalBookkeeper.certainAccount(for: name, in: accounts), account.id != accountID,
+              let createdAt = account.createdAt
+        else { return false }
+        return createdAt > updatedAt
+    }
+
     /// 记下又选了一次分类。
     mutating func pickCategory(_ categoryKey: String, transactionID: UUID?) {
         Self.append(Pick(value: categoryKey, transactionID: transactionID), to: &categoryPicks, limit: Self.categoryPickLimit)

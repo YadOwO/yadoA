@@ -66,22 +66,29 @@ extension VoiceSessionContext {
     /// 要发给 AI 的付款方式习惯：账户还能记的，最近定的在前。
     ///
     /// 默认记账账户也带：截图里写着「招商银行(9999)」时，不带它 AI 会按名字找到别的卡上去。
+    /// 定下以后才新建了它的账户的不带（`BookkeepingHabit.isOutdated`），否则 AI 会照旧的记。
     ///
     /// - Parameters:
     ///   - habits: 能照着记的习惯，最近定的在前。
     ///   - accounts: 全部账户。
     ///   - ledgerCurrencyCode: 当前账本币种。
+    ///   - locale: 账户名称的语言，按名称对账户时用。
     /// - Returns: 最多 `VoiceSessionLimits.maxPaymentHabits` 条。
     static func paymentHabits(
         from habits: [BookkeepingHabit],
         accounts: [Account],
-        ledgerCurrencyCode: String
+        ledgerCurrencyCode: String,
+        locale: Locale
     ) -> [VoicePaymentHabit] {
         let accountIDs = habitAccountIDs(accounts, ledgerCurrencyCode: ledgerCurrencyCode)
+        let candidates = ScreenshotLocalBookkeeper.candidates(
+            from: accounts, currencyCode: ledgerCurrencyCode, locale: locale
+        )
         let options = habits.compactMap { habit -> VoicePaymentHabit? in
             // 用户在截图记账的弹窗里选过「不关联账户」的也带上，AI 看整张图时才不会记到别的卡
             guard habit.subject == .paymentMethod, let accountID = habit.accountID,
-                  accountIDs.contains(accountID) || accountID == Account.unlinkedID
+                  accountIDs.contains(accountID) || accountID == Account.unlinkedID,
+                  !habit.isOutdated(in: candidates)
             else { return nil }
             return VoicePaymentHabit(method: habit.name, accountId: accountID.uuidString)
         }
