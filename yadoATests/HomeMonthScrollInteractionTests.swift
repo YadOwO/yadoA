@@ -20,6 +20,21 @@ struct HomeMonthScrollInteractionTests {
         #expect(pull(offset: 594, height: 1_000) == .init(direction: .earlier, isReady: true))
     }
 
+    @Test("空状态按可视高度算边界，上拉和下拉同样的距离就能换月")
+    func emptyStatePullsBothWays() {
+        // 顶部汇总栏 250，可视高度 450，内容比可视高度矮 2；静止时停在 -250
+        #expect(emptyPull(offset: -250) == nil)
+        #expect(emptyPull(offset: -236) == .init(direction: .earlier, isReady: false))
+        #expect(emptyPull(offset: -186) == .init(direction: .earlier, isReady: true))
+        #expect(emptyPull(offset: -314) == .init(direction: .later, isReady: true))
+    }
+
+    @Test("大字号下空状态高出可视区时，要先滚到底再上拉才换月")
+    func tallEmptyStateScrollsBeforePulling() {
+        #expect(emptyPull(offset: -150, contentHeight: 550) == nil)
+        #expect(emptyPull(offset: -86, contentHeight: 550) == .init(direction: .earlier, isReady: true))
+    }
+
     @Test("主动拉动松手后只提交一次，惯性回弹不改变方向")
     func commitsOnceAfterRelease() {
         var interaction = HomeMonthScrollInteraction()
@@ -66,6 +81,16 @@ struct HomeMonthScrollInteractionTests {
         interaction.beginDragging()
         interaction.endDragging()
         #expect(interaction.settle() == nil)
+    }
+
+    /// 模拟空状态的 ScrollView：只有页面自己量到的可视高度，不看容器高度。
+    private func emptyPull(offset: CGFloat, contentHeight: CGFloat = 448) -> HomeMonthScrollInteraction.Pull? {
+        HomeMonthScrollInteraction.pull(
+            offsetY: offset,
+            contentHeight: contentHeight,
+            visibleHeight: 450,
+            topInset: 250
+        )
     }
 
     /// 模拟含顶部和底部安全边距的滚动区域。

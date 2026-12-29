@@ -47,6 +47,33 @@ struct HomeMonthScrollInteraction {
         )
     }
 
+    /// 按不含上下边距的可视高度计算边界拉动，供空状态的 ScrollView 使用。
+    ///
+    /// ScrollView 报的 `containerSize` 不含上下边距（依据 Apple 开发者论坛 843894 里的实测数字），直接代进上面的算法，
+    /// 底部边界会低出顶部汇总栏加底部栏那么一大截，上拉怎么都够不到阈值，空月份就去不了更早的月份。
+    /// 这里不看 `containerSize`，用页面自己量到的可视高度，它含不含边距都算得对。
+    ///
+    /// - Parameters:
+    ///   - offsetY: 当前纵向偏移，停在顶部时为 `-topInset`。
+    ///   - contentHeight: 内容高度。
+    ///   - visibleHeight: 顶部栏和底部栏之间的可视高度，不含边距。
+    ///   - topInset: 顶部内容边距。
+    static func pull(
+        offsetY: CGFloat,
+        contentHeight: CGFloat,
+        visibleHeight: CGFloat,
+        topInset: CGFloat
+    ) -> Pull? {
+        // 整个高度 = 顶部边距 + 可视高度 + 底部边距；底部边距在边界公式里正好抵消，不用再传
+        pull(
+            offsetY: offsetY,
+            contentHeight: contentHeight,
+            containerHeight: topInset + visibleHeight,
+            topInset: topInset,
+            bottomInset: 0
+        )
+    }
+
     /// 新的主动拖动取消尚未完成的上一轮请求。
     mutating func beginDragging() {
         isDragging = true
