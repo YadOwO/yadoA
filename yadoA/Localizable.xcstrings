@@ -47472,6 +47472,29 @@
         }
       }
     },
+    "quick_edit.habit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded from your habit: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按你的习惯记的：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按你的習慣記的：%@"
+          }
+        }
+      }
+    },
     "recurring.action.delete" : {
       "comment" : "周期记账操作",
       "extractionState" : "manual",
@@ -49626,292 +49649,6 @@
         }
       }
     },
-    "shortcut.screenshot.ai_note.clear" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清空"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清空"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.default" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What Yado tells AI by default"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆默认告诉 AI 的话"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "芽豆預設告訴 AI 的話"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.empty" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没写"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒寫"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.example.keyword" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anything that says “Metro” goes to Transportation"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写着“一卡通”的都算交通"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "寫著「悠遊卡」的都算交通"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.example.person" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transfers to Mom go to Gifts"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转给妈妈的归到人情"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轉給媽媽的歸到人情"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.example.store" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convenience stores go to Dining"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "便利店都算餐饮"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "便利商店都算餐飲"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.examples" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ideas"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以这样写"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可以這樣寫"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.heading" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Have your own rules? Tell AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你有自己的记法？告诉 AI"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你有自己的記法？告訴 AI"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.placeholder" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For example: Convenience stores go to Dining"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比如：便利店都算餐饮"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "例如：便利商店都算餐飲"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.restored" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back to default"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已恢复默认"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已恢復預設"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.saved" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved for your next screenshot"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已保存，下次截图就按这个来"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已儲存，下次截圖就照這個來"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.subtitle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "With notes, AI reads every screenshot and follows them. Your phone no longer reads it first."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "写了以后，每张截图都由 AI 照着认，手机不再自己先认。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "寫了以後，每張截圖都由 AI 照著認，手機不再自己先認。"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.ai_note.title" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notes for AI"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "给 AI 的补充"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "給 AI 的補充"
-          }
-        }
-      }
-    },
     "shortcut.screenshot.ask.account" : {
       "localizations" : {
         "en" : {
@@ -50494,6 +50231,52 @@
         }
       }
     },
+    "shortcut.screenshot.auto.account_unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t tell which account was used, so no account was set. Tap to change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没认出是从哪个账户付的，先没关联账户，点开可以改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒認出是從哪個帳戶付的，先沒關聯帳戶，點開可以改。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.accounts_unlinked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entries with an unclear account have no account set. Tap to change."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没认准账户的先没关联账户，点开可以改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒認準帳戶的先沒關聯帳戶，點開可以改。"
+          }
+        }
+      }
+    },
     "shortcut.screenshot.auto.ask" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -50865,28 +50648,6 @@
         }
       }
     },
-    "shortcut.screenshot.fallback.note_unused" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your notes for AI aren’t used while this is off."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你写的「给 AI 的补充」这时用不上。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你寫的「給 AI 的補充」這時用不上。"
-          }
-        }
-      }
-    },
     "shortcut.screenshot.fallback.off" : {
       "localizations" : {
         "en" : {
@@ -50998,28 +50759,6 @@
         }
       }
     },
-    "shortcut.screenshot.local.detail.note" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You’ve written notes for AI, so AI reads every screenshot."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你写了「给 AI 的补充」，每张截图都由 AI 照着认。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你寫了「給 AI 的補充」，每張截圖都由 AI 照著認。"
-          }
-        }
-      }
-    },
     "shortcut.screenshot.manual_hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -51062,28 +50801,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "手機能認準的不上傳；拿不準的會傳給 AI 讀取，只用來辨識這一筆。"
-          }
-        }
-      }
-    },
-    "shortcut.screenshot.privacy.note" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The screenshot is sent to AI only to read this payment."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "截图会发给 AI 读取，只用来识别这一笔。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "截圖會傳給 AI 讀取，只用來辨識這一筆。"
           }
         }
       }
@@ -67325,6 +67042,29 @@
         }
       }
     },
+    "habit.category.pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used once you pick the same category again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再选一次同样的分类就照着记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再選一次同樣的分類就照著記"
+          }
+        }
+      }
+    },
     "habit.category.varying" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67390,6 +67130,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再選一次同樣的帳戶就照著記"
+          }
+        }
+      }
+    },
+    "habit.account.replaced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You now have a “%@” account, so this isn’t used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经有「%@」账户了，这条不用了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經有「%@」帳戶了，這條不用了"
           }
         }
       }
@@ -67689,6 +67452,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記住了，%1$@以後記到%2$@"
+          }
+        }
+      }
+    },
+    "habit.toast.dropped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ won’t use %2$@ anymore"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后%1$@不再记到%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以後%1$@不再記到%2$@"
           }
         }
       }

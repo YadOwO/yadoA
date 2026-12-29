@@ -28,8 +28,6 @@ struct ScreenshotShortcutSetupView: View {
     @State private var isPresentingMembership = false
     @State private var cannotOpenShortcuts = false
     @AppStorage(ScreenshotRecognitionMode.storageKey) private var recognitionMode = ScreenshotRecognitionMode.defaultMode
-    /// 用户写给 AI 的补充，开关下面那一行显示开头几个字。
-    @AppStorage(ScreenshotAINote.storageKey) private var aiNote = ""
     /// 现在能不能弹通知横幅；还没查到时为 nil。页面出现和回到前台时现查，不缓存。
     @State private var canShowBanner: Bool?
     /// 是否在 App 内打开官网的教学页。
@@ -170,7 +168,6 @@ struct ScreenshotShortcutSetupView: View {
     /// 先说明手机自己先认，再放一个开关「拿不准时交给 AI」，下面一句 Beta 提示。
     ///
     /// 拨动马上存进偏好设置，下次轻点背面就按新的来，不用重新添加快捷指令。
-    /// 开着时下面多一行「给 AI 的补充」；关着时补充不起作用，写过的说明一句。
     private var modePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text("shortcut.screenshot.mode.title"))
@@ -183,17 +180,12 @@ struct ScreenshotShortcutSetupView: View {
                 modeRow(
                     systemImage: "iphone",
                     title: "shortcut.screenshot.local.title",
-                    detail: sendsEveryScreenshot ? "shortcut.screenshot.local.detail.note" : "shortcut.screenshot.local.detail"
+                    detail: "shortcut.screenshot.local.detail"
                 )
                 .accessibilityElement(children: .combine)
                 Divider()
                     .padding(.leading, 50)
                 fallbackRow
-                if usesAI {
-                    Divider()
-                        .padding(.leading, 50)
-                    aiNoteRow
-                }
             }
             .background {
                 HandDrawnBox(cornerRadius: 18, seed: 57)
@@ -215,13 +207,9 @@ struct ScreenshotShortcutSetupView: View {
     /// 拿不准时是不是交给 AI。
     private var usesAI: Bool { recognitionMode == .ai }
 
-    /// 写了「给 AI 的补充」时每张都交给 AI，手机不再自己先认，说明和隐私那句都要换。
-    private var sendsEveryScreenshot: Bool { usesAI && !aiNote.isEmpty }
-
     /// 截图去哪里的那一句。
     private var privacyKey: String {
-        if !usesAI { return "shortcut.screenshot.privacy.on_device" }
-        return sendsEveryScreenshot ? "shortcut.screenshot.privacy.note" : "shortcut.screenshot.privacy"
+        usesAI ? "shortcut.screenshot.privacy" : "shortcut.screenshot.privacy.on_device"
     }
 
     /// 「拿不准时交给 AI」开关：说明跟着开关变，开着时写每张扣几点。
@@ -242,13 +230,6 @@ struct ScreenshotShortcutSetupView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, 38)
                         .accessibilityIdentifier("screenshot-mode-ai-points")
-                }
-                if !usesAI, !aiNote.isEmpty {
-                    Text(text("shortcut.screenshot.fallback.note_unused"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, 38)
                 }
             }
         }
@@ -284,35 +265,6 @@ struct ScreenshotShortcutSetupView: View {
         }
         .padding(.horizontal, isInset ? 12 : 0)
         .padding(.vertical, isInset ? 14 : 0)
-    }
-
-    /// 「给 AI 的补充」：点进去写自己的记法，右边显示写了什么，没写时是「没写」。
-    private var aiNoteRow: some View {
-        let summary = ScreenshotAINote.summary(aiNote, locale: locale)
-        return NavigationLink {
-            ScreenshotAINoteView()
-        } label: {
-            HStack(spacing: 10) {
-                Text(text("shortcut.screenshot.ai_note.title"))
-                    .layoutPriority(1)
-                Spacer(minLength: 8)
-                Text(summary.isEmpty ? text("shortcut.screenshot.ai_note.empty") : summary)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .font(.subheadline)
-            .padding(.leading, 50)
-            .padding(.trailing, 14)
-            .padding(.vertical, 14)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("screenshot-ai-note")
     }
 
     /// 交给 AI 扣的点数，例如「交给 AI 的每张扣 1 点 · 余额够 120 张」；余额不够一张时后半句用账本红。

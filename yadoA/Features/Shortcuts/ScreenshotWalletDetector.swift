@@ -34,6 +34,21 @@ nonisolated enum ScreenshotWallet: String, Equatable, Sendable {
         candidate.templateID == templateID
             || (candidate.templateID?.hasPrefix("virtualAccount.") == true && candidate.name.contains(methodName))
     }
+
+    /// 这个钱包的账户；没有，或有好几个分不清时为 nil。
+    func accountID(in candidates: [ScreenshotAccountCandidate]) -> UUID? {
+        let exact = candidates.filter { $0.templateID == templateID }
+        let matches = exact.isEmpty ? candidates.filter { isAccount($0) } : exact
+        return matches.count == 1 ? matches[0].id : nil
+    }
+
+    /// 一个账户是不是对家钱包的，在这个钱包里付的钱不会从那里出；花呗算支付宝的。
+    func excludes(_ candidate: ScreenshotAccountCandidate) -> Bool {
+        switch self {
+        case .wechat: Self.alipay.isAccount(candidate) || candidate.templateID == "creditCard.huabei"
+        case .alipay: Self.wechat.isAccount(candidate)
+        }
+    }
 }
 
 /// 认微信、支付宝的付款页：页面上常常不写 App 的名字，要看颜色，或只有它才写的字。

@@ -183,7 +183,7 @@ struct DataResetEntryView: View {
         }
     }
 
-    /// 清除成功后的收尾：清掉最近搜索词、给 AI 的补充和记住的习惯，展示完成提示。
+    /// 清除成功后的收尾：清掉最近搜索词和记住的习惯等，展示完成提示。
     private func finishReset() {
         // 账本之外的用户内容一并清掉；它们不在撤销快照里，撤销也不会带回来
         LocalDataResetService(container: container).eraseContentOutsideLedger()

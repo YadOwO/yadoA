@@ -757,8 +757,8 @@ struct VoiceSessionTests {
         })
     }
 
-    @Test("截图记账：默认说明和补充随图发出，但不算用户说的话")
-    func sendsScreenshotNote() async throws {
+    @Test("截图记账：默认说明随图发出，但不算用户说的话")
+    func sendsScreenshotRequest() async throws {
         let fixture = try Fixture()
         fixture.api.responses = [.success(.reply(text: "没有找到付款记录"))]
 
@@ -766,7 +766,7 @@ struct VoiceSessionTests {
             "默认说明",
             images: [VoiceImageUpload(fileName: "screenshot-a.jpg", data: Data([1]))],
             source: .screenshot,
-            screenshot: VoiceScreenshotRequest(note: "便利店都算餐饮")
+            screenshot: VoiceScreenshotRequest()
         )
 
         #expect(fixture.session.latestTurn?.userText == "")
@@ -776,7 +776,7 @@ struct VoiceSessionTests {
             return
         }
         #expect(text == "默认说明")
-        #expect(screenshot?.note == "便利店都算餐饮")
+        #expect(screenshot != nil)
         #expect(request.source == .screenshot)
     }
 

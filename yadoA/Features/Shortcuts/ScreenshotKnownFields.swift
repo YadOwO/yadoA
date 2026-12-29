@@ -2,7 +2,7 @@ import Foundation
 
 /// 本机已经认准的几项：这张截图交给 AI 时，AI 只补剩下的，写进账本前由这里把认准的盖回去。
 ///
-/// 只在页面读懂了、只是个别项拿不准时才有；没见过的页面、提现、还款、退款，或用户写了「给 AI 的补充」时没有，由 AI 整张看。
+/// 只在页面读懂了、只是个别项拿不准时才有；没见过的页面、提现、还款、退款时没有，由 AI 整张看。
 /// 不靠提示词叮嘱 AI 照抄，也不管服务端是哪个版本，认准的都改不掉。
 struct ScreenshotKnownFields: Equatable {
     /// 金额，账本币种。
@@ -11,11 +11,9 @@ struct ScreenshotKnownFields: Equatable {
     /// 收支方向；说不清时为 nil，由 AI 定。
     var type: VoiceEntryType?
 
-    /// 账户；对不上时为 nil，由 AI 定。
-    var accountID: UUID?
-
-    /// 账户只是认出了哪个钱包的页面，付的可能是里面绑的卡：照样记到钱包，提示里写明是猜的。
-    var isAccountGuessed: Bool
+    /// 账户是怎么定的；对不上时为 nil，由 AI 定。只认出了是哪个钱包的页面时，付的可能是里面绑的卡：
+    /// 照样记到钱包，标成猜的。账本里还没有那张卡、那个钱包时是「不关联账户」，记上以后要问用户。
+    var account: ScreenshotAccountDecision?
 
     /// 分类；看不出花在哪时为 nil，由 AI 定。
     var categoryKey: String?
@@ -29,8 +27,8 @@ struct ScreenshotKnownFields: Equatable {
     /// 页面上写的记账日 `YYYY-MM-DD`；没写时为 nil。
     var date: String?
 
-    /// 账本里还没有的那张卡或钱包：这时 `accountID` 是「不关联账户」，记上以后要问用户；没有时为 nil。
-    var newAccount: ScreenshotNewAccount?
+    /// 是不是转给个人，见 `BookkeepingHabit.isPerson`。
+    var isToPerson = false
 
     /// 用认准的几项盖住 AI 给的参数。
     ///
@@ -55,10 +53,10 @@ struct ScreenshotKnownFields: Equatable {
             result.type = type
             settle(.type)
         }
-        if let accountID {
+        if let account, let accountID = account.accountID {
             result.accountId = accountID.uuidString
             settle(.account)
-            if isAccountGuessed { guessed.append(.account) }
+            if account.isGuessed { guessed.append(.account) }
         }
         if let categoryKey {
             result.categoryId = categoryKey

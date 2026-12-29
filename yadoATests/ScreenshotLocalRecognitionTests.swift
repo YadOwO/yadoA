@@ -172,50 +172,62 @@ struct ScreenshotLocalRecognitionTests {
 
     // MARK: - 对账户
 
-    @Test("账户：卡号尾号最准，其次名字，再按零钱、余额宝这类别名；对不上用默认账户或唯一账户")
+    @Test("账户：用户定过的最准，其次卡号尾号、名字、零钱余额宝这类别名；对不上用默认账户或唯一账户，但不用现金")
     func matchesAccounts() {
         let credit = ScreenshotAccountCandidate(id: UUID(), name: "招商银行信用卡", templateID: "creditCard.cmb", lastFourDigits: "4412")
         let debit = ScreenshotAccountCandidate(id: UUID(), name: "招商银行储蓄卡", templateID: "debitCard.cmb", lastFourDigits: "8888")
         let wechat = ScreenshotAccountCandidate(id: UUID(), name: "微信", templateID: "virtualAccount.wechat")
         let alipay = ScreenshotAccountCandidate(id: UUID(), name: "支付宝", templateID: "virtualAccount.alipay")
         let huabei = ScreenshotAccountCandidate(id: UUID(), name: "花呗", templateID: "creditCard.huabei")
+        let cash = ScreenshotAccountCandidate(id: UUID(), name: "现金", isCash: true)
         let all = [credit, debit, wechat, alipay, huabei]
 
-        func match(_ payment: String?, _ candidates: [ScreenshotAccountCandidate] = all, defaultID: UUID? = nil) -> UUID? {
-            ScreenshotAccountMatcher.match(paymentMethod: payment, candidates: candidates, defaultID: defaultID)?.id
+        func decide(
+            _ payment: String?, _ candidates: [ScreenshotAccountCandidate] = all, defaultID: UUID? = nil
+        ) -> ScreenshotAccountDecision {
+            .decide(
+                paymentMethod: payment, wallet: nil, merchant: "早餐店", isIncome: false, in: candidates, habits: habits,
+                defaultID: defaultID, canAddAccount: true
+            )
         }
-        #expect(match("招商银行信用卡(4412)") == credit.id)
-        #expect(match("招商银行储蓄卡(1234)") == debit.id)
-        #expect(match("零钱") == wechat.id)
-        #expect(match("零钱通") == wechat.id)
-        #expect(match("余额宝(转出资金付款)") == alipay.id)
-        #expect(match("花呗") == huabei.id)
-        #expect(match(nil, defaultID: alipay.id) == alipay.id)
-        #expect(ScreenshotAccountMatcher.match(paymentMethod: nil, candidates: all, defaultID: alipay.id)?.isMatched == false)
-        #expect(match("某某银行(0000)") == nil)
-        #expect(match("某某银行(0000)", [wechat]) == wechat.id)
+        #expect(decide("招商银行信用卡(4412)").accountID == credit.id)
+        #expect(decide("零钱").accountID == wechat.id)
+        #expect(decide("零钱通").accountID == wechat.id)
+        #expect(decide("余额宝(转出资金付款)").accountID == alipay.id)
+        #expect(decide("花呗").accountID == huabei.id)
+        for payment in ["招商银行信用卡(4412)", "零钱", "花呗"] {
+            #expect(!decide(payment).isGuessed)
+            #expect(decide(payment).method == payment)
+        }
 
-        // 对准了没有：尾号不一样、对得上好几个、卡种不一样的都是猜的，要问用户
-        func isMatched(_ payment: String, _ candidates: [ScreenshotAccountCandidate] = all, remembered: UUID? = nil) -> Bool? {
-            ScreenshotAccountMatcher.match(
-                paymentMethod: payment, candidates: candidates, rememberedID: remembered, defaultID: nil
-            )?.isMatched
-        }
-        #expect(isMatched("招商银行信用卡(4412)") == true)
-        #expect(isMatched("花呗") == true)
-        #expect(isMatched("招商银行储蓄卡(1234)") == false)
-        #expect(isMatched("招商银行") == false)
-        #expect(isMatched("招商银行", remembered: debit.id) == true)
+        // 对得上好几个的挑最像的，算猜的；没填尾号的卡就当是它，卡种不一样的是另一张卡
+        #expect(decide("招商银行").isGuessed)
+        #expect(!decide("招商银行").hasEvidence)
         let onlyDebit = ScreenshotAccountCandidate(id: UUID(), name: "招商银行", templateID: "debitCard.cmb")
-        #expect(isMatched("招商银行储蓄卡(1111)", [onlyDebit, wechat]) == true)
-        #expect(isMatched("招商银行信用卡(1111)", [onlyDebit, wechat]) == false)
+        #expect(decide("招商银行储蓄卡(1111)", [onlyDebit, wechat]).accountID == onlyDebit.id)
+        #expect(decide("招商银行信用卡(1111)", [onlyDebit, wechat]).pending?.newAccount?.templateIDs == ["creditCard.cmb"])
+
+        // 没写付款方式、认不出是哪个 App：默认账户、唯一账户；都没有时让用户自己选
+        #expect(decide(nil, defaultID: alipay.id).accountID == alipay.id)
+        #expect(!decide(nil, defaultID: alipay.id).hasEvidence)
+        #expect(decide(nil).accountID == nil)
+        #expect(decide(nil, [credit]).accountID == credit.id)
+        #expect(decide(nil, [credit]).hasEvidence)
+
+        // 现金没有依据不算，默认的、唯一的都一样；写着现金支付的算
+        for decision in [decide(nil, [cash]), decide(nil, [cash, wechat], defaultID: cash.id)] {
+            #expect(decision.accountID == Account.unlinkedID)
+            #expect(decision.pending == .unknown(method: nil))
+            #expect(!decision.hasEvidence)
+        }
+        #expect(decide("现金支付", [cash, wechat]).accountID == cash.id)
+        #expect(decide("现金抵用券", [cash]).accountID == Account.unlinkedID)
+
         // 用户亲手定过的比规则优先，已经不能记的不用
-        #expect(ScreenshotAccountMatcher.match(
-            paymentMethod: "招商银行信用卡(4412)", candidates: all, rememberedID: debit.id, defaultID: nil
-        )?.id == debit.id)
-        #expect(ScreenshotAccountMatcher.match(
-            paymentMethod: "某某银行(0000)", candidates: all, rememberedID: UUID(), defaultID: nil
-        ) == nil)
+        habits.learnAskedPaymentMethod("招商银行信用卡(4412)", accountID: debit.id, transactionID: UUID(), at: now)
+        #expect(decide("招商银行信用卡(4412)").accountID == debit.id)
+        #expect(decide("招商银行信用卡(4412)").habitID == habits.habits.first?.id)
+        #expect(decide("招商银行信用卡(4412)", [credit, wechat]).accountID == credit.id)
 
         #expect(ScreenshotAccountMatcher.lastFourDigits(in: "招商银行信用卡（4412）") == "4412")
         #expect(ScreenshotAccountMatcher.lastFourDigits(in: "储蓄卡 尾号1234") == "1234")
@@ -368,13 +380,13 @@ struct ScreenshotLocalRecognitionTests {
         #expect(ScreenshotLocalBookkeeper.record(
             lines: Self.weChatTransfer, habits: habits, container: container, locale: locale, calendar: calendar, now: now
         ) == .noAccount(paymentMethod: nil))
-        guard case let .recorded(unlinked, _, newAccount?) = ScreenshotLocalBookkeeper.record(
+        guard case let .recorded(unlinked, _, pending?) = ScreenshotLocalBookkeeper.record(
             lines: Self.alipayTransfer, habits: habits, container: container, locale: locale, calendar: calendar, now: now
         ) else {
             Issue.record("账本里没有支付宝时应先记到「不关联账户」")
             return
         }
-        #expect(newAccount.templateIDs == ["virtualAccount.alipay"])
+        #expect(pending.newAccount?.templateIDs == ["virtualAccount.alipay"])
         #expect(try ModelContext(container).transaction(id: unlinked.transactionID)?.accountID == Account.unlinkedID)
 
         let singleData = try AccountDataContainer.inMemory()
@@ -549,17 +561,19 @@ struct ScreenshotLocalRecognitionTests {
             Issue.record("读懂了页面、只差一项时应带上认准的几项")
             return
         }
-        #expect(noAccount.accountID == nil)
+        #expect(noAccount.account == nil)
         #expect(noAccount.categoryKey == ExpenseCategory.dining.rawValue)
-        #expect(noCategory.accountID == credit)
-        #expect(!noCategory.isAccountGuessed)
+        #expect(noCategory.account?.accountID == credit)
+        #expect(noCategory.account?.isGuessed == false)
+        #expect(!noCategory.isToPerson)
         #expect(noCategory.amount == Decimal(string: "26.10"))
         #expect(noCategory.type == .expense)
         #expect(noCategory.categoryKey == nil)
         #expect(noCategory.merchant == "云帆商贸")
-        #expect(transfer.accountID == wechat)
-        #expect(transfer.isAccountGuessed)
+        #expect(transfer.account?.accountID == wechat)
+        #expect(transfer.account?.isGuessed == true)
         #expect(transfer.categoryKey == nil)
+        #expect(transfer.isToPerson)
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<AccountTransaction>()) == 0)
 
         guard case let .recorded(change, _, _) = record(Self.weChatPaid, .wechat) else {
@@ -591,7 +605,7 @@ struct ScreenshotLocalRecognitionTests {
             Issue.record("只写着「日用百货」的应交给 AI 定分类")
             return
         }
-        #expect(snack.accountID == credit)
+        #expect(snack.account?.accountID == credit)
         #expect(snack.amount == 5)
         #expect(snack.categoryKey == nil)
         guard case let .recorded(guessed, _, _) = ScreenshotLocalBookkeeper.record(
@@ -614,10 +628,10 @@ struct ScreenshotLocalRecognitionTests {
             Issue.record("没有这张卡时不该拿账户去问 AI")
             return
         }
-        #expect(missing.accountID == Account.unlinkedID)
-        #expect(missing.isAccountGuessed)
+        #expect(missing.account?.accountID == Account.unlinkedID)
+        #expect(missing.account?.isGuessed == true)
         #expect(missing.paymentMethod != nil)
-        #expect(missing.newAccount?.templateIDs == ["creditCard.cmb"])
+        #expect(missing.account?.pending?.newAccount?.templateIDs == ["creditCard.cmb"])
     }
 
     @Test("转账给「面馆」：有微信账户的在手机上直接记成餐饮；没有的先不关联账户、问要不要添加，都不交给 AI")
@@ -634,14 +648,14 @@ struct ScreenshotLocalRecognitionTests {
                     lines: lines, wallet: .wechat, onlyIfCertain: true, habits: habits, container: container,
                     locale: locale, calendar: calendar, now: now
                 )
-                guard case let .recorded(change, _, newAccount) = result else {
+                guard case let .recorded(change, _, pending) = result else {
                     Issue.record("应在手机上直接记上：\(result)")
                     continue
                 }
                 let transaction = try #require(try ModelContext(container).transaction(id: change.transactionID))
                 #expect(transaction.accountID == (wechat ?? Account.unlinkedID))
                 #expect(transaction.categoryRawValue == ExpenseCategory.dining.rawValue)
-                #expect(newAccount?.templateIDs == (hasWeChat ? nil : ["virtualAccount.wechat"]))
+                #expect(pending?.newAccount?.templateIDs == (hasWeChat ? nil : ["virtualAccount.wechat"]))
             }
         }
     }
@@ -660,7 +674,7 @@ struct ScreenshotLocalRecognitionTests {
                 .creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", createdAt: createdAt, in: container
             )
             for method in ["微信", "招商银行信用卡(4412)"] {
-                habits.learnPaymentMethod(method, accountID: cash, transactionID: UUID(), source: .asked, at: now)
+                habits.learnAskedPaymentMethod(method, accountID: cash, transactionID: UUID(), at: now)
             }
             // 微信付款页没写付款方式，照旧标成猜的
             let pages: [(lines: [ScreenshotTextLine], wallet: ScreenshotWallet, account: UUID, isGuess: Bool)] = [
@@ -671,14 +685,14 @@ struct ScreenshotLocalRecognitionTests {
                     lines: page.lines, wallet: page.wallet, habits: habits, container: container,
                     locale: locale, calendar: calendar, now: now
                 )
-                guard case let .recorded(change, _, newAccount) = result else {
+                guard case let .recorded(change, _, pending) = result else {
                     Issue.record("没有记上：\(result)")
                     continue
                 }
                 let transaction = try #require(try ModelContext(container).transaction(id: change.transactionID))
                 #expect(transaction.accountID == (isAccountNewer ? page.account : cash))
                 #expect(change.inferredFields.contains(.account) == (isAccountNewer && page.isGuess))
-                #expect(newAccount == nil)
+                #expect(pending == nil)
             }
         }
     }
@@ -787,7 +801,7 @@ struct ScreenshotLocalRecognitionTests {
     func knownFieldsOverrideAI() throws {
         let account = UUID()
         let known = ScreenshotKnownFields(
-            amount: try #require(Decimal(string: "26.10")), type: .expense, accountID: account, isAccountGuessed: false,
+            amount: try #require(Decimal(string: "26.10")), type: .expense, account: .init(accountID: account),
             categoryKey: nil, merchant: "美团", paymentMethod: "招商银行信用卡(4412)", date: nil
         )
         func input(_ amount: String, _ type: VoiceEntryType, _ category: String) -> VoiceCreateTransactionInput {
@@ -823,53 +837,179 @@ struct ScreenshotLocalRecognitionTests {
         #expect(reversed.inferredFields == [.category])
     }
 
-    @Test("AI 记的一笔，账本里没有截图里的钱包：先记到「不关联账户」再问，不从默认的现金里扣；用户定过的照着记")
-    func unlinksMissingWalletFromAI() throws {
+    @Test("「微信 → 现金」照着记的一笔改成微信：那条马上作废，别的店不再进现金；小票上看得到照的是哪条")
+    func editingEntryVoidsWalletHabit() throws {
         let dataContainer = try AccountDataContainer.inMemory()
         let container = dataContainer.modelContainer
         let cash = try insertAccount(.cash, template: nil, name: "现金", in: container)
-        func adjust(
-            _ method: String?, note: String? = "巷口面馆", in container: ModelContainer, count: Int = 1
-        ) throws -> (inputs: [VoiceCreateTransactionInput], newAccount: ScreenshotNewAccount?) {
+        let wechat = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: container)
+        habits.learnAskedPaymentMethod("微信", accountID: cash, transactionID: UUID(), at: now)
+
+        let old = try recordedEntry(Self.weChatPaid, .wechat, in: container)
+        #expect(old.accountID == cash)
+        #expect(habits.appliedHabits(of: old).map(\.name) == ["微信"])
+        var new = old
+        new.accountID = wechat
+        #expect(habits.learnEdit(from: old, to: new) == .accountDropped(name: "微信", accountID: cash))
+        #expect(habits.appliedHabits(of: new).isEmpty)
+        #expect(try recordedEntry(Self.weChatTransferReceived, .wechat, in: container).accountID == wechat)
+    }
+
+    @Test("记在微信账户上的改成招行卡：是这家店的（微信里绑的卡），连着两次才记住，不是「微信 → 招行」")
+    func learnsBoundCardForMerchant() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        let wechat = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: container)
+        let credit = try insertAccount(.creditCard, template: "creditCard.cmb", name: "招商银行", lastFour: "4412", in: container)
+        for _ in 0..<2 {
+            let old = try recordedEntry(Self.weChatPaid, .wechat, in: container)
+            #expect(old.accountID == wechat)
+            var new = old
+            new.accountID = credit
+            habits.learnEdit(from: old, to: new)
+        }
+        #expect(try recordedEntry(Self.weChatPaid, .wechat, in: container).accountID == credit)
+        #expect(try recordedEntry(Self.weChatTransferReceived, .wechat, in: container).accountID == wechat)
+    }
+
+    @Test("默认账户是现金、又认不出是哪个 App：先问 AI；不问 AI 时先不关联账户，不进现金")
+    func neverFallsBackToCash() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        let cash = try insertAccount(.cash, template: nil, name: "现金", in: container)
+        guard case .uncertain(.account, _) = ScreenshotLocalBookkeeper.record(
+            lines: Self.weChatPaid, onlyIfCertain: true, habits: habits, container: container, locale: locale,
+            calendar: calendar, now: now
+        ) else {
+            Issue.record("只有现金账户、认不出 App 时应先问 AI")
+            return
+        }
+        let entry = try recordedEntry(Self.weChatPaid, nil, in: container)
+        #expect(entry.accountID == Account.unlinkedID)
+        #expect(entry.accountID != cash)
+    }
+
+    @Test("转给个人的改一次分类不算，连着两次才照着记；自建分类的名字写在店名里的归它，比关键词优先")
+    func personAndCustomCategories() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: container)
+        for round in 0..<3 {
+            let old = try recordedEntry(Self.weChatTransfer, .wechat, in: container)
+            let expected = round < 2 ? ExpenseCategory.socialGifts : .dining
+            #expect(old.categoryKey == expected.rawValue)
+            var new = old
+            new.categoryKey = ExpenseCategory.dining.rawValue
+            if round < 2 { habits.learnEdit(from: old, to: new) }
+        }
+
+        func item(_ key: String, _ name: String, isDeleted: Bool = false) -> BookkeepingCategoryItem {
+            BookkeepingCategoryItem(
+                direction: .expense, key: key, customName: name, symbolName: "tag", sortIndex: 99, isDeleted: isDeleted
+            )
+        }
+        let catalog = BookkeepingCategoryCatalog(items: [
+            item("custom.a", "面馆"), item("custom.b", "巷口面馆"), item("custom.c", "巷口面馆已", isDeleted: true),
+            item("custom.d", "Pet")
+        ])
+        let receipt = try #require(ScreenshotReceiptParser.parse(Self.weChatTransferReceived))
+        let choice = ScreenshotLocalBookkeeper.categoryKey(for: receipt, direction: .expense, catalog: catalog, habits: habits)
+        #expect(choice == .init(key: "custom.b"))
+        #expect(!ScreenshotLocalBookkeeper.isToPerson(receipt, catalog: .presets))
+        func custom(_ text: String) -> String? {
+            ScreenshotLocalBookkeeper.customCategoryKey(in: [text], direction: .expense, catalog: catalog)
+        }
+        #expect(custom("My PET shop") == "custom.d")
+        #expect(custom("Petrol 95") == nil)
+    }
+
+    @Test("AI 记的几笔：用户定过的账户、分类盖过 AI 的；没有依据的现金不用，账本里没有的钱包先不关联账户再问")
+    func adjustsEntriesFromAI() throws {
+        let dataContainer = try AccountDataContainer.inMemory()
+        let container = dataContainer.modelContainer
+        let cash = try insertAccount(.cash, template: nil, name: "现金", in: container)
+        func input(_ method: String?, _ account: UUID, payPage: String? = nil) -> VoiceCreateTransactionInput {
             var input = VoiceCreateTransactionInput(
-                type: .expense, amount: "2", accountId: cash.uuidString, categoryId: "dining", date: "2026-12-20",
-                note: note, inferredFields: [.account, .category]
+                type: .expense, amount: "2", accountId: account.uuidString, categoryId: "dining", date: "2026-12-20",
+                note: "巷口面馆", inferredFields: [.account, .category]
             )
             input.paymentMethod = method
-            let calls = (0..<count).map { VoiceToolCall.createTransaction(id: "\($0)", input: input) }
-            let result = ScreenshotNewAccount.unlinkingMissing(in: calls, container: container, locale: locale, habits: habits)
-            let inputs = result.calls.compactMap { call -> VoiceCreateTransactionInput? in
+            input.payPage = payPage
+            return input
+        }
+        func adjust(
+            _ inputs: [VoiceCreateTransactionInput], in container: ModelContainer
+        ) -> (inputs: [VoiceCreateTransactionInput], adjustment: ScreenshotAIAdjustment) {
+            let calls = inputs.enumerated().map { VoiceToolCall.createTransaction(id: "\($0.offset)", input: $0.element) }
+            let adjustment = ScreenshotAIEntryRules.adjust(
+                calls, known: nil, wallet: nil, container: container, locale: locale, habits: habits
+            )
+            let adjusted = adjustment.calls.compactMap { call -> VoiceCreateTransactionInput? in
                 guard case let .createTransaction(_, input) = call else { return nil }
                 return input
             }
-            return (inputs, result.newAccount)
+            return (adjusted, adjustment)
         }
 
         // 只认出是微信、写着「零钱」、写着没有的卡，都先不关联账户
         for (method, template) in [
             ("微信", "virtualAccount.wechat"), ("零钱", "virtualAccount.wechat"), ("招商银行信用卡(4412)", "creditCard.cmb")
         ] {
-            let result = try adjust(method, in: container)
+            let result = adjust([input(method, cash)], in: container)
             #expect(result.inputs.first?.accountId == Account.unlinkedID.uuidString)
             #expect(result.inputs.first?.inferredFields == [.category, .account])
-            #expect(result.newAccount?.templateIDs == [template])
+            #expect(result.adjustment.pendings.first?.newAccount?.templateIDs == [template])
         }
-        // 没写、认不出是什么、一次记几笔的，照 AI 的
-        #expect(try adjust(nil, in: container).inputs.first?.accountId == cash.uuidString)
-        #expect(try adjust("天额", in: container).newAccount == nil)
-        #expect(try adjust("微信", in: container, count: 2).newAccount == nil)
+        // 没写、认不出是什么的也不进现金；一次记几笔的一样
+        let unknown = adjust([input(nil, cash), input("天额", cash)], in: container)
+        #expect(unknown.inputs.allSatisfy { $0.accountId == Account.unlinkedID.uuidString })
+        let pendings: [ScreenshotPendingAccount] = [.unknown(method: nil), .unknown(method: "天额")]
+        #expect(unknown.adjustment.pendings == pendings)
 
-        // 用户在弹窗里定过的照着记，不再问
-        habits.learnPaymentMethod("微信", accountID: cash, transactionID: UUID(), source: .asked, at: now)
-        let remembered = try adjust("微信", in: container)
+        // 用户在弹窗里定过的照着记，不再问；改过的分类也盖过 AI 的
+        habits.learnAskedPaymentMethod("微信", accountID: cash, transactionID: UUID(), at: now)
+        habits.learnCategory(
+            of: BookkeepingHabitEntry(
+                transactionID: UUID(), note: "巷口面馆", isIncome: false, categoryKey: "shopping", accountID: cash
+            ),
+            source: .edited, at: now
+        )
+        let remembered = adjust([input("微信", cash)], in: container)
         #expect(remembered.inputs.first?.accountId == cash.uuidString)
-        #expect(remembered.inputs.first?.inferredFields == [.category])
-        #expect(remembered.newAccount == nil)
+        #expect(remembered.inputs.first?.categoryId == "shopping")
+        #expect(remembered.inputs.first?.inferredFields.isEmpty == true)
+        #expect(remembered.adjustment.pendings.isEmpty)
+        let trace = try #require(remembered.adjustment.traces["0"])
+        #expect(trace.method == "微信")
+        #expect(trace.account?.value == cash)
+        #expect(trace.category?.value == "shopping")
 
-        // 账本里有微信的不动
+        // 账本里有微信：AI 认出是微信的页面就记到微信，不听它给的现金
         let otherData = try AccountDataContainer.inMemory()
-        _ = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: otherData.modelContainer)
-        #expect(try adjust("零钱", in: otherData.modelContainer).inputs.first?.accountId == cash.uuidString)
+        let otherCash = try insertAccount(.cash, template: nil, name: "现金", in: otherData.modelContainer)
+        let wechat = try insertAccount(.virtualAccount, template: "virtualAccount.wechat", name: "微信", in: otherData.modelContainer)
+        for page in [input(nil, otherCash, payPage: "wechat"), input("零钱", otherCash), input(nil, wechat)] {
+            #expect(adjust([page], in: otherData.modelContainer).inputs.first?.accountId == wechat.uuidString)
+        }
+    }
+
+    /// 在手机上记一张，返回这笔现在的样子。
+    private func recordedEntry(
+        _ lines: [ScreenshotTextLine],
+        _ wallet: ScreenshotWallet?,
+        in container: ModelContainer
+    ) throws -> BookkeepingHabitEntry {
+        let result = ScreenshotLocalBookkeeper.record(
+            lines: lines, wallet: wallet, habits: habits, container: container, locale: locale, calendar: calendar, now: now
+        )
+        guard case let .recorded(change, _, _) = result else {
+            Issue.record("没有记上：\(result)")
+            throw CancellationError()
+        }
+        let found = try ModelContext(container).transaction(id: change.transactionID)
+        let transaction = try #require(found)
+        let entry = BookkeepingHabitEntry(transaction: transaction)
+        return try #require(entry)
     }
 
     // MARK: - 夹具

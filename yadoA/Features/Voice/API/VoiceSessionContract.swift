@@ -332,9 +332,13 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
     /// 用户以后改这笔的账户时，据此记住「这种付款方式记到哪个账户」。
     var paymentMethod: String? = nil
 
+    /// AI 认出的是哪个钱包的付款页：`wechat`、`alipay`（`ScreenshotWallet` 的原始值）；认不出、不是截图记账，或服务端是旧版本时为 nil。
+    /// 截图里没写付款方式时，据此判断该记到哪个账户。
+    var payPage: String? = nil
+
     private enum CodingKeys: String, CodingKey {
         case type, amount, accountId, categoryId, date, note, inferredFields, currency, suggestedCategoryName
-        case paymentMethod
+        case paymentMethod, payPage
     }
 
     /// 成员逐一初始化。
@@ -368,6 +372,7 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
         inferredFields = try container.decodeIfPresent([VoiceInferredField].self, forKey: .inferredFields) ?? []
         suggestedCategoryName = try container.decodeIfPresent(String.self, forKey: .suggestedCategoryName)
         paymentMethod = try container.decodeIfPresent(String.self, forKey: .paymentMethod)
+        payPage = try container.decodeIfPresent(String.self, forKey: .payPage)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -383,6 +388,7 @@ nonisolated struct VoiceCreateTransactionInput: Codable, Equatable, Sendable {
         try container.encode(inferredFields, forKey: .inferredFields)
         try container.encodeIfPresent(suggestedCategoryName, forKey: .suggestedCategoryName)
         try container.encodeIfPresent(paymentMethod, forKey: .paymentMethod)
+        try container.encodeIfPresent(payPage, forKey: .payPage)
     }
 }
 
@@ -1786,7 +1792,7 @@ nonisolated enum VoiceSessionEvent: Encodable, Equatable, Sendable {
     case user(text: String, selectedOptionId: String?)
 
     /// 带图片的一句话；只保留到这一轮结束，或这一轮的追问得到回答为止，之后换成不带图片的 `user`。
-    /// 快捷指令截图记账时带 `screenshot`，服务端用自己的默认说明加用户的补充代替 `text`。
+    /// 快捷指令截图记账时带 `screenshot`，服务端用自己的默认说明代替 `text`。
     case userWithImages(text: String, images: [VoiceSessionImage], screenshot: VoiceScreenshotRequest? = nil)
 
     /// 之前轮次的回复、追问或 App 本地生成的结果提示。
@@ -1842,16 +1848,8 @@ nonisolated struct VoiceSessionImage: Encodable, Equatable, Sendable {
     var mediaType: String
 }
 
-/// 快捷指令截图记账随图发的东西：默认说明由服务端自己加，App 只带用户的补充。
-nonisolated struct VoiceScreenshotRequest: Encodable, Equatable, Sendable {
-    /// 用户写的补充；没写时为空，不发这个字段。
-    var note: String?
-
-    /// - Parameter note: 用户写的补充，空的当没写。
-    init(note: String) {
-        self.note = note.isEmpty ? nil : note
-    }
-}
+/// 快捷指令截图记账随图发的标记，编码成空对象：服务端看到它，就用自己的默认说明代替 `text`。
+nonisolated struct VoiceScreenshotRequest: Encodable, Equatable, Sendable {}
 
 /// 上下文中的一个账户。
 nonisolated struct VoiceAccountOption: Encodable, Equatable, Sendable {
