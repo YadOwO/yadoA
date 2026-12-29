@@ -118,18 +118,18 @@ nonisolated enum ScreenshotReceiptParser {
         if receipt.isRefund || lines.contains(where: { line in rules.page.unsupported.contains { line.text.contains($0) } }) {
             return .unsupported
         }
-        // 微信、支付宝的金额总写两位小数；没有的可能是小数点没认出来，9.90 会变成 990
-        guard let hero = heroAmount(in: lines), hero.amount.value == receipt.amount, hasCents(hero.line.text),
+        guard let hero = heroAmount(in: lines), hero.amount.value == receipt.amount,
               !isAmountUnclear(in: rawLines)
         else { return .amount }
         return nil
     }
 
-    /// 主金额靠不住：放大再认一遍的数不一样，或旁边还有一个差不多大的数，分不清该记哪个。
+    /// 主金额靠不住：放大再认一遍的数不一样、没写两位小数，或旁边还有一个差不多大的数，分不清该记哪个。
     static func isAmountUnclear(in rawLines: [ScreenshotTextLine]) -> Bool {
         let lines = cleanedLines(rawLines)
         guard let hero = heroAmount(in: lines) else { return false }
-        return hero.line.isAmountDisputed || lines.contains { line in
+        // 微信、支付宝的金额总写两位小数；没有的可能是小数点没认出来，9.90 会变成 990
+        return hero.line.isAmountDisputed || !hasCents(hero.line.text) || lines.contains { line in
             guard line != hero.line, let other = parsedAmount(line.text) else { return false }
             return other.value != hero.amount.value && line.height >= hero.line.height * 0.7
         }
@@ -495,6 +495,8 @@ nonisolated enum ScreenshotReceiptParser {
             if rules.merchant.skip.contains(where: { text.contains($0) }) || parsedAmount(text) != nil || label(of: text) != nil {
                 continue
             }
+            // 「待对方收款」这类是转账状态，不是商家；里面有真名的已经由 `transferCounterparty` 取走
+            if text.hasPrefix("待"), text.hasSuffix("收款") { continue }
             return text
         }
         return nil

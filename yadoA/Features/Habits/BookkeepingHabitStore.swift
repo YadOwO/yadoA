@@ -353,6 +353,7 @@ final class BookkeepingHabitStore {
     /// 给一个商家或一种付款方式记下选的账户。
     ///
     /// 在流水上改成「不关联账户」是不想动余额，不是用哪个账户付的：不学，只去掉以前在这一笔上选的。
+    /// 只有弹窗里选的「不关联账户」（`source` 为 `.asked`）才学。
     private func learnAccount(
         _ accountID: UUID,
         for name: (name: String, key: String),
@@ -363,7 +364,7 @@ final class BookkeepingHabitStore {
         source: BookkeepingHabit.Source,
         at date: Date
     ) -> BookkeepingHabitLesson? {
-        if accountID == Account.unlinkedID, !isFirm {
+        if accountID == Account.unlinkedID, !isFirm, source != .asked {
             guard let index = stored.habits.firstIndex(where: { $0.key == name.key && $0.subject == subject && $0.isEnabled })
             else { return nil }
             let habit = stored.habits[index]

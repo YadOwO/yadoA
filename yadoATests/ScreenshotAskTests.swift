@@ -210,6 +210,22 @@ struct ScreenshotAskTests {
         #expect(answers.asked.count == 3)
     }
 
+    @Test("没写付款方式、认不出是哪个 App：弹窗里同一家店连着两次选「不关联账户」就记住，不再问")
+    func remembersUnlinkedChoiceForMerchant() async throws {
+        let fixture = try Fixture()
+        let cash = try fixture.insertAccount("现金", template: nil, type: .cash)
+        try fixture.setDefaultAccount(cash)
+        let page = ScreenshotLocalRecognitionTests.weChatTransferReceived
+        let unlinked = text("account.unlinked.name")
+        let answers = ScriptedAnswers([.choice(unlinked), .choice(unlinked)])
+
+        for color in [UIColor.systemRed, .systemGreen, .systemOrange] {
+            let outcome = try await fixture.record(page, color: color, answers: answers)
+            #expect(try fixture.recordedTransaction(outcome).accountID == Account.unlinkedID)
+        }
+        #expect(answers.asked.count == 2)
+    }
+
     @Test("截图没写付款方式：直接记到默认账户，不问，提示里写明账户是猜的；只有一个账户时不写")
     func recordsToDefaultAccountWithoutAsking() async throws {
         let fixture = try Fixture()
@@ -392,6 +408,23 @@ struct ScreenshotAskTests {
         #expect(try fixture.transactionCount() == 0)
     }
 
+    @Test("本机识别：主金额没写两位小数的，先问怎么记，选「不记了」什么都不写")
+    func asksWhenAmountHasNoCents() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let answers = ScriptedAnswers([.choice(text("shortcut.screenshot.ask.skip"))])
+        let page: [ScreenshotTextLine] = [
+            Self.line("阿强小铺", 0.40, 0.20, 0.20, 0.022),
+            Self.line("¥990", 0.35, 0.25, 0.30, 0.05),
+            Self.line("支付成功", 0.42, 0.32, 0.16, 0.022),
+            Self.line("支付方式", 0.06, 0.40, 0.15, 0.022), Self.line("零钱", 0.35, 0.40, 0.08, 0.022)
+        ]
+
+        #expect(try await fixture.record(page, answers: answers) == .skipped)
+        #expect(try fixture.transactionCount() == 0)
+        #expect(answers.asked.count == 1)
+    }
+
     // MARK: - 弹窗
 
     @Test("弹窗弹不出来：一律改为打开 App 手动记，不会没有下文；分类弹不出来时这笔照样在")
@@ -460,9 +493,10 @@ struct ScreenshotAskTests {
         }
 
         /// 用本机识别记一张截图，文字直接给；颜色不同的算不同的截图。
+        /// 默认颜色必须是中性色：蓝色、绿色会被认成支付宝、微信的页面。
         func record(
             _ lines: [ScreenshotTextLine],
-            color: UIColor = .systemBlue,
+            color: UIColor = .white,
             mode: ScreenshotRecognitionMode = .onDevice,
             answers: ScriptedAnswers
         ) async throws -> ScreenshotAutoBookkeepingOutcome {

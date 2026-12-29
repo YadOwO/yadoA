@@ -149,9 +149,15 @@ struct ScreenshotAccountDecision: Equatable {
                 similarID = match.id
             }
         } else {
-            if let habit = habits.habit(forMerchant: merchant, isIncome: isIncome),
-               let id = habit.accountID(onPageOf: wallet, in: accounts) {
-                return ScreenshotAccountDecision(accountID: id, habitID: habit.id)
+            if let habit = habits.habit(forMerchant: merchant, isIncome: isIncome) {
+                // 弹窗里连着两次选了「不关联账户」的：同一种页面照着记，不再问
+                if habit.accountID == Account.unlinkedID,
+                   habit.accountPicks.allSatisfy({ $0.page == (wallet?.methodName ?? "") }) {
+                    return ScreenshotAccountDecision(accountID: Account.unlinkedID, habitID: habit.id)
+                }
+                if let id = habit.accountID(onPageOf: wallet, in: accounts) {
+                    return ScreenshotAccountDecision(accountID: id, habitID: habit.id)
+                }
             }
             if let wallet, let decision = remembered(wallet.methodName) { return decision }
         }

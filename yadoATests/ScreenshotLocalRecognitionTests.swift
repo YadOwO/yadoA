@@ -68,6 +68,7 @@ struct ScreenshotLocalRecognitionTests {
         #expect(other.merchant == nil)
         // 别人转来、自己还没收的不当支出
         #expect(try page("待你收款").isDirectionUncertain)
+        #expect(try page("待你收款").merchant == nil)
     }
 
     @Test("支付宝转账成功：广告里的「10元」「20元红包」不当金额，收款方去掉遮住的部分")
