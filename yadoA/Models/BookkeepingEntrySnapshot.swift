@@ -17,8 +17,11 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
     /// 当前方向下的分类 key（预置 rawValue 或 `custom.<uuid>`）。
     var categoryKey: String
 
-    /// 大于零、最多两位小数的账本币种金额；外币记账时是折算后的主货币金额。
+    /// 大于零、最多两位小数的账本币种金额；外币记账时是折算后的主货币金额，有退款时是退款之后的，全退时为 0。
     var amount: Decimal
+
+    /// 这笔支出退回来的金额，和 `AccountTransaction.refundedAmount` 同一口径；没有退款时为 `nil`。
+    var refundedAmount: Decimal?
 
     /// 外币记账的原币信息；普通记录为 `nil`。只用来显示，余额按 `amount` 计。
     var foreign: ForeignAmount?
@@ -46,8 +49,10 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
         note: String? = nil,
         savedAt: Date,
         recurringRuleID: UUID? = nil,
-        foreign: ForeignAmount? = nil
+        foreign: ForeignAmount? = nil,
+        refundedAmount: Decimal? = nil
     ) {
+        self.refundedAmount = refundedAmount
         self.id = id
         self.foreign = foreign
         self.accountID = accountID
@@ -81,7 +86,8 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
             note: transaction.note,
             savedAt: transaction.savedAt,
             recurringRuleID: transaction.recurringRuleID,
-            foreign: transaction.foreignAmount
+            foreign: transaction.foreignAmount,
+            refundedAmount: transaction.refund?.amount
         )
     }
 
@@ -96,7 +102,8 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
             try AccountTransaction.validatingExpense(
                 id: id, accountID: accountID, categoryKey: categoryKey, amount: amount,
                 currencyCode: currencyCode,
-                transactionDay: transactionDay, note: note ?? "", savedAt: savedAt
+                transactionDay: transactionDay, note: note ?? "", savedAt: savedAt,
+                refundedAmount: refundedAmount
             )
         case .income:
             try AccountTransaction.validatingIncome(

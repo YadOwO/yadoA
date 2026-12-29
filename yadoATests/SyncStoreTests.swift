@@ -116,6 +116,40 @@ struct SyncStoreTests {
         }
     }
 
+    @Test("记了退款的流水同步到另一台设备；旧版本收下时丢掉的退款标注，升级后全量拉取补回来")
+    func pulledRefundIsRestoredAfterUpgrade() async throws {
+        try await SyncTestEnvironment.run { environment in
+            let deviceA = try environment.makeDevice()
+            let deviceB = try environment.makeDevice()
+            let accountID = UUID()
+            try saveAccount(id: accountID, in: deviceA.container)
+            let draft = DiningExpenseDraft(accountID: accountID, amountText: "30", transactionDay: 20261020)
+            try LocalExpenseRepository(container: deviceA.container).save(draft)
+            try LocalExpenseRepository(container: deviceA.container).update(DiningExpenseEditDraft(
+                id: draft.id, accountID: accountID, amountText: "30", transactionDay: 20261020, refundText: "10"
+            ))
+            await deviceA.engine.synchronize()
+            await deviceB.engine.synchronize()
+            let pulled = try #require(try ModelContext(deviceB.container).transaction(id: draft.id))
+            #expect(pulled.amount == 20)
+            #expect(pulled.refund?.amount == 10)
+            #expect(try ModelContext(deviceB.container).account(id: accountID)?.balance == 80)
+
+            // 模拟旧版本：本地没有退款标注（不登记台账），同步格式版本还是升级前的
+            let context = deviceB.container.makeManualSaveContext()
+            let stored = try #require(try context.transaction(id: draft.id))
+            stored.refundedAmount = nil
+            try context.saveOrRollback(tracksSyncChanges: false)
+            deviceB.updateState { $0.syncSchemaVersion = SyncEngine.currentSchemaVersion - 1 }
+
+            await deviceB.engine.synchronize()
+
+            let restored = try #require(try ModelContext(deviceB.container).transaction(id: draft.id))
+            #expect(restored.amount == 20)
+            #expect(restored.refund?.amount == 10)
+        }
+    }
+
     @Test("拉取到流水的删除：它所属的账户重算")
     func pulledTransactionDeletionRebuildsAccount() async throws {
         try await SyncTestEnvironment.run { environment in

@@ -163,8 +163,10 @@ enum SyncRecordApplier {
             return .keepLocal
         }
         // 本机已是这个版本（通常是自己推送后拉回的回声）：服务端只接受严格更新的修改时间，
-        // 同一条记录同一修改时间只对应一份内容，不必重写本地
-        if !entry.hasPendingChanges, !entry.isTombstone, !record.isDeleted, entry.modifiedAt == record.modifiedAt {
+        // 同一条记录同一修改时间只对应一份内容，不必重写本地。
+        // 带退款的例外：可能是还不认识退款的旧版本收下的，本地少了「已退」，再写一遍补上（内容一样时什么都不改）
+        if !entry.hasPendingChanges, !entry.isTombstone, !record.isDeleted, entry.modifiedAt == record.modifiedAt,
+           !record.carriesRefund {
             return .alreadyCurrent
         }
         return .apply

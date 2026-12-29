@@ -41,6 +41,9 @@ struct DiningExpenseDraft: Hashable, Sendable {
     /// 选的外币和汇率；为空表示按主货币记。
     var foreignCurrency: ForeignCurrencySelection?
 
+    /// 退回来的金额，和 `amountText` 同一种币；没有退款时为 `nil`。新记一笔不填它，只有编辑时经 `DiningExpenseEditDraft` 带进来。
+    var refundedAmount: Decimal?
+
     /// 用户选择的公历记账日，使用 `YYYYMMDD` 整数表达。
     var transactionDay: Int
 
@@ -59,6 +62,7 @@ struct DiningExpenseDraft: Hashable, Sendable {
     ///   - transactionDay: `YYYYMMDD` 公历记账日。
     ///   - note: 允许为空的备注。
     ///   - foreignCurrency: 选的外币和汇率，默认按主货币记。
+    ///   - refundedAmount: 退回来的金额，默认没有退款。
     init(
         id: UUID = UUID(),
         accountID: UUID? = nil,
@@ -68,8 +72,10 @@ struct DiningExpenseDraft: Hashable, Sendable {
         amountText: String = "",
         transactionDay: Int,
         note: String = "",
-        foreignCurrency: ForeignCurrencySelection? = nil
+        foreignCurrency: ForeignCurrencySelection? = nil,
+        refundedAmount: Decimal? = nil
     ) {
+        self.refundedAmount = refundedAmount
         self.id = id
         self.accountID = accountID
         self.entryType = entryType
@@ -122,7 +128,7 @@ struct DiningExpenseDraft: Hashable, Sendable {
         entryType == .expense ? expenseCategoryKey : incomeCategoryKey
     }
 
-    /// 按页面统一后的英文句点格式解析精确金额。
+    /// 按页面统一后的英文句点格式解析精确金额；有退款时是退款之前付的钱。
     var amount: Decimal? {
         guard let amount = AccountAmountParser.cnyAmount(fromNormalized: amountText),
               amount > 0
@@ -130,24 +136,38 @@ struct DiningExpenseDraft: Hashable, Sendable {
         return amount
     }
 
-    /// 选了外币时配上原币金额的原币信息；按主货币记、没有汇率或金额不合法时为 `nil`。
-    var foreignAmount: ForeignAmount? {
-        foreignCurrency?.foreignAmount(amount: amount)
+    /// 这笔支出上有效的退款；收入、没填或填了 0 时为 `nil`。
+    private var effectiveRefund: Decimal? {
+        guard entryType == .expense, let refundedAmount, refundedAmount > 0 else { return nil }
+        return refundedAmount
     }
 
-    /// 金额和币种是否已经可以保存：金额合法，选了外币时还要有汇率。
+    /// 退款之后实际花的钱，按填的币种；金额不合法、退的比付的多时为 `nil`，全退时为 0。
+    var netAmount: Decimal? {
+        guard let amount else { return nil }
+        guard let effectiveRefund else { return amount }
+        return effectiveRefund <= amount ? amount - effectiveRefund : nil
+    }
+
+    /// 选了外币时配上原币金额（退款之后的）的原币信息；按主货币记、没有汇率或金额不合法时为 `nil`。
+    var foreignAmount: ForeignAmount? {
+        foreignCurrency?.foreignAmount(amount: netAmount, allowsZero: effectiveRefund != nil)
+    }
+
+    /// 金额和币种是否已经可以保存：金额合法、退款不超过付的钱，选了外币时还要有汇率。
     var hasSavableAmount: Bool {
-        amount != nil && (foreignCurrency == nil || foreignAmount != nil)
+        netAmount != nil && (foreignCurrency == nil || foreignAmount != nil)
     }
 
     /// 记进账本的主货币金额：按主货币记时就是填的金额，外币时按汇率折算。
     ///
     /// - Parameter mainCurrencyCode: 主货币代码，决定折算结果保留几位小数。
-    /// - Returns: 大于零的主货币金额；金额不合法、外币缺汇率或折算后舍入成零时为 `nil`。
+    /// - Returns: 退款之后的主货币金额，只有全退时是 0；金额不合法、外币缺汇率或折算后舍入成零时为 `nil`。
     func ledgerAmount(mainCurrencyCode: String) -> Decimal? {
-        guard foreignCurrency != nil else { return amount }
-        guard let converted = foreignAmount?.convertedAmount(into: mainCurrencyCode), converted > 0 else { return nil }
-        return converted
+        guard foreignCurrency != nil else { return netAmount }
+        guard let foreignAmount else { return nil }
+        let converted = foreignAmount.convertedAmount(into: mainCurrencyCode)
+        return converted > 0 || foreignAmount.amount == 0 ? converted : nil
     }
 }
 
@@ -182,7 +202,8 @@ extension AccountTransaction {
                 currencyCode: currencyCode,
                 transactionDay: draft.transactionDay,
                 note: draft.note,
-                savedAt: savedAt
+                savedAt: savedAt,
+                refundedAmount: draft.refundedAmount
             )
         case .income:
             try validatingIncome(

@@ -132,7 +132,8 @@ enum UserSubscriptionLedgerScan {
     ) -> UserSubscriptionLedgerExpense? {
         guard transaction.recurringRuleID == nil,
               transaction.currencyCode == ledgerCurrencyCode,
-              let amount = transaction.amount,
+              // 全额退款的金额是 0，不当成扣费
+              let amount = transaction.amount, amount > 0,
               let note = transaction.note?.trimmingCharacters(in: .whitespacesAndNewlines),
               !note.isEmpty
         else { return nil }

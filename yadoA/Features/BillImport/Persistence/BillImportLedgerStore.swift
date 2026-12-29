@@ -148,7 +148,8 @@ final class BillImportLedgerStore: BillImportLedgerAccess {
                     BillImportExistingEntry(
                         day: transaction.transactionDay,
                         kind: Self.kind(of: bookkeeping.entryType),
-                        amount: bookkeeping.amount,
+                        // 账单文件里那笔支出写的是原价，有退款的按退款之前付的钱比
+                        amount: transaction.paidLedgerAmount(bookkeeping.amount),
                         note: transaction.note ?? "",
                         savedAt: transaction.savedAt
                     )

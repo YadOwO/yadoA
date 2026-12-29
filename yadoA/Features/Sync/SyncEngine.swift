@@ -39,10 +39,11 @@ final class SyncEngine {
         case epochMismatch(currentEpoch: Int)
     }
 
-    /// 当前的同步格式版本；以后新增同步类型时加 1，旧版本客户端升级后会重新全量同步，补回之前忽略的类型。
+    /// 当前的同步格式版本；以后新增同步类型，或旧版本会跳过、读漏的内容时加 1，旧版本客户端升级后会重新全量同步，补回之前忽略的类型。
     ///
     /// 3：新增每月预算（`SyncEntityType.budget`）。
-    static let currentSchemaVersion = 3
+    /// 4：流水加退款金额。旧版本会跳过全额退款（金额为 0）的流水、读不到退款金额，升级后全量拉一次补回来。
+    static let currentSchemaVersion = 4
 
     /// 本地修改后等待多久再同步，合并连续的保存。
     static let localChangeDebounce: Duration = .seconds(2)

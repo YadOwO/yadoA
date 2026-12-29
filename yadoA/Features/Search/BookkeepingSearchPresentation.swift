@@ -312,6 +312,9 @@ struct BookkeepingSearchRowPresentation: Identifiable, Equatable {
     /// 外币记录的原币金额文字，例如「€20.00」；普通记录为 `nil`。
     var originalAmountText: String? = nil
 
+    /// 金额下面的退款小字，例如「已退 ¥30.00」；没有退款时为 `nil`。
+    var refundText: String? = nil
+
     /// 与首页一致的两行文字：主行是备注或分类名，副行在写了备注时是分类名，外币记录再接上原币金额。
     var lines: BookkeepingEntryLines {
         BookkeepingEntryLines(note: note, categoryTitle: categoryTitle, originalAmountText: originalAmountText)
@@ -376,10 +379,12 @@ struct BookkeepingSearchResultItem: Identifiable, Equatable {
             categoryTitle: entry.categoryTitle,
             originalAmountText: originalAmountText
         )
+        let refundText = entry.refund?.summaryText(locale: locale)
         let spokenParts = [
             lines.title,
             lines.subtitle,
             formattedAmount,
+            refundText,
             formattedDate,
             accountName,
             accountState.localizedTitle(locale: locale)
@@ -397,7 +402,8 @@ struct BookkeepingSearchResultItem: Identifiable, Equatable {
             accountState: accountState,
             note: entry.note,
             accessibilityLabel: spokenParts.joined(separator: ", "),
-            originalAmountText: originalAmountText
+            originalAmountText: originalAmountText,
+            refundText: refundText
         )
     }
 }
@@ -439,6 +445,9 @@ struct BookkeepingSearchIndexEntry: Equatable {
 
     /// 外币记录的原币信息；普通记录为 `nil`。
     let foreignAmount: ForeignAmount?
+
+    /// 这笔支出上的退款；没有退款时为 `nil`。
+    let refund: EntryRefund?
 }
 
 /// 关键词匹配只需要的三个值，可以交给后台线程逐笔比对。
@@ -687,7 +696,8 @@ struct BookkeepingSearchIndex {
                 categoryTitle: resolvedCategory.title,
                 symbolName: resolvedCategory.symbolName,
                 note: note,
-                foreignAmount: transaction.foreignAmount
+                foreignAmount: transaction.foreignAmount,
+                refund: transaction.refund
             ))
             matchKeys.append(BookkeepingSearchMatchKey(
                 categoryTitle: resolvedCategory.title,
@@ -1134,10 +1144,12 @@ struct BookkeepingSearchPresentation {
         let note = sanitizedOptionalText(transaction.note)
         let accountStatus = accountState.localizedTitle(locale: locale)
         let lines = BookkeepingEntryLines(note: note, categoryTitle: categoryTitle)
+        let refund = transaction.refund
         let spokenParts = [
             lines.title,
             lines.subtitle,
             formattedAmount,
+            refund?.summaryText(locale: locale),
             formattedDate,
             resolvedAccountName,
             accountStatus
@@ -1168,7 +1180,9 @@ struct BookkeepingSearchPresentation {
                 ExchangeRateFormatting.rateText(
                     from: $0.currencyCode, to: transaction.currencyCode, rate: $0.rate, locale: locale
                 )
-            }
+            },
+            paidAmountText: refund?.paidText(locale: locale),
+            refundedAmountText: refund?.refundedText(locale: locale)
         )
     }
 
@@ -1317,4 +1331,10 @@ struct BookkeepingTransactionDetailPresentation: Equatable {
 
     /// 外币记录记账时锁定的汇率，例如「1 EUR = 1.0815 USD」；普通记录为 `nil`。
     var exchangeRateText: String? = nil
+
+    /// 有退款时退款之前付的钱，例如「¥100.00」；没有退款时为 `nil`。
+    var paidAmountText: String? = nil
+
+    /// 退回来的钱，例如「¥30.00」；没有退款时为 `nil`。
+    var refundedAmountText: String? = nil
 }

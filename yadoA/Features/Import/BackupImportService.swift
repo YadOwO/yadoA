@@ -711,6 +711,7 @@ extension AccountTransaction {
         setIfChanged(\.originalCurrencyCode, to: other.originalCurrencyCode)
         setIfChanged(\.exchangeRate, to: other.exchangeRate)
         setIfChanged(\.counterpartAmount, to: other.counterpartAmount)
+        setIfChanged(\.refundedAmount, to: other.refundedAmount)
     }
 }
 
@@ -781,11 +782,13 @@ extension BackupTransaction {
             currencyCode: currencyCode,
             transactionDay: transactionDay,
             note: note ?? "",
-            savedAt: savedAt
+            savedAt: savedAt,
+            // 退款金额不合法时按没有退款收下
+            refundedAmount: try? BackupImportService.optionalDecimal(from: refundedAmount)
         )
         record.recurringRuleID = recurringRuleID
         // 原币字段不合法时按普通记录收下，主货币金额照常可用
-        record.setForeignAmount(foreign?.validated)
+        record.setForeignAmount(foreign?.validated(allowsZero: record.refund != nil))
         // 转入金额不合法时按同币种转账收下（转入金额等于转出金额）
         if record.transactionType == .transfer,
            let counterpartAmount = try? BackupImportService.optionalDecimal(from: counterpartAmount),

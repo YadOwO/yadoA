@@ -34649,6 +34649,30 @@
         }
       }
     },
+    "excel_export.column.refunded" : {
+      "comment" : "导出的表格：明细表表头，这笔支出退回来的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退款"
+          }
+        }
+      }
+    },
     "excel_export.column.to_account" : {
       "comment" : "导出的表格：明细表表头，转账的转入账户",
       "extractionState" : "manual",
@@ -36124,6 +36148,222 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存失敗，草稿已保留，請重試。"
+          }
+        }
+      }
+    },
+    "expense.refund.add" : {
+      "comment" : "编辑支出：金额下面的小字入口，点开填退了多少",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Refund"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有退款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有退款"
+          }
+        }
+      }
+    },
+    "expense.refund.all" : {
+      "comment" : "把退款填成全部金额的小按钮，要短",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退"
+          }
+        }
+      }
+    },
+    "expense.refund.exceeds.format" : {
+      "comment" : "退款填得比付的多，不能保存，%@ 是付的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ at most"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多退 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多退 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.full.format" : {
+      "comment" : "全部退款时的说明，%@ 是 ¥0.00",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fully refunded, counts as %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退了，这笔算 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全退了，這筆算 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.net.format" : {
+      "comment" : "退款下面的说明，%@ 是付的减去退的，例如 ¥70.00",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实际花了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "實際花了 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.paid" : {
+      "comment" : "有退款的支出：退款之前付的钱，放在金额左边，也是详情里的项目名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "付了"
+          }
+        }
+      }
+    },
+    "expense.refund.refunded" : {
+      "comment" : "有退款的支出：退回来的钱，输入框左边的项目名，也是详情里的项目名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退了"
+          }
+        }
+      }
+    },
+    "expense.refund.summary.format" : {
+      "comment" : "列表里金额下面的小字，%@ 是退回来的钱",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已退 %@"
+          }
+        }
+      }
+    },
+    "expense.refund.summary.full" : {
+      "comment" : "列表里金额下面的小字：全部退款",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fully refunded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已全额退款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已全額退款"
           }
         }
       }

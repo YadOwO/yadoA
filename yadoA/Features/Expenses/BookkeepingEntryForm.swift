@@ -80,6 +80,9 @@ enum BookkeepingEntryFormField: Hashable {
     /// 金额。
     case amount
 
+    /// 退款金额。
+    case refund
+
     /// 备注。
     case note
 }
@@ -103,6 +106,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.calendar) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var accounts: [Account]
     @Query private var categories: [BookkeepingCategory]
     @FocusState private var focusedField: BookkeepingEntryFormField?
@@ -343,6 +347,14 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             }
 
             amountField
+                // 点开退款后这个数是退款之前付的钱，左边写明
+                .padding(.horizontal, amountSideInset)
+                .overlay(alignment: .leading) {
+                    if showsRefund {
+                        refundLabel("expense.refund.paid")
+                            .transition(.opacity)
+                    }
+                }
 
             HandDrawnRule(seed: 61)
                 .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
@@ -371,8 +383,14 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                         fractionDigits: BookkeepingCurrency.inputFractionDigits(for: selection?.currencyCode ?? currencyCode)
                     )
                 },
-                onUpdateRate: flow.updateExchangeRate
+                onUpdateRate: flow.updateExchangeRate,
+                onAddRefund: addRefundAction
             )
+
+            if showsRefund {
+                refundSection
+                    .transition(.opacity)
+            }
         }
         // 选了外币但当时本机没汇率（或是「再记一笔」沿用的币种）时，取到汇率后自动补上
         .task(id: ExchangeRateStore.shared.table?.fetchedAt) {
@@ -382,6 +400,134 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         .onChange(of: accountCurrencyLock, initial: true) { oldLock, newLock in
             alignCurrency(from: oldLock, to: newLock)
         }
+    }
+
+    /// 「付了」「退了」两个项目名占的宽度，金额在两者之间居中。
+    private static var refundLabelWidth: CGFloat { 60 }
+
+    /// 支出上已经点开退款。
+    private var showsRefund: Bool {
+        flow.formEntryType == .expense && flow.formRefundText != nil
+    }
+
+    /// 金额左右让出的宽度：点开退款后左边要写「付了」，两边一起让，金额仍然居中。
+    private var amountSideInset: CGFloat {
+        showsRefund ? Self.refundLabelWidth : 0
+    }
+
+    /// 「有退款」入口的动作：只在编辑一笔支出、还没点开退款时有，为空时入口不显示。
+    private var addRefundAction: (() -> Void)? {
+        guard flow.supportsRefund, flow.formEntryType == .expense, flow.formRefundText == nil else { return nil }
+        return { openRefund() }
+    }
+
+    /// 退款一栏左边的项目名。
+    private func refundLabel(_ key: String) -> some View {
+        Text(text(key))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(width: Self.refundLabelWidth, alignment: .leading)
+    }
+
+    /// 金额下面的退款：退了多少、一键全退，以及实际花了多少。
+    private var refundSection: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                refundLabel("expense.refund.refunded")
+                TextField(
+                    text("expense.refund.refunded"),
+                    text: Binding(
+                        get: { flow.formRefundText ?? "" },
+                        set: { updateRefundInput($0) }
+                    ),
+                    prompt: Text(verbatim: "0")
+                )
+                .font(.system(.title2, design: .serif))
+                .monospacedDigit()
+                .keyboardType(.decimalPad)
+                .focused($focusedField, equals: .refund)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.55)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .accessibilityLabel(Text(text("expense.refund.refunded")))
+                .accessibilityIdentifier("\(configuration.identifierPrefix)-refund")
+
+                Button {
+                    AppHaptics.play(.selection)
+                    focusedField = nil
+                    flow.updateRefundText(flow.formAmountText, decimalSeparator: ".", fractionDigits: amountFractionDigits)
+                } label: {
+                    Text(text("expense.refund.all"))
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: Self.refundLabelWidth, height: 30)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("\(configuration.identifierPrefix)-refund-all")
+            }
+            fieldRule(seed: 62)
+            Text(refundResult.text)
+                .font(.subheadline)
+                .foregroundStyle(refundResultColor)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .accessibilityIdentifier("\(configuration.identifierPrefix)-refund-result")
+        }
+    }
+
+    /// 退款下面那一行：实际花了多少；全退时说明这笔算 0，退的比付的多时说明最多能退多少。
+    private var refundResult: (text: AttributedString, isError: Bool) {
+        let paid = AccountAmountParser.cnyAmount(fromNormalized: flow.formAmountText) ?? 0
+        let isError = (flow.formRefundedAmount ?? 0) > paid
+        let key: String
+        let value: Decimal
+        if isError {
+            key = "expense.refund.exceeds.format"
+            value = paid
+        } else {
+            value = flow.formNetAmount ?? 0
+            key = flow.formRefundedAmount != nil && value == 0 ? "expense.refund.full.format" : "expense.refund.net.format"
+        }
+        let amountText = value.formattedCurrency(locale: locale, currencyCode: inputCurrencyCode)
+        var line = AttributedString(AccountLocalization.formatted(key, value: amountText, locale: locale))
+        if !isError, let range = line.range(of: amountText) {
+            line[range].font = Font.system(.body, design: .serif, weight: .medium)
+            line[range].foregroundColor = Color.primary
+        }
+        return (line, isError)
+    }
+
+    /// 退款说明的颜色：不能保存时用账本红。
+    private var refundResultColor: Color {
+        refundResult.isError ? Color(.ledgerRed) : Color.secondary
+    }
+
+    /// 点「有退款」：展开退款一栏，光标直接停在里面。
+    private func openRefund() {
+        AppHaptics.play(.selection)
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+            flow.updateRefundText("", decimalSeparator: ".", fractionDigits: amountFractionDigits)
+        }
+        // 输入框这一轮刷新后才出现，下一轮再给它焦点
+        Task { @MainActor in focusedField = .refund }
+    }
+
+    /// 接收「退了」一栏的输入。
+    ///
+    /// - Parameter input: 输入框当前的文字。
+    private func updateRefundInput(_ input: String) {
+        flow.updateRefundText(
+            input,
+            decimalSeparator: locale.decimalSeparator ?? ".",
+            fractionDigits: amountFractionDigits
+        )
     }
 
     /// 整页票据的分类入口：图标和名称，点开完整分类面板。
@@ -543,6 +689,9 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             let note = flow.formNote
             guard !note.isEmpty else { return }
             noteSelection = TextSelection(range: note.startIndex..<note.endIndex)
+        case .refund:
+            // 打开小票时不会直接停在退款上
+            break
         }
     }
 
