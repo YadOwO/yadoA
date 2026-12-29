@@ -53,6 +53,20 @@ struct LocalDataResetServiceTests {
         #expect(try recordCounts(in: container) == [0, 0, 0])
     }
 
+    @Test("以前写的「给 AI 的补充」和存着的默认说明不再用，启动时删掉，别的设置不动")
+    func removesRetiredContent() throws {
+        let suite = "retired-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("便利店都算餐饮", forKey: "screenshotBookkeeping.aiNote")
+        defaults.set(["zh-Hans": "说明"], forKey: "screenshotBookkeeping.defaultPrompts")
+        defaults.set("onDevice", forKey: ScreenshotRecognitionMode.storageKey)
+        LocalDataResetService.removeRetiredContent(from: defaults)
+        #expect(defaults.object(forKey: "screenshotBookkeeping.aiNote") == nil)
+        #expect(defaults.object(forKey: "screenshotBookkeeping.defaultPrompts") == nil)
+        #expect(ScreenshotRecognitionMode.current(defaults: defaults) == .onDevice)
+    }
+
     @Test("只有订阅、没有账户和流水时，也算有数据可清除")
     func subscriptionsCountAsData() throws {
         let container = try AccountDataContainer.inMemory()

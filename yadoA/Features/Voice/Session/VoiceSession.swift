@@ -304,7 +304,7 @@ final class VoiceSession {
     ///   - source: 这句话的来源，用于点数明细的标题；不传时按 `VoiceSession.inputSource(images:speechFinalizeDuration:)` 推断。
     ///   - screenshot: 快捷指令截图记账时传，要和 `images` 一起。这时 `rawText` 是默认说明，不是用户说的话，不记进这一轮的 `userText`。
     ///   - knownFields: 截图记账时本机已经认准的几项；传了就只记这一笔，AI 给的参数写进账本前用它盖住。
-    ///   - adjustingCalls: 截图记账时在写进账本前再改一次 AI 要做的操作；不改的原样返回。
+    ///   - adjustingCalls: 截图记账时在写进账本前再改一次 AI 要做的操作，并带回每笔是怎么定下来的。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
@@ -314,7 +314,7 @@ final class VoiceSession {
         source: VoiceInputSource? = nil,
         screenshot: VoiceScreenshotRequest? = nil,
         knownFields: ScreenshotKnownFields? = nil,
-        adjustingCalls: (([VoiceToolCall]) -> [VoiceToolCall])? = nil
+        adjustingCalls: (([VoiceToolCall]) -> ScreenshotAIAdjustment)? = nil
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -426,7 +426,8 @@ final class VoiceSession {
                 case let .toolCalls(receivedCalls, canFinishLocally, followUpAsk):
                     let hasChanges = turns.first(where: { $0.id == turnID })?.changes.isEmpty == false
                     let knownCalls = knownFields?.reconciled(receivedCalls, isRecorded: hasChanges) ?? receivedCalls
-                    let calls = adjustingCalls?(knownCalls) ?? knownCalls
+                    let adjustment = adjustingCalls?(knownCalls)
+                    let calls = adjustment?.calls ?? knownCalls
                     // 截图里认准的那笔已经记上，或 AI 要做的不是记这一笔：到此为止，没记上的由截图记账接着问用户
                     if calls.isEmpty, knownFields != nil {
                         if hasChanges {
@@ -439,7 +440,10 @@ final class VoiceSession {
                     let executionStartedAt = VoiceTimingClock.now
                     let executionSignpost = signposter.beginInterval("VoiceExecute", id: signposter.makeSignpostID())
                     let firstEventIndex = events.count
-                    let isAllSucceeded = executeToolCalls(calls, with: executor, turnID: turnID)
+                    let traces = adjustment?.traces ?? VoiceSessionContext.habitTraces(
+                        of: calls, sent: request.noteHabits, habits: habits
+                    )
+                    let isAllSucceeded = executeToolCalls(calls, with: executor, turnID: turnID, traces: traces)
                     exchanges[exchanges.count - 1].results = events[firstEventIndex...].compactMap { event in
                         guard case let .toolResult(result) = event else { return nil }
                         return result
@@ -488,8 +492,14 @@ final class VoiceSession {
     ///   - calls: 服务端这次下发的工具调用，按顺序执行。
     ///   - executor: 本轮共用的工具执行器。
     ///   - turnID: 改动记入的那一轮。
+    ///   - traces: 每笔新增是怎么定下来的，按工具调用的 id 取；和习惯、截图没关系的没有。
     /// - Returns: 是否全部调用都成功。
-    private func executeToolCalls(_ calls: [VoiceToolCall], with executor: VoiceToolExecutor, turnID: UUID) -> Bool {
+    private func executeToolCalls(
+        _ calls: [VoiceToolCall],
+        with executor: VoiceToolExecutor,
+        turnID: UUID,
+        traces: [String: BookkeepingHabitTrace]
+    ) -> Bool {
         var isAllSucceeded = true
         var subscriptionChanges: [VoiceSubscriptionChange] = []
         defer {
@@ -504,7 +514,7 @@ final class VoiceSession {
             events.append(.toolCall(call))
             events.append(.toolResult(execution.result))
             isAllSucceeded = isAllSucceeded && execution.result.output.isSuccess
-            learnHabits(from: call, change: execution.change?.entryChange)
+            learnHabits(from: call, change: execution.change?.entryChange, traces: traces)
             if !execution.result.output.isSuccess {
                 updateTurn(turnID) { $0.isPartiallyCompleted = true }
             }
@@ -650,16 +660,14 @@ final class VoiceSession {
         return true
     }
 
-    /// 从这次工具调用里学习惯：用户让 AI 改的那笔，改到哪里就记到哪里；截图新记的一笔，盯着它的付款方式。
+    /// 从这次工具调用里学习惯：用户让 AI 改的那笔，改到哪里就记到哪里；新记的一笔，留着它是怎么定下来的。
     ///
     /// AI 新记时自己选的分类、账户不学，那不是用户定的。
-    private func learnHabits(from call: VoiceToolCall, change: VoiceEntryChange?) {
+    private func learnHabits(from call: VoiceToolCall, change: VoiceEntryChange?, traces: [String: BookkeepingHabitTrace]) {
         guard let habits, let change else { return }
         switch (call, change.inverse) {
-        case let (.createTransaction(_, input), _):
-            if let method = input.paymentMethod {
-                habits.trackPaymentMethod(method, transactionID: change.transactionID)
-            }
+        case let (.createTransaction(id, _), _):
+            if let trace = traces[id] { habits.track(trace, transactionID: change.transactionID) }
         case let (.updateTransaction, .replace(previous)):
             if let current = habitEntry(change.transactionID) {
                 habits.learnEdit(from: BookkeepingHabitEntry(previous), to: current, at: now())

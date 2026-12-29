@@ -311,6 +311,31 @@ struct ScreenshotBookkeepingTests {
         #expect(message(label: "购物", subtitle: nil, hasSingleAccount: true) == "已记 1 笔：购物 ¥46.00（微信）。分类是猜的，点开可以改。")
     }
 
+    @Test("一张截图记了几笔：没认准账户、先不关联的写明一句，不说成账户是猜的；还有别的账户是猜的照样说")
+    func multipleEntriesNoteUnlinkedAccounts() {
+        let locale = Locale(identifier: "zh-Hans")
+        func message(_ fields: [[VoiceInferredField]], pendingCount: Int) -> String {
+            var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
+            turn.changes = fields.map { inferred in
+                let id = UUID()
+                return .entry(VoiceEntryChange(
+                    kind: .created, transactionID: id, transactionDay: 20261220, row: nil, accountName: "不关联账户",
+                    label: "早餐店", formattedAmount: "¥2.00", inferredFields: inferred, inverse: .delete(id), highlight: nil
+                ))
+            }
+            turn.outcome = .reply("记好了")
+            let outcome = ScreenshotAutoBookkeeper.outcome(of: turn, locale: locale, pendingCount: pendingCount)
+            guard case let .recorded(message, _, _) = outcome else { return "" }
+            return message
+        }
+        let note = AccountLocalization.string("shortcut.screenshot.auto.accounts_unlinked", locale: locale)
+        let unlinked = message([[.account], []], pendingCount: 1)
+        #expect(unlinked.hasSuffix("\n" + note))
+        #expect(!unlinked.contains("是猜的"))
+        #expect(message([[.account], [.account]], pendingCount: 1).contains("账户是猜的"))
+        #expect(!message([[], []], pendingCount: 0).contains(note))
+    }
+
     @Test("截图指纹跳过顶部状态栏：只有状态栏不同算同一张，内容不同就不是同一张")
     func fingerprintIgnoresStatusBarOnly() throws {
         let size = CGSize(width: 40, height: 200)

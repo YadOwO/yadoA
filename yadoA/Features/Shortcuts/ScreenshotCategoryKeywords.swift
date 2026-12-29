@@ -57,6 +57,14 @@ nonisolated enum ScreenshotCategoryKeywords {
         return guesses
     }
 
+    /// 是不是转给个人：页面是转账，对方名字又对不上支出关键词；转给「早餐店」和付给它一样，不算。
+    ///
+    /// 用户自建的分类名也算关键词，由调用方另外看。
+    static func isToPerson(_ receipt: ScreenshotReceipt) -> Bool {
+        receipt.isTransferPage && receipt.direction == .expense
+            && key(for: [receipt.merchant, receipt.fullName].compactMap { $0 }, isIncome: false) == nil
+    }
+
     /// 商家是不是只写了平台名，是的话按平台最常花在哪猜一个支出分类。
     ///
     /// - Parameter merchant: 商家名。

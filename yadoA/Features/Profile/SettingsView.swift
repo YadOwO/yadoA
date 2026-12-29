@@ -649,8 +649,8 @@ struct SettingsView: View {
             return
         }
         if choice == .eraseFromDevice {
-            // 从本机清除是为了不在这台设备上留下数据：撤销快照、上次导入的记录、最近搜索词、
-            // 给 AI 的补充和记住的习惯也一并删除
+            // 从本机清除是为了不在这台设备上留下数据：撤销快照、上次导入的记录、最近搜索词
+            // 和记住的习惯也一并删除
             DataUndoService(container: modelContext.container).discardSnapshot()
             LocalDataResetService(container: modelContext.container).eraseContentOutsideLedger()
         }

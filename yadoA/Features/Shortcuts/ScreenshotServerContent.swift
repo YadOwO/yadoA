@@ -1,6 +1,6 @@
 import Foundation
 
-/// 从服务端取截图记账用的公开内容（默认说明、识别规则）：不用登录、不带账号、不扣点。
+/// 从服务端取截图记账用的公开内容（识别规则）：不用登录、不带账号、不扣点。
 enum ScreenshotServerContent {
     /// 识别规则的接口路径。
     static let rulesPath = "v1/yadoa/voice-session/screenshot-rules"

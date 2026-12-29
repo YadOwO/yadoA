@@ -5,8 +5,8 @@ import SwiftData
 enum ScreenshotLocalResult: Equatable {
     /// 记上了；附带这笔的变更，用来生成提示和「查看」，以及从截图里读出的内容，接着问用户时要用付款方式和商家。
     ///
-    /// `newAccount`：账本里还没有的那张卡或钱包，这笔先记在「不关联账户」，要接着问用户；没有时为 nil。
-    case recorded(VoiceEntryChange, receipt: ScreenshotReceipt, newAccount: ScreenshotNewAccount?)
+    /// `pending`：账本里还没有那张卡、那个钱包，或只剩现金可记，这笔先记在「不关联账户」，要接着问用户；不用问时为 nil。
+    case recorded(VoiceEntryChange, receipt: ScreenshotReceipt, pending: ScreenshotPendingAccount?)
 
     /// 截图里没认出付款信息（不是付款页、付款没成功、找不到金额）。
     case unrecognized
@@ -30,9 +30,9 @@ enum ScreenshotLocalResult: Equatable {
 ///
 /// 写入走 AI 记账同一个执行器（`VoiceToolExecutor.create`），余额联动、外币换算、校验都和 AI 记的一样；
 /// 页面上的金额按人民币理解，账本不是人民币时按本机汇率换算。
-/// 分类的顺序：用户亲手给这个商家定过的（`BookkeepingHabitStore`，包括「其他」）→ 页面上写的分类（支付宝「账单分类」，
-/// 「日用百货」这种太笼统的排到关键词后面，能问 AI 时不算准）→ 退款 → 关键词 → 转账、红包归人情（能问 AI 时不算准）→ 平台最常花在哪（「美团」归餐饮，算猜的）→ 其他。不看以前的流水：那里面分不出哪些是用户定的、哪些是猜的。
-/// 账本里还没有截图里的那张卡或钱包时，先记到「不关联账户」，不从别的账户里扣（`ScreenshotNewAccount`）。
+/// 分类的顺序：用户亲手给这个商家定过的（`BookkeepingHabitStore`，包括「其他」）→ 店名、商品里写着的自建分类名 →
+/// 页面上写的分类（支付宝「账单分类」，「日用百货」这种太笼统的排到关键词后面，能问 AI 时不算准）→ 退款 → 关键词 → 转账、红包归人情（能问 AI 时不算准）→ 平台最常花在哪（「美团」归餐饮，算猜的）→ 其他。不看以前的流水：那里面分不出哪些是用户定的、哪些是猜的。
+/// 记到哪个账户见 `ScreenshotAccountDecision`：账本里还没有截图里的那张卡或钱包，或只剩现金可记时，先记到「不关联账户」，不从别的账户里扣。
 /// 收支没看准、分类落到「其他」、账户没对准的照样记上，在变更的 `inferredFields` 里标出来，由调用方接着问用户。
 enum ScreenshotLocalBookkeeper {
     /// 记一笔。
@@ -43,7 +43,7 @@ enum ScreenshotLocalBookkeeper {
     ///   - accountID: 用户选的账户；为 nil 时按付款方式对。
     ///   - wallet: 看颜色认出的钱包；页面没写付款方式时记到它的账户，仍算猜的（付的可能是里面绑的卡）。
     ///   - onlyIfCertain: 是不是样样有依据才记；为 true 时有一项拿不准就不记，返回 `uncertain`。
-    ///   - habits: 「记住的习惯」；用户选了账户时记住这种付款方式，没选的盯着，以后改了账户就跟着学。
+    ///   - habits: 「记住的习惯」；用户选了账户时记住这种付款方式，没选的记着是怎么定的，以后改了就跟着学。
     ///   - container: 账本容器。
     ///   - locale: 文案语言。
     ///   - calendar: 没读到付款时间时按它取今天。
@@ -74,42 +74,27 @@ enum ScreenshotLocalBookkeeper {
         let preference = try? context.canonicalBookkeepingPreference()
         let direction: BookkeepingEntryType = receipt.direction == .income ? .income : .expense
         let accountCandidates = candidates(from: accounts, currencyCode: currencyCode, locale: locale)
-        // 没写付款方式时，先看这个商家习惯用哪个账户，再看是哪个钱包的页面，最后退回默认账户；都算猜的
-        let merchantID = receipt.paymentMethod == nil
-            ? habits.habit(forMerchant: receipt.merchant, isIncome: direction == .income)?.accountID
-                .flatMap { id in accountCandidates.contains { $0.id == id } ? id : nil }
-            : nil
-        let walletID = receipt.paymentMethod == nil ? walletAccountID(wallet, in: accountCandidates) : nil
-        // 用户给这种付款方式定过的（定过以后才新建了它的账户的不算）；页面没写付款方式时看给这个钱包定过的，
-        // 但商家有自己的习惯账户时听商家的
-        let rememberedID = (receipt.paymentMethod ?? (merchantID == nil ? wallet?.methodName : nil))
-            .flatMap { habits.accountID(forPaymentMethod: $0, in: accountCandidates) }
-        let matched = accountID.map { (id: $0, isMatched: true) } ?? ScreenshotAccountMatcher.match(
+        let account = accountID.map {
+            ScreenshotAccountDecision(accountID: $0, method: receipt.paymentMethod, wallet: wallet)
+        } ?? .decide(
             paymentMethod: receipt.paymentMethod,
-            candidates: accountCandidates,
-            rememberedID: rememberedID,
-            defaultID: merchantID ?? walletID ?? BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts)
+            wallet: wallet,
+            merchant: receipt.merchant,
+            isIncome: direction == .income,
+            in: accountCandidates,
+            habits: habits,
+            defaultID: BookkeepingPreference.resolvedAccountID(preference: preference, accounts: accounts),
+            canAddAccount: currencyCode == "CNY"
         )
-        // 账本里还没有这张卡、这个钱包：记到别的账户会扣错钱，先不关联账户。页面上是人民币，别的币种的账本不建
-        let missingAccount = accountID == nil && merchantID == nil && matched?.isMatched != true && currencyCode == "CNY"
-            ? ScreenshotNewAccount.detect(paymentMethod: receipt.paymentMethod, wallet: wallet, in: accountCandidates)
-            : nil
-        // 用户选过「不关联账户」的照着记，不再问
-        let isUnlinkedChosen = missingAccount != nil && rememberedID == Account.unlinkedID
-        let target: (id: UUID, isMatched: Bool)? = missingAccount == nil
-            ? matched
-            : (id: Account.unlinkedID, isMatched: isUnlinkedChosen)
-        let newAccount = isUnlinkedChosen ? nil : missingAccount
         let catalog = VoiceToolExecutor.catalog(in: context)
+        let isToPerson = Self.isToPerson(receipt, catalog: catalog)
+        if isToPerson { habits.markPerson(receipt.merchant) }
         let category = categoryKey(for: receipt, direction: direction, catalog: catalog, habits: habits)
         if onlyIfCertain {
-            // 只剩默认账户可用的算没把握；只有一个账户时没得选
-            let hasAccountEvidence = target?.isMatched == true || newAccount != nil || merchantID != nil || walletID != nil
-                || accountCandidates.count == 1
             let hasCategoryEvidence = !category.isUnsure && !receipt.isDirectionUncertain
             let doubt: ScreenshotLocalDoubt? = if receipt.isDirectionUncertain {
                 .direction
-            } else if !hasAccountEvidence {
+            } else if !account.hasEvidence {
                 .account
             } else if !hasCategoryEvidence {
                 .category
@@ -124,28 +109,27 @@ enum ScreenshotLocalBookkeeper {
                 return .uncertain(doubt, known: ScreenshotKnownFields(
                     amount: receipt.amount,
                     type: receipt.isDirectionUncertain ? nil : VoiceEntryType(direction),
-                    accountID: hasAccountEvidence ? target?.id : nil,
-                    isAccountGuessed: target?.isMatched != true && (accountCandidates.count > 1 || newAccount != nil),
+                    account: account.hasEvidence ? account : nil,
                     // 反正要交给 AI 了，按平台猜的让它再看一眼
                     categoryKey: hasCategoryEvidence && !category.isGuess ? category.key : nil,
                     merchant: receipt.merchant,
                     // 没对上账户的可能是认错了字（「余额」认成「天额」），不算认准
-                    paymentMethod: target?.isMatched == true || newAccount != nil ? receipt.paymentMethod : nil,
+                    paymentMethod: !account.isGuessed || account.pending != nil ? receipt.paymentMethod : nil,
                     date: receipt.transactionDay.map { VoiceToolExecutor.dateString(from: $0) },
-                    newAccount: newAccount
+                    isToPerson: isToPerson
                 ))
             }
         }
-        guard let account = target else { return .noAccount(paymentMethod: receipt.paymentMethod) }
+        guard let targetID = account.accountID else { return .noAccount(paymentMethod: receipt.paymentMethod) }
         var inferredFields: [VoiceInferredField] = []
-        if !account.isMatched { inferredFields.append(.account) }
+        if account.isGuessed { inferredFields.append(.account) }
         if receipt.isDirectionUncertain { inferredFields.append(.type) }
         if category.isGuess { inferredFields.append(.category) }
 
         var input = VoiceCreateTransactionInput(
             type: VoiceEntryType(direction),
             amount: NSDecimalNumber(decimal: receipt.amount).stringValue,
-            accountId: account.id.uuidString,
+            accountId: targetID.uuidString,
             categoryId: category.key,
             date: VoiceToolExecutor.dateString(from: receipt.transactionDay ?? TransactionDay.encode(now, calendar: calendar)),
             note: receipt.merchant,
@@ -163,15 +147,23 @@ enum ScreenshotLocalBookkeeper {
         )
         let (output, change) = executor.create(input)
         if let change {
-            if let method = receipt.paymentMethod {
-                habits.trackPaymentMethod(method, transactionID: change.transactionID)
-                if let accountID {
-                    habits.learnPaymentMethod(
-                        method, accountID: accountID, transactionID: change.transactionID, source: .asked, at: now
-                    )
-                }
+            let categoryHabit = category.habitID.map {
+                BookkeepingHabitTrace.Applied(habitID: $0, value: category.key)
             }
-            return .recorded(change, receipt: receipt, newAccount: newAccount)
+            habits.track(
+                account.trace(categoryHabit: categoryHabit, isToPerson: isToPerson), transactionID: change.transactionID
+            )
+            if let accountID {
+                learnAskedAccount(
+                    accountID, method: receipt.paymentMethod,
+                    entry: BookkeepingHabitEntry(
+                        transactionID: change.transactionID, note: receipt.merchant, isIncome: direction == .income,
+                        categoryKey: category.key, accountID: accountID
+                    ),
+                    habits: habits, at: now
+                )
+            }
+            return .recorded(change, receipt: receipt, pending: account.pending)
         }
         // 缺汇率不是账本打不开：单独返回，让调用方引导用户打开 App 手动记
         if output == .failure(.exchangeRateUnavailable) { return .exchangeRateUnavailable }
@@ -196,34 +188,28 @@ enum ScreenshotLocalBookkeeper {
         }
     }
 
-    /// 钱包页面对应的账户；没有这个账户，或有好几个分不清时为 nil。
-    nonisolated static func walletAccountID(
-        _ wallet: ScreenshotWallet?,
-        in candidates: [ScreenshotAccountCandidate]
-    ) -> UUID? {
-        guard let wallet else { return nil }
-        let exact = candidates.filter { $0.templateID == wallet.templateID }
-        let matches = exact.isEmpty ? candidates.filter { wallet.isAccount($0) } : exact
-        return matches.count == 1 ? matches[0].id : nil
-    }
-
-    /// 明确就是这种付款方式的那一个账户；对不上、只是像的，或有好几个分不清时为 nil。
+    /// 用户在弹窗里给一笔选了账户，记住它。
+    ///
+    /// 知道是哪种付款方式的，弹窗写明「选一次，以后都这样记」，一次就记住；不知道的只能记在这个商家名下，要连着两次选同一个。
     ///
     /// - Parameters:
-    ///   - method: 截图里的付款方式，或只认出是哪个钱包时它的名字（`ScreenshotWallet.methodName`）。
-    ///   - candidates: 能记进去的账户。
-    nonisolated static func certainAccount(
-        for method: String,
-        in candidates: [ScreenshotAccountCandidate]
-    ) -> ScreenshotAccountCandidate? {
-        let id: UUID?
-        if let wallet = ScreenshotWallet(methodName: method) {
-            id = walletAccountID(wallet, in: candidates)
+    ///   - accountID: 选的账户。
+    ///   - method: 是哪种付款方式；页面没写、也认不出是哪个钱包时为 nil。
+    ///   - entry: 选好之后的这笔。
+    ///   - habits: 「记住的习惯」。
+    ///   - date: 选的时刻。
+    static func learnAskedAccount(
+        _ accountID: UUID,
+        method: String?,
+        entry: BookkeepingHabitEntry,
+        habits: BookkeepingHabitStore,
+        at date: Date = .now
+    ) {
+        if let method {
+            habits.learnAskedPaymentMethod(method, accountID: accountID, transactionID: entry.transactionID, at: date)
         } else {
-            let match = ScreenshotAccountMatcher.matchPayment(method, in: candidates)
-            id = match?.isMatched == true ? match?.id : nil
+            habits.learnAccount(of: entry, source: .asked, at: date)
         }
-        return candidates.first { $0.id == id }
     }
 
     /// 从全部账户里挑出能记进去的。
@@ -241,33 +227,82 @@ enum ScreenshotLocalBookkeeper {
                     name: names[account.id] ?? account.name,
                     templateID: account.templateID,
                     lastFourDigits: account.lastFourDigits,
-                    createdAt: account.createdAt
+                    createdAt: account.createdAt,
+                    isCash: account.accountType == .cash
                 )
             }
+    }
+
+    /// 选好的分类。
+    struct CategoryChoice: Equatable {
+        /// 分类 key。
+        var key: String
+
+        /// 是不是猜的：按平台、太笼统的页面分类猜的，或兜底的。
+        var isGuess = false
+
+        /// 是不是说不准、有 AI 时该问 AI 的：只有太笼统的页面分类、只看得出是转账，或什么都对不上、按「其他」兜底的。
+        var isUnsure = false
+
+        /// 照的是哪条习惯；不是照习惯的为 nil。
+        var habitID: UUID?
     }
 
     /// 选分类。
     ///
     /// 用户给这个商家来回换过分类的（什么都卖的商家），商家名说明不了买了什么：只看页面上写的分类和商品，看不出就问。
-    ///
-    /// - Returns: 分类 key；是不是猜的（按平台、太笼统的页面分类猜的，或兜底的）；是不是说不准、有 AI 时该问 AI 的
-    ///   （只有太笼统的页面分类、只看得出是转账，或什么都对不上、按「其他」兜底的）。
     static func categoryKey(
         for receipt: ScreenshotReceipt,
         direction: BookkeepingEntryType,
         catalog: BookkeepingCategoryCatalog,
         habits: BookkeepingHabitStore
-    ) -> (key: String, isGuess: Bool, isUnsure: Bool) {
+    ) -> CategoryChoice {
         func usable(_ key: String?) -> String? {
             guard let key, let item = catalog.item(direction: direction, key: key), !item.isDeleted else { return nil }
             return key
         }
         let habit = habits.habit(forMerchant: receipt.merchant, isIncome: direction == .income)
-        if let key = usable(habit?.categoryKey) { return (key, false, false) }
-        let guesses = ScreenshotCategoryKeywords.guesses(for: receipt, isVarying: habit?.isCategoryVarying == true)
-        if let guess = guesses.first(where: { usable($0.key) != nil }) {
-            return (guess.key, guess.isPlatformOnly || guess.isVague, guess.isUnsure)
+        if let habit, let key = usable(habit.categoryKey) { return CategoryChoice(key: key, habitID: habit.id) }
+        let isVarying = habit?.isCategoryVarying == true
+        let texts = isVarying ? [receipt.item] : [receipt.merchant, receipt.item, receipt.fullName]
+        if let key = customCategoryKey(in: texts.compactMap { $0 }, direction: direction, catalog: catalog) {
+            return CategoryChoice(key: key)
         }
-        return (BookkeepingCategoryKey.other, true, true)
+        let guesses = ScreenshotCategoryKeywords.guesses(for: receipt, isVarying: isVarying)
+        if let guess = guesses.first(where: { usable($0.key) != nil }) {
+            return CategoryChoice(key: guess.key, isGuess: guess.isPlatformOnly || guess.isVague, isUnsure: guess.isUnsure)
+        }
+        return CategoryChoice(key: BookkeepingCategoryKey.other, isGuess: true, isUnsure: true)
+    }
+
+    /// 店名、商品里写着的自建分类：建了「早餐」分类的，「早餐店」归它，比预置分类的关键词优先。
+    ///
+    /// 名字至少两个字，对得上几个时取名字最长的；已删除的不用。
+    static func customCategoryKey(
+        in texts: [String],
+        direction: BookkeepingEntryType,
+        catalog: BookkeepingCategoryCatalog
+    ) -> String? {
+        catalog.items(for: direction)
+            .compactMap { item in item.customName.map { (key: item.key, name: $0.trimmingCharacters(in: .whitespaces)) } }
+            .filter { item in item.name.count >= 2 && texts.contains { contains($0, name: item.name) } }
+            .max { $0.name.count < $1.name.count }?
+            .key
+    }
+
+    /// 一段字里有没有这个名字；英文名要整个词对上，「Pet」不算出现在「Petrol」里。
+    private static func contains(_ text: String, name: String) -> Bool {
+        func isLatin(_ character: Character?) -> Bool { character.map { $0.isASCII && ($0.isLetter || $0.isNumber) } ?? false }
+        guard let range = text.range(of: name, options: .caseInsensitive) else { return false }
+        let before = range.lowerBound == text.startIndex ? nil : text[text.index(before: range.lowerBound)]
+        let after = range.upperBound == text.endIndex ? nil : text[range.upperBound]
+        return !(isLatin(name.first) && isLatin(before)) && !(isLatin(name.last) && isLatin(after))
+    }
+
+    /// 是不是转给个人：只看得出是转账，对方名字对不上关键词，也对不上自建分类。
+    static func isToPerson(_ receipt: ScreenshotReceipt, catalog: BookkeepingCategoryCatalog) -> Bool {
+        ScreenshotCategoryKeywords.isToPerson(receipt) && customCategoryKey(
+            in: [receipt.merchant, receipt.fullName].compactMap { $0 }, direction: .expense, catalog: catalog
+        ) == nil
     }
 }

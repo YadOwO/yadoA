@@ -40,6 +40,10 @@ nonisolated struct ScreenshotReceipt: Equatable, Sendable {
 
     /// 是不是退款。
     var isRefund: Bool
+
+    /// 页面本身就是转账：写着「转账」，或「某某已收款」「待某某收款」这样的话。
+    /// `isTransfer` 见到「红包」两个字就算，付款成功页的广告里常有，不能据此当成给个人的钱。
+    var isTransferPage = false
 }
 
 /// 本机规则拿不准、要交给 AI 的原因。
@@ -58,8 +62,6 @@ nonisolated enum ScreenshotLocalDoubt: String, Equatable, Sendable {
     case account
     /// 看不出花在哪。
     case category
-    /// 用户写了「给 AI 的补充」，只有 AI 看得懂。
-    case note
     /// 没记成：缺汇率、保存出错。
     case notSaved
 }
@@ -200,6 +202,8 @@ nonisolated enum ScreenshotReceiptParser {
             .first
             .map { correctedBrand($0) }
         let platformCategory = fields[.category]
+        let isTransferPage = counterparty != nil || texts.contains { $0.contains("转账") }
+            || platformCategory?.contains("转账") == true
         return ScreenshotReceipt(
             direction: flow.value,
             isDirectionUncertain: flow.isUncertain,
@@ -210,10 +214,9 @@ nonisolated enum ScreenshotReceiptParser {
             paymentMethod: fields[.payment],
             platformCategory: platformCategory,
             transactionDay: fields[.time].flatMap { BillImportValueParser.parseDate($0, order: .ymd)?.day },
-            isTransfer: counterparty != nil
-                || texts.contains { $0.contains("转账") || $0.contains("红包") }
-                || platformCategory?.contains("转账") == true,
-            isRefund: texts.contains { $0.contains("退款") }
+            isTransfer: isTransferPage || texts.contains { $0.contains("红包") },
+            isRefund: texts.contains { $0.contains("退款") },
+            isTransferPage: isTransferPage
         )
     }
 
