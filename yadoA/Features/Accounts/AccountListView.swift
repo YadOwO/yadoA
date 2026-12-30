@@ -356,7 +356,8 @@ struct AccountListView: View {
                         history: netWorthHistory(of: accounts),
                         // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
                         skin: showsBackupReminder ? nil : skin,
-                        showsBottomDecoration: subscriptionHint == nil && negativeDebtAccounts.isEmpty
+                        showsBottomDecoration: AccountSummaryRowLayout.includesSectionSpacing
+                            && subscriptionHint == nil && negativeDebtAccounts.isEmpty
                     )
                         .listRowInsets(EdgeInsets(
                             top: AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder),
@@ -411,7 +412,7 @@ struct AccountListView: View {
                         .accessibilityIdentifier("account-list-negative-debt-hint")
                     }
                 }
-                .listSectionSpacing(AccountSummaryRowLayout.sectionSpacing)
+                .modifier(AccountSummarySectionSpacing())
 
                 ForEach(sections) { section in
                     Section {
@@ -585,8 +586,13 @@ nonisolated enum AccountSummaryRowLayout {
     /// 这一行多伸到标题栏底下的高度；装饰连同出场时多弹的一截不能超过 `gap + overhang`，`AppSkinTests` 会量。
     static let overhang: CGFloat = 28
 
-    /// 这一段和下一段的间距：已经算进最后一行的 `bottomInset(isLastRow:)`，这里不再留。
-    static let sectionSpacing: CGFloat = 0
+    /// 和下一段的间距能不能算进最后一行，也就是框底能不能挂彩灯。
+    ///
+    /// iOS 18 上给一段设 `listSectionSpacing(0)` 会让整段都不显示（2026-12 在 iOS 18.6 上看到），所以只在 iOS 26 起这样做。
+    static var includesSectionSpacing: Bool {
+        if #available(iOS 26, *) { return true }
+        return false
+    }
 
     /// 汇总那一行的上边距。
     ///
@@ -597,9 +603,20 @@ nonisolated enum AccountSummaryRowLayout {
 
     /// 这一段里一行的下边距。
     ///
-    /// - Parameter isLastRow: 是不是这一段的最后一行；是的话加上系统两段之间默认的 17.5pt（iOS 18、26、27 上量的都一样）。
+    /// - Parameter isLastRow: 是不是这一段的最后一行；是的话加上系统两段之间默认的 17.5pt（iOS 26、27 上量的一样）。
     static func bottomInset(isLastRow: Bool) -> CGFloat {
-        isLastRow ? 8 + 17.5 : 8
+        isLastRow && includesSectionSpacing ? 8 + 17.5 : 8
+    }
+}
+
+/// 汇总这一段和下一段之间不再另外留空：已经算进最后一行的 `AccountSummaryRowLayout.bottomInset(isLastRow:)`。
+private struct AccountSummarySectionSpacing: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.listSectionSpacing(0)
+        } else {
+            content
+        }
     }
 }
 
