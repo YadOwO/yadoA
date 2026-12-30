@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 「我的 → 云端同步」：同步开关、同步状态、立即同步和删除云端数据。
+/// 「我的 → 数据与同步 → 云端同步」：同步开关、同步状态、立即同步和删除云端数据。
 ///
 /// 开关、绑定等状态来自 `SyncLifecycle`，同步进度和失败原因来自 `SyncEngine`；两者都由 `syncEngineHost()` 注入。
 struct SyncSettingsView: View {
@@ -35,8 +35,7 @@ struct SyncSettingsView: View {
                                 .labelStyle(SyncSettingsLabelStyle())
                         }
                         .disabled(isWorking)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
+                        .profileControlRow()
                         .accessibilityIdentifier("sync-toggle")
 
                         if isSyncEnabled {
@@ -451,7 +450,8 @@ private struct SyncSettingsRowLabelStyle: LabelStyle {
             .labelStyle(SyncSettingsLabelStyle(color: color))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
-            .padding(.vertical, 18)
+            .padding(.vertical, ProfileSettingsLayout.rowPadding)
+            .frame(minHeight: ProfileSettingsLayout.minRowHeight)
             .contentShape(Rectangle())
     }
 }

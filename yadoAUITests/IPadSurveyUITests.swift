@@ -279,7 +279,7 @@ final class IPadSurveyUITests: XCTestCase {
         guard selectTab("我的", in: app, page: "11-subscriptions-list") else { return }
         let billsEntry = app.buttons["profile-bills"].firstMatch
         guard waitExists(billsEntry, timeout: 20) else {
-            note("11-subscriptions-list", "我的页没有加载出设置入口")
+            note("11-subscriptions-list", "我的页没有加载出账单入口")
             return
         }
 
@@ -375,8 +375,12 @@ final class IPadSurveyUITests: XCTestCase {
         }
 
         // 分类管理：等工具栏排序按钮或任意一行分类出现都算打开了页面。
+        // 入口在右栏的「记账设置」页里。
+        let bookkeepingEntry = app.buttons["profile-bookkeeping-settings"].firstMatch
         let categoriesEntry = app.buttons["profile-category-management"].firstMatch
-        if scrollToHittable(categoriesEntry, in: app, side: .sidebar, page: "14-category-management") {
+        if scrollToHittable(bookkeepingEntry, in: app, side: .sidebar, page: "14-category-management"),
+           tapAndWait(page: "14-category-management", source: bookkeepingEntry, target: categoriesEntry, in: app),
+           scrollToHittable(categoriesEntry, in: app, side: .detail, page: "14-category-management") {
             let sortButton = app.buttons["category-management-sort"].firstMatch
             let anyRow = app.descendants(matching: .any).matching(
                 NSPredicate(format: "identifier BEGINSWITH 'category-row-'")
@@ -402,7 +406,7 @@ final class IPadSurveyUITests: XCTestCase {
                 note("14-category-management", "点了入口两次都没等到分类管理界面")
             }
         } else {
-            note("14-category-management", "我的页里找不到或点不到分类管理入口")
+            note("14-category-management", "记账设置页里找不到或点不到分类管理入口")
         }
 
         // 设置。
@@ -492,17 +496,19 @@ final class IPadSurveyUITests: XCTestCase {
 
     /// 签到：进「每日签到」页，点页顶的签到气泡，等庆祝动画停下来的样子；再截签到页。
     ///
-    /// 「我的」页左栏在 iPad 两栏下只有约 320pt 宽，头部签到气泡的 `sideGap >= 72` 条不满足，页头不显示气泡，
-    /// 因此先点「每日签到」入口进 CheckInView（那里的气泡没有这个宽度限制）再签到。
+    /// 「我的」页左栏在 iPad 两栏下比较窄，头部签到气泡的 `sideGap >= 72` 不一定满足，页头可能不显示气泡，
+    /// 因此先从 AI 点数页的「每日签到」进 CheckInView（那里的气泡没有这个宽度限制）再签到。
     @MainActor
     func testCheckInScene() throws {
         let app = launch(["--appstore-scene", "checkin"])
-        let entry = app.buttons["profile-check-in-entry"].firstMatch
+        let points = app.buttons["profile-ai-points"].firstMatch
+        let entry = app.buttons["ai-points-check-in"].firstMatch
         guard waitExists(app.buttons["profile-bills"].firstMatch, timeout: 15) else {
             note("19-check-in", "我的页没有加载出来")
             return
         }
-        guard scrollToHittable(entry, in: app, side: .sidebar, page: "19-check-in"),
+        guard scrollToHittable(points, in: app, side: .sidebar, page: "19-check-in"),
+              tapAndWait(page: "19-check-in", source: points, target: entry, in: app),
               tapAndWait(
                   page: "19-check-in",
                   source: entry,
@@ -515,7 +521,7 @@ final class IPadSurveyUITests: XCTestCase {
         shot("19-check-in-page", in: app)
 
         let badge = app.descendants(matching: .any)["profile-check-in"].firstMatch
-        // 屏幕矮（iPad mini）时为了点到「每日签到」左栏往下滚过，签到气泡在页顶，滚回去再找
+        // 屏幕矮（iPad mini）时为了点到「AI 点数」左栏往下滚过，签到气泡在页顶，滚回去再找
         if !waitHittable(badge, timeout: 2), let sidebar = bestScrollView(in: app, side: .sidebar) {
             for _ in 0..<4 where !(badge.exists && badge.isHittable) {
                 sidebar.swipeDown()
@@ -638,31 +644,26 @@ final class IPadSurveyUITests: XCTestCase {
         }
     }
 
-    /// 备份导出后弹出的系统分享面板：我的 › 设置 › 导出全部数据。
+    /// 备份导出后弹出的系统分享面板：我的 › 数据与同步 › 导出全部数据。
     @MainActor
     func testExportShareSheet() throws {
         let app = launch(["--ui-testing-export-fixture"])
         guard selectTab("我的", in: app, page: "24-export-share") else { return }
-        let settingsEntry = app.buttons["profile-settings"].firstMatch
-        guard waitExists(settingsEntry, timeout: 15) else {
-            note("24-export-share", "我的页没有加载出设置入口")
+        let dataEntry = app.buttons["profile-data-settings"].firstMatch
+        guard waitExists(dataEntry, timeout: 15) else {
+            note("24-export-share", "我的页没有加载出数据与同步入口")
             return
         }
-        guard scrollToHittable(settingsEntry, in: app, side: .sidebar, page: "24-export-share"),
-              tapAndWait(
-                  page: "24-export-share",
-                  source: settingsEntry,
-                  target: app.buttons["profile-language"].firstMatch,
-                  in: app
-              ) else {
-            note("24-export-share", "点不开设置")
+        let exportEntry = app.buttons["account-management-export-data"].firstMatch
+        guard scrollToHittable(dataEntry, in: app, side: .sidebar, page: "24-export-share"),
+              tapAndWait(page: "24-export-share", source: dataEntry, target: exportEntry, in: app) else {
+            note("24-export-share", "点不开数据与同步")
             return
         }
 
-        let exportEntry = app.buttons["account-management-export-data"].firstMatch
         guard scrollToHittable(exportEntry, in: app, side: .detail, page: "24-export-share"),
               tap(exportEntry, in: app, page: "24-export-share") else {
-            note("24-export-share", "设置页找不到导出全部数据入口")
+            note("24-export-share", "数据与同步页找不到导出全部数据入口")
             return
         }
 

@@ -77,13 +77,13 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 带着点开时从流水生成的草稿；`focus` 是行上点的金额或备注，打开后停在那一项，为空时不弹键盘。
     case editEntry(DiningExpenseEditDraft, focus: BookkeepingEntryFormField?)
 
-    /// 豆架上某个月的一罐：月初明细最上面「11月这一罐盖好了」那一行点进来，见 `BeanShelfHomeHint`。
+    /// 豆架上某个月的一罐：月初汇总框下面「11月这一罐盖好了」那一行点进来，见 `BeanShelfHomeHint`。
     case beanJar(HomeMonth)
 
     /// 每月预算：设了预算以后点首页的汇总框进来，或点预算小组件进来（没设过时进去就是定预算）。
     case budget
 
-    /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
+    /// 打开一个订阅：记账页是启动页时，汇总框下面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
     case subscription(UUID)
 
     /// 记一笔、改一笔的票据铺满右栏，两栏时右栏是它就收起语音麦克风：
@@ -178,7 +178,7 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// `categoryID` 含收支方向前缀，例如 `expense.dining`。
     case billCategoryEntries(entryType: BookkeepingEntryType, categoryID: String, period: ChartPeriod, anchorDay: Int)
 
-    /// 分类管理页面。
+    /// 分类管理页面，从「记账设置」页进来。
     case categories
 
     /// 周期记账页面。
@@ -192,10 +192,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// `expandsCancelGuide` 为 `true` 时「怎么退订」一打开就展开（点了试用提醒上的「去取消」）。
     case subscriptionDetail(UUID, expandsCancelGuide: Bool = false)
 
-    /// 云端同步页面。
+    /// 云端同步页面，从「数据与同步」页进来。
     case sync
 
-    /// 数据联动：授权芽豆有物的物品购入价汇总、查看估值、调整估值设置；登录、联网、hub 打开了来源时才有入口。
+    /// 数据联动，从「数据与同步」页进来：授权芽豆有物的物品购入价汇总、查看估值、调整估值设置；登录、联网、hub 打开了来源时才有入口。
     case dataLinks
 
     /// AI 点数页面：余额、明细与设置入口、扣点规则。
@@ -219,7 +219,13 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 每日签到：连签天数、待开礼包、各档礼包进度和签到日历；登录后才有入口。
     case checkIn
 
-    /// 设置页面。
+    /// 记账设置：分类管理、默认账户、币种、截图记账、记住的习惯和每日提醒。
+    case bookkeepingSettings
+
+    /// 数据与同步：云端同步、数据联动、备份、导入导出和清除数据。
+    case dataSettings
+
+    /// 设置页面：语言、外观、密码锁、账号和协议。
     case settings
 
     /// 账号与安全：从设置页「账号」分组进入，登录方式、绑定邮箱和注销芽豆账号；登录后才有入口。
@@ -243,7 +249,7 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         case .feedback, .aiProcessingConsent, .beanJar, .budget:
             true
         case .bills, .billReport, .beanShelf, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
-             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiImprove, .checkIn, .settings,
+             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiImprove, .checkIn, .bookkeepingSettings, .dataSettings, .settings,
              .accountSecurity, .moreProducts, .developer:
             false
         }
@@ -291,6 +297,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
             AIProcessingConsentView()
         case .checkIn:
             CheckInView()
+        case .bookkeepingSettings:
+            BookkeepingSettingsView()
+        case .dataSettings:
+            DataSettingsView()
         case .settings:
             SettingsView()
         case .accountSecurity:
@@ -750,8 +760,9 @@ struct AppTabView: View {
         case .budget:
             BudgetView()
         case let .subscription(subscriptionID):
-            // 首页「今天/明天/几天后扣费」那行点开的订阅详情
+            // 首页「今天/明天/几天后扣费」那行点开的订阅详情；看过就算知道了，回来时那行收起
             UserSubscriptionDetailView(subscriptionID: subscriptionID)
+                .dismissesChargeHintOnLeave(subscriptionID: subscriptionID)
         }
     }
 
@@ -806,8 +817,9 @@ struct AppTabView: View {
                 case .itemValuation:
                     ItemValuationDetailView()
                 case let .subscription(subscriptionID):
-                    // 账户页是启动页时，汇总下面「几天后扣费」那行点开的订阅详情
+                    // 账户页是启动页时，汇总下面「几天后扣费」那行点开的订阅详情；回来时那行收起
                     UserSubscriptionDetailView(subscriptionID: subscriptionID)
+                        .dismissesChargeHintOnLeave(subscriptionID: subscriptionID)
                 }
             }
         case .profile:
@@ -838,6 +850,11 @@ struct AppTabView: View {
                 let route = ProfileRoute.subscriptionDetail(subscriptionID)
                 guard profilePath.last != route else { return }
                 profilePath.append(route)
+            })
+            // 周期记账「从订阅带来的」标题右边去订阅页
+            .environment(\.subscriptionListOpen, UserSubscriptionListOpenAction {
+                guard profilePath.last != .subscriptions else { return }
+                profilePath.append(.subscriptions)
             })
         }
     }

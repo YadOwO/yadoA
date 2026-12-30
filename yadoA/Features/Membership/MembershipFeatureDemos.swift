@@ -965,22 +965,15 @@ enum MembershipFeatureSamples {
             let item = BookkeepingCategoryCatalog.presets.resolvedItem(direction: direction, key: categoryKey)
             let value = amount(cny, currencyCode: currencyCode)
             let date = calendar.date(byAdding: .day, value: days, to: today) ?? today
-            let subtitle = [
-                text(frequency.titleKey, locale),
-                AccountLocalization.formatted(
-                    "recurring.row.next",
-                    value: BookkeepingDateFormatting.shortDate(date, locale: locale, calendar: calendar),
-                    locale: locale
-                ),
-            ].joined(separator: " · ")
             return RecurringRuleRowPresentation(
                 id: sampleID(index),
                 title: text("membership.preview.sample.rule.\(key)", locale),
                 symbolName: item.symbolName,
                 formattedAmount: (direction == .expense ? -value : value)
                     .formattedCurrency(locale: locale, currencyCode: currencyCode),
-                subtitle: subtitle,
-                status: .active
+                subtitle: text(frequency.titleKey, locale),
+                status: .active,
+                dateText: RecurringRuleListPresentation.dayText(date, now: today, locale: locale, calendar: calendar)
             )
         }
     }

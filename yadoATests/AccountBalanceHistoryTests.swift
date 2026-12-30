@@ -22,11 +22,12 @@ struct AccountBalanceHistoryTests {
         let series = history.accountSeries(cash.id, range: .threeMonths)
 
         #expect(series.direction == .asset)
-        #expect(series.points.map(\.day) == Array(20260810...20260819))
-        #expect(series.points.map(\.amount) == [1000, 1000, 900, 900, 900, 950, 950, 950, 950, 950])
+        // 8/10 建的账户，8/12 才记第一笔：从 8/11 的期初余额画起，不画前面那段直线
+        #expect(series.points.map(\.day) == Array(20260811...20260819))
+        #expect(series.points.map(\.amount) == [1000, 900, 900, 900, 950, 950, 950, 950, 950])
         #expect(series.change == -50)
         #expect(series.tone(forChange: series.change) == .negative)
-        #expect(history.hasHistory())
+        #expect(history.recordedDays == [20260812, 20260815])
     }
 
     @Test("信用卡按欠款画：消费让欠款变多，还款转账让欠款变少；欠款变多算负向")
@@ -50,18 +51,19 @@ struct AccountBalanceHistoryTests {
         let balance = history.accountSeries(cash.id, range: .all)
 
         #expect(debt.direction == .debt)
-        #expect(debt.points.map(\.amount) == [200, 200, 500, 500, 500, 350])
+        #expect(debt.points.map(\.amount) == [200, 500, 500, 500, 350])
         #expect(debt.change == 150)
         #expect(debt.tone(forChange: debt.change) == .negative)
         #expect(debt.tone(forChange: -10) == .positive)
         // 欠款本身是正数时与账户行一样用负向色，溢缴（负数）不上色
         #expect(debt.amountTone(for: 350) == .negative)
         #expect(debt.amountTone(for: -20) == .neutral)
-        #expect(balance.points.map(\.amount) == [1000, 1000, 1000, 1000, 1000, 850])
+        #expect(balance.points.map(\.day) == [20260814, 20260815])
+        #expect(balance.points.map(\.amount) == [1000, 850])
     }
 
-    @Test("净资产合计与汇总卡片同一口径，账户建立之前不计入")
-    func sumsNetWorthFromAccountStart() throws {
+    @Test("净资产合计与汇总卡片同一口径，从最早一笔流水的前一天画起")
+    func sumsNetWorthFromFirstRecord() throws {
         let cash = makeAccount(type: .cash, balance: 1000, createdDay: 20260810)
         let credit = makeAccount(type: .creditCard, balance: 300, createdDay: 20260814)
         let accounts = [cash, credit]
@@ -76,13 +78,104 @@ struct AccountBalanceHistoryTests {
         let assets = history.netWorthSeries(.assets, range: .threeMonths)
         let liabilities = history.netWorthSeries(.liabilities, range: .threeMonths)
 
-        #expect(net.points.map(\.day) == Array(20260810...20260819))
-        #expect(net.points.map(\.amount) == [1000, 1000, 1000, 1000, 800, 800, 700, 700, 700, 700])
+        #expect(net.points.map(\.day) == Array(20260815...20260819))
+        #expect(net.points.map(\.amount) == [800, 700, 700, 700, 700])
         #expect(assets.points.allSatisfy { $0.amount == 1000 })
-        #expect(liabilities.points.first?.amount == 0)
+        #expect(liabilities.points.first?.amount == 200)
         #expect(liabilities.points.last?.amount == 300)
         #expect(liabilities.direction == .debt)
         #expect(net.points.last?.amount == AccountSummaryPresentation.summary(for: accounts, currencyCode: "CNY").netAssets)
+    }
+
+    /// 防止加一张有钱的卡以后线忽然跳高、写成「+¥50,000」，把平时的收支压成一条直线。
+    @Test("后来才加的账户，原来就有的钱从线的开头就算着；早建了却没记过账的账户不把线往前拖")
+    func backfillsOpeningBalances() throws {
+        let cash = makeAccount(type: .cash, balance: 900, createdDay: 20260801)
+        let savings = makeAccount(type: .cash, balance: 50_000, createdDay: 20260815)
+        let idle = makeAccount(type: .cash, balance: 10, createdDay: 20260601)
+        let accounts = [cash, savings, idle]
+        let history = AccountBalanceHistory(
+            accounts: accounts,
+            transactions: [
+                try expense(cash.id, amount: 60, day: 20260812),
+                try expense(cash.id, amount: 40, day: 20260816)
+            ],
+            today: try day(20260818),
+            calendar: utcCalendar
+        )
+
+        let net = history.netWorthSeries(.netAssets, range: .all)
+
+        #expect(net.points.map(\.day) == Array(20260811...20260818))
+        #expect(net.points.map(\.amount) == [51_010, 50_950, 50_950, 50_950, 50_950, 50_910, 50_910, 50_910])
+        #expect(net.change == -100)
+        #expect(net.points.last?.amount == AccountSummaryPresentation.summary(for: accounts, currencyCode: "CNY").netAssets)
+    }
+
+    @Test("记过账的日子满 7 天才画线；同一天、不同账户只算一天")
+    func drawsLineAfterEnoughRecordedDays() throws {
+        let cash = makeAccount(type: .cash, balance: 100, createdDay: 20260801)
+        let credit = makeAccount(type: .creditCard, balance: 0, createdDay: 20260801)
+        func history(recordedDays: Int) throws -> AccountBalanceHistory {
+            var transactions = try (0 ..< recordedDays).map { try expense(cash.id, amount: 1, day: 20260810 + $0) }
+            // 同一天再记几笔、记在别的账户上，不多算
+            transactions.append(try expense(cash.id, amount: 1, day: 20260810))
+            transactions.append(try expense(credit.id, amount: 1, day: 20260810))
+            return AccountBalanceHistory(
+                accounts: [cash, credit],
+                transactions: transactions,
+                today: try day(20260819),
+                calendar: utcCalendar
+            )
+        }
+
+        let early = try history(recordedDays: 6)
+        #expect(early.recordedDays.count == 6)
+        #expect(!early.canDrawLine)
+        #expect(early.netWorthDots(.netAssets).remainingDays == 1)
+
+        let enough = try history(recordedDays: 7)
+        #expect(enough.canDrawLine)
+        #expect(enough.netWorthDots(.netAssets).remainingDays == 0)
+    }
+
+    @Test("没记满时一天一个点，高低是当天的金额；连成线时落在线上同一天的位置")
+    func placesDotsOnTheLine() throws {
+        let cash = makeAccount(type: .cash, balance: 700, createdDay: 20260801)
+        let history = AccountBalanceHistory(
+            accounts: [cash],
+            transactions: [
+                try expense(cash.id, amount: 100, day: 20260810),
+                try expense(cash.id, amount: 200, day: 20260814)
+            ],
+            today: try day(20260814),
+            calendar: utcCalendar
+        )
+
+        let dots = history.netWorthDots(.netAssets)
+        #expect(dots.points.map(\.day) == [20260810, 20260814])
+        #expect(dots.points.map(\.amount) == [900, 700])
+        #expect(dots.heights == [1, 0])
+        #expect(dots.remainingDays == 5)
+        #expect(history.netWorthDots(.liabilities).heights == [0.5, 0.5])
+
+        // 线从 8/9 到 8/14 共五天，8/10 落在五分之一处；金额越低越靠下
+        let positions = dots.positions(on: history.netWorthSeries(.netAssets, range: .all))
+        #expect(positions.count == 2)
+        #expect(abs(positions[0].x - 0.2) < 0.001)
+        #expect(positions[1].x == 1)
+        #expect(positions[0].y < positions[1].y)
+
+        // 记了很多天时只留最近 7 天
+        let start = try day(20260801)
+        let many = BalanceTrendDots(points: (0 ..< 10).map { offset in
+            BalanceTrendPoint(
+                day: 20260801 + offset,
+                date: start.addingTimeInterval(Double(offset) * 86_400),
+                amount: Decimal(offset)
+            )
+        })
+        #expect(many.points.map(\.day) == Array(20260804...20260810))
     }
 
     /// 防止关掉「计入净资产」的账户还画进账户页迷你走势和资产分析的净资产走势。
@@ -137,7 +230,8 @@ struct AccountBalanceHistoryTests {
 
         #expect(history.endDay == 20260825)
         #expect(series.points.last?.amount == 70)
-        #expect(series.points.first(where: { $0.day == 20260819 })?.amount == 100)
+        #expect(series.points.map(\.day) == [20260824, 20260825])
+        #expect(series.points.first?.amount == 100)
     }
 
     @Test("补记在建账日之前的流水：走势从那笔流水的前一天、期初余额画起")
@@ -185,7 +279,8 @@ struct AccountBalanceHistoryTests {
             calendar: utcCalendar
         )
 
-        #expect(!history.hasHistory())
+        #expect(history.recordedDays.isEmpty)
+        #expect(history.netWorthDots(.netAssets).points.isEmpty)
         #expect(!history.accountSeries(cash.id, range: .all).canDraw)
         #expect(history.accountSeries(UUID(), range: .all).points.isEmpty)
     }

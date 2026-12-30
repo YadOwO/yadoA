@@ -1971,19 +1971,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You've been signed out, but data on this device couldn't be erased. You can reset it in Settings."
+            "value" : "You've been signed out, but data on this device couldn't be erased. You can erase it in Profile → Data & Sync."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已退出登录，但本机账本没能清除，可以在设置里重置数据。"
+            "value" : "已退出登录，但本机账本没能清除，可以在「我的 → 数据与同步」里清除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已登出，但本機帳本沒能清除，可以在設定裡重設資料。"
+            "value" : "已登出，但本機帳本沒能清除，可以在「我的 → 資料與同步」裡清除。"
           }
         }
       }
@@ -5412,19 +5412,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restored the wrong backup? You can undo it within %lld days in Profile → Data."
+            "value" : "Restored the wrong backup? You can undo it within %lld days in Profile → Data & Sync."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果恢复错了，%lld 天内可以在「我的 → 数据」里撤销。"
+            "value" : "如果恢复错了，%lld 天内可以在「我的 → 数据与同步」里撤销。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果回復錯了，%lld 天內可以在「我的 → 資料」裡還原。"
+            "value" : "如果回復錯了，%lld 天內可以在「我的 → 資料與同步」裡還原。"
           }
         }
       }
@@ -10883,6 +10883,78 @@
         }
       }
     },
+    "account.trend.dots.connected" : {
+      "comment" : "账户页走势：记满天数、点正在连成线时的一句；%@ 是天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days in. Here’s your trend."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记满 %@ 天，连成线了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記滿 %@ 天，連成線了"
+          }
+        }
+      }
+    },
+    "account.trend.dots.remaining" : {
+      "comment" : "账户页和资产分析：没记满天数时那排点下面的一句；%@ 是还差几天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record on %@ more days to see your trend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再记 %@ 天，就能连成走势"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再記 %@ 天，就能連成走勢"
+          }
+        }
+      }
+    },
+    "account.trend.dots.remaining.one" : {
+      "comment" : "没记满天数时那排点下面的一句，只差 1 天时用（英文单数）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record on %@ more day to see your trend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再记 %@ 天，就能连成走势"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再記 %@ 天，就能連成走勢"
+          }
+        }
+      }
+    },
     "account.trend.footnote" : {
       "comment" : "资产趋势页底部的口径说明",
       "extractionState" : "manual",
@@ -10890,43 +10962,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts counted in net worth are included. Each account counts from the day it was added, or from just before its earliest record if that is earlier. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance. Foreign-currency accounts are converted to your main currency at today's rate."
+            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts counted in net worth are included. The line starts the day before your first record and appears once you have recorded on 7 days. If you add an account later, the money it already had counts from the start. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance. Foreign-currency accounts are converted to your main currency at today's rate."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中、计入净资产的账户。每个账户从建立那天起计入，补记了更早的流水时从那笔流水之前算起。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。外币账户按今天的汇率折成主货币。"
+            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中、计入净资产的账户。从第一笔流水的前一天画起，记满 7 天才连成线；后来才加的账户，原来就有的钱从头就算着。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。外币账户按今天的汇率折成主货币。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中、計入淨資產的帳戶。每個帳戶從建立那天起計入，補記了更早的紀錄時從那筆紀錄之前算起。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。外幣帳戶按今天的匯率換算成主要貨幣。"
-          }
-        }
-      }
-    },
-    "account.trend.not_enough" : {
-      "comment" : "资产趋势页数据不足一天、画不出走势时的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough records to draw a trend yet. Check back after a few days of bookkeeping."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有足够的记录画出走势，记几天账后再来看看。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有足夠的紀錄畫出走勢，記幾天帳後再來看看。"
+            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中、計入淨資產的帳戶。從第一筆紀錄的前一天畫起，記滿 7 天才連成線；後來才加的帳戶，原來就有的錢從頭就算著。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。外幣帳戶按今天的匯率換算成主要貨幣。"
           }
         }
       }
@@ -16000,30 +16048,6 @@
         }
       }
     },
-    "auth.section.title" : {
-      "comment" : "「我的」页已登录时的账号分组标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account & Sign-In"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账号与登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳號與登入"
-          }
-        }
-      }
-    },
     "auth.sign_in.action" : {
       "comment" : "「我的」页头未登录时的登录入口按钮",
       "extractionState" : "manual",
@@ -16247,19 +16271,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn on sync in Settings after signing in. Until then, your ledger stays on this device."
+            "value" : "Turn on sync in Profile after signing in. Until then, your ledger stays on this device."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录后可在设置中开启同步，开启前账本只保存在本机"
+            "value" : "登录后可在「我的」中开启同步，开启前账本只保存在本机"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入後可在設定中開啟同步，開啟前帳本只儲存在本機"
+            "value" : "登入後可在「我的」中開啟同步，開啟前帳本只儲存在本機"
           }
         }
       }
@@ -20899,19 +20923,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Within %@ days you can undo it in Settings › Data › Undo Last Import. Only this import is removed; entries you add yourself stay."
+            "value" : "Within %@ days you can undo it in Data & Sync › Undo Last Import. Only this import is removed; entries you add yourself stay."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 天内可以在「设置 › 数据 › 撤销上次导入」撤回，只撤这次导入的，之后自己记的账不受影响。"
+            "value" : "%@ 天内可以在「数据与同步 › 撤销上次导入」撤回，只撤这次导入的，之后自己记的账不受影响。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 天內可以在「設定 › 資料 › 還原上次匯入」撤回，只撤這次匯入的，之後自己記的帳不受影響。"
+            "value" : "%@ 天內可以在「資料與同步 › 還原上次匯入」撤回，只撤這次匯入的，之後自己記的帳不受影響。"
           }
         }
       }
@@ -28690,6 +28714,52 @@
         }
       }
     },
+    "chart.summary.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 筆"
+          }
+        }
+      }
+    },
+    "chart.summary.count.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ entry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 筆"
+          }
+        }
+      }
+    },
     "chart.summary.records" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31132,19 +31202,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can revoke this at any time in Profile → Data Linking. The valuation data on this device is cleared when you do."
+            "value" : "You can revoke this at any time in Profile → Data & Sync → Data Linking. The valuation data on this device is cleared when you do."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "随时可以在「我的 → 数据联动」里取消授权。取消后，这台设备上的估值数据会被清掉。"
+            "value" : "随时可以在「我的 → 数据与同步 → 数据联动」里取消授权。取消后，这台设备上的估值数据会被清掉。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隨時可以在「我的 → 資料連動」裡取消授權。取消後，這台裝置上的估值資料會被清掉。"
+            "value" : "隨時可以在「我的 → 資料與同步 → 資料連動」裡取消授權。取消後，這台裝置上的估值資料會被清掉。"
           }
         }
       }
@@ -32031,6 +32101,30 @@
         }
       }
     },
+    "developer.account.replayTrend" : {
+      "comment" : "开发页：当作账户页上次画的还是点，回到账户页重新连成线",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay Accounts Trend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户页走势重新连一次线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳戶頁走勢重新連一次線"
+          }
+        }
+      }
+    },
     "developer.app.previewUpdateNotice" : {
       "comment" : "开发页按钮：用示例版本预览「发现新版本」弹层",
       "extractionState" : "manual",
@@ -32075,6 +32169,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日曆引導重新彈一次"
+          }
+        }
+      }
+    },
+    "developer.app.resetHints" : {
+      "comment" : "开发页：首页小纸条收起过的提醒重新写出来",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Dismissed Home Reminders Again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首页收起过的提醒重新出现"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首頁收起過的提醒重新出現"
           }
         }
       }
@@ -32576,19 +32694,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Christmas decorations show from Dec 13 to Jan 15 by default: snow, holly and lights on the Home and Accounts summaries, snow on the Charts trend card, and a Santa hat on the Profile avatar. Change this to check both looks without changing the date."
+            "value" : "Christmas decorations show from Dec 13 to Jan 15 by default: snow and holly on the Home and Accounts summaries, lights under the Accounts one, snow on the Charts trend card, and a Santa hat on the Profile avatar. Change this to check both looks without changing the date."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青和彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改设备日期就能看两种样子。"
+            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青，账户页框底再挂彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改设备日期就能看两种样子。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁彙總框掛積雪、冬青和彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改裝置日期就能看兩種樣子。"
+            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁彙總框掛積雪、冬青，帳戶頁框底再掛彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改裝置日期就能看兩種樣子。"
           }
         }
       }
@@ -37180,19 +37298,65 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Income: %1$@ · Expense: %2$@"
+            "value" : "Income %1$@ · Expense %2$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收入：%1$@ · 支出：%2$@"
+            "value" : "收入 %1$@ · 支出 %2$@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收入：%1$@ · 支出：%2$@"
+            "value" : "收入 %1$@ · 支出 %2$@"
+          }
+        }
+      }
+    },
+    "home.day.summary.expense" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expense %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支出 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支出 %@"
+          }
+        }
+      }
+    },
+    "home.day.summary.income" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收入 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收入 %@"
           }
         }
       }
@@ -37577,6 +37741,30 @@
         }
       }
     },
+    "home.hint.dismiss" : {
+      "comment" : "读屏：启动页那句提醒右边的「×」，点了收起",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss reminder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起提醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起提醒"
+          }
+        }
+      }
+    },
     "home.ledgerGift.hint" : {
       "comment" : "首页明细最上面一行：有记账礼包可以开",
       "extractionState" : "manual",
@@ -37764,7 +37952,7 @@
       }
     },
     "home.subscription_charge.in_days" : {
-      "comment" : "启动页最上面一行：有订阅几天后扣费（2～7 天），%lld 为天数",
+      "comment" : "启动页最上面一行：有订阅几天后扣费（2～3 天），%lld 为天数",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -38819,19 +39007,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There’s no valuation to show right now. Authorization may have been revoked, or the data hasn’t loaded yet. Check Profile → Data Linking."
+            "value" : "There’s no valuation to show right now. Authorization may have been revoked, or the data hasn’t loaded yet. Check Profile → Data & Sync → Data Linking."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这里暂时没有可显示的估值：可能已经取消授权，或者还没取到数据。可以到「我的 → 数据联动」里看看。"
+            "value" : "这里暂时没有可显示的估值：可能已经取消授权，或者还没取到数据。可以到「我的 → 数据与同步 → 数据联动」里看看。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這裡暫時沒有可顯示的估值：可能已經取消授權，或者還沒取到資料。可以到「我的 → 資料連動」裡看看。"
+            "value" : "這裡暫時沒有可顯示的估值：可能已經取消授權，或者還沒取到資料。可以到「我的 → 資料與同步 → 資料連動」裡看看。"
           }
         }
       }
@@ -39672,126 +39860,6 @@
         }
       }
     },
-    "membership.band.ends" : {
-      "comment" : "「我的」页会员栏：不再续费时，最后一格的标题，下面写到期日",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ends"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到期日"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到期日"
-          }
-        }
-      }
-    },
-    "membership.band.plan" : {
-      "comment" : "「我的」页会员栏：方案一格的标题，下面写年付或月付",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plan"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "方案"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "方案"
-          }
-        }
-      }
-    },
-    "membership.band.points" : {
-      "comment" : "「我的」页会员栏：每月会员点数一格的标题，下面写点数",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Member points"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会员点数"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會員點數"
-          }
-        }
-      }
-    },
-    "membership.band.points.afterSignIn" : {
-      "comment" : "「我的」页会员栏：未登录开通的会员，每月点数一格的标题，说明点数登录后才发到账号，下面写点数",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After sign-in"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后到账"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入後到帳"
-          }
-        }
-      }
-    },
-    "membership.band.renews" : {
-      "comment" : "「我的」页会员栏：自动续费时，最后一格的标题，下面写下次续费日",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renews"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下次续费"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下次續訂"
-          }
-        }
-      }
-    },
     "membership.buy.month_format" : {
       "comment" : "开通按钮，%@ 是这次扣的钱",
       "extractionState" : "manual",
@@ -40388,6 +40456,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "免費版可以記 3 個訂閱"
+          }
+        }
+      }
+    },
+    "membership.line.afterSignIn" : {
+      "comment" : "「我的」页名字下面的会员一行：未登录开通的会员",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points after sign-in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点数登录后到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點數登入後到帳"
+          }
+        }
+      }
+    },
+    "membership.line.ends" : {
+      "comment" : "「我的」页名字下面的会员一行：到期日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 到期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 到期"
+          }
+        }
+      }
+    },
+    "membership.line.renews" : {
+      "comment" : "「我的」页名字下面的会员一行：下次续费日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 续费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 續訂"
           }
         }
       }
@@ -41780,30 +41920,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年繳"
-          }
-        }
-      }
-    },
-    "membership.points.unit" : {
-      "comment" : "会员卡上每月点数的单位",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pts / month"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点 / 月"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點 / 月"
           }
         }
       }
@@ -44834,19 +44950,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your ledger stays on this device for now. You can turn on sync later in Settings."
+            "value" : "Your ledger stays on this device for now. You can turn on sync later in Profile."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "账本先存在本机，以后可以在设置里再打开同步。"
+            "value" : "账本先存在本机，以后可以在「我的」里再打开同步。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "帳本先存在本機，以後可以在設定裡再開啟同步。"
+            "value" : "帳本先存在本機，以後可以在「我的」裡再開啟同步。"
           }
         }
       }
@@ -44882,19 +44998,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can turn it off or delete your cloud data anytime in Settings."
+            "value" : "You can turn it off or delete your cloud data anytime in Profile."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以后可以在设置里随时关闭，也可以删除云端数据。"
+            "value" : "以后可以在「我的」里随时关闭，也可以删除云端数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以後可以在設定裡隨時關閉，也可以刪除雲端資料。"
+            "value" : "以後可以在「我的」裡隨時關閉，也可以刪除雲端資料。"
           }
         }
       }
@@ -46477,29 +46593,6 @@
         }
       }
     },
-    "profile.local_data" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data stored on this device"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据保存在此设备"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料儲存在此裝置"
-          }
-        }
-      }
-    },
     "profile.offline.agree" : {
       "comment" : "「我的」页离线说明下的按钮，点后重新弹出「要联网吗」小卡",
       "extractionState" : "manual",
@@ -46893,52 +46986,6 @@
         }
       }
     },
-    "profile.section.bookkeeping" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bookkeeping"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记账"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記帳"
-          }
-        }
-      }
-    },
-    "profile.section.data" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料"
-          }
-        }
-      }
-    },
     "profile.show_amounts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46985,30 +47032,6 @@
         }
       }
     },
-    "profile.sync_on" : {
-      "comment" : "「我的」页头副标题：当前账号已开启云端同步",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloud sync is on"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已开启云端同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開啟雲端同步"
-          }
-        }
-      }
-    },
     "profile.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47028,6 +47051,261 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的"
+          }
+        }
+      }
+    },
+    "profile.tools.bills.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月 %@ 筆"
+          }
+        }
+      }
+    },
+    "profile.tools.bills.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月还没记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月還沒記"
+          }
+        }
+      }
+    },
+    "profile.tools.budget.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没设"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒設"
+          }
+        }
+      }
+    },
+    "profile.tools.budget.over" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ over budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超支 %@"
+          }
+        }
+      }
+    },
+    "profile.tools.budget.used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用了 %@"
+          }
+        }
+      }
+    },
+    "profile.tools.checkIn.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points every day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天领点数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天領點數"
+          }
+        }
+      }
+    },
+    "profile.tools.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有"
+          }
+        }
+      }
+    },
+    "profile.tools.recurring.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ set up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 条"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 筆"
+          }
+        }
+      }
+    },
+    "profile.tools.recurring.news" : {
+      "comment" : "读屏念的：周期记账图标上有红勾",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New automatic entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有刚自动记的账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有剛自動記的帳"
+          }
+        }
+      }
+    },
+    "profile.tools.subscriptions.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ active"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個"
+          }
+        }
+      }
+    },
+    "profile.tools.subscriptions.news" : {
+      "comment" : "读屏念的：订阅图标上有红勾",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New subscription charge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有订阅刚扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有訂閱剛扣款"
           }
         }
       }
@@ -48167,6 +48445,102 @@
         }
       }
     },
+    "recurring.group.open_subscriptions" : {
+      "comment" : "周期记账「从订阅带来的」标题右边，点了去订阅页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去訂閱"
+          }
+        }
+      }
+    },
+    "recurring.group.own" : {
+      "comment" : "周期记账分组标题：用户自己设的规则",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up by you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己设的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己設的"
+          }
+        }
+      }
+    },
+    "recurring.group.stopped" : {
+      "comment" : "周期记账分组标题：暂停的和已结束的",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not running"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停着的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停著的"
+          }
+        }
+      }
+    },
+    "recurring.group.subscription" : {
+      "comment" : "周期记账分组标题：订阅的自动记账带来的规则",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从订阅带来的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從訂閱帶來的"
+          }
+        }
+      }
+    },
     "recurring.list.footer" : {
       "comment" : "周期记账列表底部说明",
       "extractionState" : "manual",
@@ -48187,6 +48561,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到期後開啟 App 時自動記入，錯過的日期會補上。"
+          }
+        }
+      }
+    },
+    "recurring.news.recent" : {
+      "comment" : "周期记账页最上面一组的标题：有前几天记的",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded recently: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近自动记了 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近自動記了 %@ 筆"
+          }
+        }
+      }
+    },
+    "recurring.news.rest" : {
+      "comment" : "周期记账页刚记过的以外那一组的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下來"
+          }
+        }
+      }
+    },
+    "recurring.news.today" : {
+      "comment" : "周期记账页最上面一组的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded today: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天自动记了 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天自動記了 %@ 筆"
           }
         }
       }
@@ -48259,6 +48705,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下次 %@"
+          }
+        }
+      }
+    },
+    "recurring.row.recorded_count" : {
+      "comment" : "周期记账页一行的副行：一条规则一次补了好几笔",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded %@ times"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记了 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記了 %@ 筆"
+          }
+        }
+      }
+    },
+    "recurring.row.today" : {
+      "comment" : "周期记账一行里金额下面：下一期是今天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "recurring.row.tomorrow" : {
+      "comment" : "周期记账一行里金额下面：下一期是明天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天"
           }
         }
       }
@@ -49363,6 +49881,190 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記帳幣別"
+          }
+        }
+      }
+    },
+    "settings.bookkeeping.section.assist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record Faster"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮你记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫你記"
+          }
+        }
+      }
+    },
+    "settings.bookkeeping.section.ledger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本"
+          }
+        }
+      }
+    },
+    "settings.bookkeeping.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookkeeping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳設定"
+          }
+        }
+      }
+    },
+    "settings.data.row.local" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅存本机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅存本機"
+          }
+        }
+      }
+    },
+    "settings.data.row.synced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync is on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步已开启"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步已開啟"
+          }
+        }
+      }
+    },
+    "settings.data.section.backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備份"
+          }
+        }
+      }
+    },
+    "settings.data.section.files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import & Excel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入与表格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入與表格"
+          }
+        }
+      }
+    },
+    "settings.data.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data & Sync"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据与同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料與同步"
           }
         }
       }
@@ -58246,19 +58948,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To sync with this account, first erase this device's data in Profile → Erase all data."
+            "value" : "To sync with this account, first erase this device's data in Profile → Data & Sync → Erase all data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要用当前账号同步，请先在「我的 → 清除所有数据」里清除本机数据。"
+            "value" : "要用当前账号同步，请先在「我的 → 数据与同步 → 清除所有数据」里清除本机数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要用目前的帳號同步，請先在「我的 → 清除所有資料」裡清除本機資料。"
+            "value" : "要用目前的帳號同步，請先在「我的 → 資料與同步 → 清除所有資料」裡清除本機資料。"
           }
         }
       }
@@ -65307,6 +66009,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "簽到和禮包"
+          }
+        }
+      }
+    },
+    "developer.profile.replayIcons" : {
+      "comment" : "开发页：图标当作上个月看过，自动记的账当作没看过",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay Me Tab Icons"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「我的」页图标重新动一遍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「我的」頁圖示重新動一遍"
           }
         }
       }

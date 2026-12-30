@@ -72,7 +72,7 @@ struct CategoryRankingView<Route: Hashable>: View {
         let shownItems = isExpanded ? rankedItems : Array(rankedItems.prefix(visibleLimit ?? rankedItems.count))
         let hiddenItems = rankedItems.dropFirst(shownItems.count)
 
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 7) {
                 Text(title)
                     .font(.system(.headline, design: .serif))

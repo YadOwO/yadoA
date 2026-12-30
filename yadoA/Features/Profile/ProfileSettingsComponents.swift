@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// “我的”和各设置页共用的行高与间距；几处自己拼的行也从这里取，保持一样高。
+enum ProfileSettingsLayout {
+    /// 一行文字上下的留白。
+    static let rowPadding: CGFloat = 14
+
+    /// 带开关、时间选择的行上下的留白：控件本身比文字高，留白小一点，整行才和别的行一样高。
+    static let controlRowPadding: CGFloat = 10
+
+    /// 一行至少多高。
+    static let minRowHeight: CGFloat = 52
+
+    /// 分组之间的距离。
+    static let sectionSpacing: CGFloat = 18
+
+    /// 「我的」一级页面各框之间的距离：框少，留白多一点，页面更安静。
+    static let rootSectionSpacing: CGFloat = 24
+}
+
 /// “我的”与“设置”共用的分组卡片：可选的分组标题加手绘边框卡片，支持浅色、深色及动态字号。
 struct ProfileSettingsSection<Content: View>: View {
     @Environment(\.locale) private var locale
@@ -55,12 +73,23 @@ struct ProfileSettingsRow: View {
     var valueContentTransition: ContentTransition?
     /// 标题后面是否贴「会员」小标：会员功能对当前用户锁着时传 true。
     var showsMembershipBadge = false
+    /// 自己画的图标，代替 `symbol`；图标本身就说明现状时用，例如同步的云。
+    var icon: AnyView?
 
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 8) {
-                Label(AccountLocalization.string(titleKey, locale: locale), systemImage: symbol)
-                    .labelStyle(ProfileSettingsLabelStyle())
+                Label {
+                    Text(AccountLocalization.string(titleKey, locale: locale))
+                } icon: {
+                    if let icon {
+                        icon
+                    } else {
+                        Image(systemName: symbol)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .labelStyle(ProfileSettingsLabelStyle())
                 if showsMembershipBadge {
                     MembershipBadge()
                 }
@@ -74,9 +103,17 @@ struct ProfileSettingsRow: View {
         }
         .font(.body)
         .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .frame(minHeight: 60)
+        .padding(.vertical, ProfileSettingsLayout.rowPadding)
+        .frame(minHeight: ProfileSettingsLayout.minRowHeight)
         .contentShape(Rectangle())
+    }
+
+    /// 行尾的当前值大约在一行里的哪儿，签到奖励飞到这里。
+    ///
+    /// - Parameter frame: 这一行的位置。
+    /// - Returns: 几个字的值的中间，和 `frame` 同一个坐标空间。
+    static func valueCenter(in frame: CGRect) -> CGPoint {
+        CGPoint(x: frame.maxX - 62, y: frame.midY)
     }
 
     /// 行尾的当前值，按需套上内容过渡。
@@ -134,12 +171,20 @@ struct ProfileExportLabelStyle: LabelStyle {
             .labelStyle(ProfileSettingsLabelStyle(color: color))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
-            .padding(.vertical, 18)
+            .padding(.vertical, ProfileSettingsLayout.rowPadding)
+            .frame(minHeight: ProfileSettingsLayout.minRowHeight)
             .contentShape(Rectangle())
     }
 }
 
 extension View {
+    /// 带开关、时间选择的设置行：左右留白和别的行对齐，高度也一样。
+    func profileControlRow() -> some View {
+        padding(.horizontal, 20)
+            .padding(.vertical, ProfileSettingsLayout.controlRowPadding)
+            .frame(minHeight: ProfileSettingsLayout.minRowHeight)
+    }
+
     /// 资料类弹层的胶囊输入框外观：浅灰底加细描边，浅色、深色外观都用系统语义色。
     func profileCapsuleField() -> some View {
         font(.title3)

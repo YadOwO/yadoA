@@ -336,7 +336,7 @@ private struct AIProcessingConsentDetailsSheet: View {
     }
 }
 
-/// “我的 › AI 点数 › AI 记账说明”：完整说明和一个开关，关掉即撤回同意。
+/// “我的 › AI 点数 › AI 记账说明”：最上面一个开关，关掉即撤回同意；下面是完整说明。
 ///
 /// 同意状态按账号保存在本机，由根部注入的 `AIPointsStore` 读写；撤回后再使用 AI 时会重新弹出说明。
 struct AIProcessingConsentView: View {
@@ -346,35 +346,40 @@ struct AIProcessingConsentView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                AIProcessingConsentDetails()
-                    .padding(.horizontal, 20)
-
-                if let points {
-                    ProfileSettingsSection(nil, seed: "ai.processingConsent") {
-                        Toggle(isOn: Binding(
-                            get: { points.isAIProcessingConsented },
-                            set: { points.setAIProcessingConsented($0) }
-                        )) {
-                            Label(text("ai.processingConsent.toggle"), systemImage: "checkmark.shield")
-                                .labelStyle(ProfileSettingsLabelStyle())
+            VStack(alignment: .leading, spacing: 24) {
+                // 开关和它那句说明放最上面：进来多半是为了看开没开、要不要关；下面是完整说明
+                VStack(alignment: .leading, spacing: 10) {
+                    if let points {
+                        ProfileSettingsSection(nil, seed: "ai.processingConsent") {
+                            Toggle(isOn: Binding(
+                                get: { points.isAIProcessingConsented },
+                                set: { points.setAIProcessingConsented($0) }
+                            )) {
+                                Label(text("ai.processingConsent.toggle"), systemImage: "checkmark.shield")
+                                    .labelStyle(ProfileSettingsLabelStyle())
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 14)
+                            .accessibilityIdentifier("ai-processing-consent-toggle")
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
-                        .accessibilityIdentifier("ai-processing-consent-toggle")
                     }
+
+                    Text(text("ai.processingConsent.footnote"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 20)
                 }
 
-                Text(text("ai.processingConsent.footnote"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                AIProcessingConsentDetails()
                     .padding(.horizontal, 20)
             }
             .padding(.horizontal, 20)
             .padding(.top, 16)
             .padding(.bottom, 32)
         }
+        // 宽屏（iPad、iPhone Duo 两栏的右栏）居中排成阅读宽度，不铺满整栏
+        .readableContentWidth()
         .paperPage()
         .navigationTitle(text("ai.consent.title"))
         .navigationBarTitleDisplayMode(.inline)

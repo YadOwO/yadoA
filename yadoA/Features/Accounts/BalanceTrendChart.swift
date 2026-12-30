@@ -374,7 +374,7 @@ struct BalanceTrendPanel<Accessory: View>: View {
 }
 
 /// 走势卡片左上的金额与变化说明，选中某天时换成那天的金额和日期。
-private struct BalanceTrendHeader: View {
+struct BalanceTrendHeader: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.calendar) private var calendar
@@ -387,6 +387,9 @@ private struct BalanceTrendHeader: View {
 
     /// 选中状态。
     let selection: BalanceTrendSelection
+
+    /// 要不要写「较某天」的变化；还没有线、只有一排点时不写。
+    var showsChange = true
 
     var body: some View {
         let selected = series.point(day: selection.day)
@@ -408,7 +411,7 @@ private struct BalanceTrendHeader: View {
                 Text(BalanceTrendFormatting.date(selected.date, locale: locale, calendar: calendar))
                     .font(.system(.footnote, design: .serif).monospacedDigit())
                     .foregroundStyle(.secondary)
-            } else if let first = series.points.first, series.canDraw {
+            } else if showsChange, let first = series.points.first, series.canDraw {
                 BalanceTrendChangeLine(series: series, since: first.date)
             }
         }

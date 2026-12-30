@@ -20,8 +20,7 @@ struct ItemValuationSettingsSection: View {
                     Label(text("itemValuation.setting.showsOnAccounts"), systemImage: "eye")
                         .labelStyle(ProfileSettingsLabelStyle())
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
+                .profileControlRow()
                 .accessibilityIdentifier("item-valuation-shows-on-accounts")
 
                 ProfileSettingsRowDivider()
@@ -43,8 +42,7 @@ struct ItemValuationSettingsSection: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 14)
+                .profileControlRow()
 
                 ProfileSettingsRowDivider()
 

@@ -27,6 +27,29 @@ struct UserSubscriptionDetailOpenAction {
     }
 }
 
+/// 打开订阅页的动作：周期记账「从订阅带来的」那组标题右边用；由「我的」提供，往路径里加一页。
+struct UserSubscriptionListOpenAction {
+    /// 外层往路径里加订阅页的处理。
+    private let handler: () -> Void
+
+    /// 创建打开动作。
+    ///
+    /// - Parameter handler: 往路径里加订阅页。
+    init(_ handler: @escaping () -> Void) {
+        self.handler = handler
+    }
+
+    /// 打开订阅页。
+    func callAsFunction() {
+        handler()
+    }
+}
+
+/// `UserSubscriptionListOpenAction` 的环境键。
+private nonisolated struct UserSubscriptionListOpenKey: EnvironmentKey {
+    static var defaultValue: UserSubscriptionListOpenAction? { nil }
+}
+
 /// `UserSubscriptionDetailOpenAction` 的环境键。
 private nonisolated struct UserSubscriptionDetailOpenKey: EnvironmentKey {
     static var defaultValue: UserSubscriptionDetailOpenAction? { nil }
@@ -37,6 +60,12 @@ extension EnvironmentValues {
     nonisolated var subscriptionDetailOpen: UserSubscriptionDetailOpenAction? {
         get { self[UserSubscriptionDetailOpenKey.self] }
         set { self[UserSubscriptionDetailOpenKey.self] = newValue }
+    }
+
+    /// 打开订阅页的动作；只有「我的」Tab 里有值，别处（AI 对话、卡片弹层）为 `nil`，不显示入口。
+    nonisolated var subscriptionListOpen: UserSubscriptionListOpenAction? {
+        get { self[UserSubscriptionListOpenKey.self] }
+        set { self[UserSubscriptionListOpenKey.self] = newValue }
     }
 }
 

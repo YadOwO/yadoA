@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 圣诞装饰出现的日子：每年 12 月 13 日到次年 1 月 15 日（含两头），按设备当前时区的公历日期算。
 ///
-/// 季内首页汇总框、账户页汇总卡片挂上积雪、冬青和彩灯，会员印戴圣诞帽；图表页走势卡片落雪、插冬青；「我的」页头像戴圣诞帽。
+/// 季内首页汇总框、账户页汇总卡片和图表页走势卡片落雪、插冬青，账户页框底再挂彩灯；会员印戴圣诞帽；「我的」页头像戴圣诞帽。
 /// 每年自动出现、自动收起，不给用户开关。
 nonisolated enum ChristmasSeason {
     /// 开始的公历月、日。
@@ -550,7 +550,12 @@ private struct ChristmasBoxDecoration: ViewModifier {
     /// 雪的右端离框右边的距离，给会员印留出位置。
     private static let snowTrailingInset: CGFloat = 67
 
-    init(isEnabled: Bool, showsLights: Bool, boxInsets: EdgeInsets, placement: ChristmasDecorationPlacement) {
+    init(
+        isEnabled: Bool,
+        showsLights: Bool,
+        boxInsets: EdgeInsets,
+        placement: ChristmasDecorationPlacement
+    ) {
         self.isEnabled = isEnabled
         self.showsLights = showsLights
         self.boxInsets = boxInsets
@@ -714,7 +719,12 @@ extension View {
         boxInsets: EdgeInsets = EdgeInsets(),
         placement: ChristmasDecorationPlacement
     ) -> some View {
-        modifier(ChristmasBoxDecoration(isEnabled: isEnabled, showsLights: showsLights, boxInsets: boxInsets, placement: placement))
+        modifier(ChristmasBoxDecoration(
+            isEnabled: isEnabled,
+            showsLights: showsLights,
+            boxInsets: boxInsets,
+            placement: placement
+        ))
     }
 
     /// 给圆形头像戴一顶圣诞帽，帽檐卡在右上角的头像边上，不挡住头像；不在圣诞季时什么都不加。一次启动里第一次出现时帽子落到头上。
@@ -732,7 +742,7 @@ extension View {
         RoundedRectangle(cornerRadius: 22)
             .stroke(Color.primary, lineWidth: 1.5)
             .frame(height: 100)
-            .christmasBoxDecoration(isEnabled: true, showsLights: true, placement: .homeSummary)
+            .christmasBoxDecoration(isEnabled: true, showsLights: true, placement: .accountsSummary)
         Circle()
             .fill(Color.primary)
             .frame(width: 96, height: 96)

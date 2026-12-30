@@ -1,5 +1,7 @@
 import SwiftUI
 
+// 本文件同时编进主 App 和小组件扩展（yadoAWidgets），只能用两边都有的类型和颜色。
+
 /// 应用图标上那一笔手绘对勾的几何定义，供轮廓与书写动画共用。
 private enum HandDrawnTickGeometry {
     /// 一段带粗细变化的三次贝塞尔笔画。
@@ -129,6 +131,9 @@ private struct HandDrawnTickReveal: Shape {
     /// 书写进度，0 为未落笔，1 为写完。
     var progress: CGFloat
 
+    /// 对勾外面还留了多宽的一圈底色，揭示时要一起露出来。
+    var halo: CGFloat = 0
+
     var animatableData: CGFloat {
         get { progress }
         set { progress = newValue }
@@ -149,33 +154,58 @@ private struct HandDrawnTickReveal: Shape {
             )
         }
 
+        // 留的那圈是按屏幕上的宽度给的，换算回图标坐标
+        let transform = HandDrawnTickGeometry.transform(in: rect)
+        let haloWidth = transform.a > 0 ? halo * 2 / transform.a : 0
+
         return centerline
             .trimmedPath(from: 0, to: min(progress, 1))
             .strokedPath(
                 StrokeStyle(
-                    lineWidth: HandDrawnTickGeometry.revealWidth,
+                    lineWidth: HandDrawnTickGeometry.revealWidth + haloWidth,
                     lineCap: .round,
                     lineJoin: .round
                 )
             )
-            .applying(HandDrawnTickGeometry.transform(in: rect))
+            .applying(transform)
     }
 }
 
-/// 账本红的手绘对勾；`progress` 从 0 变到 1 时呈现落笔书写的过程。
+/// 手绘对勾，默认是账本红；`progress` 从 0 变到 1 时呈现落笔书写的过程。
 struct HandDrawnTick: View {
+    /// 对勾外面留的一圈底色。
+    struct Halo {
+        /// 留多宽。
+        let width: CGFloat
+
+        /// 底色，和对勾身后的纸一样；App 和小组件的纸色不是同一个资源，由用的地方给。
+        let color: Color
+    }
+
     /// 书写进度，0 为未落笔，1 为写完。
     var progress: CGFloat = 1
 
+    /// 对勾的颜色。
+    var color = Color(.ledgerRed)
+
+    /// 对勾外面留的一圈底色；压在别的线条上时用，免得糊在一起。
+    var halo: Halo?
+
     var body: some View {
-        HandDrawnTickShape()
-            .fill(Color(.ledgerRed))
-            .mask {
-                HandDrawnTickReveal(progress: progress)
+        ZStack {
+            if let halo {
+                HandDrawnTickShape()
+                    .stroke(halo.color, style: StrokeStyle(lineWidth: halo.width * 2, lineJoin: .round))
             }
-            .aspectRatio(
-                HandDrawnTickGeometry.designBounds.width / HandDrawnTickGeometry.designBounds.height,
-                contentMode: .fit
-            )
+            HandDrawnTickShape()
+                .fill(color)
+        }
+        .mask {
+            HandDrawnTickReveal(progress: progress, halo: halo?.width ?? 0)
+        }
+        .aspectRatio(
+            HandDrawnTickGeometry.designBounds.width / HandDrawnTickGeometry.designBounds.height,
+            contentMode: .fit
+        )
     }
 }

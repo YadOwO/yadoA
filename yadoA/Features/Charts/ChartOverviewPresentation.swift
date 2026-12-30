@@ -82,6 +82,9 @@ struct ChartOverviewPresentation: Equatable {
     /// 当前语言环境下的周期范围标题。
     let formattedPeriod: String
 
+    /// 导航栏里用的周期标题：周写不下完整日期，今年的省去年份，其余和 `formattedPeriod` 一样。
+    let formattedShortPeriod: String
+
     /// 当前周期包含起止两天的业务日范围；分类明细按它筛出与排行榜同一周期的流水。日历推算失败时为 `nil`。
     let dayRange: BookkeepingSearchDateRange?
 
@@ -204,6 +207,9 @@ struct ChartOverviewPresentation: Equatable {
             locale: locale,
             calendar: calendar
         )
+        self.formattedShortPeriod = period == .week
+            ? Self.formattedShortWeek(interval, now: now, locale: locale, calendar: calendar)
+            : formattedPeriod
         self.dayRange = Self.dayRange(of: interval, calendar: calendar)
         self.totalAmount = periodTransactions.reduce(into: Decimal.zero) { total, transaction in
             total += transaction.amount
@@ -472,18 +478,10 @@ struct ChartOverviewPresentation: Equatable {
     ) -> String {
         switch period {
         case .week:
-            let formatter = DateIntervalFormatter()
-            formatter.locale = locale
-            formatter.calendar = calendar
-            formatter.timeZone = calendar.timeZone
+            let formatter = weekFormatter(locale: locale, calendar: calendar)
             formatter.dateStyle = .medium
             formatter.timeStyle = .none
-            let inclusiveEnd = calendar.date(
-                byAdding: .day,
-                value: -1,
-                to: interval.end
-            ) ?? interval.end
-            return formatter.string(from: interval.start, to: inclusiveEnd)
+            return formatter.string(from: interval.start, to: lastDay(of: interval, calendar: calendar))
         case .month:
             return formattedDate(
                 interval.start,
@@ -499,6 +497,36 @@ struct ChartOverviewPresentation: Equatable {
                 calendar: calendar
             )
         }
+    }
+
+    /// 导航栏里的周标题，例如「12月21日至27日」；这一周和今年不沾边时带上年份。
+    private static func formattedShortWeek(
+        _ interval: DateInterval,
+        now: Date,
+        locale: Locale,
+        calendar: Calendar
+    ) -> String {
+        let end = lastDay(of: interval, calendar: calendar)
+        let isThisYear = [interval.start, end].contains {
+            calendar.isDate($0, equalTo: now, toGranularity: .year)
+        }
+        let formatter = weekFormatter(locale: locale, calendar: calendar)
+        formatter.dateTemplate = isThisYear ? "MMMd" : "yMMMd"
+        return formatter.string(from: interval.start, to: end)
+    }
+
+    /// 周标题共用的起止日期格式器，写成什么样由调用方再定。
+    private static func weekFormatter(locale: Locale, calendar: Calendar) -> DateIntervalFormatter {
+        let formatter = DateIntervalFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        return formatter
+    }
+
+    /// 周期的最后一天；区间右端是开的，往前退一天。
+    private static func lastDay(of interval: DateInterval, calendar: Calendar) -> Date {
+        calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
     }
 
     /// 创建单次投影内复用的横轴日期格式器。

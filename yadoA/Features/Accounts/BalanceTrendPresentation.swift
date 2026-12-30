@@ -210,19 +210,72 @@ struct BalanceTrendSeries: Equatable {
     }
 }
 
+/// 没记满天数、还画不成线时的一排点：记过账的每一天是一个点，高低是那天真实的金额，还没记的几天留空圈。
+///
+/// 记满以后点连成线（见 `AccountSummaryTrend`），所以这里最多留最近 `slotCount` 天。
+struct BalanceTrendDots: Equatable {
+    /// 一排几个点，记满就能连成线。
+    static let slotCount = AccountBalanceHistory.minimumRecordedDays
+
+    /// 「画过点、还没连成线」存在本机的键：账户页画过点以后记满天数的那一次，点才连成线；一直有线的用户看不到。
+    static let awaitsConnectionKey = "account.trend.dots.awaitsConnection"
+
+    /// 最近记过账的几天，从早到晚。
+    let points: [BalanceTrendPoint]
+
+    /// - Parameter points: 记过账的每一天，从早到晚；多了只留最近的几天。
+    init(points: [BalanceTrendPoint]) {
+        self.points = Array(points.suffix(Self.slotCount))
+    }
+
+    /// 再记几天就能连成线。
+    var remainingDays: Int { Self.slotCount - points.count }
+
+    /// 各点的高低，0 在最下面、1 在最上面；只有一天、或每天都一样时放中间。
+    var heights: [Double] {
+        let amounts = points.map(\.amount.doubleValue)
+        guard let low = amounts.min(), let high = amounts.max(), high > low else {
+            return amounts.map { _ in 0.5 }
+        }
+        return amounts.map { ($0 - low) / (high - low) }
+    }
+
+    /// 连成线以后各点落在图里的位置，横竖都是 0 到 1，纵向从上往下；线的范围之外的靠边放。
+    ///
+    /// - Parameter series: 要连成的走势。
+    func positions(on series: BalanceTrendSeries) -> [CGPoint] {
+        guard let first = series.points.first?.date, let last = series.points.last?.date, first < last else {
+            return []
+        }
+        let domain = series.amountDomain
+        let span = last.timeIntervalSince(first)
+        return points.map { point in
+            let x = point.date.timeIntervalSince(first) / span
+            let y = (domain.upperBound - point.amount.doubleValue) / (domain.upperBound - domain.lowerBound)
+            return CGPoint(x: min(max(x, 0), 1), y: min(max(y, 0), 1))
+        }
+    }
+}
+
 /// 按日推算账户余额的历史。
 ///
 /// 以账户当前余额为终点，往前每跨过一天就减去那天流水的影响，所以走势的最后一点总是等于账户页上显示的金额。
 /// 流水规则与余额缓存一致，都来自 `AccountBalanceRebuilder.balanceChanges`。
-/// 账户从建账那天、或最早一笔流水的前一天（取更早的）开始计入，在此之前不算；
-/// 留出前一天是为了让期初余额也成为线上的一点，建账当天就记了账也能看到第一笔带来的变化。
+///
+/// 线从最早一笔流水的前一天画起：建了账户、还没开始记账的那些日子只会是一段直线，不画；
+/// 留出前一天是为了让期初余额也成为线上的一点，第一天就能看到第一笔带来的变化。
+/// 后来才加的账户，原来就有的钱从线的开头就算着：加一张卡不是赚了一笔，不该让线忽然跳高、把平时的收支压平。
+/// 记过账的日子不到 `minimumRecordedDays` 天时先不画线，画点（`BalanceTrendDots`）。
 ///
 /// 最费时的是把全部流水汇总成每个账户每天的变化（`Ledger`）。界面上由 `BalanceHistoryStore`
 /// 在本地数据变化后汇总一次并缓存，这里只用汇总好的材料取点，切换范围、金额种类和滑动查看都不再读流水。
 struct AccountBalanceHistory {
+    /// 记过账的日子满几天才画线；再少的话线上没几处起伏，连起来只是几段直线。
+    static let minimumRecordedDays = 7
+
     /// 单个账户推算走势需要的材料。
     struct Ledger {
-        /// 账户开始计入走势的业务日。
+        /// 只看这个账户时从哪个业务日画起：最早一笔流水的前一天，没有流水时是建账那天。
         let startDay: Int
 
         /// 当前余额；负债类为欠款，也是走势的终点。
@@ -294,11 +347,10 @@ struct AccountBalanceHistory {
             // 「不关联账户」不是资产，余额恒为 0，不参与走势
             for account in accounts where !account.isUnlinked {
                 let changes = changesByAccount[account.id] ?? [:]
-                let createdDay = TransactionDay.encode(account.createdAt, calendar: calendar)
-                let openingDay = changes.keys.min()
-                    .map { AccountBalanceHistory.day(before: $0, calendar: calendar) } ?? createdDay
                 ledgers[account.id] = Ledger(
-                    startDay: min(createdDay, openingDay),
+                    startDay: changes.keys.min()
+                        .map { AccountBalanceHistory.day(before: $0, calendar: calendar) }
+                        ?? TransactionDay.encode(account.createdAt, calendar: calendar),
                     balance: account.balance,
                     isDebt: account.accountType?.expenseBalanceEffect == .increaseDebt,
                     changes: changes
@@ -376,14 +428,17 @@ struct AccountBalanceHistory {
         Set(accounts.lazy.filter(\.countsTowardNetWorth).map(\.id))
     }
 
-    /// 是否有可以看的走势：参与推算的账户里至少记过一笔流水。
-    ///
-    /// - Parameter accountIDs: 要看的账户；为 `nil` 时看全部账户。
-    func hasHistory(for accountIDs: Set<UUID>? = nil) -> Bool {
-        ledgers.contains { id, ledger in
-            (accountIDs?.contains(id) ?? true) && !ledger.changes.isEmpty
+    /// 参与推算的账户在哪些业务日记过账，从早到晚；同一天记了几笔、记在几个账户上都只算一天。
+    var recordedDays: [Int] {
+        var days: Set<Int> = []
+        for ledger in ledgers.values {
+            for change in ledger.changes { days.insert(change.day) }
         }
+        return days.sorted()
     }
+
+    /// 是否记满了天数，可以画线。
+    var canDrawLine: Bool { recordedDays.count >= Self.minimumRecordedDays }
 
     /// 单个账户在给定范围内的走势；信用卡、负债的金额是欠款。
     ///
@@ -399,7 +454,7 @@ struct AccountBalanceHistory {
         let amounts = Self.amounts(of: ledger, at: samples.map { $0.day })
         return BalanceTrendSeries(
             points: zip(samples, amounts).map { sample, amount in
-                BalanceTrendPoint(day: sample.day, date: sample.date, amount: amount ?? .zero)
+                BalanceTrendPoint(day: sample.day, date: sample.date, amount: amount)
             },
             direction: ledger.isDebt ? .debt : .asset
         )
@@ -407,7 +462,7 @@ struct AccountBalanceHistory {
 
     /// 全部账户合计的净资产、资产或负债走势，与汇总卡片同一口径。
     ///
-    /// 三种金额共用同一段横轴（从最早计入的账户开始），切换时线的起止不变。
+    /// 三种金额共用同一段横轴（从最早一笔流水的前一天开始），切换时线的起止不变。
     /// 外币账户每一天的金额都按今天的汇率折成主货币再加（不是当天的汇率），所以线的走向只反映记账，不反映汇率涨跌；
     /// 本机没有汇率的外币账户不算进去，与汇总卡片一致。
     ///
@@ -421,11 +476,44 @@ struct AccountBalanceHistory {
         range: BalanceTrendRange,
         rate: ((_ from: String, _ to: String) -> Decimal?)? = nil
     ) -> BalanceTrendSeries {
-        guard let earliestDay = ledgers.values.map(\.startDay).min() else {
+        // 一笔都没记过的账户只有建账日，不能让它把线往前拖出一段直线；全都没记过时才看建账日
+        let recorded = ledgers.values.filter { !$0.changes.isEmpty }
+        guard let earliestDay = (recorded.isEmpty ? Array(ledgers.values) : recorded).map(\.startDay).min() else {
             return BalanceTrendSeries(points: [], direction: metric.direction)
         }
+        return BalanceTrendSeries(
+            points: netWorthPoints(metric, on: sampleDays(range: range, earliestDay: earliestDay), rate: rate),
+            direction: metric.direction
+        )
+    }
+
+    /// 最近记过账的几天，全部账户合计的净资产、资产或负债各是多少；没记满天数时画成点。
+    ///
+    /// - Parameters:
+    ///   - metric: 净资产、资产或负债。
+    ///   - rate: 查汇率；为空时用本机的 `ExchangeRateStore.shared`。
+    func netWorthDots(
+        _ metric: NetWorthTrendMetric,
+        rate: ((_ from: String, _ to: String) -> Decimal?)? = nil
+    ) -> BalanceTrendDots {
+        let samples = recordedDays.suffix(BalanceTrendDots.slotCount).compactMap { day in
+            TransactionDay.date(from: day, calendar: calendar).map { (day: day, date: $0) }
+        }
+        return BalanceTrendDots(points: netWorthPoints(metric, on: samples, rate: rate))
+    }
+
+    /// 全部账户合计在各采样日结束时的净资产、资产或负债。
+    ///
+    /// - Parameters:
+    ///   - metric: 净资产、资产或负债。
+    ///   - samples: 从早到晚排列的采样业务日。
+    ///   - rate: 查汇率；为空时用本机的 `ExchangeRateStore.shared`。
+    private func netWorthPoints(
+        _ metric: NetWorthTrendMetric,
+        on samples: [(day: Int, date: Date)],
+        rate: ((_ from: String, _ to: String) -> Decimal?)?
+    ) -> [BalanceTrendPoint] {
         let lookup = rate ?? { ExchangeRateStore.shared.rate(from: $0, to: $1) }
-        let samples = sampleDays(range: range, earliestDay: earliestDay)
         let days = samples.map { $0.day }
         var assets = [Decimal](repeating: .zero, count: days.count)
         var liabilities = [Decimal](repeating: .zero, count: days.count)
@@ -437,7 +525,6 @@ struct AccountBalanceHistory {
                 ledgerRate = found
             }
             for (index, original) in Self.amounts(of: ledger, at: days).enumerated() {
-                guard let original else { continue }
                 let amount = ledgerRate.map { ForeignAmount.converting(original, rate: $0, into: ledger.mainCurrencyCode) }
                     ?? original
                 if ledger.isDebt {
@@ -448,17 +535,14 @@ struct AccountBalanceHistory {
             }
         }
 
-        return BalanceTrendSeries(
-            points: samples.indices.map { index in
-                let amount = switch metric {
-                case .netAssets: assets[index] - liabilities[index]
-                case .assets: assets[index]
-                case .liabilities: liabilities[index]
-                }
-                return BalanceTrendPoint(day: samples[index].day, date: samples[index].date, amount: amount)
-            },
-            direction: metric.direction
-        )
+        return samples.indices.map { index in
+            let amount = switch metric {
+            case .netAssets: assets[index] - liabilities[index]
+            case .assets: assets[index]
+            case .liabilities: liabilities[index]
+            }
+            return BalanceTrendPoint(day: samples[index].day, date: samples[index].date, amount: amount)
+        }
     }
 
     /// 范围内要取点的业务日，从早到晚；最后一天总在里面。
@@ -467,7 +551,7 @@ struct AccountBalanceHistory {
     ///
     /// - Parameters:
     ///   - range: 时间范围。
-    ///   - earliestDay: 最早计入的业务日；范围起点早于它时从它开始，不留一段空白。
+    ///   - earliestDay: 从哪个业务日画起；范围起点早于它时从它开始，不留一段空白。
     /// - Returns: 业务日和对应日期；日期无法解析时只返回最后一天。
     func sampleDays(range: BalanceTrendRange, earliestDay: Int) -> [(day: Int, date: Date)] {
         guard let endDate = TransactionDay.date(from: endDay, calendar: calendar) else { return [] }
@@ -508,14 +592,14 @@ struct AccountBalanceHistory {
         return TransactionDay.encode(previous, calendar: calendar)
     }
 
-    /// 账户在各采样日结束时的金额：从当前余额开始往前倒推。
+    /// 账户在各采样日结束时的金额：从当前余额开始往前倒推，第一笔流水之前都是期初余额。
     ///
     /// - Parameters:
     ///   - ledger: 账户推算材料。
     ///   - days: 从早到晚排列的采样业务日。
-    /// - Returns: 与 `days` 一一对应；账户开始计入之前为 `nil`。
-    static func amounts(of ledger: Ledger, at days: [Int]) -> [Decimal?] {
-        var amounts = [Decimal?](repeating: nil, count: days.count)
+    /// - Returns: 与 `days` 一一对应。
+    static func amounts(of ledger: Ledger, at days: [Int]) -> [Decimal] {
+        var amounts = [Decimal](repeating: .zero, count: days.count)
         var running = ledger.balance
         var changeIndex = 0
         for index in days.indices.reversed() {
@@ -525,7 +609,7 @@ struct AccountBalanceHistory {
                 running -= ledger.changes[changeIndex].amount
                 changeIndex += 1
             }
-            amounts[index] = day >= ledger.startDay ? running : nil
+            amounts[index] = running
         }
         return amounts
     }

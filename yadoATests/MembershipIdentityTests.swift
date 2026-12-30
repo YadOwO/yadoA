@@ -28,87 +28,66 @@ struct MembershipIdentityTests {
         #expect(unlocked.showsMemberMark == false)
     }
 
-    @Test("会员栏：年付自动续费排三格，点数、方案、下次续费")
-    func bandShowsPointsPlanAndRenewal() throws {
+    @Test("会员一行：会自动续费的写续费日，取不到是否续费时也按会续费写")
+    func lineShowsRenewalDate() throws {
         let (locale, calendar) = try environment()
         let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 12, day: 8)))
-        let membership = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: true, period: .year, isSandbox: false)
+        let date = BookkeepingDateFormatting.shortDate(expiresAt, locale: locale, calendar: calendar)
+        let name = AccountLocalization.string("membership.name", locale: locale)
 
-        let columns = MembershipProfileBand.columns(membership: membership, monthlyPoints: 300, locale: locale, calendar: calendar)
-
-        #expect(columns.map(\.titleKey) == ["membership.band.points", "membership.band.plan", "membership.band.renews"])
-        #expect(columns[0].value == "300")
-        #expect(columns[0].unit != nil)
-        #expect(columns[1].value == AccountLocalization.string("membership.plan.year", locale: locale))
-        #expect(columns[2].value == BookkeepingDateFormatting.shortDate(expiresAt, locale: locale, calendar: calendar))
+        for willAutoRenew in [true, nil] as [Bool?] {
+            let membership = MembershipStore.Membership(
+                expiresAt: expiresAt, willAutoRenew: willAutoRenew, period: .year, isSandbox: false
+            )
+            let line = MembershipProfileLine.text(membership: membership, locale: locale, calendar: calendar)
+            #expect(line == "\(name) · \(date) 续费")
+        }
     }
 
-    @Test("会员栏：未登录开通的会员，点数一格写「登录后到账」；绑定在别的账号时照旧")
-    func bandTellsGuestPointsArriveAfterSignIn() throws {
+    @Test("会员一行：关了自动续费写到期日")
+    func lineShowsEndDate() throws {
+        let (locale, calendar) = try environment()
+        let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 8)))
+        let ending = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: false, period: .month, isSandbox: false)
+        let line = MembershipProfileLine.text(membership: ending, locale: locale, calendar: calendar)
+        #expect(line.hasSuffix("\(BookkeepingDateFormatting.shortDate(expiresAt, locale: locale, calendar: calendar)) 到期"))
+    }
+
+    @Test("会员一行：未登录开通的先说点数登录后到账，不写日期；绑定在别的账号时照旧写日期")
+    func lineTellsGuestPointsArriveAfterSignIn() throws {
         let (locale, calendar) = try environment()
         let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 12, day: 8)))
 
         let guest = MembershipStore.Membership(
             expiresAt: expiresAt, willAutoRenew: true, period: .year, isSandbox: false, pointsRecipient: .afterSignIn
         )
-        let guestColumns = MembershipProfileBand.columns(membership: guest, monthlyPoints: 300, locale: locale, calendar: calendar)
-        #expect(guestColumns.map(\.titleKey) == ["membership.band.points.afterSignIn", "membership.band.plan", "membership.band.renews"])
-        #expect(guestColumns[0].value == "300")
+        let guestLine = MembershipProfileLine.text(membership: guest, locale: locale, calendar: calendar)
+        #expect(guestLine.hasSuffix(AccountLocalization.string("membership.line.afterSignIn", locale: locale)))
+        #expect(!guestLine.contains("2027"))
 
         let other = MembershipStore.Membership(
             expiresAt: expiresAt, willAutoRenew: true, period: .year, isSandbox: false, pointsRecipient: .otherAccount
         )
-        let otherColumns = MembershipProfileBand.columns(membership: other, monthlyPoints: 300, locale: locale, calendar: calendar)
-        #expect(otherColumns.first?.titleKey == "membership.band.points")
+        #expect(MembershipProfileLine.text(membership: other, locale: locale, calendar: calendar).hasSuffix("续费"))
     }
 
-    @Test("会员栏：关了自动续费写到期日；取不到是否续费时按会续费写")
-    func bandSwitchesRenewalTitle() throws {
+    @Test("会员一行：送的会员写「获赠」和到期日，取不到是否续费也不写续费")
+    func lineShowsGift() throws {
         let (locale, calendar) = try environment()
         let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 8)))
-
-        let ending = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: false, period: .month, isSandbox: false)
-        let endingColumns = MembershipProfileBand.columns(membership: ending, monthlyPoints: 300, locale: locale, calendar: calendar)
-        #expect(endingColumns.last?.titleKey == "membership.band.ends")
-        #expect(endingColumns[1].value == AccountLocalization.string("membership.plan.month", locale: locale))
-
-        let unknown = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: nil, period: .month, isSandbox: false)
-        let unknownColumns = MembershipProfileBand.columns(membership: unknown, monthlyPoints: 300, locale: locale, calendar: calendar)
-        #expect(unknownColumns.last?.titleKey == "membership.band.renews")
+        let gift = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: nil, period: nil, isSandbox: false, isGift: true)
+        let line = MembershipProfileLine.text(membership: gift, locale: locale, calendar: calendar)
+        #expect(line.contains(AccountLocalization.string("membership.plan.gift", locale: locale)))
+        #expect(line.hasSuffix("到期"))
     }
 
-    @Test("会员栏：送的会员不带每月点数，不排点数那一格，方案写「获赠」，日期写到期日")
-    func bandShowsGiftWithoutPoints() throws {
+    @Test("会员一行：取不到日期、开发页指定成会员时只写名称")
+    func lineFallsBackToName() throws {
         let (locale, calendar) = try environment()
-        let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 8)))
-        let gift = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: false, period: nil, isSandbox: false, isGift: true)
-        let columns = MembershipProfileBand.columns(membership: gift, monthlyPoints: 300, locale: locale, calendar: calendar)
-        let titleKeys: [String] = columns.map(\.titleKey)
-        let expectedTitleKeys: [String] = ["membership.band.plan", "membership.band.ends"]
-        #expect(titleKeys == expectedTitleKeys)
-        #expect(columns.first?.value == AccountLocalization.string("membership.plan.gift", locale: locale))
-    }
-
-    @Test("会员栏：方案、到期日取不到的那一格不排；开发页指定成会员、没有会员信息时只剩点数")
-    func bandDropsUnknownColumns() throws {
-        let (locale, calendar) = try environment()
-        let expiresAt = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 8)))
-
-        let noPeriod = MembershipStore.Membership(expiresAt: expiresAt, willAutoRenew: true, period: nil, isSandbox: false)
-        #expect(
-            MembershipProfileBand.columns(membership: noPeriod, monthlyPoints: 300, locale: locale, calendar: calendar).map(\.titleKey)
-                == ["membership.band.points", "membership.band.renews"]
-        )
-
+        let name = AccountLocalization.string("membership.name", locale: locale)
         let noDate = MembershipStore.Membership(expiresAt: nil, willAutoRenew: nil, period: .year, isSandbox: false)
-        #expect(
-            MembershipProfileBand.columns(membership: noDate, monthlyPoints: 300, locale: locale, calendar: calendar).map(\.titleKey)
-                == ["membership.band.points", "membership.band.plan"]
-        )
-
-        let columns = MembershipProfileBand.columns(membership: nil, monthlyPoints: 420, locale: locale, calendar: calendar)
-        #expect(columns.map(\.titleKey) == ["membership.band.points"])
-        #expect(columns.first?.value == "420")
+        #expect(MembershipProfileLine.text(membership: noDate, locale: locale, calendar: calendar) == name)
+        #expect(MembershipProfileLine.text(membership: nil, locale: locale, calendar: calendar) == name)
     }
 
     /// 简体中文和上海时区的公历。

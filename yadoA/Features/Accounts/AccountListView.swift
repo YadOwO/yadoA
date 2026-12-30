@@ -49,7 +49,7 @@ struct AccountListView: View {
     @AppStorage(BackupReminderStore.lastExportedAtKey) private var lastExportedAt: Double?
     /// 提醒暂缓截止时间戳；点「以后再说」后写入。
     @AppStorage(BackupReminderStore.snoozedUntilKey) private var backupSnoozedUntil: Double?
-    /// 订阅：账户页是启动页时，7 天内要扣费的在汇总下面写一行。
+    /// 订阅：账户页是启动页时，3 天内要扣费的在汇总下面写一行。
     @Query private var subscriptions: [UserSubscription]
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
     @Query private var recurringRules: [RecurringRule]
@@ -144,22 +144,36 @@ struct AccountListView: View {
         .paperPage()
     }
 
-    /// 汇总下面那一句订阅提示（扣费或账本里像订阅），和记账页明细最上面的同一个；账户页是启动页时才写。
+    /// 汇总下面那一句订阅提示（扣费或账本里像订阅），和记账页汇总框下面的同一个；账户页是启动页时才写。
     ///
     /// 账户页没有藏金额的开关，金额一直写。
     private var subscriptionHint: StartPageSubscriptionHint? {
         guard startPage == .accounts else { return nil }
         let findings = UserSubscriptionLedgerFindingsStore.shared
+        let dismissals = HomeHintDismissals.shared
+        let today = TransactionDay.encode(.now, calendar: calendar)
         let mainCurrencyCode = currencyCode
         return StartPageSubscriptionHint.make(
             subscriptions: subscriptions,
             rules: recurringRules,
             ledgerCandidates: findings.candidates,
             seenKeys: findings.seenKeys,
-            today: TransactionDay.encode(.now, calendar: calendar),
+            today: today,
             ledgerCurrencyCode: mainCurrencyCode,
+            dismissedChargeKeys: dismissals.chargeKeys,
+            isQuiet: dismissals.isQuiet(on: today),
             latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         )
+    }
+
+    /// 点了那一句右边的「×」：收起它，当天不马上换一句出来。
+    ///
+    /// - Parameter hint: 正写着的那一句。
+    private func dismissSubscriptionHint(_ hint: StartPageSubscriptionHint) {
+        AppHaptics.play(.tap)
+        withAnimation(HomeHintMotion.dismissal(reduceMotion: reduceMotion)) {
+            hint.dismiss(today: TransactionDay.encode(.now, calendar: calendar))
+        }
     }
 
     /// 打开「账本里像订阅」的候选清单；现在的这些都算看过了，汇总下面那一句不再写。
@@ -336,7 +350,7 @@ struct AccountListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                summaryCard(summary, trend: netWorthTrend(of: accounts))
+                summaryCard(summary, history: netWorthHistory(of: accounts))
                     // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
                     .listRowInsets(
                         EdgeInsets(
@@ -351,13 +365,18 @@ struct AccountListView: View {
 
                 // 订阅扣费或账本里像订阅的支出：紧跟在汇总下面，一行墨色小字，不垫卡片；扣费那句点开订阅详情（两栏时换掉右栏）
                 if let subscriptionHint {
-                    StartPageSubscriptionHintRow(
-                        hint: subscriptionHint,
-                        isAmountVisible: true,
+                    DismissibleHint(
                         identifierPrefix: "account-list",
-                        chargeRoute: { AccountsRoute.subscription($0) },
-                        onOpenLedgerFindings: openLedgerFindings
-                    )
+                        onDismiss: { dismissSubscriptionHint(subscriptionHint) }
+                    ) {
+                        StartPageSubscriptionHintRow(
+                            hint: subscriptionHint,
+                            isAmountVisible: true,
+                            identifierPrefix: "account-list",
+                            chargeRoute: { AccountsRoute.subscription($0) },
+                            onOpenLedgerFindings: openLedgerFindings
+                        )
+                    }
                     .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 2))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -437,6 +456,8 @@ struct AccountListView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            // 去掉系统在第一段上面留的空白，汇总卡片和首页的汇总框一样靠上
+            .contentMargins(.top, 0, for: .scrollContent)
             // 下拉刷新联动列表和物品估值；5 分钟内不重复拉由 store 负责
             .refreshable { await refreshItemValuation() }
             // 宽屏单栏时居中排成阅读宽度
@@ -455,15 +476,20 @@ struct AccountListView: View {
     ///
     /// - Parameters:
     ///   - summary: 资产、负债和净资产汇总。
-    ///   - trend: 净资产近三个月的走势；还没记过账时为 `nil`，卡片里不画迷你走势。
-    private func summaryCard(_ summary: AccountSummaryPresentation, trend: BalanceTrendSeries?) -> some View {
-        Group {
+    ///   - history: 走势的推算材料；还没汇总好时为 `nil`。记满天数画近三个月的走势，没满时画一排点，还没记过账时都不画。
+    private func summaryCard(_ summary: AccountSummaryPresentation, history: AccountBalanceHistory?) -> some View {
+        let trend = history.flatMap { $0.canDrawLine ? $0.netWorthSeries(.netAssets, range: .threeMonths) : nil }
+        let trendDots = history?.netWorthDots(.netAssets)
+
+        return Group {
             if membership?.isMember ?? true {
                 // 卡片自带手绘方框，不再垫选中底色
                 TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
                     AccountSummaryCard(
                         presentation: summary,
                         trend: trend,
+                        trendDots: trendDots,
+                        isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMemberSeal: membership?.showsMemberMark == true,
                         showsChristmas: showsChristmas
@@ -480,6 +506,8 @@ struct AccountListView: View {
                     AccountSummaryCard(
                         presentation: summary,
                         trend: trend,
+                        trendDots: trendDots,
+                        isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMembershipBadge: true,
                         showsChristmas: showsChristmas
@@ -492,18 +520,17 @@ struct AccountListView: View {
         .membershipFeaturePreview(.assetAnalysis, isPresented: $isPresentingFeaturePreview)
     }
 
-    /// 计入净资产的启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
+    /// 计入净资产的启用账户的走势推算材料，与汇总卡片同一口径；流水还没汇总好时为 `nil`。
     ///
     /// - Parameter accounts: 列表里的启用账户；关掉「计入净资产」的在这里排除。
-    private func netWorthTrend(of accounts: [Account]) -> BalanceTrendSeries? {
-        guard let ledgers = balanceHistory.ledgers else { return nil }
-        let history = AccountBalanceHistory(
-            ledgers: ledgers,
-            accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
-            calendar: calendar
-        )
-        guard history.hasHistory() else { return nil }
-        return history.netWorthSeries(.netAssets, range: .threeMonths)
+    private func netWorthHistory(of accounts: [Account]) -> AccountBalanceHistory? {
+        balanceHistory.ledgers.map { ledgers in
+            AccountBalanceHistory(
+                ledgers: ledgers,
+                accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
+                calendar: calendar
+            )
+        }
     }
 
     /// 构造具有稳定自动化标识的主要添加按钮；空状态放在页面中间，有账户时放在右上角。

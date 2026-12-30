@@ -2,9 +2,9 @@ import SwiftData
 import SwiftUI
 
 /// 启动页最上面安静的一行，同时只写一句（见 `StartPageSubscriptionHint`）：
-/// 「明天扣费　Netflix　¥68　›」「3 天后扣费　网易云音乐　¥15　›」「账本里像订阅　爱奇艺 VIP 等 3 个　¥70/月　›」。
+/// 「明天扣费　Netflix　¥68」「3 天后扣费　网易云音乐　¥15」「账本里像订阅　爱奇艺 VIP 等 3 个　¥70/月」。
 ///
-/// 只用墨色文字，不垫卡片、不加颜色；金额藏着（记账页汇总框的眼睛关着）时不写金额。
+/// 只用墨色文字，不垫卡片、不加颜色；金额藏着（记账页汇总框的眼睛关着）时不写金额。右边的「×」由 `DismissibleHint` 加。
 /// 扣费那句点开这个订阅（`chargeRoute` 给出各 Tab 自己的去处），像订阅那句点开候选清单。
 struct StartPageSubscriptionHintRow<Route: Hashable>: View {
     @Environment(\.locale) private var locale
@@ -26,18 +26,25 @@ struct StartPageSubscriptionHintRow<Route: Hashable>: View {
     /// 点了像订阅那句：打开候选清单。
     let onOpenLedgerFindings: () -> Void
 
+    /// 是否写在汇总框底下的纸条上：高度跟着文字走。
+    var isCompact = false
+
     var body: some View {
         switch hint {
         case let .charge(charge):
-            TabRouteLink(value: chargeRoute(charge.subscriptionID), marksSelection: false, selectionOutset: 6) {
+            TabRouteLink(value: chargeRoute(charge.subscriptionID), marksSelection: false, selectionOutset: isCompact ? 12 : 6) {
                 line(label: dayTitle(charge.day), name: chargeName(charge), amount: chargeAmount(charge))
             }
             .buttonStyle(.plain)
-            // 自己画了右箭头，不再叠系统的
+            // 右边是「×」，不要系统的右箭头
             .navigationLinkIndicatorVisibility(.hidden)
             .accessibilityLabel(Text(spokenText(label: dayTitle(charge.day), name: chargeName(charge), amount: chargeAmount(charge))))
             .accessibilityHint(Text(text("home.subscription_charge.hint")))
             .accessibilityIdentifier("\(identifierPrefix)-subscription-charge")
+            // 点进去看过、回来时要知道收起哪条
+            .onChange(of: charge, initial: true) { _, shown in
+                HomeHintDismissals.shared.noteShown(shown)
+            }
         case let .ledgerCandidates(ledger):
             Button(action: onOpenLedgerFindings) {
                 line(label: text("home.subscription_ledger.title"), name: ledgerName(ledger), amount: ledgerAmount(ledger))
@@ -53,7 +60,7 @@ struct StartPageSubscriptionHintRow<Route: Hashable>: View {
         }
     }
 
-    /// 一行的排版：灰色的说明、墨色的名称、衬线数字的金额和小箭头。
+    /// 一行的排版：灰色的说明、墨色的名称、衬线数字的金额。
     ///
     /// - Parameters:
     ///   - label: 左边的说明，例如「明天扣费」「账本里像订阅」。
@@ -64,11 +71,7 @@ struct StartPageSubscriptionHintRow<Route: Hashable>: View {
             if dynamicTypeSize.isAccessibilitySize {
                 // 超大字号放不下一行，分行写，名称和金额都能完整显示
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        labelText(label)
-                        Spacer(minLength: 0)
-                        chevron
-                    }
+                    labelText(label)
                     nameText(name)
                     if isAmountVisible {
                         amountText(amount)
@@ -82,12 +85,12 @@ struct StartPageSubscriptionHintRow<Route: Hashable>: View {
                     if isAmountVisible {
                         amountText(amount)
                     }
-                    chevron
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
+        // 纸条矮，上下多出一截可点
+        .contentShape(.interaction, Rectangle().inset(by: isCompact ? -12 : 0))
     }
 
     /// 左边灰色的说明。
@@ -113,14 +116,6 @@ struct StartPageSubscriptionHintRow<Route: Hashable>: View {
             .foregroundStyle(Color.primary)
             .lineLimit(1)
             .fixedSize()
-    }
-
-    /// 右边的小箭头。
-    private var chevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.tertiary)
-            .accessibilityHidden(true)
     }
 
     // MARK: - 文案

@@ -24,6 +24,13 @@ struct DeveloperGuidesView: View {
                 }
                 .accessibilityIdentifier("developer-reset-calendar-guide")
 
+                // 首页小纸条点过「×」、看过的重新写出来
+                Button(text("developer.app.resetHints")) {
+                    HomeHintDismissals.shared.resetForTesting()
+                    AppToastCenter.shared.show(.success(text("developer.budget.done")))
+                }
+                .accessibilityIdentifier("developer-reset-hints")
+
                 Button(text("developer.budget.resetTips")) {
                     HomeBudgetFrameStore.resetTipsForTesting()
                     AppToastCenter.shared.show(.success(text("developer.budget.done")))
@@ -35,6 +42,21 @@ struct DeveloperGuidesView: View {
                     AppToastCenter.shared.show(.success(text("developer.budget.done")))
                 }
                 .accessibilityIdentifier("developer-budget-move-bean")
+
+                // 「我的」页四个图标当作上个月看过，最近一周自动记的账当作没看过；回到「我的」、点进两页各重放一遍
+                Button(text("developer.profile.replayIcons")) {
+                    ProfileToolsLook.resetForTesting()
+                    RecurringEntryNews.resetForTesting()
+                    AppToastCenter.shared.show(.success(text("developer.budget.done")))
+                }
+                .accessibilityIdentifier("developer-profile-replay-icons")
+
+                // 当作账户页上次画的还是点；回到账户页，最近 7 个记账日重新连成线（记账没满 7 天时没有）
+                Button(text("developer.account.replayTrend")) {
+                    UserDefaults.standard.set(true, forKey: BalanceTrendDots.awaitsConnectionKey)
+                    AppToastCenter.shared.show(.success(text("developer.budget.done")))
+                }
+                .accessibilityIdentifier("developer-account-replay-trend")
             }
 
             Section(text("developer.section.popups")) {

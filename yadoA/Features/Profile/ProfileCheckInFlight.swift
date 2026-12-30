@@ -13,36 +13,17 @@ struct CheckInRewardFlight: Identifiable, Equatable {
     /// 起点：签到气泡的中心。
     let from: CGPoint
 
-    /// 终点：「AI 点数」行尾数字附近。
+    /// 终点：「AI 点数」行尾的点数上。
     let to: CGPoint
 }
 
-/// 签到时先按住不变的行尾文字：「AI 点数」「每日签到」两行停在签到前的样子，等奖励飞到后再依次放开，
-/// 让数字从旧值滚到新值，用户看得到点数和连签天数是怎么变的。
-struct CheckInHeldRows: Equatable {
-    /// 「AI 点数」行签到前的行尾文字和颜色；为 nil 时已放开，显示最新余额。
-    var points: HeldValue?
+/// 签到时先按住不变的「AI 点数」行尾：停在签到前的样子，等奖励飞到后再放开，让数字从旧值滚到新值，用户看得到点数是怎么变的。
+struct CheckInHeldPoints: Equatable {
+    /// 行尾的文字。
+    let text: String
 
-    /// 「每日签到」行签到前的行尾文字和颜色；为 nil 时已放开，显示最新的连签天数或待开礼包。
-    var streak: HeldValue?
-
-    /// 按住的一行行尾：文字和它当时的颜色。
-    struct HeldValue: Equatable {
-        /// 行尾文字。
-        let text: String
-
-        /// 行尾颜色；为 nil 时是默认的灰色。
-        let tint: Color?
-    }
-}
-
-/// 奖励落到后用强调色提示一下的行。
-enum CheckInRewardRow: Hashable {
-    /// 「AI 点数」行。
-    case points
-
-    /// 「每日签到」行。
-    case streak
+    /// 文字的颜色；为 nil 时是默认的灰色。
+    let tint: Color?
 }
 
 /// 飞行中的「+N 点」小签：出现后沿一道向上拱起的弧线飞到终点，边飞边缩小，快到时淡出。
