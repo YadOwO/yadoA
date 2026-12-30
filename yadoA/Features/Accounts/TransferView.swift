@@ -59,6 +59,7 @@ struct TransferView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .revealsAmountResult()
         .navigationTitle(text("account.transfer.title"))
         .navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(flow.isSaving)

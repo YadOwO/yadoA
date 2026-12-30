@@ -201,6 +201,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .revealsAmountResult()
         .sheet(
             isPresented: $isPresentingCategorySelection,
             onDismiss: focusAmountAfterCategorySelection
