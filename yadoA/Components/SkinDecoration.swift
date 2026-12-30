@@ -51,9 +51,19 @@ nonisolated enum SkinDecorationLayout {
         }
     }
 
-    /// 框底下方要多留的高度：只有圣诞的彩灯挂在框底。
-    static func bottomClearance(for skin: AppSkin?) -> CGFloat {
-        skin == .christmas ? 14 : 0
+    /// 框放在列表的一行里时（账户页），框顶上方要多留的高度：列表会裁掉伸出行外的内容，
+    /// 装饰要整个放得下，芽长出来时多弹的那一截也算上，所以比 `topClearance(for:)` 多。
+    static func listRowTopClearance(for skin: AppSkin?) -> CGFloat {
+        switch skin {
+        case nil: 0
+        case .christmas: 17
+        case .newYear2027: 23
+        }
+    }
+
+    /// 框放在列表的一行里时，框底下方要多留的高度：只有圣诞的彩灯挂在框底，灯的光晕也不能被裁掉。
+    static func listRowBottomClearance(for skin: AppSkin?) -> CGFloat {
+        skin == .christmas ? 18 : 0
     }
 
     /// 装饰往框里垂下来多少：只有圣诞的雪会滴进框里，框里的字要往下让。

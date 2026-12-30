@@ -351,12 +351,13 @@ struct AccountListView: View {
                 }
 
                 summaryCard(summary, history: netWorthHistory(of: accounts))
-                    // 有皮肤时上下多留一点：上面给框顶的装饰和印上的帽子，下面给彩灯
+                    // 列表会裁掉伸出行外的内容：上面 15pt 刚好放下会员印歪出来的角；
+                    // 有皮肤时上下再多留，上面给框顶的装饰和印上的帽子，下面给彩灯
                     .listRowInsets(
                         EdgeInsets(
-                            top: 12 + SkinDecorationLayout.topClearance(for: skin),
+                            top: 15 + SkinDecorationLayout.listRowTopClearance(for: skin),
                             leading: 2,
-                            bottom: 8 + SkinDecorationLayout.bottomClearance(for: skin),
+                            bottom: 8 + SkinDecorationLayout.listRowBottomClearance(for: skin),
                             trailing: 2
                         )
                     )
