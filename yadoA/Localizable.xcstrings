@@ -32663,126 +32663,6 @@
         }
       }
     },
-    "developer.christmas.followDate" : {
-      "comment" : "开发页节日装饰选项：按日期显示。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Follow Date"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按日期"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按日期"
-          }
-        }
-      }
-    },
-    "developer.christmas.footer" : {
-      "comment" : "开发页节日装饰的脚注。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Christmas decorations show from Dec 13 to Jan 15 by default: snow and holly on the Home and Accounts summaries, lights under the Accounts one, snow on the Charts trend card, and a Santa hat on the Profile avatar. Change this to check both looks without changing the date."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青，账户页框底再挂彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改设备日期就能看两种样子。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁彙總框掛積雪、冬青，帳戶頁框底再掛彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改裝置日期就能看兩種樣子。"
-          }
-        }
-      }
-    },
-    "developer.christmas.hidden" : {
-      "comment" : "开发页节日装饰选项：一直不显示。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Never Show"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一直不显示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一直不顯示"
-          }
-        }
-      }
-    },
-    "developer.christmas.override" : {
-      "comment" : "开发页节日装饰：手动指定圣诞装饰显示与否的选择器标题。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Christmas Decorations"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圣诞装饰"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "聖誕裝飾"
-          }
-        }
-      }
-    },
-    "developer.christmas.shown" : {
-      "comment" : "开发页节日装饰选项：一直显示。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Always Show"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一直显示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一直顯示"
-          }
-        }
-      }
-    },
     "developer.habit.clear" : {
       "comment" : "开发页：清掉填进去的示例习惯",
       "extractionState" : "manual",
@@ -33653,30 +33533,6 @@
         }
       }
     },
-    "developer.section.christmas" : {
-      "comment" : "开发页「节日装饰」分组的标题。",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Holiday Decorations"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "节日装饰"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "節日裝飾"
-          }
-        }
-      }
-    },
     "developer.section.jarGift" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33814,6 +33670,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器地區"
+          }
+        }
+      }
+    },
+    "developer.section.skin" : {
+      "comment" : "开发页「外观」里节日皮肤一组的标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holiday Skin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节日皮肤"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節日皮膚"
           }
         }
       }
@@ -34005,6 +33885,174 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入時連線"
+          }
+        }
+      }
+    },
+    "developer.skin.christmas" : {
+      "comment" : "开发页节日皮肤选项：圣诞。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Christmas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圣诞"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聖誕"
+          }
+        }
+      }
+    },
+    "developer.skin.followServer" : {
+      "comment" : "开发页节日皮肤选项：用管理后台指定的。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Server"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听后台的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聽後台的"
+          }
+        }
+      }
+    },
+    "developer.skin.footer" : {
+      "comment" : "开发页节日皮肤的说明。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The console decides which skin shows and until when; the app asks each time it opens or returns to the foreground. Pick one here to preview it without changing the console."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示哪个、到哪天由管理后台指定，App 打开和回到前台时问一次。在这里选一个，不用改后台就能看样子。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示哪個、到哪天由管理後台指定，App 打開和回到前景時問一次。在這裡選一個，不用改後台就能看樣子。"
+          }
+        }
+      }
+    },
+    "developer.skin.hidden" : {
+      "comment" : "开发页节日皮肤选项：一直不显示。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never Show"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直不显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一直不顯示"
+          }
+        }
+      }
+    },
+    "developer.skin.newYear2027" : {
+      "comment" : "开发页节日皮肤选项：2027 新年。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year 2027"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2027 新年"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2027 新年"
+          }
+        }
+      }
+    },
+    "developer.skin.override" : {
+      "comment" : "开发页节日皮肤：手动指定用哪个皮肤的选择器标题。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "皮肤"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "皮膚"
+          }
+        }
+      }
+    },
+    "developer.skin.server" : {
+      "comment" : "开发页节日皮肤：上次从后台问到的皮肤代号和最后一天。",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Server"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后台指定的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "後台指定的"
           }
         }
       }

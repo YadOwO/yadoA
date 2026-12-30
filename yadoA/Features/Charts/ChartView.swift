@@ -667,7 +667,7 @@ private struct ChartSummaryHeader: View {
 /// 将当前周期总额与收支趋势合并展示；没有对应流水的时间桶仍按零绘制。
 private struct ChartTrendCard: View {
     @Environment(\.locale) private var locale
-    @Environment(\.showsChristmasDecoration) private var showsChristmas
+    @Environment(\.appSkin) private var skin
 
     /// 当前周期的完整展示投影。
     let chart: ChartOverviewPresentation
@@ -700,8 +700,8 @@ private struct ChartTrendCard: View {
             }
         }
         .padding(.horizontal, 20)
-        // 圣诞季雪会滴进框里，总额往下让一点
-        .padding(.top, showsChristmas ? 18 : 12)
+        // 圣诞的雪会滴进框里，总额往下让一点
+        .padding(.top, 12 + SkinDecorationLayout.innerTopInset(for: skin))
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
@@ -711,10 +711,10 @@ private struct ChartTrendCard: View {
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
                 )
         }
-        // 圣诞季框顶落雪、插冬青；不挂彩灯，下面紧挨着分类统计
-        .christmasBoxDecoration(isEnabled: showsChristmas, showsLights: false, placement: .chartsTrend)
-        // 冬青伸得比雪高，不碰到上面周、月、年底下的划线
-        .padding(.top, showsChristmas ? ChristmasDecorationLayout.topClearance + 4 : 0)
+        // 有皮肤时框顶放装饰；框底不挂东西，下面紧挨着分类统计
+        .skinBoxDecoration(skin, showsBottom: false, placement: .chartsTrend)
+        // 装饰最高的地方不碰到上面周、月、年底下的划线
+        .padding(.top, skin == nil ? 0 : SkinDecorationLayout.topClearance(for: skin) + 4)
         // 换了周期、时间、收支类型或流水变了以后，旧的选中点可能不在新的折线上，统一清掉。
         // 时间桶和金额都在 points 里，周期和时间变了桶就变，流水变了金额就变；
         // 收支两边金额恰好相同（例如全是零）时 points 不变，所以收支类型单独看。

@@ -87,13 +87,13 @@ struct MembershipSeal: View {
     /// 出现后等多久再落下。
     let delay: Duration
 
-    /// 圣诞季戴一顶小圣诞帽：印盖好以后，帽子再从上方落到印上。
-    let wearsSantaHat: Bool
+    /// 当前皮肤：有皮肤时印上戴一顶小帽子，印盖好以后帽子再从上方落到印上。
+    let skin: AppSkin?
 
     /// 是否已经落下压实。
     @State private var isPressed: Bool
 
-    /// 圣诞帽是否已经戴上；印盖好以后帽子再落上去。
+    /// 帽子是否已经戴上；印盖好以后帽子再落上去。
     @State private var isHatOn: Bool
 
     /// 是否等过会员页收起：刚开通时为 true，落下时轻震一下。
@@ -105,21 +105,21 @@ struct MembershipSeal: View {
     ///   - angle: 盖歪的角度（度）。
     ///   - placement: 位置。
     ///   - delay: 出现后等多久再落下。
-    ///   - wearsSantaHat: 是否戴圣诞帽，圣诞季的汇总框上为 true。
+    ///   - skin: 当前皮肤，决定戴什么帽子；只有汇总框上的印才传。
     init(
         size: CGFloat,
         seed: UInt64,
         angle: Double,
         placement: MembershipMarkPlacement,
         delay: Duration = .milliseconds(300),
-        wearsSantaHat: Bool = false
+        skin: AppSkin? = nil
     ) {
         self.size = size
         self.seed = seed
         self.angle = angle
         self.placement = placement
         self.delay = delay
-        self.wearsSantaHat = wearsSantaHat
+        self.skin = skin
         let hasPlayed = MembershipMarkPlayback.hasPlayed(placement)
         _isPressed = State(initialValue: hasPlayed)
         _isHatOn = State(initialValue: hasPlayed)
@@ -129,20 +129,8 @@ struct MembershipSeal: View {
         MembershipSealFace(size: size, seed: seed)
             // 帽子斜扣在印的上沿，比印再多歪一点
             .overlay(alignment: .topLeading) {
-                if wearsSantaHat {
-                    let isDropping = !isHatOn && !reduceMotion
-                    SantaHat()
-                        .frame(width: size, height: size * 26 / 30)
-                        // 从上方歪着落到印上，带一点回弹
-                        .animation(.spring(duration: 0.48, bounce: 0.38)) {
-                            $0.rotationEffect(.degrees(isDropping ? -30 : 0), anchor: UnitPoint(x: 0.5, y: 0.85))
-                                .offset(x: isDropping ? size * 4 / 30 : 0, y: isDropping ? -size * 22 / 30 : 0)
-                        }
-                        .animation(.linear(duration: 0.14)) {
-                            $0.opacity(isHatOn ? 1 : 0)
-                        }
-                        .rotationEffect(.degrees(-3))
-                        .offset(x: size * 5 / 30, y: -size * 17 / 30)
+                if let skin {
+                    MembershipSealHat(skin: skin, sealSize: size, isOn: isHatOn)
                 }
             }
             .scaleEffect(isPressed ? 1 : 1.9)
@@ -158,7 +146,7 @@ struct MembershipSeal: View {
             }
     }
 
-    /// 第一次出现时等一小会儿，带一点回弹落下，再戴上圣诞帽；播过或减弱动态效果时直接压实。
+    /// 第一次出现时等一小会儿，带一点回弹落下，再戴上帽子；播过或减弱动态效果时直接压实。
     /// 会员页还开着时先不落，等放开后再落；这样落下的印轻震一下。
     private func press() async {
         guard !isPressed else {

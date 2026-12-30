@@ -28,7 +28,7 @@ struct AccountListView: View {
     @State private var toast: AppToast?
     /// 会员：资产分析页只给会员，非会员点汇总卡片先打开会员功能演示。没注入时不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
-    @Environment(\.showsChristmasDecoration) private var showsChristmas
+    @Environment(\.appSkin) private var skin
     /// 是否打开资产分析的会员功能演示（非会员点汇总卡片时）。
     @State private var isPresentingFeaturePreview = false
     @State private var isPresentingManagement = false
@@ -351,12 +351,12 @@ struct AccountListView: View {
                 }
 
                 summaryCard(summary, history: netWorthHistory(of: accounts))
-                    // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
+                    // 有皮肤时上下多留一点：上面给框顶的装饰和印上的帽子，下面给彩灯
                     .listRowInsets(
                         EdgeInsets(
-                            top: 12 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0),
+                            top: 12 + SkinDecorationLayout.topClearance(for: skin),
                             leading: 2,
-                            bottom: 8 + (showsChristmas ? ChristmasDecorationLayout.lightsClearance : 0),
+                            bottom: 8 + SkinDecorationLayout.bottomClearance(for: skin),
                             trailing: 2
                         )
                     )
@@ -492,7 +492,7 @@ struct AccountListView: View {
                         isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMemberSeal: membership?.showsMemberMark == true,
-                        showsChristmas: showsChristmas
+                        skin: skin
                     )
                         // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
                         .foregroundStyle(Color.primary)
@@ -510,7 +510,7 @@ struct AccountListView: View {
                         isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMembershipBadge: true,
-                        showsChristmas: showsChristmas
+                        skin: skin
                     )
                         .foregroundStyle(Color.primary)
                 }
