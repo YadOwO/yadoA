@@ -1091,8 +1091,9 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     }
 
     /// 页面需同时确认所选账户仍然存在，仓库保存时还会再次校验。
+    /// 退款算式算不出结果时草稿里的退款是空的，会被当成没有退款，所以要拦住。
     private var canSubmit: Bool {
-        flow.canSubmit && selectedAccount != nil
+        flow.canSubmit && selectedAccount != nil && !(showsRefund && refundCalculator.isUnresolved)
     }
 
     /// 资产类账户预计扣减后为负时展示轻提醒，但不影响 `canSubmit`。
