@@ -182,12 +182,15 @@ final class CategoryManagementFlowUITests: XCTestCase {
             .tap()
     }
 
-    /// 打开「我的 › 分类管理」。
+    /// 打开「我的 › 记账设置 › 分类管理」。
     @MainActor
     private func openCategoryManagement(in app: XCUIApplication) {
         let profile = app.tabBars.buttons["Profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
+        let settings = app.buttons["profile-bookkeeping-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 3))
+        settings.tap()
         let entry = app.buttons["profile-category-management"]
         XCTAssertTrue(entry.waitForExistence(timeout: 3))
         entry.tap()

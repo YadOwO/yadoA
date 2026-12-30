@@ -178,7 +178,7 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// `categoryID` 含收支方向前缀，例如 `expense.dining`。
     case billCategoryEntries(entryType: BookkeepingEntryType, categoryID: String, period: ChartPeriod, anchorDay: Int)
 
-    /// 分类管理页面。
+    /// 分类管理页面，从「记账设置」页进来。
     case categories
 
     /// 周期记账页面。
@@ -192,10 +192,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// `expandsCancelGuide` 为 `true` 时「怎么退订」一打开就展开（点了试用提醒上的「去取消」）。
     case subscriptionDetail(UUID, expandsCancelGuide: Bool = false)
 
-    /// 云端同步页面。
+    /// 云端同步页面，从「数据与同步」页进来。
     case sync
 
-    /// 数据联动：授权芽豆有物的物品购入价汇总、查看估值、调整估值设置；登录、联网、hub 打开了来源时才有入口。
+    /// 数据联动，从「数据与同步」页进来：授权芽豆有物的物品购入价汇总、查看估值、调整估值设置；登录、联网、hub 打开了来源时才有入口。
     case dataLinks
 
     /// AI 点数页面：余额、明细与设置入口、扣点规则。
@@ -219,7 +219,13 @@ enum ProfileRoute: Hashable, TabSplitRoute {
     /// 每日签到：连签天数、待开礼包、各档礼包进度和签到日历；登录后才有入口。
     case checkIn
 
-    /// 设置页面。
+    /// 记账设置：分类管理、默认账户、币种、截图记账、记住的习惯和每日提醒。
+    case bookkeepingSettings
+
+    /// 数据与同步：云端同步、数据联动、备份、导入导出和清除数据。
+    case dataSettings
+
+    /// 设置页面：语言、外观、密码锁、账号和协议。
     case settings
 
     /// 账号与安全：从设置页「账号」分组进入，登录方式、绑定邮箱和注销芽豆账号；登录后才有入口。
@@ -243,7 +249,7 @@ enum ProfileRoute: Hashable, TabSplitRoute {
         case .feedback, .aiProcessingConsent, .beanJar, .budget:
             true
         case .bills, .billReport, .beanShelf, .billCategoryEntries, .categories, .recurringRules, .subscriptions, .subscriptionDetail, .sync,
-             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiImprove, .checkIn, .settings,
+             .dataLinks, .aiPoints, .aiPointLots, .aiCreditEntries, .aiModelTier, .aiImprove, .checkIn, .bookkeepingSettings, .dataSettings, .settings,
              .accountSecurity, .moreProducts, .developer:
             false
         }
@@ -291,6 +297,10 @@ enum ProfileRoute: Hashable, TabSplitRoute {
             AIProcessingConsentView()
         case .checkIn:
             CheckInView()
+        case .bookkeepingSettings:
+            BookkeepingSettingsView()
+        case .dataSettings:
+            DataSettingsView()
         case .settings:
             SettingsView()
         case .accountSecurity:

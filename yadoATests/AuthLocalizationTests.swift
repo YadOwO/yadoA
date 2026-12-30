@@ -48,7 +48,6 @@ struct AuthLocalizationTests {
         #expect(AccountLocalization.string("auth.sign_out.action", locale: traditionalChinese) == "登出")
 
         let keys = [
-            "auth.section.title",
             "auth.sign_in.failed",
             "auth.user.signed_in",
             "auth.sign_out.confirm.title",

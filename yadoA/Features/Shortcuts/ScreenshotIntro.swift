@@ -145,7 +145,7 @@ struct ScreenshotIntroModifier: ViewModifier {
 
 /// 截图记账介绍的弹层：引导里「敲两下，就记好了」那一页的标题和演示，加一句说明，顶上一行「新功能」，底部「去设置」「以后再说」。
 ///
-/// 「去设置」在弹层里推到截图记账设置页（和「我的 › 设置 › 截图记账」同一页）；非会员能先免费试 10 次，
+/// 「去设置」在弹层里推到截图记账设置页（和「我的 › 记账设置 › 截图记账」同一页）；非会员能先免费试 10 次，
 /// 这里不另做推销，只在标题下贴「会员」「免费试 10 次」和 Beta 说清楚。
 struct ScreenshotIntroSheet: View {
     @Environment(\.locale) private var locale

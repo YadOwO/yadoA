@@ -106,6 +106,15 @@ final class SyncLifecycle {
         return boundUserID != userID
     }
 
+    /// 这个账号的云端同步是否开着。
+    ///
+    /// - Parameter userID: 当前登录用户的 ID；未登录或离线时传 nil，结果为 false。
+    /// - Returns: 开关打开，并且本机数据绑定的就是这个账号时为 true。
+    func isSyncOn(for userID: String?) -> Bool {
+        guard let userID, state.isEnabled else { return false }
+        return state.boundUserID == userID
+    }
+
     /// 用当前登录账号开启同步。
     ///
     /// - 本机未绑定：读取云端代次，把本机全部记录标记为待上传（没有台账的补登记），绑定后做一轮全量同步，

@@ -129,8 +129,8 @@ struct AccountSecurityView: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .padding(.horizontal, 20)
-            .padding(.vertical, 18)
-            .frame(minHeight: 60)
+            .padding(.vertical, ProfileSettingsLayout.rowPadding)
+            .frame(minHeight: ProfileSettingsLayout.minRowHeight)
             .accessibilityElement(children: .combine)
             .accessibilityHint(text("profile.edit.username.readonly_hint"))
             .accessibilityIdentifier("account-security-username")
@@ -339,8 +339,8 @@ struct AccountSecurityView: View {
             }
             .font(.body)
             .padding(.horizontal, 20)
-            .padding(.vertical, 18)
-            .frame(minHeight: 60)
+            .padding(.vertical, ProfileSettingsLayout.rowPadding)
+            .frame(minHeight: ProfileSettingsLayout.minRowHeight)
             .contentShape(Rectangle())
         }
         .disabled(authStore.isBusy || authStore.isDeletingAccount)
@@ -359,8 +359,8 @@ struct AccountSecurityView: View {
         }
         .font(.body)
         .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .frame(minHeight: 60)
+        .padding(.vertical, ProfileSettingsLayout.rowPadding)
+        .frame(minHeight: ProfileSettingsLayout.minRowHeight)
         .accessibilityElement(children: .combine)
     }
 
