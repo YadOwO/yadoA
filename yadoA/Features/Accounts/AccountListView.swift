@@ -28,7 +28,7 @@ struct AccountListView: View {
     @State private var toast: AppToast?
     /// 会员：资产分析页只给会员，非会员点汇总卡片先打开会员功能演示。没注入时不锁。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
-    @Environment(\.showsChristmasDecoration) private var showsChristmas
+    @Environment(\.appSkin) private var skin
     /// 是否打开资产分析的会员功能演示（非会员点汇总卡片时）。
     @State private var isPresentingFeaturePreview = false
     @State private var isPresentingManagement = false
@@ -350,52 +350,69 @@ struct AccountListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                summaryCard(summary, history: netWorthHistory(of: accounts))
-                    // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
-                    .listRowInsets(
-                        EdgeInsets(
-                            top: 12 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0),
-                            leading: 2,
-                            bottom: 8 + (showsChristmas ? ChristmasDecorationLayout.lightsClearance : 0),
-                            trailing: 2
-                        )
+                Section {
+                    summaryCard(
+                        summary,
+                        history: netWorthHistory(of: accounts),
+                        // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
+                        skin: showsBackupReminder ? nil : skin,
+                        showsBottomDecoration: AccountSummaryRowLayout.includesSectionSpacing
+                            && subscriptionHint == nil && negativeDebtAccounts.isEmpty
                     )
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(
+                            top: AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder),
+                            leading: 2,
+                            bottom: AccountSummaryRowLayout.bottomInset(isLastRow: subscriptionHint == nil && negativeDebtAccounts.isEmpty),
+                            trailing: 2
+                        ))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
 
-                // 订阅扣费或账本里像订阅的支出：紧跟在汇总下面，一行墨色小字，不垫卡片；扣费那句点开订阅详情（两栏时换掉右栏）
-                if let subscriptionHint {
-                    DismissibleHint(
-                        identifierPrefix: "account-list",
-                        onDismiss: { dismissSubscriptionHint(subscriptionHint) }
-                    ) {
-                        StartPageSubscriptionHintRow(
-                            hint: subscriptionHint,
-                            isAmountVisible: true,
+                    // 订阅扣费或账本里像订阅的支出：紧跟在汇总下面，一行墨色小字，不垫卡片；扣费那句点开订阅详情（两栏时换掉右栏）
+                    if let subscriptionHint {
+                        DismissibleHint(
                             identifierPrefix: "account-list",
-                            chargeRoute: { AccountsRoute.subscription($0) },
-                            onOpenLedgerFindings: openLedgerFindings
-                        )
+                            onDismiss: { dismissSubscriptionHint(subscriptionHint) }
+                        ) {
+                            StartPageSubscriptionHintRow(
+                                hint: subscriptionHint,
+                                isAmountVisible: true,
+                                identifierPrefix: "account-list",
+                                chargeRoute: { AccountsRoute.subscription($0) },
+                                onOpenLedgerFindings: openLedgerFindings
+                            )
+                        }
+                        .listRowInsets(EdgeInsets(
+                            top: 0,
+                            leading: 2,
+                            bottom: AccountSummaryRowLayout.bottomInset(isLastRow: negativeDebtAccounts.isEmpty),
+                            trailing: 2
+                        ))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 2))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
 
-                // 有欠款填成了负数时，净资产会偏高；紧跟在汇总下面提示，点一下打开第一个这样的账户去改。
-                // 两栏时打开的账户会在对应的账户行上标出，提示本身不标
-                if let firstNegativeDebt = negativeDebtAccounts.first {
-                    TabRouteLink(value: AccountsRoute.detail(firstNegativeDebt.id), marksSelection: false) {
-                        NegativeDebtListHint(
-                            names: negativeDebtAccounts.map { AccountListPresentation.row(for: $0, locale: locale).name }
-                        )
+                    // 有欠款填成了负数时，净资产会偏高；紧跟在汇总下面提示，点一下打开第一个这样的账户去改。
+                    // 两栏时打开的账户会在对应的账户行上标出，提示本身不标
+                    if let firstNegativeDebt = negativeDebtAccounts.first {
+                        TabRouteLink(value: AccountsRoute.detail(firstNegativeDebt.id), marksSelection: false) {
+                            NegativeDebtListHint(
+                                names: negativeDebtAccounts.map { AccountListPresentation.row(for: $0, locale: locale).name }
+                            )
+                        }
+                        .navigationLinkIndicatorVisibility(.hidden)
+                        .listRowInsets(EdgeInsets(
+                            top: 0,
+                            leading: 2,
+                            bottom: AccountSummaryRowLayout.bottomInset(isLastRow: true),
+                            trailing: 2
+                        ))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("account-list-negative-debt-hint")
                     }
-                    .navigationLinkIndicatorVisibility(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 2))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("account-list-negative-debt-hint")
                 }
+                .modifier(AccountSummarySectionSpacing())
 
                 ForEach(sections) { section in
                     Section {
@@ -456,8 +473,9 @@ struct AccountListView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            // 去掉系统在第一段上面留的空白，汇总卡片和首页的汇总框一样靠上
-            .contentMargins(.top, 0, for: .scrollContent)
+            // 去掉系统在第一段上面留的空白，汇总卡片和首页的汇总框一样靠上；
+            // 再把列表往上提，抵掉汇总那一行多伸到标题栏底下的一截
+            .contentMargins(.top, showsBackupReminder ? 0 : -AccountSummaryRowLayout.overhang, for: .scrollContent)
             // 下拉刷新联动列表和物品估值；5 分钟内不重复拉由 store 负责
             .refreshable { await refreshItemValuation() }
             // 宽屏单栏时居中排成阅读宽度
@@ -477,7 +495,14 @@ struct AccountListView: View {
     /// - Parameters:
     ///   - summary: 资产、负债和净资产汇总。
     ///   - history: 走势的推算材料；还没汇总好时为 `nil`。记满天数画近三个月的走势，没满时画一排点，还没记过账时都不画。
-    private func summaryCard(_ summary: AccountSummaryPresentation, history: AccountBalanceHistory?) -> some View {
+    ///   - skin: 卡片上挂哪个皮肤的装饰；不挂时为 `nil`。
+    ///   - showsBottomDecoration: 框底能不能挂装饰；下面紧挨着提示时为 false。
+    private func summaryCard(
+        _ summary: AccountSummaryPresentation,
+        history: AccountBalanceHistory?,
+        skin: AppSkin?,
+        showsBottomDecoration: Bool
+    ) -> some View {
         let trend = history.flatMap { $0.canDrawLine ? $0.netWorthSeries(.netAssets, range: .threeMonths) : nil }
         let trendDots = history?.netWorthDots(.netAssets)
 
@@ -492,7 +517,8 @@ struct AccountListView: View {
                         isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMemberSeal: membership?.showsMemberMark == true,
-                        showsChristmas: showsChristmas
+                        skin: skin,
+                        showsBottomDecoration: showsBottomDecoration
                     )
                         // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
                         .foregroundStyle(Color.primary)
@@ -510,7 +536,8 @@ struct AccountListView: View {
                         isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMembershipBadge: true,
-                        showsChristmas: showsChristmas
+                        skin: skin,
+                        showsBottomDecoration: showsBottomDecoration
                     )
                         .foregroundStyle(Color.primary)
                 }
@@ -544,6 +571,52 @@ struct AccountListView: View {
             )
         }
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 账户页汇总那一段的边距。
+///
+/// 列表会裁掉伸出一行的内容，会员印的角和节日装饰又都伸出框外。所以这一行往上多伸 `overhang`，伸到标题栏底下，
+/// 列表的内容再往上提同样的高度；往下把和下一段的间距算进这一行。卡片和下面账户的位置都和不多伸时一样，
+/// 装饰始终在自己这一行里，挂不挂皮肤都是同一个布局。
+nonisolated enum AccountSummaryRowLayout {
+    /// 卡片离标题栏的距离。
+    static let gap: CGFloat = 12
+
+    /// 这一行多伸到标题栏底下的高度；装饰连同出场时多弹的一截不能超过 `gap + overhang`，`AppSkinTests` 会量。
+    static let overhang: CGFloat = 28
+
+    /// 和下一段的间距能不能算进最后一行，也就是框底能不能挂彩灯。
+    ///
+    /// iOS 18 上给一段设 `listSectionSpacing(0)` 会让整段都不显示（2026-12 在 iOS 18.6 上看到），所以只在 iOS 26 起这样做。
+    static var includesSectionSpacing: Bool {
+        if #available(iOS 26, *) { return true }
+        return false
+    }
+
+    /// 汇总那一行的上边距。
+    ///
+    /// - Parameter isFirstRow: 是不是列表的第一行；上面有备份提醒时不能往上伸，只留够会员印的角。
+    static func topInset(isFirstRow: Bool) -> CGFloat {
+        isFirstRow ? gap + overhang : 16
+    }
+
+    /// 这一段里一行的下边距。
+    ///
+    /// - Parameter isLastRow: 是不是这一段的最后一行；是的话加上系统两段之间默认的 17.5pt（iOS 26、27 上量的一样）。
+    static func bottomInset(isLastRow: Bool) -> CGFloat {
+        isLastRow && includesSectionSpacing ? 8 + 17.5 : 8
+    }
+}
+
+/// 汇总这一段和下一段之间不再另外留空：已经算进最后一行的 `AccountSummaryRowLayout.bottomInset(isLastRow:)`。
+private struct AccountSummarySectionSpacing: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.listSectionSpacing(0)
+        } else {
+            content
+        }
     }
 }
 

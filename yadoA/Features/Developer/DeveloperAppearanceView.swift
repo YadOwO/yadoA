@@ -1,11 +1,11 @@
 #if DEBUG
 import SwiftUI
 
-/// 「开发 › 外观」：不改日期就让圣诞装饰一直显示或一直不显示（见 `ChristmasSeason`），以及尚未接入正式流程的线条头像选择原型。
+/// 「开发 › 外观」：不改后台就能看各个皮肤的样子（见 `AppSkin`），以及尚未接入正式流程的线条头像选择原型。
 struct DeveloperAppearanceView: View {
     @Environment(\.locale) private var locale
-    /// 圣诞装饰的手动指定（`ChristmasSeason.DebugOverride`）；没存表示按日期。
-    @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasOverride: String?
+    /// 皮肤的手动指定（`AppSkinDebugOverride`）；没存表示听后台的。
+    @AppStorage(AppSkinDebugOverride.storageKey) private var skinOverride: String?
 
     /// 是否正在打开线条头像选择页（原型，尚未接入修改资料）。
     @State private var isPickingLineAvatar = false
@@ -15,7 +15,7 @@ struct DeveloperAppearanceView: View {
 
     var body: some View {
         Form {
-            christmasSection
+            skinSection
 
             Section(text("developer.section.lineAvatar")) {
                 Button(text("developer.lineAvatar.open")) {
@@ -43,25 +43,38 @@ struct DeveloperAppearanceView: View {
         }
     }
 
-    /// 圣诞装饰：按日期（12/13–1/15）、一直显示或一直不显示，不用改手机日期就能看两种样子。
-    private var christmasSection: some View {
+    /// 皮肤：听后台的、一直不显示，或固定用某一个，不用去后台改就能看各种样子。
+    private var skinSection: some View {
         Section {
-            Picker(
-                text("developer.christmas.override"),
-                selection: Binding(
-                    get: { christmasOverride.flatMap(ChristmasSeason.DebugOverride.init(rawValue:)) },
-                    set: { christmasOverride = $0?.rawValue }
-                )
-            ) {
-                Text(text("developer.christmas.followDate")).tag(ChristmasSeason.DebugOverride?.none)
-                Text(text("developer.christmas.shown")).tag(ChristmasSeason.DebugOverride?.some(.shown))
-                Text(text("developer.christmas.hidden")).tag(ChristmasSeason.DebugOverride?.some(.hidden))
+            Picker(text("developer.skin.override"), selection: $skinOverride) {
+                Text(text("developer.skin.followServer")).tag(String?.none)
+                Text(text("developer.skin.hidden")).tag(String?.some(AppSkinDebugOverride.hidden))
+                ForEach(AppSkin.allCases, id: \.rawValue) { skin in
+                    Text(text(titleKey(of: skin))).tag(String?.some(skin.rawValue))
+                }
             }
-            .accessibilityIdentifier("developer-christmas-override")
+            .accessibilityIdentifier("developer-skin-override")
+
+            DeveloperInfoRow(titleKey: "developer.skin.server", value: serverSummary)
         } header: {
-            Text(text("developer.section.christmas"))
+            Text(text("developer.section.skin"))
         } footer: {
-            Text(text("developer.christmas.footer"))
+            Text(text("developer.skin.footer"))
+        }
+    }
+
+    /// 上次从后台问到的设置：代号和最后一天；没问到过或后台没选时是短横。
+    private var serverSummary: String {
+        let setting = AppSkinStore.shared.setting
+        let parts = [setting?.skin, setting?.lastDay].compactMap { $0 }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+
+    /// 皮肤名字的文案键。
+    private func titleKey(of skin: AppSkin) -> String {
+        switch skin {
+        case .christmas: "developer.skin.christmas"
+        case .newYear2027: "developer.skin.newYear2027"
         }
     }
 

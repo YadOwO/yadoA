@@ -484,8 +484,9 @@ private struct HomeQueryContent: View {
                     ScrollView {
                         VStack(spacing: 0) {
                             retentionBanner
-                            // 滚动视图会裁掉超出顶边的内容，给会员印伸出汇总框顶的那一截留出位置
+                            // 滚动视图会裁掉超出顶边的内容，给会员印伸出汇总框顶的那一截留出位置；节日装饰更高，这里不挂
                             header
+                                .environment(\.appSkin, nil)
                                 .padding(.top, 8)
                         }
                     }

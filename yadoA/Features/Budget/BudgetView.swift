@@ -117,6 +117,8 @@ private struct BudgetPage: View {
 
     /// 点了数字，正在用键盘输入。
     @State private var typedText = ""
+    /// 键盘输入时的算式。
+    @State private var calculator = AmountCalculator()
     @FocusState private var isTyping: Bool
 
     @State private var isRemoveConfirmationPresented = false
@@ -185,7 +187,10 @@ private struct BudgetPage: View {
         }
         .onChange(of: isTyping) { _, isTyping in
             // 输完了：数字太小、挤在零旁边时换一套细一点的刻度
-            if !isTyping { scale = scale.fitted(to: amount) }
+            if !isTyping {
+                calculator.finish()
+                scale = scale.fitted(to: amount)
+            }
         }
         .confirmationDialog(
             text.string("budget.remove.title"),
@@ -235,6 +240,9 @@ private struct BudgetPage: View {
             }
         }
         ToolbarItemGroup(placement: .keyboard) {
+            if isTyping {
+                AmountOperatorKeys.keys(identifierPrefix: "budget", locale: locale, text: typedBinding)
+            }
             Spacer()
             Button(text.string("common.done")) { isTyping = false }
         }
@@ -250,15 +258,21 @@ private struct BudgetPage: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             amountField
-            Text(amount > 0
-                ? text.format("budget.set.daily_format", dailyMoney(amount / 30))
-                : text.string("budget.set.hint"))
+            Text(settingCaption)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity)
+    }
+
+    /// 金额下面的小字：正在输入算式时写结果，平时写平均每天多少，没有金额时写提示。
+    /// 三种共用一行，下面的尺子不会跟着上下跳。
+    private var settingCaption: String {
+        if let result = calculator.result { return "= \(text.money(result))" }
+        guard amount > 0 else { return text.string("budget.set.hint") }
+        return text.format("budget.set.daily_format", dailyMoney(amount / 30))
     }
 
     /// 「每个月打算花多少」「餐饮，每个月打算花多少」。
@@ -305,20 +319,24 @@ private struct BudgetPage: View {
         amount == ForeignAmount.rounded(amount, fractionDigits: 0) ? text.wholeMoney(amount) : text.money(amount)
     }
 
-    /// 键盘输入：不合法的字符不收，合法的立刻变成金额，尺子跟着滑过去。
+    /// 键盘输入：不合法的字符不收，合法的立刻变成金额，尺子跟着滑过去；带运算符时按算式的结果算。
     private var typedBinding: Binding<String> {
         Binding {
             typedText
         } set: { newText in
             let digits = BookkeepingCurrency.inputFractionDigits(for: currencyCode)
             let separator = locale.decimalSeparator ?? "."
+            // 先在副本上算，这次输入不收时算式保持原样
+            var next = calculator
             guard isTyping,
+                  let amountText = next.receive(newText, decimalSeparator: separator, fractionDigits: digits),
                   let normalized = AccountAmountParser.normalizedLiveAmountText(
-                      newText, decimalSeparator: separator, fractionDigits: digits
+                      amountText, decimalSeparator: ".", fractionDigits: digits
                   ),
                   normalized.prefix(while: { $0 != "." }).count <= Self.maximumIntegerDigits
             else { return }
-            typedText = normalized.replacingOccurrences(of: ".", with: separator)
+            calculator = next
+            typedText = AmountExpression.localizedText(next.expression ?? normalized, decimalSeparator: separator)
             let number = normalized.hasSuffix(".") ? String(normalized.dropLast()) : normalized
             amount = AccountAmountParser.cnyAmount(fromNormalized: number, fractionDigits: digits) ?? 0
         }

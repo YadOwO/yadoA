@@ -17,6 +17,10 @@ struct TransferView: View {
     /// 记账偏好，用于读取账户分类顺序。
     @Query private var preferences: [BookkeepingPreference]
     @StateObject private var flow: TransferFlow
+    /// 转出金额框的算式。
+    @State private var amountCalculator = AmountCalculator()
+    /// 到账金额框的算式。
+    @State private var counterpartCalculator = AmountCalculator()
     /// 正在选择账户的那一行（「转出」或「转入」的本地化键）；为空时不弹出账户列表。
     @State private var pickingTitleKey: String?
 
@@ -94,6 +98,19 @@ struct TransferView: View {
                 .accessibilityIdentifier("transfer-cancel")
             }
             ToolbarItemGroup(placement: .keyboard) {
+                if focusedField == .amount {
+                    AmountOperatorKeys.keys(
+                        identifierPrefix: "transfer",
+                        locale: locale,
+                        text: amountBinding(currencyCode: currencies.from)
+                    )
+                } else if focusedField == .counterpartAmount {
+                    AmountOperatorKeys.keys(
+                        identifierPrefix: "transfer-counterpart",
+                        locale: locale,
+                        text: counterpartAmountBinding(currencyCode: currencies.to)
+                    )
+                }
                 Spacer()
                 Button(text("common.done")) {
                     focusedField = nil
@@ -136,6 +153,9 @@ struct TransferView: View {
                     .padding(.horizontal, 20)
                     .accessibilityHidden(true)
                 Button {
+                    // 换汇时两个金额跟着账户互换，先结束算式，免得算式留在另一个币种的框里
+                    amountCalculator.finish()
+                    counterpartCalculator.finish()
                     flow.swapAccounts()
                 } label: {
                     Image(systemName: "arrow.up.arrow.down")
@@ -292,17 +312,7 @@ struct TransferView: View {
 
             TextField(
                 text("account.transfer.amount"),
-                text: Binding(
-                    get: { flow.draft.amountText },
-                    set: {
-                        isSaveErrorFocused = false
-                        flow.updateAmountText(
-                            $0,
-                            decimalSeparator: locale.decimalSeparator ?? ".",
-                            fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencies.from)
-                        )
-                    }
-                ),
+                text: amountBinding(currencyCode: currencies.from),
                 prompt: Text(verbatim: "0")
             )
             .font(.system(.largeTitle, design: .serif, weight: .medium))
@@ -314,11 +324,22 @@ struct TransferView: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: 56)
             .accessibilityIdentifier("transfer-amount")
+            // 离开金额框时算式已经算完，输入框换成结果
+            .onChange(of: focusedField) { _, field in
+                if field != .amount { amountCalculator.finish() }
+                if field != .counterpartAmount { counterpartCalculator.finish() }
+            }
 
             HandDrawnRule(seed: 143)
                 .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
                 .frame(height: 3)
                 .accessibilityHidden(true)
+
+            AmountExpressionResult(
+                result: amountCalculator.result,
+                currencyCode: currencies.from,
+                identifierPrefix: "transfer"
+            )
 
             if currencies.isExchange {
                 counterpartAmountRow(currencies)
@@ -361,6 +382,44 @@ struct TransferView: View {
         .ledgerFormBorder(seed: 144)
     }
 
+    /// 转出金额框的文字：正在输入算式时显示算式，结果实时写进草稿。
+    ///
+    /// - Parameter currencyCode: 转出账户余额的币种，决定能填几位小数。
+    private func amountBinding(currencyCode: String) -> Binding<String> {
+        Binding(
+            get: { amountCalculator.expression ?? flow.draft.amountText },
+            set: { input in
+                isSaveErrorFocused = false
+                let fractionDigits = BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+                guard let amountText = amountCalculator.receive(
+                    input,
+                    decimalSeparator: locale.decimalSeparator ?? ".",
+                    fractionDigits: fractionDigits
+                ) else { return }
+                flow.updateAmountText(amountText, decimalSeparator: ".", fractionDigits: fractionDigits)
+            }
+        )
+    }
+
+    /// 到账金额框的文字，规则同转出金额。
+    ///
+    /// - Parameter currencyCode: 转入账户余额的币种，决定能填几位小数。
+    private func counterpartAmountBinding(currencyCode: String) -> Binding<String> {
+        Binding(
+            get: { counterpartCalculator.expression ?? flow.draft.counterpartAmountText },
+            set: { input in
+                isSaveErrorFocused = false
+                let fractionDigits = BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+                guard let amountText = counterpartCalculator.receive(
+                    input,
+                    decimalSeparator: locale.decimalSeparator ?? ".",
+                    fractionDigits: fractionDigits
+                ) else { return }
+                flow.updateCounterpartAmountText(amountText, decimalSeparator: ".", fractionDigits: fractionDigits)
+            }
+        )
+    }
+
     /// 换汇时的到账金额：按转入账户的币种填，下面写两个金额对出来的汇率。
     private func counterpartAmountRow(_ currencies: TransferCurrencies) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -370,17 +429,7 @@ struct TransferView: View {
                 Spacer(minLength: 8)
                 TextField(
                     text("account.transfer.amount_in"),
-                    text: Binding(
-                        get: { flow.draft.counterpartAmountText },
-                        set: {
-                            isSaveErrorFocused = false
-                            flow.updateCounterpartAmountText(
-                                $0,
-                                decimalSeparator: locale.decimalSeparator ?? ".",
-                                fractionDigits: BookkeepingCurrency.inputFractionDigits(for: currencies.to)
-                            )
-                        }
-                    ),
+                    text: counterpartAmountBinding(currencyCode: currencies.to),
                     prompt: Text(verbatim: "0")
                 )
                 .font(.system(.title3, design: .serif, weight: .medium))
@@ -394,6 +443,13 @@ struct TransferView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(minHeight: 44)
+
+            AmountExpressionResult(
+                result: counterpartCalculator.result,
+                currencyCode: currencies.to,
+                identifierPrefix: "transfer-counterpart",
+                alignment: .trailing
+            )
 
             Text(exchangeRateHint(currencies))
                 .font(.system(.footnote, design: .serif).monospacedDigit())

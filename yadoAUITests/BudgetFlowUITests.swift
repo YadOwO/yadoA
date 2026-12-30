@@ -156,7 +156,7 @@ final class BudgetFlowUITests: XCTestCase {
             let app = launchBudgetFixture(
                 isMember: true,
                 language: "zh-Hans",
-                extraArguments: ["--ui-testing-budget-set"] + (isDark ? [] : ["--ui-testing-christmas"])
+                extraArguments: ["--ui-testing-budget-set"] + (isDark ? [] : ["--ui-testing-skin-christmas"])
             )
             let prefix = isDark ? "4" : "3"
             let link = app.buttons["home-budget-link"]

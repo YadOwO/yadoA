@@ -21,7 +21,7 @@ struct ProfileView: View {
     @Environment(AuthStore.self) private var authStore
     /// 会员：名字下面那行会员身份和开通会员的卡片用；没注入时都不显示。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
-    @Environment(\.showsChristmasDecoration) private var showsChristmas
+    @Environment(\.appSkin) private var skin
     /// 整屏登录页的展示状态。
     @Environment(SignInPresentation.self) private var signInPresentation
     /// 云端同步的绑定与开关；预览中没有注入时为 nil。
@@ -436,9 +436,9 @@ struct ProfileView: View {
         .overlay(alignment: .topLeading) { checkInOverlay }
     }
 
-    /// 头像上面的留白；圣诞季多留一点，帽子不会伸到导航栏底下。
+    /// 头像上面的留白；有没有皮肤都一样。
     private var headerTopPadding: CGFloat {
-        showsChristmas ? 24 : 10
+        10
     }
 
     /// 是否显示签到气泡：未登录时总是显示；已登录时今天还没签才显示，状态还没拿到时不显示（刷新失败沿用上一次的状态）；动画进行中保持显示。
@@ -595,8 +595,8 @@ struct ProfileView: View {
             // 离线模式下不加载远程头像
             ProfileAvatarView(url: isNetworkAllowed ? authStore.profile?.avatarURL : nil, size: Self.avatarSize)
                 .membershipAvatarMark(isShown: showsMemberMark, avatarSize: Self.avatarSize)
-                // 圣诞季头像戴圣诞帽，会员不会员都戴
-                .christmasAvatarHat(isEnabled: showsChristmas, avatarSize: Self.avatarSize)
+                // 有皮肤时头像戴帽子，会员不会员都戴
+                .skinAvatarHat(skin, avatarSize: Self.avatarSize)
                 .overlay(alignment: .bottomTrailing) {
                     if isSignedInOnline {
                         editBadge

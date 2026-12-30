@@ -118,8 +118,10 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     @State private var hasAccountCreationError = false
     /// 截图预览默认收起，优先为金额和分类保留可见空间。
     @State private var isScreenshotExpanded = false
-    /// 正在输入的算式，例如 `28+15`；普通金额时为空。算式的结果实时写入草稿，离开金额框后输入框换成结果。
-    @State private var amountExpression: String?
+    /// 金额框的算式：结果实时写入草稿，离开金额框后输入框换成结果。
+    @State private var amountCalculator = AmountCalculator()
+    /// 退款框的算式，规则同金额框。
+    @State private var refundCalculator = AmountCalculator()
     /// 金额框的选区；从首页点金额打开半屏小票时整段选中，直接输入即替换旧值。
     @State private var amountSelection: TextSelection?
     /// 备注框的选区；从首页点备注打开半屏小票时整段选中。
@@ -236,17 +238,17 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             }
             ToolbarItemGroup(placement: .keyboard) {
                 if focusedField == .amount {
-                    ForEach(AmountExpression.Operator.allCases) { operation in
-                        Button {
-                            appendOperator(operation)
-                        } label: {
-                            Text(verbatim: operation.rawValue)
-                                .font(.title3.weight(.medium))
-                                .frame(minWidth: 32)
-                        }
-                        .accessibilityLabel(text(operation.accessibilityKey))
-                        .accessibilityIdentifier("\(configuration.identifierPrefix)-operator-\(operation.id)")
-                    }
+                    AmountOperatorKeys.keys(
+                        identifierPrefix: configuration.identifierPrefix,
+                        locale: locale,
+                        text: amountInputBinding
+                    )
+                } else if focusedField == .refund {
+                    AmountOperatorKeys.keys(
+                        identifierPrefix: "\(configuration.identifierPrefix)-refund",
+                        locale: locale,
+                        text: refundInputBinding
+                    )
                 }
                 Spacer()
                 // 半屏小票里键盘上的「完成」和右上角一样直接保存，不出现两个意思不同的「完成」
@@ -266,7 +268,10 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         // 离开金额框时算式已经算完，输入框换成结果
         .onChange(of: focusedField) { oldField, newField in
             if oldField == .amount, newField != .amount {
-                amountExpression = nil
+                amountCalculator.finish()
+            }
+            if oldField == .refund, newField != .refund {
+                refundCalculator.finish()
             }
             // 打开时要选中的输入框真正获得焦点后再选一次：获得焦点时系统会把光标放到末尾，盖掉先设好的选区。
             // 只做这一次，之后点输入框和普通输入框一样按点的位置放光标。
@@ -361,13 +366,11 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                 .frame(height: 3)
                 .accessibilityHidden(true)
 
-            if let amountExpression,
-               let result = AmountExpression.result(of: amountExpression, fractionDigits: amountFractionDigits) {
-                Text(verbatim: "= \(result.formattedCurrency(locale: locale, currencyCode: inputCurrencyCode))")
-                    .font(.system(.callout, design: .serif).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("\(configuration.identifierPrefix)-amount-result")
-            }
+            AmountExpressionResult(
+                result: amountCalculator.result,
+                currencyCode: inputCurrencyCode,
+                identifierPrefix: configuration.identifierPrefix
+            )
 
             EntryCurrencyControls(
                 mainCurrencyCode: currencyCode,
@@ -438,10 +441,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                 refundLabel("expense.refund.refunded")
                 TextField(
                     text("expense.refund.refunded"),
-                    text: Binding(
-                        get: { flow.formRefundText ?? "" },
-                        set: { updateRefundInput($0) }
-                    ),
+                    text: refundInputBinding,
                     prompt: Text(verbatim: "0")
                 )
                 .font(.system(.title2, design: .serif))
@@ -458,6 +458,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                 Button {
                     AppHaptics.play(.selection)
                     focusedField = nil
+                    refundCalculator.finish()
                     flow.updateRefundText(flow.formAmountText, decimalSeparator: ".", fractionDigits: amountFractionDigits)
                 } label: {
                     Text(text("expense.refund.all"))
@@ -473,6 +474,11 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                 .accessibilityIdentifier("\(configuration.identifierPrefix)-refund-all")
             }
             fieldRule(seed: 62)
+            AmountExpressionResult(
+                result: refundCalculator.result,
+                currencyCode: inputCurrencyCode,
+                identifierPrefix: "\(configuration.identifierPrefix)-refund"
+            )
             Text(refundResult.text)
                 .font(.subheadline)
                 .foregroundStyle(refundResultColor)
@@ -519,15 +525,24 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         Task { @MainActor in focusedField = .refund }
     }
 
-    /// 接收「退了」一栏的输入。
+    /// 「退了」一栏的文字：正在输入算式时显示算式。
+    private var refundInputBinding: Binding<String> {
+        Binding(
+            get: { refundCalculator.expression ?? flow.formRefundText ?? "" },
+            set: { updateRefundInput($0) }
+        )
+    }
+
+    /// 接收「退了」一栏的输入，带运算符时把算式的结果写入草稿。
     ///
     /// - Parameter input: 输入框当前的文字。
     private func updateRefundInput(_ input: String) {
-        flow.updateRefundText(
+        guard let refundText = refundCalculator.receive(
             input,
             decimalSeparator: locale.decimalSeparator ?? ".",
             fractionDigits: amountFractionDigits
-        )
+        ) else { return }
+        flow.updateRefundText(refundText, decimalSeparator: ".", fractionDigits: amountFractionDigits)
     }
 
     /// 整页票据的分类入口：图标和名称，点开完整分类面板。
@@ -584,21 +599,17 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     /// 金额输入框；半屏小票带选区，从首页点金额打开时能整段选中旧金额。
     @ViewBuilder
     private var amountTextField: some View {
-        let amountText = Binding(
-            get: { amountExpression ?? flow.formAmountText },
-            set: { updateAmountInput($0) }
-        )
         if isSheet {
             TextField(
                 text("expense.entry.amount"),
-                text: amountText,
+                text: amountInputBinding,
                 selection: $amountSelection,
                 prompt: Text(verbatim: "0")
             )
         } else {
             TextField(
                 text("expense.entry.amount"),
-                text: amountText,
+                text: amountInputBinding,
                 prompt: Text(verbatim: "0")
             )
         }
@@ -650,30 +661,25 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         flow.updateExchangeRate(rate)
     }
 
+    /// 金额框的文字：正在输入算式时显示算式。
+    private var amountInputBinding: Binding<String> {
+        Binding(
+            get: { amountCalculator.expression ?? flow.formAmountText },
+            set: { updateAmountInput($0) }
+        )
+    }
+
     /// 接收金额框的输入：带运算符时按算式处理，把结果写入草稿；否则走原来的金额规则。
     ///
     /// - Parameter input: 输入框当前的文字。
     private func updateAmountInput(_ input: String) {
-        let decimalSeparator = locale.decimalSeparator ?? "."
-        // 无小数的币种里，旧金额带的小数不能卡住算式：先把小数部分丢掉
-        let canonical = AmountExpression.droppingFractionDigits(
-            from: AccountAmountParser.canonicalized(input, decimalSeparator: decimalSeparator),
+        // 算式还算不出结果（如结果不大于零）时金额是空的，保存按钮随之不可用
+        guard let amountText = amountCalculator.receive(
+            input,
+            decimalSeparator: locale.decimalSeparator ?? ".",
             fractionDigits: amountFractionDigits
-        )
-        guard AmountExpression.containsOperator(canonical) else {
-            amountExpression = nil
-            flow.updateAmountText(input, decimalSeparator: decimalSeparator, fractionDigits: amountFractionDigits)
-            return
-        }
-        guard AmountExpression.isValidInput(canonical, fractionDigits: amountFractionDigits) else { return }
-        amountExpression = canonical
-        // 算式还算不出结果（如结果不大于零）时清空金额，保存按钮随之不可用
-        flow.updateAmountText(
-            AmountExpression.result(of: canonical, fractionDigits: amountFractionDigits)
-                .map { AmountExpression.amountText($0) } ?? "",
-            decimalSeparator: ".",
-            fractionDigits: amountFractionDigits
-        )
+        ) else { return }
+        flow.updateAmountText(amountText, decimalSeparator: ".", fractionDigits: amountFractionDigits)
     }
 
     /// 选中输入框里的全部文字；框里没字时什么都不做。
@@ -682,7 +688,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     private func selectWholeText(of field: BookkeepingEntryFormField) {
         switch field {
         case .amount:
-            let amountText = amountExpression ?? flow.formAmountText
+            let amountText = amountCalculator.expression ?? flow.formAmountText
             guard !amountText.isEmpty else { return }
             amountSelection = TextSelection(range: amountText.startIndex..<amountText.endIndex)
         case .note:
@@ -693,18 +699,6 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             // 打开小票时不会直接停在退款上
             break
         }
-    }
-
-    /// 点键盘上方的运算符。
-    ///
-    /// - Parameter operation: 点选的运算符。
-    private func appendOperator(_ operation: AmountExpression.Operator) {
-        guard let appended = AmountExpression.appending(
-            operation,
-            to: amountExpression ?? flow.formAmountText
-        ) else { return }
-        AppHaptics.play(.selection)
-        updateAmountInput(appended)
     }
 
     /// 当前账户及其余额；点击后弹出账户选择框。
@@ -1097,8 +1091,9 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     }
 
     /// 页面需同时确认所选账户仍然存在，仓库保存时还会再次校验。
+    /// 退款算式算不出结果时草稿里的退款是空的，会被当成没有退款，所以要拦住。
     private var canSubmit: Bool {
-        flow.canSubmit && selectedAccount != nil
+        flow.canSubmit && selectedAccount != nil && !(showsRefund && refundCalculator.isUnresolved)
     }
 
     /// 资产类账户预计扣减后为负时展示轻提醒，但不影响 `canSubmit`。

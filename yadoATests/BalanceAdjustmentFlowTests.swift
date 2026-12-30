@@ -141,6 +141,53 @@ struct BalanceAdjustmentFlowTests {
         #expect(!flow.canSubmit)
     }
 
+    @Test("余额能直接加减：结果实时成为目标余额，离开输入框换成结果")
+    func expressionUpdatesTargetBalance() {
+        let flow = makeFlow(currentBalance: 1000)
+        flow.updateAmountInput("1000−35.5", decimalSeparator: ".")
+        #expect(flow.amountInputText == "1000−35.5")
+        #expect(flow.draft.targetBalance == Decimal(string: "964.5"))
+        #expect(flow.canSubmit)
+
+        flow.finishAmountExpression()
+        #expect(flow.amountInputText == "964.5")
+        #expect(flow.expressionResult == nil)
+    }
+
+    @Test("算式结果的正负直接换成正负选择，零也能保存")
+    func expressionResultDecidesSign() {
+        let flow = makeFlow(currentBalance: 100)
+        flow.updateAmountInput("100−250", decimalSeparator: ".")
+        #expect(flow.draft.sign == .negative)
+        #expect(flow.draft.targetBalance == -150)
+
+        flow.updateAmountInput("100−100", decimalSeparator: ".")
+        #expect(flow.draft.targetBalance == 0)
+        #expect(flow.canSubmit)
+    }
+
+    @Test("负余额带着负号参与计算，删掉运算符后回到原来的负数")
+    func expressionStartsFromNegativeBalance() {
+        let flow = makeFlow(currentBalance: -100)
+        flow.updateAmountInput("-100+30", decimalSeparator: ".")
+        #expect(flow.draft.targetBalance == -70)
+
+        flow.updateAmountInput("-100+130", decimalSeparator: ".")
+        #expect(flow.draft.targetBalance == 30)
+
+        flow.updateAmountInput("-100", decimalSeparator: ".")
+        #expect(flow.amountExpression == nil)
+        #expect(flow.draft.targetBalance == -100)
+    }
+
+    @Test("算式算不出结果时不能保存")
+    func unresolvedExpressionBlocksSaving() {
+        let flow = makeFlow(currentBalance: 100)
+        flow.updateAmountInput("100÷0", decimalSeparator: ".")
+        #expect(flow.expressionResult == nil)
+        #expect(!flow.canSubmit)
+    }
+
     /// 构造带可替换保存动作的流程。
     private func makeFlow(
         currentBalance: Decimal,

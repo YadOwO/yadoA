@@ -35,8 +35,11 @@ struct AccountSummaryCard: View {
     /// 会员时在卡片右上角盖会员印，和首页汇总框的印一样只是身份记号；首次引导的示例不盖。
     var showsMemberSeal = false
 
-    /// 圣诞季挂积雪、冬青和彩灯，会员印戴圣诞帽；首次引导的示例不挂。
-    var showsChristmas = false
+    /// 当前皮肤：框顶框底挂装饰，会员印戴帽子；首次引导的示例不挂。
+    var skin: AppSkin?
+
+    /// 框底能不能挂皮肤的装饰（圣诞的彩灯）；下面紧挨着提示那一行时为 false，彩灯会盖住字。
+    var showsBottomDecoration = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -108,10 +111,10 @@ struct AccountSummaryCard: View {
                 )
         }
         .startPageDecoration(isEnabled: startPage == .accounts, cornerRadius: 22, seed: 21)
-        // 圣诞季框顶落雪、插冬青，框底挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
-        .christmasBoxDecoration(
-            isEnabled: showsChristmas,
-            showsLights: true,
+        // 有皮肤时框顶放装饰，圣诞的框底再挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
+        .skinBoxDecoration(
+            skin,
+            showsBottom: showsBottomDecoration,
             boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts),
             placement: .accountsSummary
         )
@@ -124,7 +127,7 @@ struct AccountSummaryCard: View {
                     seed: "accounts.summary.seal".handDrawnSeed,
                     angle: -9,
                     placement: .accountsSummary,
-                    wearsSantaHat: showsChristmas
+                    skin: skin
                 )
                     // 一半压在框线上、一半落在纸面外
                     .offset(x: -(18 + outsets.trailing), y: -13 + outsets.top)

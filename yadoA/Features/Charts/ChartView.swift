@@ -667,7 +667,8 @@ private struct ChartSummaryHeader: View {
 /// 将当前周期总额与收支趋势合并展示；没有对应流水的时间桶仍按零绘制。
 private struct ChartTrendCard: View {
     @Environment(\.locale) private var locale
-    @Environment(\.showsChristmasDecoration) private var showsChristmas
+    @Environment(\.appSkin) private var skin
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// 当前周期的完整展示投影。
     let chart: ChartOverviewPresentation
@@ -683,6 +684,9 @@ private struct ChartTrendCard: View {
 
     /// 整张图的高度；没有记录时也占这么高，切换周期时卡片不跳。
     private var chartHeight: CGFloat { Self.plotHeight + labelHeight * 2 }
+
+    /// 框上挂哪个皮肤的装饰；无障碍大字号下上面的切换会换行、没有空当，和首页一样不挂。
+    private var boxSkin: AppSkin? { dynamicTypeSize.isAccessibilitySize ? nil : skin }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -700,9 +704,7 @@ private struct ChartTrendCard: View {
             }
         }
         .padding(.horizontal, 20)
-        // 圣诞季雪会滴进框里，总额往下让一点
-        .padding(.top, showsChristmas ? 18 : 12)
-        .padding(.bottom, 12)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             HandDrawnBox(cornerRadius: 22, seed: 5)
@@ -711,10 +713,8 @@ private struct ChartTrendCard: View {
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
                 )
         }
-        // 圣诞季框顶落雪、插冬青；不挂彩灯，下面紧挨着分类统计
-        .christmasBoxDecoration(isEnabled: showsChristmas, showsLights: false, placement: .chartsTrend)
-        // 冬青伸得比雪高，不碰到上面周、月、年底下的划线
-        .padding(.top, showsChristmas ? ChristmasDecorationLayout.topClearance + 4 : 0)
+        // 有皮肤时框顶放装饰；框底不挂东西，下面紧挨着分类统计
+        .skinBoxDecoration(boxSkin, showsBottom: false, placement: .chartsTrend)
         // 换了周期、时间、收支类型或流水变了以后，旧的选中点可能不在新的折线上，统一清掉。
         // 时间桶和金额都在 points 里，周期和时间变了桶就变，流水变了金额就变；
         // 收支两边金额恰好相同（例如全是零）时 points 不变，所以收支类型单独看。

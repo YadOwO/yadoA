@@ -66,7 +66,7 @@ struct HomeOverviewHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(MembershipStore.self) private var membership: MembershipStore?
-    @Environment(\.showsChristmasDecoration) private var showsChristmas
+    @Environment(\.appSkin) private var appSkin
     @Environment(\.ledgerCurrencyCode) private var currencyCode
 
     /// 用户选择的启动页面；记账页是启动页时汇总框才带装饰。
@@ -128,11 +128,16 @@ struct HomeOverviewHeader: View {
             }
         }
         .padding(.horizontal, 20)
-        // 框顶上留给胶带、会员印；圣诞季再多留一点，给冬青和印上的帽子
-        .padding(.top, 8 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0))
+        // 框顶上的 8pt 留给胶带、会员印；节日装饰只叠在上面，不另外占地方
+        .padding(.top, 8)
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-fixed-header")
+    }
+
+    /// 汇总框上挂哪个皮肤的装饰；上面紧挨着「留下来」小卡时不挂，装饰会盖住它。
+    private var skin: AppSkin? {
+        membership?.showsRetentionBanner == true ? nil : appSkin
     }
 
     /// 汇总框连同它身上的装饰。
@@ -197,14 +202,14 @@ struct HomeOverviewHeader: View {
         }
         // 设了预算就不画缝线、不贴胶带：缝线和变淡的墨线分不清，胶带会盖住预算起笔的地方
         .startPageDecoration(isEnabled: isStartPage, cornerRadius: 22, seed: 7, showsTrim: budget == nil)
-        // 圣诞季框顶落雪、插冬青；框底要贴纸条，不挂彩灯。和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
-        .christmasBoxDecoration(
-            isEnabled: showsChristmas,
-            showsLights: false,
+        // 有皮肤时框顶放装饰；框底要贴纸条，不挂东西。和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
+        .skinBoxDecoration(
+            skin,
+            showsBottom: false,
             boxInsets: decorationOutsets,
             placement: .homeSummary
         )
-        // 豆子画在雪上面，月初走到雪底下时也看得见
+        // 豆子画在皮肤的装饰上面，月初走到框顶时也看得见
         .overlay {
             if let budget {
                 budgetInk(budget, layer: .bean)
@@ -236,7 +241,7 @@ struct HomeOverviewHeader: View {
                     seed: "home.summary.seal".handDrawnSeed,
                     angle: -9,
                     placement: .homeSummary,
-                    wearsSantaHat: showsChristmas
+                    skin: skin
                 )
                     // 一半压在框线上、一半落在纸面外
                     .offset(x: -(18 + decorationOutsets.trailing), y: -13 + decorationOutsets.top)

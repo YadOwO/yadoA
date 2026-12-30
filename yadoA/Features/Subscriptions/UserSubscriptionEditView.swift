@@ -113,6 +113,8 @@ struct UserSubscriptionEditView: View {
 
     /// 金额输入框的文字，使用当前语言的小数点；选了外币时是原币价格。
     @State private var amountText: String
+    /// 金额框的算式。
+    @State private var amountCalculator = AmountCalculator()
 
     /// 选的外币和汇率；为空表示价格按主货币记。
     @State private var foreignCurrency: ForeignCurrencySelection?
@@ -443,6 +445,9 @@ struct UserSubscriptionEditView: View {
                 Button(text("common.cancel"), systemImage: "xmark") { dismiss() }
             }
             ToolbarItemGroup(placement: .keyboard) {
+                if focusedField == .amount {
+                    AmountOperatorKeys.keys(identifierPrefix: "subscription-edit", locale: locale, text: amountBinding)
+                }
                 Spacer()
                 Button(text("common.done")) { focusedField = nil }
             }
@@ -590,6 +595,11 @@ struct UserSubscriptionEditView: View {
                     .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
                     .frame(height: 3)
                     .accessibilityHidden(true)
+                AmountExpressionResult(
+                    result: amountCalculator.result,
+                    currencyCode: foreignCurrency?.currencyCode ?? ledgerCurrencyCode,
+                    identifierPrefix: "subscription-edit"
+                )
                 currencyControls
                 frequencyChoice
                 costHint
@@ -886,7 +896,7 @@ struct UserSubscriptionEditView: View {
     private var amountField: some View {
         TextField(
             text("subscription.edit.amount"),
-            text: $amountText,
+            text: amountBinding,
             prompt: Text(verbatim: "0")
         )
         .font(.system(.largeTitle, design: .serif, weight: .medium))
@@ -898,22 +908,39 @@ struct UserSubscriptionEditView: View {
         .lineLimit(1)
         .frame(maxWidth: .infinity, minHeight: 56)
         .accessibilityIdentifier("subscription-edit-amount")
-        .onChange(of: amountText) { oldValue, newValue in
-            // 只接受不超过账本币种小数位的非负数字，其余输入原样退回；
-            // 没有小数的币种遇到旧金额的小数点时丢掉小数部分，旧金额才能一位位删掉
-            guard !newValue.isEmpty else { return }
-            let separator = locale.decimalSeparator ?? "."
-            guard let normalized = AccountAmountParser.normalizedLiveAmountText(
-                newValue, decimalSeparator: separator, fractionDigits: amountFractionDigits
-            ) else {
-                amountText = oldValue
-                return
-            }
-            if amountFractionDigits == 0,
-               normalized != AccountAmountParser.canonicalized(newValue, decimalSeparator: separator) {
-                amountText = normalized
-            }
+        // 离开金额框时算式已经算完，输入框换成结果
+        .onChange(of: focusedField) { _, field in
+            if field != .amount { amountCalculator.finish() }
         }
+    }
+
+    /// 金额框现在显示的文字：正在输入算式时是算式，否则是 `amountText`。
+    private var displayedAmountText: String {
+        amountCalculator.expression.map {
+            AmountExpression.localizedText($0, decimalSeparator: locale.decimalSeparator ?? ".")
+        } ?? amountText
+    }
+
+    /// 金额框的输入：带运算符时按算式处理，结果实时写进 `amountText`。
+    ///
+    /// 只接受不超过币种小数位的非负数字，其余输入忽略；没有小数的币种遇到旧金额的小数点时丢掉小数部分，
+    /// 旧金额才能一位位删掉。文字没变时什么都不做，光是点进输入框不会改掉旧金额的小数。
+    private var amountBinding: Binding<String> {
+        let decimalSeparator = locale.decimalSeparator ?? "."
+        return Binding(
+            get: { displayedAmountText },
+            set: { input in
+                guard input != displayedAmountText,
+                      let received = amountCalculator.receive(
+                          input, decimalSeparator: decimalSeparator, fractionDigits: amountFractionDigits
+                      ),
+                      let normalized = AccountAmountParser.normalizedLiveAmountText(
+                          received, decimalSeparator: ".", fractionDigits: amountFractionDigits
+                      )
+                else { return }
+                amountText = AmountExpression.localizedText(normalized, decimalSeparator: decimalSeparator)
+            }
+        )
     }
 
     /// 金额下面的币种按钮和折算说明，和记账页同一套。
