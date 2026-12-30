@@ -942,8 +942,8 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         }
         .buttonStyle(.borderedProminent)
         .disabled(!canSubmit)
-        .ledgerBottomBar()
         .accessibilityIdentifier("\(configuration.identifierPrefix)-save")
+        .ledgerBottomBar()
     }
 
     /// 半屏小票右上角的保存按钮；保存中换成转圈，失败后可以再点一次重试。

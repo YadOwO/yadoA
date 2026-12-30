@@ -69,8 +69,8 @@ struct TransferView: View {
                 action: submit
             )
             .disabled(!flow.canSubmit(requiresCounterpartAmount: currencies.isExchange))
-            .ledgerBottomBar()
             .accessibilityIdentifier("transfer-save")
+            .ledgerBottomBar()
         }
         // 换汇时按本机汇率自动填到账金额（用户改过就不动）
         .onChange(of: CounterpartSuggestionKey(

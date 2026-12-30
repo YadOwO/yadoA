@@ -91,7 +91,8 @@ final class AccountListFlowUITests: XCTestCase {
         let detailAmount = app.staticTexts["account-detail-amount"]
         XCTAssertTrue(detailAmount.waitForExistence(timeout: 2))
         XCTAssertTrue(detailAmount.label.contains("40"))
-        XCTAssertTrue(detailAmount.label.contains("¥"))
+        // 主货币跟着模拟器的地区走，只要求带货币符号，不限定是哪一种
+        XCTAssertNotNil(detailAmount.label.range(of: "\\p{Sc}", options: .regularExpression), detailAmount.label)
 
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Account balance overview"

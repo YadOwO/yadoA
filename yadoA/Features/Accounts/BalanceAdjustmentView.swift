@@ -383,8 +383,8 @@ struct BalanceAdjustmentView: View {
         }
         .buttonStyle(.borderedProminent)
         .disabled(!flow.canSubmit)
-        .ledgerBottomBar()
         .accessibilityIdentifier("balance-adjustment-save")
+        .ledgerBottomBar()
     }
 
     /// 金额用的币种：外币账户是它自己的币种，其余是账本币种。
