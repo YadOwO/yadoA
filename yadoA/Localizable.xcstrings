@@ -32598,19 +32598,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Christmas decorations show from Dec 13 to Jan 15 by default: snow, holly and lights on the Home and Accounts summaries, snow on the Charts trend card, and a Santa hat on the Profile avatar. Change this to check both looks without changing the date."
+            "value" : "Christmas decorations show from Dec 13 to Jan 15 by default: snow and holly on the Home and Accounts summaries, lights under the Accounts one, snow on the Charts trend card, and a Santa hat on the Profile avatar. Change this to check both looks without changing the date."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青和彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改设备日期就能看两种样子。"
+            "value" : "默认 12 月 13 日到次年 1 月 15 日显示：首页和账户页汇总框挂积雪、冬青，账户页框底再挂彩灯，图表页走势卡片落雪，「我的」页头像戴圣诞帽。在这里切换，不用改设备日期就能看两种样子。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁彙總框掛積雪、冬青和彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改裝置日期就能看兩種樣子。"
+            "value" : "預設 12 月 13 日到次年 1 月 15 日顯示：首頁和帳戶頁彙總框掛積雪、冬青，帳戶頁框底再掛彩燈，圖表頁走勢卡片落雪，「我的」頁頭像戴聖誕帽。在這裡切換，不用改裝置日期就能看兩種樣子。"
           }
         }
       }

@@ -114,34 +114,21 @@ struct HomeOverviewHeader: View {
     /// 启动页装饰在框外多占的边距。
     private var decorationOutsets: EdgeInsets { StartPageDecorationLayout.outsets(isEnabled: isStartPage) }
 
-    /// 纸条露出来的高度，彩灯按它挂到纸条底边。
-    @State private var slipHeight: CGFloat = 0
-
-    /// 彩灯比框底线再低多少：有纸条时让过启动页的垫纸和整张纸条。
-    private var lightsDrop: CGFloat { hint == nil ? 0 : decorationOutsets.bottom + slipHeight }
-
-    /// 圣诞季框底下要多留的高度；挂在纸条上时下面紧挨着日期，再多留一点。
-    private var lightsClearance: CGFloat {
-        guard showsChristmas else { return 0 }
-        return ChristmasDecorationLayout.lightsClearance + (hint == nil ? 0 : 6)
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             summaryBox
-                // 纸条压在框和垫纸底下，彩灯、豆子画在纸条上面
+                // 纸条压在框和垫纸底下，豆子画在纸条上面
                 .zIndex(1)
             if let hint {
                 HomeHintSlip(row: hint)
                     // 垫纸往右多占的那点不算在框里，纸条按框居中
                     .padding(.trailing, decorationOutsets.trailing)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { slipHeight = $0 }
             }
         }
         .padding(.horizontal, 20)
-        // 框顶上留给胶带、会员印；圣诞季上下再多留一点：上面给冬青和印上的帽子，下面给彩灯
+        // 框顶上留给胶带、会员印；圣诞季再多留一点，给冬青和印上的帽子
         .padding(.top, 8 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0))
-        .padding(.bottom, 8 + lightsClearance)
+        .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-fixed-header")
     }
@@ -208,15 +195,14 @@ struct HomeOverviewHeader: View {
         }
         // 设了预算就不画缝线、不贴胶带：缝线和变淡的墨线分不清，胶带会盖住预算起笔的地方
         .startPageDecoration(isEnabled: isStartPage, cornerRadius: 22, seed: 7, showsTrim: budget == nil)
-        // 圣诞季框顶落雪、插冬青，框底挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
+        // 圣诞季框顶落雪、插冬青；框底要贴纸条，不挂彩灯。和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
         .christmasBoxDecoration(
             isEnabled: showsChristmas,
-            showsLights: true,
+            showsLights: false,
             boxInsets: decorationOutsets,
-            lightsDrop: lightsDrop,
             placement: .homeSummary
         )
-        // 豆子画在雪和彩灯上面，月初走到雪底下时也看得见
+        // 豆子画在雪上面，月初走到雪底下时也看得见
         .overlay {
             if let budget {
                 budgetInk(budget, layer: .bean)

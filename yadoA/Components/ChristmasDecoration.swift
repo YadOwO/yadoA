@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 圣诞装饰出现的日子：每年 12 月 13 日到次年 1 月 15 日（含两头），按设备当前时区的公历日期算。
 ///
-/// 季内首页汇总框、账户页汇总卡片挂上积雪、冬青和彩灯，会员印戴圣诞帽；图表页走势卡片落雪、插冬青；「我的」页头像戴圣诞帽。
+/// 季内首页汇总框、账户页汇总卡片和图表页走势卡片落雪、插冬青，账户页框底再挂彩灯；会员印戴圣诞帽；「我的」页头像戴圣诞帽。
 /// 每年自动出现、自动收起，不给用户开关。
 nonisolated enum ChristmasSeason {
     /// 开始的公历月、日。
@@ -535,9 +535,6 @@ private struct ChristmasBoxDecoration: ViewModifier {
     /// 当前视图比框本身多出来的边距，例如启动页装饰的 `StartPageDecorationLayout.outsets(isEnabled:)`。
     let boxInsets: EdgeInsets
 
-    /// 彩灯比框底线再低多少；框底下露出一张纸条时，灯改挂在纸条底边，不压纸条上的字。
-    let lightsDrop: CGFloat
-
     /// 位置，决定这次启动里还要不要播出场动画。
     let placement: ChristmasDecorationPlacement
 
@@ -557,13 +554,11 @@ private struct ChristmasBoxDecoration: ViewModifier {
         isEnabled: Bool,
         showsLights: Bool,
         boxInsets: EdgeInsets,
-        lightsDrop: CGFloat,
         placement: ChristmasDecorationPlacement
     ) {
         self.isEnabled = isEnabled
         self.showsLights = showsLights
         self.boxInsets = boxInsets
-        self.lightsDrop = lightsDrop
         self.placement = placement
         _isSettled = State(initialValue: ChristmasDecorationPlayback.hasPlayed(placement))
     }
@@ -609,10 +604,9 @@ private struct ChristmasBoxDecoration: ViewModifier {
                         .animation(.linear(duration: 0.22)) {
                             $0.opacity(isSettled ? 1 : 0)
                         }
-                        // 挂在纸条上时两头跟着纸条往里收
-                        .padding(.horizontal, lightsDrop > 0 ? 28 : 16)
-                        // 电线挂在框底线上，有纸条时挂在纸条底边
-                        .offset(y: 25 + lightsDrop)
+                        .padding(.horizontal, 16)
+                        // 电线挂在框底线上
+                        .offset(y: 25)
                         .padding(boxInsets)
                 }
             }
@@ -718,20 +712,17 @@ extension View {
     ///   - isEnabled: 是否显示。
     ///   - showsLights: 是否在框底挂彩灯。
     ///   - boxInsets: 当前视图比框本身多出来的边距；直接加在框上时不用传。
-    ///   - lightsDrop: 彩灯比框底线再低多少；框底下露出纸条时传纸条底边到框底线的距离。
     ///   - placement: 位置，决定这次启动里还要不要播出场动画。
     func christmasBoxDecoration(
         isEnabled: Bool,
         showsLights: Bool,
         boxInsets: EdgeInsets = EdgeInsets(),
-        lightsDrop: CGFloat = 0,
         placement: ChristmasDecorationPlacement
     ) -> some View {
         modifier(ChristmasBoxDecoration(
             isEnabled: isEnabled,
             showsLights: showsLights,
             boxInsets: boxInsets,
-            lightsDrop: lightsDrop,
             placement: placement
         ))
     }
@@ -751,7 +742,7 @@ extension View {
         RoundedRectangle(cornerRadius: 22)
             .stroke(Color.primary, lineWidth: 1.5)
             .frame(height: 100)
-            .christmasBoxDecoration(isEnabled: true, showsLights: true, placement: .homeSummary)
+            .christmasBoxDecoration(isEnabled: true, showsLights: true, placement: .accountsSummary)
         Circle()
             .fill(Color.primary)
             .frame(width: 96, height: 96)
