@@ -274,7 +274,7 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 
 【敲两下截图记账（会员）】
 · 付完款停在付款结果页，敲两下 iPhone 背面（或按操作按钮），后台自动记一笔，不用打开 App；通知告诉你记了哪一笔，点一下就能查看。
-· 识别方式二选一：本机识别不联网、不用 AI 点数，支持常见的付款结果页和账单详情页；AI 识别能认更多版式，每张消耗 AI 点数，需要登录、联网。
+· 先在手机上识别，不联网、不用 AI 点数；拿不准时才交给 AI，每张消耗 AI 点数，需要登录、联网，不想用可以关掉。
 · 截图不存进相册；同一张截图 24 小时内不会重复记，也不再扣点；手机锁着时要先解锁才会记。
 · 不开会员也能先试 10 次。
 
@@ -379,7 +379,7 @@ CRAFTED DESIGN & SILKY INTERACTION
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
 • On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
-• Read it on device (offline, no AI points) or with AI (uses AI points). Screenshots aren't saved to Photos.
+• Read on device first (offline, no AI points); AI helps only if unsure (uses points). Screenshots aren't saved to Photos.
 
 ACCOUNTS AND NET WORTH
 • Cash, debit cards, credit cards, virtual accounts, investments, debts and receivables in one view.
@@ -477,7 +477,7 @@ AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 
 【敲兩下截圖記帳（會員）】
 · 付完款停在付款結果頁，敲兩下 iPhone 背面（或按動作按鈕），背景自動記一筆，不用開啟 App；通知告訴你記了哪一筆，點一下就能查看。
-· 辨識方式二選一：本機辨識不連網、不用 AI 點數，支援常見的付款結果頁和帳單詳情頁；AI 辨識能認更多版式，每張消耗 AI 點數，需要登入、連網。
+· 先在手機上辨識，不連網、不用 AI 點數；拿不準時才交給 AI，每張消耗 AI 點數，需要登入、連網，不想用可以關掉。
 · 截圖不會存進相簿；同一張截圖 24 小時內不會重複記，也不再扣點；手機鎖著時要先解鎖才會記。
 · 不開會員也能先試 10 次。
 
@@ -576,7 +576,7 @@ CRAFTED DESIGN & SILKY INTERACTION
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
 • On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
-• Read it on device (offline, no AI points) or with AI (uses AI points). Screenshots aren't saved to Photos.
+• Read on device first (offline, no AI points); AI helps only if unsure (uses points). Screenshots aren't saved to Photos.
 
 ACCOUNTS AND NET WORTH
 • Cash, debit cards, credit cards, virtual accounts, investments, debts and receivables in one view.
@@ -1045,7 +1045,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 | 说着改、删、查 | 「改成 40」「删掉」「这个月花了多少」 | 同上，语音或芽豆助手里打字都行 | 要 | - [ ] |
 | 芽豆助手 | 点麦克风右边的键盘图标，在芽豆助手里打字 | 麦克风右边的键盘图标（无障碍标签叫「打字记账」），打开芽豆助手对话页 | 要；首次使用前有 AI 处理同意 | - [ ] |
 | 拍小票记账 | 拍张小票或从相册选一张图 | 芽豆助手输入框的「添加图片」，选「拍照」「从相册选择」或「粘贴图片」 | 要；拍照要真机 | - [ ] |
-| 截图记账（会员） | 标「（会员）」：付完款敲两下 iPhone 背面（或按操作按钮），后台自动记一笔；识别方式二选一，本机识别不联网、不用 AI 点数，AI 识别每张消耗 AI 点数 | 我的 › 记账设置 › 截图记账（`ScreenshotShortcutSetupView`，非会员标题旁有「会员」小标）；非会员也能进这一页看引导，每台设备能先免费记成 10 张（1.8 之后的版本起，次数只记在本机钥匙串），按钮下面写还剩几次；用完后按钮换成「开通会员后添加」，点了打开会员页，不弹示例演示；后台也不再记 | 不要（不登录也能开通会员；本机识别不用登录）；AI 识别要登录、联网、有 AI 点数；轻点背面要真机 | - [ ] |
+| 截图记账（会员） | 标「（会员）」：付完款敲两下 iPhone 背面（或按操作按钮），后台自动记一笔；先在手机上识别，不联网、不用 AI 点数，拿不准时才交给 AI（每张消耗 AI 点数，可以关掉） | 我的 › 记账设置 › 截图记账（`ScreenshotShortcutSetupView`，非会员标题旁有「会员」小标）；非会员也能进这一页看引导，每台设备能先免费记成 10 张（1.8 之后的版本起，次数只记在本机钥匙串），按钮下面写还剩几次；用完后按钮换成「开通会员后添加」，点了打开会员页，不弹示例演示；后台也不再记 | 不要（不登录也能开通会员；本机识别不用登录）；AI 识别要登录、联网、有 AI 点数；轻点背面要真机 | - [ ] |
 | 手动记账 | 基础记账不登录也能用 | 记账 Tab 右上角的「记一笔」 | 不要 | - [ ] |
 | 账户 | 现金、储蓄卡、信用卡、虚拟账户、投资、负债、债权 | 账户 Tab | 不要 | - [ ] |
 | 净资产 | 账户页汇总净资产（不需要会员） | 账户 Tab 顶部的汇总卡片 | 不要 | - [ ] |
