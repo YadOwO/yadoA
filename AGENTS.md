@@ -86,13 +86,14 @@
 - 首屏先给正事：记账页的提醒（订阅扣费、礼包、罐子）写在汇总框底下的小纸条上（`HomeHintSlip`），不另占一整行；新加提醒走 `HomeTopHint`，同时只写一样；每样都要能点「×」收起，也要有自己停下来的时候，收起后当天安静（`HomeHintDismissals`）。
 - 图表页的趋势图把最高那天画到顶；个别特别大的日子断开画、旁边写真实金额，规则在 `ChartTrendScale`。
 - 收紧一级页面的间距前，先对照框上的装饰：胶带、垫纸和缝线（启动页）、会员印、预算的豆子、节日皮肤的装饰和帽子都伸出框外，各占多少在 `StartPageDecorationLayout`、`SkinDecorationLayout`。圣诞的彩灯只挂账户页；记账页框底要贴纸条，不挂。
+- 列表的行（`List`）和滚动视图的顶边会裁掉伸出去的内容。有东西伸出框外时，行的上下边距要整个放得下它，出场动画多弹的那一截也算；不要只看它画得对不对，要放进真的列表里看有没有缺一截。
 
 ## 节日皮肤
 
 - 显示哪个皮肤、到哪天由管理后台（yado_console「皮肤」）指定，美国和大陆两台服务器分开设；什么都没选就什么都不显示。App 里不写日期，也不给用户开关。
 - 皮肤画在 App 里，后台只能选已经画好的：`AppSkin` 的代号要和 yado_hub `modules/skins/schemas.ts` 的 `SKIN_IDS`、yado_console `modules/skins/api.ts` 一致，发布后不能改名。
 - App 打开、回到前台时问一次（`AppSkinStore`），记在本机；没联网用上次的，从没问到过、不认识代号、过了最后一天都不显示。
-- 页面只读环境值 `appSkin`，用 `skinBoxDecoration`、`skinAvatarHat` 挂装饰。加新皮肤：`AppSkin` 加一项，在 `SkinDecoration.swift` 里补上框顶、帽子和占的位置，颜色只用 `DecorationPalette` 和账本红、绿。
+- 页面只读环境值 `appSkin`，用 `skinBoxDecoration`、`skinAvatarHat` 挂装饰。加新皮肤：`AppSkin` 加一项，在 `SkinDecoration.swift` 里补上框顶、帽子和占的位置（`listRowInsets(for:)` 留少了 `AppSkinTests` 会报错），颜色只用 `DecorationPalette` 和账本红、绿。
 - 开发时在「开发 › 外观」里固定用某一个看样子；UI 测试加启动参数 `--ui-testing-skin-<代号>`。
 
 ## 更新说明与升级介绍
