@@ -436,7 +436,7 @@ struct ProfileView: View {
         .overlay(alignment: .topLeading) { checkInOverlay }
     }
 
-    /// 头像上面的留白；有皮肤时多留一点，帽子不会伸到导航栏底下。
+    /// 头像上面的留白；有没有皮肤都一样。
     private var headerTopPadding: CGFloat {
         10
     }

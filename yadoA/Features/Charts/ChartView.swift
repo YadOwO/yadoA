@@ -668,6 +668,7 @@ private struct ChartSummaryHeader: View {
 private struct ChartTrendCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.appSkin) private var skin
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// 当前周期的完整展示投影。
     let chart: ChartOverviewPresentation
@@ -683,6 +684,9 @@ private struct ChartTrendCard: View {
 
     /// 整张图的高度；没有记录时也占这么高，切换周期时卡片不跳。
     private var chartHeight: CGFloat { Self.plotHeight + labelHeight * 2 }
+
+    /// 框上挂哪个皮肤的装饰；无障碍大字号下上面的切换会换行、没有空当，和首页一样不挂。
+    private var boxSkin: AppSkin? { dynamicTypeSize.isAccessibilitySize ? nil : skin }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -710,7 +714,7 @@ private struct ChartTrendCard: View {
                 )
         }
         // 有皮肤时框顶放装饰；框底不挂东西，下面紧挨着分类统计
-        .skinBoxDecoration(skin, showsBottom: false, placement: .chartsTrend)
+        .skinBoxDecoration(boxSkin, showsBottom: false, placement: .chartsTrend)
         // 换了周期、时间、收支类型或流水变了以后，旧的选中点可能不在新的折线上，统一清掉。
         // 时间桶和金额都在 points 里，周期和时间变了桶就变，流水变了金额就变；
         // 收支两边金额恰好相同（例如全是零）时 points 不变，所以收支类型单独看。
