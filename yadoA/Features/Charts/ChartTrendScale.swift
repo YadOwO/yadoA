@@ -33,23 +33,53 @@ struct ChartTrendScale: Equatable {
     ///
     /// - Parameter points: 周期内的全部点。
     init(points: [ChartPointPresentation]) {
-        let ranked = points
-            .map { (bucket: $0.bucketValue, amount: $0.amount.doubleValue) }
-            .filter { $0.amount > 0 }
-            .sorted { $0.amount == $1.amount ? $0.bucket < $1.bucket : $0.amount > $1.amount }
-        let cutCount = (1...Self.maxCutCount).last { count in
-            ranked.count >= count + Self.minRemainingCount
-                && ranked[count - 1].amount >= ranked[count].amount * Self.cutRatio
-        } ?? 0
+        let ranked = Self.ranked(points)
+        let cutCount = Self.cutCount(in: ranked)
 
         if cutCount > 0 {
             top = ranked[cutCount].amount * Self.cutHeadroom
         } else {
             top = ranked.first?.amount ?? 1
         }
-        bottom = min(0, points.map { $0.amount.doubleValue }.min() ?? 0)
+        let lowest = points.map { $0.amount.doubleValue }.min() ?? 0
+        bottom = min(0, lowest)
         cutBuckets = ranked.prefix(cutCount).map { $0.bucket }
         labeledBuckets = ranked.prefix(max(cutCount, 1)).map { $0.bucket }
+    }
+
+    /// 排好序的一天（年视图为一个月）。
+    private struct RankedBucket {
+        /// 时间桶标识。
+        let bucket: Int
+
+        /// 金额。
+        let amount: Double
+    }
+
+    /// 有金额的点按金额从大到小排，一样大时早的在前。
+    private static func ranked(_ points: [ChartPointPresentation]) -> [RankedBucket] {
+        var buckets: [RankedBucket] = []
+        for point in points {
+            let amount = point.amount.doubleValue
+            guard amount > 0 else { continue }
+            buckets.append(RankedBucket(bucket: point.bucketValue, amount: amount))
+        }
+        buckets.sort { lhs, rhs in
+            if lhs.amount == rhs.amount { return lhs.bucket < rhs.bucket }
+            return lhs.amount > rhs.amount
+        }
+        return buckets
+    }
+
+    /// 最大的几天要断开画；不用断开时为 0。
+    private static func cutCount(in ranked: [RankedBucket]) -> Int {
+        var result = 0
+        for count in 1...maxCutCount {
+            guard ranked.count >= count + minRemainingCount else { break }
+            let threshold = ranked[count].amount * cutRatio
+            if ranked[count - 1].amount >= threshold { result = count }
+        }
+        return result
     }
 
     /// 一个点画在多高；断开的日子停在顶上。
