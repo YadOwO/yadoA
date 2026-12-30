@@ -35,6 +35,14 @@ struct DeveloperGuidesView: View {
                     AppToastCenter.shared.show(.success(text("developer.budget.done")))
                 }
                 .accessibilityIdentifier("developer-budget-move-bean")
+
+                // 「我的」页四个图标当作上个月看过，最近一周自动记的账当作没看过；回到「我的」、点进两页各重放一遍
+                Button(text("developer.profile.replayIcons")) {
+                    ProfileToolsLook.resetForTesting()
+                    RecurringEntryNews.resetForTesting()
+                    AppToastCenter.shared.show(.success(text("developer.budget.done")))
+                }
+                .accessibilityIdentifier("developer-profile-replay-icons")
             }
 
             Section(text("developer.section.popups")) {

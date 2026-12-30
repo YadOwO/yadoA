@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import yadoA
 
-/// 「我的」页田字格下面的小字：账单、预算、订阅、周期记账各写什么。
+/// 「我的」页账单、预算、订阅、周期记账四个图标的现状，读屏各念什么。
 @Suite("我的页常用四项")
 @MainActor
 struct ProfileToolsPresentationTests {
@@ -103,7 +103,6 @@ struct ProfileToolsPresentationTests {
     func budgetPercentRoundsDown() throws {
         let partial = try Self.notes(transactions: [Self.expense(676, day: 20_261_210)], budgets: [Self.budget(1_000)])
         #expect(partial.budget.text == "用了 67%")
-        #expect(!partial.budget.isWarning)
 
         let almost = try Self.notes(transactions: [Self.expense(999.5, day: 20_261_210)], budgets: [Self.budget(1_000)])
         #expect(almost.budget.text == "用了 99%")
@@ -112,11 +111,13 @@ struct ProfileToolsPresentationTests {
         #expect(exact.budget.text == "用了 100%")
     }
 
-    @Test("花超了写「已花超」并标红")
+    @Test("花超了说超了百分之几，往上取整；只超一点点不说成 0%")
     func budgetOver() throws {
-        let notes = try Self.notes(transactions: [Self.expense(1_000.01, day: 20_261_210)], budgets: [Self.budget(1_000)])
-        #expect(notes.budget.text == "已花超")
-        #expect(notes.budget.isWarning)
+        let slightly = try Self.notes(transactions: [Self.expense(1_000.01, day: 20_261_210)], budgets: [Self.budget(1_000)])
+        #expect(slightly.budget.text == "超了 1%")
+
+        let fifth = try Self.notes(transactions: [Self.expense(1_250, day: 20_261_210)], budgets: [Self.budget(1_000)])
+        #expect(fifth.budget.text == "超了 25%")
     }
 
     @Test("只给分类设了预算、没设总预算时，按没设算")

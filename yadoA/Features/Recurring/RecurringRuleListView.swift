@@ -204,6 +204,9 @@ enum RecurringRuleListPresentation {
 }
 
 /// “我的 › 周期记账”：查看、新建、修改、暂停和删除周期记账规则。
+///
+/// 今天自动记的、上次看过之后自动记的排在最上面一组。上次之后才记的那几行，进来时依次写红勾、标红，再褪回墨色，
+/// 和首页新记一笔一样，指出刚才是哪几条规则记了账；「我的」页图标上的红勾随后收起（见 `RecurringEntryNews`）。
 struct RecurringRuleListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.locale) private var locale
@@ -213,6 +216,17 @@ struct RecurringRuleListView: View {
     @Query private var accounts: [Account]
     @Query private var categories: [BookkeepingCategory]
     @Query private var subscriptions: [UserSubscription]
+    /// 最近一周自动记的账。
+    @Query private var automaticEntries: [AccountTransaction]
+
+    /// 上次看这一页的时刻。
+    @AppStorage(RecurringEntryNews.recurringSeenKey) private var seenAt = 0.0
+
+    /// 进来时还没看过的几笔；留到离开这一页，看着的时候那一组不会忽然散掉。
+    @State private var unseenEntryIDs: Set<UUID> = []
+
+    /// 正要写红勾的规则，按写的先后排。
+    @State private var markedRuleIDs: [UUID] = []
 
     /// 正在打开的新建或编辑页。
     @State private var editSeed: RecurringRuleEditSeed?
@@ -238,6 +252,10 @@ struct RecurringRuleListView: View {
     /// 最近一次操作是否失败。
     @State private var isOperationFailed = false
 
+    init() {
+        _automaticEntries = Query(RecurringEntryNews.descriptor(now: .now, calendar: .current))
+    }
+
     /// 存储中的分类设置与预置默认值合并后的目录。
     private var catalog: BookkeepingCategoryCatalog {
         BookkeepingCategoryCatalog(categories: categories)
@@ -260,6 +278,19 @@ struct RecurringRuleListView: View {
                 list(rows)
             }
         }
+        .onAppear(perform: noteUnseenEntries)
+        // 全部写完褪色以后才算看过。宽屏两栏时「我的」一直在左边，图标上的红勾这时才淡掉；
+        // 顺便清空：行滑出屏幕再滑回来时会重新出现，不能再写一遍
+        .task(id: markedRuleIDs) {
+            guard !markedRuleIDs.isEmpty else { return }
+            let duration = RecurringRuleRow.Mark.totalDuration(count: markedRuleIDs.count)
+            guard (try? await Task.sleep(for: .seconds(duration))) != nil else { return }
+            markedRuleIDs = []
+            seenAt = Date.now.timeIntervalSince1970
+        }
+        // 离开时也算看过，回到「我的」正好看见图标上的红勾淡掉；
+        // 在这一页新建的规则当天就记了一笔、看着的时候又补记了，也都算
+        .onDisappear { seenAt = Date.now.timeIntervalSince1970 }
         .paperPage()
         .navigationTitle(text("recurring.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -310,9 +341,36 @@ struct RecurringRuleListView: View {
         )
     }
 
-    /// 规则列表。
+    /// 进来时记下哪几笔还没看过，让它们写红勾；从下一页返回时已经算看过，没有新的，不会重放。
+    private func noteUnseenEntries() {
+        let now = Date.now
+        let entries = RecurringEntryNews.entries(from: automaticEntries)
+        let unseen = Set(
+            RecurringEntryNews.unseen(entries, seenAt: seenAt, now: now, calendar: calendar).map(\.id)
+        )
+        unseenEntryIDs.formUnion(unseen)
+        // 没有新的就清空：从下一页返回时各行会重新出现，不能再写一遍
+        markedRuleIDs = RecurringNewsGroup(
+            entries: entries.filter { unseen.contains($0.id) },
+            unseenIDs: unseen,
+            ruleIDs: Set(rules.map(\.id)),
+            now: now,
+            calendar: calendar
+        ).ruleIDs
+    }
+
+    /// 规则列表：刚自动记过的单独排在最上面，其余照旧。
     private func list(_ rows: [RecurringRuleRowPresentation]) -> some View {
-        List {
+        let news = RecurringNewsGroup(
+            entries: RecurringEntryNews.entries(from: automaticEntries),
+            unseenIDs: unseenEntryIDs,
+            ruleIDs: Set(rows.map(\.id)),
+            now: .now,
+            calendar: calendar
+        )
+        let newsRows = news.ruleIDs.compactMap { id in rows.first { $0.id == id } }
+        let otherRows = rows.filter { news.counts[$0.id] == nil }
+        return List {
             if isAtFreeLimit {
                 Section {
                     MembershipLimitCard(kind: .recurringRules)
@@ -321,10 +379,29 @@ struct RecurringRuleListView: View {
                         .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
                 }
             }
+            if !newsRows.isEmpty {
+                Section {
+                    ForEach(Array(newsRows.enumerated()), id: \.element.id) { index, row in
+                        rowView(row, recordedCount: news.counts[row.id] ?? 1)
+                            .ledgerRow(seed: 440 + UInt64(index), showsRule: index != newsRows.count - 1)
+                    }
+                } header: {
+                    groupHeader(AccountLocalization.formatted(
+                        news.isAllToday ? "recurring.news.today" : "recurring.news.recent",
+                        value: news.total.formatted(.number.locale(locale)),
+                        locale: locale
+                    ))
+                    .accessibilityIdentifier("recurring-news-header")
+                }
+            }
             Section {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                ForEach(Array(otherRows.enumerated()), id: \.element.id) { index, row in
                     rowView(row)
-                        .ledgerRow(seed: 400 + UInt64(index), showsRule: index != rows.count - 1)
+                        .ledgerRow(seed: 400 + UInt64(index), showsRule: index != otherRows.count - 1)
+                }
+            } header: {
+                if !newsRows.isEmpty, !otherRows.isEmpty {
+                    groupHeader(text("recurring.news.rest"))
                 }
             } footer: {
                 Text(text("recurring.list.footer"))
@@ -333,6 +410,14 @@ struct RecurringRuleListView: View {
         .contentMargins(.top, 4, for: .scrollContent)
         // 宽屏（iPad、iPhone Duo 两栏的右栏）收窄成阅读宽度居中，不铺满整栏
         .readableListWidth()
+    }
+
+    /// 一组的小标题，和其他纸面页面的分组标题一样用衬线小字。
+    private func groupHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(.subheadline, design: .serif, weight: .medium))
+            .foregroundStyle(.secondary)
+            .textCase(nil)
     }
 
     /// 订阅自动记账建的规则：规则 UUID 对应订阅 UUID。
@@ -344,8 +429,15 @@ struct RecurringRuleListView: View {
     }
 
     /// 一条规则：点开编辑，左滑暂停或删除，长按有同样的操作；订阅建的规则点开的是那条订阅的详情。
-    private func rowView(_ row: RecurringRuleRowPresentation) -> some View {
-        Button {
+    ///
+    /// - Parameters:
+    ///   - row: 展示数据。
+    ///   - recordedCount: 刚自动记了几笔；不止一笔时写在副行最前面。
+    private func rowView(_ row: RecurringRuleRowPresentation, recordedCount: Int = 0) -> some View {
+        let mark = markedRuleIDs.firstIndex(of: row.id).map {
+            RecurringRuleRow.Mark(order: $0, count: markedRuleIDs.count)
+        }
+        return Button {
             if let subscriptionID = row.subscriptionID {
                 if let openSubscriptionDetail {
                     openSubscriptionDetail(subscriptionID)
@@ -357,7 +449,7 @@ struct RecurringRuleListView: View {
             guard let rule = rules.first(where: { $0.id == row.id }) else { return }
             editSeed = RecurringRuleEditSeed.edit(rule, catalog: catalog)
         } label: {
-            RecurringRuleRow(row: row)
+            RecurringRuleRow(row: row, mark: mark, recordedCount: recordedCount)
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -436,37 +528,132 @@ struct RecurringRuleListView: View {
 }
 
 /// 一条规则的纸面样式：与流水行一致，暂停和已结束的变淡，不可用的提示用账本红。会员功能演示也用它画示例规则。
+///
+/// 刚自动记过、用户还没看过的（`mark`）和首页新记一笔一样：图标位置写出一笔对勾，整行标红，停一会儿再褪回墨色。
 struct RecurringRuleRow: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 这一行在依次落勾的几行里排第几。
+    struct Mark: Equatable {
+        /// 第几个落笔，从 0 数起。
+        let order: Int
+
+        /// 一共几行要落勾；全部写完以后一起褪色。
+        let count: Int
+
+        /// 前一行开始写以后，隔多久写下一行。
+        private static let stride = 0.21
+
+        /// 最多错开几行；一次补记了很多条时，后面的一起写，不让人干等。
+        private static let maxSteps = 6
+
+        /// 进页面后多久落笔：等推入的转场走完。
+        var writeDelay: Double { 0.52 + Double(min(order, Self.maxSteps)) * Self.stride }
+
+        /// 写完以后多久褪色：等最后一行写完，再停一会儿。
+        var settleDelay: Double {
+            let last = Double(min(count - 1, Self.maxSteps)) * Self.stride
+            let own = Double(min(order, Self.maxSteps)) * Self.stride
+            return last - own + 1.3
+        }
+
+        /// 从进页面到全部褪完一共多久。
+        static func totalDuration(count: Int) -> Double {
+            let last = Mark(order: count - 1, count: count)
+            return last.writeDelay + 0.3 + last.settleDelay + 1.2
+        }
+
+        /// 落笔时震不震：只震错开写的那几行。
+        var playsHaptic: Bool { order < Self.maxSteps }
+    }
+
     /// 展示数据。
     let row: RecurringRuleRowPresentation
 
+    /// 要不要写红勾；为空时保持默认样式。
+    var mark: Mark?
+
+    /// 刚自动记了几笔；不止一笔时写在副行最前面。
+    var recordedCount = 0
+
+    /// 图标位置那笔对勾的书写进度。
+    @State private var tickProgress: CGFloat = 0
+
+    /// 是否正标着红。
+    @State private var isMarked = false
+
+    /// 副行：每天记的规则隔几天没开 App 会一次补好几笔，先写记了几笔。
+    private var subtitle: String {
+        guard recordedCount > 1 else { return row.subtitle }
+        let recorded = AccountLocalization.formatted(
+            "recurring.row.recorded_count", value: recordedCount.formatted(.number.locale(locale)), locale: locale
+        )
+        return "\(recorded) · \(row.subtitle)"
+    }
+
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: row.symbolName)
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 38, height: 38)
-                .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: row.id.handDrawnSeed))
-                .accessibilityHidden(true)
+            ZStack {
+                Image(systemName: row.symbolName)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.accentColor)
+                    .opacity(isMarked ? 0 : 1)
+                HandDrawnTick(progress: tickProgress)
+                    .frame(width: 24)
+                    .opacity(isMarked ? 1 : 0)
+            }
+            .frame(width: 38, height: 38)
+            .background(
+                isMarked ? Color(.ledgerRed).opacity(0.12) : Color.accentColor.opacity(0.08),
+                in: HandDrawnBlob(seed: row.id.handDrawnSeed)
+            )
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
                     .font(.body.weight(.medium))
-                    .foregroundStyle(Color.primary)
-                Text(row.subtitle)
+                    .foregroundStyle(isMarked ? Color(.ledgerRed) : Color.primary)
+                Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(row.status == .unavailable ? Color(.ledgerRed) : Color.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(row.formattedAmount)
                 .font(.system(.body, design: .serif).monospacedDigit())
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(isMarked ? Color(.ledgerRed) : Color.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 .layoutPriority(1)
         }
-        .opacity(row.status == .paused || row.status == .finished ? 0.55 : 1)
+        // 正标红时不变淡：记完最后一期就结束的规则，也要看得清是它
+        .opacity(!isMarked && (row.status == .paused || row.status == .finished) ? 0.55 : 1)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .task(id: mark) { await playMark() }
+    }
+
+    /// 等转场走完、轮到自己时落笔，整行标红；全部写完后停一会儿，一起褪回墨色。
+    ///
+    /// 减弱动态效果时对勾直接写完；颜色渐变不涉及位移，照样保留。
+    private func playMark() async {
+        guard let mark else { return }
+        // 中途滑走、离开这一页时直接回到墨色，不留半截
+        defer {
+            if isMarked { isMarked = false }
+        }
+        tickProgress = 0
+        guard await pause(mark.writeDelay) else { return }
+        withAnimation(.easeOut(duration: 0.18)) { isMarked = true }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { tickProgress = 1 }
+        guard await pause(0.3) else { return }
+        if mark.playsHaptic { AppHaptics.play(.tap) }
+        guard await pause(mark.settleDelay) else { return }
+        withAnimation(.easeInOut(duration: reduceMotion ? 0.6 : 1.1)) { isMarked = false }
+    }
+
+    /// 等一会儿；行被回收或离开这一页时返回 `false`。
+    private func pause(_ seconds: Double) async -> Bool {
+        (try? await Task.sleep(for: .seconds(seconds))) != nil
     }
 }

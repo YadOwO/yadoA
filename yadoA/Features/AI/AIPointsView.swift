@@ -4,7 +4,7 @@ import UIKit
 
 /// “我的 › AI 点数”：当前余额、充值，点数明细、模型和隐私设置的入口，以及扣点规则。
 ///
-/// 内容按用途分组：余额卡片下先是充值（`AIPointsPurchaseSection`，登录后且有可买的商品时才出现），再是点数明细（`AICreditEntriesView`），再是快捷语音的模型（`AIModelTierView`），
+/// 内容按用途分组：余额卡片下先是每日签到（`CheckInView`），再是充值（`AIPointsPurchaseSection`，登录后且有可买的商品时才出现），再是点数明细（`AICreditEntriesView`），再是快捷语音的模型（`AIModelTierView`），
 /// 然后是隐私与数据（“AI 记账说明”和「帮忙改进 AI」的说明较长，各自单独一页 `AIProcessingConsentView`、`AIImproveView`；清空本机对话记录就地完成），最后是扣点规则。
 /// 点数分好几批、到期时间不同时，余额下的到期提示可以点开，进入到期明细（`AIPointLotsView`）。
 /// AI 对话的模型在聊天页的输入栏里单独选，本页不显示；余额是否够用、切换档位的提示都按快捷语音所用的档位算。
@@ -46,6 +46,7 @@ struct AIPointsView: View {
                 balanceCard
 
                 if authStore.isAuthenticated {
+                    checkInSection
                     AIPointsPurchaseSection()
                     entriesSection
                     tierSection
@@ -71,6 +72,8 @@ struct AIPointsView: View {
             await shop?.refresh()
         }
         .task(id: authStore.isAuthenticated) { await points?.refresh() }
+        // 签到那一行要写连签天数和没开的礼包；只刷新状态，不自动签到
+        .task(id: authStore.isAuthenticated) { await points?.refreshCheckInStatus() }
         // 「帮忙改进 AI」的赠点领过没有，行尾要写；查到过就不再查。开关开着而之前没领到的，这里补领
         .task(id: authStore.isAuthenticated) { await refreshImproveGift() }
         // 商品列表和补传没结束的交易与余额并行，StoreKit 慢不拖住余额显示
@@ -264,6 +267,36 @@ struct AIPointsView: View {
         .buttonBorderShape(.capsule)
         .disabled(authStore.isBusy)
         .accessibilityIdentifier("ai-points-sign-in")
+    }
+
+    // MARK: - 每日签到
+
+    /// 每日签到入口：行尾有没开的礼包时用礼包主色写礼包数，否则写连签天数，还没签过时写「每天领点数」。
+    private var checkInSection: some View {
+        let gifts = points?.unopenedGifts ?? []
+        let streak = points?.checkInStatus?.streak ?? 0
+        let value = if !gifts.isEmpty {
+            AccountLocalization.formatted(
+                "checkIn.row.gifts", value: gifts.count.formatted(.number.locale(locale)), locale: locale
+            )
+        } else if streak > 0 {
+            AccountLocalization.formatted(
+                "checkIn.row.streak", value: streak.formatted(.number.locale(locale)), locale: locale
+            )
+        } else {
+            text("profile.tools.checkIn.empty")
+        }
+        return ProfileSettingsSection(nil, seed: "ai.checkIn") {
+            NavigationLink(value: ProfileRoute.checkIn) {
+                ProfileSettingsRow(
+                    titleKey: "checkIn.title",
+                    symbol: gifts.isEmpty ? "calendar.badge.checkmark" : "gift",
+                    value: value,
+                    valueTint: gifts.first?.tier.tint
+                )
+            }
+            .accessibilityIdentifier("ai-points-check-in")
+        }
     }
 
     // MARK: - 点数明细

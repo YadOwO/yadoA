@@ -104,6 +104,10 @@ struct yadoAApp: App {
                 }
                 // 首页预算框画过哪个月、预算页手势提示看过没有，隔离启动时都当作第一次。
                 HomeBudgetFrameStore.resetTipsForTesting()
+                // 「我的」页图标画成过什么样、周期记账和订阅两页什么时候看过，同样当作第一次。
+                for key in [ProfileToolsLook.storageKey, RecurringEntryNews.recurringSeenKey, RecurringEntryNews.subscriptionSeenKey] {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
                 // 启动页面偏好同样存在 UserDefaults 里，隔离启动时恢复为记账页，保证自动化落点与 Tab 顺序稳定。
                 UserDefaults.standard.removeObject(forKey: AppStartPage.storageKey)
                 // 首次引导会盖住首页，自动化默认跳过；显式传入参数时从头演示引导

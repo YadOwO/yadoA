@@ -497,16 +497,18 @@ final class IPadSurveyUITests: XCTestCase {
     /// 签到：进「每日签到」页，点页顶的签到气泡，等庆祝动画停下来的样子；再截签到页。
     ///
     /// 「我的」页左栏在 iPad 两栏下比较窄，头部签到气泡的 `sideGap >= 72` 不一定满足，页头可能不显示气泡，
-    /// 因此先点「每日签到」入口进 CheckInView（那里的气泡没有这个宽度限制）再签到。
+    /// 因此先从 AI 点数页的「每日签到」进 CheckInView（那里的气泡没有这个宽度限制）再签到。
     @MainActor
     func testCheckInScene() throws {
         let app = launch(["--appstore-scene", "checkin"])
-        let entry = app.buttons["profile-check-in-entry"].firstMatch
+        let points = app.buttons["profile-ai-points"].firstMatch
+        let entry = app.buttons["ai-points-check-in"].firstMatch
         guard waitExists(app.buttons["profile-bills"].firstMatch, timeout: 15) else {
             note("19-check-in", "我的页没有加载出来")
             return
         }
-        guard scrollToHittable(entry, in: app, side: .sidebar, page: "19-check-in"),
+        guard scrollToHittable(points, in: app, side: .sidebar, page: "19-check-in"),
+              tapAndWait(page: "19-check-in", source: points, target: entry, in: app),
               tapAndWait(
                   page: "19-check-in",
                   source: entry,
@@ -519,7 +521,7 @@ final class IPadSurveyUITests: XCTestCase {
         shot("19-check-in-page", in: app)
 
         let badge = app.descendants(matching: .any)["profile-check-in"].firstMatch
-        // 屏幕矮（iPad mini）时为了点到「每日签到」左栏往下滚过，签到气泡在页顶，滚回去再找
+        // 屏幕矮（iPad mini）时为了点到「AI 点数」左栏往下滚过，签到气泡在页顶，滚回去再找
         if !waitHittable(badge, timeout: 2), let sidebar = bestScrollView(in: app, side: .sidebar) {
             for _ in 0..<4 where !(badge.exists && badge.isHittable) {
                 sidebar.swipeDown()

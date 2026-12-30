@@ -1,22 +1,19 @@
 import Foundation
 
-/// 「我的」页「账单、预算、订阅、周期记账」四格下面的小字：不点进去也知道现在什么情况。
+/// 「我的」页「账单、预算、订阅、周期记账」四个图标的现状，由读屏念出来；看得见的人看图标（`ProfileToolsLook`）。
 ///
-/// 只写笔数、个数和百分比，不写金额：「我的」页没有显示金额的开关，写了就等于绕过记账页的眼睛。
+/// 只说笔数、个数和百分比，不说金额：「我的」页没有显示金额的开关，说了就等于绕过记账页的眼睛。
 struct ProfileToolsPresentation: Equatable {
-    /// 一格下面的小字。
+    /// 一个图标的现状。
     struct Note: Equatable {
         /// 已本地化的文字。
         let text: String
-
-        /// 是否写成账本红；只有这个月花超了才是。
-        var isWarning = false
     }
 
     /// 账单：本月记了几笔，和账单页本月的笔数同一个口径。
     let bills: Note
 
-    /// 预算：用了百分之几；花超了只写「已花超」，超多少到预算页看。
+    /// 预算：用了百分之几；花超了说超了百分之几，和圆环画的一样。
     let budget: Note
 
     /// 订阅：还在用的几个，已取消的不算。
@@ -66,7 +63,7 @@ struct ProfileToolsPresentation: Equatable {
         )
     }
 
-    /// 数个数的小字；一个都没有时换成说明，不写「0 个」。
+    /// 数个数；一个都没有时换成说明，不说「0 个」。
     private static func countNote(_ count: Int, key: String, emptyKey: String, locale: Locale) -> Note {
         guard count > 0 else { return Note(text: AccountLocalization.string(emptyKey, locale: locale)) }
         return Note(text: AccountLocalization.formatted(
@@ -74,15 +71,18 @@ struct ProfileToolsPresentation: Equatable {
         ))
     }
 
-    /// 总预算的小字；没设总预算时写「还没设」。
+    /// 总预算；没设总预算时说「还没设」。
     ///
-    /// 百分比往下取整：还差一点没花完时不会写成 100%。
+    /// 用了多少往下取整，还差一点没花完时不会说成 100%；超了多少往上取整，只超一点点也不会说成 0%。
     private static func budgetNote(_ status: BudgetMonthStatus?, locale: Locale) -> Note {
         guard let status else {
             return Note(text: AccountLocalization.string("profile.tools.budget.empty", locale: locale))
         }
         guard !status.isOver else {
-            return Note(text: AccountLocalization.string("profile.tools.budget.over", locale: locale), isWarning: true)
+            let over = (status.spentFraction - 1).formatted(
+                .percent.precision(.fractionLength(0)).rounded(rule: .up).locale(locale)
+            )
+            return Note(text: AccountLocalization.formatted("profile.tools.budget.over", value: over, locale: locale))
         }
         let percent = status.spentFraction.formatted(
             .percent.precision(.fractionLength(0)).rounded(rule: .down).locale(locale)

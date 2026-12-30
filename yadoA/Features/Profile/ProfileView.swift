@@ -1,13 +1,16 @@
 import SwiftData
 import SwiftUI
 
-/// “我的”Tab 根页面：页头承载登录身份，下面依次是会员入口、常用四项的田字格（`ProfileLedgerTools`）、
-/// 并排的 AI 点数和每日签到、三个设置入口、意见反馈和更多芽豆产品。
+/// “我的”Tab 根页面，尽量安静、一屏看完：页头承载登录身份，下面两个手绘框，一框是账单、预算、订阅、周期记账四个图标
+/// （`ProfileLedgerTools`），一框是 AI 点数、数据与同步、记账设置、设置和意见反馈。没开会员的人中间多一张开通会员的卡片。
+///
+/// 现状由图标自己说，不另外写字：同步看云里有没有勾，预算看圆环还剩多少，有新回复亮红点，有没开的礼包时 AI 点数的星星换成礼盒。
 ///
 /// 页头的签到气泡登录后第一次出现时，从气泡弹出签到引导（`CheckInGuideCard`），每个账号只弹一次。
-/// 签到成功后「+N 点」从气泡飞到「AI 点数」那一格，「AI 点数」「每日签到」两格的数字从签到前滚到新值（`CheckInRewardToken`）；
+/// 签到成功后「+N 点」从气泡飞到「AI 点数」那一行，行尾的点数从签到前滚到新值（`CheckInRewardToken`）；
 /// 签到得到连签礼包时，这段动画结束后直接弹出开礼包的整屏（`CheckInGiftOpeningView`）。
 ///
+/// 每日签到页的入口在 AI 点数页，更多芽豆产品在「设置」的「关于」里。
 /// 设一次就很少再动的项目按用途收进三个二级页：记账怎么记在 `BookkeepingSettingsView`，数据存在哪、怎么导入导出在
 /// `DataSettingsView`，语言、外观、密码锁、账号和协议在 `SettingsView`。已停用账户由“账户”Tab 承载。
 /// 进入二级页面都走路径导航（见 `ProfileRoute`），根导航据此判断是否显示语音入口；
@@ -16,7 +19,7 @@ struct ProfileView: View {
     @Environment(\.locale) private var locale
     /// 全局登录状态；登录与否只影响页头身份，不影响本地账本。
     @Environment(AuthStore.self) private var authStore
-    /// 会员：页首的会员入口用；没注入时不显示入口。
+    /// 会员：名字下面那行会员身份和开通会员的卡片用；没注入时都不显示。
     @Environment(MembershipStore.self) private var membership: MembershipStore?
     @Environment(\.showsChristmasDecoration) private var showsChristmas
     /// 整屏登录页的展示状态。
@@ -29,7 +32,7 @@ struct ProfileView: View {
     @Environment(AIPointsShop.self) private var aiPointsShop: AIPointsShop?
     /// 意见反馈的未读回复数；预览中没有注入时为 nil。
     @Environment(FeedbackStore.self) private var feedback: FeedbackStore?
-    /// 芽豆系列的产品目录；预览中没有注入时为 nil。
+    /// 芽豆系列的产品目录；这里只负责刷新，「更多芽豆产品」入口在设置页的「关于」。预览中没有注入时为 nil。
     @Environment(SeriesCatalogStore.self) private var seriesCatalog: SeriesCatalogStore?
     /// 数据联动状态；这里只负责刷新，「数据联动」入口在「数据与同步」页。预览中没有注入时为 nil。
     @Environment(DataLinkStore.self) private var dataLinks: DataLinkStore?
@@ -63,8 +66,11 @@ struct ProfileView: View {
     /// 正在开的礼包，非空时弹出开礼包的整屏。
     @State private var openingGift: AICheckInGift?
 
-    /// 签到期间按住不变的「AI 点数」「每日签到」两格的小字，等奖励飞到再依次放开；为 nil 时都显示最新值。
-    @State private var heldRewardRows: CheckInHeldRows?
+    /// 是否打开会员页；挂在整页上，不挂在开通会员的卡片上：开通后那张卡片就没有了，挂在它上面的会员页会跟着被关掉。
+    @State private var isMembershipPresented = false
+
+    /// 签到期间按住不变的「AI 点数」行尾，等奖励飞到再放开；为 nil 时显示最新值。
+    @State private var heldPoints: CheckInHeldPoints?
 
     /// 气泡庆祝结束、要飞到「AI 点数」行的点数；由滚动视图那一层接手启动飞行，接手后清空。
     @State private var departingReward: Int?
@@ -75,85 +81,38 @@ struct ProfileView: View {
     /// 飞行和放开数字的整段流程是否在进行；进行中时这次得到的礼包等流程结束再弹。
     @State private var isRewardSequenceRunning = false
 
-    /// 刚放开、正用账本绿提示的格子。
-    @State private var highlightedRewardRows: Set<CheckInRewardRow> = []
+    /// 点数刚放开、正用账本绿提示。
+    @State private var isPointsHighlighted = false
 
     /// 签到气泡中心在滚动内容里的位置，飞行的起点。
     @State private var checkInBubbleCenter: CGPoint?
 
-    /// 「AI 点数」一格在滚动内容里的位置，飞行的终点在它的小字附近。
-    @State private var pointsCellFrame: CGRect?
+    /// 「AI 点数」一行在滚动内容里的位置，飞行的终点在它行尾的点数上。
+    @State private var pointsRowFrame: CGRect?
 
-    /// 「AI 点数」「每日签到」两格是否基本都在屏幕上；不在时先滚过去再飞。
-    @State private var areRewardRowsVisible = true
+    /// 「AI 点数」一行是否基本都在屏幕上；不在时先滚过去再飞。
+    @State private var isPointsRowVisible = true
 
     /// 滚动内容的命名坐标空间：气泡、「AI 点数」行和飞行的小签都按它定位。
     nonisolated static let contentCoordinateSpace = "profile.content"
 
-    /// 「AI 点数」「每日签到」所在分组的滚动标识。
-    nonisolated static let rewardRowsID = "profile.rewardRows"
+    /// 「AI 点数」一行的滚动标识。
+    nonisolated static let pointsRowID = "profile.pointsRow"
 
     var body: some View {
         ScrollViewReader { scrollProxy in
             ScrollView {
-                VStack(spacing: ProfileSettingsLayout.sectionSpacing) {
+                VStack(spacing: ProfileSettingsLayout.rootSectionSpacing) {
                     profileHeader
 
-                    // 会员入口：允许联网后显示，不登录也能开通；本环境没开放会员购买时只给已经是会员的人看
-                    if isNetworkAllowed, let membership, membership.isPurchaseEnabled || membership.isMember {
-                        MembershipProfileCard()
+                    // 开通会员的卡片：允许联网后显示，不登录也能开通；已经是会员的看名字下面那一行
+                    if isNetworkAllowed, let membership, membership.isPurchaseEnabled, !membership.isMember {
+                        MembershipProfileCard { isMembershipPresented = true }
                     }
 
-                    ProfileLedgerTools()
+                    ProfileLedgerTools(isVisible: isVisible)
 
-                    // 离线模式（没同意隐私政策）下 AI 和反馈都要联网，入口整体隐藏
-                    if isNetworkAllowed {
-                        rewardCells
-                    }
-
-                    ProfileSettingsSection(nil, seed: "profile.section.settings") {
-                        TabRouteLink(value: ProfileRoute.bookkeepingSettings, selectionOutset: -4) {
-                            ProfileSettingsRow(titleKey: "settings.bookkeeping.title", symbol: "text.book.closed")
-                        }
-                        .accessibilityIdentifier("profile-bookkeeping-settings")
-
-                        ProfileSettingsRowDivider()
-
-                        TabRouteLink(value: ProfileRoute.dataSettings, selectionOutset: -4) {
-                            ProfileSettingsRow(
-                                titleKey: "settings.data.title",
-                                symbol: "icloud",
-                                // 数据存在哪儿：开了同步写「同步已开启」，否则写「仅存本机」
-                                value: text(isSyncOn ? "settings.data.row.synced" : "settings.data.row.local"),
-                                // 已开启用账本绿表示生效，未开启保持灰色；账本绿已配好浅色与深色两套
-                                valueTint: isSyncOn ? Color(.ledgerGreen) : nil
-                            )
-                        }
-                        .accessibilityIdentifier("profile-data-settings")
-
-                        ProfileSettingsRowDivider()
-
-                        TabRouteLink(value: ProfileRoute.settings, selectionOutset: -4) {
-                            ProfileSettingsRow(titleKey: "settings.title", symbol: "gearshape")
-                        }
-                        .accessibilityIdentifier("profile-settings")
-                    }
-
-                    if isNetworkAllowed {
-                        ProfileSettingsSection(nil, seed: "profile.section.feedback") {
-                            feedbackEntry
-
-                            // 目录里除了本 App 没有别的产品时不显示入口，避免点进去是空页面
-                            if seriesCatalog?.products.isEmpty == false {
-                                ProfileSettingsRowDivider()
-
-                                TabRouteLink(value: ProfileRoute.moreProducts, selectionOutset: -4) {
-                                    ProfileSettingsRow(titleKey: "series.title", symbol: "square.stack.3d.up")
-                                }
-                                .accessibilityIdentifier("profile-more-products")
-                            }
-                        }
-                    }
+                    entriesSection
 
                     #if DEBUG
                     if DeveloperTools.isEnabled {
@@ -191,6 +150,16 @@ struct ProfileView: View {
         .sheet(item: $editingProfile) { profile in
             ProfileEditView(profile: profile)
         }
+        .membershipSheet(isPresented: $isMembershipPresented)
+        #if DEBUG
+        .task {
+            // 截订阅审核图：启动后直接打开会员页
+            if AppStoreScreenshotFixture.opensMembershipSheet {
+                try? await Task.sleep(for: .milliseconds(600))
+                isMembershipPresented = true
+            }
+        }
+        #endif
         // 启动页不是记账页时，也能在这里看到有没有记账礼包
         .refreshesLedgerGift()
         .fullScreenCover(item: $openingGift) { gift in
@@ -222,7 +191,7 @@ struct ProfileView: View {
             isVisible = false
             // 签到动画中途离开本页时气泡的流程会被取消、不再交接；把按住的数字放开，免得回来时还停在旧值
             if !isRewardSequenceRunning {
-                heldRewardRows = nil
+                heldPoints = nil
             }
         }
         .task(id: refreshTrigger) {
@@ -243,7 +212,7 @@ struct ProfileView: View {
             await dataLinks?.refreshLinks()
         }
         .task(id: isNetworkAllowed) {
-            // 每次回到“我的”都刷新一次产品目录；新产品上架后入口自己出现，不用发版
+            // 每次回到“我的”都刷新一次产品目录；新产品上架后，设置页「关于」里的入口自己出现，不用发版
             await seriesCatalog?.refresh()
         }
     }
@@ -263,103 +232,89 @@ struct ProfileView: View {
         ProfileRefreshTrigger(isAuthenticated: authStore.isAuthenticated, isNetworkAllowed: isNetworkAllowed)
     }
 
-    /// AI 点数和每日签到：并排两格。
-    private var rewardCells: some View {
-        ProfileCellGrid(seed: "profile.section.ai") {
-            ProfileCellPair {
-                TabRouteLink(value: ProfileRoute.aiPoints, selectionOutset: -4) {
-                    pointsCell
-                }
-                .animation(reduceMotion ? nil : .snappy, value: aiPoints?.balance)
-                // 签到奖励飞行的终点
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named(Self.contentCoordinateSpace))
-                } action: { frame in
-                    pointsCellFrame = frame
-                }
-                .accessibilityIdentifier("profile-ai-points")
-            } trailing: {
-                checkInEntry
+    /// 下面那一框：AI 点数、数据与同步、记账设置、设置、意见反馈。
+    ///
+    /// 离线模式（没同意隐私政策）下 AI 和反馈都要联网，这两行不显示。
+    private var entriesSection: some View {
+        ProfileSettingsSection(nil, seed: "profile.section.settings") {
+            if isNetworkAllowed {
+                pointsEntry
+                ProfileSettingsRowDivider()
             }
-        }
-        .id(Self.rewardRowsID)
-        .onScrollVisibilityChange(threshold: 0.9) { visible in
-            areRewardRowsVisible = visible
+
+            TabRouteLink(value: ProfileRoute.dataSettings, selectionOutset: -4) {
+                ProfileSettingsRow(
+                    titleKey: "settings.data.title",
+                    symbol: "icloud",
+                    icon: AnyView(ProfileSyncCloud(isOn: isSyncOn, isVisible: isVisible))
+                )
+            }
+            // 开没开同步由云说，不另外写字；读屏照样念
+            .accessibilityValue(text(isSyncOn ? "settings.data.row.synced" : "settings.data.row.local"))
+            .accessibilityIdentifier("profile-data-settings")
+
+            ProfileSettingsRowDivider()
+
+            // 两个设置挨着放：上面是记账怎么记，下面是 App 本身
+            TabRouteLink(value: ProfileRoute.bookkeepingSettings, selectionOutset: -4) {
+                ProfileSettingsRow(titleKey: "settings.bookkeeping.title", symbol: "text.book.closed")
+            }
+            .accessibilityIdentifier("profile-bookkeeping-settings")
+
+            ProfileSettingsRowDivider()
+
+            TabRouteLink(value: ProfileRoute.settings, selectionOutset: -4) {
+                ProfileSettingsRow(titleKey: "settings.title", symbol: "gearshape")
+            }
+            .accessibilityIdentifier("profile-settings")
+
+            if isNetworkAllowed {
+                ProfileSettingsRowDivider()
+                feedbackEntry
+            }
         }
     }
 
-    /// 每日签到入口：已登录时进入签到页；未登录时先弹窗询问是否去登录，确认后打开登录页。
-    @ViewBuilder
-    private var checkInEntry: some View {
-        if authStore.isAuthenticated {
-            TabRouteLink(value: ProfileRoute.checkIn, selectionOutset: -4) {
-                checkInCell
-            }
-            .accessibilityIdentifier("profile-check-in-entry")
-        } else {
-            Button {
-                signInPresentation.requestSignIn(reason: .checkIn)
-            } label: {
-                checkInCell
-            }
-            .accessibilityIdentifier("profile-check-in-entry")
-        }
-    }
-
-    /// 每日签到一格：签到期间先停在签到前的样子，奖励飞到后连签天数滚到新值并短暂变绿。
-    private var checkInCell: some View {
-        let shown = heldRewardRows?.streak ?? liveCheckInRowValue
-        return ProfileCell(
-            titleKey: "checkIn.title",
-            symbol: "calendar.badge.checkmark",
-            value: shown.text,
-            valueTint: highlightedRewardRows.contains(.streak) ? Color(.ledgerGreen) : shown.tint,
-            valueContentTransition: .numericText()
-        )
-    }
-
-    /// 每日签到下面的最新值：有待开的礼包时用礼包主色写礼包数，否则写连签天数，未登录或还没签过时写「每天领点数」。
-    private var liveCheckInRowValue: CheckInHeldRows.HeldValue {
+    /// AI 点数一行：签到期间先停在签到前的余额，奖励飞到后滚到新余额并短暂变绿；有没开的礼包时星星换成礼盒，签到页的入口在里面。
+    private var pointsEntry: some View {
+        let shown = heldPoints ?? livePoints
         let gifts = authStore.isAuthenticated ? aiPoints?.unopenedGifts ?? [] : []
-        let streak = authStore.isAuthenticated ? aiPoints?.checkInStatus?.streak ?? 0 : 0
-        if !gifts.isEmpty {
-            return .init(
-                text: AccountLocalization.formatted(
-                    "checkIn.row.gifts",
-                    value: gifts.count.formatted(.number.locale(locale)),
-                    locale: locale
-                ),
-                tint: gifts.first?.tier.tint
+        // 刚签到得到的礼包，等点数飞完再换图标
+        let showsGift = !gifts.isEmpty && heldPoints == nil
+        let giftNote = showsGift
+            ? AccountLocalization.formatted(
+                "checkIn.row.gifts", value: gifts.count.formatted(.number.locale(locale)), locale: locale
+            )
+            : ""
+        return TabRouteLink(value: ProfileRoute.aiPoints, selectionOutset: -4) {
+            ProfileSettingsRow(
+                titleKey: "ai.points.title",
+                symbol: showsGift ? "gift" : "sparkles",
+                value: shown.text,
+                valueTint: isPointsHighlighted ? Color(.ledgerGreen) : shown.tint,
+                valueContentTransition: .numericText()
             )
         }
-        if streak > 0 {
-            return .init(
-                text: AccountLocalization.formatted(
-                    "checkIn.row.streak",
-                    value: streak.formatted(.number.locale(locale)),
-                    locale: locale
-                ),
-                tint: nil
-            )
+        .animation(reduceMotion ? nil : .snappy, value: aiPoints?.balance)
+        .animation(reduceMotion ? nil : .snappy, value: showsGift)
+        // 签到奖励飞行的终点
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .named(Self.contentCoordinateSpace))
+        } action: { frame in
+            pointsRowFrame = frame
         }
-        return .init(text: text("profile.tools.checkIn.empty"), tint: nil)
+        .id(Self.pointsRowID)
+        .onScrollVisibilityChange(threshold: 0.9) { visible in
+            isPointsRowVisible = visible
+        }
+        // 有没开的礼包时图标换成礼盒，读屏跟着念
+        .accessibilityValue(giftNote)
+        .accessibilityIdentifier("profile-ai-points")
     }
 
-    /// AI 点数一格：签到期间先停在签到前的余额，奖励飞到后滚到新余额并短暂变绿。
-    private var pointsCell: some View {
-        let shown = heldRewardRows?.points ?? livePointsRowValue
-        return ProfileCell(
-            titleKey: "ai.points.title",
-            symbol: "sparkles",
-            value: shown.text,
-            valueTint: highlightedRewardRows.contains(.points) ? Color(.ledgerGreen) : shown.tint,
-            valueContentTransition: .numericText()
-        )
-    }
-
-    /// AI 点数下面的最新值：余额不够快捷语音说一句时用账本红提醒，其余保持灰色；与 AI 点数页的余额颜色一致。
-    private var livePointsRowValue: CheckInHeldRows.HeldValue {
-        .init(
+    /// 行尾最新的点数：余额不够快捷语音说一句时用账本红提醒，其余保持灰色；与 AI 点数页的余额颜色一致。
+    private var livePoints: CheckInHeldPoints {
+        CheckInHeldPoints(
             text: aiPointsValue,
             tint: authStore.isAuthenticated && aiPoints?.isExhausted(for: .quickVoice) == true
                 ? Color(.ledgerRed) : nil
@@ -373,6 +328,7 @@ struct ProfileView: View {
             TabRouteLink(value: ProfileRoute.feedback, selectionOutset: -4) {
                 feedbackRow
             }
+            .accessibilityValue(feedbackNote)
             .accessibilityIdentifier("profile-feedback")
         } else {
             Button {
@@ -384,24 +340,44 @@ struct ProfileView: View {
         }
     }
 
-    /// 意见反馈行：有未读回复时行尾用账本红显示条数。
-    private var feedbackRow: some View {
-        let unreadCount = authStore.isAuthenticated ? feedback?.unreadCount ?? 0 : 0
-        return ProfileSettingsRow(
-            titleKey: "feedback.title",
-            symbol: "bubble.left.and.text.bubble.right",
-            value: unreadCount > 0
-                ? AccountLocalization.formatted(
-                    "feedback.row.unread",
-                    value: unreadCount.formatted(.number.locale(locale)),
-                    locale: locale
-                )
-                : "",
-            valueTint: unreadCount > 0 ? Color(.ledgerRed) : nil
+    /// 未读的反馈回复数；未登录时是 0。
+    private var unreadFeedbackCount: Int {
+        authStore.isAuthenticated ? feedback?.unreadCount ?? 0 : 0
+    }
+
+    /// 读屏念的未读回复数；没有时不念。
+    private var feedbackNote: String {
+        guard unreadFeedbackCount > 0 else { return "" }
+        return AccountLocalization.formatted(
+            "feedback.row.unread",
+            value: unreadFeedbackCount.formatted(.number.locale(locale)),
+            locale: locale
         )
     }
 
-    /// AI 点数下面的文字：未登录时提示登录后可用，已登录时显示余额，还没取到时留空。
+    /// 意见反馈一行：有没读过的回复时图标上亮一个红点，不另外写字。
+    private var feedbackRow: some View {
+        let hasUnread = unreadFeedbackCount > 0
+        let symbol = "bubble.left.and.text.bubble.right"
+        return ProfileSettingsRow(
+            titleKey: "feedback.title",
+            symbol: symbol,
+            icon: AnyView(
+                Image(systemName: symbol)
+                    .overlay(alignment: .topTrailing) {
+                        Circle()
+                            .fill(Color(.ledgerRed))
+                            .frame(width: 7, height: 7)
+                            .offset(x: 3, y: -3)
+                            .scaleEffect(hasUnread ? 1 : 0.2)
+                            .opacity(hasUnread ? 1 : 0)
+                            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.6), value: hasUnread)
+                    }
+            )
+        )
+    }
+
+    /// AI 点数行尾的文字：未登录时提示登录后可用，已登录时显示余额，还没取到时留空。
     private var aiPointsValue: String {
         guard authStore.isAuthenticated else {
             return text("ai.points.row.signedOut")
@@ -416,7 +392,7 @@ struct ProfileView: View {
         )
     }
 
-    /// 当前账号是否已开启云端同步；决定「数据与同步」行的状态值。
+    /// 当前账号是否已开启云端同步；决定「数据与同步」那朵云怎么画。
     private var isSyncOn: Bool {
         isSignedInOnline && syncLifecycle?.isSyncOn(for: authStore.userID) == true
     }
@@ -424,22 +400,28 @@ struct ProfileView: View {
     /// 页头留给用户自己的头像与名称，不放产品品牌；未登录时显示占位名称和登录入口。
     ///
     /// 已登录时头像右下角带铅笔角标，点头像或名称打开修改资料弹层。
-    /// 会员的头像外多一圈墨线、左下角盖会员印，名字下面多一行「芽豆账本会员」。
+    /// 会员的头像外多一圈墨线、左下角盖会员印，名字下面多一行小字写会员到哪天，点它打开会员页。
     private var profileHeader: some View {
         VStack(spacing: 12) {
-            // 未登录时不包成按钮，避免禁用态把头像和名称压暗
-            Group {
-                if isSignedInOnline {
-                    Button {
-                        editingProfile = authStore.profile ?? AccountProfile()
-                    } label: {
+            VStack(spacing: 5) {
+                // 未登录时不包成按钮，避免禁用态把头像和名称压暗
+                Group {
+                    if isSignedInOnline {
+                        Button {
+                            editingProfile = authStore.profile ?? AccountProfile()
+                        } label: {
+                            profileIdentity
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityHint(text("profile.edit.title"))
+                        .accessibilityIdentifier("profile-edit-entry")
+                    } else {
                         profileIdentity
-                            .contentShape(Rectangle())
                     }
-                    .accessibilityHint(text("profile.edit.title"))
-                    .accessibilityIdentifier("profile-edit-entry")
-                } else {
-                    profileIdentity
+                }
+
+                if isNetworkAllowed, let membership, membership.isMember {
+                    MembershipProfileLine(membership: membership.membership) { isMembershipPresented = true }
                 }
             }
 
@@ -526,19 +508,19 @@ struct ProfileView: View {
             return .signInRequired
         }
         isCheckInBadgeActive = true
-        // 先按住两格签到前的样子：store 一拿到结果就会改余额和连签，等奖励飞到再放开，让数字从旧值滚到新值
-        heldRewardRows = CheckInHeldRows(points: livePointsRowValue, streak: liveCheckInRowValue)
+        // 先按住签到前的点数：store 一拿到结果就会改余额，等奖励飞到再放开，让数字从旧值滚到新值
+        heldPoints = livePoints
         switch await aiPoints.checkIn(useCard: useCard) {
         case let .success(result):
             pendingGift = result.newGifts.first
             // 今天已经签过：没有新点数可飞，直接显示最新值
             if result.isDuplicate {
-                heldRewardRows = nil
+                heldPoints = nil
             }
             return .success(result)
         case let .failure(error):
             isCheckInBadgeActive = false
-            heldRewardRows = nil
+            heldPoints = nil
             return .failure(error)
         }
     }
@@ -548,7 +530,7 @@ struct ProfileView: View {
         isCheckInBadgeActive = false
         guard !isRewardSequenceRunning else { return }
         // 没有交接点数（例如重复签到）时不会有人放开按住的数字，这里兜底
-        heldRewardRows = nil
+        heldPoints = nil
         openPendingGift()
     }
 
@@ -561,8 +543,8 @@ struct ProfileView: View {
         }
     }
 
-    /// 签到奖励落到两格上：「AI 点数」不在屏幕上时先滚过去，「+N 点」从气泡飞到那一格，
-    /// 落下后两格依次放开、数字滚到新值并短暂变绿，最后弹出这次得到的礼包。
+    /// 签到奖励落到「AI 点数」上：那一行不在屏幕上时先滚过去，「+N 点」从气泡飞到行尾的点数，
+    /// 落下后数字滚到新值并短暂变绿，最后弹出这次得到的礼包。
     ///
     /// 开启「减弱动态效果」时不滚、不飞、不变色，数字直接换成新值。
     ///
@@ -573,55 +555,36 @@ struct ProfileView: View {
         isRewardSequenceRunning = true
         Task {
             if !reduceMotion {
-                if !areRewardRowsVisible {
+                if !isPointsRowVisible {
                     withAnimation(.easeInOut(duration: 0.35)) {
-                        // 不给锚点：只滚到刚好露出这一组为止
-                        scrollProxy.scrollTo(Self.rewardRowsID)
+                        // 不给锚点：只滚到刚好露出这一行为止
+                        scrollProxy.scrollTo(Self.pointsRowID)
                     }
                     try? await Task.sleep(for: .seconds(0.4))
                 }
-                if let from = checkInBubbleCenter, let cell = pointsCellFrame {
-                    // 终点落在标题下面的点数上
-                    rewardFlight = CheckInRewardFlight(points: points, from: from, to: ProfileCell.valueCenter(in: cell))
+                if let from = checkInBubbleCenter, let row = pointsRowFrame {
+                    // 终点落在行尾的点数上
+                    rewardFlight = CheckInRewardFlight(points: points, from: from, to: ProfileSettingsRow.valueCenter(in: row))
                     try? await Task.sleep(for: .seconds(CheckInRewardToken.duration))
                     rewardFlight = nil
                 }
                 AppHaptics.play(.tap)
             }
-            releaseHeldRewardRow(.points)
-            if !reduceMotion {
-                try? await Task.sleep(for: .seconds(0.3))
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.5)) {
+                heldPoints = nil
+                isPointsHighlighted = !reduceMotion
             }
-            releaseHeldRewardRow(.streak)
             if !reduceMotion {
                 // 绿色留一小会儿让人看清新数字，再退回原色；礼包和退色一起出现，不让人多等
                 try? await Task.sleep(for: .seconds(0.9))
                 withAnimation(.easeOut(duration: 0.4)) {
-                    highlightedRewardRows = []
+                    isPointsHighlighted = false
                 }
             }
-            heldRewardRows = nil
             isRewardSequenceRunning = false
             // 气泡已经收尾时由这里弹礼包；还没收尾（减弱动态效果下整段很快）时交给 finishCheckIn
             if !isCheckInBadgeActive {
                 openPendingGift()
-            }
-        }
-    }
-
-    /// 放开按住的一格：数字从签到前滚到最新值，并用账本绿提示一下。
-    ///
-    /// - Parameter row: 要放开的格子。
-    private func releaseHeldRewardRow(_ row: CheckInRewardRow) {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.5)) {
-            switch row {
-            case .points:
-                heldRewardRows?.points = nil
-            case .streak:
-                heldRewardRows?.streak = nil
-            }
-            if !reduceMotion {
-                highlightedRewardRows.insert(row)
             }
         }
     }
@@ -640,32 +603,20 @@ struct ProfileView: View {
                     }
                 }
 
-            VStack(spacing: 3) {
-                Text(headerTitle)
-                    .font(.system(.title2, design: .serif, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("profile-user-name")
-
-                // 会员在名字下面多一行身份，字距拉开，像证书上的头衔
-                if showsMemberMark {
-                    Text(text("membership.name"))
-                        .font(.system(size: 14, design: .serif))
-                        .tracking(3)
-                        .textCase(.uppercase)
-                        .foregroundStyle(.primary)
-                        .accessibilityIdentifier("profile-member-title")
-                }
-            }
+            Text(headerTitle)
+                .font(.system(.title2, design: .serif, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("profile-user-name")
         }
     }
 
-    /// 页头是否带会员身份（头像墨圈、会员印、名字下的「芽豆账本会员」）：登录且联网的会员才有，和下面的会员栏同时出现。
+    /// 头像是否带会员身份（墨圈和会员印）：登录且联网的会员才有。
     private var showsMemberMark: Bool {
         isSignedInOnline && membership?.showsMemberMark == true
     }
 
     /// 页头头像的边长。
-    private static let avatarSize: CGFloat = 72
+    private static let avatarSize: CGFloat = 76
 
     #if DEBUG
     /// 页面底部单独一组里的「开发」页面入口，是否显示见 `DeveloperTools.isEnabled`。

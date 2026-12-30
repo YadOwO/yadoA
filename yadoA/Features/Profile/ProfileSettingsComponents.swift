@@ -13,6 +13,9 @@ enum ProfileSettingsLayout {
 
     /// 分组之间的距离。
     static let sectionSpacing: CGFloat = 18
+
+    /// 「我的」一级页面各框之间的距离：框少，留白多一点，页面更安静。
+    static let rootSectionSpacing: CGFloat = 24
 }
 
 /// “我的”与“设置”共用的分组卡片：可选的分组标题加手绘边框卡片，支持浅色、深色及动态字号。
@@ -70,12 +73,23 @@ struct ProfileSettingsRow: View {
     var valueContentTransition: ContentTransition?
     /// 标题后面是否贴「会员」小标：会员功能对当前用户锁着时传 true。
     var showsMembershipBadge = false
+    /// 自己画的图标，代替 `symbol`；图标本身就说明现状时用，例如同步的云。
+    var icon: AnyView?
 
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 8) {
-                Label(AccountLocalization.string(titleKey, locale: locale), systemImage: symbol)
-                    .labelStyle(ProfileSettingsLabelStyle())
+                Label {
+                    Text(AccountLocalization.string(titleKey, locale: locale))
+                } icon: {
+                    if let icon {
+                        icon
+                    } else {
+                        Image(systemName: symbol)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .labelStyle(ProfileSettingsLabelStyle())
                 if showsMembershipBadge {
                     MembershipBadge()
                 }
@@ -92,6 +106,14 @@ struct ProfileSettingsRow: View {
         .padding(.vertical, ProfileSettingsLayout.rowPadding)
         .frame(minHeight: ProfileSettingsLayout.minRowHeight)
         .contentShape(Rectangle())
+    }
+
+    /// 行尾的当前值大约在一行里的哪儿，签到奖励飞到这里。
+    ///
+    /// - Parameter frame: 这一行的位置。
+    /// - Returns: 几个字的值的中间，和 `frame` 同一个坐标空间。
+    static func valueCenter(in frame: CGRect) -> CGPoint {
+        CGPoint(x: frame.maxX - 62, y: frame.midY)
     }
 
     /// 行尾的当前值，按需套上内容过渡。
