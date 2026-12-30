@@ -350,52 +350,68 @@ struct AccountListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                summaryCard(
-                    summary,
-                    history: netWorthHistory(of: accounts),
-                    // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
-                    skin: showsBackupReminder ? nil : skin,
-                    showsBottomDecoration: subscriptionHint == nil && negativeDebtAccounts.isEmpty
-                )
-                    // 会员印的角、节日装饰伸出框外，只叠在上面，不为它们留位置
-                    .showsListRowOverflow()
-                    .listRowInsets(EdgeInsets(top: 12, leading: 2, bottom: 8, trailing: 2))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                Section {
+                    summaryCard(
+                        summary,
+                        history: netWorthHistory(of: accounts),
+                        // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
+                        skin: showsBackupReminder ? nil : skin,
+                        showsBottomDecoration: subscriptionHint == nil && negativeDebtAccounts.isEmpty
+                    )
+                        .listRowInsets(EdgeInsets(
+                            top: AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder),
+                            leading: 2,
+                            bottom: AccountSummaryRowLayout.bottomInset(isLastRow: subscriptionHint == nil && negativeDebtAccounts.isEmpty),
+                            trailing: 2
+                        ))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
 
-                // 订阅扣费或账本里像订阅的支出：紧跟在汇总下面，一行墨色小字，不垫卡片；扣费那句点开订阅详情（两栏时换掉右栏）
-                if let subscriptionHint {
-                    DismissibleHint(
-                        identifierPrefix: "account-list",
-                        onDismiss: { dismissSubscriptionHint(subscriptionHint) }
-                    ) {
-                        StartPageSubscriptionHintRow(
-                            hint: subscriptionHint,
-                            isAmountVisible: true,
+                    // 订阅扣费或账本里像订阅的支出：紧跟在汇总下面，一行墨色小字，不垫卡片；扣费那句点开订阅详情（两栏时换掉右栏）
+                    if let subscriptionHint {
+                        DismissibleHint(
                             identifierPrefix: "account-list",
-                            chargeRoute: { AccountsRoute.subscription($0) },
-                            onOpenLedgerFindings: openLedgerFindings
-                        )
+                            onDismiss: { dismissSubscriptionHint(subscriptionHint) }
+                        ) {
+                            StartPageSubscriptionHintRow(
+                                hint: subscriptionHint,
+                                isAmountVisible: true,
+                                identifierPrefix: "account-list",
+                                chargeRoute: { AccountsRoute.subscription($0) },
+                                onOpenLedgerFindings: openLedgerFindings
+                            )
+                        }
+                        .listRowInsets(EdgeInsets(
+                            top: 0,
+                            leading: 2,
+                            bottom: AccountSummaryRowLayout.bottomInset(isLastRow: negativeDebtAccounts.isEmpty),
+                            trailing: 2
+                        ))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
-                    .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 2))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
 
-                // 有欠款填成了负数时，净资产会偏高；紧跟在汇总下面提示，点一下打开第一个这样的账户去改。
-                // 两栏时打开的账户会在对应的账户行上标出，提示本身不标
-                if let firstNegativeDebt = negativeDebtAccounts.first {
-                    TabRouteLink(value: AccountsRoute.detail(firstNegativeDebt.id), marksSelection: false) {
-                        NegativeDebtListHint(
-                            names: negativeDebtAccounts.map { AccountListPresentation.row(for: $0, locale: locale).name }
-                        )
+                    // 有欠款填成了负数时，净资产会偏高；紧跟在汇总下面提示，点一下打开第一个这样的账户去改。
+                    // 两栏时打开的账户会在对应的账户行上标出，提示本身不标
+                    if let firstNegativeDebt = negativeDebtAccounts.first {
+                        TabRouteLink(value: AccountsRoute.detail(firstNegativeDebt.id), marksSelection: false) {
+                            NegativeDebtListHint(
+                                names: negativeDebtAccounts.map { AccountListPresentation.row(for: $0, locale: locale).name }
+                            )
+                        }
+                        .navigationLinkIndicatorVisibility(.hidden)
+                        .listRowInsets(EdgeInsets(
+                            top: 0,
+                            leading: 2,
+                            bottom: AccountSummaryRowLayout.bottomInset(isLastRow: true),
+                            trailing: 2
+                        ))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .accessibilityIdentifier("account-list-negative-debt-hint")
                     }
-                    .navigationLinkIndicatorVisibility(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 2))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .accessibilityIdentifier("account-list-negative-debt-hint")
                 }
+                .listSectionSpacing(AccountSummaryRowLayout.sectionSpacing)
 
                 ForEach(sections) { section in
                     Section {
@@ -456,8 +472,9 @@ struct AccountListView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            // 去掉系统在第一段上面留的空白，汇总卡片和首页的汇总框一样靠上
-            .contentMargins(.top, 0, for: .scrollContent)
+            // 去掉系统在第一段上面留的空白，汇总卡片和首页的汇总框一样靠上；
+            // 再把列表往上提，抵掉汇总那一行多伸到标题栏底下的一截
+            .contentMargins(.top, showsBackupReminder ? 0 : -AccountSummaryRowLayout.overhang, for: .scrollContent)
             // 下拉刷新联动列表和物品估值；5 分钟内不重复拉由 store 负责
             .refreshable { await refreshItemValuation() }
             // 宽屏单栏时居中排成阅读宽度
@@ -553,6 +570,36 @@ struct AccountListView: View {
             )
         }
         .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 账户页汇总那一段的边距。
+///
+/// 列表会裁掉伸出一行的内容，会员印的角和节日装饰又都伸出框外。所以这一行往上多伸 `overhang`，伸到标题栏底下，
+/// 列表的内容再往上提同样的高度；往下把和下一段的间距算进这一行。卡片和下面账户的位置都和不多伸时一样，
+/// 装饰始终在自己这一行里，挂不挂皮肤都是同一个布局。
+nonisolated enum AccountSummaryRowLayout {
+    /// 卡片离标题栏的距离。
+    static let gap: CGFloat = 12
+
+    /// 这一行多伸到标题栏底下的高度；装饰连同出场时多弹的一截不能超过 `gap + overhang`，`AppSkinTests` 会量。
+    static let overhang: CGFloat = 28
+
+    /// 这一段和下一段的间距：已经算进最后一行的 `bottomInset(isLastRow:)`，这里不再留。
+    static let sectionSpacing: CGFloat = 0
+
+    /// 汇总那一行的上边距。
+    ///
+    /// - Parameter isFirstRow: 是不是列表的第一行；上面有备份提醒时不能往上伸，只留够会员印的角。
+    static func topInset(isFirstRow: Bool) -> CGFloat {
+        isFirstRow ? gap + overhang : 16
+    }
+
+    /// 这一段里一行的下边距。
+    ///
+    /// - Parameter isLastRow: 是不是这一段的最后一行；是的话加上系统两段之间默认的 17.5pt（iOS 18、26、27 上量的都一样）。
+    static func bottomInset(isLastRow: Bool) -> CGFloat {
+        isLastRow ? 8 + 17.5 : 8
     }
 }
 

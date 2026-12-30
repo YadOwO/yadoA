@@ -40,8 +40,10 @@ enum SkinDecorationPlayback {
 
 // MARK: - 新年的框顶
 
-/// 给手绘框的顶边站上「2027」，在会员印左边；第一次出现时播一次出场，之后直接是站好的样子。
+/// 给手绘框的顶边站上「2027」；第一次出现时播一次出场，之后直接是站好的样子。
 private struct NewYearBoxDecoration: ViewModifier {
+    @Environment(\.locale) private var locale
+
     /// 是否显示；皮肤不是新年时为 false，什么都不加。
     let isEnabled: Bool
 
@@ -54,9 +56,6 @@ private struct NewYearBoxDecoration: ViewModifier {
     /// 是否已经站好；从 false 变成 true 时播出场。
     @State private var isStanding: Bool
 
-    /// 右端离框右边的距离，给会员印留出位置。
-    private static let trailingInset: CGFloat = 67
-
     init(isEnabled: Bool, boxInsets: EdgeInsets, placement: SkinDecorationPlacement) {
         self.isEnabled = isEnabled
         self.boxInsets = boxInsets
@@ -64,14 +63,33 @@ private struct NewYearBoxDecoration: ViewModifier {
         _isStanding = State(initialValue: SkinDecorationPlayback.hasPlayed(placement))
     }
 
+    /// 「2027」离框左边多远。只叠在上面、不挪页面，所以按每一页上面有什么挑空的地方站。
+    ///
+    /// - Parameter width: 框的宽度。
+    private func leadingInset(boxWidth width: CGFloat) -> CGFloat {
+        switch placement {
+        case .chartsTrend:
+            // 上面左边是「支出、收入」，右边是「周、月、年」，站在中间的空当里；
+            // 英文在窄屏上放不下一行，「周、月、年」换到第二行的左边，这时右边是空的
+            let isPickerStacked = locale.language.languageCode != .chinese && width < 430
+            return isPickerStacked ? width - NewYear2027Sign.size.width - 40 : (width - NewYear2027Sign.size.width) / 2
+        case .homeSummary, .accountsSummary, .profileAvatar:
+            // 芽站在标题的左边，离右上角的按钮也远。启动页上有胶带，站在胶带后面；没有胶带时框离标题更近，再往左一点
+            return boxInsets.top > 0 ? StartPageDecorationLayout.tapeLeading + StartPageDecorationLayout.tapeWidth + 2 : 36
+        }
+    }
+
     func body(content: Content) -> some View {
         content
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .topLeading) {
                 if isEnabled {
-                    NewYear2027Sign(isStanding: isStanding)
-                        // 画布底边对到框线上
-                        .offset(x: -Self.trailingInset, y: -NewYear2027Sign.size.height)
-                        .padding(boxInsets)
+                    GeometryReader { box in
+                        NewYear2027Sign(isStanding: isStanding)
+                            // 画布底边对到框线上
+                            .offset(x: leadingInset(boxWidth: box.size.width), y: -NewYear2027Sign.size.height)
+                    }
+                    .padding(boxInsets)
+                    .allowsHitTesting(false)
                 }
             }
             .task(id: isEnabled) {
@@ -224,11 +242,11 @@ struct MembershipSealHat: View {
             .offset(x: position.x * unit, y: position.y * unit)
     }
 
-    /// 帽子的大小，按 30pt 的印算。
+    /// 帽子的大小，按 30pt 的印算。印离右上角的按钮只有 20pt 左右，帽子再高就伸到按钮底下了。
     private var hatSize: CGSize {
         switch skin {
-        case .christmas: CGSize(width: 30, height: 26)
-        case .newYear2027: CGSize(width: 17.3, height: 17.3 / PartyHat.aspectRatio)
+        case .christmas: CGSize(width: 21.6, height: 18.72)
+        case .newYear2027: CGSize(width: 14.7, height: 14.7 / PartyHat.aspectRatio)
         }
     }
 
@@ -236,7 +254,7 @@ struct MembershipSealHat: View {
     private var tilt: Double {
         switch skin {
         case .christmas: -3
-        case .newYear2027: -12
+        case .newYear2027: -24
         }
     }
 
@@ -248,15 +266,15 @@ struct MembershipSealHat: View {
         }
     }
 
-    /// 帽子左上角相对印左上角的位置，按 30pt 的印算；派对帽的帽檐中点落在印的 (9, 2)。
+    /// 帽子左上角相对印左上角的位置，按 30pt 的印算；派对帽的帽檐中点落在印的 (7.5, 4)。
     private var position: CGPoint {
         switch skin {
         case .christmas:
-            CGPoint(x: 5, y: -17)
+            CGPoint(x: 8, y: -9.4)
         case .newYear2027:
             CGPoint(
-                x: 9 - PartyHat.brimAnchor.x * hatSize.width,
-                y: 2 - PartyHat.brimAnchor.y * hatSize.height
+                x: 7.5 - PartyHat.brimAnchor.x * hatSize.width,
+                y: 4 - PartyHat.brimAnchor.y * hatSize.height
             )
         }
     }
@@ -268,7 +286,7 @@ extension View {
     /// 给手绘框挂上当前皮肤的装饰；没有皮肤时什么都不加。
     ///
     /// 要放在框本身的底色和描边之后，有启动页装饰时放在它后面，好压住缝线；会员印再加在它后面，压住装饰。
-    /// 装饰只叠在框上面，不占位置：调用方不要为它改边距。框放在列表的一行里时，给那一行加 `showsListRowOverflow()`，否则伸出去的部分会被裁掉。
+    /// 装饰只叠在框上面，不占位置：调用方不要为它改边距。框放在列表的一行里时，伸出去的部分会被裁掉，做法见 `AccountSummaryRowLayout`。
     ///
     /// - Parameters:
     ///   - skin: 当前皮肤。
