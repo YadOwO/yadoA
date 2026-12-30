@@ -1,116 +1,9 @@
 import SwiftUI
 
-// MARK: - 圣诞季
-
-/// 圣诞装饰出现的日子：每年 12 月 13 日到次年 1 月 15 日（含两头），按设备当前时区的公历日期算。
-///
-/// 季内首页汇总框、账户页汇总卡片和图表页走势卡片落雪、插冬青，账户页框底再挂彩灯；会员印戴圣诞帽；「我的」页头像戴圣诞帽。
-/// 每年自动出现、自动收起，不给用户开关。
-nonisolated enum ChristmasSeason {
-    /// 开始的公历月、日。
-    static let start = (month: 12, day: 13)
-
-    /// 结束的公历月、日，在下一年。
-    static let end = (month: 1, day: 15)
-
-    /// 开发页手动指定显示与否的存储键；只有调试包会读写。
-    static let debugOverrideStorageKey = "debug.christmasDecoration"
-
-    /// 开发页的手动指定。
-    enum DebugOverride: String, CaseIterable {
-        /// 不管日期，一直显示。
-        case shown
-        /// 不管日期，一直不显示。
-        case hidden
-    }
-
-    /// 时刻是否落在圣诞季里；固定用公历，避免设备使用农历、佛历等日历时月日含义不同。
-    ///
-    /// - Parameter date: 要判断的时刻，按设备当前时区换算日期。
-    static func contains(_ date: Date) -> Bool {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
-        let components = calendar.dateComponents([.month, .day], from: date)
-        guard let month = components.month, let day = components.day else { return false }
-        let value = month * 100 + day
-        return value >= start.month * 100 + start.day || value <= end.month * 100 + end.day
-    }
-
-    /// 此刻是否显示圣诞装饰：UI 自动化、截图和录宣传视频时一律不显示，保持画面稳定；开发页指定过时按指定，否则看日期。
-    ///
-    /// - Parameters:
-    ///   - date: 当前时刻。
-    ///   - debugOverride: 开发页的手动指定，存的是 `DebugOverride` 的原始值；正式包传 nil。
-    static func isShown(at date: Date, debugOverride: String?) -> Bool {
-        #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("--ui-testing-in-memory") {
-            return arguments.contains("--ui-testing-christmas")
-        }
-        switch debugOverride.flatMap(DebugOverride.init(rawValue:)) {
-        case .shown: return true
-        case .hidden: return false
-        case nil: break
-        }
-        #endif
-        return contains(date)
-    }
-}
-
-private nonisolated struct ChristmasDecorationKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// 是否挂圣诞装饰；只由 `AppTabView` 按日期写入，页面只读。默认不挂，预览和首次引导里保持原样。
-    nonisolated var showsChristmasDecoration: Bool {
-        get { self[ChristmasDecorationKey.self] }
-        set { self[ChristmasDecorationKey.self] = newValue }
-    }
-}
-
-// MARK: - 出场
-
-/// 挂圣诞装饰的位置；每一处在一次启动里只播一次出场动画。
-nonisolated enum ChristmasDecorationPlacement: Sendable {
-    /// 首页汇总框。
-    case homeSummary
-
-    /// 账户页汇总卡片。
-    case accountsSummary
-
-    /// 图表页走势卡片。
-    case chartsTrend
-
-    /// 「我的」页头像的圣诞帽。
-    case profileAvatar
-}
-
-/// 记下这次启动里哪些位置已经播过出场动画：同一处之后再出现（切 Tab、返回）直接是挂好的样子，和会员印的落印一样不反复播。
-enum ChristmasDecorationPlayback {
-    /// 这次启动里播过动画的位置。
-    private static var played: Set<ChristmasDecorationPlacement> = []
-
-    /// 这一处是否已经播过。
-    ///
-    /// - Parameter placement: 位置。
-    /// - Returns: 播过为 true。
-    static func hasPlayed(_ placement: ChristmasDecorationPlacement) -> Bool {
-        played.contains(placement)
-    }
-
-    /// 记下这一处已经播过。
-    ///
-    /// - Parameter placement: 位置。
-    static func markPlayed(_ placement: ChristmasDecorationPlacement) {
-        played.insert(placement)
-    }
-}
-
 // MARK: - 颜色
 
-/// 圣诞装饰用的几种颜色：雪、彩灯的暖金；红和绿直接用账本红、账本绿，不另加。
-nonisolated enum ChristmasPalette {
+/// 节日装饰用的几种颜色：雪、暖金、描边的墨色；红和绿直接用账本红、账本绿，不另加。
+nonisolated enum DecorationPalette {
     /// 雪：浅色下纯白，深色下压暗一点的米白，不在深色纸面上刺眼。
     static let snow = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
@@ -118,7 +11,7 @@ nonisolated enum ChristmasPalette {
             : .white
     })
 
-    /// 彩灯的暖金。
+    /// 暖金：彩灯、派对帽。
     static let gold = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0xF2 / 255, green: 0xC1 / 255, blue: 0x4E / 255, alpha: 1)
@@ -272,7 +165,7 @@ struct ChristmasHolly: View {
         let width = 14 * scale
         return ZStack {
             HollyLeaf().fill(Color(.ledgerGreen))
-            HollyLeaf().stroke(ChristmasPalette.ink.opacity(0.9), style: StrokeStyle(lineWidth: 1.1, lineJoin: .round))
+            HollyLeaf().stroke(DecorationPalette.ink.opacity(0.9), style: StrokeStyle(lineWidth: 1.1, lineJoin: .round))
             // 叶脉：纸色一笔
             Path { path in
                 path.move(to: CGPoint(x: 2 * scale, y: width / 2))
@@ -325,7 +218,7 @@ struct ChristmasLights: View {
     var revealStart: Date?
 
     /// 灯泡的颜色，依次循环。
-    private static let colors: [Color] = [Color(.ledgerRed), Color(.ledgerGreen), ChristmasPalette.gold]
+    private static let colors: [Color] = [Color(.ledgerRed), Color(.ledgerGreen), DecorationPalette.gold]
 
     /// 电线每段下垂的深度。
     private static let sag: CGFloat = 9
@@ -462,14 +355,14 @@ struct SantaHat: View {
     var body: some View {
         GeometryReader { proxy in
             let scale = CGAffineTransform(scaleX: proxy.size.width / 30, y: proxy.size.height / 26)
-            let ink = ChristmasPalette.ink.opacity(0.95)
+            let ink = DecorationPalette.ink.opacity(0.95)
             let stroke = StrokeStyle(lineWidth: 1, lineJoin: .round)
             ZStack {
                 Self.crown.applying(scale).fill(Color(.ledgerRed))
                 Self.crown.applying(scale).stroke(ink, style: stroke)
-                Self.pompom.applying(scale).fill(ChristmasPalette.snow)
+                Self.pompom.applying(scale).fill(DecorationPalette.snow)
                 Self.pompom.applying(scale).stroke(ink, style: stroke)
-                Self.brim.applying(scale).fill(ChristmasPalette.snow)
+                Self.brim.applying(scale).fill(DecorationPalette.snow)
                 Self.brim.applying(scale).stroke(ink, style: stroke)
             }
         }
@@ -508,25 +401,16 @@ struct SantaHat: View {
 
 // MARK: - 汇总框装饰
 
-/// 圣诞装饰在框外多占的位置：顶上给冰雪和冬青，底下给彩灯。
-nonisolated enum ChristmasDecorationLayout {
-    /// 框顶上方要多留的高度，不让冬青、会员印的帽子顶到上面的控件。
-    static let topClearance: CGFloat = 12
-
-    /// 挂彩灯时框底下方要多留的高度，不让灯压到下面的内容。
-    static let lightsClearance: CGFloat = 14
-}
-
 /// 给手绘框挂圣诞装饰：框顶右半边落一层雪，雪的右端插一枝冬青；需要时框底再挂一串彩灯。
 ///
 /// 位置都按框的右上角和底边算；框外还有启动页装饰多占的边距时，用 `boxInsets` 找回框本身。
 ///
 /// 每一处在一次启动里第一次出现时播一次出场：雪从上面轻轻落到框上、压实；冬青从合拢的一枝往两边展开，果子一颗颗冒出来；
 /// 电线从左往右拉开，灯泡挂上去一颗颗亮起。之后再出现直接是挂好的样子；打开「减弱动态效果」时只淡入。
-private struct ChristmasBoxDecoration: ViewModifier {
+struct ChristmasBoxDecoration: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// 是否显示；不在圣诞季时为 false，什么都不加。
+    /// 是否显示；皮肤不是圣诞时为 false，什么都不加。
     let isEnabled: Bool
 
     /// 是否在框底挂彩灯。
@@ -536,7 +420,7 @@ private struct ChristmasBoxDecoration: ViewModifier {
     let boxInsets: EdgeInsets
 
     /// 位置，决定这次启动里还要不要播出场动画。
-    let placement: ChristmasDecorationPlacement
+    let placement: SkinDecorationPlacement
 
     /// 是否已经挂好；从 false 变成 true 时播出场。
     @State private var isSettled: Bool
@@ -554,13 +438,13 @@ private struct ChristmasBoxDecoration: ViewModifier {
         isEnabled: Bool,
         showsLights: Bool,
         boxInsets: EdgeInsets,
-        placement: ChristmasDecorationPlacement
+        placement: SkinDecorationPlacement
     ) {
         self.isEnabled = isEnabled
         self.showsLights = showsLights
         self.boxInsets = boxInsets
         self.placement = placement
-        _isSettled = State(initialValue: ChristmasDecorationPlayback.hasPlayed(placement))
+        _isSettled = State(initialValue: SkinDecorationPlayback.hasPlayed(placement))
     }
 
     func body(content: Content) -> some View {
@@ -573,10 +457,10 @@ private struct ChristmasBoxDecoration: ViewModifier {
                         let isFalling = !isSettled && !reduceMotion
                         ZStack(alignment: .topLeading) {
                             ChristmasSnowCap()
-                                .fill(ChristmasPalette.snow)
+                                .fill(DecorationPalette.snow)
                                 .overlay {
                                     ChristmasSnowCap()
-                                        .stroke(ChristmasPalette.ink, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+                                        .stroke(DecorationPalette.ink, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
                                 }
                                 .frame(width: width, height: 20)
                                 // 从上面落下来，落到框上时被压扁的雪弹回原样
@@ -623,7 +507,7 @@ private struct ChristmasBoxDecoration: ViewModifier {
             lightsRevealStart = nil
             return
         }
-        ChristmasDecorationPlayback.markPlayed(placement)
+        SkinDecorationPlayback.markPlayed(placement)
         let revealsLights = showsLights && !reduceMotion
         if revealsLights {
             lightsRevealStart = .now
@@ -634,120 +518,4 @@ private struct ChristmasBoxDecoration: ViewModifier {
         try? await Task.sleep(for: .seconds(ChristmasLights.revealDuration))
         lightsRevealStart = nil
     }
-}
-
-/// 给圆形头像戴圣诞帽：第一次出现时帽子从上方歪着落到头上，带一点回弹。
-private struct ChristmasAvatarHat: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// 是否显示；不在圣诞季时为 false，什么都不加。
-    let isEnabled: Bool
-
-    /// 头像直径，帽子按它缩放。
-    let avatarSize: CGFloat
-
-    /// 帽子是否已经戴好；从 false 变成 true 时播出场。
-    @State private var isOn: Bool
-
-    init(isEnabled: Bool, avatarSize: CGFloat) {
-        self.isEnabled = isEnabled
-        self.avatarSize = avatarSize
-        _isOn = State(initialValue: ChristmasDecorationPlayback.hasPlayed(.profileAvatar))
-    }
-
-    /// 帽檐下沿正中，在左右翻过来的帽子画布里的位置；帽子绕这一点歪，也用这一点卡在头像边上。
-    private static let brimAnchor = UnitPoint(x: 1 - 13.25 / 30, y: 22 / 26)
-
-    /// 帽子往右歪的角度，也是帽檐落点偏离头顶正上方的角度，帽檐顺着圆边贴住。
-    private static let tilt: Double = 35
-
-    func body(content: Content) -> some View {
-        content.overlay(alignment: .topLeading) {
-            if isEnabled {
-                let scale = avatarSize / 96
-                let width = 56 * scale
-                let height = width * 26 / 30
-                let isDropping = !isOn && !reduceMotion
-                // 帽檐下沿压进头像边 3pt，帽子套在边框上，不挡住头像里面
-                let radius = avatarSize / 2 - 3 * scale
-                let angle = Self.tilt * .pi / 180
-                let rim = CGPoint(
-                    x: avatarSize / 2 + radius * sin(angle),
-                    y: avatarSize / 2 - radius * cos(angle)
-                )
-                SantaHat()
-                    // 左右翻过来，帽尖朝头顶耷拉
-                    .scaleEffect(x: -1, y: 1)
-                    .frame(width: width, height: height)
-                    .animation(.spring(duration: 0.48, bounce: 0.38).delay(0.25)) {
-                        $0.rotationEffect(.degrees(isDropping ? 30 : 0), anchor: Self.brimAnchor)
-                            .offset(x: isDropping ? -4 * scale : 0, y: isDropping ? -22 * scale : 0)
-                    }
-                    .animation(.linear(duration: 0.14).delay(0.25)) {
-                        $0.opacity(isOn ? 1 : 0)
-                    }
-                    // 绕帽檐下沿往右歪，再把这一点挪到头像右上的边上
-                    .rotationEffect(.degrees(Self.tilt), anchor: Self.brimAnchor)
-                    .offset(
-                        x: rim.x - Self.brimAnchor.x * width,
-                        y: rim.y - Self.brimAnchor.y * height
-                    )
-                    .task {
-                        guard !isOn else { return }
-                        ChristmasDecorationPlayback.markPlayed(.profileAvatar)
-                        isOn = true
-                    }
-            }
-        }
-    }
-}
-
-extension View {
-    /// 给手绘框挂圣诞装饰（积雪、冬青，可选彩灯）；不在圣诞季时什么都不加。
-    ///
-    /// 要放在框本身的底色和描边之后，有启动页装饰时放在它后面，好压住缝线；会员印再加在它后面，压住冬青。
-    /// 装饰伸出框外，调用方要按 `ChristmasDecorationLayout` 在框上下多留位置。
-    ///
-    /// - Parameters:
-    ///   - isEnabled: 是否显示。
-    ///   - showsLights: 是否在框底挂彩灯。
-    ///   - boxInsets: 当前视图比框本身多出来的边距；直接加在框上时不用传。
-    ///   - placement: 位置，决定这次启动里还要不要播出场动画。
-    func christmasBoxDecoration(
-        isEnabled: Bool,
-        showsLights: Bool,
-        boxInsets: EdgeInsets = EdgeInsets(),
-        placement: ChristmasDecorationPlacement
-    ) -> some View {
-        modifier(ChristmasBoxDecoration(
-            isEnabled: isEnabled,
-            showsLights: showsLights,
-            boxInsets: boxInsets,
-            placement: placement
-        ))
-    }
-
-    /// 给圆形头像戴一顶圣诞帽，帽檐卡在右上角的头像边上，不挡住头像；不在圣诞季时什么都不加。一次启动里第一次出现时帽子落到头上。
-    ///
-    /// - Parameters:
-    ///   - isEnabled: 是否显示。
-    ///   - avatarSize: 头像直径，帽子按它缩放。
-    func christmasAvatarHat(isEnabled: Bool, avatarSize: CGFloat) -> some View {
-        modifier(ChristmasAvatarHat(isEnabled: isEnabled, avatarSize: avatarSize))
-    }
-}
-
-#Preview {
-    VStack(spacing: 60) {
-        RoundedRectangle(cornerRadius: 22)
-            .stroke(Color.primary, lineWidth: 1.5)
-            .frame(height: 100)
-            .christmasBoxDecoration(isEnabled: true, showsLights: true, placement: .accountsSummary)
-        Circle()
-            .fill(Color.primary)
-            .frame(width: 96, height: 96)
-            .christmasAvatarHat(isEnabled: true, avatarSize: 96)
-    }
-    .padding(40)
-    .background(Color(.paperBackground))
 }

@@ -328,10 +328,12 @@ struct AppTabView: View {
     @Environment(\.modelContext) private var modelContext
     /// 通知点进来要打开的页面（目前是订阅提醒对应的订阅详情）；看到后切到「我的」打开并清空。
     @State private var notificationRouter = AppNotificationRouter.shared
-    /// 判断圣诞季用的「今天」；回到前台和跨过午夜时刷新，季节到了或过了不用重启 App。
-    @State private var christmasCheckDate = Date.now
-    /// 开发页手动指定的圣诞装饰显示与否（`ChristmasSeason.DebugOverride`）；没存表示按日期。
-    @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasDebugOverride: String?
+    /// 后台指定的皮肤（节日装饰）。
+    @State private var skinStore = AppSkinStore.shared
+    /// 判断皮肤到没到期用的「今天」；回到前台和跨过午夜时刷新，到期了不用重启 App 就收起。
+    @State private var skinCheckDate = Date.now
+    /// 开发页手动指定的皮肤（`AppSkinDebugOverride`）；没存表示听后台的。
+    @AppStorage(AppSkinDebugOverride.storageKey) private var skinDebugOverride: String?
     /// 全局登录状态；换账号或退出登录时重新查询意见反馈的未读数。
     @Environment(AuthStore.self) private var authStore
     /// 意见反馈的未读回复数，显示在「我的」Tab 的角标上；预览中没有注入时为 nil。
@@ -385,6 +387,11 @@ struct AppTabView: View {
         #else
         return []
         #endif
+    }
+
+    /// 现在显示的皮肤；nil 时什么都不挂。
+    private var visibleSkin: AppSkin? {
+        skinStore.visibleSkin(at: skinCheckDate, debugOverride: skinDebugOverride)
     }
 
     /// 是否允许联网；没注入同意状态时按允许处理。
@@ -484,19 +491,19 @@ struct AppTabView: View {
         .voiceBookkeepingHost(voice)
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它
         .environment(balanceHistory)
-        // 圣诞季（12/13–1/15）各页挂上节日装饰
-        .environment(\.showsChristmasDecoration, ChristmasSeason.isShown(at: christmasCheckDate, debugOverride: christmasDebugOverride))
+        // 各页挂上后台指定的节日装饰
+        .environment(\.appSkin, visibleSkin)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                christmasCheckDate = .now
+                skinCheckDate = .now
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            christmasCheckDate = .now
+            skinCheckDate = .now
             // 跨过零点后服务端的「今天」也换了，重新看今天签没签
             Task { await aiPoints?.refreshCheckInStatus() }
         }
-        // App 启动、回到前台、换账号或退出登录时刷新意见反馈未读数、签到状态和截图识别规则
+        // App 启动、回到前台、换账号或退出登录时刷新意见反馈未读数、签到状态、截图识别规则和皮肤
         .modifier(ProfileBadgeRefreshModifier(trigger: feedbackUnreadTrigger, feedback: feedback, aiPoints: aiPoints))
         // 换账号或退出登录时读那个账号自己的记录；退出登录时清空
         .onChange(of: authStore.userID, initial: true) { _, userID in
@@ -1136,6 +1143,11 @@ private struct ProfileBadgeRefreshModifier: ViewModifier {
             .task(id: trigger) {
                 guard trigger.isActive, trigger.isNetworkAllowed else { return }
                 await ScreenshotServerContent.refreshRules(isSignedIn: trigger.userID != nil)
+            }
+            // 问一次后台现在用哪个皮肤
+            .task(id: trigger) {
+                guard trigger.isActive, trigger.isNetworkAllowed else { return }
+                await AppSkinStore.shared.refresh(isSignedIn: trigger.userID != nil)
             }
     }
 }

@@ -20,7 +20,7 @@ struct DeveloperView: View {
     @AppStorage(BeanJarEditionDebug.storageKey) private var treatsMonthAsNewYearJar = false
     @AppStorage(AppRegion.overrideStorageKey) private var regionOverride: String?
     @AppStorage(ServerRegion.debugOverrideStorageKey) private var serverRegionOverride: String?
-    @AppStorage(ChristmasSeason.debugOverrideStorageKey) private var christmasOverride: String?
+    @AppStorage(AppSkinDebugOverride.storageKey) private var skinOverride: String?
     @AppStorage(LocalDataFailureSimulation.storageKey) private var simulatesLocalDataFailure = false
 
     /// 是否连 dev：重置签到、改账本币种这类只在 dev 能用。
@@ -68,7 +68,7 @@ struct DeveloperView: View {
                 ) {
                     DeveloperRegionView()
                 }
-                pageLink("developer.page.appearance", systemImage: "paintbrush", changes: [christmasOverride != nil]) {
+                pageLink("developer.page.appearance", systemImage: "paintbrush", changes: [skinOverride != nil]) {
                     DeveloperAppearanceView()
                 }
             }
