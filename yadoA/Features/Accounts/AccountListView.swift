@@ -350,9 +350,16 @@ struct AccountListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                summaryCard(summary, history: netWorthHistory(of: accounts))
-                    // 列表会裁掉伸出行外的内容，上下按会员印和节日装饰伸出去的高度留足
-                    .listRowInsets(SkinDecorationLayout.listRowInsets(for: skin))
+                summaryCard(
+                    summary,
+                    history: netWorthHistory(of: accounts),
+                    // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
+                    skin: showsBackupReminder ? nil : skin,
+                    showsBottomDecoration: subscriptionHint == nil && negativeDebtAccounts.isEmpty
+                )
+                    // 会员印的角、节日装饰伸出框外，只叠在上面，不为它们留位置
+                    .showsListRowOverflow()
+                    .listRowInsets(EdgeInsets(top: 12, leading: 2, bottom: 8, trailing: 2))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
 
@@ -470,7 +477,14 @@ struct AccountListView: View {
     /// - Parameters:
     ///   - summary: 资产、负债和净资产汇总。
     ///   - history: 走势的推算材料；还没汇总好时为 `nil`。记满天数画近三个月的走势，没满时画一排点，还没记过账时都不画。
-    private func summaryCard(_ summary: AccountSummaryPresentation, history: AccountBalanceHistory?) -> some View {
+    ///   - skin: 卡片上挂哪个皮肤的装饰；不挂时为 `nil`。
+    ///   - showsBottomDecoration: 框底能不能挂装饰；下面紧挨着提示时为 false。
+    private func summaryCard(
+        _ summary: AccountSummaryPresentation,
+        history: AccountBalanceHistory?,
+        skin: AppSkin?,
+        showsBottomDecoration: Bool
+    ) -> some View {
         let trend = history.flatMap { $0.canDrawLine ? $0.netWorthSeries(.netAssets, range: .threeMonths) : nil }
         let trendDots = history?.netWorthDots(.netAssets)
 
@@ -485,7 +499,8 @@ struct AccountListView: View {
                         isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMemberSeal: membership?.showsMemberMark == true,
-                        skin: skin
+                        skin: skin,
+                        showsBottomDecoration: showsBottomDecoration
                     )
                         // 列表里的按钮会把标签染成强调色，原来的 NavigationLink 是主文字色
                         .foregroundStyle(Color.primary)
@@ -503,7 +518,8 @@ struct AccountListView: View {
                         isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMembershipBadge: true,
-                        skin: skin
+                        skin: skin,
+                        showsBottomDecoration: showsBottomDecoration
                     )
                         .foregroundStyle(Color.primary)
                 }

@@ -38,38 +38,6 @@ enum SkinDecorationPlayback {
     }
 }
 
-// MARK: - 占的位置
-
-/// 各皮肤的装饰在框外多占的位置，页面按它在框上下多留空；没有皮肤时都是 0。
-nonisolated enum SkinDecorationLayout {
-    /// 框顶上方要多留的高度：圣诞给冬青和会员印的帽子，新年给 2027 头上的芽，不碰到上面的控件。
-    static func topClearance(for skin: AppSkin?) -> CGFloat {
-        switch skin {
-        case nil: 0
-        case .christmas: 12
-        case .newYear2027: 18
-        }
-    }
-
-    /// 框单独占列表的一行时（账户页）这一行的边距。
-    ///
-    /// 列表会裁掉伸出行外的内容，所以上下要整个放得下：平时是会员印歪出来的角，有皮肤时是框顶的装饰、
-    /// 印上的帽子和框底的彩灯，出场时多弹的那一截也算上。留少了会缺一截，`AppSkinTests` 会把卡片画出来量。
-    static func listRowInsets(for skin: AppSkin?) -> EdgeInsets {
-        let top: CGFloat = switch skin {
-        case nil: 16
-        case .christmas: 32
-        case .newYear2027: 38
-        }
-        return EdgeInsets(top: top, leading: 2, bottom: skin == .christmas ? 26 : 8, trailing: 2)
-    }
-
-    /// 装饰往框里垂下来多少：只有圣诞的雪会滴进框里，框里的字要往下让。
-    static func innerTopInset(for skin: AppSkin?) -> CGFloat {
-        skin == .christmas ? 6 : 0
-    }
-}
-
 // MARK: - 新年的框顶
 
 /// 给手绘框的顶边站上「2027」，在会员印左边；第一次出现时播一次出场，之后直接是站好的样子。
@@ -300,7 +268,7 @@ extension View {
     /// 给手绘框挂上当前皮肤的装饰；没有皮肤时什么都不加。
     ///
     /// 要放在框本身的底色和描边之后，有启动页装饰时放在它后面，好压住缝线；会员印再加在它后面，压住装饰。
-    /// 装饰伸出框外，调用方要按 `SkinDecorationLayout` 在框上下多留位置。
+    /// 装饰只叠在框上面，不占位置：调用方不要为它改边距。框放在列表的一行里时，给那一行加 `showsListRowOverflow()`，否则伸出去的部分会被裁掉。
     ///
     /// - Parameters:
     ///   - skin: 当前皮肤。
