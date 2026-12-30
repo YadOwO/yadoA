@@ -431,8 +431,10 @@ struct ChristmasBoxDecoration: ViewModifier {
     /// 雪的最大宽度；框窄时按比例缩。
     private static let snowWidth: CGFloat = 186
 
-    /// 雪的右端离框右边的距离，给会员印留出位置。
-    private static let snowTrailingInset: CGFloat = 67
+    /// 雪的右端离框右边的距离，给会员印留出位置；图表页再往左让一点，冬青不碰到上面「月」底下的划线。
+    private var snowTrailingInset: CGFloat {
+        placement == .chartsTrend ? 91 : 67
+    }
 
     init(
         isEnabled: Bool,
@@ -453,7 +455,7 @@ struct ChristmasBoxDecoration: ViewModifier {
                 if isEnabled {
                     GeometryReader { proxy in
                         let width = min(Self.snowWidth, proxy.size.width * 0.53)
-                        let trailing = proxy.size.width - Self.snowTrailingInset
+                        let trailing = proxy.size.width - snowTrailingInset
                         let isFalling = !isSettled && !reduceMotion
                         ZStack(alignment: .topLeading) {
                             ChristmasSnowCap()

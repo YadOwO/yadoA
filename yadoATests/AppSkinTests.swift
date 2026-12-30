@@ -101,40 +101,46 @@ struct AppSkinTests {
         #expect(Set(sizes.map(\.width)).count == 1)
     }
 
-    @Test("伸出列表一行的装饰整个画得出来，不被裁掉")
-    func overflowOfListRowIsDrawn() async throws {
-        // 红块 20×20，整个在行的上面；放进真的列表和窗口里画出来数
-        let list = List {
-            Color.clear
-                .frame(height: 60)
-                .overlay(alignment: .top) {
-                    Color(red: 1, green: 0, blue: 0).frame(width: 20, height: 20).offset(y: -40)
-                }
-                .showsListRowOverflow()
-                .listRowInsets(EdgeInsets(top: 12, leading: 2, bottom: 8, trailing: 2))
-                .listRowBackground(Color.clear)
+    @Test("账户页汇总那一行放得下会员印和每个皮肤伸出框外的装饰，不会被列表裁掉")
+    func decorationsFitInListRow() throws {
+        // 直接画成摆好的样子，不等出场动画
+        SkinDecorationPlayback.markPlayed(.accountsSummary)
+        MembershipMarkPlayback.markPlayed(.accountsSummary)
+
+        for skin in [AppSkin?.none] + AppSkin.allCases.map(Optional.some) {
+            let overflow = try cardOverflow(skin: skin)
+            let name = Comment(rawValue: skin?.rawValue ?? "没有皮肤")
+            // 会员印至少伸出 10pt；量不到说明卡片没画出来
+            #expect(overflow.top > 10, name)
+            #expect(overflow.top <= AccountSummaryRowLayout.topInset(isFirstRow: true), name)
+            #expect(overflow.bottom <= AccountSummaryRowLayout.bottomInset(isLastRow: true), name)
+            // 上面有备份提醒时不挂皮肤，只有会员印
+            if skin == nil {
+                #expect(overflow.top <= AccountSummaryRowLayout.topInset(isFirstRow: false), name)
+            }
         }
-        .listStyle(.insetGrouped)
-        .contentMargins(.top, 80, for: .scrollContent)
-
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 320, height: 400)
-        window.rootViewController = UIHostingController(rootView: list)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        try await Task.sleep(for: .milliseconds(500))
-        window.layoutIfNeeded()
-
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.preferredRange = .standard
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { window.layer.render(in: $0.cgContext) }
-        #expect(try redPixelCount(in: #require(image.cgImage)) >= 380)
     }
 
-    /// 图里有多少个纯红的像素。
-    private func redPixelCount(in image: CGImage) throws -> Int {
+    /// 把账户页的汇总卡片画出来，量会员印和装饰伸出卡片上下各多高。
+    ///
+    /// - Parameter skin: 皮肤。
+    /// - Returns: 上面和下面各伸出多少 pt。
+    private func cardOverflow(skin: AppSkin?) throws -> (top: CGFloat, bottom: CGFloat) {
+        let room: CGFloat = 80
+        let scale: CGFloat = 2
+        let locale = Locale(identifier: "zh-Hans")
+        let card = AccountSummaryCard(
+            presentation: AccountSummaryPresentation.summary(for: [], locale: locale, currencyCode: "CNY"),
+            showsMemberSeal: true,
+            skin: skin
+        )
+        .frame(width: 353)
+        .padding(room)
+        .environment(\.locale, locale)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = scale
+        let image = try #require(renderer.cgImage)
+
         let width = image.width
         let height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
@@ -150,9 +156,13 @@ struct AppSkinTests {
             ))
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
-        return stride(from: 0, to: pixels.count, by: 4).count {
-            pixels[$0] > 200 && pixels[$0 + 1] < 60 && pixels[$0 + 2] < 60
+        // 有颜色的行；很淡的抗锯齿边不算
+        let inked = (0..<height).filter { row in
+            (0..<width).contains { pixels[(row * width + $0) * 4 + 3] > 12 }
         }
+        let first = try #require(inked.first)
+        let last = try #require(inked.last)
+        return (room - CGFloat(first) / scale, CGFloat(last + 1) / scale - (CGFloat(height) / scale - room))
     }
 
     @Test("代号和后台约好了，不能改")
