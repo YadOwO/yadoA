@@ -1218,7 +1218,7 @@ struct UserSubscriptionListView: View {
                 withAnimation(.easeOut(duration: 0.2)) {
                     markedUpcomingItemID = card.id
                 }
-            } else if showsFan, let row = UserSubscriptionListPresentation.sorted(subscriptions, today: today)
+            } else if let row = UserSubscriptionListPresentation.sorted(subscriptions, today: today)
                 .first(where: { charged.contains($0.id) && $0.phase(today: today) != .expired }) {
                 overviewScrollRequest = OverviewScrollRequest(target: .row(row.id))
             }
