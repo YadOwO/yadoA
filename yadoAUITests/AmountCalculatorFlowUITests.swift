@@ -220,7 +220,17 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         }
         XCTAssertTrue(app.staticTexts["\(prefix)-amount-result"].waitForExistence(timeout: 2), "\(prefix) 没有显示结果")
         if let saveIdentifier = Self.bottomSaveIdentifiers[prefix] {
-            checkClearsKeyboard(app.buttons[saveIdentifier], operatorKey: key)
+            let save = app.buttons[saveIdentifier]
+            checkClearsKeyboard(save, operatorKey: key)
+            // 结果出现时页面会滚一点，不能藏在保存栏后面
+            let result = app.staticTexts["\(prefix)-amount-result"]
+            let isRevealed = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in result.frame.maxY <= save.frame.minY }, object: nil
+            )
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [isRevealed], timeout: 3), .completed,
+                "\(prefix) 的结果 \(result.frame) 被保存按钮 \(save.frame) 挡住"
+            )
         }
     }
 

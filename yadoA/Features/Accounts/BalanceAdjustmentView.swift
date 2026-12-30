@@ -68,6 +68,7 @@ struct BalanceAdjustmentView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .revealsAmountResult()
         .navigationTitle(
             AccountLocalization.string("account.balance_adjustment.title", locale: locale)
         )

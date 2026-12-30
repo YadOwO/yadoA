@@ -10,8 +10,15 @@ extension View {
     /// 键盘和它上方的工具栏同时出现时，SwiftUI 给底部栏留的位置会少算工具栏的高度，
     /// 有时连 Home 指示条那一截也没算，保存按钮就被压住（iOS 27.2 上实测少 34 或 82）。
     /// 系统通知里的键盘位置是准的，这里按它补上差的高度；系统自己留够了就什么都不加。
+    ///
+    /// iOS 18 系统自己就留得对（18.6 上实测），而且通知比布局先到，再补会让按钮先往上跳一大截，所以不加。
+    @ViewBuilder
     func clearsKeyboard() -> some View {
-        modifier(KeyboardClearance())
+        if #available(iOS 26, *) {
+            modifier(KeyboardClearance())
+        } else {
+            self
+        }
     }
 }
 

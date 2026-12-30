@@ -154,6 +154,7 @@ enum AmountOperatorKeys {
 /// 金额框下面的「= 结果」小字；没有结果时不占位置。
 struct AmountExpressionResult: View {
     @Environment(\.locale) private var locale
+    @Environment(\.amountResultScrollProxy) private var scrollProxy
 
     /// 算式的结果。
     let result: Decimal?
@@ -174,6 +175,30 @@ struct AmountExpressionResult: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: alignment)
                 .accessibilityIdentifier("\(identifierPrefix)-amount-result")
+                .id(scrollID)
+                // 键盘弹着时金额框常常贴着底部的保存栏，结果出现在它下面会被挡住，滚一点露出来
+                .onAppear {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        scrollProxy?.scrollTo(scrollID)
+                    }
+                }
+        }
+    }
+
+    /// 滚动到这一行用的标识。
+    private var scrollID: String { "\(identifierPrefix)-amount-result" }
+}
+
+extension EnvironmentValues {
+    /// 金额框所在页面的滚动控制；页面没加 `revealsAmountResult()` 时为空，结果出现时不滚动。
+    @Entry fileprivate var amountResultScrollProxy: ScrollViewProxy?
+}
+
+extension View {
+    /// 加在金额框所在的 `ScrollView` 上：算式的结果出现时自动滚一点，不让它藏在底部保存栏后面。
+    func revealsAmountResult() -> some View {
+        ScrollViewReader { proxy in
+            environment(\.amountResultScrollProxy, proxy)
         }
     }
 }

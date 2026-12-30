@@ -434,6 +434,7 @@ struct UserSubscriptionEditView: View {
             .animation(.easeOut(duration: 0.2), value: priceChangeNote)
         }
         .scrollDismissesKeyboard(.interactively)
+        .revealsAmountResult()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             submitBar
         }
