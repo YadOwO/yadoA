@@ -49,7 +49,7 @@ struct AccountListView: View {
     @AppStorage(BackupReminderStore.lastExportedAtKey) private var lastExportedAt: Double?
     /// 提醒暂缓截止时间戳；点「以后再说」后写入。
     @AppStorage(BackupReminderStore.snoozedUntilKey) private var backupSnoozedUntil: Double?
-    /// 订阅：账户页是启动页时，7 天内要扣费的在汇总下面写一行。
+    /// 订阅：账户页是启动页时，3 天内要扣费的在汇总下面写一行。
     @Query private var subscriptions: [UserSubscription]
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
     @Query private var recurringRules: [RecurringRule]
@@ -150,16 +150,30 @@ struct AccountListView: View {
     private var subscriptionHint: StartPageSubscriptionHint? {
         guard startPage == .accounts else { return nil }
         let findings = UserSubscriptionLedgerFindingsStore.shared
+        let dismissals = HomeHintDismissals.shared
+        let today = TransactionDay.encode(.now, calendar: calendar)
         let mainCurrencyCode = currencyCode
         return StartPageSubscriptionHint.make(
             subscriptions: subscriptions,
             rules: recurringRules,
             ledgerCandidates: findings.candidates,
             seenKeys: findings.seenKeys,
-            today: TransactionDay.encode(.now, calendar: calendar),
+            today: today,
             ledgerCurrencyCode: mainCurrencyCode,
+            dismissedChargeKeys: dismissals.chargeKeys,
+            isQuiet: dismissals.isQuiet(on: today),
             latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         )
+    }
+
+    /// 点了那一句右边的「×」：收起它，当天不马上换一句出来。
+    ///
+    /// - Parameter hint: 正写着的那一句。
+    private func dismissSubscriptionHint(_ hint: StartPageSubscriptionHint) {
+        AppHaptics.play(.tap)
+        withAnimation(HomeHintMotion.dismissal(reduceMotion: reduceMotion)) {
+            hint.dismiss(today: TransactionDay.encode(.now, calendar: calendar))
+        }
     }
 
     /// 打开「账本里像订阅」的候选清单；现在的这些都算看过了，汇总下面那一句不再写。
@@ -351,13 +365,18 @@ struct AccountListView: View {
 
                 // 订阅扣费或账本里像订阅的支出：紧跟在汇总下面，一行墨色小字，不垫卡片；扣费那句点开订阅详情（两栏时换掉右栏）
                 if let subscriptionHint {
-                    StartPageSubscriptionHintRow(
-                        hint: subscriptionHint,
-                        isAmountVisible: true,
+                    DismissibleHint(
                         identifierPrefix: "account-list",
-                        chargeRoute: { AccountsRoute.subscription($0) },
-                        onOpenLedgerFindings: openLedgerFindings
-                    )
+                        onDismiss: { dismissSubscriptionHint(subscriptionHint) }
+                    ) {
+                        StartPageSubscriptionHintRow(
+                            hint: subscriptionHint,
+                            isAmountVisible: true,
+                            identifierPrefix: "account-list",
+                            chargeRoute: { AccountsRoute.subscription($0) },
+                            onOpenLedgerFindings: openLedgerFindings
+                        )
+                    }
                     .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 8, trailing: 2))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)

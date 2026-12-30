@@ -760,8 +760,9 @@ struct AppTabView: View {
         case .budget:
             BudgetView()
         case let .subscription(subscriptionID):
-            // 首页「今天/明天/几天后扣费」那行点开的订阅详情
+            // 首页「今天/明天/几天后扣费」那行点开的订阅详情；看过就算知道了，回来时那行收起
             UserSubscriptionDetailView(subscriptionID: subscriptionID)
+                .dismissesChargeHintOnLeave(subscriptionID: subscriptionID)
         }
     }
 
@@ -816,8 +817,9 @@ struct AppTabView: View {
                 case .itemValuation:
                     ItemValuationDetailView()
                 case let .subscription(subscriptionID):
-                    // 账户页是启动页时，汇总下面「几天后扣费」那行点开的订阅详情
+                    // 账户页是启动页时，汇总下面「几天后扣费」那行点开的订阅详情；回来时那行收起
                     UserSubscriptionDetailView(subscriptionID: subscriptionID)
+                        .dismissesChargeHintOnLeave(subscriptionID: subscriptionID)
                 }
             }
         case .profile:

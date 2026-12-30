@@ -87,7 +87,7 @@ private struct HomeQueryContent: View {
     /// 判断流水所在账户是否还能修改，以及删除确认里显示账户名称。
     @Query private var accounts: [Account]
 
-    /// 订阅：7 天内要扣费的，在汇总框下面写一行。
+    /// 订阅：3 天内要扣费的，在汇总框下面写一行。
     @Query private var subscriptions: [UserSubscription]
 
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
@@ -109,6 +109,9 @@ private struct HomeQueryContent: View {
 
     /// 月初那句写过、还没被理会的一罐；一直没理会，以后每个月都不写。
     @AppStorage(BeanShelfHomeHint.offeredKey) private var offeredBeanJarMonth = 0
+
+    /// 「收下 100 点」那句点过「×」的一罐。
+    @AppStorage(BeanShelfHomeHint.dismissedGiftKey) private var dismissedJarGiftMonth = 0
 
     /// 当前账号的点数与礼包，看有没有能开的记账礼包；预览中没有注入时为 nil。
     @Environment(AIPointsStore.self) private var aiPoints: AIPointsStore?
@@ -462,7 +465,8 @@ private struct HomeQueryContent: View {
                         areAmountsVisible: areAmountsVisible,
                         isCompact: !usesStackedHeader,
                         onOpenLedgerGift: { openingLedgerGift = $0 },
-                        onOpenLedgerFindings: openLedgerFindings
+                        onOpenLedgerFindings: openLedgerFindings,
+                        onDismiss: dismissTopHint
                     )
                 }
                 let header = HomeOverviewHeader(
@@ -567,12 +571,36 @@ private struct HomeQueryContent: View {
 extension HomeQueryContent {
     /// 汇总框下面写哪一句：礼包最先，其次是罐子，最后是订阅；今明两天就要扣费的订阅排在它们前面。都没有时为 `nil`。
     ///
+    /// 今天已经收起过一条时，只有今明两天就要扣费的还写，别的明天再写。
+    ///
     /// - Parameter month: 当前展示的月份。
     private func topHint(in month: HomeMonth) -> HomeTopHint? {
         let charge = subscriptionHint(in: month)
+        let today = TransactionDay.encode(.now, calendar: environmentCalendar)
+        guard !HomeHintDismissals.shared.isQuiet(on: today) else { return charge.map(HomeTopHint.subscription) }
         if let gift = ledgerGiftHint(in: month, subscriptionHint: charge) { return .ledgerGift(gift) }
         if let jar = beanShelfHint(in: month, subscriptionHint: charge) { return .beanShelf(jar) }
         return charge.map(HomeTopHint.subscription)
+    }
+
+    /// 点了那一句右边的「×」：收起它，当天不马上换一句出来。收起的只是提醒，礼包还在「每日签到」里，罐子还在豆架上。
+    ///
+    /// - Parameter hint: 正写着的那一句。
+    private func dismissTopHint(_ hint: HomeTopHint) {
+        AppHaptics.play(.tap)
+        let today = TransactionDay.encode(.now, calendar: environmentCalendar)
+        withAnimation(HomeHintMotion.dismissal(reduceMotion: reduceMotion)) {
+            switch hint {
+            case let .ledgerGift(gift):
+                LedgerGiftHomeHint.dismiss(month: gift.checkInDate)
+                HomeHintDismissals.shared.quiet(on: today)
+            case let .beanShelf(jar):
+                jar.dismiss()
+                HomeHintDismissals.shared.quiet(on: today)
+            case let .subscription(subscription):
+                subscription.dismiss(today: today)
+            }
+        }
     }
 
     /// 汇总框下面那一句订阅提示（扣费或账本里像订阅）；记账页是启动页、看的是本月时才写，都在本机算，离线也有。
@@ -585,14 +613,18 @@ extension HomeQueryContent {
               month == HomeMonth.containing(now, calendar: environmentCalendar, locale: locale)
         else { return nil }
         let findings = UserSubscriptionLedgerFindingsStore.shared
+        let dismissals = HomeHintDismissals.shared
+        let today = TransactionDay.encode(now, calendar: environmentCalendar)
         let mainCurrencyCode = ledgerCurrencyCode
         return StartPageSubscriptionHint.make(
             subscriptions: subscriptions,
             rules: recurringRules,
             ledgerCandidates: findings.candidates,
             seenKeys: findings.seenKeys,
-            today: TransactionDay.encode(now, calendar: environmentCalendar),
+            today: today,
             ledgerCurrencyCode: mainCurrencyCode,
+            dismissedChargeKeys: dismissals.chargeKeys,
+            isQuiet: dismissals.isQuiet(on: today),
             latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         )
     }
@@ -634,6 +666,7 @@ extension HomeQueryContent {
             entries: beanShelfEntries,
             seenMonth: seenBeanJarMonth,
             offeredMonth: offeredBeanJarMonth,
+            dismissedGiftMonth: dismissedJarGiftMonth,
             today: today,
             // 登录失效后 `AIPointsStore` 里可能还留着上一个账号的状态，没登录就不看
             gift: { isSignedIn ? aiPoints?.jarGiftStatus(month: $0) : nil }

@@ -99,6 +99,23 @@ struct LedgerGiftTests {
         #expect(isVisible("2027-01", afterDays: 20))
     }
 
+    @Test("点了「×」这个月的礼包不再写，下个月的照常写")
+    func dismissedHintStaysHidden() throws {
+        let suiteName = "LedgerGiftTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let shown = date(2026, 12, 22)
+        LedgerGiftHomeHint.markShown(month: "2026-12", now: shown, defaults: defaults)
+        LedgerGiftHomeHint.dismiss(month: "2026-12", defaults: defaults)
+        // 页面重绘时又走一遍「写出来了」，不会让它重新开始算三天
+        LedgerGiftHomeHint.markShown(month: "2026-12", now: shown, defaults: defaults)
+
+        let month = defaults.string(forKey: LedgerGiftHomeHint.monthKey) ?? ""
+        let shownAt = defaults.double(forKey: LedgerGiftHomeHint.shownAtKey)
+        #expect(!LedgerGiftHomeHint.isVisible(month: "2026-12", shownMonth: month, shownAt: shownAt, now: shown))
+        #expect(LedgerGiftHomeHint.isVisible(month: "2027-01", shownMonth: month, shownAt: shownAt, now: date(2027, 1, 8)))
+    }
+
     // MARK: - 点数状态
 
     @Test("没记满时不发请求；记满后查一次，礼包列进待开，月份没变不重复查")

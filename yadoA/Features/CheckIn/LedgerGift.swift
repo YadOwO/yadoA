@@ -184,9 +184,9 @@ extension View {
     }
 }
 
-/// 首页汇总框下面那一句「记账礼包到了　开启 ›」什么时候写。
+/// 首页汇总框下面那一句「记账礼包到了　开启」什么时候写。
 ///
-/// 每个礼包从第一次写出来起写三天，没理会就不再写；礼包还在「每日签到」里，到下个月底都能开。
+/// 每个礼包从第一次写出来起写三天，没理会或点了「×」就不再写；礼包还在「每日签到」里，到下个月底都能开。
 nonisolated enum LedgerGiftHomeHint {
     /// 写过的是哪个月的礼包，`YYYY-MM`。
     static let monthKey = "ledgerGift.homeHint.month"
@@ -221,6 +221,16 @@ nonisolated enum LedgerGiftHomeHint {
         defaults.set(month, forKey: monthKey)
     }
 
+    /// 点了「×」：这个月的礼包不再写。当作很久以前就写过，三天早就过了。
+    ///
+    /// - Parameters:
+    ///   - month: 哪个月的礼包。
+    ///   - defaults: 存储，测试传入隔离的实例。
+    static func dismiss(month: String, defaults: UserDefaults = .standard) {
+        defaults.set(0, forKey: shownAtKey)
+        defaults.set(month, forKey: monthKey)
+    }
+
     #if DEBUG
     /// 忘掉写过哪个月的，首页可以重新写；「开发」页测试用。
     static func resetForTesting(defaults: UserDefaults = .standard) {
@@ -230,7 +240,7 @@ nonisolated enum LedgerGiftHomeHint {
     #endif
 }
 
-/// 首页那一行的样子，和豆架那一行一致：小礼盒、衬线字、右边「开启 ›」。
+/// 首页那一行的样子，和豆架那一行一致：小礼盒、衬线字、右边「开启」。
 struct LedgerGiftHomeHintRow: View {
     @Environment(\.locale) private var locale
 
@@ -255,8 +265,8 @@ struct LedgerGiftHomeHintRow: View {
                 Spacer(minLength: 8)
                 Text(text("checkIn.gift.open"))
                     .font(.footnote)
+                    .underline()
                     .foregroundStyle(.secondary)
-                LedgerChevron()
             }
             .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
             // 纸条矮，上下多出一截可点

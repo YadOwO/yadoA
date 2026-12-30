@@ -12,7 +12,7 @@ enum HomeTopHint {
     case subscription(StartPageSubscriptionHint)
 }
 
-/// 那一句提醒的内容；平时写在汇总框底下的纸条上（`HomeHintSlip`），大字号时放回明细最上面，占整整一行。
+/// 那一句提醒的内容，右边带「×」；平时写在汇总框底下的纸条上（`HomeHintSlip`），大字号时放回明细最上面，占整整一行。
 struct HomeTopHintRow: View {
     /// 要写的那一句。
     let hint: HomeTopHint
@@ -29,7 +29,18 @@ struct HomeTopHintRow: View {
     /// 点了「账本里像订阅」：打开候选清单。
     let onOpenLedgerFindings: () -> Void
 
+    /// 点了「×」：把这一句收起。
+    let onDismiss: (HomeTopHint) -> Void
+
     var body: some View {
+        DismissibleHint(identifierPrefix: "home", isCompact: isCompact, onDismiss: { onDismiss(hint) }) {
+            content
+        }
+    }
+
+    /// 要写的那一句。
+    @ViewBuilder
+    private var content: some View {
         switch hint {
         case let .ledgerGift(gift):
             LedgerGiftHomeHintRow(gift: gift, isCompact: isCompact) { onOpenLedgerGift(gift) }
@@ -58,9 +69,12 @@ struct HomeHintSlip: View {
     /// 纸条左右两边比汇总框各缩进多少：避开框的圆角，两边才能从框底的直线上伸出来。
     static let sideInset: CGFloat = 18
 
+    /// 纸条里左右各留多少；「×」可点的地方也往右多出这么多，正好到纸条边（`DismissibleHint`）。
+    static let innerPadding: CGFloat = 13
+
     var body: some View {
         row
-            .padding(.horizontal, 13)
+            .padding(.horizontal, Self.innerPadding)
             // 上面多留一点：预算的豆子走到框底时有一半在框外，不压到字
             .padding(.top, 8)
             .padding(.bottom, 6)

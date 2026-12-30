@@ -432,6 +432,38 @@ struct BeanShelfTests {
         #expect(restored != nil)
     }
 
+    @Test("点了「×」这一罐不再写；还能领点数的平时看过也会写，点了「×」才停")
+    func dismissedHintStaysHidden() throws {
+        let suiteName = "BeanShelfTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let entries = try (1...10).map { try expense("20", day: 20270100 + $0) }
+        /// 按现在记着的状态，某一天要写的那一行；`points` 为 `nil` 表示没登录，不知道领没领。
+        func hint(today: Int, points: Int?) -> BeanShelfHomeHint? {
+            BeanShelfHomeHint.make(
+                entries: entries,
+                seenMonth: defaults.integer(forKey: BeanShelfHomeHint.seenKey),
+                offeredMonth: defaults.integer(forKey: BeanShelfHomeHint.offeredKey),
+                dismissedGiftMonth: defaults.integer(forKey: BeanShelfHomeHint.dismissedGiftKey),
+                today: today,
+                gift: { month in
+                    points.map { AIJarGiftStatus(month: month, points: $0, isClaimed: false, isOpen: true, isEnded: false) }
+                }
+            )
+        }
+
+        let gift = try #require(hint(today: 20270110, points: 100))
+        #expect(gift.kind == .gift(points: 100))
+        gift.dismiss(defaults: defaults)
+        let afterDismissal = hint(today: 20270111, points: 100)
+        #expect(afterDismissal == nil)
+        // 没登录时那句「封好了」、下个月初的「盖好了」也不再写这一罐
+        let signedOut = hint(today: 20270111, points: nil)
+        #expect(signedOut == nil)
+        let nextMonth = hint(today: 20270201, points: 100)
+        #expect(nextMonth == nil)
+    }
+
     @Test("打开豆架时盖好的那一罐算看过，刚封好的特别版要点开才算")
     func openingShelfMarksClosedJar() throws {
         let suiteName = "BeanShelfTests.\(UUID().uuidString)"

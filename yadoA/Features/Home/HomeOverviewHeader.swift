@@ -123,6 +123,8 @@ struct HomeOverviewHeader: View {
                 HomeHintSlip(row: hint)
                     // 垫纸往右多占的那点不算在框里，纸条按框居中
                     .padding(.trailing, decorationOutsets.trailing)
+                    // 收起时往上缩回框底下
+                    .transition(.move(edge: .top))
             }
         }
         .padding(.horizontal, 20)

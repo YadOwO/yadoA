@@ -24,6 +24,13 @@ struct DeveloperGuidesView: View {
                 }
                 .accessibilityIdentifier("developer-reset-calendar-guide")
 
+                // 首页小纸条点过「×」、看过的重新写出来
+                Button(text("developer.app.resetHints")) {
+                    HomeHintDismissals.shared.resetForTesting()
+                    AppToastCenter.shared.show(.success(text("developer.budget.done")))
+                }
+                .accessibilityIdentifier("developer-reset-hints")
+
                 Button(text("developer.budget.resetTips")) {
                     HomeBudgetFrameStore.resetTipsForTesting()
                     AppToastCenter.shared.show(.success(text("developer.budget.done")))

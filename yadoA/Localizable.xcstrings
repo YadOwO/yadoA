@@ -32101,6 +32101,30 @@
         }
       }
     },
+    "developer.app.resetHints" : {
+      "comment" : "开发页：首页小纸条收起过的提醒重新写出来",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Dismissed Home Reminders Again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首页收起过的提醒重新出现"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首頁收起過的提醒重新出現"
+          }
+        }
+      }
+    },
     "developer.app.version" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -37645,6 +37669,30 @@
         }
       }
     },
+    "home.hint.dismiss" : {
+      "comment" : "读屏：启动页那句提醒右边的「×」，点了收起",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss reminder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起提醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起提醒"
+          }
+        }
+      }
+    },
     "home.ledgerGift.hint" : {
       "comment" : "首页明细最上面一行：有记账礼包可以开",
       "extractionState" : "manual",
@@ -37832,7 +37880,7 @@
       }
     },
     "home.subscription_charge.in_days" : {
-      "comment" : "启动页最上面一行：有订阅几天后扣费（2～7 天），%lld 为天数",
+      "comment" : "启动页最上面一行：有订阅几天后扣费（2～3 天），%lld 为天数",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
