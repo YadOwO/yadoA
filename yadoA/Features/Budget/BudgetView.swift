@@ -372,6 +372,7 @@ private struct BudgetPage: View {
         .padding(.top, 8)
         .frame(maxWidth: ReadableContentWidth.maxContentWidth)
         .frame(maxWidth: .infinity)
+        .clearsKeyboard()
         .background(Color(.paperBackground))
     }
 

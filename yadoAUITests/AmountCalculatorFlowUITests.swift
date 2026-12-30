@@ -30,9 +30,7 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["balance-adjustment-sign-negative"].isSelected)
         target.tap()
         calculate("balance-adjustment", field: target, operation: "+", second: "105")
-        // 保存按钮的底色一直铺到键盘下面，点正中会按到键盘，点上沿
-        app.buttons["balance-adjustment-save"].coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: 200, dy: 24)).tap()
+        app.buttons["balance-adjustment-save"].tap()
         let balance = app.staticTexts["account-detail-amount"]
         // 弹层收起、余额刷新都要一小会儿
         XCTAssertTrue(target.waitForNonExistence(timeout: 5))
@@ -187,6 +185,8 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         app.buttons["budget-operator-+"].tap()
         field.typeText("1500")
         XCTAssertEqual(field.value as? String, "3000+1500")
+        let skip = app.buttons["budget-skip"]
+        checkClearsKeyboard(skip.exists ? skip : app.buttons["budget-remove"], operatorKey: app.buttons["budget-operator-+"])
         keepScreenshot("budget-expression")
         done(in: app)
         XCTAssertTrue(amount.waitForExistence(timeout: 3))
@@ -194,6 +194,16 @@ final class AmountCalculatorFlowUITests: XCTestCase {
     }
 
     // MARK: - 工具
+
+    /// 保存按钮固定在页面底部的金额框：标识前缀对应的保存按钮。
+    private static let bottomSaveIdentifiers = [
+        "balance-adjustment": "balance-adjustment-save",
+        "transfer": "transfer-save",
+        "transfer-counterpart": "transfer-save",
+        "expense-edit": "expense-edit-save",
+        "expense-edit-refund": "expense-edit-save",
+        "subscription-edit": "subscription-edit-save",
+    ]
 
     /// 在已有焦点的金额框里点运算符、输入第二个数，确认下面出现结果。
     @MainActor
@@ -209,6 +219,20 @@ final class AmountCalculatorFlowUITests: XCTestCase {
             XCTAssertEqual(field.value as? String, before + operation + second)
         }
         XCTAssertTrue(app.staticTexts["\(prefix)-amount-result"].waitForExistence(timeout: 2), "\(prefix) 没有显示结果")
+        if let saveIdentifier = Self.bottomSaveIdentifiers[prefix] {
+            checkClearsKeyboard(app.buttons[saveIdentifier], operatorKey: key)
+        }
+    }
+
+    /// 键盘弹着时，底部的按钮要整个露在键盘上方那条按钮的上面，不能被压住。
+    @MainActor
+    private func checkClearsKeyboard(_ button: XCUIElement, operatorKey: XCUIElement) {
+        // 垫高有一小段动画，等它停下
+        let clears = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in button.frame.maxY <= operatorKey.frame.minY }, object: nil
+        )
+        let result = XCTWaiter.wait(for: [clears], timeout: 3)
+        XCTAssertEqual(result, .completed, "\(button.frame) 被键盘上方的按钮 \(operatorKey.frame) 压住")
     }
 
     /// 点键盘上方的「完成」。
