@@ -144,7 +144,7 @@ struct AccountListView: View {
         .paperPage()
     }
 
-    /// 汇总下面那一句订阅提示（扣费或账本里像订阅），和记账页明细最上面的同一个；账户页是启动页时才写。
+    /// 汇总下面那一句订阅提示（扣费或账本里像订阅），和记账页汇总框下面的同一个；账户页是启动页时才写。
     ///
     /// 账户页没有藏金额的开关，金额一直写。
     private var subscriptionHint: StartPageSubscriptionHint? {
@@ -437,6 +437,8 @@ struct AccountListView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            // 去掉系统在第一段上面留的空白，汇总卡片和首页的汇总框一样靠上
+            .contentMargins(.top, 0, for: .scrollContent)
             // 下拉刷新联动列表和物品估值；5 分钟内不重复拉由 store 负责
             .refreshable { await refreshItemValuation() }
             // 宽屏单栏时居中排成阅读宽度

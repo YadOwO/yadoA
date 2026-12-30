@@ -81,7 +81,7 @@ struct ChartView: View {
     @ViewBuilder
     private func chartContent(_ chart: ChartOverviewPresentation) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 12) {
                 ChartFilterSwitches(
                     entryType: Binding(
                         get: { selectedEntryType },
@@ -92,29 +92,6 @@ struct ChartView: View {
                         }
                     ),
                     period: $selectedPeriod
-                )
-
-                ChartTimeSelector(
-                    chart: chart,
-                    onSelectPrevious: {
-                        selectAnchorDate(ChartOverviewPresentation.shiftedAnchorDate(
-                            chart.anchorDate,
-                            period: selectedPeriod,
-                            by: -1,
-                            calendar: environmentCalendar
-                        ))
-                    },
-                    onSelectNext: {
-                        selectAnchorDate(ChartOverviewPresentation.shiftedAnchorDate(
-                            chart.anchorDate,
-                            period: selectedPeriod,
-                            by: 1,
-                            calendar: environmentCalendar
-                        ))
-                    },
-                    onSelectMonth: {
-                        isMonthPickerPresented = true
-                    }
                 )
 
                 ChartTrendCard(chart: chart)
@@ -142,11 +119,22 @@ struct ChartView: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 16)
+            // 切换自己有 44pt 高，上面不用再留白
+            .padding(.bottom, 16)
         }
         // 图表始终是单栏；宽屏时居中排成阅读宽度，内容自己带 20pt 左右留白
         .readableContentWidth()
         .toolbar {
+            // 时间切换放在标题的位置，和记账页的月份一致；底部标签已经写着「图表」，标题只给返回按钮和读屏用
+            ToolbarItem(placement: .principal) {
+                ChartTimeSelector(
+                    chart: chart,
+                    onSelectPrevious: { shiftPeriod(from: chart.anchorDate, by: -1) },
+                    onSelectNext: { shiftPeriod(from: chart.anchorDate, by: 1) },
+                    onSelectMonth: { isMonthPickerPresented = true },
+                    isInNavigationBar: true
+                )
+            }
             // 空账本不会走到这里，分类统计入口随空状态一起隐藏。
             ToolbarItem(placement: .topBarTrailing) {
                 if membership?.isMember ?? true {
@@ -195,6 +183,20 @@ struct ChartView: View {
                 )
             }
         }
+    }
+
+    /// 往前或往后挪一个周期。
+    ///
+    /// - Parameters:
+    ///   - anchorDate: 当前周期的日期。
+    ///   - value: 负数往前，正数往后。
+    private func shiftPeriod(from anchorDate: Date, by value: Int) {
+        selectAnchorDate(ChartOverviewPresentation.shiftedAnchorDate(
+            anchorDate,
+            period: selectedPeriod,
+            by: value,
+            calendar: environmentCalendar
+        ))
     }
 
     /// 将日期转换为月份滚轮需要的有效自然年月。
@@ -509,11 +511,13 @@ struct ChartTimeSelector: View {
     /// 月视图下直接打开月份选择器的回调。
     let onSelectMonth: () -> Void
 
+    /// 是否放在导航栏中间：左右箭头紧挨着标题，不撑满整行，周标题用短的。
+    var isInNavigationBar = false
+
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isInNavigationBar ? 0 : 8) {
             Button(action: onSelectPrevious) {
-                Image(systemName: "chevron.left")
-                    .frame(width: 44, height: 44)
+                arrow("chevron.left")
             }
             .buttonStyle(.plain)
             .accessibilityLabel(
@@ -523,8 +527,7 @@ struct ChartTimeSelector: View {
             timeLabel
 
             Button(action: onSelectNext) {
-                Image(systemName: "chevron.right")
-                    .frame(width: 44, height: 44)
+                arrow("chevron.right")
             }
             .buttonStyle(.plain)
             .accessibilityLabel(
@@ -533,6 +536,17 @@ struct ChartTimeSelector: View {
         }
         .foregroundStyle(.primary)
     }
+
+    /// 左右箭头；导航栏里窄一点，给标题留地方。
+    private func arrow(_ systemName: String) -> some View {
+        Image(systemName: systemName)
+            .font(isInNavigationBar ? .subheadline.weight(.semibold) : .body)
+            .frame(width: isInNavigationBar ? 36 : 44, height: 44)
+            .contentShape(Rectangle())
+    }
+
+    /// 标题占多宽：导航栏里跟着文字走，页面里撑满两个箭头之间。
+    private var labelMaxWidth: CGFloat? { isInNavigationBar ? nil : .infinity }
 
     /// 月视图允许直接选择月份，周和年保持只读范围标题。
     @ViewBuilder
@@ -546,16 +560,15 @@ struct ChartTimeSelector: View {
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 44)
+                .frame(maxWidth: labelMaxWidth, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(periodAccessibilityLabel))
             .accessibilityIdentifier("chart-time-selector")
         } else {
             periodTitle
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 44)
+                .frame(maxWidth: labelMaxWidth, minHeight: 44)
                 .accessibilityLabel(Text(periodAccessibilityLabel))
                 .accessibilityIdentifier("chart-time-selector")
         }
@@ -563,7 +576,7 @@ struct ChartTimeSelector: View {
 
     /// 当前周范围、月份或年份标题。
     private var periodTitle: some View {
-        Text(chart.formattedPeriod)
+        Text(isInNavigationBar ? chart.formattedShortPeriod : chart.formattedPeriod)
             .font(.system(.headline, design: .serif))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
@@ -586,6 +599,7 @@ struct ChartTimeSelector: View {
 private struct ChartSummaryHeader: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// 当前周期的完整展示投影。
     let chart: ChartOverviewPresentation
@@ -598,29 +612,35 @@ private struct ChartSummaryHeader: View {
         let title = selected?.formattedDetailLabel
             ?? AccountLocalization.string(chart.totalTitleLocalizationKey, locale: locale)
         let amount = selected?.formattedAmount ?? formattedTotal
-        let count = (selected?.transactionCount ?? chart.transactionCount).formatted(.number.locale(locale))
+        let countValue = selected?.transactionCount ?? chart.transactionCount
+        let count = countValue.formatted(.number.locale(locale))
         let recordsTitle = AccountLocalization.string("chart.summary.records", locale: locale)
 
-        // 总额在左、笔数在右写成一行，把高度留给下面的折线。
-        HStack(alignment: .lastTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                // 标题和金额都压在一行内，选中前后卡片高度不变
-                Text(title)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Text(amount)
-                    .font(.system(.title, design: .serif, weight: .medium).monospacedDigit())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .contentTransition(.numericText())
+        // 标题、金额、笔数写成一行，把高度留给下面；大字号一行放不下时分行写
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        layout {
+            // 标题和金额都压在一行内，选中前后卡片高度不变
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(amount)
+                .font(.system(.title2, design: .serif, weight: .medium).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                .layoutPriority(1)
+            if !dynamicTypeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 8)
-            HStack(spacing: 6) {
-                Text(recordsTitle)
-                Text(count)
-            }
+            Text(AccountLocalization.formatted(
+                countValue == 1 ? "chart.summary.count.one" : "chart.summary.count",
+                value: count,
+                locale: locale
+            ))
             .font(.system(.footnote, design: .serif).monospacedDigit())
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -655,37 +675,34 @@ private struct ChartTrendCard: View {
     /// 趋势图上选中的时间桶；这一层只把它交给摘要和选中层，自己不读，选中变化时整张卡片不用重算。
     @State private var selection = ChartTrendSelection()
 
+    /// 折线那一段的高度：趋势只需看出起伏，矮一些让下面的分类排行在首屏露出来。
+    private static let plotHeight: CGFloat = 80
+
+    /// 图里一行小字占的高度，跟着字号走：最高那天上面写金额、底下写日期各占一行。
+    @ScaledMetric(relativeTo: .caption2) private var labelHeight: CGFloat = 16
+
+    /// 整张图的高度；没有记录时也占这么高，切换周期时卡片不跳。
+    private var chartHeight: CGFloat { Self.plotHeight + labelHeight * 2 }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 6) {
             ChartSummaryHeader(chart: chart, selection: selection)
 
-            HandDrawnRule(seed: 13)
-                .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
-                .frame(height: 3)
-                .accessibilityHidden(true)
-
-            Text(
-                AccountLocalization.string(
-                    chart.chartTitleLocalizationKey,
-                    locale: locale
-                )
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
             if chart.transactionCount == 0 {
-                // 当前周期没有记录：不画一张全是零的折线，保留同样的高度避免切换周期时卡片跳动。
+                // 当前周期没有记录：不画一张全是零的折线。
                 Text(AccountLocalization.string("category.ranking.empty", locale: locale))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 150)
+                    .frame(maxWidth: .infinity, minHeight: chartHeight)
                     .accessibilityIdentifier("chart-period-empty")
             } else {
                 trendChart
             }
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 18)
+        // 圣诞季雪会滴进框里，总额往下让一点
+        .padding(.top, showsChristmas ? 18 : 12)
+        .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             HandDrawnBox(cornerRadius: 22, seed: 5)
@@ -696,7 +713,8 @@ private struct ChartTrendCard: View {
         }
         // 圣诞季框顶落雪、插冬青；不挂彩灯，下面紧挨着分类统计
         .christmasBoxDecoration(isEnabled: showsChristmas, showsLights: false, placement: .chartsTrend)
-        .padding(.top, showsChristmas ? ChristmasDecorationLayout.topClearance : 0)
+        // 冬青伸得比雪高，不碰到上面周、月、年底下的划线
+        .padding(.top, showsChristmas ? ChristmasDecorationLayout.topClearance + 4 : 0)
         // 换了周期、时间、收支类型或流水变了以后，旧的选中点可能不在新的折线上，统一清掉。
         // 时间桶和金额都在 points 里，周期和时间变了桶就变，流水变了金额就变；
         // 收支两边金额恰好相同（例如全是零）时 points 不变，所以收支类型单独看。
@@ -711,8 +729,10 @@ private struct ChartTrendCard: View {
     /// 当前周期的收支折线。
     ///
     /// 折线和数据点不读选中状态；选中的竖线和圆点画在单独的一层（`ChartTrendSelectionLayer`），换一个点时只重画那一层。
+    /// 最高的一天画到顶，特别大的那天断开画，见 `ChartTrendScale`。
     private var trendChart: some View {
-        Chart(chart.points) { point in
+        let scale = ChartTrendScale(points: chart.points)
+        return Chart(chart.points) { point in
             LineMark(
                 x: .value(
                     AccountLocalization.string("chart.axis.period", locale: locale),
@@ -720,7 +740,7 @@ private struct ChartTrendCard: View {
                 ),
                 y: .value(
                     chart.entryType.localizedTitle(locale: locale),
-                    point.amount.doubleValue
+                    scale.plottedAmount(of: point)
                 )
             )
             .foregroundStyle(Color.accentColor)
@@ -728,29 +748,31 @@ private struct ChartTrendCard: View {
             .interpolationMethod(.linear)
             .accessibilityHidden(true)
 
-            PointMark(
-                x: .value(
-                    AccountLocalization.string("chart.axis.period", locale: locale),
-                    point.formattedLabel
-                ),
-                y: .value(
-                    chart.entryType.localizedTitle(locale: locale),
-                    point.amount.doubleValue
+            // 一个月三十来个点挤在一起，只留线；周和年点少，标出来好找
+            if chart.period != .month {
+                PointMark(
+                    x: .value(
+                        AccountLocalization.string("chart.axis.period", locale: locale),
+                        point.formattedLabel
+                    ),
+                    y: .value(
+                        chart.entryType.localizedTitle(locale: locale),
+                        scale.plottedAmount(of: point)
+                    )
                 )
-            )
-            .foregroundStyle(Color.accentColor)
-            .symbolSize(16)
-            // 读屏改由选中层整体播报，上下轻扫逐点查看，不再一个点一个元素
-            .accessibilityHidden(true)
+                .foregroundStyle(Color.accentColor)
+                .symbolSize(16)
+                // 读屏改由选中层整体播报，上下轻扫逐点查看，不再一个点一个元素
+                .accessibilityHidden(true)
+            }
         }
-        .chartYScale(domain: .automatic(includesZero: true))
+        .chartYScale(domain: scale.domain(headroom: labelHeight / Self.plotHeight))
+        // 不写刻度：最高那天旁边有金额，点哪天上面换成哪天的，省下左边一列
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
-                // 网格线压到和账本横线一样淡，让墨色折线成为唯一的重笔。
+            AxisMarks(values: [0.0]) { _ in
+                // 底线压到和账本横线一样淡，让墨色折线成为唯一的重笔。
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1, lineCap: .round))
-                    .foregroundStyle(Color.primary.opacity(0.12))
-                AxisValueLabel()
-                    .font(.system(.caption2, design: .serif).monospacedDigit())
+                    .foregroundStyle(Color.primary.opacity(0.14))
             }
         }
         .chartXAxis {
@@ -771,8 +793,16 @@ private struct ChartTrendCard: View {
         .chartOverlay { proxy in
             GeometryReader { geometry in
                 if let plotFrame = proxy.plotFrame.map({ geometry[$0] }) {
+                    ChartTrendPeakLayer(
+                        chart: chart,
+                        scale: scale,
+                        proxy: proxy,
+                        plotFrame: plotFrame,
+                        selection: selection
+                    )
                     ChartTrendSelectionLayer(
                         chart: chart,
+                        scale: scale,
                         proxy: proxy,
                         plotFrame: plotFrame,
                         selection: selection,
@@ -784,8 +814,7 @@ private struct ChartTrendCard: View {
                 }
             }
         }
-        // 趋势只需看出起伏，矮一些让下面的分类排行在首屏露出来。
-        .frame(height: 150)
+        .frame(height: chartHeight)
         // 图里有可调节的读屏元素，先声明为容器再加标识，避免标识盖掉里面的元素
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chart-\(chart.entryType.rawValue)-\(chart.period.rawValue)")
@@ -812,6 +841,91 @@ final class ChartTrendSelection {
     var isScrubbing = false
 }
 
+/// 盖在折线上的一层：最高那天旁边写金额；特别大的那天把线断开一小截，说明它没有按比例画。
+private struct ChartTrendPeakLayer: View {
+    /// 当前周期的完整展示投影。
+    let chart: ChartOverviewPresentation
+
+    /// 纵向比例，决定哪天断开、哪天写金额。
+    let scale: ChartTrendScale
+
+    /// 图表坐标换算。
+    let proxy: ChartProxy
+
+    /// 绘图区在这一层里的位置和大小。
+    let plotFrame: CGRect
+
+    /// 选中状态；正选中的那天金额已经写在上面，这里不再重复。
+    let selection: ChartTrendSelection
+
+    var body: some View {
+        // 在画布外面读：画布里读的变化不一定会触发重画
+        let selectedBucket = selection.bucketValue
+        Canvas { context, _ in
+            for bucket in scale.cutBuckets {
+                guard let center = position(ofBucket: bucket) else { continue }
+                drawCut(in: context, below: center)
+            }
+            // 从大到小写，写不下的那个不写；断口还在，点一下就能看到金额
+            var written: [CGRect] = []
+            for bucket in scale.labeledBuckets {
+                guard let point = chart.point(bucketValue: bucket), let center = position(ofBucket: bucket) else { continue }
+                context.fill(
+                    Path(ellipseIn: CGRect(x: center.x - 2.6, y: center.y - 2.6, width: 5.2, height: 5.2)),
+                    with: .color(.accentColor)
+                )
+                guard bucket != selectedBucket else { continue }
+                let label = context.resolve(
+                    Text(verbatim: "\(point.formattedLabel) · \(point.formattedAmount)")
+                        .font(.system(.caption2, design: .serif).monospacedDigit())
+                        .foregroundStyle(Color.primary)
+                )
+                let size = label.measure(in: CGSize(width: plotFrame.width, height: .greatestFiniteMagnitude))
+                let x = min(max(center.x - size.width / 2, plotFrame.minX), plotFrame.maxX - size.width)
+                let frame = CGRect(x: x, y: center.y - 3 - size.height, width: size.width, height: size.height)
+                guard !written.contains(where: { $0.insetBy(dx: -8, dy: 0).intersects(frame) }) else { continue }
+                context.draw(label, in: frame)
+                written.append(frame)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// 一个时间桶画在这一层里的位置。
+    private func position(ofBucket bucket: Int) -> CGPoint? {
+        guard let point = chart.point(bucketValue: bucket),
+              let x = proxy.position(forX: point.formattedLabel),
+              let y = proxy.position(forY: scale.plottedAmount(of: point))
+        else { return nil }
+        return CGPoint(x: plotFrame.minX + x, y: plotFrame.minY + y)
+    }
+
+    /// 在顶点下面把线断开：先用纸色斜着擦掉一截，再在两边各画一短划。
+    ///
+    /// - Parameters:
+    ///   - context: 画布。
+    ///   - center: 顶点的位置。
+    private func drawCut(in context: GraphicsContext, below center: CGPoint) {
+        /// 顶点下面 `offset` 处的一道斜线，左低右高。
+        func slash(_ offset: CGFloat, halfWidth: CGFloat) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: center.x - halfWidth, y: center.y + offset + 2.6))
+                path.addLine(to: CGPoint(x: center.x + halfWidth, y: center.y + offset - 2.6))
+            }
+        }
+
+        context.stroke(slash(11, halfWidth: 10), with: .color(Color(.paperBackground)), style: StrokeStyle(lineWidth: 5))
+        for offset in [8.0, 14.0] {
+            context.stroke(
+                slash(offset, halfWidth: 8),
+                with: .color(.primary),
+                style: StrokeStyle(lineWidth: 1.2, lineCap: .round)
+            )
+        }
+    }
+}
+
 /// 盖在收支趋势图上的一层：画选中点的竖线和圆点，接点按、左右滑动和读屏的上下轻扫。
 ///
 /// 手势和画法与余额走势的选中层（`BalanceTrendSelectionLayer`）一致；
@@ -822,6 +936,9 @@ private struct ChartTrendSelectionLayer: View {
 
     /// 当前周期的完整展示投影。
     let chart: ChartOverviewPresentation
+
+    /// 纵向比例；断开画的那天圆点也停在顶上。
+    let scale: ChartTrendScale
 
     /// 图表坐标换算。
     let proxy: ChartProxy
@@ -888,11 +1005,13 @@ private struct ChartTrendSelectionLayer: View {
     /// - Parameter point: 选中的点。
     @ViewBuilder
     private func marker(for point: ChartPointPresentation) -> some View {
-        if let x = plotX(of: point), let y = proxy.position(forY: point.amount.doubleValue) {
+        if let x = plotX(of: point), let y = proxy.position(forY: scale.plottedAmount(of: point)) {
             let center = CGPoint(x: plotFrame.minX + x, y: plotFrame.minY + y)
+            // 竖线只画到折线能到的最高处，不穿过上面写的金额
+            let lineTop = plotFrame.minY + (proxy.position(forY: scale.top) ?? 0)
             ZStack {
                 Path { path in
-                    path.move(to: CGPoint(x: center.x, y: plotFrame.minY))
+                    path.move(to: CGPoint(x: center.x, y: lineTop))
                     path.addLine(to: CGPoint(x: center.x, y: plotFrame.maxY))
                 }
                 .stroke(Color.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1, lineCap: .round))

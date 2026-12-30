@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// 记账页明细最上面的一行：「11月这一罐盖好了　看看 ›」。
+/// 记账页汇总框下面的一行：「11月这一罐盖好了　看看 ›」。
 ///
 /// 月初头三天提醒上个月的罐子盖好了；活动月份记满的那天起三天，提醒特别版封好了。看过那一罐就不再写。
 /// 特别版封好还送点数：登录了、还没领时改写「收下 100 点」，一直写到领了或领取结束，不受三天和看没看过的限制。
@@ -199,10 +199,14 @@ struct BeanShelfHomeHintRow: View {
     /// 要写的那一行。
     let hint: BeanShelfHomeHint
 
+    /// 是否写在汇总框底下的纸条上：罐子小一点，高度跟着文字走。
+    var isCompact = false
+
     var body: some View {
-        TabRouteLink(value: HomeRoute.beanJar(hint.month), marksSelection: false, selectionOutset: 6) {
+        // 纸条矮，上下多出一截可点
+        TabRouteLink(value: HomeRoute.beanJar(hint.month), marksSelection: false, selectionOutset: isCompact ? 12 : 6) {
             HStack(spacing: 10) {
-                BeanJarIcon(height: 32)
+                BeanJarIcon(height: isCompact ? 20 : 32)
                 Text(title)
                     .font(.system(.subheadline, design: .serif, weight: .semibold))
                     .foregroundStyle(Color.primary)
@@ -213,7 +217,7 @@ struct BeanShelfHomeHintRow: View {
                     .foregroundStyle(.secondary)
                 LedgerChevron()
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

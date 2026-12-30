@@ -581,6 +581,24 @@ struct HomeOverviewPresentationTests {
         #expect(beforeRefresh.dayGroups[1].rows.map(\.id) == [deleted.id])
     }
 
+    @Test("日期右边只写有数的那一边", arguments: [
+        (Decimal(0), Decimal(60), "支出 ¥60.00"),
+        (Decimal(500), Decimal(0), "收入 ¥500.00"),
+        (Decimal(500), Decimal(60), "收入 ¥500.00 · 支出 ¥60.00")
+    ])
+    func writesOnlyNonzeroDaySummary(income: Decimal, expense: Decimal, expected: String) {
+        let day = HomeOverviewDayPresentation(
+            transactionDay: 20260902,
+            formattedDate: "2026/9/2",
+            formattedWeekday: "星期三",
+            incomeTotal: income,
+            expenseTotal: expense,
+            rows: []
+        )
+
+        #expect(day.summaryText(locale: Locale(identifier: "zh-Hans"), currencyCode: "CNY") == expected)
+    }
+
     /// 构造使用固定排序键的餐饮流水。
     private func dining(
         id: UUID,

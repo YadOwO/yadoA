@@ -535,6 +535,9 @@ private struct ChristmasBoxDecoration: ViewModifier {
     /// 当前视图比框本身多出来的边距，例如启动页装饰的 `StartPageDecorationLayout.outsets(isEnabled:)`。
     let boxInsets: EdgeInsets
 
+    /// 彩灯比框底线再低多少；框底下露出一张纸条时，灯改挂在纸条底边，不压纸条上的字。
+    let lightsDrop: CGFloat
+
     /// 位置，决定这次启动里还要不要播出场动画。
     let placement: ChristmasDecorationPlacement
 
@@ -550,10 +553,17 @@ private struct ChristmasBoxDecoration: ViewModifier {
     /// 雪的右端离框右边的距离，给会员印留出位置。
     private static let snowTrailingInset: CGFloat = 67
 
-    init(isEnabled: Bool, showsLights: Bool, boxInsets: EdgeInsets, placement: ChristmasDecorationPlacement) {
+    init(
+        isEnabled: Bool,
+        showsLights: Bool,
+        boxInsets: EdgeInsets,
+        lightsDrop: CGFloat,
+        placement: ChristmasDecorationPlacement
+    ) {
         self.isEnabled = isEnabled
         self.showsLights = showsLights
         self.boxInsets = boxInsets
+        self.lightsDrop = lightsDrop
         self.placement = placement
         _isSettled = State(initialValue: ChristmasDecorationPlayback.hasPlayed(placement))
     }
@@ -599,9 +609,10 @@ private struct ChristmasBoxDecoration: ViewModifier {
                         .animation(.linear(duration: 0.22)) {
                             $0.opacity(isSettled ? 1 : 0)
                         }
-                        .padding(.horizontal, 16)
-                        // 电线挂在框底线上
-                        .offset(y: 25)
+                        // 挂在纸条上时两头跟着纸条往里收
+                        .padding(.horizontal, lightsDrop > 0 ? 28 : 16)
+                        // 电线挂在框底线上，有纸条时挂在纸条底边
+                        .offset(y: 25 + lightsDrop)
                         .padding(boxInsets)
                 }
             }
@@ -707,14 +718,22 @@ extension View {
     ///   - isEnabled: 是否显示。
     ///   - showsLights: 是否在框底挂彩灯。
     ///   - boxInsets: 当前视图比框本身多出来的边距；直接加在框上时不用传。
+    ///   - lightsDrop: 彩灯比框底线再低多少；框底下露出纸条时传纸条底边到框底线的距离。
     ///   - placement: 位置，决定这次启动里还要不要播出场动画。
     func christmasBoxDecoration(
         isEnabled: Bool,
         showsLights: Bool,
         boxInsets: EdgeInsets = EdgeInsets(),
+        lightsDrop: CGFloat = 0,
         placement: ChristmasDecorationPlacement
     ) -> some View {
-        modifier(ChristmasBoxDecoration(isEnabled: isEnabled, showsLights: showsLights, boxInsets: boxInsets, placement: placement))
+        modifier(ChristmasBoxDecoration(
+            isEnabled: isEnabled,
+            showsLights: showsLights,
+            boxInsets: boxInsets,
+            lightsDrop: lightsDrop,
+            placement: placement
+        ))
     }
 
     /// 给圆形头像戴一顶圣诞帽，帽檐卡在右上角的头像边上，不挡住头像；不在圣诞季时什么都不加。一次启动里第一次出现时帽子落到头上。

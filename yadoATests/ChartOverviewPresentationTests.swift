@@ -225,6 +225,32 @@ struct ChartOverviewPresentationTests {
         ])
     }
 
+    @Test("导航栏里的周标题：今年的省去年份，别的年份带上；月和年与完整标题一样")
+    func shortensWeekTitle() throws {
+        let anchorDate = try #require(date(year: 2026, month: 8, day: 19))
+        func makeChart(_ period: ChartPeriod, nowYear: Int) throws -> ChartOverviewPresentation {
+            ChartOverviewPresentation(
+                period: period,
+                anchorDate: anchorDate,
+                transactions: [],
+                now: try #require(date(year: nowYear, month: 9, day: 1)),
+                calendar: utcCalendar,
+                locale: Locale(identifier: "zh-Hans"),
+                currencyCode: "CNY"
+            )
+        }
+
+        let thisYear = try makeChart(.week, nowYear: 2026)
+        #expect(!thisYear.formattedShortPeriod.contains("2026"))
+        #expect(thisYear.formattedShortPeriod.contains("8月"))
+        #expect(thisYear.formattedPeriod.contains("2026"))
+        #expect(try makeChart(.week, nowYear: 2027).formattedShortPeriod.contains("2026"))
+        for period in [ChartPeriod.month, .year] {
+            let chart = try makeChart(period, nowYear: 2026)
+            #expect(chart.formattedShortPeriod == chart.formattedPeriod)
+        }
+    }
+
     @Test("月份滚轮年份不使用数字分组符")
     func formatsMonthPickerYearWithoutGroupingSeparator() {
         #expect(

@@ -184,7 +184,7 @@ extension View {
     }
 }
 
-/// 首页明细最上面那一句「记账礼包到了　开启 ›」什么时候写。
+/// 首页汇总框下面那一句「记账礼包到了　开启 ›」什么时候写。
 ///
 /// 每个礼包从第一次写出来起写三天，没理会就不再写；礼包还在「每日签到」里，到下个月底都能开。
 nonisolated enum LedgerGiftHomeHint {
@@ -237,6 +237,9 @@ struct LedgerGiftHomeHintRow: View {
     /// 能开的记账礼包。
     let gift: AICheckInGift
 
+    /// 是否写在汇总框底下的纸条上：礼盒小一点，高度跟着文字走。
+    var isCompact = false
+
     /// 点了这一行：打开礼包。
     let onOpen: () -> Void
 
@@ -244,7 +247,7 @@ struct LedgerGiftHomeHintRow: View {
         Button(action: onOpen) {
             HStack(spacing: 10) {
                 CheckInGiftBox(tier: gift.tier)
-                    .frame(width: 32, height: 32)
+                    .frame(width: isCompact ? 20 : 32, height: isCompact ? 20 : 32)
                 Text(text("home.ledgerGift.hint"))
                     .font(.system(.subheadline, design: .serif, weight: .semibold))
                     .foregroundStyle(Color.primary)
@@ -255,8 +258,9 @@ struct LedgerGiftHomeHintRow: View {
                     .foregroundStyle(.secondary)
                 LedgerChevron()
             }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
+            // 纸条矮，上下多出一截可点
+            .contentShape(.interaction, Rectangle().inset(by: isCompact ? -12 : 0))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(text("home.ledgerGift.hint"))

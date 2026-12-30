@@ -219,6 +219,28 @@ struct HomeOverviewDayPresentation: Identifiable, Equatable {
 
     /// 使用业务日作为 SwiftUI 分组标识。
     var id: Int { transactionDay }
+
+    /// 日期右边的当天收支：只写有数的那一边，两边都有才都写，不写「收入 ¥0.00」。
+    ///
+    /// - Parameters:
+    ///   - locale: 当前语言环境。
+    ///   - currencyCode: 账本币种。
+    func summaryText(locale: Locale, currencyCode: String) -> String {
+        let income = incomeTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
+        let expense = expenseTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
+        guard incomeTotal != 0 else {
+            return AccountLocalization.formatted("home.day.summary.expense", value: expense, locale: locale)
+        }
+        guard expenseTotal != 0 else {
+            return AccountLocalization.formatted("home.day.summary.income", value: income, locale: locale)
+        }
+        return String(
+            format: AccountLocalization.string("home.day.summary", locale: locale),
+            locale: locale,
+            income,
+            expense
+        )
+    }
 }
 
 /// 首页单个月份的收入、支出和按日明细展示数据。
