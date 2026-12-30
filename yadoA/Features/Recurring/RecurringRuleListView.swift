@@ -30,7 +30,7 @@ struct RecurringRuleRowPresentation: Identifiable, Equatable {
     /// 带方向的本地化金额，支出为负。
     let formattedAmount: String
 
-    /// 副行文字：频率、下一期和账户，或不会记入的原因。
+    /// 副行文字：频率和账户，或不会记入的原因。
     let subtitle: String
 
     /// 规则状态。
@@ -38,6 +38,43 @@ struct RecurringRuleRowPresentation: Identifiable, Equatable {
 
     /// 管理这条规则的订阅；为空表示是用户自己建的规则。
     var subscriptionID: UUID?
+
+    /// 金额下面的小字：下次哪天记（「明天」「1月5日」），停着的写「已暂停」「已结束」；不可用的规则为空，原因写在副行。
+    var dateText: String?
+
+    /// 写全的下一期「下次 1月5日」：刚自动记过的那组用它，免得看成是刚记的那笔的日子；读屏也念它。停着和不可用的为空。
+    var nextText: String?
+
+    /// 下一期是不是今明两天；是的话日期用墨色写。
+    var isDueSoon = false
+
+    /// 和别的规则混排在一组时的副行：「来自订阅 · 每月」；用户自己建的规则为空，照用 `subtitle`。
+    var originSubtitle: String?
+}
+
+/// 周期记账列表分成的几组，每组里照旧按下一期从近到远。
+///
+/// 刚自动记过的单独排在最上面（`RecurringNewsGroup`），不在这里。
+struct RecurringRuleGroups: Equatable {
+    /// 用户自己设的。
+    let own: [RecurringRuleRowPresentation]
+
+    /// 订阅的自动记账带来的。
+    let subscriptions: [RecurringRuleRowPresentation]
+
+    /// 暂停的、已结束的，不管是自己设的还是订阅带来的。
+    let stopped: [RecurringRuleRowPresentation]
+
+    /// - Parameters:
+    ///   - rows: 排好序的列表行。
+    ///   - excluded: 已经排在最上面那组里的规则。
+    init(rows: [RecurringRuleRowPresentation], excluding excluded: Set<UUID> = []) {
+        let rest = rows.filter { !excluded.contains($0.id) }
+        let running = rest.filter { $0.status == .active || $0.status == .unavailable }
+        own = running.filter { $0.subscriptionID == nil }
+        subscriptions = running.filter { $0.subscriptionID != nil }
+        stopped = rest.filter { $0.status == .paused || $0.status == .finished }
+    }
 }
 
 /// 把周期记账规则转换为列表展示数据。
@@ -49,7 +86,8 @@ enum RecurringRuleListPresentation {
     ///   - accounts: 当前账户快照。
     ///   - ledgerCurrencyCode: 当前账本币种；账户币种和它不同的规则不可用，金额也按它展示。
     ///   - catalog: 分类目录。
-    ///   - subscriptionOwners: 订阅自动记账建的规则，规则 UUID 对应订阅 UUID；这些行的副行以「来自订阅」开头。
+    ///   - subscriptionOwners: 订阅自动记账建的规则，规则 UUID 对应订阅 UUID。
+    ///   - now: 现在，决定下一期写「明天」还是日期。
     ///   - locale: 语言环境。
     ///   - calendar: 日历。
     /// - Returns: 排好序的列表行；方向未知的损坏规则跳过。
@@ -59,6 +97,7 @@ enum RecurringRuleListPresentation {
         ledgerCurrencyCode: String,
         catalog: BookkeepingCategoryCatalog,
         subscriptionOwners: [UUID: UUID] = [:],
+        now: Date = .now,
         locale: Locale,
         calendar: Calendar
     ) -> [RecurringRuleRowPresentation] {
@@ -70,6 +109,7 @@ enum RecurringRuleListPresentation {
                     ledgerCurrencyCode: ledgerCurrencyCode,
                     catalog: catalog,
                     subscriptionID: subscriptionOwners[rule.id],
+                    now: now,
                     locale: locale,
                     calendar: calendar
                 )
@@ -133,6 +173,7 @@ enum RecurringRuleListPresentation {
         ledgerCurrencyCode: String,
         catalog: BookkeepingCategoryCatalog,
         subscriptionID: UUID?,
+        now: Date,
         locale: Locale,
         calendar: Calendar
     ) -> RecurringRuleRowPresentation? {
@@ -143,6 +184,17 @@ enum RecurringRuleListPresentation {
         let foreign = rule.foreignAmount.flatMap { $0.currencyCode == ledgerCurrencyCode ? nil : $0 }
         let amount = foreign?.amount ?? rule.amount
         let signedAmount = entryType == .expense ? -amount : amount
+        let frequency = rule.frequency.map { AccountLocalization.string($0.titleKey, locale: locale) }
+        let accountName = Account.displayNames(for: accounts, locale: locale)[rule.accountID]
+        let unavailableReason = ruleStatus == .unavailable
+            ? AccountLocalization.string("recurring.status.unavailable", locale: locale)
+            : nil
+        let details: [String] = [frequency, accountName].compactMap { $0 }
+        let origin: [String] = [
+            AccountLocalization.string("recurring.row.from_subscription", locale: locale),
+            unavailableReason ?? frequency ?? "",
+        ].filter { !$0.isEmpty }
+        let next = ruleStatus == .active ? nextDue(rule.nextDueDay, now: now, locale: locale, calendar: calendar) : nil
         return RecurringRuleRowPresentation(
             id: rule.id,
             title: rule.note ?? item.title(locale: locale),
@@ -151,59 +203,71 @@ enum RecurringRuleListPresentation {
                 locale: locale,
                 currencyCode: foreign?.currencyCode ?? ledgerCurrencyCode
             ),
-            subtitle: subtitle(
-                for: rule,
-                status: ruleStatus,
-                accountName: Account.displayNames(for: accounts, locale: locale)[rule.accountID],
-                isFromSubscription: subscriptionID != nil,
-                locale: locale,
-                calendar: calendar
-            ),
+            subtitle: unavailableReason ?? details.joined(separator: " · "),
             status: ruleStatus,
-            subscriptionID: subscriptionID
+            subscriptionID: subscriptionID,
+            dateText: next?.short ?? stoppedText(ruleStatus, locale: locale),
+            nextText: next?.full,
+            isDueSoon: next?.isSoon ?? false,
+            originSubtitle: subscriptionID == nil ? nil : origin.joined(separator: " · ")
         )
     }
 
-    /// 副行文字。
-    private static func subtitle(
-        for rule: RecurringRule,
-        status: RecurringRuleStatus,
-        accountName: String?,
-        isFromSubscription: Bool,
+    /// 停着的规则在金额下面写什么；正常和不可用的为空。
+    private static func stoppedText(_ status: RecurringRuleStatus, locale: Locale) -> String? {
+        switch status {
+        case .active, .unavailable: nil
+        case .paused: AccountLocalization.string("recurring.status.paused", locale: locale)
+        case .finished: AccountLocalization.string("recurring.status.finished", locale: locale)
+        }
+    }
+
+    /// 下一期的写法：今明两天写「今天」「明天」，一年以内写月日，更远的带上年份。
+    ///
+    /// - Parameters:
+    ///   - day: 下一期 `YYYYMMDD`。
+    ///   - now: 现在。
+    ///   - locale: 语言环境。
+    ///   - calendar: 日历。
+    /// - Returns: 短写法、写全的「下次 1月5日」和是不是今明两天；日期无效时为 `nil`。
+    private static func nextDue(
+        _ day: Int,
+        now: Date,
         locale: Locale,
         calendar: Calendar
-    ) -> String {
-        func text(_ key: String) -> String {
-            AccountLocalization.string(key, locale: locale)
+    ) -> (short: String, full: String, isSoon: Bool)? {
+        guard let date = TransactionDay.date(from: day, calendar: calendar, locale: locale) else { return nil }
+        let dateText = dayText(date, now: now, locale: locale, calendar: calendar)
+        let full = AccountLocalization.formatted("recurring.row.next", value: dateText, locale: locale)
+        if day == TransactionDay.encode(now, calendar: calendar) {
+            return (AccountLocalization.string("recurring.row.today", locale: locale), full, true)
         }
-        let frequency = rule.frequency.map { text($0.titleKey) }
-        var parts: [String]
-        switch status {
-        case .finished:
-            parts = [text("recurring.status.finished")]
-        case .paused:
-            parts = [text("recurring.status.paused"), frequency].compactMap { $0 }
-        case .unavailable:
-            parts = [text("recurring.status.unavailable")]
-        case .active:
-            parts = [frequency].compactMap { $0 }
-            if let date = TransactionDay.date(from: rule.nextDueDay, calendar: calendar, locale: locale) {
-                parts.append(AccountLocalization.formatted(
-                    "recurring.row.next",
-                    value: BookkeepingDateFormatting.shortDate(date, locale: locale, calendar: calendar),
-                    locale: locale
-                ))
-            }
-            if let accountName { parts.append(accountName) }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+           day == TransactionDay.encode(tomorrow, calendar: calendar) {
+            return (AccountLocalization.string("recurring.row.tomorrow", locale: locale), full, true)
         }
-        if isFromSubscription {
-            parts.insert(text("recurring.row.from_subscription"), at: 0)
-        }
-        return parts.joined(separator: " · ")
+        return (dateText, full, false)
+    }
+
+    /// 「1月5日」；一年以后的写成「2028年1月5日」。
+    ///
+    /// - Parameters:
+    ///   - date: 要写的日子。
+    ///   - now: 现在。
+    ///   - locale: 语言环境。
+    ///   - calendar: 日历。
+    static func dayText(_ date: Date, now: Date, locale: Locale, calendar: Calendar) -> String {
+        let format = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        let yearLater = calendar.date(byAdding: .year, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        return date < yearLater
+            ? date.formatted(format.month(.abbreviated).day())
+            : date.formatted(format.year().month(.abbreviated).day())
     }
 }
 
 /// “我的 › 周期记账”：查看、新建、修改、暂停和删除周期记账规则。
+///
+/// 自己设的、从订阅带来的、停着的分开排，见 `RecurringRuleGroups`；订阅带来的用服务自己的图标，标题右边能去订阅页。
 ///
 /// 今天自动记的、上次看过之后自动记的排在最上面一组。上次之后才记的那几行，进来时依次写红勾、标红，再褪回墨色，
 /// 和首页新记一笔一样，指出刚才是哪几条规则记了账；「我的」页图标上的红勾随后收起（见 `RecurringEntryNews`）。
@@ -239,6 +303,9 @@ struct RecurringRuleListView: View {
 
     /// 点「来自订阅」的规则打开订阅详情：外层（「我的」、AI 对话）给的动作，往它们的导航路径里加一页。
     @Environment(\.subscriptionDetailOpen) private var openSubscriptionDetail
+
+    /// 「从订阅带来的」标题右边去订阅页的动作；只有「我的」里有，别处为空时不显示。
+    @Environment(\.subscriptionListOpen) private var openSubscriptionList
 
     /// 外层没给打开动作时（例如卡片上的周期记账弹层）在当前导航栈里推入的订阅详情。
     @State private var pushedSubscriptionID: UUID?
@@ -359,7 +426,7 @@ struct RecurringRuleListView: View {
         ).ruleIDs
     }
 
-    /// 规则列表：刚自动记过的单独排在最上面，其余照旧。
+    /// 规则列表：刚自动记过的单独排在最上面，其余按自己设的、从订阅带来的、停着的分组；只有自己设的时不写标题。
     private func list(_ rows: [RecurringRuleRowPresentation]) -> some View {
         let news = RecurringNewsGroup(
             entries: RecurringEntryNews.entries(from: automaticEntries),
@@ -369,7 +436,7 @@ struct RecurringRuleListView: View {
             calendar: calendar
         )
         let newsRows = news.ruleIDs.compactMap { id in rows.first { $0.id == id } }
-        let otherRows = rows.filter { news.counts[$0.id] == nil }
+        let groups = RecurringRuleGroups(rows: rows, excluding: Set(news.counts.keys))
         return List {
             if isAtFreeLimit {
                 Section {
@@ -382,7 +449,7 @@ struct RecurringRuleListView: View {
             if !newsRows.isEmpty {
                 Section {
                     ForEach(Array(newsRows.enumerated()), id: \.element.id) { index, row in
-                        rowView(row, recordedCount: news.counts[row.id] ?? 1)
+                        rowView(row, placement: .news, recordedCount: news.counts[row.id] ?? 1)
                             .ledgerRow(seed: 440 + UInt64(index), showsRule: index != newsRows.count - 1)
                     }
                 } header: {
@@ -394,22 +461,87 @@ struct RecurringRuleListView: View {
                     .accessibilityIdentifier("recurring-news-header")
                 }
             }
+            if !groups.own.isEmpty {
+                section(groups.own, seed: 400) {
+                    // 有订阅带来的才要分清是谁的；只有自己设的时，接在刚记过的那组后面写「接下来」
+                    if !groups.subscriptions.isEmpty {
+                        groupHeader(text("recurring.group.own"))
+                    } else if !newsRows.isEmpty {
+                        groupHeader(text("recurring.news.rest"))
+                    }
+                }
+            }
+            if !groups.subscriptions.isEmpty {
+                section(groups.subscriptions, seed: 480) { subscriptionGroupHeader }
+            }
+            if !groups.stopped.isEmpty {
+                section(groups.stopped, placement: .stopped, seed: 520) {
+                    groupHeader(text("recurring.group.stopped"))
+                }
+            }
+            // 说明不属于哪一组，单独放在最后
             Section {
-                ForEach(Array(otherRows.enumerated()), id: \.element.id) { index, row in
-                    rowView(row)
-                        .ledgerRow(seed: 400 + UInt64(index), showsRule: index != otherRows.count - 1)
-                }
-            } header: {
-                if !newsRows.isEmpty, !otherRows.isEmpty {
-                    groupHeader(text("recurring.news.rest"))
-                }
+                EmptyView()
             } footer: {
                 Text(text("recurring.list.footer"))
             }
         }
+        .listSectionSpacing(18)
         .contentMargins(.top, 4, for: .scrollContent)
         // 宽屏（iPad、iPhone Duo 两栏的右栏）收窄成阅读宽度居中，不铺满整栏
         .readableListWidth()
+    }
+
+    /// 一组规则。
+    ///
+    /// - Parameters:
+    ///   - rows: 这一组的行。
+    ///   - placement: 行放在哪种组里，决定副行和日期怎么写。
+    ///   - seed: 行间横线的笔迹种子，从它往后数。
+    ///   - header: 标题；没有内容时不占地方。
+    private func section(
+        _ rows: [RecurringRuleRowPresentation],
+        placement: RecurringRuleRow.Placement = .regular,
+        seed: UInt64,
+        @ViewBuilder header: () -> some View
+    ) -> some View {
+        Section {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                rowView(row, placement: placement)
+                    .ledgerRow(seed: seed + UInt64(index), showsRule: index != rows.count - 1)
+            }
+        } header: {
+            header()
+        }
+    }
+
+    /// 「从订阅带来的」；右边一个去订阅页的小入口：金额、周期、停不停都在那边改。
+    private var subscriptionGroupHeader: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            groupHeader(text("recurring.group.subscription"))
+            if let openSubscriptionList {
+                Spacer(minLength: 0)
+                Button {
+                    openSubscriptionList()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(text("recurring.group.open_subscriptions"))
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .textCase(nil)
+                    // 字小，点得到的范围往四周放大，不把标题撑高
+                    .padding(12)
+                    .contentShape(Rectangle())
+                    .padding(-12)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("recurring-open-subscriptions")
+            }
+        }
     }
 
     /// 一组的小标题，和其他纸面页面的分组标题一样用衬线小字。
@@ -432,8 +564,13 @@ struct RecurringRuleListView: View {
     ///
     /// - Parameters:
     ///   - row: 展示数据。
+    ///   - placement: 行放在哪种组里。
     ///   - recordedCount: 刚自动记了几笔；不止一笔时写在副行最前面。
-    private func rowView(_ row: RecurringRuleRowPresentation, recordedCount: Int = 0) -> some View {
+    private func rowView(
+        _ row: RecurringRuleRowPresentation,
+        placement: RecurringRuleRow.Placement,
+        recordedCount: Int = 0
+    ) -> some View {
         let mark = markedRuleIDs.firstIndex(of: row.id).map {
             RecurringRuleRow.Mark(order: $0, count: markedRuleIDs.count)
         }
@@ -449,7 +586,7 @@ struct RecurringRuleListView: View {
             guard let rule = rules.first(where: { $0.id == row.id }) else { return }
             editSeed = RecurringRuleEditSeed.edit(rule, catalog: catalog)
         } label: {
-            RecurringRuleRow(row: row, mark: mark, recordedCount: recordedCount)
+            RecurringRuleRow(row: row, placement: placement, mark: mark, recordedCount: recordedCount)
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -527,12 +664,25 @@ struct RecurringRuleListView: View {
     }
 }
 
-/// 一条规则的纸面样式：与流水行一致，暂停和已结束的变淡，不可用的提示用账本红。会员功能演示也用它画示例规则。
+/// 一条规则的纸面样式：与流水行一致，金额下面写下次哪天记；暂停和已结束的变淡，不可用的提示用账本红。
+/// 订阅带来的查得到服务图标时用服务的图标。会员功能演示也用它画示例规则。
 ///
 /// 刚自动记过、用户还没看过的（`mark`）和首页新记一笔一样：图标位置写出一笔对勾，整行标红，停一会儿再褪回墨色。
 struct RecurringRuleRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 行放在哪种组里，决定副行和日期怎么写。
+    enum Placement {
+        /// 自己设的、从订阅带来的：组名已经说清来历，日期只写哪天。
+        case regular
+
+        /// 刚自动记过的：混着订阅带来的，写明来历；日期写全「下次…」，免得看成是刚记的那笔的日子。
+        case news
+
+        /// 停着的：混着订阅带来的，写明来历。
+        case stopped
+    }
 
     /// 这一行在依次落勾的几行里排第几。
     struct Mark: Equatable {
@@ -571,6 +721,9 @@ struct RecurringRuleRow: View {
     /// 展示数据。
     let row: RecurringRuleRowPresentation
 
+    /// 行放在哪种组里。
+    var placement: Placement = .regular
+
     /// 要不要写红勾；为空时保持默认样式。
     var mark: Mark?
 
@@ -585,29 +738,31 @@ struct RecurringRuleRow: View {
 
     /// 副行：每天记的规则隔几天没开 App 会一次补好几笔，先写记了几笔。
     private var subtitle: String {
-        guard recordedCount > 1 else { return row.subtitle }
+        let base = placement == .regular ? row.subtitle : row.originSubtitle ?? row.subtitle
+        guard recordedCount > 1 else { return base }
         let recorded = AccountLocalization.formatted(
             "recurring.row.recorded_count", value: recordedCount.formatted(.number.locale(locale)), locale: locale
         )
-        return "\(recorded) · \(row.subtitle)"
+        return "\(recorded) · \(base)"
+    }
+
+    /// 金额下面的小字。
+    private var dateText: String? {
+        placement == .news ? row.nextText ?? row.dateText : row.dateText
     }
 
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                Image(systemName: row.symbolName)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
+                icon
                     .opacity(isMarked ? 0 : 1)
                 HandDrawnTick(progress: tickProgress)
                     .frame(width: 24)
+                    .frame(width: 38, height: 38)
+                    .background(Color(.ledgerRed).opacity(0.12), in: HandDrawnBlob(seed: row.id.handDrawnSeed))
                     .opacity(isMarked ? 1 : 0)
             }
             .frame(width: 38, height: 38)
-            .background(
-                isMarked ? Color(.ledgerRed).opacity(0.12) : Color.accentColor.opacity(0.08),
-                in: HandDrawnBlob(seed: row.id.handDrawnSeed)
-            )
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.title)
@@ -618,12 +773,21 @@ struct RecurringRuleRow: View {
                     .foregroundStyle(row.status == .unavailable ? Color(.ledgerRed) : Color.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(row.formattedAmount)
-                .font(.system(.body, design: .serif).monospacedDigit())
-                .foregroundStyle(isMarked ? Color(.ledgerRed) : Color.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .layoutPriority(1)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(row.formattedAmount)
+                    .font(.system(.body, design: .serif).monospacedDigit())
+                    .foregroundStyle(isMarked ? Color(.ledgerRed) : Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if let dateText {
+                    Text(dateText)
+                        .font(.footnote.weight(row.isDueSoon ? .medium : .regular))
+                        .foregroundStyle(row.isDueSoon ? Color.primary : Color.secondary)
+                        .lineLimit(1)
+                        .accessibilityLabel(row.nextText ?? dateText)
+                }
+            }
+            .layoutPriority(1)
         }
         // 正标红时不变淡：记完最后一期就结束的规则，也要看得清是它
         .opacity(!isMarked && (row.status == .paused || row.status == .finished) ? 0.55 : 1)
@@ -631,6 +795,26 @@ struct RecurringRuleRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .task(id: mark) { await playMark() }
+    }
+
+    /// 订阅带来的查得到服务图标时是那个图标，其他是手绘墨点底的分类图标。
+    @ViewBuilder
+    private var icon: some View {
+        if row.subscriptionID != nil {
+            // 规则的备注就是订阅名，按它查图标
+            SubscriptionServiceIcon(name: row.title, size: 36) { categoryIcon }
+        } else {
+            categoryIcon
+        }
+    }
+
+    /// 手绘墨点底的分类图标。
+    private var categoryIcon: some View {
+        Image(systemName: row.symbolName)
+            .font(.body.weight(.medium))
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 38, height: 38)
+            .background(Color.accentColor.opacity(0.08), in: HandDrawnBlob(seed: row.id.handDrawnSeed))
     }
 
     /// 等转场走完、轮到自己时落笔，整行标红；全部写完后停一会儿，一起褪回墨色。

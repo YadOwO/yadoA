@@ -603,7 +603,7 @@ struct UserSubscriptionTests {
         #expect(try ModelContext(fixture.container).recurringRule(id: secondRule) != nil)
     }
 
-    @Test("周期记账列表里订阅建的规则以「来自订阅」开头")
+    @Test("周期记账列表里订阅建的规则单独一组；和别的规则混排时副行写「来自订阅」")
     func recurringRowShowsSubscriptionOrigin() throws {
         let fixture = try Fixture()
         let id = UUID()
@@ -620,7 +620,15 @@ struct UserSubscriptionTests {
             calendar: Calendar(identifier: .gregorian)
         )
         #expect(rows.first?.subscriptionID == id)
-        #expect(rows.first?.subtitle.hasPrefix("来自订阅") == true)
+        #expect(rows.first?.originSubtitle == "来自订阅 · 每月")
+        #expect(rows.first?.subtitle.contains("来自订阅") == false)
+
+        let groups = RecurringRuleGroups(rows: rows)
+        #expect(groups.subscriptions.map(\.id) == [ruleID])
+        #expect(groups.own.isEmpty)
+        #expect(groups.stopped.isEmpty)
+        // 刚自动记过、已经排在最上面的不再重复列
+        #expect(RecurringRuleGroups(rows: rows, excluding: [ruleID]).subscriptions.isEmpty)
     }
 
     // MARK: - 提醒

@@ -4,7 +4,8 @@ import SwiftUI
 
 /// 账户列表顶部的资产汇总卡片，突出净资产并并列展示资产和负债；首次引导的示例也用它。
 ///
-/// 账户页传入净资产走势时，净资产下面多一条迷你走势和「较某天」的变化；账户页上整张卡片点进资产分析页。
+/// 账户页传入净资产走势时，净资产下面多一条迷你走势和「较某天」的变化，记账没满天数时先是一排点（见 `AccountSummaryTrend`）；
+/// 账户页上整张卡片点进资产分析页。
 /// 走势不含芽豆有物物品估值，这里不作说明：迷你走势没有坐标轴，估值只会让整条线平移，线的走向和「较某天」的变化都不变。
 struct AccountSummaryCard: View {
     @Environment(\.locale) private var locale
@@ -16,8 +17,14 @@ struct AccountSummaryCard: View {
 
     let presentation: AccountSummaryPresentation
 
-    /// 净资产近三个月的走势；为空或画不成线时不显示迷你走势，例如首次引导的示例和还没记过账时。
+    /// 净资产近三个月的走势；没记满天数、首次引导的示例里为空。
     var trend: BalanceTrendSeries?
+
+    /// 最近记过账的几天各是多少净资产；没有走势时画成一排点，一笔都没记过时什么都不画。
+    var trendDots: BalanceTrendDots?
+
+    /// 卡片所在的页面是否露在外面；点连成线的动画只在看得见时放。
+    var isPageVisible = false
 
     /// 卡片能点进资产分析页时为 true：显示一个向右的箭头，读屏提示点按打开；首次引导的示例不能点，保持默认 false。
     var showsDisclosure = false
@@ -44,8 +51,8 @@ struct AccountSummaryCard: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
 
-                    // 有迷你走势时箭头跟在「较某天」那一行后面；没有走势时放在标题这一行，提示整张卡片能点进去
-                    if showsDisclosure, !showsSparkline {
+                    // 有走势或那排点时箭头跟在下面那行字后面；都没有时放在标题这一行，提示整张卡片能点进去
+                    if showsDisclosure, !showsTrend {
                         Spacer(minLength: 8)
                         disclosureChevron
                     }
@@ -59,8 +66,10 @@ struct AccountSummaryCard: View {
                     .amountTone(presentation.netAssetsTone)
             }
 
-            if showsSparkline, let trend, let first = trend.points.first {
-                sparkline(trend, since: first.date)
+            if showsTrend {
+                AccountSummaryTrend(trend: trend, dots: trendDots, isVisible: isPageVisible) {
+                    if showsDisclosure { disclosureChevron }
+                }
             }
 
             HStack(alignment: .top, spacing: 16) {
@@ -146,9 +155,9 @@ struct AccountSummaryCard: View {
         )
     }
 
-    /// 是否在净资产下面画迷你走势：传了走势且至少两个点。
-    private var showsSparkline: Bool {
-        trend?.canDraw == true
+    /// 是否在净资产下面画走势或那排点。
+    private var showsTrend: Bool {
+        AccountSummaryTrend<EmptyView>.hasContent(trend: trend, dots: trendDots)
     }
 
     /// 向右的箭头，提示整张卡片能点进资产分析页；非会员时前面加会员标识。
@@ -163,34 +172,17 @@ struct AccountSummaryCard: View {
         }
     }
 
-    /// 迷你走势的播报：「较 2026/8/17，+¥1,234.00」；没有走势时为空。
+    /// 走势的播报：「较 2026/8/17，+¥1,234.00」；还是一排点时念再记几天，都没有时为空。
     private var trendAccessibilityValue: String {
-        guard let trend, trend.canDraw, let first = trend.points.first else { return "" }
+        guard let trend, trend.canDraw, let first = trend.points.first else {
+            guard let trendDots, !trendDots.points.isEmpty else { return "" }
+            return BalanceTrendDotsRow.remainingText(trendDots, locale: locale)
+        }
         return [
             BalanceTrendChangeLine.sinceText(first.date, locale: locale, calendar: calendar),
             BalanceTrendChangeLine.changeText(trend, locale: locale, currencyCode: currencyCode)
         ]
         .joined(separator: ", ")
-    }
-
-    /// 净资产下的迷你走势：一条没有坐标轴的线，下面写「较某天」的变化；能点进去时后面跟一个箭头。
-    ///
-    /// - Parameters:
-    ///   - trend: 净资产走势。
-    ///   - since: 走势的第一天。
-    private func sparkline(_ trend: BalanceTrendSeries, since: Date) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            BalanceTrendChart(series: trend, style: .sparkline)
-                .frame(height: 44)
-
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                BalanceTrendChangeLine(series: trend, since: since)
-                if showsDisclosure {
-                    Spacer(minLength: 8)
-                    disclosureChevron
-                }
-            }
-        }
     }
 }
 

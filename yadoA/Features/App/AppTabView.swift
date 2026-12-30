@@ -851,6 +851,11 @@ struct AppTabView: View {
                 guard profilePath.last != route else { return }
                 profilePath.append(route)
             })
+            // 周期记账「从订阅带来的」标题右边去订阅页
+            .environment(\.subscriptionListOpen, UserSubscriptionListOpenAction {
+                guard profilePath.last != .subscriptions else { return }
+                profilePath.append(.subscriptions)
+            })
         }
     }
 }

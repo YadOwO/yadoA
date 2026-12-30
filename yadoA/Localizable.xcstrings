@@ -10883,6 +10883,78 @@
         }
       }
     },
+    "account.trend.dots.connected" : {
+      "comment" : "账户页走势：记满天数、点正在连成线时的一句；%@ 是天数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days in. Here’s your trend."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记满 %@ 天，连成线了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記滿 %@ 天，連成線了"
+          }
+        }
+      }
+    },
+    "account.trend.dots.remaining" : {
+      "comment" : "账户页和资产分析：没记满天数时那排点下面的一句；%@ 是还差几天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record on %@ more days to see your trend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再记 %@ 天，就能连成走势"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再記 %@ 天，就能連成走勢"
+          }
+        }
+      }
+    },
+    "account.trend.dots.remaining.one" : {
+      "comment" : "没记满天数时那排点下面的一句，只差 1 天时用（英文单数）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record on %@ more day to see your trend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再记 %@ 天，就能连成走势"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再記 %@ 天，就能連成走勢"
+          }
+        }
+      }
+    },
     "account.trend.footnote" : {
       "comment" : "资产趋势页底部的口径说明",
       "extractionState" : "manual",
@@ -10890,43 +10962,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts counted in net worth are included. Each account counts from the day it was added, or from just before its earliest record if that is earlier. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance. Foreign-currency accounts are converted to your main currency at today's rate."
+            "value" : "Trends are worked out day by day from each account's current balance and its records. Only active accounts counted in net worth are included. The line starts the day before your first record and appears once you have recorded on 7 days. If you add an account later, the money it already had counts from the start. Credit cards and loans count toward liabilities as the amount owed. The mix and rankings use each account's current balance. Foreign-currency accounts are converted to your main currency at today's rate."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中、计入净资产的账户。每个账户从建立那天起计入，补记了更早的流水时从那笔流水之前算起。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。外币账户按今天的汇率折成主货币。"
+            "value" : "走势按每个账户的当前余额和流水逐日倒推，只算启用中、计入净资产的账户。从第一笔流水的前一天画起，记满 7 天才连成线；后来才加的账户，原来就有的钱从头就算着。信用卡、负债按欠款计入负债。构成和排行按各账户当前余额计算。外币账户按今天的汇率折成主货币。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中、計入淨資產的帳戶。每個帳戶從建立那天起計入，補記了更早的紀錄時從那筆紀錄之前算起。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。外幣帳戶按今天的匯率換算成主要貨幣。"
-          }
-        }
-      }
-    },
-    "account.trend.not_enough" : {
-      "comment" : "资产趋势页数据不足一天、画不出走势时的说明",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough records to draw a trend yet. Check back after a few days of bookkeeping."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有足够的记录画出走势，记几天账后再来看看。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有足夠的紀錄畫出走勢，記幾天帳後再來看看。"
+            "value" : "走勢按每個帳戶的目前餘額和收支紀錄逐日倒推，只算啟用中、計入淨資產的帳戶。從第一筆紀錄的前一天畫起，記滿 7 天才連成線；後來才加的帳戶，原來就有的錢從頭就算著。信用卡、負債按欠款計入負債。組成和排行按各帳戶目前餘額計算。外幣帳戶按今天的匯率換算成主要貨幣。"
           }
         }
       }
@@ -32053,6 +32101,30 @@
         }
       }
     },
+    "developer.account.replayTrend" : {
+      "comment" : "开发页：当作账户页上次画的还是点，回到账户页重新连成线",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay Accounts Trend"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户页走势重新连一次线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳戶頁走勢重新連一次線"
+          }
+        }
+      }
+    },
     "developer.app.previewUpdateNotice" : {
       "comment" : "开发页按钮：用示例版本预览「发现新版本」弹层",
       "extractionState" : "manual",
@@ -48373,6 +48445,102 @@
         }
       }
     },
+    "recurring.group.open_subscriptions" : {
+      "comment" : "周期记账「从订阅带来的」标题右边，点了去订阅页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去订阅"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去訂閱"
+          }
+        }
+      }
+    },
+    "recurring.group.own" : {
+      "comment" : "周期记账分组标题：用户自己设的规则",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up by you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己设的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己設的"
+          }
+        }
+      }
+    },
+    "recurring.group.stopped" : {
+      "comment" : "周期记账分组标题：暂停的和已结束的",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not running"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停着的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停著的"
+          }
+        }
+      }
+    },
+    "recurring.group.subscription" : {
+      "comment" : "周期记账分组标题：订阅的自动记账带来的规则",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From subscriptions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从订阅带来的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從訂閱帶來的"
+          }
+        }
+      }
+    },
     "recurring.list.footer" : {
       "comment" : "周期记账列表底部说明",
       "extractionState" : "manual",
@@ -48561,6 +48729,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記了 %@ 筆"
+          }
+        }
+      }
+    },
+    "recurring.row.today" : {
+      "comment" : "周期记账一行里金额下面：下一期是今天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "recurring.row.tomorrow" : {
+      "comment" : "周期记账一行里金额下面：下一期是明天",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天"
           }
         }
       }

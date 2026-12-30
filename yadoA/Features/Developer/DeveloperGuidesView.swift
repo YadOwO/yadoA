@@ -50,6 +50,13 @@ struct DeveloperGuidesView: View {
                     AppToastCenter.shared.show(.success(text("developer.budget.done")))
                 }
                 .accessibilityIdentifier("developer-profile-replay-icons")
+
+                // 当作账户页上次画的还是点；回到账户页，最近 7 个记账日重新连成线（记账没满 7 天时没有）
+                Button(text("developer.account.replayTrend")) {
+                    UserDefaults.standard.set(true, forKey: BalanceTrendDots.awaitsConnectionKey)
+                    AppToastCenter.shared.show(.success(text("developer.budget.done")))
+                }
+                .accessibilityIdentifier("developer-account-replay-trend")
             }
 
             Section(text("developer.section.popups")) {
