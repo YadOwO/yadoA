@@ -100,6 +100,7 @@ struct BalanceAdjustmentView: View {
             }
         }
         .task {
+            guard await AmountOperatorKeys.waitBeforeInitialFocus() else { return }
             focusedField = .amount
         }
         .paperPage()

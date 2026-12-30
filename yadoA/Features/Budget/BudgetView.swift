@@ -329,10 +329,7 @@ private struct BudgetPage: View {
             // 先在副本上算，这次输入不收时算式保持原样
             var next = calculator
             guard isTyping,
-                  let amountText = next.receive(newText, decimalSeparator: separator, fractionDigits: digits),
-                  let normalized = AccountAmountParser.normalizedLiveAmountText(
-                      amountText, decimalSeparator: ".", fractionDigits: digits
-                  ),
+                  let normalized = next.receive(newText, decimalSeparator: separator, fractionDigits: digits),
                   normalized.prefix(while: { $0 != "." }).count <= Self.maximumIntegerDigits
             else { return }
             calculator = next

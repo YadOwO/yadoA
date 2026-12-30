@@ -118,6 +118,7 @@ struct TransferView: View {
             }
         }
         .task {
+            guard await AmountOperatorKeys.waitBeforeInitialFocus() else { return }
             focusedField = .amount
         }
         .paperPage()
@@ -382,41 +383,49 @@ struct TransferView: View {
         .ledgerFormBorder(seed: 144)
     }
 
-    /// 转出金额框的文字：正在输入算式时显示算式，结果实时写进草稿。
+    /// 转出金额框的文字，可以写算式。
     ///
     /// - Parameter currencyCode: 转出账户余额的币种，决定能填几位小数。
     private func amountBinding(currencyCode: String) -> Binding<String> {
-        Binding(
-            get: { amountCalculator.expression ?? flow.draft.amountText },
-            set: { input in
-                isSaveErrorFocused = false
-                let fractionDigits = BookkeepingCurrency.inputFractionDigits(for: currencyCode)
-                guard let amountText = amountCalculator.receive(
-                    input,
-                    decimalSeparator: locale.decimalSeparator ?? ".",
-                    fractionDigits: fractionDigits
-                ) else { return }
-                flow.updateAmountText(amountText, decimalSeparator: ".", fractionDigits: fractionDigits)
-            }
-        )
+        amountInput(currencyCode, $amountCalculator, text: flow.draft.amountText, update: flow.updateAmountText)
     }
 
-    /// 到账金额框的文字，规则同转出金额。
+    /// 到账金额框的文字，可以写算式。
     ///
     /// - Parameter currencyCode: 转入账户余额的币种，决定能填几位小数。
     private func counterpartAmountBinding(currencyCode: String) -> Binding<String> {
-        Binding(
-            get: { counterpartCalculator.expression ?? flow.draft.counterpartAmountText },
-            set: { input in
-                isSaveErrorFocused = false
-                let fractionDigits = BookkeepingCurrency.inputFractionDigits(for: currencyCode)
-                guard let amountText = counterpartCalculator.receive(
-                    input,
-                    decimalSeparator: locale.decimalSeparator ?? ".",
-                    fractionDigits: fractionDigits
-                ) else { return }
-                flow.updateCounterpartAmountText(amountText, decimalSeparator: ".", fractionDigits: fractionDigits)
-            }
+        amountInput(
+            currencyCode,
+            $counterpartCalculator,
+            text: flow.draft.counterpartAmountText,
+            update: flow.updateCounterpartAmountText
+        )
+    }
+
+    /// 两个金额框共用的输入规则。
+    ///
+    /// - Parameters:
+    ///   - currencyCode: 金额的币种。
+    ///   - calculator: 这个框的算式。
+    ///   - text: 草稿里的金额文字。
+    ///   - update: 写回草稿的动作，参数依次是金额文字、小数点、小数位数。
+    private func amountInput(
+        _ currencyCode: String,
+        _ calculator: Binding<AmountCalculator>,
+        text: @autoclosure @escaping () -> String,
+        update: @escaping (String, String, Int) -> Void
+    ) -> Binding<String> {
+        let fractionDigits = BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+        return calculator.inputText(
+            for: Binding(
+                get: text,
+                set: {
+                    isSaveErrorFocused = false
+                    update($0, locale.decimalSeparator ?? ".", fractionDigits)
+                }
+            ),
+            locale: locale,
+            fractionDigits: fractionDigits
         )
     }
 
