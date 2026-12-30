@@ -87,7 +87,7 @@ struct AppSkinTests {
         }
     }
 
-    @Test("装饰只叠在上面：挂不挂皮肤，账户页的汇总卡片都一样大")
+    @Test("装饰叠在框上：挂不挂皮肤，账户页的汇总卡片都一样大")
     func decorationsDoNotChangeLayout() {
         let sizes = ([AppSkin?.none] + AppSkin.allCases.map(Optional.some)).map { skin in
             UIHostingController(rootView: AccountSummaryCard(
@@ -99,6 +99,14 @@ struct AppSkinTests {
         }
         #expect(Set(sizes.map(\.height)).count == 1)
         #expect(Set(sizes.map(\.width)).count == 1)
+    }
+
+    @Test("没有皮肤时页面一点不挪，有皮肤时才往下让")
+    func topGapOnlyWithSkin() {
+        #expect(SkinDecorationLayout.topGap(nil) == 0)
+        for skin in AppSkin.allCases {
+            #expect(SkinDecorationLayout.topGap(skin) > 0)
+        }
     }
 
     @Test("账户页汇总那一行放得下会员印和每个皮肤伸出框外的装饰，不会被列表裁掉")

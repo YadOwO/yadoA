@@ -715,6 +715,7 @@ private struct ChartTrendCard: View {
         }
         // 有皮肤时框顶放装饰；框底不挂东西，下面紧挨着分类统计
         .skinBoxDecoration(boxSkin, showsBottom: false, placement: .chartsTrend)
+        .padding(.top, SkinDecorationLayout.topGap(boxSkin))
         // 换了周期、时间、收支类型或流水变了以后，旧的选中点可能不在新的折线上，统一清掉。
         // 时间桶和金额都在 points 里，周期和时间变了桶就变，流水变了金额就变；
         // 收支两边金额恰好相同（例如全是零）时 points 不变，所以收支类型单独看。
