@@ -51,9 +51,17 @@ nonisolated enum SkinDecorationLayout {
         }
     }
 
-    /// 框底下方要多留的高度：只有圣诞的彩灯挂在框底。
-    static func bottomClearance(for skin: AppSkin?) -> CGFloat {
-        skin == .christmas ? 14 : 0
+    /// 框单独占列表的一行时（账户页）这一行的边距。
+    ///
+    /// 列表会裁掉伸出行外的内容，所以上下要整个放得下：平时是会员印歪出来的角，有皮肤时是框顶的装饰、
+    /// 印上的帽子和框底的彩灯，出场时多弹的那一截也算上。留少了会缺一截，`AppSkinTests` 会把卡片画出来量。
+    static func listRowInsets(for skin: AppSkin?) -> EdgeInsets {
+        let top: CGFloat = switch skin {
+        case nil: 16
+        case .christmas: 32
+        case .newYear2027: 38
+        }
+        return EdgeInsets(top: top, leading: 2, bottom: skin == .christmas ? 26 : 8, trailing: 2)
     }
 
     /// 装饰往框里垂下来多少：只有圣诞的雪会滴进框里，框里的字要往下让。

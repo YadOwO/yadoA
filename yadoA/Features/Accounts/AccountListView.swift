@@ -351,15 +351,8 @@ struct AccountListView: View {
                 }
 
                 summaryCard(summary, history: netWorthHistory(of: accounts))
-                    // 有皮肤时上下多留一点：上面给框顶的装饰和印上的帽子，下面给彩灯
-                    .listRowInsets(
-                        EdgeInsets(
-                            top: 12 + SkinDecorationLayout.topClearance(for: skin),
-                            leading: 2,
-                            bottom: 8 + SkinDecorationLayout.bottomClearance(for: skin),
-                            trailing: 2
-                        )
-                    )
+                    // 列表会裁掉伸出行外的内容，上下按会员印和节日装饰伸出去的高度留足
+                    .listRowInsets(SkinDecorationLayout.listRowInsets(for: skin))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
 

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import yadoA
 
@@ -83,6 +84,67 @@ struct AppSkinTests {
             await store.refresh(isSignedIn: false, endpoint: bad, session: StubURLProtocol.makeSession())
             #expect(store.setting?.skin == "christmas")
         }
+    }
+
+    @Test("账户页那一行放得下会员印和每个皮肤的装饰，不会被列表裁掉一截")
+    func decorationsFitInListRow() throws {
+        // 直接画成摆好的样子，不等出场动画
+        SkinDecorationPlayback.markPlayed(.accountsSummary)
+        MembershipMarkPlayback.markPlayed(.accountsSummary)
+
+        for skin in [AppSkin?.none] + AppSkin.allCases.map(Optional.some) {
+            let overflow = try cardOverflow(skin: skin)
+            let insets = SkinDecorationLayout.listRowInsets(for: skin)
+            let name = Comment(rawValue: skin?.rawValue ?? "没有皮肤")
+            // 会员印至少伸出 10pt；量不到说明卡片没画出来
+            #expect(overflow.top > 10, name)
+            #expect(overflow.top <= insets.top, name)
+            #expect(overflow.bottom <= insets.bottom, name)
+        }
+    }
+
+    /// 把账户页的汇总卡片画出来，量会员印和装饰伸出卡片上下各多高。
+    ///
+    /// - Parameter skin: 皮肤。
+    /// - Returns: 上面和下面各伸出多少 pt。
+    private func cardOverflow(skin: AppSkin?) throws -> (top: CGFloat, bottom: CGFloat) {
+        let room: CGFloat = 80
+        let scale: CGFloat = 2
+        let locale = Locale(identifier: "zh-Hans")
+        let card = AccountSummaryCard(
+            presentation: AccountSummaryPresentation.summary(for: [], locale: locale, currencyCode: "CNY"),
+            showsMemberSeal: true,
+            skin: skin
+        )
+        .frame(width: 353)
+        .padding(room)
+        .environment(\.locale, locale)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = scale
+        let image = try #require(renderer.cgImage)
+
+        let width = image.width
+        let height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try #require(CGContext(
+                data: buffer.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        // 有颜色的行；很淡的抗锯齿边不算
+        let inked = (0..<height).filter { row in
+            (0..<width).contains { pixels[(row * width + $0) * 4 + 3] > 12 }
+        }
+        let first = try #require(inked.first)
+        let last = try #require(inked.last)
+        return (room - CGFloat(first) / scale, CGFloat(last + 1) / scale - (CGFloat(height) / scale - room))
     }
 
     @Test("代号和后台约好了，不能改")
