@@ -26,10 +26,13 @@ struct StartPageSubscriptionHintRow<Route: Hashable>: View {
     /// 点了像订阅那句：打开候选清单。
     let onOpenLedgerFindings: () -> Void
 
+    /// 是否写在汇总框底下的纸条上：高度跟着文字走。
+    var isCompact = false
+
     var body: some View {
         switch hint {
         case let .charge(charge):
-            TabRouteLink(value: chargeRoute(charge.subscriptionID), marksSelection: false, selectionOutset: 6) {
+            TabRouteLink(value: chargeRoute(charge.subscriptionID), marksSelection: false, selectionOutset: isCompact ? 12 : 6) {
                 line(label: dayTitle(charge.day), name: chargeName(charge), amount: chargeAmount(charge))
             }
             .buttonStyle(.plain)
@@ -86,8 +89,9 @@ struct StartPageSubscriptionHintRow<Route: Hashable>: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
+        // 纸条矮，上下多出一截可点
+        .contentShape(.interaction, Rectangle().inset(by: isCompact ? -12 : 0))
     }
 
     /// 左边灰色的说明。

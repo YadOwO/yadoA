@@ -77,13 +77,13 @@ enum HomeRoute: Hashable, TabSplitRoute {
     /// 带着点开时从流水生成的草稿；`focus` 是行上点的金额或备注，打开后停在那一项，为空时不弹键盘。
     case editEntry(DiningExpenseEditDraft, focus: BookkeepingEntryFormField?)
 
-    /// 豆架上某个月的一罐：月初明细最上面「11月这一罐盖好了」那一行点进来，见 `BeanShelfHomeHint`。
+    /// 豆架上某个月的一罐：月初汇总框下面「11月这一罐盖好了」那一行点进来，见 `BeanShelfHomeHint`。
     case beanJar(HomeMonth)
 
     /// 每月预算：设了预算以后点首页的汇总框进来，或点预算小组件进来（没设过时进去就是定预算）。
     case budget
 
-    /// 打开一个订阅：记账页是启动页时，明细最上面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
+    /// 打开一个订阅：记账页是启动页时，汇总框下面「明天扣费」「3 天后扣费」那一行点进来。去处见 `AppTabView.homeDestination(_:)`。
     case subscription(UUID)
 
     /// 记一笔、改一笔的票据铺满右栏，两栏时右栏是它就收起语音麦克风：

@@ -87,7 +87,7 @@ private struct HomeQueryContent: View {
     /// 判断流水所在账户是否还能修改，以及删除确认里显示账户名称。
     @Query private var accounts: [Account]
 
-    /// 订阅：7 天内要扣费的，在明细最上面写一行。
+    /// 订阅：7 天内要扣费的，在汇总框下面写一行。
     @Query private var subscriptions: [UserSubscription]
 
     /// 周期记账：看订阅的自动记账是不是已经把这一期记进账本。
@@ -367,7 +367,7 @@ private struct HomeQueryContent: View {
                 save: { try saveQuickEdit($0) }
             )
         }
-        // 记账页是启动页时在账本里找像订阅的支出，结果写在明细最上面那一行；点开的候选清单也挂在这里
+        // 记账页是启动页时在账本里找像订阅的支出，结果写在汇总框下面那一行；点开的候选清单也挂在这里
         .startPageSubscriptionHintHost(
             isEnabled: startPage == .home,
             subscriptions: subscriptions,
@@ -382,7 +382,7 @@ private struct HomeQueryContent: View {
             refreshToday()
         }
         .refreshesLedgerGift()
-        // 罐子封好了才查送的点数领过没有，没领过就在明细最上面写「收下 100 点」
+        // 罐子封好了才查送的点数领过没有，没领过就在汇总框下面写「收下 100 点」
         .task(id: JarGiftTrigger(
             month: sealedJarGiftMonth,
             isAuthenticated: authStore?.isAuthenticated == true,
@@ -453,17 +453,28 @@ private struct HomeQueryContent: View {
 
         return GeometryReader { geometry in
             VStack(spacing: 0) {
+                // 大字号与紧凑高度下汇总可能很高，不适合压在明细上方。
+                let usesStackedHeader = dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
+                // 提醒平时写在汇总框底下的纸条上；汇总自己滚动时纸条会被挤到看不见的地方，改放在明细最上面
+                let hint = topHint(in: activeMonth).map {
+                    HomeTopHintRow(
+                        hint: $0,
+                        areAmountsVisible: areAmountsVisible,
+                        isCompact: !usesStackedHeader,
+                        onOpenLedgerGift: { openingLedgerGift = $0 },
+                        onOpenLedgerFindings: openLedgerFindings
+                    )
+                }
                 let header = HomeOverviewHeader(
                     monthPresentation: monthPresentation,
                     budget: budget,
+                    hint: usesStackedHeader ? nil : hint,
                     areAmountsVisible: $areAmountsVisible
                 )
                 // 关了自动续费的会员到期前 7 天，汇总框上面放一张「留下来」小卡；没有时不占位置
                 let retentionBanner = MembershipRetentionBanner {
                     isRetentionMembershipPresented = true
                 }
-                // 大字号与紧凑高度下汇总可能很高，不适合压在明细上方。
-                let usesStackedHeader = dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact
                 if usesStackedHeader {
                     // 此时汇总独立滚动，给原有月份手势列表保留空间。
                     ScrollView {
@@ -478,9 +489,6 @@ private struct HomeQueryContent: View {
                     .frame(maxHeight: geometry.size.height * 0.5)
                 }
 
-                let charge = subscriptionHint(in: activeMonth)
-                let gift = ledgerGiftHint(in: activeMonth, subscriptionHint: charge)
-                let jar = gift == nil ? beanShelfHint(in: activeMonth, subscriptionHint: charge) : nil
                 HomeOverviewList(
                     monthPresentation: monthPresentation,
                     monthNavigator: monthNavigator,
@@ -488,12 +496,7 @@ private struct HomeQueryContent: View {
                     rowMarks: rowMarks,
                     scrollRequest: scrollRequest,
                     bottomClearance: VoiceMicPlacement.usesCornerDock ? 0 : addButtonClearance,
-                    subscriptionHint: gift == nil && jar == nil ? charge : nil,
-                    beanShelfHint: jar,
-                    ledgerGiftHint: gift,
-                    onOpenLedgerGift: { openingLedgerGift = $0 },
-                    areAmountsVisible: areAmountsVisible,
-                    onOpenLedgerFindings: openLedgerFindings,
+                    hint: usesStackedHeader ? hint : nil,
                     rowActions: HomeRowActions(
                         editableTransactionIDs: editableTransactionIDs,
                         onEdit: { transactionID, field in
@@ -562,7 +565,17 @@ private struct HomeQueryContent: View {
 // MARK: - 流水快捷操作
 
 extension HomeQueryContent {
-    /// 明细最上面那一句订阅提示（扣费或账本里像订阅）；记账页是启动页、看的是本月时才写，都在本机算，离线也有。
+    /// 汇总框下面写哪一句：礼包最先，其次是罐子，最后是订阅；今明两天就要扣费的订阅排在它们前面。都没有时为 `nil`。
+    ///
+    /// - Parameter month: 当前展示的月份。
+    private func topHint(in month: HomeMonth) -> HomeTopHint? {
+        let charge = subscriptionHint(in: month)
+        if let gift = ledgerGiftHint(in: month, subscriptionHint: charge) { return .ledgerGift(gift) }
+        if let jar = beanShelfHint(in: month, subscriptionHint: charge) { return .beanShelf(jar) }
+        return charge.map(HomeTopHint.subscription)
+    }
+
+    /// 汇总框下面那一句订阅提示（扣费或账本里像订阅）；记账页是启动页、看的是本月时才写，都在本机算，离线也有。
     ///
     /// - Parameter month: 正在看的月份。
     /// - Returns: 要写的那一句；记账页不是启动页、不是本月或没有要写的时为 `nil`。
@@ -584,7 +597,7 @@ extension HomeQueryContent {
         )
     }
 
-    /// 明细最上面那一句「记账礼包到了」；看的是本月才写，写出来三天没开就不再写，礼包还在「每日签到」里等着。
+    /// 汇总框下面那一句「记账礼包到了」；看的是本月才写，写出来三天没开就不再写，礼包还在「每日签到」里等着。
     ///
     /// 今天、明天要扣费的订阅更急，让它先写；其余的提示让给礼包，打开了就还回去。
     ///
@@ -604,7 +617,7 @@ extension HomeQueryContent {
         return gift
     }
 
-    /// 明细最上面那一句「11月这一罐盖好了」，或封好以后「收下 100 点」。看的是本月，或月初打开时停在刚盖好的那个月才写。
+    /// 汇总框下面那一句「11月这一罐盖好了」，或封好以后「收下 100 点」。看的是本月，或月初打开时停在刚盖好的那个月才写。
     ///
     /// 同时只写一句：今天、明天要扣费的订阅更急，让它先写；其余的订阅提示让给豆架，过三天或看过就还回去。
     /// 点数一直没领时这一句会留着，过了三天或看过以后让所有订阅提示先写。

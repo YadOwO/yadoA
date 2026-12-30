@@ -30,24 +30,8 @@ struct HomeOverviewList: View {
     /// 悬浮记账按钮占用的底部高度，用于列表末尾留白和上拉提示避让。
     let bottomClearance: CGFloat
 
-    /// 明细最上面那一句订阅提示（扣费或账本里像订阅），见 `StartPageSubscriptionHint`；
-    /// 不是本月、记账页不是启动页或没有要写的时为 `nil`。
-    var subscriptionHint: StartPageSubscriptionHint?
-
-    /// 明细最上面那一句「11月这一罐盖好了」，见 `BeanShelfHomeHint`；和订阅提示同时只有一个。
-    var beanShelfHint: BeanShelfHomeHint?
-
-    /// 明细最上面那一句「记账礼包到了」要开的礼包，见 `LedgerGiftHomeHint`；和其他提示同时只有一个。
-    var ledgerGiftHint: AICheckInGift?
-
-    /// 点了「记账礼包到了」那一句：打开礼包。
-    var onOpenLedgerGift: (AICheckInGift) -> Void = { _ in }
-
-    /// 首页现在是否显示金额（汇总框的眼睛）；藏着时订阅那一行不写金额。
-    var areAmountsVisible = false
-
-    /// 点了「账本里像订阅」那一句：打开候选清单。
-    var onOpenLedgerFindings: () -> Void = {}
+    /// 明细最上面的那一句提醒；平时写在汇总框底下的纸条上，只有大字号、汇总自己滚动时才放在这里。
+    var hint: HomeTopHintRow?
 
     /// 流水行的左滑和长按操作。
     let rowActions: HomeRowActions
@@ -66,8 +50,8 @@ struct HomeOverviewList: View {
                             // 扣费那一行按正常布局排在空状态上方，大字号时也不会盖住空状态；
                             // 内容放得下时总高仍等于可视高度，不多出滚动
                             VStack(spacing: 0) {
-                                if hasHint {
-                                    hintRow
+                                if let hint {
+                                    hint
                                         .padding(.horizontal, 22)
                                 }
                                 HomeEmptyState(isLedgerEmpty: isLedgerEmpty, asksFirstEntry: asksFirstEntry)
@@ -80,10 +64,10 @@ struct HomeOverviewList: View {
                         }
                     } else {
                         List {
-                            // 订阅扣费、账本里像订阅的支出、记账礼包到了，或上个月的罐子盖好了：一行墨色小字，不垫卡片
-                            if hasHint {
+                            // 一行墨色小字，不垫卡片
+                            if let hint {
                                 Section {
-                                    hintRow
+                                    hint
                                         .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2))
                                         .listRowBackground(Color.clear)
                                         .listRowSeparator(.hidden)
@@ -100,7 +84,7 @@ struct HomeOverviewList: View {
                                             markToken: rowMark?.token,
                                             actions: rowActions
                                         )
-                                            .listRowInsets(EdgeInsets(top: 9, leading: 2, bottom: 9, trailing: 2))
+                                            .listRowInsets(EdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2))
                                             // 流水直接写在纸上：不垫卡片，行与行之间是一条手画的账本横线。
                                             .listRowBackground(
                                                 HomeLedgerRule(
@@ -126,7 +110,7 @@ struct HomeOverviewList: View {
                     }
                 }
                 .listStyle(.insetGrouped)
-                .listSectionSpacing(22)
+                .listSectionSpacing(13)
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
                 .scrollBounceBehavior(allowsBoundaryBounce ? .always : .basedOnSize)
@@ -215,34 +199,6 @@ struct HomeOverviewList: View {
     /// 是否问第一笔：账本还空着，而且有语音入口可用。
     private var asksFirstEntry: Bool {
         monthPresentation.isEmpty && isLedgerEmpty && (privacyAgreement?.allowsNetwork ?? true)
-    }
-
-    /// 明细最上面有没有要写的一句。
-    private var hasHint: Bool {
-        ledgerGiftHint != nil || subscriptionHint != nil || beanShelfHint != nil
-    }
-
-    /// 明细最上面的那一句。
-    @ViewBuilder
-    private var hintRow: some View {
-        if let ledgerGiftHint {
-            LedgerGiftHomeHintRow(gift: ledgerGiftHint) { onOpenLedgerGift(ledgerGiftHint) }
-        } else if let beanShelfHint {
-            BeanShelfHomeHintRow(hint: beanShelfHint)
-        } else if let subscriptionHint {
-            subscriptionHintRow(subscriptionHint)
-        }
-    }
-
-    /// 明细最上面那一句订阅提示；扣费那句点开 `HomeRoute.subscription`。
-    private func subscriptionHintRow(_ hint: StartPageSubscriptionHint) -> some View {
-        StartPageSubscriptionHintRow(
-            hint: hint,
-            isAmountVisible: areAmountsVisible,
-            identifierPrefix: "home",
-            chargeRoute: { HomeRoute.subscription($0) },
-            onOpenLedgerFindings: onOpenLedgerFindings
-        )
     }
 
     /// 定位请求在当前月份明细（含删除残影）里落到的行：候选流水中排得最靠上、已经出现的一笔；都还没出现时为 `nil`。
@@ -435,21 +391,9 @@ struct HomeOverviewDayHeader: View {
     @ViewBuilder
     private var summaryLabel: some View {
         if !day.rows.isEmpty {
-            Text(daySummary)
+            Text(day.summaryText(locale: locale, currencyCode: currencyCode))
                 .font(.caption.monospacedDigit())
         }
-    }
-
-    /// 当前日期组的收入和支出摘要。
-    private var daySummary: String {
-        let income = day.incomeTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
-        let expense = day.expenseTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
-        return String(
-            format: AccountLocalization.string("home.day.summary", locale: locale),
-            locale: locale,
-            income,
-            expense
-        )
     }
 }
 

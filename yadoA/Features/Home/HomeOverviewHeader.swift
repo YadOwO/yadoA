@@ -59,6 +59,8 @@ struct HomeMonthSelectorButton: View {
 /// 设了每月预算、看的又是本月时，框本身就是预算：花掉的那段变淡，豆子站在今天，点一下进预算页（见 `BudgetFrameInk`）。
 ///
 /// 会员的汇总框右上角盖一枚会员印，像收据上盖的章，只是身份记号，不响应点击。
+///
+/// 有提醒（订阅扣费、礼包、罐子）时，框底下露出一张写着它的小纸条，见 `HomeHintSlip`。
 struct HomeOverviewHeader: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -75,6 +77,9 @@ struct HomeOverviewHeader: View {
 
     /// 每月预算的进度；没设预算或看的不是本月时为 `nil`，汇总框和原来一样。
     var budget: BudgetMonthStatus?
+
+    /// 写在框底下纸条上的提醒；没有时为 `nil`，不露纸条。
+    var hint: HomeTopHintRow?
 
     /// 是否展示收入和支出的实际金额。
     @Binding var areAmountsVisible: Bool
@@ -106,7 +111,43 @@ struct HomeOverviewHeader: View {
     /// 记账页是不是启动页，是的话框带装饰。
     private var isStartPage: Bool { startPage == .home }
 
+    /// 启动页装饰在框外多占的边距。
+    private var decorationOutsets: EdgeInsets { StartPageDecorationLayout.outsets(isEnabled: isStartPage) }
+
+    /// 纸条露出来的高度，彩灯按它挂到纸条底边。
+    @State private var slipHeight: CGFloat = 0
+
+    /// 彩灯比框底线再低多少：有纸条时让过启动页的垫纸和整张纸条。
+    private var lightsDrop: CGFloat { hint == nil ? 0 : decorationOutsets.bottom + slipHeight }
+
+    /// 圣诞季框底下要多留的高度；挂在纸条上时下面紧挨着日期，再多留一点。
+    private var lightsClearance: CGFloat {
+        guard showsChristmas else { return 0 }
+        return ChristmasDecorationLayout.lightsClearance + (hint == nil ? 0 : 6)
+    }
+
     var body: some View {
+        VStack(spacing: 0) {
+            summaryBox
+                // 纸条压在框和垫纸底下，彩灯、豆子画在纸条上面
+                .zIndex(1)
+            if let hint {
+                HomeHintSlip(row: hint)
+                    // 垫纸往右多占的那点不算在框里，纸条按框居中
+                    .padding(.trailing, decorationOutsets.trailing)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { slipHeight = $0 }
+            }
+        }
+        .padding(.horizontal, 20)
+        // 框顶上留给胶带、会员印；圣诞季上下再多留一点：上面给冬青和印上的帽子，下面给彩灯
+        .padding(.top, 8 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0))
+        .padding(.bottom, 8 + lightsClearance)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-fixed-header")
+    }
+
+    /// 汇总框连同它身上的装饰。
+    private var summaryBox: some View {
         HStack(alignment: .center, spacing: 8) {
             let notes = budget.map {
                 HomeBudgetNotes(status: $0, isVisible: areAmountsVisible, locale: locale, currencyCode: currencyCode)
@@ -171,14 +212,15 @@ struct HomeOverviewHeader: View {
         .christmasBoxDecoration(
             isEnabled: showsChristmas,
             showsLights: true,
-            boxInsets: StartPageDecorationLayout.outsets(isEnabled: isStartPage),
+            boxInsets: decorationOutsets,
+            lightsDrop: lightsDrop,
             placement: .homeSummary
         )
         // 豆子画在雪和彩灯上面，月初走到雪底下时也看得见
         .overlay {
             if let budget {
                 budgetInk(budget, layer: .bean)
-                    .padding(StartPageDecorationLayout.outsets(isEnabled: isStartPage))
+                    .padding(decorationOutsets)
             }
         }
         // 每天、每次回到首页看一次
@@ -201,7 +243,6 @@ struct HomeOverviewHeader: View {
         // 印加在装饰之后才能压住缝线；按装饰多占的边距找回汇总框本身的右上角
         .overlay(alignment: .topTrailing) {
             if membership?.showsMemberMark == true {
-                let outsets = StartPageDecorationLayout.outsets(isEnabled: isStartPage)
                 MembershipSeal(
                     size: 30,
                     seed: "home.summary.seal".handDrawnSeed,
@@ -210,15 +251,9 @@ struct HomeOverviewHeader: View {
                     wearsSantaHat: showsChristmas
                 )
                     // 一半压在框线上、一半落在纸面外
-                    .offset(x: -(18 + outsets.trailing), y: -13 + outsets.top)
+                    .offset(x: -(18 + decorationOutsets.trailing), y: -13 + decorationOutsets.top)
             }
         }
-        .padding(.horizontal, 20)
-        // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
-        .padding(.top, 8 + (showsChristmas ? ChristmasDecorationLayout.topClearance : 0))
-        .padding(.bottom, 16 + (showsChristmas ? ChristmasDecorationLayout.lightsClearance : 0))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home-fixed-header")
     }
 
     /// 框上的预算墨线或豆子；进度变了自己动画过去。
