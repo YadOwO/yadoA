@@ -700,9 +700,7 @@ private struct ChartTrendCard: View {
             }
         }
         .padding(.horizontal, 20)
-        // 圣诞的雪会滴进框里，总额往下让一点
-        .padding(.top, 12 + SkinDecorationLayout.innerTopInset(for: skin))
-        .padding(.bottom, 12)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             HandDrawnBox(cornerRadius: 22, seed: 5)
@@ -713,8 +711,6 @@ private struct ChartTrendCard: View {
         }
         // 有皮肤时框顶放装饰；框底不挂东西，下面紧挨着分类统计
         .skinBoxDecoration(skin, showsBottom: false, placement: .chartsTrend)
-        // 装饰最高的地方不碰到上面周、月、年底下的划线
-        .padding(.top, skin == nil ? 0 : SkinDecorationLayout.topClearance(for: skin) + 4)
         // 换了周期、时间、收支类型或流水变了以后，旧的选中点可能不在新的折线上，统一清掉。
         // 时间桶和金额都在 points 里，周期和时间变了桶就变，流水变了金额就变；
         // 收支两边金额恰好相同（例如全是零）时 points 不变，所以收支类型单独看。

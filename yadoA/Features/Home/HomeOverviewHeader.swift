@@ -66,7 +66,7 @@ struct HomeOverviewHeader: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(MembershipStore.self) private var membership: MembershipStore?
-    @Environment(\.appSkin) private var skin
+    @Environment(\.appSkin) private var appSkin
     @Environment(\.ledgerCurrencyCode) private var currencyCode
 
     /// 用户选择的启动页面；记账页是启动页时汇总框才带装饰。
@@ -129,10 +129,15 @@ struct HomeOverviewHeader: View {
         }
         .padding(.horizontal, 20)
         // 框顶上留给胶带、会员印；有皮肤时再多留一点，给框顶的装饰和印上的帽子
-        .padding(.top, 8 + SkinDecorationLayout.topClearance(for: skin))
+        .padding(.top, 8)
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-fixed-header")
+    }
+
+    /// 汇总框上挂哪个皮肤的装饰；上面紧挨着「留下来」小卡时不挂，装饰会盖住它。
+    private var skin: AppSkin? {
+        membership?.showsRetentionBanner == true ? nil : appSkin
     }
 
     /// 汇总框连同它身上的装饰。

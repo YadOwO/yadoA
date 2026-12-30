@@ -438,7 +438,7 @@ struct ProfileView: View {
 
     /// 头像上面的留白；有皮肤时多留一点，帽子不会伸到导航栏底下。
     private var headerTopPadding: CGFloat {
-        skin == nil ? 10 : 24
+        10
     }
 
     /// 是否显示签到气泡：未登录时总是显示；已登录时今天还没签才显示，状态还没拿到时不显示（刷新失败沿用上一次的状态）；动画进行中保持显示。

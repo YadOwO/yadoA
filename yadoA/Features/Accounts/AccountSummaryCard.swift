@@ -38,6 +38,9 @@ struct AccountSummaryCard: View {
     /// 当前皮肤：框顶框底挂装饰，会员印戴帽子；首次引导的示例不挂。
     var skin: AppSkin?
 
+    /// 框底能不能挂皮肤的装饰（圣诞的彩灯）；下面紧挨着提示那一行时为 false，彩灯会盖住字。
+    var showsBottomDecoration = true
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 5) {
@@ -111,7 +114,7 @@ struct AccountSummaryCard: View {
         // 有皮肤时框顶放装饰，圣诞的框底再挂彩灯；和印一样加在装饰之后压住缝线，按装饰多占的边距找回框本身
         .skinBoxDecoration(
             skin,
-            showsBottom: true,
+            showsBottom: showsBottomDecoration,
             boxInsets: StartPageDecorationLayout.outsets(isEnabled: startPage == .accounts),
             placement: .accountsSummary
         )
