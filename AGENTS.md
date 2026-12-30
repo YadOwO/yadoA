@@ -84,7 +84,7 @@
 
 - 首屏先给正事：记账页的提醒（订阅扣费、礼包、罐子）写在汇总框底下的小纸条上（`HomeHintSlip`），不另占一整行；新加提醒走 `HomeTopHint`，同时只写一样。
 - 图表页的趋势图把最高那天画到顶；个别特别大的日子断开画、旁边写真实金额，规则在 `ChartTrendScale`。
-- 收紧一级页面的间距前，先对照框上的装饰：胶带、垫纸和缝线（启动页）、会员印、预算的豆子、圣诞季的雪、冬青、彩灯和帽子都伸出框外，各占多少在 `StartPageDecorationLayout`、`ChristmasDecorationLayout`。框底下再贴东西时，彩灯用 `lightsDrop` 挂到它的底边，不压字。
+- 收紧一级页面的间距前，先对照框上的装饰：胶带、垫纸和缝线（启动页）、会员印、预算的豆子、圣诞季的雪、冬青、彩灯和帽子都伸出框外，各占多少在 `StartPageDecorationLayout`、`ChristmasDecorationLayout`。彩灯只挂账户页；记账页框底要贴纸条，不挂。
 
 ## 更新说明与升级介绍
 

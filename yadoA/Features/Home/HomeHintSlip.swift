@@ -137,7 +137,7 @@ struct HandDrawnSlip: Shape {
                     .stroke(Color.primary.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             .frame(height: 88)
-            .christmasBoxDecoration(isEnabled: true, showsLights: true, lightsDrop: 34, placement: .homeSummary)
+            .christmasBoxDecoration(isEnabled: true, showsLights: false, placement: .homeSummary)
             .zIndex(1)
         Text(verbatim: "Netflix  ¥70.00")
             .font(.subheadline)
