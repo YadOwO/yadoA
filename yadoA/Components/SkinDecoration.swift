@@ -57,7 +57,7 @@ nonisolated enum SkinDecorationLayout {
     /// 印上的帽子和框底的彩灯，出场时多弹的那一截也算上。留少了会缺一截，`AppSkinTests` 会把卡片画出来量。
     static func listRowInsets(for skin: AppSkin?) -> EdgeInsets {
         let top: CGFloat = switch skin {
-        case nil: 15
+        case nil: 16
         case .christmas: 32
         case .newYear2027: 38
         }
