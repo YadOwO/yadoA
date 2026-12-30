@@ -674,6 +674,18 @@ private struct AccountFormView: View {
             .disabled(!canSave)
             .accessibilityIdentifier("account-creation-save")
         }
+        .revealsAmountResult()
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: text("common.done")) {
+            focusedField = nil
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "account-creation",
+                    locale: locale,
+                    text: amountBinding
+                )
+            }
+        }
         .navigationTitle(
             AccountLocalization.formatted(
                 "account.creation.navigation.title_format",
@@ -683,19 +695,6 @@ private struct AccountFormView: View {
             )
         )
         .navigationBarBackButtonHidden(flow.isSaving)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "account-creation",
-                        locale: locale,
-                        text: amountBinding
-                    )
-                }
-                Spacer()
-                Button(text("common.done")) { focusedField = nil }
-            }
-        }
         .onChange(of: membership?.isMember, initial: true) {
             applySuggestedCurrencyIfNeeded()
         }

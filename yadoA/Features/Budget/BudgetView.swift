@@ -171,6 +171,11 @@ private struct BudgetPage: View {
                     .transition(.opacity)
             }
         }
+        .keyboardBar(isPresented: isTyping, doneTitle: text.string("common.done")) {
+            isTyping = false
+        } keys: {
+            AmountOperatorKeys.keys(identifierPrefix: "budget", locale: locale, text: typedBinding)
+        }
         .paperPage()
         .navigationTitle(title(presentation.status))
         .navigationBarTitleDisplayMode(.inline)
@@ -238,13 +243,6 @@ private struct BudgetPage: View {
                 }
                 .accessibilityIdentifier("budget-setting-cancel")
             }
-        }
-        ToolbarItemGroup(placement: .keyboard) {
-            if isTyping {
-                AmountOperatorKeys.keys(identifierPrefix: "budget", locale: locale, text: typedBinding)
-            }
-            Spacer()
-            Button(text.string("common.done")) { isTyping = false }
         }
     }
 
@@ -372,7 +370,6 @@ private struct BudgetPage: View {
         .padding(.top, 8)
         .frame(maxWidth: ReadableContentWidth.maxContentWidth)
         .frame(maxWidth: .infinity)
-        .clearsKeyboard()
         .background(Color(.paperBackground))
     }
 

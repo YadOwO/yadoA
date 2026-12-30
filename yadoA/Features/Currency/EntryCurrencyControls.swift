@@ -306,6 +306,16 @@ private struct ConvertedAmountSheet: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        .revealsAmountResult()
+        .keyboardBar(isPresented: isFocused, doneTitle: text("common.done")) {
+            isFocused = false
+        } keys: {
+            AmountOperatorKeys.keys(
+                identifierPrefix: "\(identifierPrefix)-converted",
+                locale: locale,
+                text: amountBinding
+            )
+        }
             .navigationTitle(text("currency.entry.converted.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -317,21 +327,11 @@ private struct ConvertedAmountSheet: View {
                         .disabled(newRate == nil)
                         .accessibilityIdentifier("\(identifierPrefix)-converted-save")
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "\(identifierPrefix)-converted",
-                        locale: locale,
-                        text: amountBinding
-                    )
-                    Spacer()
-                    Button(text("common.done")) { isFocused = false }
-                }
             }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .task {
-            guard await AmountOperatorKeys.waitBeforeInitialFocus() else { return }
             isFocused = true
         }
     }
