@@ -336,6 +336,10 @@ struct AccountListView: View {
             in: accounts,
             dismissedIDs: NegativeDebtHint.dismissedIDs(from: dismissedNegativeDebtIDs)
         )
+        // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
+        let summarySkin: AppSkin? = showsBackupReminder ? nil : skin
+        let summaryTopInset: CGFloat = AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder)
+            + SkinDecorationLayout.topGap(summarySkin)
 
         return ScrollViewReader { proxy in
             List {
@@ -354,14 +358,12 @@ struct AccountListView: View {
                     summaryCard(
                         summary,
                         history: netWorthHistory(of: accounts),
-                        // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
-                        skin: showsBackupReminder ? nil : skin,
+                        skin: summarySkin,
                         showsBottomDecoration: AccountSummaryRowLayout.includesSectionSpacing
                             && subscriptionHint == nil && negativeDebtAccounts.isEmpty
                     )
                         .listRowInsets(EdgeInsets(
-                            top: AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder)
-                                + SkinDecorationLayout.topGap(showsBackupReminder ? nil : skin),
+                            top: summaryTopInset,
                             leading: 2,
                             bottom: AccountSummaryRowLayout.bottomInset(isLastRow: subscriptionHint == nil && negativeDebtAccounts.isEmpty),
                             trailing: 2

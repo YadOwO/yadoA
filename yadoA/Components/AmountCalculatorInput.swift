@@ -172,7 +172,6 @@ extension View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .opacity(isDoneDisabled ? 0.35 : 1)
                     .disabled(isDoneDisabled)
                     .accessibilityIdentifier("keyboard-bar-done")
                 }

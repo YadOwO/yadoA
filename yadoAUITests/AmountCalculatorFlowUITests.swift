@@ -6,15 +6,24 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// 新建账户、调整余额、转账（含换汇的到账金额和中途交换账户）。
+    /// 新建账户时用算式填余额。
     @MainActor
-    func testAccountsBalanceAndTransfer() throws {
+    func testAccountCreationAmount() throws {
         let app = launchIsolatedAppInEnglish()
         openAccountsTab(in: app)
         app.buttons["account-list-empty-add"].firstMatch.tap()
         createCashAccount(currency: nil, first: "40", operation: "+", second: "5", expected: "45", in: app)
         app.buttons["account-list-toolbar-add"].tap()
         createCashAccount(currency: "EUR", first: "100", operation: "−", second: "30", expected: "70", in: app)
+    }
+
+    /// 调整余额时用算式填目标金额。
+    @MainActor
+    func testBalanceAdjustment() throws {
+        let app = launchIsolatedAppInEnglish()
+        openAccountsTab(in: app)
+        app.buttons["account-list-empty-add"].firstMatch.tap()
+        createCashAccount(currency: nil, first: "45", expected: "45", in: app)
 
         // 调整余额：减成负数，正负选择跟着换；从负数再加回来
         accountRow(containing: "45", in: app).tap()
@@ -36,7 +45,19 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         XCTAssertTrue(target.waitForNonExistence(timeout: 5))
         let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '50'"), object: balance)
         wait(for: [updated], timeout: 5)
-        app.navigationBars["Account Details"].buttons.element(boundBy: 0).tap()
+    }
+
+    /// 转账时用算式填金额，含换汇的到账金额和中途交换账户。
+    @MainActor
+    func testTransferAmounts() throws {
+        let app = launchIsolatedAppInEnglish()
+        openAccountsTab(in: app)
+        app.buttons["account-list-empty-add"].firstMatch.tap()
+        createCashAccount(currency: nil, first: "45", expected: "45", in: app)
+        let add = app.buttons["account-list-toolbar-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 3))
+        add.tap()
+        createCashAccount(currency: "EUR", first: "70", expected: "70", in: app)
 
         // 转账：两个账户币种不同，要填到账金额
         var more = app.buttons["account-list-more"]
@@ -260,10 +281,11 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
     }
 
-    /// 在新建账户页选现金，余额用算式填，保存。
+    /// 在新建账户页选现金，余额直接填数或用算式填，保存。
     @MainActor
     private func createCashAccount(
-        currency: String?, first: String, operation: String, second: String, expected: String, in app: XCUIApplication
+        currency: String?, first: String, operation: String? = nil, second: String = "", expected: String,
+        in app: XCUIApplication
     ) {
         let cash = app.descendants(matching: .any)["account-creation-type-cash"]
         XCTAssertTrue(cash.waitForExistence(timeout: 3))
@@ -280,8 +302,10 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         XCTAssertTrue(amount.waitForExistence(timeout: 3))
         amount.tap()
         amount.typeText(first)
-        calculate("account-creation", field: amount, operation: operation, second: second)
-        keepScreenshot("account-creation-\(currency ?? "main")")
+        if let operation {
+            calculate("account-creation", field: amount, operation: operation, second: second)
+            keepScreenshot("account-creation-\(currency ?? "main")")
+        }
         done(in: app)
         XCTAssertEqual(amount.value as? String, expected)
         app.buttons["account-creation-save"].tap()
