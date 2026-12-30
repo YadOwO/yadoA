@@ -62,7 +62,8 @@ final class AmountCalculatorFlowUITests: XCTestCase {
         calculate("transfer-counterpart", field: received, operation: "÷", second: "3")
         keepScreenshot("transfer-received-expression")
         // 算式写到一半就交换：两个金额按算完的结果互换
-        app.buttons["transfer-swap"].tap()
+        // 页面为露出结果滚了一点，按钮上半截在标题栏下面，点下沿
+        app.buttons["transfer-swap"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap()
         XCTAssertEqual(amount.value as? String, "3")
         XCTAssertEqual(received.value as? String, "20")
     }

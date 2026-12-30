@@ -73,6 +73,23 @@ struct TransferView: View {
             .accessibilityIdentifier("transfer-save")
             .ledgerBottomBar()
         }
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: text("common.done")) {
+            focusedField = nil
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "transfer",
+                    locale: locale,
+                    text: amountBinding(currencyCode: currencies.from)
+                )
+            } else if focusedField == .counterpartAmount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "transfer-counterpart",
+                    locale: locale,
+                    text: counterpartAmountBinding(currencyCode: currencies.to)
+                )
+            }
+        }
         // 换汇时按本机汇率自动填到账金额（用户改过就不动）
         .onChange(of: CounterpartSuggestionKey(
             fromAccountID: flow.draft.fromAccountID, toAccountID: flow.draft.toAccountID,
@@ -98,28 +115,8 @@ struct TransferView: View {
                 .disabled(flow.isSaving)
                 .accessibilityIdentifier("transfer-cancel")
             }
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "transfer",
-                        locale: locale,
-                        text: amountBinding(currencyCode: currencies.from)
-                    )
-                } else if focusedField == .counterpartAmount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "transfer-counterpart",
-                        locale: locale,
-                        text: counterpartAmountBinding(currencyCode: currencies.to)
-                    )
-                }
-                Spacer()
-                Button(text("common.done")) {
-                    focusedField = nil
-                }
-            }
         }
         .task {
-            guard await AmountOperatorKeys.waitBeforeInitialFocus() else { return }
             focusedField = .amount
         }
         .paperPage()

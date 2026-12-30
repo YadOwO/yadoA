@@ -77,6 +77,17 @@ struct BalanceAdjustmentView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             submitButton
         }
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: AccountLocalization.string("common.done", locale: locale)) {
+            focusedField = nil
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "balance-adjustment",
+                    locale: locale,
+                    text: targetAmountTextBinding
+                )
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(AccountLocalization.string("common.cancel", locale: locale), systemImage: "xmark") {
@@ -86,22 +97,8 @@ struct BalanceAdjustmentView: View {
                 .accessibilityIdentifier("balance-adjustment-cancel")
             }
 
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "balance-adjustment",
-                        locale: locale,
-                        text: targetAmountTextBinding
-                    )
-                }
-                Spacer()
-                Button(AccountLocalization.string("common.done", locale: locale)) {
-                    focusedField = nil
-                }
-            }
         }
         .task {
-            guard await AmountOperatorKeys.waitBeforeInitialFocus() else { return }
             focusedField = .amount
         }
         .paperPage()

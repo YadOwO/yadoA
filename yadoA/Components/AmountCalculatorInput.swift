@@ -91,23 +91,8 @@ extension Binding where Value == AmountCalculator {
     }
 }
 
-/// 键盘上方的加减乘除，放在 `ToolbarItemGroup(placement: .keyboard)` 里，只在金额框有焦点时显示。
+/// 键盘上方的加减乘除，放在 `keyboardBar` 里，只在金额框有焦点时显示。
 enum AmountOperatorKeys {
-    /// 页面刚打开就自动聚焦金额框之前先等一下。
-    ///
-    /// 页面出现的同一刻就聚焦，键盘会比它上方的工具栏先到，加减乘除和「完成」都不出来，要换个输入框才恢复
-    /// （iOS 27.2 模拟器上实测，晚 50 毫秒就正常）。
-    ///
-    /// - Returns: 可以聚焦时为 `true`；等的时候页面关了为 `false`。
-    static func waitBeforeInitialFocus() async -> Bool {
-        do {
-            try await Task.sleep(for: .milliseconds(150))
-            return true
-        } catch {
-            return false
-        }
-    }
-
     /// 四个运算符按钮。
     ///
     /// - Parameters:
@@ -130,8 +115,10 @@ enum AmountOperatorKeys {
             } label: {
                 Text(verbatim: operation.rawValue)
                     .font(.title3.weight(.medium))
-                    .frame(minWidth: 32)
+                    .frame(minWidth: 48, minHeight: 44)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(AccountLocalization.string(operation.accessibilityKey, locale: locale))
             .accessibilityIdentifier("\(identifierPrefix)-operator-\(operation.id)")
         }
@@ -148,6 +135,56 @@ enum AmountOperatorKeys {
         AppHaptics.play(.selection)
         text.wrappedValue = AmountExpression.localizedText(appended, decimalSeparator: decimalSeparator)
         return true
+    }
+}
+
+extension View {
+    /// 贴在键盘上沿的一条：左边是金额框的加减乘除，右边是「完成」。
+    ///
+    /// 加在页面的 `ScrollView` 上；页面底部另有保存栏时写在它后面，保存栏就会排在这一条的上面。
+    ///
+    /// 不用系统的 `ToolbarItemGroup(placement: .keyboard)`：自动弹出键盘时它时有时无，
+    /// 会让底部保存栏的位置算错、被它压住，iOS 18 的弹层里还会显示成后面那一页的
+    /// （18.6、26.5、27.2 模拟器上实测）。
+    ///
+    /// - Parameters:
+    ///   - isPresented: 有输入框正在输入时为 `true`。
+    ///   - doneTitle: 「完成」的文字。
+    ///   - isDoneDisabled: 「完成」是否不可点。
+    ///   - onDone: 点「完成」：收起键盘，或直接保存。
+    ///   - keys: 左边的按钮，用 `AmountOperatorKeys.keys`；当前输入框不是金额时为空。
+    func keyboardBar(
+        isPresented: Bool,
+        doneTitle: String,
+        isDoneDisabled: Bool = false,
+        onDone: @escaping () -> Void,
+        @ViewBuilder keys: () -> some View
+    ) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if isPresented {
+                HStack(spacing: 0) {
+                    HStack(spacing: 0, content: keys)
+                    Spacer(minLength: 16)
+                    Button(action: onDone) {
+                        Text(doneTitle)
+                            .fontWeight(.medium)
+                            .frame(minWidth: 48, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(isDoneDisabled ? 0.35 : 1)
+                    .disabled(isDoneDisabled)
+                    .accessibilityIdentifier("keyboard-bar-done")
+                }
+                .padding(.horizontal, 20)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
+                .background {
+                    Color(.paperBackground)
+                        .ignoresSafeArea(edges: .bottom)
+                }
+            }
+        }
     }
 }
 

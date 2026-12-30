@@ -231,37 +231,34 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                 submitButton
             }
         }
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: text("common.done"), isDoneDisabled: isSheet && !canSubmit) {
+            // 半屏小票里键盘上的「完成」和右上角一样直接保存，不出现两个意思不同的「完成」
+            if isSheet {
+                submit()
+            } else {
+                focusedField = nil
+            }
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: configuration.identifierPrefix,
+                    locale: locale,
+                    text: amountInputBinding,
+                    onAppend: moveAmountCursorToEnd
+                )
+            } else if focusedField == .refund {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "\(configuration.identifierPrefix)-refund",
+                    locale: locale,
+                    text: refundInputBinding
+                )
+            }
+        }
         .toolbar {
             if isSheet {
                 ToolbarItem(placement: .confirmationAction) {
                     sheetDoneButton
                 }
-            }
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: configuration.identifierPrefix,
-                        locale: locale,
-                        text: amountInputBinding,
-                        onAppend: moveAmountCursorToEnd
-                    )
-                } else if focusedField == .refund {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "\(configuration.identifierPrefix)-refund",
-                        locale: locale,
-                        text: refundInputBinding
-                    )
-                }
-                Spacer()
-                // 半屏小票里键盘上的「完成」和右上角一样直接保存，不出现两个意思不同的「完成」
-                Button(text("common.done")) {
-                    if isSheet {
-                        submit()
-                    } else {
-                        focusedField = nil
-                    }
-                }
-                .disabled(isSheet && !canSubmit)
             }
         }
         .task {
@@ -1055,7 +1052,6 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             if let initialFocus {
                 pendingInitialSelection = initialFocus
                 selectWholeText(of: initialFocus)
-                guard await AmountOperatorKeys.waitBeforeInitialFocus() else { return }
                 focusedField = initialFocus
             }
             return
@@ -1063,7 +1059,6 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         guard startsWithCategorySelection else { return }
 
         if hasSelectedCategory {
-            guard await AmountOperatorKeys.waitBeforeInitialFocus() else { return }
             focusedField = .amount
         } else {
             focusedField = nil

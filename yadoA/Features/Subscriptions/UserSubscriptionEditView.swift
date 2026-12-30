@@ -438,19 +438,19 @@ struct UserSubscriptionEditView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             submitBar
         }
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: text("common.done")) {
+            focusedField = nil
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(identifierPrefix: "subscription-edit", locale: locale, text: amountBinding)
+            }
+        }
         .paperPage()
         .navigationTitle(text(isNew ? "subscription.edit.title.new" : "subscription.edit.title.edit"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(text("common.cancel"), systemImage: "xmark") { dismiss() }
-            }
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(identifierPrefix: "subscription-edit", locale: locale, text: amountBinding)
-                }
-                Spacer()
-                Button(text("common.done")) { focusedField = nil }
             }
         }
         .task {

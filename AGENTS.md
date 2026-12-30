@@ -126,7 +126,7 @@
 ## 金额输入
 
 - 所有填金额的输入框都要能写加减乘除：状态用 `AmountCalculator`，键盘上方的按钮用 `AmountOperatorKeys`，下面的结果用 `AmountExpressionResult`（都在 `Components/AmountCalculatorInput.swift`），不要各写一份。
-- 金额框所在的 `ScrollView` 加 `revealsAmountResult()`，底部固定的保存栏用 `ledgerBottomBar()`（自己写的加 `clearsKeyboard()`），键盘弹出时按钮和结果才不会被挡住。
+- 键盘上方的一条用 `keyboardBar`，不要用系统的 `ToolbarItemGroup(placement: .keyboard)`：它自动弹键盘时会不出来，还会压住底部的保存栏。写在底部保存栏的后面；`ScrollView` 再加 `revealsAmountResult()`，结果才不会藏在保存栏后面。
 - 不要把金额输入框放进系统弹窗（`.alert`）：弹窗里放不了键盘上方的按钮，改用半屏弹层。
 
 ## 系统权限（通知、麦克风、语音识别、相机、面容 ID 等）
