@@ -94,7 +94,7 @@
 - 皮肤画在 App 里，后台只能选已经画好的：`AppSkin` 的代号要和 yado_hub `modules/skins/schemas.ts` 的 `SKIN_IDS`、yado_console `modules/skins/api.ts` 一致，发布后不能改名。
 - App 打开、回到前台时问一次（`AppSkinStore`），记在本机；没联网用上次的，从没问到过、不认识代号、过了最后一天都不显示。
 - 页面只读环境值 `appSkin`，用 `skinBoxDecoration`、`skinAvatarHat` 挂装饰。加新皮肤：`AppSkin` 加一项，在 `SkinDecoration.swift` 里补上框顶和帽子，颜色只用 `DecorationPalette` 和账本红、绿。
-- 皮肤只是装饰，叠在原来的页面上：不改任何边距、位置和大小，挂不挂都是同一个布局。碰到标题、按钮或别的内容时挪装饰或不挂，不挪页面。
+- 装饰叠在框上，不改框本身的大小。挂着皮肤时框连同下面的内容整体往下让一点（`SkinDecorationLayout.topGap`，每个皮肤按自己伸出框顶多高单独定），不和上面的标题、按钮挤在一起；没有皮肤时一点不挪。让开以后还碰到别的内容，就挪装饰或不挂，不再加留白。
 - 开发时在「开发 › 外观」里固定用某一个看样子；UI 测试加启动参数 `--ui-testing-skin-<代号>`。
 
 ## 更新说明与升级介绍
@@ -126,6 +126,7 @@
 ## 金额输入
 
 - 所有填金额的输入框都要能写加减乘除：状态用 `AmountCalculator`，键盘上方的按钮用 `AmountOperatorKeys`，下面的结果用 `AmountExpressionResult`（都在 `Components/AmountCalculatorInput.swift`），不要各写一份。
+- 键盘上方的一条用 `keyboardBar`，不要用系统的 `ToolbarItemGroup(placement: .keyboard)`：它自动弹键盘时会不出来，还会压住底部的保存栏。写在底部保存栏的后面；`ScrollView` 再加 `revealsAmountResult()`，结果才不会藏在保存栏后面。
 - 不要把金额输入框放进系统弹窗（`.alert`）：弹窗里放不了键盘上方的按钮，改用半屏弹层。
 
 ## 系统权限（通知、麦克风、语音识别、相机、面容 ID 等）

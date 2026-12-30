@@ -306,6 +306,16 @@ private struct ConvertedAmountSheet: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        .revealsAmountResult()
+        .keyboardBar(isPresented: isFocused, doneTitle: text("common.done")) {
+            isFocused = false
+        } keys: {
+            AmountOperatorKeys.keys(
+                identifierPrefix: "\(identifierPrefix)-converted",
+                locale: locale,
+                text: amountBinding
+            )
+        }
             .navigationTitle(text("currency.entry.converted.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -317,20 +327,13 @@ private struct ConvertedAmountSheet: View {
                         .disabled(newRate == nil)
                         .accessibilityIdentifier("\(identifierPrefix)-converted-save")
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "\(identifierPrefix)-converted",
-                        locale: locale,
-                        text: amountBinding
-                    )
-                    Spacer()
-                    Button(text("common.done")) { isFocused = false }
-                }
             }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .task { isFocused = true }
+        .task {
+            isFocused = true
+        }
     }
 
     /// 写在横线上的大号金额。
@@ -360,26 +363,9 @@ private struct ConvertedAmountSheet: View {
         BookkeepingCurrency.inputFractionDigits(for: currencyCode)
     }
 
-    /// 金额框的文字：正在输入算式时显示算式，结果实时写进 `amountText`。
+    /// 金额框的文字，可以写算式。
     private var amountBinding: Binding<String> {
-        let decimalSeparator = locale.decimalSeparator ?? "."
-        return Binding(
-            get: {
-                calculator.expression.map {
-                    AmountExpression.localizedText($0, decimalSeparator: decimalSeparator)
-                } ?? amountText
-            },
-            set: { input in
-                guard let received = calculator.receive(
-                    input, decimalSeparator: decimalSeparator, fractionDigits: fractionDigits
-                ),
-                    let normalized = AccountAmountParser.normalizedLiveAmountText(
-                        received, decimalSeparator: ".", fractionDigits: fractionDigits
-                    )
-                else { return }
-                amountText = AmountExpression.localizedText(normalized, decimalSeparator: decimalSeparator)
-            }
-        )
+        $calculator.inputText(for: $amountText, locale: locale, fractionDigits: fractionDigits)
     }
 
     /// 按现在填的金额反算出的汇率；金额不合法时为空，不能保存。

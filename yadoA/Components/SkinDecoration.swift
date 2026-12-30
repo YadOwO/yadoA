@@ -1,5 +1,25 @@
 import SwiftUI
 
+// MARK: - 留白
+
+/// 挂着皮肤时，页面给框顶装饰让出来的地方。
+nonisolated enum SkinDecorationLayout {
+    /// 框连同下面的内容整体往下挪多少，装饰不和上面的标题、按钮挤在一起；没有皮肤时一点不挪。
+    ///
+    /// 每个皮肤按自己伸出框顶多高来定：站得高的多让，贴着框的少让。加新皮肤时对着真实截图挑，三页都要看。
+    ///
+    /// - Parameter skin: 这一处实际挂的皮肤；不挂时为 `nil`。
+    static func topGap(_ skin: AppSkin?) -> CGFloat {
+        switch skin {
+        case nil: 0
+        // 积雪贴着框，只有冬青叶和帽子高一点
+        case .christmas: 8
+        // 字站在框上，芽又高出一截；让到图表页的芽也落在「支出、收入」下面
+        case .newYear2027: 16
+        }
+    }
+}
+
 // MARK: - 出场
 
 /// 挂节日装饰的位置；每一处在一次启动里只播一次出场动画。
@@ -63,7 +83,7 @@ private struct NewYearBoxDecoration: ViewModifier {
         _isStanding = State(initialValue: SkinDecorationPlayback.hasPlayed(placement))
     }
 
-    /// 「2027」离框左边多远。只叠在上面、不挪页面，所以按每一页上面有什么挑空的地方站。
+    /// 「2027」离框左边多远。按每一页上面有什么挑空的地方站。
     ///
     /// - Parameter width: 框的宽度。
     private func leadingInset(boxWidth width: CGFloat) -> CGFloat {
@@ -74,13 +94,8 @@ private struct NewYearBoxDecoration: ViewModifier {
             let isPickerStacked = locale.language.languageCode != .chinese && width < 430
             return isPickerStacked ? width - NewYear2027Sign.size.width - 40 : (width - NewYear2027Sign.size.width) / 2
         case .homeSummary, .accountsSummary, .profileAvatar:
-            // 芽站在标题的左边，离右上角的按钮也远。启动页上有胶带，iOS 26 起站在胶带后面，更早的系统可能略压到胶带；没有胶带时框离标题更近，再往左一点
-            let inset = boxInsets.top > 0 ? StartPageDecorationLayout.tapeLeading + StartPageDecorationLayout.tapeWidth + 2 : 36
-            // iOS 26 之前的标题栏矮 10pt，标题离框更近，再让开一点
-            if #available(iOS 26, *) { return inset }
-            // 英文月份标题宽，旧系统的启动页上再往左挪、站到胶带上：压着胶带也比碰到标题好
-            if placement == .homeSummary, boxInsets.top > 0, locale.language.languageCode != .chinese { return 50 }
-            return inset - 10
+            // 芽站在标题的左边，离右上角的按钮也远；启动页上有胶带，站在胶带后面
+            return boxInsets.top > 0 ? StartPageDecorationLayout.tapeLeading + StartPageDecorationLayout.tapeWidth + 2 : 36
         }
     }
 
@@ -291,7 +306,8 @@ extension View {
     /// 给手绘框挂上当前皮肤的装饰；没有皮肤时什么都不加。
     ///
     /// 要放在框本身的底色和描边之后，有启动页装饰时放在它后面，好压住缝线；会员印再加在它后面，压住装饰。
-    /// 装饰只叠在框上面，不占位置：调用方不要为它改边距。框放在列表的一行里时，伸出去的部分会被裁掉，做法见 `AccountSummaryRowLayout`。
+    /// 装饰叠在框上面，自己不占位置；调用方在框上面加 `SkinDecorationLayout.topGap(_:)`，不和标题、按钮挤在一起。
+    /// 框放在列表的一行里时，伸出去的部分会被裁掉，做法见 `AccountSummaryRowLayout`。
     ///
     /// - Parameters:
     ///   - skin: 当前皮肤。

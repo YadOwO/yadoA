@@ -68,6 +68,7 @@ struct BalanceAdjustmentView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .revealsAmountResult()
         .navigationTitle(
             AccountLocalization.string("account.balance_adjustment.title", locale: locale)
         )
@@ -75,6 +76,17 @@ struct BalanceAdjustmentView: View {
         .interactiveDismissDisabled(flow.isSaving)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             submitButton
+        }
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: AccountLocalization.string("common.done", locale: locale)) {
+            focusedField = nil
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "balance-adjustment",
+                    locale: locale,
+                    text: targetAmountTextBinding
+                )
+            }
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -85,19 +97,6 @@ struct BalanceAdjustmentView: View {
                 .accessibilityIdentifier("balance-adjustment-cancel")
             }
 
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "balance-adjustment",
-                        locale: locale,
-                        text: targetAmountTextBinding
-                    )
-                }
-                Spacer()
-                Button(AccountLocalization.string("common.done", locale: locale)) {
-                    focusedField = nil
-                }
-            }
         }
         .task {
             focusedField = .amount
@@ -382,8 +381,8 @@ struct BalanceAdjustmentView: View {
         }
         .buttonStyle(.borderedProminent)
         .disabled(!flow.canSubmit)
-        .ledgerBottomBar()
         .accessibilityIdentifier("balance-adjustment-save")
+        .ledgerBottomBar()
     }
 
     /// 金额用的币种：外币账户是它自己的币种，其余是账本币种。

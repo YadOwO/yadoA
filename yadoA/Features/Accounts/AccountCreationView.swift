@@ -674,6 +674,18 @@ private struct AccountFormView: View {
             .disabled(!canSave)
             .accessibilityIdentifier("account-creation-save")
         }
+        .revealsAmountResult()
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: text("common.done")) {
+            focusedField = nil
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "account-creation",
+                    locale: locale,
+                    text: amountBinding
+                )
+            }
+        }
         .navigationTitle(
             AccountLocalization.formatted(
                 "account.creation.navigation.title_format",
@@ -683,19 +695,6 @@ private struct AccountFormView: View {
             )
         )
         .navigationBarBackButtonHidden(flow.isSaving)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "account-creation",
-                        locale: locale,
-                        text: amountBinding
-                    )
-                }
-                Spacer()
-                Button(text("common.done")) { focusedField = nil }
-            }
-        }
         .onChange(of: membership?.isMember, initial: true) {
             applySuggestedCurrencyIfNeeded()
         }
@@ -708,24 +707,13 @@ private struct AccountFormView: View {
             && !flow.isSaving
     }
 
-    /// 期初余额框的文字：正在输入算式时显示算式，结果实时写进草稿；草稿里用当前语言的小数点。
+    /// 期初余额框的文字，可以写算式，结果可以是 0。
     private var amountBinding: Binding<String> {
-        let decimalSeparator = locale.decimalSeparator ?? "."
-        return Binding(
-            get: {
-                amountCalculator.expression.map {
-                    AmountExpression.localizedText($0, decimalSeparator: decimalSeparator)
-                } ?? flow.draft.amountText
-            },
-            set: { input in
-                guard let amountText = amountCalculator.receive(
-                    input,
-                    decimalSeparator: decimalSeparator,
-                    fractionDigits: fractionDigits,
-                    allowsZero: true
-                ) else { return }
-                flow.draft.amountText = AmountExpression.localizedText(amountText, decimalSeparator: decimalSeparator)
-            }
+        $amountCalculator.inputText(
+            for: $flow.draft.amountText,
+            locale: locale,
+            fractionDigits: fractionDigits,
+            allowsZero: true
         )
     }
 

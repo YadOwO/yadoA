@@ -434,8 +434,16 @@ struct UserSubscriptionEditView: View {
             .animation(.easeOut(duration: 0.2), value: priceChangeNote)
         }
         .scrollDismissesKeyboard(.interactively)
+        .revealsAmountResult()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             submitBar
+        }
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: text("common.done")) {
+            focusedField = nil
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(identifierPrefix: "subscription-edit", locale: locale, text: amountBinding)
+            }
         }
         .paperPage()
         .navigationTitle(text(isNew ? "subscription.edit.title.new" : "subscription.edit.title.edit"))
@@ -443,13 +451,6 @@ struct UserSubscriptionEditView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(text("common.cancel"), systemImage: "xmark") { dismiss() }
-            }
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(identifierPrefix: "subscription-edit", locale: locale, text: amountBinding)
-                }
-                Spacer()
-                Button(text("common.done")) { focusedField = nil }
             }
         }
         .task {
@@ -914,33 +915,9 @@ struct UserSubscriptionEditView: View {
         }
     }
 
-    /// 金额框现在显示的文字：正在输入算式时是算式，否则是 `amountText`。
-    private var displayedAmountText: String {
-        amountCalculator.expression.map {
-            AmountExpression.localizedText($0, decimalSeparator: locale.decimalSeparator ?? ".")
-        } ?? amountText
-    }
-
-    /// 金额框的输入：带运算符时按算式处理，结果实时写进 `amountText`。
-    ///
-    /// 只接受不超过币种小数位的非负数字，其余输入忽略；没有小数的币种遇到旧金额的小数点时丢掉小数部分，
-    /// 旧金额才能一位位删掉。文字没变时什么都不做，光是点进输入框不会改掉旧金额的小数。
+    /// 金额框的文字，可以写算式；没有小数的币种一改就丢掉旧金额的小数，旧金额才能一位位删掉。
     private var amountBinding: Binding<String> {
-        let decimalSeparator = locale.decimalSeparator ?? "."
-        return Binding(
-            get: { displayedAmountText },
-            set: { input in
-                guard input != displayedAmountText,
-                      let received = amountCalculator.receive(
-                          input, decimalSeparator: decimalSeparator, fractionDigits: amountFractionDigits
-                      ),
-                      let normalized = AccountAmountParser.normalizedLiveAmountText(
-                          received, decimalSeparator: ".", fractionDigits: amountFractionDigits
-                      )
-                else { return }
-                amountText = AmountExpression.localizedText(normalized, decimalSeparator: decimalSeparator)
-            }
-        )
+        $amountCalculator.inputText(for: $amountText, locale: locale, fractionDigits: amountFractionDigits)
     }
 
     /// 金额下面的币种按钮和折算说明，和记账页同一套。

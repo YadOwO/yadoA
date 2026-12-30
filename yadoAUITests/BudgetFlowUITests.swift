@@ -35,7 +35,7 @@ final class BudgetFlowUITests: XCTestCase {
         let field = app.textFields["budget-amount-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 3))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "6000")
-        app.toolbars.buttons.element(boundBy: app.toolbars.buttons.count - 1).tap()
+        app.buttons["keyboard-bar-done"].tap()
         XCTAssertTrue(amount.waitForExistence(timeout: 3))
         XCTAssertTrue(amount.label.contains("6,000"), amount.label)
         // 尺子跟着滑过去要一小会儿
@@ -202,7 +202,7 @@ final class BudgetFlowUITests: XCTestCase {
         let field = app.textFields["budget-amount-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 3))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 14) + text)
-        app.toolbars.buttons.element(boundBy: app.toolbars.buttons.count - 1).tap()
+        app.buttons["keyboard-bar-done"].tap()
         XCTAssertTrue(app.buttons["budget-amount"].waitForExistence(timeout: 3))
     }
 

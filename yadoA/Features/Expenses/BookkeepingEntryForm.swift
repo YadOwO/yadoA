@@ -201,6 +201,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .revealsAmountResult()
         .sheet(
             isPresented: $isPresentingCategorySelection,
             onDismiss: focusAmountAfterCategorySelection
@@ -230,40 +231,38 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
                 submitButton
             }
         }
+        .keyboardBar(isPresented: focusedField != nil, doneTitle: text("common.done"), isDoneDisabled: isSheet && !canSubmit) {
+            // 半屏小票里键盘上的「完成」和右上角一样直接保存，不出现两个意思不同的「完成」
+            if isSheet {
+                submit()
+            } else {
+                focusedField = nil
+            }
+        } keys: {
+            if focusedField == .amount {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: configuration.identifierPrefix,
+                    locale: locale,
+                    text: amountInputBinding,
+                    onAppend: moveAmountCursorToEnd
+                )
+            } else if focusedField == .refund {
+                AmountOperatorKeys.keys(
+                    identifierPrefix: "\(configuration.identifierPrefix)-refund",
+                    locale: locale,
+                    text: refundInputBinding
+                )
+            }
+        }
         .toolbar {
             if isSheet {
                 ToolbarItem(placement: .confirmationAction) {
                     sheetDoneButton
                 }
             }
-            ToolbarItemGroup(placement: .keyboard) {
-                if focusedField == .amount {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: configuration.identifierPrefix,
-                        locale: locale,
-                        text: amountInputBinding
-                    )
-                } else if focusedField == .refund {
-                    AmountOperatorKeys.keys(
-                        identifierPrefix: "\(configuration.identifierPrefix)-refund",
-                        locale: locale,
-                        text: refundInputBinding
-                    )
-                }
-                Spacer()
-                // 半屏小票里键盘上的「完成」和右上角一样直接保存，不出现两个意思不同的「完成」
-                Button(text("common.done")) {
-                    if isSheet {
-                        submit()
-                    } else {
-                        focusedField = nil
-                    }
-                }
-                .disabled(isSheet && !canSubmit)
-            }
         }
         .task {
-            handleInitialPresentationIfNeeded()
+            await handleInitialPresentationIfNeeded()
         }
         // 离开金额框时算式已经算完，输入框换成结果
         .onChange(of: focusedField) { oldField, newField in
@@ -525,24 +524,9 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         Task { @MainActor in focusedField = .refund }
     }
 
-    /// 「退了」一栏的文字：正在输入算式时显示算式。
+    /// 「退了」一栏的文字，可以写算式。
     private var refundInputBinding: Binding<String> {
-        Binding(
-            get: { refundCalculator.expression ?? flow.formRefundText ?? "" },
-            set: { updateRefundInput($0) }
-        )
-    }
-
-    /// 接收「退了」一栏的输入，带运算符时把算式的结果写入草稿。
-    ///
-    /// - Parameter input: 输入框当前的文字。
-    private func updateRefundInput(_ input: String) {
-        guard let refundText = refundCalculator.receive(
-            input,
-            decimalSeparator: locale.decimalSeparator ?? ".",
-            fractionDigits: amountFractionDigits
-        ) else { return }
-        flow.updateRefundText(refundText, decimalSeparator: ".", fractionDigits: amountFractionDigits)
+        amountInput($refundCalculator, text: flow.formRefundText ?? "", update: flow.updateRefundText)
     }
 
     /// 整页票据的分类入口：图标和名称，点开完整分类面板。
@@ -661,25 +645,35 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         flow.updateExchangeRate(rate)
     }
 
-    /// 金额框的文字：正在输入算式时显示算式。
+    /// 金额框的文字，可以写算式；算不出结果（如结果不大于零）时金额是空的，保存按钮随之不可用。
     private var amountInputBinding: Binding<String> {
-        Binding(
-            get: { amountCalculator.expression ?? flow.formAmountText },
-            set: { updateAmountInput($0) }
+        amountInput($amountCalculator, text: flow.formAmountText, update: flow.updateAmountText)
+    }
+
+    /// 金额和退款两个框共用的输入规则。
+    ///
+    /// - Parameters:
+    ///   - calculator: 这个框的算式。
+    ///   - text: 草稿里的金额文字。
+    ///   - update: 写回草稿的动作，参数依次是金额文字、小数点、小数位数。
+    private func amountInput(
+        _ calculator: Binding<AmountCalculator>,
+        text: @autoclosure @escaping () -> String,
+        update: @escaping (String, String, Int) -> Void
+    ) -> Binding<String> {
+        let fractionDigits = amountFractionDigits
+        return calculator.inputText(
+            for: Binding(get: text, set: { update($0, locale.decimalSeparator ?? ".", fractionDigits) }),
+            locale: locale,
+            fractionDigits: fractionDigits
         )
     }
 
-    /// 接收金额框的输入：带运算符时按算式处理，把结果写入草稿；否则走原来的金额规则。
-    ///
-    /// - Parameter input: 输入框当前的文字。
-    private func updateAmountInput(_ input: String) {
-        // 算式还算不出结果（如结果不大于零）时金额是空的，保存按钮随之不可用
-        guard let amountText = amountCalculator.receive(
-            input,
-            decimalSeparator: locale.decimalSeparator ?? ".",
-            fractionDigits: amountFractionDigits
-        ) else { return }
-        flow.updateAmountText(amountText, decimalSeparator: ".", fractionDigits: amountFractionDigits)
+    /// 加了运算符以后把光标挪到末尾：半屏小票的金额框自己管选区，不挪的话光标停在运算符前面，
+    /// 「30+」接着输入 12 会变成「3012+」。
+    private func moveAmountCursorToEnd() {
+        guard isSheet else { return }
+        amountSelection = TextSelection(insertionPoint: amountInputBinding.wrappedValue.endIndex)
     }
 
     /// 选中输入框里的全部文字；框里没字时什么都不做。
@@ -946,8 +940,8 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         }
         .buttonStyle(.borderedProminent)
         .disabled(!canSubmit)
-        .ledgerBottomBar()
         .accessibilityIdentifier("\(configuration.identifierPrefix)-save")
+        .ledgerBottomBar()
     }
 
     /// 半屏小票右上角的保存按钮；保存中换成转圈，失败后可以再点一次重试。
@@ -1048,7 +1042,7 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     }
 
     /// 新增记账首次进入时，没有可用分类就先要求选择；预选了最近分类或恢复出的草稿已有分类时，直接聚焦金额。
-    private func handleInitialPresentationIfNeeded() {
+    private func handleInitialPresentationIfNeeded() async {
         guard !hasHandledInitialPresentation else { return }
         hasHandledInitialPresentation = true
         // 放在这里而不是外层的 task：父子视图 task 的先后没有保证，必须先补全草稿再判断是否弹出面板

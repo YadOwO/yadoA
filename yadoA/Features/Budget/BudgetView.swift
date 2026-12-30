@@ -171,6 +171,11 @@ private struct BudgetPage: View {
                     .transition(.opacity)
             }
         }
+        .keyboardBar(isPresented: isTyping, doneTitle: text.string("common.done")) {
+            isTyping = false
+        } keys: {
+            AmountOperatorKeys.keys(identifierPrefix: "budget", locale: locale, text: typedBinding)
+        }
         .paperPage()
         .navigationTitle(title(presentation.status))
         .navigationBarTitleDisplayMode(.inline)
@@ -238,13 +243,6 @@ private struct BudgetPage: View {
                 }
                 .accessibilityIdentifier("budget-setting-cancel")
             }
-        }
-        ToolbarItemGroup(placement: .keyboard) {
-            if isTyping {
-                AmountOperatorKeys.keys(identifierPrefix: "budget", locale: locale, text: typedBinding)
-            }
-            Spacer()
-            Button(text.string("common.done")) { isTyping = false }
         }
     }
 
@@ -329,10 +327,7 @@ private struct BudgetPage: View {
             // 先在副本上算，这次输入不收时算式保持原样
             var next = calculator
             guard isTyping,
-                  let amountText = next.receive(newText, decimalSeparator: separator, fractionDigits: digits),
-                  let normalized = AccountAmountParser.normalizedLiveAmountText(
-                      amountText, decimalSeparator: ".", fractionDigits: digits
-                  ),
+                  let normalized = next.receive(newText, decimalSeparator: separator, fractionDigits: digits),
                   normalized.prefix(while: { $0 != "." }).count <= Self.maximumIntegerDigits
             else { return }
             calculator = next
