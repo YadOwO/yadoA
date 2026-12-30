@@ -1,5 +1,7 @@
 import SwiftUI
 
+// 本文件同时编进主 App 和小组件扩展（yadoAWidgets），只能用两边都有的类型和颜色。
+
 /// 应用图标上那一笔手绘对勾的几何定义，供轮廓与书写动画共用。
 private enum HandDrawnTickGeometry {
     /// 一段带粗细变化的三次贝塞尔笔画。
@@ -129,7 +131,7 @@ private struct HandDrawnTickReveal: Shape {
     /// 书写进度，0 为未落笔，1 为写完。
     var progress: CGFloat
 
-    /// 对勾外面还留了多宽的一圈纸色，揭示时要一起露出来。
+    /// 对勾外面还留了多宽的一圈底色，揭示时要一起露出来。
     var halo: CGFloat = 0
 
     var animatableData: CGFloat {
@@ -171,26 +173,35 @@ private struct HandDrawnTickReveal: Shape {
 
 /// 手绘对勾，默认是账本红；`progress` 从 0 变到 1 时呈现落笔书写的过程。
 struct HandDrawnTick: View {
+    /// 对勾外面留的一圈底色。
+    struct Halo {
+        /// 留多宽。
+        let width: CGFloat
+
+        /// 底色，和对勾身后的纸一样；App 和小组件的纸色不是同一个资源，由用的地方给。
+        let color: Color
+    }
+
     /// 书写进度，0 为未落笔，1 为写完。
     var progress: CGFloat = 1
 
     /// 对勾的颜色。
     var color = Color(.ledgerRed)
 
-    /// 对勾外面留一圈多宽的纸色；压在别的线条上时用，免得糊在一起。
-    var halo: CGFloat = 0
+    /// 对勾外面留的一圈底色；压在别的线条上时用，免得糊在一起。
+    var halo: Halo?
 
     var body: some View {
         ZStack {
-            if halo > 0 {
+            if let halo {
                 HandDrawnTickShape()
-                    .stroke(Color(.paperBackground), style: StrokeStyle(lineWidth: halo * 2, lineJoin: .round))
+                    .stroke(halo.color, style: StrokeStyle(lineWidth: halo.width * 2, lineJoin: .round))
             }
             HandDrawnTickShape()
                 .fill(color)
         }
         .mask {
-            HandDrawnTickReveal(progress: progress, halo: halo)
+            HandDrawnTickReveal(progress: progress, halo: halo?.width ?? 0)
         }
         .aspectRatio(
             HandDrawnTickGeometry.designBounds.width / HandDrawnTickGeometry.designBounds.height,

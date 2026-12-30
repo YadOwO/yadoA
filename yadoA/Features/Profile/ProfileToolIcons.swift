@@ -196,7 +196,7 @@ struct ProfileTicketFan: View {
                     .rotationEffect(.degrees(pose.angle.value(at: spread)), anchor: Self.pivot)
                     .offset(x: pose.x.value(at: spread), y: pose.y.value(at: spread))
             }
-            HandDrawnTick(progress: tick, halo: 1.2)
+            HandDrawnTick(progress: tick, halo: .init(width: 1.2, color: Color(.paperBackground)))
                 .frame(width: 16.5)
                 .opacity(tickOpacity)
                 .offset(x: 2.2, y: 5.1)
