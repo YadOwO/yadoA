@@ -1,6 +1,6 @@
 import Foundation
 
-/// 金额输入框里的简单算式，例如 `28+15` 或 `120÷3`；只在记账表单使用，不写入任何数据。
+/// 金额输入框里的简单算式，例如 `28+15` 或 `120÷3`；所有填金额的地方共用（见 `AmountCalculator`），不写入任何数据。
 enum AmountExpression {
     /// 键盘上方提供的运算符。
     enum Operator: String, CaseIterable, Identifiable {
@@ -123,13 +123,24 @@ enum AmountExpression {
     ///   - fractionDigits: 结果保留的小数位数；默认是存储精度两位，无小数的币种传 0。
     /// - Returns: 大于零的结果；算式不完整、除以零、溢出或结果不大于零时返回 `nil`。
     static func result(of text: String, fractionDigits: Int = 2) -> Decimal? {
+        signedResult(of: text, fractionDigits: fractionDigits).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// 计算算式的结果，规则同 `result(of:fractionDigits:)`，但结果可以是零或负数，给余额这类金额用。
+    ///
+    /// - Parameters:
+    ///   - text: 算式，使用英文句点，不带开头的负号。
+    ///   - startsNegative: 第一个数前面是否有负号，例如余额 -100 加 30 时算成 -70。
+    ///   - fractionDigits: 结果保留的小数位数；默认是存储精度两位，无小数的币种传 0。
+    /// - Returns: 算式的结果；算式不完整、除以零或溢出时返回 `nil`。
+    static func signedResult(of text: String, startsNegative: Bool = false, fractionDigits: Int = 2) -> Decimal? {
         guard var tokens = tokens(of: text) else { return nil }
         if case .operation? = tokens.last { tokens.removeLast() }
         guard !tokens.isEmpty else { return nil }
 
         // 先把乘除合并成项，剩下的项只需要加减
         var terms: [(sign: Operator, value: Decimal)] = []
-        var pendingSign = Operator.add
+        var pendingSign: Operator = startsNegative ? .subtract : .add
         var index = 0
         while index < tokens.count {
             guard case let .number(number) = tokens[index] else { return nil }
@@ -158,7 +169,7 @@ enum AmountExpression {
         }
         var rounded = Decimal()
         NSDecimalRound(&rounded, &total, fractionDigits, .plain)
-        return rounded > 0 ? rounded : nil
+        return rounded
     }
 
     /// 把结果写成金额字段使用的文字：英文句点、没有多余的零。
@@ -167,6 +178,15 @@ enum AmountExpression {
     static func amountText(_ amount: Decimal) -> String {
         var value = amount
         return NSDecimalString(&value, Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// 把使用英文句点的金额或算式换成当前语言的小数点，给直接显示草稿文字的输入框用。
+    ///
+    /// - Parameters:
+    ///   - text: 使用英文句点的文字。
+    ///   - decimalSeparator: 当前语言的小数点。
+    static func localizedText(_ text: String, decimalSeparator: String) -> String {
+        decimalSeparator == "." ? text : text.replacingOccurrences(of: ".", with: decimalSeparator)
     }
 
     /// 把文字拆成数字和运算符；数字写法不合法时返回 `nil`。
