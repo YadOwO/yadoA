@@ -360,7 +360,8 @@ struct AccountListView: View {
                             && subscriptionHint == nil && negativeDebtAccounts.isEmpty
                     )
                         .listRowInsets(EdgeInsets(
-                            top: AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder),
+                            top: AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder)
+                                + SkinDecorationLayout.topGap(showsBackupReminder ? nil : skin),
                             leading: 2,
                             bottom: AccountSummaryRowLayout.bottomInset(isLastRow: subscriptionHint == nil && negativeDebtAccounts.isEmpty),
                             trailing: 2
@@ -578,7 +579,7 @@ struct AccountListView: View {
 ///
 /// 列表会裁掉伸出一行的内容，会员印的角和节日装饰又都伸出框外。所以这一行往上多伸 `overhang`，伸到标题栏底下，
 /// 列表的内容再往上提同样的高度；往下把和下一段的间距算进这一行。卡片和下面账户的位置都和不多伸时一样，
-/// 装饰始终在自己这一行里，挂不挂皮肤都是同一个布局。
+/// 装饰始终在自己这一行里。挂着皮肤时另外加 `SkinDecorationLayout.topGap(_:)`，整体往下让一点。
 nonisolated enum AccountSummaryRowLayout {
     /// 卡片离标题栏的距离。
     static let gap: CGFloat = 12

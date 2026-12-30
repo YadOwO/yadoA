@@ -128,8 +128,8 @@ struct HomeOverviewHeader: View {
             }
         }
         .padding(.horizontal, 20)
-        // 框顶上的 8pt 留给胶带、会员印；节日装饰只叠在上面，不另外占地方
-        .padding(.top, 8)
+        // 框顶上的 8pt 留给胶带、会员印；挂着节日装饰时再往下让一点
+        .padding(.top, 8 + SkinDecorationLayout.topGap(skin))
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-fixed-header")
