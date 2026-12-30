@@ -502,6 +502,12 @@ private struct AccountFormView: View {
     /// 是否已经按 `suggestedCurrencyCode` 预填过：只填一次，用户改回主币种后不再填回去。
     @State private var hasAppliedSuggestedCurrency = false
 
+    /// 期初余额框的算式。
+    @State private var amountCalculator = AmountCalculator()
+
+    /// 正在填写的输入框。
+    @FocusState private var focusedField: FocusedField?
+
     @Environment(MembershipStore.self) private var membership: MembershipStore?
 
     init(
@@ -560,6 +566,7 @@ private struct AccountFormView: View {
                             text: $flow.draft.name,
                             prompt: Text(verbatim: "")
                         )
+                        .focused($focusedField, equals: .name)
                         .accessibilityIdentifier("account-creation-name")
                     }
                 }
@@ -571,6 +578,7 @@ private struct AccountFormView: View {
                             text: $flow.draft.lastFourDigits,
                             accessibilityIdentifier: "account-creation-last-four-digits"
                         )
+                        .focused($focusedField, equals: .lastFourDigits)
                     }
                 }
 
@@ -580,6 +588,7 @@ private struct AccountFormView: View {
                         text: $flow.draft.note,
                         prompt: Text(text("common.optional"))
                     )
+                    .focused($focusedField, equals: .note)
                     .accessibilityIdentifier("account-creation-note")
                 }
 
@@ -590,15 +599,29 @@ private struct AccountFormView: View {
                 )
 
                 LedgerFormRow(title: flow.draft.accountType.amountLabel(locale: locale)) {
-                    TextField(
-                        flow.draft.accountType.amountLabel(locale: locale),
-                        text: $flow.draft.amountText,
-                        prompt: Text(verbatim: "0")
-                    )
-                    .font(.system(.body, design: .serif))
-                    .monospacedDigit()
-                    .keyboardType(.decimalPad)
-                    .accessibilityIdentifier("account-creation-amount")
+                    VStack(alignment: .trailing, spacing: 4) {
+                        TextField(
+                            flow.draft.accountType.amountLabel(locale: locale),
+                            text: amountBinding,
+                            prompt: Text(verbatim: "0")
+                        )
+                        .font(.system(.body, design: .serif))
+                        .monospacedDigit()
+                        .keyboardType(.decimalPad)
+                        .focused($focusedField, equals: .amount)
+                        .accessibilityIdentifier("account-creation-amount")
+                        // 离开金额框时算式已经算完，输入框换成结果
+                        .onChange(of: focusedField) { _, field in
+                            if field != .amount { amountCalculator.finish() }
+                        }
+
+                        AmountExpressionResult(
+                            result: amountCalculator.result,
+                            currencyCode: flow.draft.foreignCurrencyCode ?? currencyCode,
+                            identifierPrefix: "account-creation",
+                            alignment: .trailing
+                        )
+                    }
                 }
             }
 
@@ -648,7 +671,7 @@ private struct AccountFormView: View {
                     isSheetSaving = false
                 }
             }
-            .disabled(!flow.draft.isFormValid(locale: locale, fractionDigits: fractionDigits) || flow.isSaving)
+            .disabled(!canSave)
             .accessibilityIdentifier("account-creation-save")
         }
         .navigationTitle(
@@ -660,9 +683,58 @@ private struct AccountFormView: View {
             )
         )
         .navigationBarBackButtonHidden(flow.isSaving)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if focusedField == .amount {
+                    AmountOperatorKeys.keys(
+                        identifierPrefix: "account-creation",
+                        locale: locale,
+                        text: amountBinding
+                    )
+                }
+                Spacer()
+                Button(text("common.done")) { focusedField = nil }
+            }
+        }
         .onChange(of: membership?.isMember, initial: true) {
             applySuggestedCurrencyIfNeeded()
         }
+    }
+
+    /// 能不能保存；算式算不出结果时金额是空的，会被当成 0，所以要拦住。
+    private var canSave: Bool {
+        flow.draft.isFormValid(locale: locale, fractionDigits: fractionDigits)
+            && !amountCalculator.isUnresolved
+            && !flow.isSaving
+    }
+
+    /// 期初余额框的文字：正在输入算式时显示算式，结果实时写进草稿；草稿里用当前语言的小数点。
+    private var amountBinding: Binding<String> {
+        let decimalSeparator = locale.decimalSeparator ?? "."
+        return Binding(
+            get: {
+                amountCalculator.expression.map {
+                    AmountExpression.localizedText($0, decimalSeparator: decimalSeparator)
+                } ?? flow.draft.amountText
+            },
+            set: { input in
+                guard let amountText = amountCalculator.receive(
+                    input,
+                    decimalSeparator: decimalSeparator,
+                    fractionDigits: fractionDigits,
+                    allowsZero: true
+                ) else { return }
+                flow.draft.amountText = AmountExpression.localizedText(amountText, decimalSeparator: decimalSeparator)
+            }
+        )
+    }
+
+    /// 表单内可唤起系统键盘的输入区域。
+    private enum FocusedField: Hashable {
+        case name
+        case lastFourDigits
+        case note
+        case amount
     }
 
     /// 标题里显示的模板：直接新建时自动带上的模板不是用户选的，标题只写类型，如「添加虚拟账户」。

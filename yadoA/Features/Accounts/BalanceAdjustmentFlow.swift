@@ -34,6 +34,12 @@ final class BalanceAdjustmentFlow: ObservableObject {
     /// 用于页面展示与同值判断的最近已知账户余额。
     @Published private(set) var currentBalance: Decimal
 
+    /// 正在输入的算式，例如 `1000−35`，使用英文句点；余额原来是负数时开头带 `-`。普通金额时为空。
+    @Published private(set) var amountExpression: String?
+
+    /// 算式当前的结果，可以是零或负数；没有算式或算不出来时为空。
+    @Published private(set) var expressionResult: Decimal?
+
     /// 由上层注入的本地持久化动作。
     private let saveAction: BalanceAdjustmentSaveAction
 
@@ -65,6 +71,63 @@ final class BalanceAdjustmentFlow: ObservableObject {
         return targetBalance != currentBalance && !isSaving
     }
 
+    /// 输入框显示的文字：正在输入算式时是算式，否则是带固定负号的目标金额。
+    var amountInputText: String {
+        amountExpression ?? (draft.sign == .negative ? "-" + draft.amountText : draft.amountText)
+    }
+
+    /// 接收输入框的文字：带运算符时按算式处理，结果的正负直接换成对应的正负选择；否则按普通金额处理。
+    ///
+    /// 负号只能来自正负选择或原来的负余额，不接受用户自己打进来的负号。
+    ///
+    /// - Parameters:
+    ///   - input: 输入框当前的文字。
+    ///   - decimalSeparator: 当前系统区域使用的小数分隔符。
+    ///   - fractionDigits: 允许的小数位数，取 `BookkeepingCurrency.inputFractionDigits(for:)`。
+    func updateAmountInput(_ input: String, decimalSeparator: String, fractionDigits: Int = 2) {
+        guard !isSaving else { return }
+        let startsNegative = amountExpression?.hasPrefix("-") ?? (draft.sign == .negative)
+        let magnitude = startsNegative && input.hasPrefix("-") ? String(input.dropFirst()) : input
+        guard !magnitude.contains("-") else { return }
+
+        // 无小数的币种里，旧余额带的小数不能卡住算式：先把小数部分丢掉
+        let canonical = AmountExpression.droppingFractionDigits(
+            from: AccountAmountParser.canonicalized(magnitude, decimalSeparator: decimalSeparator),
+            fractionDigits: fractionDigits
+        )
+        guard AmountExpression.containsOperator(canonical) else {
+            if amountExpression != nil {
+                // 运算符删光了，正负回到第一个数原来的样子
+                draft.sign = startsNegative ? .negative : .positive
+                finishAmountExpression()
+            }
+            updateAmountText(magnitude, decimalSeparator: decimalSeparator, fractionDigits: fractionDigits)
+            return
+        }
+        guard AmountExpression.isValidInput(canonical, fractionDigits: fractionDigits) else { return }
+        amountExpression = (startsNegative ? "-" : "") + canonical
+        expressionResult = AmountExpression.signedResult(
+            of: canonical,
+            startsNegative: startsNegative,
+            fractionDigits: fractionDigits
+        )
+        if let expressionResult {
+            draft.amountText = AmountExpression.amountText(abs(expressionResult))
+            draft.sign = expressionResult < 0 ? .negative : .positive
+        } else {
+            // 算不出结果（如除以零）时清空金额，保存按钮随之不可用
+            draft.amountText = ""
+        }
+        markAsEditing()
+    }
+
+    /// 结束算式：输入框换成结果。离开金额框时调用。
+    func finishAmountExpression() {
+        guard amountExpression != nil else { return }
+        amountExpression = nil
+        expressionResult = nil
+    }
+
     /// 接收系统数字键盘输入，统一小数点并按账本币种限制小数位。
     ///
     /// - Parameters:
@@ -90,6 +153,8 @@ final class BalanceAdjustmentFlow: ObservableObject {
     /// 更新正负状态；零值不保留负号语义。
     func updateSign(_ sign: BalanceAdjustmentSign) {
         guard !isSaving else { return }
+        // 改正负针对的是算完的结果，不是算式里的第一个数
+        finishAmountExpression()
         if AccountAmountParser.cnyAmount(fromNormalized: draft.amountText) == 0 {
             draft.sign = .positive
         } else {

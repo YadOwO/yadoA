@@ -86,6 +86,13 @@ struct BalanceAdjustmentView: View {
             }
 
             ToolbarItemGroup(placement: .keyboard) {
+                if focusedField == .amount {
+                    AmountOperatorKeys.keys(
+                        identifierPrefix: "balance-adjustment",
+                        locale: locale,
+                        text: targetAmountTextBinding
+                    )
+                }
                 Spacer()
                 Button(AccountLocalization.string("common.done", locale: locale)) {
                     focusedField = nil
@@ -160,47 +167,38 @@ struct BalanceAdjustmentView: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, minHeight: 56)
             .accessibilityIdentifier("balance-adjustment-target")
+            // 离开金额框时算式已经算完，输入框换成结果
+            .onChange(of: focusedField) { _, field in
+                if field != .amount { flow.finishAmountExpression() }
+            }
 
             // 目标金额写在一条手绘的横线上，与记账页的金额一致。
             HandDrawnRule(seed: 105)
                 .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
                 .frame(height: 3)
                 .accessibilityHidden(true)
+
+            AmountExpressionResult(
+                result: flow.expressionResult,
+                currencyCode: amountCurrencyCode,
+                identifierPrefix: "balance-adjustment"
+            )
         }
     }
 
-    /// 负数目标在输入框中固定显示负号，输入内容只允许编辑绝对值。
+    /// 负数目标在输入框中固定显示负号，输入内容只允许编辑绝对值；带运算符时按算式处理。
     private var targetAmountTextBinding: Binding<String> {
         Binding(
-            get: {
-                flow.draft.sign == .negative
-                    ? "-" + flow.draft.amountText
-                    : flow.draft.amountText
-            },
+            get: { flow.amountInputText },
             set: { amountText in
-                guard let magnitudeText = editableMagnitudeText(from: amountText) else {
-                    return
-                }
-
                 isSaveErrorFocused = false
-                flow.updateAmountText(
-                    magnitudeText,
+                flow.updateAmountInput(
+                    amountText,
                     decimalSeparator: locale.decimalSeparator ?? ".",
                     fractionDigits: BookkeepingCurrency.inputFractionDigits(for: amountCurrencyCode)
                 )
             }
         )
-    }
-
-    /// 只从负数显示值中移除固定负号，阻止正数输入通过文本注入负号。
-    private func editableMagnitudeText(from amountText: String) -> String? {
-        if flow.draft.sign == .negative {
-            return amountText.hasPrefix("-")
-                ? String(amountText.dropFirst())
-                : amountText
-        }
-
-        return amountText.contains("-") ? nil : amountText
     }
 
     /// 普通字号使用紧凑分段选择；辅助功能字号回退为可换行的纵向按钮。

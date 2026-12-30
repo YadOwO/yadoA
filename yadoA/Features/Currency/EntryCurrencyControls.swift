@@ -46,8 +46,8 @@ struct EntryCurrencyControls: View {
     @State private var isPresentingPicker = false
     /// 是否打开外币记账的会员功能演示。
     @State private var isPresentingFeaturePreview = false
-    @State private var isEditingConvertedAmount = false
-    @State private var convertedAmountInput = ""
+    /// 正在填主货币金额；为空时不弹出。
+    @State private var convertedAmountRequest: ConvertedAmountRequest?
 
     /// 本机汇率；读它的 `table` 会让汇率更新后这一行跟着刷新。
     private var rates: ExchangeRateStore { .shared }
@@ -97,17 +97,15 @@ struct EntryCurrencyControls: View {
             .task { await rates.refreshIfStale() }
         }
         .membershipFeaturePreview(.foreignCurrency, isPresented: $isPresentingFeaturePreview)
-        .alert(text("currency.entry.converted.title"), isPresented: $isEditingConvertedAmount) {
-            TextField(text("currency.entry.converted.placeholder"), text: $convertedAmountInput)
-                .keyboardType(.decimalPad)
-                .accessibilityIdentifier("\(identifierPrefix)-converted-input")
-            Button(text("common.cancel"), role: .cancel) {}
-            Button(text("common.save")) {
-                applyConvertedAmount()
-            }
-            .accessibilityIdentifier("\(identifierPrefix)-converted-save")
-        } message: {
-            Text(convertedAmountMessage)
+        .sheet(item: $convertedAmountRequest) { request in
+            ConvertedAmountSheet(
+                message: convertedAmountMessage,
+                currencyCode: mainCurrencyCode,
+                identifierPrefix: identifierPrefix,
+                initialText: request.initialText,
+                rate: { converted in amount.flatMap { ForeignAmount.rate(from: $0, to: converted) } },
+                onSave: onUpdateRate
+            )
         }
     }
 
@@ -172,11 +170,11 @@ struct EntryCurrencyControls: View {
             onWillPresent()
             // 按当前语言的小数点写，不加千分位，用户可以直接改
             let digits = BookkeepingCurrency.inputFractionDigits(for: mainCurrencyCode)
-            convertedAmountInput = selection.rate.map {
+            let initialText = selection.rate.map {
                 ForeignAmount.converting(amount, rate: $0, into: mainCurrencyCode)
                     .formatted(.number.precision(.fractionLength(0 ... digits)).grouping(.never).locale(locale))
             } ?? ""
-            isEditingConvertedAmount = true
+            convertedAmountRequest = ConvertedAmountRequest(initialText: initialText)
         } label: {
             Group {
                 if let rate = selection.rate {
@@ -212,7 +210,7 @@ struct EntryCurrencyControls: View {
         return "≈ \(converted.formattedCurrency(locale: locale, currencyCode: mainCurrencyCode)) · \(rateText)"
     }
 
-    /// 填主货币金额弹窗的说明：现在按哪个汇率折算、什么时候该改。
+    /// 填主货币金额弹层的说明：现在按哪个汇率折算、什么时候该改。
     private var convertedAmountMessage: String {
         guard let selection else { return "" }
         guard let rate = selection.rate else {
@@ -229,18 +227,173 @@ struct EntryCurrencyControls: View {
         )
     }
 
-    /// 把用户填的主货币金额换成汇率交给草稿；金额不合法时什么都不做。
-    private func applyConvertedAmount() {
-        guard let amount,
-              let converted = AccountAmountParser.amount(
-                  from: convertedAmountInput,
-                  locale: locale,
-                  fractionDigits: BookkeepingCurrency.inputFractionDigits(for: mainCurrencyCode)
-              ),
-              let rate = ForeignAmount.rate(from: amount, to: converted)
-        else { return }
+    /// 按当前应用语言解析 String Catalog 文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
+    }
+}
+
+/// 打开一次「记入金额」弹层。
+private struct ConvertedAmountRequest: Identifiable {
+    /// 每次打开都是新的一份。
+    let id = UUID()
+
+    /// 预填的主货币金额，用当前语言的小数点；没有汇率时为空字符串。
+    let initialText: String
+}
+
+/// 「记入金额」弹层：填卡上实际扣的主货币金额，和其他金额框一样能写算式。
+///
+/// 系统弹窗里的输入框放不了键盘上方的加减乘除，所以用半屏弹层。
+private struct ConvertedAmountSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+
+    /// 说明：现在按哪个汇率折算、什么时候该改。
+    let message: String
+
+    /// 主货币代码。
+    let currencyCode: String
+
+    /// 自动化标识前缀，沿用所在表单的前缀。
+    let identifierPrefix: String
+
+    /// 按填的主货币金额反算汇率；算不出来时为空。
+    let rate: (Decimal) -> Decimal?
+
+    /// 保存反算出的汇率。
+    let onSave: (Decimal) -> Void
+
+    /// 金额文字，使用当前语言的小数点。
+    @State private var amountText: String
+    /// 金额框的算式。
+    @State private var calculator = AmountCalculator()
+    @FocusState private var isFocused: Bool
+
+    init(
+        message: String,
+        currencyCode: String,
+        identifierPrefix: String,
+        initialText: String,
+        rate: @escaping (Decimal) -> Decimal?,
+        onSave: @escaping (Decimal) -> Void
+    ) {
+        self.message = message
+        self.currencyCode = currencyCode
+        self.identifierPrefix = identifierPrefix
+        self.rate = rate
+        self.onSave = onSave
+        _amountText = State(initialValue: initialText)
+    }
+
+    var body: some View {
+        NavigationStack {
+            LedgerFormPage {
+                VStack(spacing: 10) {
+                    amountField
+                    HandDrawnRule(seed: 151)
+                        .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                        .frame(height: 3)
+                        .accessibilityHidden(true)
+                    AmountExpressionResult(
+                        result: calculator.result,
+                        currencyCode: currencyCode,
+                        identifierPrefix: "\(identifierPrefix)-converted"
+                    )
+                }
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .navigationTitle(text("currency.entry.converted.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(text("common.cancel"), systemImage: "xmark") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(text("common.save"), systemImage: "checkmark", action: save)
+                        .disabled(newRate == nil)
+                        .accessibilityIdentifier("\(identifierPrefix)-converted-save")
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    AmountOperatorKeys.keys(
+                        identifierPrefix: "\(identifierPrefix)-converted",
+                        locale: locale,
+                        text: amountBinding
+                    )
+                    Spacer()
+                    Button(text("common.done")) { isFocused = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .task { isFocused = true }
+    }
+
+    /// 写在横线上的大号金额。
+    private var amountField: some View {
+        TextField(
+            text("currency.entry.converted.placeholder"),
+            text: amountBinding,
+            prompt: Text(verbatim: "0")
+        )
+        .font(.system(.largeTitle, design: .serif, weight: .medium))
+        .monospacedDigit()
+        .keyboardType(.decimalPad)
+        .focused($isFocused)
+        .multilineTextAlignment(.center)
+        .minimumScaleFactor(0.55)
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .accessibilityIdentifier("\(identifierPrefix)-converted-input")
+        // 收起键盘时算式已经算完，输入框换成结果
+        .onChange(of: isFocused) { _, isFocused in
+            if !isFocused { calculator.finish() }
+        }
+    }
+
+    /// 主货币允许的小数位数。
+    private var fractionDigits: Int {
+        BookkeepingCurrency.inputFractionDigits(for: currencyCode)
+    }
+
+    /// 金额框的文字：正在输入算式时显示算式，结果实时写进 `amountText`。
+    private var amountBinding: Binding<String> {
+        let decimalSeparator = locale.decimalSeparator ?? "."
+        return Binding(
+            get: {
+                calculator.expression.map {
+                    AmountExpression.localizedText($0, decimalSeparator: decimalSeparator)
+                } ?? amountText
+            },
+            set: { input in
+                guard let received = calculator.receive(
+                    input, decimalSeparator: decimalSeparator, fractionDigits: fractionDigits
+                ),
+                    let normalized = AccountAmountParser.normalizedLiveAmountText(
+                        received, decimalSeparator: ".", fractionDigits: fractionDigits
+                    )
+                else { return }
+                amountText = AmountExpression.localizedText(normalized, decimalSeparator: decimalSeparator)
+            }
+        )
+    }
+
+    /// 按现在填的金额反算出的汇率；金额不合法时为空，不能保存。
+    private var newRate: Decimal? {
+        AccountAmountParser.amount(from: amountText, locale: locale, fractionDigits: fractionDigits)
+            .flatMap(rate)
+    }
+
+    /// 保存汇率并关掉弹层。
+    private func save() {
+        guard let newRate else { return }
         AppHaptics.play(.selection)
-        onUpdateRate(rate)
+        onSave(newRate)
+        dismiss()
     }
 
     /// 按当前应用语言解析 String Catalog 文案。

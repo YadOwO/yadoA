@@ -100,6 +100,11 @@
 - 结果已经明摆着的不弹：新的一行出现、开关拨过去、整屏成功页、系统自己的提示。
 - 停在原页面用页面自己的 `appToast(_:)`；做完就关掉这一页的用 `AppToastCenter`，弹在回到的页面上；弹层收起来才弹，写在 `onDismiss` 或保存成功的回调里。
 
+## 金额输入
+
+- 所有填金额的输入框都要能写加减乘除：状态用 `AmountCalculator`，键盘上方的按钮用 `AmountOperatorKeys`，下面的结果用 `AmountExpressionResult`（都在 `Components/AmountCalculatorInput.swift`），不要各写一份。
+- 不要把金额输入框放进系统弹窗（`.alert`）：弹窗里放不了键盘上方的按钮，改用半屏弹层。
+
 ## 系统权限（通知、麦克风、语音识别、相机、面容 ID 等）
 
 - 不缓存权限状态：用户随时能在系统设置里关掉，每次用之前都现查（`authorizationStatus` 这类查询很便宜）。统一入口在 `Support/SystemPermission.swift`，新增权限往这里加。
