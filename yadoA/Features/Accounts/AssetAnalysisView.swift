@@ -85,7 +85,7 @@ struct AssetAnalysisView: View {
         )
     }
 
-    /// 当前 tab 的走势卡片，右上角切换三个月、一年、全部。
+    /// 当前 tab 的走势卡片，右上角切换三个月、一年、全部；没记满天数时是一排点，没有切换。
     ///
     /// 走势只算启用中、计入净资产的账户（`AccountBalanceHistory.netWorthAccountIDs(in:)`）。
     ///
@@ -101,21 +101,17 @@ struct AssetAnalysisView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             if ledgers == nil {
-                // 第一次汇总流水还没完成：先占住图表的位置，不闪出「记录不够」的说明
+                // 第一次汇总流水还没完成：先占住图表的位置，不闪出那排点
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 200)
-            } else if series.canDraw {
+            } else if history.canDrawLine, series.canDraw {
                 BalanceTrendPanel(title: tab.title(locale: locale), series: series, chartHeight: 200) {
                     BalanceTrendRangePicker(selection: $range, identifier: "asset-analysis-trend-range")
                 }
             } else {
-                // 账户都是今天才建的：还画不出线，说明一下什么时候会有
-                Text(AccountLocalization.string("account.trend.not_enough", locale: locale))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 200)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("asset-analysis-trend-not-enough")
+                // 没记满天数：先一天一个点，框也跟着矮下来，不空着一大块
+                BalanceTrendDotsPanel(title: tab.title(locale: locale), series: series, dots: history.netWorthDots(tab))
+                    .accessibilityIdentifier("asset-analysis-trend-dots")
             }
 
             if excludesItemValuation {

@@ -361,20 +361,49 @@ struct RecurringRuleTests {
         let unavailable = try fixture.saveRule(accountID: otherAccount, nextDueDay: 20261203)
         try fixture.setDeactivated(true, accountID: otherAccount)
 
+        let calendar = Calendar(identifier: .gregorian)
+        let now = try #require(TransactionDay.date(from: 20261204, calendar: calendar))
         let context = ModelContext(fixture.container)
         let rows = RecurringRuleListPresentation.rows(
             rules: try context.fetch(FetchDescriptor<RecurringRule>()),
             accounts: try context.fetch(FetchDescriptor<Account>()),
             ledgerCurrencyCode: "CNY",
             catalog: .presets,
+            now: now,
             locale: Locale(identifier: "zh-Hans"),
-            calendar: Calendar(identifier: .gregorian)
+            calendar: calendar
         )
 
         #expect(rows.map(\.id) == [unavailable, active, paused, finished])
         #expect(rows.map(\.status) == [.unavailable, .active, .paused, .finished])
         #expect(rows[1].subtitle.contains("每月"))
         #expect(rows[1].formattedAmount.contains("100"))
+
+        // 日期写在金额下面：明天记的写「明天」，写全的那句带日子；停着的写状态，不可用的原因留在副行
+        #expect(rows.map(\.dateText) == [nil, "明天", "已暂停", "已结束"])
+        #expect(rows.map(\.isDueSoon) == [false, true, false, false])
+        #expect(rows[1].nextText == "下次 12月5日")
+        #expect(rows.allSatisfy { $0.originSubtitle == nil })
+
+        let groups = RecurringRuleGroups(rows: rows)
+        #expect(groups.own.map(\.id) == [unavailable, active])
+        #expect(groups.subscriptions.isEmpty)
+        #expect(groups.stopped.map(\.id) == [paused, finished])
+    }
+
+    @Test("下一期一年以内写月日，更远的带上年份")
+    func nextDayText() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let locale = Locale(identifier: "zh-Hans")
+        let now = try #require(TransactionDay.date(from: 20261229, calendar: calendar))
+        func text(_ day: Int) throws -> String {
+            let date = try #require(TransactionDay.date(from: day, calendar: calendar))
+            return RecurringRuleListPresentation.dayText(date, now: now, locale: locale, calendar: calendar)
+        }
+
+        #expect(try text(20270105) == "1月5日")
+        #expect(try text(20271228) == "12月28日")
+        #expect(try text(20271229) == "2027年12月29日")
     }
 
     // MARK: - 同步

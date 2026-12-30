@@ -350,7 +350,7 @@ struct AccountListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                summaryCard(summary, trend: netWorthTrend(of: accounts))
+                summaryCard(summary, history: netWorthHistory(of: accounts))
                     // 圣诞季上下多留一点：上面给冬青和印上的帽子，下面给彩灯
                     .listRowInsets(
                         EdgeInsets(
@@ -476,15 +476,20 @@ struct AccountListView: View {
     ///
     /// - Parameters:
     ///   - summary: 资产、负债和净资产汇总。
-    ///   - trend: 净资产近三个月的走势；还没记过账时为 `nil`，卡片里不画迷你走势。
-    private func summaryCard(_ summary: AccountSummaryPresentation, trend: BalanceTrendSeries?) -> some View {
-        Group {
+    ///   - history: 走势的推算材料；还没汇总好时为 `nil`。记满天数画近三个月的走势，没满时画一排点，还没记过账时都不画。
+    private func summaryCard(_ summary: AccountSummaryPresentation, history: AccountBalanceHistory?) -> some View {
+        let trend = history.flatMap { $0.canDrawLine ? $0.netWorthSeries(.netAssets, range: .threeMonths) : nil }
+        let trendDots = history?.netWorthDots(.netAssets)
+
+        return Group {
             if membership?.isMember ?? true {
                 // 卡片自带手绘方框，不再垫选中底色
                 TabRouteLink(value: AccountsRoute.assetAnalysis, marksSelection: false) {
                     AccountSummaryCard(
                         presentation: summary,
                         trend: trend,
+                        trendDots: trendDots,
+                        isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMemberSeal: membership?.showsMemberMark == true,
                         showsChristmas: showsChristmas
@@ -501,6 +506,8 @@ struct AccountListView: View {
                     AccountSummaryCard(
                         presentation: summary,
                         trend: trend,
+                        trendDots: trendDots,
+                        isPageVisible: isVisible,
                         showsDisclosure: true,
                         showsMembershipBadge: true,
                         showsChristmas: showsChristmas
@@ -513,18 +520,17 @@ struct AccountListView: View {
         .membershipFeaturePreview(.assetAnalysis, isPresented: $isPresentingFeaturePreview)
     }
 
-    /// 计入净资产的启用账户合计的净资产近三个月走势，与汇总卡片同一口径；一笔流水都没有、或材料还没汇总好时不画。
+    /// 计入净资产的启用账户的走势推算材料，与汇总卡片同一口径；流水还没汇总好时为 `nil`。
     ///
     /// - Parameter accounts: 列表里的启用账户；关掉「计入净资产」的在这里排除。
-    private func netWorthTrend(of accounts: [Account]) -> BalanceTrendSeries? {
-        guard let ledgers = balanceHistory.ledgers else { return nil }
-        let history = AccountBalanceHistory(
-            ledgers: ledgers,
-            accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
-            calendar: calendar
-        )
-        guard history.hasHistory() else { return nil }
-        return history.netWorthSeries(.netAssets, range: .threeMonths)
+    private func netWorthHistory(of accounts: [Account]) -> AccountBalanceHistory? {
+        balanceHistory.ledgers.map { ledgers in
+            AccountBalanceHistory(
+                ledgers: ledgers,
+                accountIDs: AccountBalanceHistory.netWorthAccountIDs(in: accounts),
+                calendar: calendar
+            )
+        }
     }
 
     /// 构造具有稳定自动化标识的主要添加按钮；空状态放在页面中间，有账户时放在右上角。
