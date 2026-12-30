@@ -132,11 +132,14 @@ struct AppSkinTests {
         let card = AccountSummaryCard(
             presentation: AccountSummaryPresentation.summary(for: [], locale: locale, currencyCode: "CNY"),
             showsMemberSeal: true,
-            skin: skin
+            skin: skin,
+            showsBottomDecoration: AccountSummaryRowLayout.includesSectionSpacing
         )
         .frame(width: 353)
         .padding(room)
         .environment(\.locale, locale)
+        // 启动页选了账户时卡片外面还有一圈装饰，用一份空的偏好，量的总是卡片本身
+        .defaultAppStorage(try makeDefaults())
         let renderer = ImageRenderer(content: card)
         renderer.scale = scale
         let image = try #require(renderer.cgImage)
