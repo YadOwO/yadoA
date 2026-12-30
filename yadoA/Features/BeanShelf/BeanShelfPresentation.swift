@@ -106,7 +106,7 @@ enum BeanJarEditionDebug {
     /// 忘掉播过的封罐动画和看过的罐子，可以从头再走一遍。
     static func reset() {
         UserDefaults.standard.removeObject(forKey: BeanJarCeremonyStore.key)
-        UserDefaults.standard.removeObject(forKey: BeanShelfHomeHint.seenKey)
+        BeanShelfHomeHint.resetForTesting()
     }
 }
 #endif

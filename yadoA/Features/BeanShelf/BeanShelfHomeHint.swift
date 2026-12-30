@@ -2,10 +2,10 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// 记账页汇总框下面的一行：「11月这一罐盖好了　看看 ›」。
+/// 记账页汇总框下面的一行：「11月这一罐盖好了　看看」。
 ///
 /// 月初头三天提醒上个月的罐子盖好了；活动月份记满的那天起三天，提醒特别版封好了。看过那一罐就不再写。
-/// 特别版封好还送点数：登录了、还没领时改写「收下 100 点」，一直写到领了或领取结束，不受三天和看没看过的限制。
+/// 特别版封好还送点数：登录了、还没领时改写「收下 100 点」，一直写到领了、点了「×」或领取结束，不受三天和看没看过的限制。
 /// 月初那句写过一次、用户没理会，以后每个月都不写，哪天自己打开过豆架再恢复：只想记账的人最多见到一次。
 /// 和订阅提示共用一个位置，同时只写一句，先后见 `HomeQueryContent`。
 struct BeanShelfHomeHint: Equatable {
@@ -27,6 +27,9 @@ struct BeanShelfHomeHint: Equatable {
 
     /// 月初那句最近一次写的是哪一罐，存成 `YYYYMM`；之后打开过豆架就清零。
     static let offeredKey = "beanShelf.homeHint.offeredMonth"
+
+    /// 「收下 100 点」那句点过「×」的是哪一罐，存成 `YYYYMM`；点数还在罐子里，领取结束前都能领。
+    static let dismissedGiftKey = "beanShelf.homeHint.dismissedGiftMonth"
 
     /// 点开哪一罐。
     let month: HomeMonth
@@ -80,6 +83,7 @@ struct BeanShelfHomeHint: Equatable {
     ///   - entries: `descriptor(now:calendar:)` 读到的流水。
     ///   - seenMonth: 看过的最晚一罐 `YYYYMM`。
     ///   - offeredMonth: 月初那句写过、还没被理会的一罐 `YYYYMM`；没有时为 0。
+    ///   - dismissedGiftMonth: 「收下 100 点」那句点过「×」的一罐 `YYYYMM`；没有时为 0。
     ///   - today: 今天的 `YYYYMMDD`。
     ///   - gift: 某个活动月份（`YYYY-MM`）封罐送的点数领过没有；没登录、还没查到时为 `nil`，这时只写「封好了」。
     /// - Returns: 要写的那一行；没有时为 `nil`。
@@ -87,13 +91,14 @@ struct BeanShelfHomeHint: Equatable {
         entries: [AccountTransaction],
         seenMonth: Int,
         offeredMonth: Int,
+        dismissedGiftMonth: Int = 0,
         today: Int,
         gift: (String) -> AIJarGiftStatus? = { _ in nil }
     ) -> BeanShelfHomeHint? {
         guard let month = HomeMonth(value: today / 100) else { return nil }
         let giftEdition = sealedEdition(entries: entries, today: today)
         let giftStatus = giftEdition.flatMap { gift($0.gift.month) }
-        if let giftEdition, let giftStatus, giftStatus.isClaimable {
+        if let giftEdition, let giftStatus, giftStatus.isClaimable, giftEdition.month.value != dismissedGiftMonth {
             let isNew = giftEdition.month.value > seenMonth
                 && isJustSealed(giftEdition, entries: entries, today: today)
             return BeanShelfHomeHint(
@@ -167,6 +172,25 @@ struct BeanShelfHomeHint: Equatable {
         defaults.set(month.value, forKey: Self.offeredKey)
     }
 
+    /// 点了「×」：这一罐不再写，和看过一样；还能领点数的另外记一下，看过也会一直写的那句才会停。
+    ///
+    /// - Parameter defaults: 存储，测试传入隔离的实例。
+    func dismiss(defaults: UserDefaults = .standard) {
+        if month.value > defaults.integer(forKey: Self.seenKey) {
+            defaults.set(month.value, forKey: Self.seenKey)
+        }
+        if claimablePoints != nil {
+            defaults.set(month.value, forKey: Self.dismissedGiftKey)
+        }
+    }
+
+    #if DEBUG
+    /// 忘掉看过和收起过的，首页可以重新写；「开发」页测试用。
+    static func resetForTesting(defaults: UserDefaults = .standard) {
+        for key in [seenKey, offeredKey, dismissedGiftKey] { defaults.removeObject(forKey: key) }
+    }
+    #endif
+
     /// 打开了豆架：说明用户感兴趣，下个月初照常提醒；架上已经盖好的都算看到了。
     ///
     /// - Parameters:
@@ -191,7 +215,7 @@ struct BeanShelfHomeHint: Equatable {
     }
 }
 
-/// 首页那一行的样子：小罐子、衬线字、右边「看看 ›」。
+/// 首页那一行的样子：小罐子、衬线字、右边「看看」。
 struct BeanShelfHomeHintRow: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
@@ -214,14 +238,14 @@ struct BeanShelfHomeHintRow: View {
                 Spacer(minLength: 8)
                 Text(actionTitle)
                     .font(.footnote)
+                    .underline()
                     .foregroundStyle(.secondary)
-                LedgerChevron()
             }
             .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // 自己画了右箭头，不再叠系统的
+        // 右边是「×」，不要系统的右箭头
         .navigationLinkIndicatorVisibility(.hidden)
         .accessibilityLabel(hint.claimablePoints == nil ? title : "\(title), \(actionTitle)")
         .accessibilityIdentifier("home-bean-jar")
