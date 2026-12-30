@@ -6,7 +6,7 @@ import UIKit
 ///
 /// 记账怎么记在 `BookkeepingSettingsView`，数据存在哪、怎么导入导出在 `DataSettingsView`，这里不放。
 /// 分组顺序为通用、隐私与安全、关于。登录后「隐私与安全」里多两行：「账号与安全」（登录方式、绑定邮箱、注销芽豆账号）和红色的「退出登录」。
-/// 「关于」第一行「给芽豆账本评分」，跳到 App Store 的写评论页，后面是协议。
+/// 「关于」第一行「给芽豆账本评分」，跳到 App Store 的写评论页，然后是「更多芽豆产品」，后面是协议。
 /// 「重看引导」不在这里，在「开发」页（`DeveloperView`，只有从 Xcode 装的包才有）。
 struct SettingsView: View {
     @Environment(\.locale) private var locale
@@ -24,6 +24,8 @@ struct SettingsView: View {
     @Environment(AppLockController.self) private var appLock: AppLockController?
     /// 数据联动状态，退出登录时清掉当前账号的物品估值缓存；预览中没有注入时为 nil。
     @Environment(DataLinkStore.self) private var dataLinks: DataLinkStore?
+    /// 芽豆系列的产品目录，由「我的」页刷新；预览中没有注入时为 nil。
+    @Environment(SeriesCatalogStore.self) private var seriesCatalog: SeriesCatalogStore?
     /// 退出登录后回到「我的」并弹出「已退出登录」；预览里取不到时为 nil，改用 `dismiss()`。
     @Environment(\.profileRootReturn) private var returnToProfile
     @Environment(\.dismiss) private var dismiss
@@ -110,7 +112,17 @@ struct SettingsView: View {
                         ProfileSettingsRowDivider()
                     }
 
-                    // 重看引导在「开发」页（只有从 Xcode 装的包有），这里只放评分和协议
+                    // 目录里除了本 App 没有别的产品时不显示入口，避免点进去是空页面；离线模式不联网，也不显示
+                    if privacyAgreement?.allowsNetwork ?? true, seriesCatalog?.products.isEmpty == false {
+                        NavigationLink(value: ProfileRoute.moreProducts) {
+                            ProfileSettingsRow(titleKey: "series.title", symbol: "square.stack.3d.up")
+                        }
+                        .accessibilityIdentifier("settings-more-products")
+
+                        ProfileSettingsRowDivider()
+                    }
+
+                    // 重看引导在「开发」页（只有从 Xcode 装的包有），这里只放评分、更多产品和协议
                     ForEach(LegalDocument.allCases) { document in
                         // 分隔线只画在两行之间，第一份协议上方不画
                         if document != LegalDocument.allCases.first {

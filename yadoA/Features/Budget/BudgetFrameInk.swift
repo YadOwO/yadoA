@@ -2,10 +2,13 @@ import SwiftUI
 
 // 本文件同时编进主 App 和小组件扩展（yadoAWidgets），只能用两边都有的类型。
 
-/// 预算墨线共用的笔触：黑的是还能花的，淡的是花掉的，红的是花超的。
+/// 预算墨线共用的笔触：黑的是还能花的，淡的是花掉的；花超了整圈变成淡红，实红的那段是超出的比例。
 enum BudgetInkStyle {
     /// 花掉的那段有多淡。
     static let spentOpacity = 0.17
+
+    /// 花超以后，垫在底下的那圈红有多淡；超得少时靠它一眼看出已经花超了。
+    static let overTrackOpacity = 0.24
 
     /// 还能花的那段多粗。
     static let lineWidth: CGFloat = 2.4
@@ -156,6 +159,9 @@ struct BudgetFrameInk: View, Animatable {
             if layer != .bean {
                 let spent = min(max(values.spent, 0), 1)
                 let drawn = min(max(values.drawn, 0), 1)
+                let track = values.spent > 1
+                    ? Color(.ledgerRed).opacity(BudgetInkStyle.overTrackOpacity)
+                    : ink.opacity(BudgetInkStyle.spentOpacity)
                 if drawn < 1 {
                     // 还没画完时先垫一圈淡的，框不会看着像缺了边
                     context.stroke(
@@ -166,7 +172,7 @@ struct BudgetFrameInk: View, Animatable {
                 } else if spent > 0 {
                     context.stroke(
                         part(0, spent),
-                        with: .color(ink.opacity(BudgetInkStyle.spentOpacity)),
+                        with: .color(track),
                         style: BudgetInkStyle.stroke(2)
                     )
                 }
@@ -174,6 +180,7 @@ struct BudgetFrameInk: View, Animatable {
                     context.stroke(part(spent, drawn), with: .color(ink), style: BudgetInkStyle.stroke())
                 }
                 if values.spent > 1 {
+                    // 从起笔的地方接着往下画第二圈：超了两成就红五分之一圈，超了一倍整圈都红
                     context.stroke(
                         part(0, values.spent - 1),
                         with: .color(Color(.ledgerRed)),

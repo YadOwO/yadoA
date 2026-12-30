@@ -6,7 +6,8 @@ import SwiftUI
 /// 窄分屏下舞台按可用宽度等比收小，辅助功能超大字号下自动退化为不重叠的单张竖票。
 ///
 /// 选中的卡片按卡片本身记，不按第几张记：前面插进一张时，正看着的那张不会悄悄换成别的。
-/// 刚新增的订阅由订阅页指定 `droppingItemID`，那张卡从上面落进卡叠；落定后 `markedItemID` 让它描一圈账本红、写一笔对勾。
+/// 刚新增的订阅由订阅页指定 `droppingItemID`，那张卡从上面落进卡叠；落定后 `markedItemID` 让它描一圈账本红、写一笔对勾，
+/// 今天扣费的那张也用它。进页面时卡叠从收成一摞展开（`hasOpened`），接着「我的」页那个小卡叠图标的动作。
 struct UserSubscriptionUpcomingFanView: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
@@ -28,6 +29,9 @@ struct UserSubscriptionUpcomingFanView: View {
     /// 订阅页正在把新卡插进来：期间换卡不再震，落定时由订阅页轻震一下。
     var isRevealing = false
 
+    /// 是否已经展开过；为 `false` 时先收成一摞，等推入的转场走得差不多再展开，展开后改成 `true`。默认不演，直接是展开的。
+    var hasOpened: Binding<Bool> = .constant(true)
+
     /// 点击当前聚焦卡片时打开对应订阅的详情页。
     let onOpenSubscription: (UUID) -> Void
 
@@ -43,6 +47,9 @@ struct UserSubscriptionUpcomingFanView: View {
 
     /// 已经放下来的那张新卡：订阅页设好 `droppingItemID` 后，那张卡先停在上方、透明，卡叠自己用弹簧把它放下来。
     @State private var landedDropID: String?
+
+    /// 正在展开时展开了多少，0 是收成一摞；展开过以后不再看它。
+    @State private var openProgress: Double = 0
 
     /// 舞台基准设计宽度与单张竖票尺寸。
     private static let stageDesignWidth: CGFloat = 316
@@ -102,6 +109,7 @@ struct UserSubscriptionUpcomingFanView: View {
         .task(id: droppingItemID) {
             await dropIn()
         }
+        .task { await openIfNeeded() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("subscription-upcoming-fan")
     }
@@ -190,6 +198,7 @@ struct UserSubscriptionUpcomingFanView: View {
     /// 卡片按卡片本身标识：插进新卡时旁边的卡片滑开让位，而不是原地换内容。
     private func fanStage(clampedIndex: Int) -> some View {
         let scale = min(1, max(0.72, availableWidth / Self.stageDesignWidth))
+        let spread: Double = hasOpened.wrappedValue ? 1 : openProgress
         let visibleRange = max(0, clampedIndex - 2)...min(items.count - 1, clampedIndex + 2)
         // 先画两侧远端扇页，最后画正中焦点卡片，保证层级正确。
         let orderedIndices = Array(visibleRange).sorted {
@@ -213,11 +222,11 @@ struct UserSubscriptionUpcomingFanView: View {
                     verticalTicketCard(item: item, isCenter: isCenter, isMarked: isCenter && item.id == markedItemID)
                 }
                 .buttonStyle(.plain)
-                .scaleEffect(1 - CGFloat(abs(relative)) * 0.065)
-                .rotationEffect(.degrees(Double(relative) * 7.5), anchor: .bottom)
+                .scaleEffect(1 - Double(abs(relative)) * 0.065 * spread)
+                .rotationEffect(.degrees(Double(relative) * 7.5 * spread), anchor: .bottom)
                 .offset(
-                    x: CGFloat(relative) * 38,
-                    y: CGFloat(abs(relative)) * 8
+                    x: Double(relative) * 38 * spread,
+                    y: Double(abs(relative)) * 8 * spread
                 )
                 .modifier(UpcomingCardDropModifier(progress: dropProgress(for: item)))
                 .zIndex(Double(10 - abs(relative)))
@@ -522,6 +531,17 @@ struct UserSubscriptionUpcomingFanView: View {
         withAnimation(.easeInOut(duration: 0.4)) {
             markTickProgress = 1
         }
+    }
+
+    /// 进页面时展开一次：等推入的转场走完一大半，侧边的卡从中间那张后面滑出来。减弱动态效果时直接是展开的。
+    private func openIfNeeded() async {
+        guard !hasOpened.wrappedValue else { return }
+        // 中途离开也算展开过，不能停在收着的样子
+        defer { hasOpened.wrappedValue = true }
+        guard !reduceMotion else { return }
+        guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+        withAnimation(.spring(response: 0.48, dampingFraction: 0.74)) { openProgress = 1 }
+        try? await Task.sleep(for: .milliseconds(800))
     }
 
     /// 新卡落下的进度：正落进来、还没放下的那张是 0（上方、倾斜、透明），其余都是 1。

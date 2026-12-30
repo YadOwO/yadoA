@@ -12,6 +12,9 @@ import SwiftUI
 /// 在这页新增的订阅（「+」手动添加、候选清单里「加入」）存好时弹层还盖着，先不在概览里画；弹层收下去以后再插进来：
 /// 有卡叠时卡叠先滑到它该在的位置，旁边的卡片让开，新卡从上面落进去、停在它身上，落定时轻震，描红写对勾；
 /// 没有卡叠时在「全部订阅」里插进一行，和首页新记一笔一样标红写对勾。
+///
+/// 进来时卡叠从收着的样子展开。上次看过之后有订阅扣了费（见 `RecurringEntryNews`），今天扣的那张描红写对勾，
+/// 「全部订阅」里对应的行也标红；「我的」页图标上的红勾随后收起。
 struct UserSubscriptionListView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.locale) private var locale
@@ -20,6 +23,14 @@ struct UserSubscriptionListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var subscriptions: [UserSubscription]
     @Query private var rules: [RecurringRule]
+    /// 最近一周自动记的账，用来认出哪些订阅刚扣过费。
+    @Query private var automaticEntries: [AccountTransaction]
+
+    /// 上次看这一页的时刻。
+    @AppStorage(RecurringEntryNews.subscriptionSeenKey) private var chargesSeenAt = 0.0
+
+    /// 卡叠是否已经展开过；进这一页时展开一次，滑出屏幕再滑回来不重放。
+    @State private var hasOpenedFan = false
 
     /// 顶部模式切换：概览或日历。开合折叠屏时页面不重建，状态原样保留。
     @State private var pageMode: UserSubscriptionPageMode = .overview
@@ -161,6 +172,10 @@ struct UserSubscriptionListView: View {
         let isOffline: Bool
     }
 
+    init() {
+        _automaticEntries = Query(RecurringEntryNews.descriptor(now: .now, calendar: .current))
+    }
+
     var body: some View {
         let now = Date.now
         let today = TransactionDay.encode(now, calendar: calendar)
@@ -293,7 +308,11 @@ struct UserSubscriptionListView: View {
             if canImportScreenshots {
                 isScreenshotImportNew = FeatureNewMarkStore().isNew(.subscriptionScreenshotImport)
             }
+            revealRecentCharges()
         }
+        // 离开时算看过，回到「我的」正好看见图标上的红勾淡掉；
+        // 在这一页新加的订阅当天就记了一笔、看着的时候又补记了，也都算
+        .onDisappear { chargesSeenAt = Date.now.timeIntervalSince1970 }
         .subscriptionScreenshotImport(isPresented: $isScreenshotPickerPresented)
         .sheet(isPresented: $isLedgerCandidatesPresented, onDismiss: finishLedgerCandidates) {
             NavigationStack {
@@ -487,6 +506,7 @@ struct UserSubscriptionListView: View {
                             droppingItemID: droppingUpcomingItemID,
                             markedItemID: markedUpcomingItemID,
                             isRevealing: !revealingSubscriptionIDs.isEmpty || droppingUpcomingItemID != nil,
+                            hasOpened: $hasOpenedFan,
                             onOpenSubscription: { openDetail(for: $0) }
                         )
                         .id(Self.upcomingFanRowID)
@@ -1091,6 +1111,8 @@ struct UserSubscriptionListView: View {
             return
         }
 
+        // 新卡马上要落进来，卡叠不再自己展开一次
+        hasOpenedFan = true
         // 等弹层收下的余韵过去，视线落回页面
         try await Task.sleep(for: .milliseconds(120))
         let needsScrollBack = isOverviewScrolledDown
@@ -1149,6 +1171,72 @@ struct UserSubscriptionListView: View {
         droppingUpcomingItemID = nil
         try await Task.sleep(for: .milliseconds(2000))
         markedRowIDs.subtract(saved)
+    }
+
+    // MARK: 刚扣过费的
+
+    /// 进来时看上次之后有哪些订阅扣了费，指给用户看；从详情页返回时已经算看过，没有新的，不会重放。
+    private func revealRecentCharges() {
+        let now = Date.now
+        let charged = Set(RecurringEntryNews.chargedSubscriptions(
+            subscriptions,
+            entries: RecurringEntryNews.entries(from: automaticEntries),
+            seenAt: chargesSeenAt,
+            now: now,
+            calendar: calendar
+        ))
+        guard !charged.isEmpty, isShowingOverview else { return }
+        revealTask?.cancel()
+        revealTask = Task { await playChargeReveal(of: charged) }
+    }
+
+    /// 等推入的转场走完、卡叠展开，再给今天扣的那张描红写对勾，下面「全部订阅」里的行一起标红，停一会儿褪掉。
+    ///
+    /// 今天扣的那张本来就在卡叠最前面。没有卡叠、或者是前几天扣的时候只标下面的行，那一行可能不在屏幕里，滚过去。
+    ///
+    /// - Parameter charged: 刚扣过费的订阅。
+    private func playChargeReveal(of charged: Set<UUID>) async {
+        do {
+            try await Task.sleep(for: .milliseconds(reduceMotion ? 450 : 780))
+            let today = TransactionDay.encode(.now, calendar: calendar)
+            let mainCurrencyCode = ledgerCurrencyCode
+            let showsFan = UserSubscriptionListPresentation.showsUpcomingFan(subscriptions: subscriptions, today: today)
+            let items = showsFan
+                ? UserSubscriptionListPresentation.upcomingItems(
+                    subscriptions: subscriptions,
+                    today: today,
+                    ledgerCurrencyCode: mainCurrencyCode,
+                    latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) },
+                    locale: locale,
+                    calendar: calendar
+                )
+                : []
+            if let card = items.first(where: { $0.daysUntil == 0 && charged.contains($0.subscriptionID) }) {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.26)) {
+                    upcomingSelection = UserSubscriptionUpcomingSelection(item: card)
+                }
+                withAnimation(.easeOut(duration: 0.2)) {
+                    markedUpcomingItemID = card.id
+                }
+            } else if showsFan, let row = UserSubscriptionListPresentation.sorted(subscriptions, today: today)
+                .first(where: { charged.contains($0.id) && $0.phase(today: today) != .expired }) {
+                overviewScrollRequest = OverviewScrollRequest(target: .row(row.id))
+            }
+            markedRowIDs = charged
+            // 对勾写到一半时轻震，和首页新记一笔一样只震一下
+            try await Task.sleep(for: .milliseconds(300))
+            AppHaptics.play(.tap)
+            try await Task.sleep(for: .milliseconds(1700))
+            withAnimation(.easeOut(duration: 0.8)) {
+                markedUpcomingItemID = nil
+            }
+            try await Task.sleep(for: .milliseconds(1800))
+            markedRowIDs.subtract(charged)
+            // 宽屏两栏时「我的」一直在左边，这时图标上的红勾才淡掉
+            chargesSeenAt = Date.now.timeIntervalSince1970
+        } catch {
+            // 又加了一个订阅、这一次被取消：由新的一次收尾
+        }
     }
 
     /// 没有卡叠（在扣费的不到 4 个，免费版一直是这样），或者新订阅不在卡叠里（加的就是已取消的）：

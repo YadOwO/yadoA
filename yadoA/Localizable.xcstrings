@@ -39788,126 +39788,6 @@
         }
       }
     },
-    "membership.band.ends" : {
-      "comment" : "「我的」页会员栏：不再续费时，最后一格的标题，下面写到期日",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ends"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到期日"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到期日"
-          }
-        }
-      }
-    },
-    "membership.band.plan" : {
-      "comment" : "「我的」页会员栏：方案一格的标题，下面写年付或月付",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plan"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "方案"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "方案"
-          }
-        }
-      }
-    },
-    "membership.band.points" : {
-      "comment" : "「我的」页会员栏：每月会员点数一格的标题，下面写点数",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Member points"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会员点数"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會員點數"
-          }
-        }
-      }
-    },
-    "membership.band.points.afterSignIn" : {
-      "comment" : "「我的」页会员栏：未登录开通的会员，每月点数一格的标题，说明点数登录后才发到账号，下面写点数",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After sign-in"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录后到账"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入後到帳"
-          }
-        }
-      }
-    },
-    "membership.band.renews" : {
-      "comment" : "「我的」页会员栏：自动续费时，最后一格的标题，下面写下次续费日",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renews"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下次续费"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下次續訂"
-          }
-        }
-      }
-    },
     "membership.buy.month_format" : {
       "comment" : "开通按钮，%@ 是这次扣的钱",
       "extractionState" : "manual",
@@ -40504,6 +40384,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "免費版可以記 3 個訂閱"
+          }
+        }
+      }
+    },
+    "membership.line.afterSignIn" : {
+      "comment" : "「我的」页名字下面的会员一行：未登录开通的会员",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points after sign-in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点数登录后到账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點數登入後到帳"
+          }
+        }
+      }
+    },
+    "membership.line.ends" : {
+      "comment" : "「我的」页名字下面的会员一行：到期日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 到期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 到期"
+          }
+        }
+      }
+    },
+    "membership.line.renews" : {
+      "comment" : "「我的」页名字下面的会员一行：下次续费日",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 续费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 續訂"
           }
         }
       }
@@ -41896,30 +41848,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年繳"
-          }
-        }
-      }
-    },
-    "membership.points.unit" : {
-      "comment" : "会员卡上每月点数的单位",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "pts / month"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点 / 月"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點 / 月"
           }
         }
       }
@@ -47130,19 +47058,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Over budget"
+            "value" : "%@ over budget"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已花超"
+            "value" : "超了 %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已超支"
+            "value" : "超支 %@"
           }
         }
       }
@@ -47239,6 +47167,30 @@
         }
       }
     },
+    "profile.tools.recurring.news" : {
+      "comment" : "读屏念的：周期记账图标上有红勾",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New automatic entries"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有刚自动记的账"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有剛自動記的帳"
+          }
+        }
+      }
+    },
     "profile.tools.subscriptions.count" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47258,6 +47210,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 個"
+          }
+        }
+      }
+    },
+    "profile.tools.subscriptions.news" : {
+      "comment" : "读屏念的：订阅图标上有红勾",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New subscription charge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有订阅刚扣费"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有訂閱剛扣款"
           }
         }
       }
@@ -48421,6 +48397,78 @@
         }
       }
     },
+    "recurring.news.recent" : {
+      "comment" : "周期记账页最上面一组的标题：有前几天记的",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded recently: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近自动记了 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近自動記了 %@ 筆"
+          }
+        }
+      }
+    },
+    "recurring.news.rest" : {
+      "comment" : "周期记账页刚记过的以外那一组的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下來"
+          }
+        }
+      }
+    },
+    "recurring.news.today" : {
+      "comment" : "周期记账页最上面一组的标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded today: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天自动记了 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天自動記了 %@ 筆"
+          }
+        }
+      }
+    },
     "recurring.operation_failed" : {
       "comment" : "周期记账暂停、恢复或删除失败",
       "extractionState" : "manual",
@@ -48489,6 +48537,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下次 %@"
+          }
+        }
+      }
+    },
+    "recurring.row.recorded_count" : {
+      "comment" : "周期记账页一行的副行：一条规则一次补了好几笔",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded %@ times"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记了 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記了 %@ 筆"
           }
         }
       }
@@ -65721,6 +65793,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "簽到和禮包"
+          }
+        }
+      }
+    },
+    "developer.profile.replayIcons" : {
+      "comment" : "开发页：图标当作上个月看过，自动记的账当作没看过",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay Me Tab Icons"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「我的」页图标重新动一遍"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「我的」頁圖示重新動一遍"
           }
         }
       }
