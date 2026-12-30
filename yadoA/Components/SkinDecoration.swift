@@ -74,10 +74,12 @@ private struct NewYearBoxDecoration: ViewModifier {
             let isPickerStacked = locale.language.languageCode != .chinese && width < 430
             return isPickerStacked ? width - NewYear2027Sign.size.width - 40 : (width - NewYear2027Sign.size.width) / 2
         case .homeSummary, .accountsSummary, .profileAvatar:
-            // 芽站在标题的左边，离右上角的按钮也远。启动页上有胶带，站在胶带后面；没有胶带时框离标题更近，再往左一点
+            // 芽站在标题的左边，离右上角的按钮也远。启动页上有胶带，iOS 26 起站在胶带后面，更早的系统可能略压到胶带；没有胶带时框离标题更近，再往左一点
             let inset = boxInsets.top > 0 ? StartPageDecorationLayout.tapeLeading + StartPageDecorationLayout.tapeWidth + 2 : 36
             // iOS 26 之前的标题栏矮 10pt，标题离框更近，再让开一点
             if #available(iOS 26, *) { return inset }
+            // 英文月份标题宽，旧系统的启动页上再往左挪、站到胶带上：压着胶带也比碰到标题好
+            if placement == .homeSummary, boxInsets.top > 0, locale.language.languageCode != .chinese { return 50 }
             return inset - 10
         }
     }

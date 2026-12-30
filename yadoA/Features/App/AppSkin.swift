@@ -103,7 +103,7 @@ final class AppSkinStore {
         else { return }
         guard latest != setting else { return }
         defaults.set(try? JSONEncoder().encode(latest), forKey: Self.storageKey)
-        // 页面已经在屏幕上了，框上面多留的位置慢慢让出来，不跳一下
+        // 页面已经在屏幕上了，装饰的变化做个过渡，不突然跳出来
         withAnimation(.smooth(duration: 0.35)) {
             setting = latest
         }

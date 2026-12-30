@@ -128,7 +128,7 @@ struct HomeOverviewHeader: View {
             }
         }
         .padding(.horizontal, 20)
-        // 框顶上留给胶带、会员印；有皮肤时再多留一点，给框顶的装饰和印上的帽子
+        // 框顶上的 8pt 留给胶带、会员印；节日装饰只叠在上面，不另外占地方
         .padding(.top, 8)
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
