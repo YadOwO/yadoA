@@ -47,9 +47,13 @@ final class PrivacyAgreementUITests: XCTestCase {
         XCTAssertTrue(app.buttons["profile-offline-agree"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["profile-sign-in"].exists)
         XCTAssertFalse(app.buttons["profile-ai-points"].exists)
-        XCTAssertFalse(app.buttons["profile-sync"].exists)
         XCTAssertFalse(app.buttons["profile-feedback"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["voice-mic"].firstMatch.exists)
+
+        // 「数据与同步」离线也能进，备份照常用，只是没有要联网的云端同步
+        app.buttons["profile-data-settings"].tap()
+        XCTAssertTrue(app.buttons["account-management-export-data"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["profile-sync"].exists)
     }
 
     @MainActor

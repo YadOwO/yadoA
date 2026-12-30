@@ -1971,19 +1971,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You've been signed out, but data on this device couldn't be erased. You can reset it in Settings."
+            "value" : "You've been signed out, but data on this device couldn't be erased. You can erase it in Profile → Data & Sync."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已退出登录，但本机账本没能清除，可以在设置里重置数据。"
+            "value" : "已退出登录，但本机账本没能清除，可以在「我的 → 数据与同步」里清除。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已登出，但本機帳本沒能清除，可以在設定裡重設資料。"
+            "value" : "已登出，但本機帳本沒能清除，可以在「我的 → 資料與同步」裡清除。"
           }
         }
       }
@@ -5412,19 +5412,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restored the wrong backup? You can undo it within %lld days in Profile → Data."
+            "value" : "Restored the wrong backup? You can undo it within %lld days in Profile → Data & Sync."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果恢复错了，%lld 天内可以在「我的 → 数据」里撤销。"
+            "value" : "如果恢复错了，%lld 天内可以在「我的 → 数据与同步」里撤销。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果回復錯了，%lld 天內可以在「我的 → 資料」裡還原。"
+            "value" : "如果回復錯了，%lld 天內可以在「我的 → 資料與同步」裡還原。"
           }
         }
       }
@@ -16000,30 +16000,6 @@
         }
       }
     },
-    "auth.section.title" : {
-      "comment" : "「我的」页已登录时的账号分组标题",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account & Sign-In"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账号与登录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "帳號與登入"
-          }
-        }
-      }
-    },
     "auth.sign_in.action" : {
       "comment" : "「我的」页头未登录时的登录入口按钮",
       "extractionState" : "manual",
@@ -16247,19 +16223,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn on sync in Settings after signing in. Until then, your ledger stays on this device."
+            "value" : "Turn on sync in Profile after signing in. Until then, your ledger stays on this device."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录后可在设置中开启同步，开启前账本只保存在本机"
+            "value" : "登录后可在「我的」中开启同步，开启前账本只保存在本机"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入後可在設定中開啟同步，開啟前帳本只儲存在本機"
+            "value" : "登入後可在「我的」中開啟同步，開啟前帳本只儲存在本機"
           }
         }
       }
@@ -20899,19 +20875,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Within %@ days you can undo it in Settings › Data › Undo Last Import. Only this import is removed; entries you add yourself stay."
+            "value" : "Within %@ days you can undo it in Data & Sync › Undo Last Import. Only this import is removed; entries you add yourself stay."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 天内可以在「设置 › 数据 › 撤销上次导入」撤回，只撤这次导入的，之后自己记的账不受影响。"
+            "value" : "%@ 天内可以在「数据与同步 › 撤销上次导入」撤回，只撤这次导入的，之后自己记的账不受影响。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 天內可以在「設定 › 資料 › 還原上次匯入」撤回，只撤這次匯入的，之後自己記的帳不受影響。"
+            "value" : "%@ 天內可以在「資料與同步 › 還原上次匯入」撤回，只撤這次匯入的，之後自己記的帳不受影響。"
           }
         }
       }
@@ -31178,19 +31154,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can revoke this at any time in Profile → Data Linking. The valuation data on this device is cleared when you do."
+            "value" : "You can revoke this at any time in Profile → Data & Sync → Data Linking. The valuation data on this device is cleared when you do."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "随时可以在「我的 → 数据联动」里取消授权。取消后，这台设备上的估值数据会被清掉。"
+            "value" : "随时可以在「我的 → 数据与同步 → 数据联动」里取消授权。取消后，这台设备上的估值数据会被清掉。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隨時可以在「我的 → 資料連動」裡取消授權。取消後，這台裝置上的估值資料會被清掉。"
+            "value" : "隨時可以在「我的 → 資料與同步 → 資料連動」裡取消授權。取消後，這台裝置上的估值資料會被清掉。"
           }
         }
       }
@@ -38911,19 +38887,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There’s no valuation to show right now. Authorization may have been revoked, or the data hasn’t loaded yet. Check Profile → Data Linking."
+            "value" : "There’s no valuation to show right now. Authorization may have been revoked, or the data hasn’t loaded yet. Check Profile → Data & Sync → Data Linking."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这里暂时没有可显示的估值：可能已经取消授权，或者还没取到数据。可以到「我的 → 数据联动」里看看。"
+            "value" : "这里暂时没有可显示的估值：可能已经取消授权，或者还没取到数据。可以到「我的 → 数据与同步 → 数据联动」里看看。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這裡暫時沒有可顯示的估值：可能已經取消授權，或者還沒取到資料。可以到「我的 → 資料連動」裡看看。"
+            "value" : "這裡暫時沒有可顯示的估值：可能已經取消授權，或者還沒取到資料。可以到「我的 → 資料與同步 → 資料連動」裡看看。"
           }
         }
       }
@@ -44926,19 +44902,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your ledger stays on this device for now. You can turn on sync later in Settings."
+            "value" : "Your ledger stays on this device for now. You can turn on sync later in Profile."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "账本先存在本机，以后可以在设置里再打开同步。"
+            "value" : "账本先存在本机，以后可以在「我的」里再打开同步。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "帳本先存在本機，以後可以在設定裡再開啟同步。"
+            "value" : "帳本先存在本機，以後可以在「我的」裡再開啟同步。"
           }
         }
       }
@@ -44974,19 +44950,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can turn it off or delete your cloud data anytime in Settings."
+            "value" : "You can turn it off or delete your cloud data anytime in Profile."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以后可以在设置里随时关闭，也可以删除云端数据。"
+            "value" : "以后可以在「我的」里随时关闭，也可以删除云端数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以後可以在設定裡隨時關閉，也可以刪除雲端資料。"
+            "value" : "以後可以在「我的」裡隨時關閉，也可以刪除雲端資料。"
           }
         }
       }
@@ -46569,29 +46545,6 @@
         }
       }
     },
-    "profile.local_data" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data stored on this device"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据保存在此设备"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料儲存在此裝置"
-          }
-        }
-      }
-    },
     "profile.offline.agree" : {
       "comment" : "「我的」页离线说明下的按钮，点后重新弹出「要联网吗」小卡",
       "extractionState" : "manual",
@@ -46985,52 +46938,6 @@
         }
       }
     },
-    "profile.section.bookkeeping" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bookkeeping"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记账"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記帳"
-          }
-        }
-      }
-    },
-    "profile.section.data" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料"
-          }
-        }
-      }
-    },
     "profile.show_amounts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47077,30 +46984,6 @@
         }
       }
     },
-    "profile.sync_on" : {
-      "comment" : "「我的」页头副标题：当前账号已开启云端同步",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cloud sync is on"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已开启云端同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開啟雲端同步"
-          }
-        }
-      }
-    },
     "profile.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47120,6 +47003,213 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的"
+          }
+        }
+      }
+    },
+    "profile.tools.bills.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月 %@ 笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月 %@ 筆"
+          }
+        }
+      }
+    },
+    "profile.tools.bills.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None this month"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月还没记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本月還沒記"
+          }
+        }
+      }
+    },
+    "profile.tools.budget.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没设"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒設"
+          }
+        }
+      }
+    },
+    "profile.tools.budget.over" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over budget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已花超"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已超支"
+          }
+        }
+      }
+    },
+    "profile.tools.budget.used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用了 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用了 %@"
+          }
+        }
+      }
+    },
+    "profile.tools.checkIn.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points every day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天领点数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天領點數"
+          }
+        }
+      }
+    },
+    "profile.tools.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有"
+          }
+        }
+      }
+    },
+    "profile.tools.recurring.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ set up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 条"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 筆"
+          }
+        }
+      }
+    },
+    "profile.tools.subscriptions.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ active"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 个"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 個"
           }
         }
       }
@@ -49455,6 +49545,190 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記帳幣別"
+          }
+        }
+      }
+    },
+    "settings.bookkeeping.section.assist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record Faster"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帮你记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幫你記"
+          }
+        }
+      }
+    },
+    "settings.bookkeeping.section.ledger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本"
+          }
+        }
+      }
+    },
+    "settings.bookkeeping.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookkeeping"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记账设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記帳設定"
+          }
+        }
+      }
+    },
+    "settings.data.row.local" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅存本机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅存本機"
+          }
+        }
+      }
+    },
+    "settings.data.row.synced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync is on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步已开启"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步已開啟"
+          }
+        }
+      }
+    },
+    "settings.data.section.backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備份"
+          }
+        }
+      }
+    },
+    "settings.data.section.files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import & Excel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入与表格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入與表格"
+          }
+        }
+      }
+    },
+    "settings.data.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data & Sync"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据与同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料與同步"
           }
         }
       }
@@ -58338,19 +58612,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To sync with this account, first erase this device's data in Profile → Erase all data."
+            "value" : "To sync with this account, first erase this device's data in Profile → Data & Sync → Erase all data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要用当前账号同步，请先在「我的 → 清除所有数据」里清除本机数据。"
+            "value" : "要用当前账号同步，请先在「我的 → 数据与同步 → 清除所有数据」里清除本机数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要用目前的帳號同步，請先在「我的 → 清除所有資料」裡清除本機資料。"
+            "value" : "要用目前的帳號同步，請先在「我的 → 資料與同步 → 清除所有資料」裡清除本機資料。"
           }
         }
       }

@@ -71,7 +71,7 @@ final class yadoAUITests: XCTestCase {
     func testDefaultAccountSelectionCanAddFirstAccount() throws {
         let app = launchIsolatedAppInEnglish()
         app.tabBars.buttons["Profile"].tap()
-        app.buttons["profile-settings"].tap()
+        app.buttons["profile-bookkeeping-settings"].tap()
         let defaultAccount = app.buttons["profile-default-account"]
         XCTAssertTrue(defaultAccount.waitForExistence(timeout: 3))
         defaultAccount.tap()
@@ -89,7 +89,7 @@ final class yadoAUITests: XCTestCase {
         amountField.typeText("40")
         app.buttons["account-creation-save"].tap()
 
-        // 保存后两层 sheet 都关闭，回到设置页并显示新默认账户。
+        // 保存后两层 sheet 都关闭，回到记账设置页并显示新默认账户。
         XCTAssertTrue(defaultAccount.waitForExistence(timeout: 3))
         XCTAssertFalse(addButton.exists)
         XCTAssertFalse(defaultAccount.label.contains("No valid default account"))

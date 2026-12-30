@@ -274,8 +274,11 @@ private struct MembershipAvatarMark: ViewModifier {
     /// 墨圈画到哪儿了（0 没画，1 画完）；这次启动里播过时一出现就是画完的。
     @State private var ringProgress: CGFloat = MembershipMarkPlayback.hasPlayed(.profileAvatar) ? 1 : 0
 
-    /// 墨圈离头像边缘的距离。
-    private static let ringGap: CGFloat = 10
+    /// 墨圈离头像边缘的距离，跟着头像大小走。
+    private var ringGap: CGFloat { avatarSize * 0.1 }
+
+    /// 会员印的边长；头像小的时候也不小于 26pt，再小就看不清印面。
+    private var sealSize: CGFloat { max(26, avatarSize / 3) }
 
     func body(content: Content) -> some View {
         content
@@ -284,7 +287,7 @@ private struct MembershipAvatarMark: ViewModifier {
                     HandDrawnRing(seed: "profile.avatar.ring".handDrawnSeed)
                         .trim(from: 0, to: ringProgress)
                         .stroke(Color.primary.opacity(0.55), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                        .frame(width: avatarSize + Self.ringGap * 2, height: avatarSize + Self.ringGap * 2)
+                        .frame(width: avatarSize + ringGap * 2, height: avatarSize + ringGap * 2)
                         .accessibilityHidden(true)
                         // 会员页开着时先不画，等收起后和印一起出现
                         .task(id: MembershipStampHold.shared.isHolding) {
@@ -297,13 +300,13 @@ private struct MembershipAvatarMark: ViewModifier {
                 if isShown {
                     // 和右下角的铅笔角标一样大，左右对称
                     MembershipSeal(
-                        size: 32,
+                        size: sealSize,
                         seed: "profile.avatar.seal".handDrawnSeed,
                         angle: -10,
                         placement: .profileAvatar,
                         delay: .milliseconds(520)
                     )
-                    .offset(x: -12, y: 6)
+                    .offset(x: -10, y: 4)
                     // 页头下面有「芽豆账本会员」一行，读屏不用再念一遍
                     .accessibilityHidden(true)
                 }
@@ -343,8 +346,8 @@ extension View {
         }
         Circle()
             .fill(Color.primary)
-            .frame(width: 96, height: 96)
-            .membershipAvatarMark(isShown: true, avatarSize: 96)
+            .frame(width: 72, height: 72)
+            .membershipAvatarMark(isShown: true, avatarSize: 72)
     }
     .padding(40)
     .paperPage()

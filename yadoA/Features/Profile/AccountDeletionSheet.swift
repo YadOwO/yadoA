@@ -298,7 +298,7 @@ struct AccountDeletionSheet: View {
         .accessibilityIdentifier("account-deletion-progress")
     }
 
-    /// 服务端已删除：账号已注销、已退出登录；本机账本没清掉时说明可以在设置里重置。
+    /// 服务端已删除：账号已注销、已退出登录；本机账本没清掉时说明可以在「数据与同步」页清除。
     ///
     /// - Parameter outcome: `.completed` 或 `.localCleanupFailed`。
     private func finishedContent(_ outcome: AccountDeletionOutcome) -> some View {
@@ -871,7 +871,7 @@ enum AccountDeletionOutcome: Equatable {
     /// 全部完成：服务端已删除，本机数据已按选择处理，退出登录。
     case completed
 
-    /// 服务端已删除，但本机数据没清掉；账号已经不存在，仍退出登录，提示可以在设置里重置数据。
+    /// 服务端已删除，但本机数据没清掉；账号已经不存在，仍退出登录，提示可以在「数据与同步」页清除。
     case localCleanupFailed
 
     /// 服务端没删完：本机数据和登录状态不变（登录已失效的除外），提示原因并可重试。
