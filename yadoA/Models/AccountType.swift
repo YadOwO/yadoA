@@ -43,6 +43,13 @@ nonisolated enum AccountLocalization {
         return value.replacingOccurrences(of: appNamePlaceholder, with: appName)
     }
 
+    /// 指定语言环境下界面用的语言，和 `string(_:locale:)` 取的是同一种，例如 `zh-Hans`、`zh-Hant`、`en`。
+    ///
+    /// 给不在字符串目录里、自带几种语言的名称（服务端下发的机构）选语言用。
+    static func language(for locale: Locale) -> String {
+        bundle(for: locale).bundleURL.deletingPathExtension().lastPathComponent
+    }
+
     /// 查找并缓存指定语言环境对应的资源包。
     private static func bundle(for locale: Locale) -> Bundle {
         let cacheKey = locale.identifier as NSString
@@ -295,6 +302,12 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
     /// Asset Catalog 中的可选品牌图片名称。
     let brandImageName: String?
 
+    /// 服务端下发的机构，名称取自它；App 自带的模板为 nil。
+    let institution: AccountInstitution?
+
+    /// 要从服务端下载的 logo 文件名，图片在 `AccountInstitutionCatalog`；用 App 自带的图、没有 logo 时为 nil。
+    let logoFile: String?
+
     /// 当前语言环境下的模板名称。
     var name: String {
         name(locale: .current)
@@ -313,19 +326,46 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
         self.nameLocalizationKey = nameLocalizationKey
         self.symbolName = symbolName
         self.brandImageName = brandImageName
+        institution = nil
+        logoFile = nil
+    }
+
+    /// 由服务端下发的机构创建模板：名称取自机构，logo 和 App 自带的不一样时用下载的，下载到之前先用自带的。
+    ///
+    /// - Parameters:
+    ///   - institution: 下发的机构。
+    ///   - accountType: 模板所属的账户类型，是机构支持的其中一种。
+    init(institution: AccountInstitution, accountType: AccountType) {
+        let id = "\(accountType.rawValue).\(institution.code)"
+        let builtIn = AccountTemplate.builtInTemplate(id: id)
+        self.id = id
+        self.accountType = accountType
+        nameLocalizationKey = builtIn?.nameLocalizationKey ?? "account.template.institution.\(institution.code)"
+        symbolName = builtIn?.symbolName ?? (institution.isBank ? "building.columns.fill" : accountType.symbolName)
+        brandImageName = builtIn?.brandImageName
+        logoFile = institution.logo.flatMap { AccountBundledLogos.files.contains($0) ? nil : $0 }
+        self.institution = institution
     }
 
     /// 解析指定语言环境下的模板名称。
     func name(locale: Locale) -> String {
-        AccountLocalization.string(nameLocalizationKey, locale: locale)
+        guard let names = institution?.names else {
+            return AccountLocalization.string(nameLocalizationKey, locale: locale)
+        }
+        return switch AccountLocalization.language(for: locale) {
+        case "zh-Hans": names.simplified
+        case "zh-Hant": names.traditional
+        default: names.english
+        }
     }
 
     /// 是否是银行：同一家银行常常既有储蓄卡又有信用卡，账户名称要带上卡种才分得清，见 `Account.displayName`。
     ///
     /// 大陆和海外银行的模板名称键都是 `account.template.bank.<代码>`（含「其他银行」）；
     /// 只发信用卡或做先买后付的机构（花呗、白条、Amex 等）用 `account.template.credit.<代码>`，不算银行，名称不带卡种。
+    /// 服务端下发的机构看它自己写的。
     var isBank: Bool {
-        nameLocalizationKey.hasPrefix("account.template.bank.")
+        institution?.isBank ?? nameLocalizationKey.hasPrefix("account.template.bank.")
     }
 
     /// 按编号找账户用的模板，并要求模板和账户类型一致，避免过期或损坏的编号配错机构。

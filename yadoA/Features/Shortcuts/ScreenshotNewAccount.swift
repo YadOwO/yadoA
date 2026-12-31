@@ -28,11 +28,13 @@ nonisolated struct ScreenshotNewAccount: Equatable, Sendable {
     ///   - paymentMethod: 截图里的付款方式；页面没写时为 nil。
     ///   - wallet: 看颜色认出的钱包，页面没写付款方式时才看。
     ///   - candidates: 能记进去的账户。
+    ///   - extraCards: 识别规则里没有的银行（服务端下发的机构），key 是完整的模板编号，例如 `debitCard.psbc`。
     /// - Returns: 能照着建的账户；账本里有了，或认不出是什么时为 nil。
     static func detect(
         paymentMethod: String?,
         wallet: ScreenshotWallet?,
-        in candidates: [ScreenshotAccountCandidate]
+        in candidates: [ScreenshotAccountCandidate],
+        extraCards: [ScreenshotRules.Group] = []
     ) -> ScreenshotNewAccount? {
         guard let paymentMethod else {
             guard let wallet, !candidates.contains(where: { wallet.isAccount($0) }) else { return nil }
@@ -59,11 +61,21 @@ nonisolated struct ScreenshotNewAccount: Equatable, Sendable {
         guard isBank || isCredit || isDebit || digits != nil else { return nil }
         let code = rules.banks.first { bank in bank.keywords.contains { base.contains($0) } }?.key
         let types = isCredit ? ["creditCard"] : isDebit ? ["debitCard"] : ["debitCard", "creditCard"]
-        let templateIDs = types.map { "\($0).\(code ?? "other")" }
+        // 这家只有储蓄卡、截图写着信用卡时对不上，照旧建成「其他银行」
+        let knownIDs: [String] = if let code {
+            types.map { "\($0).\(code)" }
+        } else {
+            types.compactMap { type in
+                extraCards.first { card in
+                    card.key.hasPrefix("\(type).") && card.keywords.contains { base.contains($0) }
+                }?.key
+            }
+        }
+        let templateIDs = knownIDs.isEmpty ? types.map { "\($0).other" } : knownIDs
         let hasAccount = candidates.contains { candidate in
             // 「其他银行」不止一家，不能靠模板认
             ScreenshotAccountMatcher.couldBeCard(
-                candidate, named: base, templateIDs: code == nil ? [] : templateIDs, lastFourDigits: digits
+                candidate, named: base, templateIDs: knownIDs, lastFourDigits: digits
             )
         }
         guard !hasAccount else { return nil }
@@ -72,7 +84,7 @@ nonisolated struct ScreenshotNewAccount: Equatable, Sendable {
             templateIDs: templateIDs,
             isCard: true,
             lastFourDigits: digits,
-            note: code == nil ? String(base.prefix(30)) : nil
+            note: knownIDs.isEmpty ? String(base.prefix(30)) : nil
         )
     }
 }

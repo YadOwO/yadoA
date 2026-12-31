@@ -265,7 +265,8 @@ enum AccountListPresentation {
             icon: AccountIconPresentation(
                 brandImageName: template?.brandImageName,
                 symbolName: template?.symbolName ?? accountType?.symbolName ?? "questionmark.circle.fill",
-                tint: accountType?.tint ?? .secondary
+                tint: accountType?.tint ?? .secondary,
+                logoFile: template?.logoFile
             )
         )
     }

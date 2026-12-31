@@ -85,8 +85,8 @@ nonisolated enum AppRegion {
     #if DEBUG
     /// 是否在跑测试：单元测试的宿主进程会载入 XCTest、带 `XCTestConfigurationFilePath`，
     /// UI 测试和截图启动带 `--ui-testing-in-memory`。
-    /// 这时忽略开发页留下的模拟地区，测试结果不受开发者本机设置影响。
-    private static var isRunningTests: Bool {
+    /// 这时忽略开发页留下的模拟地区，也不用下载过的机构名单（`AccountInstitutionCatalog`），测试结果不受开发者本机设置影响。
+    static var isRunningTests: Bool {
         let processInfo = ProcessInfo.processInfo
         return processInfo.environment["XCTestConfigurationFilePath"] != nil
             || NSClassFromString("XCTestCase") != nil
