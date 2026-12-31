@@ -15258,6 +15258,30 @@
         }
       }
     },
+    "announcement.gift.hint" : {
+      "comment" : "首页汇总框底下的小纸条：公告送的礼物弹过、还没领，右边是「领取」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have an unclaimed gift"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一份礼物还没领"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一份禮物還沒領"
+          }
+        }
+      }
+    },
     "announcement.gift.membership" : {
       "comment" : "公告礼物：送的会员天数",
       "extractionState" : "manual",

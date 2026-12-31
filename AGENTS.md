@@ -112,6 +112,7 @@
 
 - 管理后台（yado_console「公告」）发布、存在 yado_hub，打开 App 时弹出：新功能、通知、祝福、礼物。代码在 `Features/Announcements/`，版式照 `docs/prototypes/2026-12-23-announcement.html`。
 - 一次打开最多弹一个：需要更新（426）> 公告 >「发现新版本」> 截图记账介绍。新加启动后自己弹的东西，要先看 `AnnouncementStore.shared` 的 `isDeciding` 和 `hasPresentedThisVisit`。
+- 每条只自己弹一次。带礼物的没领就关掉时，收进首页汇总框底下的小纸条（`AnnouncementStore.unclaimedGift`），点了重新打开，领到或结束为止；点「×」只收起今天。
 - 新功能用公告介绍，不再为某个功能单独写一次性的介绍弹层。
 - 「去看看」能打开的页面在 `AnnouncementPage`，新加时同步 yado_console 的 `APP_PAGES`，写明从哪个版本开始支持。
 - 礼物里送的会员只有会员功能，不带每月点数（那是订阅时额外送的），要送点数单独填；正在订阅的人天数先存着（`savedGiftDays`），订阅结束后由 yado_ai 接上，App 不自己算。

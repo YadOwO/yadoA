@@ -166,28 +166,80 @@ struct AnnouncementTests {
         #expect(await open(makeStore(newUserDefaults, version: "1.10"), api) == "下一个")
     }
 
-    @Test("没领的礼物隔天再提醒，一共三次；领到后不再弹")
-    func giftRemindsUntilClaimed() async throws {
+    @Test("礼物只弹一次；没领就关掉的收进小纸条，点纸条能再打开，领到后纸条收起")
+    func unclaimedGiftMovesToHint() async throws {
+        let defaults = try makeDefaults()
+        let store = makeStore(defaults)
+        let api = FakeAPI()
+        api.items = [Self.notice, Self.gift]
+        #expect(await open(store, api, userID: "u1") == "通知")
+        leave(store)
+        // 还没弹过的礼物不写在纸条上，先弹
+        #expect(store.unclaimedGift == nil)
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        // 弹着的时候纸条先不出来
+        #expect(store.unclaimedGift == nil)
+        leave(store)
+        #expect(store.unclaimedGift?.id == Self.gift.id)
+
+        // 过几天、重启后都不再弹，纸条还在
+        let later = Self.now + 86_400 * 5
+        let restarted = makeStore(defaults)
+        #expect(restarted.unclaimedGift == nil)
+        #expect(await open(restarted, api, userID: "u1", at: later) == nil)
+        #expect(restarted.unclaimedGift?.id == Self.gift.id)
+
+        restarted.reopenUnclaimedGift()
+        let presented = try #require(restarted.presented)
+        restarted.markShown(presented, now: later)
+        #expect(presented.announcement.id == Self.gift.id)
+        #expect(restarted.hasPresentedThisVisit)
+        // 从纸条打开的，纸条留在原处
+        #expect(restarted.unclaimedGift?.id == Self.gift.id)
+        let result = try await restarted.claim(presented)
+        #expect(result.points == 60)
+        #expect(restarted.unclaimedGift == nil)
+        leave(restarted)
+        #expect(await open(restarted, api, userID: "u1", at: later + 86_400) == nil)
+        #expect(restarted.unclaimedGift == nil)
+    }
+
+    @Test("服务器不再给的礼物，纸条跟着收起；换了账号各看各的")
+    func hintFollowsServerAndAccount() async throws {
         let store = makeStore(try makeDefaults())
         let api = FakeAPI()
         api.items = [Self.gift]
-        let day: TimeInterval = 24 * 60 * 60
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        store.presented = nil
+        #expect(store.unclaimedGift?.id == Self.gift.id)
+
+        // 这次已经弹过，换账号不再弹；u2 没看过这份，纸条也不写
+        #expect(await open(store, api, userID: "u2") == nil)
+        #expect(store.unclaimedGift == nil)
+        #expect(await open(store, api, userID: "u1") == nil)
+        #expect(store.unclaimedGift?.id == Self.gift.id)
+
+        leave(store)
+        api.items = []
+        #expect(await open(store, api, userID: "u1", at: Self.now + 86_400) == nil)
+        #expect(store.unclaimedGift == nil)
+    }
+
+    @Test("没登录时从纸条点「登录后领取」：这个账号以前弹过也再弹一次")
+    func reopenedGiftShowsAfterSignIn() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift]
         #expect(await open(store, api, userID: "u1") == "礼物")
         leave(store)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day / 2) == nil)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day) == "礼物")
+        #expect(await open(store, api) == "礼物")
         leave(store)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day * 2) == "礼物")
-        leave(store)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day * 3) == nil)
-
-        // 另一个账号各记各的；领到后就不再提醒
-        #expect(await open(store, api, userID: "u2", at: Self.now + day * 3) == "礼物")
-        let presented = try #require(store.presented)
-        let result = try await store.claim(presented)
-        #expect(result.points == 60)
-        leave(store)
-        #expect(await open(store, api, userID: "u2", at: Self.now + day * 9) == nil)
+        #expect(await open(store, api) == nil)
+        store.reopenUnclaimedGift()
+        #expect(store.presented != nil)
+        store.allowPresentingAfterSignIn()
+        store.presented = nil
+        #expect(await open(store, api, userID: "u1") == "礼物")
     }
 
     @Test("没登录时看过礼物，点「登录后领取」，登录后马上再弹")
@@ -290,6 +342,8 @@ struct AnnouncementTests {
         api.claimError = .ended
         await #expect(throws: AnnouncementClaimError.ended) { try await store.claim(presented) }
         leave(store)
+        // 已经结束的也不留在纸条上
+        #expect(store.unclaimedGift == nil)
         #expect(await open(store, api, userID: "u1", at: Self.now + 86_400 * 2) == nil)
     }
 
@@ -329,7 +383,8 @@ struct AnnouncementTests {
         store.report(.primary, for: presented)
         let result = try await store.claim(presented)
         #expect(result.points == 60)
-        #expect(store.canShow(presented.announcement, userID: nil, now: Self.now))
+        #expect(store.canShow(presented.announcement, userID: nil))
+        #expect(store.unclaimedGift == nil)
     }
 
     @Test("到账的轻提示：点数只写单独送的；正在订阅的写天数先存着；只送会员时不提点数")

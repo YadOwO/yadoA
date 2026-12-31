@@ -2,6 +2,9 @@ import SwiftUI
 
 /// 记账页汇总框下面的那一句提醒；几样都有时只写一样，由 `HomeView` 决定写哪样。
 enum HomeTopHint {
+    /// 公告送的礼物弹过、还没领，见 `AnnouncementStore.unclaimedGift`。
+    case announcementGift
+
     /// 「记账礼包到了」。
     case ledgerGift(AICheckInGift)
 
@@ -23,6 +26,9 @@ struct HomeTopHintRow: View {
     /// 是否写在纸条上：图标小一点，高度跟着文字走。
     let isCompact: Bool
 
+    /// 点了「有一份礼物还没领」：重新打开那条公告。
+    let onOpenAnnouncementGift: () -> Void
+
     /// 点了「记账礼包到了」：打开礼包。
     let onOpenLedgerGift: (AICheckInGift) -> Void
 
@@ -42,6 +48,15 @@ struct HomeTopHintRow: View {
     @ViewBuilder
     private var content: some View {
         switch hint {
+        case .announcementGift:
+            HomeGiftHintRow(
+                tier: .ledger,
+                titleKey: "announcement.gift.hint",
+                actionKey: "announcement.gift.claim",
+                isCompact: isCompact,
+                onOpen: onOpenAnnouncementGift
+            )
+            .accessibilityIdentifier("home-announcement-gift")
         case let .ledgerGift(gift):
             LedgerGiftHomeHintRow(gift: gift, isCompact: isCompact) { onOpenLedgerGift(gift) }
         case let .beanShelf(hint):
@@ -56,6 +71,54 @@ struct HomeTopHintRow: View {
                 isCompact: isCompact
             )
         }
+    }
+}
+
+/// 有礼物可以拿的那一行，和豆架那一行一致：小礼盒、衬线字、右边带下划线的「开启」或「领取」。
+struct HomeGiftHintRow: View {
+    @Environment(\.locale) private var locale
+
+    /// 礼盒画成哪一档的颜色。
+    let tier: AICheckInGiftTier
+
+    /// 那一句话的文案键。
+    let titleKey: String
+
+    /// 右边那个词的文案键。
+    let actionKey: String
+
+    /// 是否写在汇总框底下的纸条上：礼盒小一点，高度跟着文字走。
+    var isCompact = false
+
+    /// 点了这一行。
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 10) {
+                CheckInGiftBox(tier: tier)
+                    .frame(width: isCompact ? 20 : 32, height: isCompact ? 20 : 32)
+                Text(text(titleKey))
+                    .font(.system(.subheadline, design: .serif, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text(text(actionKey))
+                    .font(.footnote)
+                    .underline()
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
+            // 纸条矮，上下多出一截可点
+            .contentShape(.interaction, Rectangle().inset(by: isCompact ? -12 : 0))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(text(titleKey))
+    }
+
+    /// 按应用当前语言解析文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
     }
 }
 

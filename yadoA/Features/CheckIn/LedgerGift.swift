@@ -240,10 +240,8 @@ nonisolated enum LedgerGiftHomeHint {
     #endif
 }
 
-/// 首页那一行的样子，和豆架那一行一致：小礼盒、衬线字、右边「开启」。
+/// 首页「记账礼包到了　开启」那一行，样子见 `HomeGiftHintRow`。
 struct LedgerGiftHomeHintRow: View {
-    @Environment(\.locale) private var locale
-
     /// 能开的记账礼包。
     let gift: AICheckInGift
 
@@ -254,35 +252,17 @@ struct LedgerGiftHomeHintRow: View {
     let onOpen: () -> Void
 
     var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: 10) {
-                CheckInGiftBox(tier: gift.tier)
-                    .frame(width: isCompact ? 20 : 32, height: isCompact ? 20 : 32)
-                Text(text("home.ledgerGift.hint"))
-                    .font(.system(.subheadline, design: .serif, weight: .semibold))
-                    .foregroundStyle(Color.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Text(text("checkIn.gift.open"))
-                    .font(.footnote)
-                    .underline()
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
-            // 纸条矮，上下多出一截可点
-            .contentShape(.interaction, Rectangle().inset(by: isCompact ? -12 : 0))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(text("home.ledgerGift.hint"))
+        HomeGiftHintRow(
+            tier: gift.tier,
+            titleKey: "home.ledgerGift.hint",
+            actionKey: "checkIn.gift.open",
+            isCompact: isCompact,
+            onOpen: onOpen
+        )
         .accessibilityIdentifier("home-ledger-gift")
         // 开完上个月的礼包后，同一行会换成这个月的，它要重新开始自己的三天计时
         .onChange(of: gift.checkInDate, initial: true) { _, month in
             LedgerGiftHomeHint.markShown(month: month)
         }
-    }
-
-    /// 按应用当前语言解析文案。
-    private func text(_ key: String) -> String {
-        AccountLocalization.string(key, locale: locale)
     }
 }
