@@ -57,7 +57,7 @@ final class SmallLedgerShelf {
 }
 
 /// 一句话要记到哪本：发出这句话时定下来，处理期间翻到别的本子也不变。
-struct VoiceLedgerTarget: Equatable, Sendable {
+nonisolated struct VoiceLedgerTarget: Equatable, Sendable {
     /// 小账本的 UUID；`nil` 是日常。
     var id: UUID?
 

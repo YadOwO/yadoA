@@ -1025,6 +1025,8 @@ extension BackupFile {
         case recurringRules
         case subscriptions
         case budgets
+        case smallLedgers
+        case smallLedgerLinks
     }
 }
 

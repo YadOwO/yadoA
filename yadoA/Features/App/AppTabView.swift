@@ -490,9 +490,7 @@ struct AppTabView: View {
         // 会话、计时与弹层挂在 .id 外面，重排 Tab 时不会重建
         .voiceBookkeepingHost(voice)
         // 只有在记账页说的话才跟着翻开的小账本走
-        .onChange(of: selectedTab, initial: true) { _, tab in
-            voice.isHomeSelected = tab == .home
-        }
+        .modifier(VoiceHomeSelectionModifier(voice: voice, isHomeSelected: selectedTab == .home))
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它
         .environment(balanceHistory)
         // 各页挂上后台指定的节日装饰
@@ -1185,4 +1183,19 @@ private struct ProfileBadgeRefreshModifier: ViewModifier {
             for: [Account.self, AccountTransaction.self, BookkeepingPreference.self],
             inMemory: true
         )
+}
+
+/// 告诉语音会话现在是不是停在记账页；从 `AppTabView.body` 拆出来，免得那一串修饰编译器算不动。
+private struct VoiceHomeSelectionModifier: ViewModifier {
+    /// 语音会话。
+    let voice: VoiceBookkeepingState
+
+    /// 当前选中的是不是记账页。
+    let isHomeSelected: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: isHomeSelected, initial: true) { _, isSelected in
+            voice.isHomeSelected = isSelected
+        }
+    }
 }

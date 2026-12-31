@@ -45,6 +45,7 @@ private enum HomeRowRevisionStep {
 struct HomeOverviewRowContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.smallLedgerNames) private var smallLedgerNames
 
     /// 已完成本地化的首页行数据。
     let row: HomeOverviewRowPresentation
