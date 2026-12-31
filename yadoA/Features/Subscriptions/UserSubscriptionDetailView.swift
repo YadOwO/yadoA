@@ -929,11 +929,12 @@ private struct UserSubscriptionDetailContent: View {
 
     /// 从通知、AI 对话直接进来时订阅页可能还没查过图标：到时间了按名字查一次（只发名字和地区）。
     ///
-    /// 没登录、离线模式下不查；失败静默，照旧显示分类图形。
+    /// 名单不用登录也更新，按名字查要登录；离线模式下都不做。失败静默，照旧显示分类图形。
     private func refreshServiceIcon() async {
-        guard let authStore, authStore.isAuthenticated, privacyAgreement?.isOfflineMode != true else { return }
+        guard privacyAgreement?.allowsNetwork ?? true else { return }
+        await SubscriptionIconCatalog.shared.refreshIfNeeded(isSignedIn: authStore?.isAuthenticated ?? false)
+        guard let authStore, authStore.isAuthenticated else { return }
         let api = SubscriptionIconAPI(accessToken: { try await authStore.accessTokenForAIService() })
-        await SubscriptionIconCatalog.shared.refreshIfNeeded(api: api)
         await SubscriptionIconStore.shared.refresh(
             names: [subscription.name],
             region: SubscriptionIconStore.currentRegion,

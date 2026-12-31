@@ -1,11 +1,13 @@
 import Foundation
 
-/// 存在本机的图标库名单：常见服务的正式名称、图标、分类和各种叫法，从 yado_ai 下载。
+/// 本机的图标库名单：常见服务的正式名称、图标、分类和各种叫法，从 yado_ai 下载；从没下载过时用 App 自带的一份兜底。
 ///
 /// - 添加、编辑订阅时边打字边在本机比对：名字下面给候选、认出来就换上图标并自动选分类、简称提示改成正式名称。
 ///   打字时不联网，不把用户打的字发出去。
-/// - 名单 3 天问一次服务端，带上次的版本号，没变时服务端只回「没变」；没登录、离线模式下不问，手上有的照常用。
-/// - 存在 Caches 目录：被系统清掉了就重新下载。名单是公开信息、不含用户数据，清除本地数据时不用删。
+/// - 名单 3 天问一次服务端，带上次的版本号，没变时服务端只回「没变」；不用登录、不带账号。离线模式下不问，手上有的照常用。
+/// - 自带的一份是 `SubscriptionIconCatalogBuiltIn.json`，格式就是接口的响应：要更新时把线上 `GET /v1/yadoa/subscription-icons/catalog`
+///   的响应存成这个文件。图标只记地址，图片照旧从 Apple 图片 CDN 下载，没网时显示分类图标。
+/// - 存在 Caches 目录：被系统清掉了就先用自带的，再重新下载。名单是公开信息、不含用户数据，清除本地数据时不用删。
 /// - 订阅列表的图标也先看这里：名单里有的名字不用再按名字去服务端查。
 @Observable
 final class SubscriptionIconCatalog {
@@ -53,8 +55,17 @@ final class SubscriptionIconCatalog {
         let services: [SubscriptionIconAPI.CatalogService]
     }
 
-    /// App 里共用的一份。
-    static let shared = SubscriptionIconCatalog()
+    /// App 里共用的一份。跑测试和 UI 自动化时不用自带的、也不去下载，画面和断言不受名单内容影响。
+    static let shared = SubscriptionIconCatalog(builtIn: isDisabled ? [] : loadBuiltIn())
+
+    /// 是否不用自带的、不去下载。
+    private static var isDisabled: Bool {
+        #if DEBUG
+        AppRegion.isRunningTests
+        #else
+        false
+        #endif
+    }
 
     /// 多久问一次服务端。
     nonisolated static let refreshInterval: TimeInterval = 3 * 24 * 60 * 60
@@ -77,7 +88,7 @@ final class SubscriptionIconCatalog {
     /// 叫法 → 服务在 `services` 里的位置。
     @ObservationIgnored private var serviceIndexByKey: [String: Int] = [:]
 
-    /// 本机存的名单（含版本号、上次问的时刻）。
+    /// 下载过的名单（含版本号、上次问的时刻）；用的是自带的时为 `nil`。
     @ObservationIgnored private var snapshot: Snapshot?
 
     /// 是否正在问服务端。
@@ -89,18 +100,25 @@ final class SubscriptionIconCatalog {
     /// 存「不想改」的 `UserDefaults`。
     @ObservationIgnored private let defaults: UserDefaults
 
-    /// 创建名单并读出本机存的那份。
+    /// 创建名单并读出本机存的那份；没存过或读不出来时用自带的。
     ///
     /// - Parameters:
     ///   - fileURL: 名单文件；默认放在 Caches 目录，测试可注入临时文件。
     ///   - defaults: 存「不想改」的 `UserDefaults`。
-    init(fileURL: URL = SubscriptionIconCatalog.defaultFileURL, defaults: UserDefaults = .standard) {
+    ///   - builtIn: 自带的服务，只在需要兜底时才读。
+    init(
+        fileURL: URL = SubscriptionIconCatalog.defaultFileURL,
+        defaults: UserDefaults = .standard,
+        builtIn: @autoclosure () -> [SubscriptionIconAPI.CatalogService] = []
+    ) {
         self.fileURL = fileURL
         self.defaults = defaults
         dismissedRenameKeys = Set(defaults.stringArray(forKey: Self.dismissedRenamesKey) ?? [])
         if let data = try? Data(contentsOf: fileURL),
-           let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) {
+           let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data), !snapshot.services.isEmpty {
             apply(snapshot)
+        } else {
+            use(builtIn())
         }
     }
 
@@ -194,6 +212,19 @@ final class SubscriptionIconCatalog {
 
     // MARK: - 下载
 
+    /// 打开订阅页、详情页、编辑页时调用：到时间了就更新名单，没登录也更新。
+    ///
+    /// 调用前要先确认允许联网。
+    ///
+    /// - Parameter isSignedIn: 是否已登录；没登录时本机没存地区，按 App Store 地区现算该连哪套服务器。
+    func refreshIfNeeded(isSignedIn: Bool) async {
+        guard !Self.isDisabled else { return }
+        let endpoint = isSignedIn
+            ? AuthConfig.aiServiceURL
+            : AuthConfig.aiServiceURL(for: await GuestAITrial.resolveRegion())
+        await refreshIfNeeded(api: SubscriptionIconAPI(endpoint: endpoint))
+    }
+
     /// 到时间了就问服务端要新名单；没变时只记下问过。失败时什么都不改、不提示，下次再问。
     ///
     /// - Parameters:
@@ -211,7 +242,8 @@ final class SubscriptionIconCatalog {
         if response.isUnchanged, var current = snapshot, current.version == response.version {
             current.checkedAt = now
             updated = current
-        } else if !response.isUnchanged {
+        } else if !response.isUnchanged, !response.services.isEmpty {
+            // 服务端刚启动、名单还没写完时可能给一份空的，不拿它换掉手上的
             updated = Snapshot(version: response.version, checkedAt: now, source: source, services: response.services)
         } else {
             return
@@ -239,12 +271,25 @@ final class SubscriptionIconCatalog {
         URL.cachesDirectory.appending(path: "subscription-icon-catalog.json")
     }
 
-    /// 换上一份名单并建好叫法索引；图标地址不合格的服务跳过。
+    /// App 自带的一份；读不出来时为空，等下载。
+    nonisolated static func loadBuiltIn() -> [SubscriptionIconAPI.CatalogService] {
+        guard let url = Bundle.main.url(forResource: "SubscriptionIconCatalogBuiltIn", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let response = try? JSONDecoder().decode(SubscriptionIconAPI.CatalogResponse.self, from: data) else { return [] }
+        return response.services
+    }
+
+    /// 换上一份下载的名单。
     private func apply(_ snapshot: Snapshot) {
         self.snapshot = snapshot
+        use(snapshot.services)
+    }
+
+    /// 换上这些服务并建好叫法索引；图标地址不合格的跳过。
+    private func use(_ items: [SubscriptionIconAPI.CatalogService]) {
         var services: [Service] = []
         var index: [String: Int] = [:]
-        for item in snapshot.services {
+        for item in items {
             guard let url = SubscriptionIconStore.validatedIconURL(item.iconUrl), !item.keys.isEmpty else { continue }
             let service = Service(
                 name: item.name,

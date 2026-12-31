@@ -5,7 +5,8 @@ import UIKit
 /// （服务端先查自己的图标库，再去 App Store 找，没有 App 的服务取官网图标），查到后替换列表里的分类图标。
 /// 官网图标存在 yado_ai 上，App 从 AI 服务地址下载，不直接连官网。本机只记路径，用时按当前的 AI 服务地址补全。
 ///
-/// - 只把订阅名和地区发给服务端，不发金额、日期等别的订阅信息；没登录、离线模式下不查，照旧显示分类图标。
+/// - 只把订阅名和地区发给服务端，不发金额、日期等别的订阅信息；没登录、离线模式下不查。
+///   没登录时名单里认得出的照样显示图标，认不出的显示分类图标。
 /// - 结果按「地区 + 订阅名」记在本机 `UserDefaults`，不进 SwiftData、不同步：图标由名字推出来，
 ///   换台设备按名字再查一次就有，不用改本地库和同步协议。改了订阅名就按新名字重新查。
 /// - 找到的 30 天后再核对一次（服务可能换图标，核对期间照旧显示旧图标），没找到的 1 天后再问（服务端补上图标后很快能看到；
@@ -581,7 +582,7 @@ final class SubscriptionIconStore {
 }
 
 /// yado_ai 的订阅图标接口：`POST /v1/yadoa/subscription-icons/lookup` 查图标、`/report` 报告图标不对，
-/// `GET /catalog` 下载图标库名单。
+/// `GET /catalog` 下载图标库名单（不用登录）。
 ///
 /// 不扣点：服务端先查自己的图标库，查不到再去 App Store 搜、必要时问模型认名字，费用由服务端承担。
 nonisolated struct SubscriptionIconAPI: Sendable {
@@ -691,11 +692,11 @@ nonisolated struct SubscriptionIconAPI: Sendable {
     /// - Parameters:
     ///   - endpoint: AI 服务地址；默认当前环境、当前服务器地区的地址。
     ///   - session: 网络会话。
-    ///   - accessToken: 获取 access token 的动作。
+    ///   - accessToken: 获取 access token 的动作；只下载名单时不用传。
     init(
         endpoint: URL = AuthConfig.aiServiceURL,
         session: URLSession = .shared,
-        accessToken: @escaping @Sendable () async throws -> String
+        accessToken: @escaping @Sendable () async throws -> String = { throw Failure.notSignedIn }
     ) {
         self.endpoint = endpoint
         self.session = session
@@ -727,7 +728,7 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         _ = try await post(path: "v1/yadoa/subscription-icons/report", body: ReportBody(name: name, region: region))
     }
 
-    /// 下载图标库名单。
+    /// 下载图标库名单；内容对所有人一样，不用登录、不带账号。
     ///
     /// - Parameter version: 手上那份的版本号；没有时为 `nil`。
     /// - Returns: 名单，或「没变」。
@@ -739,7 +740,7 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        let data = try await send(request)
+        let data = try await perform(request)
         guard let body = try? JSONDecoder().decode(CatalogResponse.self, from: data) else {
             throw Failure.unavailable
         }
@@ -761,7 +762,7 @@ nonisolated struct SubscriptionIconAPI: Sendable {
         return try await send(request)
     }
 
-    /// 带上登录凭证、版本号和超时发出请求，返回 200 响应的正文。
+    /// 带上登录凭证发出请求，返回 200 响应的正文。
     ///
     /// - Parameter original: 已设好地址、方法和请求体的请求。
     /// - Returns: 响应正文。
@@ -774,9 +775,19 @@ nonisolated struct SubscriptionIconAPI: Sendable {
             throw Failure.notSignedIn
         }
         var request = original
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return try await perform(request)
+    }
+
+    /// 带上版本号和超时发出请求，返回 200 响应的正文。
+    ///
+    /// - Parameter original: 已设好地址、方法、请求体和（需要时）登录凭证的请求。
+    /// - Returns: 响应正文。
+    /// - Throws: 网络错误或非 200 时为 `Failure.unavailable`。
+    private func perform(_ original: URLRequest) async throws -> Data {
+        var request = original
         request.timeoutInterval = Self.requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         AppVersion.apply(to: &request)
 
         guard let (data, response) = try? await session.data(for: request),
