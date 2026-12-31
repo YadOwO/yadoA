@@ -49460,19 +49460,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bank, wallet and card names and logos shown in the app are trademarks of their respective owners. They are used only to label your own accounts and do not imply any partnership or endorsement."
+            "value" : "Bank, wallet, card and subscription service names and logos shown in the app are trademarks of their respective owners. They are used only to label your own accounts and subscriptions and do not imply any partnership or endorsement."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App 里出现的银行、钱包和信用卡名称及标志属于各自的商标所有者，仅用于标出你自己的账户，不代表与这些机构有合作或获得其认可。"
+            "value" : "App 里出现的银行、钱包、信用卡和订阅服务的名称及标志属于各自的商标所有者，仅用于标出你自己的账户和订阅，不代表与它们有合作或获得其认可。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App 裡出現的銀行、錢包和信用卡名稱及標誌屬於各自的商標所有者，僅用於標示你自己的帳戶，不代表與這些機構有合作或獲得其認可。"
+            "value" : "App 裡出現的銀行、錢包、信用卡和訂閱服務的名稱及標誌屬於各自的商標所有者，僅用於標示你自己的帳戶和訂閱，不代表與它們有合作或獲得其認可。"
           }
         }
       }
