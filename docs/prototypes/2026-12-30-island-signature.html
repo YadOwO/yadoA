@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>灵动岛下面的落款</title>
+<style>
+@font-face{font-family:NY;src:url(../promo/public/clips/fonts/NewYork.ttf);font-weight:400 900}
+:root{--ink:#17181A;--red:#D5452B}
+*{box-sizing:border-box}body{margin:0;background:#dcd8ce;color:#17181A;font:15px/1.6 -apple-system,"PingFang SC",sans-serif;padding:28px}
+h1{font-size:22px;margin:0 0 4px}p{margin:0 0 14px;color:#5c5a54}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 22px;position:sticky;top:0;background:#dcd8ce;padding:8px 0;z-index:9}
+.bar div{display:flex;border:1.5px solid #17181A;border-radius:10px;overflow:hidden}
+button{border:0;background:none;padding:7px 14px;font:inherit;cursor:pointer}button.on{background:#17181A;color:#F2EFE7}
+.row{display:flex;gap:34px;flex-wrap:wrap}
+figure{margin:0;width:330px}figcaption{margin-top:12px;font-size:14px;color:#5c5a54}figcaption b{color:#17181A;font-size:16px;display:block}
+.phone{width:330px;height:717px;overflow:hidden;border-radius:46px;position:relative;background:#111}
+.scr{width:440px;height:956px;position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(.75);background-size:100% 100%;transition:transform .5s cubic-bezier(.3,1.2,.4,1),border-radius .4s;overflow:hidden}
+.away .phone{background:linear-gradient(#8e9a96,#5f6d6b)}
+.away .scr{transform:translate(50px,110px) scale(.52);border-radius:44px}
+.isl{position:absolute;left:157px;top:14px;width:126px;height:37px;border-radius:19px;background:#000;transform:scale(1);transition:opacity .3s}
+.phone>.isl{left:117.75px;top:10.5px;width:94.5px;height:27.75px;opacity:0}
+.normal .phone>.isl,.away .phone>.isl{opacity:1}
+.sig{position:absolute;left:157px;top:14px;width:126px;height:37px;color:var(--ink)}
+.dark .sig{--ink:#F2EFE7;--red:#F0674C}
+.zoom{width:330px;height:98px;margin-top:14px;border-radius:14px;background:#F2EFE7;position:relative;overflow:hidden}
+.zoom .sig{left:165px;top:49px;transform:translate(-50%,-50%) scale(2.35)}
+.dark .zoom{background:#101112}
+text{font-family:NY,"New York","PingFang SC",serif;font-weight:600;fill:var(--ink)}
+.l{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}
+</style>
+<body class="shot"><h1>灵动岛下面的落款</h1><p>平时被灵动岛盖住，只有截屏时出现。点按钮切换；每台手机下方是放大图。</p>
+<div class="bar">
+<div data-k="mode"><button data-v="shot" class="on">截屏里</button><button data-v="normal">平时</button><button data-v="away">切后台时</button></div>
+<div data-k="page"><button data-v="home" class="on">记账页</button><button data-v="charts">图表页</button><button data-v="home-dark">深色</button><button data-v="home-en">英文</button></div></div>
+<div class="row" id="row"></div>
+<script>
+const st={mode:'shot',page:'home'};
+const sprout=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><g class="l" stroke-width="10"><path d="M118 196C104 170 128 142 116 120C108 106 111 93 113 85"/><path d="M114 150C92 126 60 124 50 140C66 158 98 162 114 150"/><path d="M118 128C138 102 174 96 188 108C176 130 142 140 118 128"/></g><circle cx="112" cy="62" r="25" fill="var(--red)"/></g>`;
+const V={
+A:{t:'A 品牌落款',d:'App 图标加名字，和登录页的落款同一套。最好认，搜得到，也最普通。',s:(en,dk)=>{const w=en?95:81,x=(126-w)/2;return `<image href="2026-12-30-island-signature/brand-mark${dk?'-dark':''}.svg" x="${x}" y="9" width="18" height="18"/><text x="${x+22}" y="23.6" font-size="14.5">${en?'Yado Asset':'芽豆账本'}</text>`}},
+B:{t:'B 线上长出的芽（推荐）',d:'名字写在一条手绘横线上，线尾长出一棵小芽，顶着红豆。像这页账本自己的页眉。',s:en=>{const w=en?78:60,x=(126-w-20)/2,e=x+w+20;return `<text x="${x}" y="23.6" font-size="14.5">${en?'Yado Asset':'芽豆账本'}</text><path class="l" stroke-width="1.1" d="M${x-1} 29.2Q${x+w*.35} 28.3 ${x+w*.7} 29.1T${e} 28.7"/>${sprout(x+w-3.6,4.2,.126)}`}},
+C:{t:'C 小印章',d:'一枚账本红的手绘小方印。有味道，但红色最跳，最像水印。',s:en=>{const w=en?84:70,x=(126-w)/2;return `<path fill="none" stroke="var(--red)" stroke-width="1.4" stroke-linejoin="round" d="M${x+4} 7.4Q63 6.5 ${x+w-4} 7.2Q${x+w} 7 ${x+w+.3} 11Q${x+w-.6} 18 ${x+w} 26Q${x+w} 30 ${x+w-4} 29.8Q63 30.6 ${x+4} 29.7Q${x} 30 ${x-.2} 26Q${x+.6} 18 ${x} 11Q${x} 7.2 ${x+5} 7"/><text x="63" y="23.3" text-anchor="middle" font-size="13" style="fill:var(--red)">${en?'Yado Asset':'芽豆账本'}</text>`}}};
+function draw(){const en=st.page=='home-en',dk=st.page=='home-dark';document.body.className=st.mode+(dk?' dark':'');
+row.innerHTML=Object.values(V).map(v=>{const g=`<svg class="sig" viewBox="0 0 126 37">${v.s(en,dk)}</svg>`;return `<figure><div class="phone"><div class="scr" style="background-image:url(2026-12-30-island-signature/${st.page}.jpg)">${g}</div><div class="isl"></div></div><div class="zoom">${g}</div><figcaption><b>${v.t}</b>${v.d}</figcaption></figure>`}).join('')}
+document.querySelectorAll('.bar div').forEach(d=>d.onclick=e=>{if(!e.target.dataset.v)return;st[d.dataset.k]=e.target.dataset.v;d.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b==e.target));if(d.dataset.k=='mode')document.body.className=st.mode+(st.page=='home-dark'?' dark':'');else draw()});
+for(const[k,v]of new URLSearchParams(location.search)){st[k]=v;document.querySelectorAll(`[data-k=${k}] button`).forEach(b=>b.classList.toggle('on',b.dataset.v==v))}draw();
+</script></body></html>

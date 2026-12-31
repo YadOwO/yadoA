@@ -273,23 +273,9 @@ nonisolated struct FeedbackClientInfo: Encodable, Equatable {
         FeedbackClientInfo(
             appVersion: AppVersion.string(bundle: bundle),
             osVersion: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
-            deviceModel: machineIdentifier,
+            deviceModel: DeviceMachine.identifier,
             locale: locale.identifier
         )
-    }
-
-    /// 机型标识；模拟器上取它模拟的机型，而不是 Mac 的 `arm64`。
-    private static var machineIdentifier: String {
-        #if targetEnvironment(simulator)
-        if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
-            return simulated
-        }
-        #endif
-        var systemInfo = utsname()
-        uname(&systemInfo)
-        return withUnsafeBytes(of: &systemInfo.machine) { buffer in
-            String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
-        }
     }
 
     /// 去掉首尾空白并截断到上限；为空时返回 `unknown`。

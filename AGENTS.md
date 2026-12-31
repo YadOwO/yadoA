@@ -97,6 +97,8 @@
 - 装饰叠在框上，不改框本身的大小。挂着皮肤时框连同下面的内容整体往下让一点（`SkinDecorationLayout.topGap`，每个皮肤按自己伸出框顶多高单独定），不和上面的标题、按钮挤在一起；没有皮肤时一点不挪。让开以后还碰到别的内容，就挪装饰或不挂，不再加留白。
 - 开发时在「开发 › 外观」里固定用某一个看样子；UI 测试加启动参数 `--ui-testing-skin-<代号>`。
 
+- 灵动岛下面藏着一枚落款，截屏时才看得到（`Features/App/IslandSignature.swift`）。系统没有公开灵动岛的位置，按机型记在 `DynamicIslandGeometry.pixelFrames`；出带灵动岛的新 iPhone 时补一行实测值，没补之前那台机器上不显示。iPad 和 iPhone Duo 不显示，不要补进表里。拍宣传素材（`--appstore-scene`、`--promo-record`）时不显示。
+
 ## 更新说明与升级介绍
 
 - App Store Connect 的「此版本的新增内容」会原样显示在 App 的「发现新版本」弹窗里，一律写成轻负担的样子：一个功能一行、一句短话，只说有什么，不讲怎么用，不写设置路径和规则细节；小修小补合成一句或不写。
