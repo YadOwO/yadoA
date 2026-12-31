@@ -92,6 +92,9 @@ final class AnnouncementStore {
     /// 没领的礼物已经下好的视频和静态图，点小纸条时直接用；没下好时弹层只显示文字。
     private var giftMedia: (id: UUID, media: AnnouncementMedia)?
 
+    /// 正在进行的礼物预下载；没有时为 nil。
+    @ObservationIgnored private var giftPreload: (id: UUID, task: Task<Void, Never>)?
+
     /// 「开发」页预览过、还没点领取的礼物示例，用来看小纸条；关掉 App 就没了。
     private var previewGift: Announcement?
 
@@ -220,6 +223,8 @@ final class AnnouncementStore {
             return
         }
         // 下载前会清掉缓存目录里以前的文件，留着的那份礼物视频也不能用了
+        giftPreload?.task.cancel()
+        giftPreload = nil
         giftMedia = nil
         let media = await loadMedia(next.media?.clip(isDark: isDark))
         // 等下载时用户可能点开过小纸条，那样这次就算弹过了
@@ -249,13 +254,24 @@ final class AnnouncementStore {
     ///
     /// - Parameter isDark: 是不是深色外观。
     private func preloadGiftMedia(isDark: Bool) {
-        guard let gift = firstUnclaimedGift, giftMedia?.id != gift.id,
+        guard let gift = firstUnclaimedGift, giftMedia?.id != gift.id, giftPreload?.id != gift.id,
               let clip = gift.media?.clip(isDark: isDark)
         else { return }
-        Task {
+        giftPreload?.task.cancel()
+        // 下载前会清掉缓存目录，给别的礼物留着的视频也不能用了
+        giftMedia = nil
+        let task = Task {
+            // 下载一开始就清目录，已经取消的不能再开始
+            guard !Task.isCancelled else { return }
             let media = await loadMedia(clip)
-            giftMedia = (gift.id, media)
+            guard !Task.isCancelled else { return }
+            giftPreload = nil
+            // 什么都没下到就不记，下次检查时再下
+            if !media.isEmpty {
+                giftMedia = (gift.id, media)
+            }
         }
+        giftPreload = (gift.id, task)
     }
 
     /// 取公告：离上次不久就用上次的，否则向服务器取；取不到时当作没有。
@@ -281,7 +297,7 @@ final class AnnouncementStore {
         presented = pending
         hasPresentedThisVisit = true
         giftAwaitingSignIn = nil
-        if pending.announcement.gift != nil {
+        if pending.announcement.gift != nil, !pending.media.isEmpty {
             giftMedia = (pending.id, pending.media)
         }
     }

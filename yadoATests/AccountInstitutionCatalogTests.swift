@@ -112,7 +112,7 @@ struct AccountInstitutionCatalogTests {
         #expect(template.symbolName == "building.columns.fill")
     }
 
-    @Test("写错的那一家跳过，不影响别家；不认识的账户类型也跳过")
+    @Test("写错的那一家跳过，不影响别家；不认识的、没有机构可选的账户类型也跳过")
     func skipsBadItems() async {
         let catalog = AccountInstitutionCatalog(directory: nil)
         await refresh(catalog, body: body([
@@ -120,7 +120,7 @@ struct AccountInstitutionCatalogTests {
             bank("other", "其他"),
             bank("../up", "路径"),
             bank("cib", "兴业银行", logo: "../../secret.png"),
-            bank("webank", "微众银行", types: #"["debitCard","futureType"]"#),
+            bank("webank", "微众银行", types: #"["debitCard","cash","futureType"]"#),
         ], listed: ["webank"]))
         #expect(catalog.templates.map(\.id) == ["debitCard.webank"])
     }

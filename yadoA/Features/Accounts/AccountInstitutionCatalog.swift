@@ -55,9 +55,6 @@ final class AccountInstitutionCatalog {
     /// 上次取全的时刻，只记在内存里：App 重新启动就再取一次。
     @ObservationIgnored private var fetchedAt: Date?
 
-    /// 是否正在取。
-    @ObservationIgnored private var isRefreshing = false
-
     /// 创建名单并读出本机存的那份。
     ///
     /// - Parameter directory: 存名单和 logo 的目录；为 nil 时不读也不存，测试可注入临时目录。
@@ -128,10 +125,6 @@ final class AccountInstitutionCatalog {
             guard !Self.isDisabled else { return }
             if let fetchedAt, now.timeIntervalSince(fetchedAt) < Self.refreshInterval { return }
         }
-        guard !isRefreshing else { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
-
         guard let data = await ScreenshotServerContent.fetch(
             Self.path, isSignedIn: isSignedIn, endpoint: endpoint, session: session
         ), let latest = try? JSONDecoder().decode(AccountInstitutionList.self, from: data), latest.isUsable else { return }
@@ -187,9 +180,12 @@ final class AccountInstitutionCatalog {
     private func use(_ list: AccountInstitutionList) {
         self.list = list
         templates = list.institutions.flatMap { institution in
-            institution.types.compactMap(AccountType.init(rawValue:)).map { type in
-                AccountTemplate(institution: institution, accountType: type)
-            }
+            // 别的类型没有机构可选，给它们建了模板，这类账户反而建不出来
+            institution.types.compactMap(AccountType.init(rawValue:))
+                .filter { AccountTemplate.regionalAccountTypes.contains($0) }
+                .map { type in
+                    AccountTemplate(institution: institution, accountType: type)
+                }
         }
         templatesByID = Dictionary(templates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }

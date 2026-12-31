@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import yadoA
 
 /// 验证公告：解析响应、谁能看到、弹几次、一次打开只弹一条、上报和补报、领礼物。
@@ -326,6 +327,35 @@ struct AnnouncementTests {
         #expect(api.fetchCount == 2)
         _ = await open(store, api, userID: "u1", at: Self.now + 3600)
         #expect(api.fetchCount == 3)
+    }
+
+    @Test("礼物的视频和静态图没下到，下次检查时再下")
+    func retriesFailedGiftMedia() async throws {
+        let url = try #require(URL(string: "https://a.example/gift"))
+        let clip = Announcement.Clip(videoUrl: url, imageUrl: url)
+        let gift = Announcement(
+            id: UUID(),
+            kind: .gift,
+            title: "礼物",
+            media: Announcement.Media(light: clip, dark: nil),
+            gift: Announcement.Gift(points: 60, pointsValidDays: 30, membershipDays: 0)
+        )
+        var loadCount = 0
+        let store = AnnouncementStore(defaults: try makeDefaults(), currentVersion: "1.8", loadMedia: { _ -> AnnouncementMedia in
+            loadCount += 1
+            return loadCount == 1 ? AnnouncementMedia.none : AnnouncementMedia(image: UIImage())
+        })
+        store.rememberFirstVersion(isOnboardingCompleted: true)
+        let api = FakeAPI()
+        api.items = [gift]
+        #expect(await open(store, api) == "礼物")
+        leave(store)
+        #expect(await open(store, api) == nil)
+        // 预下载不用等，这里让它跑完
+        await settle()
+        store.reopenUnclaimedGift()
+        #expect(store.presented?.media.image != nil)
+        #expect(loadCount == 2)
     }
 
     // MARK: - 领取和上报
