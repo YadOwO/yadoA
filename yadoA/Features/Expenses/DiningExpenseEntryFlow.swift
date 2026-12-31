@@ -45,12 +45,14 @@ final class DiningExpenseEntryFlow: ObservableObject {
     ///
     /// - Parameters:
     ///   - draft: 需要恢复的既有草稿；为空时以今天创建新草稿。
+    ///   - smallLedgerID: 新草稿记到哪本小账本；传了 `draft` 时以草稿里的为准。
     ///   - requiresCategoryConfirmation: 传入的草稿是否仍要用户确认分类；周期记账新建时用它指定规则标识，但分类还没选。
     ///   - now: 新草稿的默认记账日期。
     ///   - calendar: 提供当前时区的日历，内部统一转换为公历。
     ///   - saveAction: 显式保存支出流水与账户金额的动作。
     init(
         draft: DiningExpenseDraft? = nil,
+        smallLedgerID: UUID? = nil,
         requiresCategoryConfirmation: Bool = false,
         initialAccountID: UUID? = nil,
         now: Date = .now,
@@ -66,7 +68,8 @@ final class DiningExpenseEntryFlow: ObservableObject {
         } else {
             self.draft = DiningExpenseDraft(
                 accountID: initialAccountID,
-                transactionDay: TransactionDay.encode(now, calendar: gregorianCalendar)
+                transactionDay: TransactionDay.encode(now, calendar: gregorianCalendar),
+                smallLedgerID: smallLedgerID
             )
             self.hasConfirmedCategory = false
         }
@@ -207,6 +210,13 @@ final class DiningExpenseEntryFlow: ObservableObject {
         hasInitializedDefault = true
         hasPickedAccount = id != nil
         draft.accountID = id
+        markAsEditing()
+    }
+
+    /// 换一本账；`nil` 是日常。
+    func selectSmallLedger(id: UUID?) {
+        guard !isSaving else { return }
+        draft.smallLedgerID = id
         markAsEditing()
     }
 

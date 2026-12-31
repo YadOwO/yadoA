@@ -35,6 +35,14 @@ struct AIChatComposer: View {
     /// 打开 AI 对话的模型比较页；弹层由聊天页统一管理，点数不够时的“换个模型”也打开它。
     let onCompareModels: () -> Void
 
+    /// 输入框里的灰字：首页翻开着小账本时写明「记到 X」，平时是示例说法。
+    private var placeholder: String {
+        if isAwaitingAnswer { return localized("voice.chat.placeholder.answer") }
+        return voice.ledgerTarget.name.map {
+            AccountLocalization.formatted("smallLedger.mic.target", value: $0, locale: locale)
+        } ?? localized("voice.chat.placeholder")
+    }
+
     /// 输入中的文字。
     @State private var text = ""
 
@@ -188,7 +196,7 @@ struct AIChatComposer: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 TextField(
-                    localized(isAwaitingAnswer ? "voice.chat.placeholder.answer" : "voice.chat.placeholder"),
+                    placeholder,
                     text: Binding(
                         get: { text },
                         set: { text = String($0.prefix(VoiceSessionLimits.maxUserTextLength)) }

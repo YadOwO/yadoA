@@ -95,6 +95,9 @@ final class VoiceSession {
         /// 用户发出这一轮的时刻。
         var createdAt: Date = .now
 
+        /// 这一轮记到哪本。
+        var ledger = VoiceLedgerTarget.daily
+
         /// 处理结果。
         var outcome: Outcome = .processing
 
@@ -305,6 +308,7 @@ final class VoiceSession {
     ///   - screenshot: 快捷指令截图记账时传，要和 `images` 一起。这时 `rawText` 是默认说明，不是用户说的话，不记进这一轮的 `userText`。
     ///   - knownFields: 截图记账时本机已经认准的几项；传了就只记这一笔，AI 给的参数写进账本前用它盖住。
     ///   - adjustingCalls: 截图记账时在写进账本前再改一次 AI 要做的操作，并带回每笔是怎么定下来的。
+    ///   - ledger: 这句话记到哪本；默认日常。
     func send(
         _ rawText: String,
         selectedOption: VoiceAskOption? = nil,
@@ -314,7 +318,8 @@ final class VoiceSession {
         source: VoiceInputSource? = nil,
         screenshot: VoiceScreenshotRequest? = nil,
         knownFields: ScreenshotKnownFields? = nil,
-        adjustingCalls: (([VoiceToolCall]) -> ScreenshotAIAdjustment)? = nil
+        adjustingCalls: (([VoiceToolCall]) -> ScreenshotAIAdjustment)? = nil,
+        ledger: VoiceLedgerTarget = .daily
     ) async {
         let text = String(
             rawText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(VoiceSessionLimits.maxUserTextLength)
@@ -337,6 +342,7 @@ final class VoiceSession {
             userText: screenshot == nil ? text : "",
             imageFileNames: images.map(\.fileName),
             createdAt: now(),
+            ledger: ledger,
             eventStartIndex: events.count
         ))
         // 追加用户这句话后，还要给服务端的追问或工具调用留出空间
@@ -396,7 +402,8 @@ final class VoiceSession {
         }
         events.append(userEvent(text: text, selectedOption: selectedOption, images: images, screenshot: screenshot))
 
-        let executor = makeExecutor()
+        var executor = makeExecutor()
+        executor.ledger = ledger
         do {
             for requestIndex in 1...Self.maxRequestsPerTurn {
                 let requestStartedAt = VoiceTimingClock.now

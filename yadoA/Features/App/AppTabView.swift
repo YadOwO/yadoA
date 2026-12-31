@@ -489,6 +489,8 @@ struct AppTabView: View {
         .appToastCenterHost()
         // 会话、计时与弹层挂在 .id 外面，重排 Tab 时不会重建
         .voiceBookkeepingHost(voice)
+        // 只有在记账页说的话才跟着翻开的小账本走
+        .modifier(VoiceHomeSelectionModifier(voice: voice, isHomeSelected: selectedTab == .home))
         // 走势缓存挂在语音弹层外面：账户 Tab 和语音卡片、AI 对话里弹出的账户详情都要读它
         .environment(balanceHistory)
         // 各页挂上后台指定的节日装饰
@@ -573,6 +575,13 @@ struct AppTabView: View {
     /// - Parameter link: 要去的地方。
     private func openAppLink(_ link: AppLink) {
         voice.isChatPresented = false
+        // 多账本在首页左上角，不在「我的」里
+        if case .announcementPage(.smallLedgers) = link {
+            selectedTab = .home
+            returnHomeToRoot()
+            SmallLedgerShelf.shared.isPresentationRequested = true
+            return
+        }
         selectedTab = .profile
         switch link {
         case .beanShelf:
@@ -595,7 +604,8 @@ struct AppTabView: View {
         case .subscriptions: [.subscriptions]
         case .aiPoints: [.aiPoints]
         case .checkIn: [.checkIn]
-        case .membership: []
+        // 会员页是弹层，多账本在首页，都不在「我的」里
+        case .membership, .smallLedgers: []
         }
     }
 
@@ -722,7 +732,8 @@ struct AppTabView: View {
         let draft = DiningExpenseDraft(
             entryType: .expense,
             expenseCategoryKey: categoryKey,
-            transactionDay: TransactionDay.encode(.now, calendar: .current)
+            transactionDay: TransactionDay.encode(.now, calendar: .current),
+            smallLedgerID: SmallLedgerShelf.shared.openLedger?.id
         )
         return .repeatEntry(draft)
     }
@@ -1002,6 +1013,8 @@ private struct HomeExpenseEntryPage: View {
         // 单栏时根页面也能取到关闭动作，所以必须同时判断两栏展开
         DiningExpenseEntryView(
             draft: draft,
+            // 「＋」跟着首页翻开的那本走；带着草稿进来的（再记一笔、小组件）草稿里已经写好
+            smallLedgerID: SmallLedgerShelf.shared.openLedger?.id,
             onFinish: finishAction,
             showsCloseButton: isSplitExpanded && closeDetail != nil,
             onUnsavedChangesChange: { reportUnsavedChanges?($0) }
@@ -1170,4 +1183,19 @@ private struct ProfileBadgeRefreshModifier: ViewModifier {
             for: [Account.self, AccountTransaction.self, BookkeepingPreference.self],
             inMemory: true
         )
+}
+
+/// 告诉语音会话现在是不是停在记账页；从 `AppTabView.body` 拆出来，免得那一串修饰编译器算不动。
+private struct VoiceHomeSelectionModifier: ViewModifier {
+    /// 语音会话。
+    let voice: VoiceBookkeepingState
+
+    /// 当前选中的是不是记账页。
+    let isHomeSelected: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: isHomeSelected, initial: true) { _, isSelected in
+            voice.isHomeSelected = isSelected
+        }
+    }
 }

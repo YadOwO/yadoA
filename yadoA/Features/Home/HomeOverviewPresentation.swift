@@ -141,6 +141,9 @@ struct HomeOverviewRowPresentation: Identifiable, Equatable {
 
     /// 金额下面的退款小字，例如「已退 ¥30.00」；没有退款时为 `nil`。
     var refundText: String? = nil
+
+    /// 所在小账本；首页据此在分类后面写上它的名字。在日常里时为 `nil`。
+    var smallLedgerID: UUID? = nil
 }
 
 /// 一笔流水修改前后在首页行上可见字段的差异，决定修改提示动画里哪些地方要"划掉旧值、写上新值"。
@@ -680,7 +683,8 @@ struct HomeOverviewPresentation {
             formattedAmount: historyRow.formattedAmount,
             subtitle: historyRow.subtitle,
             accessibilityLabel: historyRow.accessibilityLabel,
-            refundText: historyRow.refundText
+            refundText: historyRow.refundText,
+            smallLedgerID: transaction.smallLedgerID
         )
     }
 

@@ -44,6 +44,9 @@ struct VoiceRotatingHoldPrompt: View {
     /// 是否轮换；按住、处理中或页面不可见时停在当前一条。
     let isRotating: Bool
 
+    /// 首页翻开着的小账本：有时不轮换示例，写「记到 X」。
+    var ledgerName: String?
+
     /// 示例说法的颜色，比「按住说话」淡一级。
     var exampleStyle: HierarchicalShapeStyle = .tertiary
 
@@ -57,7 +60,12 @@ struct VoiceRotatingHoldPrompt: View {
         HStack(spacing: 6) {
             Text(AccountLocalization.string("voice.mic.holdHint", locale: locale))
                 .layoutPriority(1)
-            if !beacon.isAskingFirstEntry {
+            if let ledgerName {
+                Text(AccountLocalization.formatted("smallLedger.mic.target", value: ledgerName, locale: locale))
+                    .fontWeight(.regular)
+                    .foregroundStyle(.secondary)
+                    .truncationMode(.tail)
+            } else if !beacon.isAskingFirstEntry {
                 Text(VoiceSpeakingGuide.quotedExample(index: index, locale: locale))
                     .fontWeight(.regular)
                     .foregroundStyle(exampleStyle)

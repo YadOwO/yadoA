@@ -785,7 +785,9 @@ struct BookkeepingSearchPresentation {
         AccountTransaction.bookkeepingEntriesDescriptor(
             from: timeFilter.dateRange?.startDay ?? Int.min,
             through: timeFilter.dateRange?.endDay ?? Int.max,
-            entryType: entryFilter.entryType
+            entryType: entryFilter.entryType,
+            // 搜索不分账本，单独算的小账本里的也要找得到
+            includesKeptApart: true
         )
     }
 
@@ -794,7 +796,7 @@ struct BookkeepingSearchPresentation {
 
     /// 常用分类读取的最近收支：只要收支、最新在前、最多 `suggestionFetchLimit` 条。
     static func suggestionDescriptor() -> FetchDescriptor<AccountTransaction> {
-        var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(from: Int.min, through: Int.max)
+        var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(from: Int.min, through: Int.max, includesKeptApart: true)
         descriptor.fetchLimit = suggestionFetchLimit
         return descriptor
     }

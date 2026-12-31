@@ -116,6 +116,7 @@ enum UserSubscriptionLedgerScan {
             from: today - lookbackYears * 10_000,
             through: today,
             entryType: .expense,
+            includesKeptApart: true,
             sortBy: sortBy
         )
     }

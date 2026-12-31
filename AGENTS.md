@@ -134,6 +134,12 @@
 - 按钮（打开哪个 App 或网页）只在 App 里，见 `UserSubscriptionCancelGuide`。
 - 跑测试和 UI 自动化时只有自带的。
 
+## 多账本
+
+- 规则见 `docs/rules/small-ledger-rules.md`。共用查询 `AccountTransaction.bookkeepingEntriesDescriptor` 默认只读「每月收支」口径，不含单独算的小账本；搜索、查重这类要看到全部流水的传 `includesKeptApart: true`。
+- 新加记账入口时先定记到哪本：看着记账页记的跟着翻开的那本（`SmallLedgerShelf`），其他都记到日常。
+- 流水上的 `smallLedgerID`、`isKeptApart` 是本机缓存，只经 `ModelContext.assign(_:toSmallLedger:)` 改。
+
 ## 操作反馈
 
 - 用户做完一个会改东西的操作（保存、取消、导出、拷贝等），要能看出来成没成。页面上看不出变化时弹一条轻提示（`AppToast`），一句短话；失败也要说，不能用 `try?` 吞掉。

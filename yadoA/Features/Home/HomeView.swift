@@ -15,6 +15,30 @@ struct HomeView: View {
     /// 回到前台时重新决定豆架那一行读哪段流水：App 一直没退出、跨过了月初或活动开始的日子时，不会还停在旧的范围上。
     @Environment(\.scenePhase) private var scenePhase
 
+    /// 全部小账本，先建的在前；翻开的那本从这里找，找不到（在别处删了）就回到日常。
+    @Query(sort: \SmallLedger.createdAt) private var smallLedgers: [SmallLedger]
+
+    /// 现在翻开的是哪一本。
+    @State private var shelf = SmallLedgerShelf.shared
+
+    /// 是否打开「多账本」。
+    @State private var isShelfPresented = false
+
+    /// 正在改名的小账本。
+    @State private var renamingLedger: SmallLedgerShelf.OpenLedger?
+
+    /// 正在改「怎么算」的小账本。
+    @State private var countingLedger: SmallLedgerShelf.OpenLedger?
+
+    /// 等待确认删除的小账本。
+    @State private var ledgerPendingDeletion: SmallLedgerShelf.OpenLedger?
+
+    /// 翻过几次页：新的一页放在旧的下面，翻走旧的才露出来。
+    @State private var pageTurnCount = 0
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     #if DEBUG
     /// 「开发」页把这个月当作新年第一罐的开关；拨动后重新决定豆架那一行读哪段流水。
     @AppStorage(BeanJarEditionDebug.storageKey) private var treatsMonthAsNewYearJar = false
@@ -28,7 +52,8 @@ struct HomeView: View {
     /// - Parameter onRepeatEntry: 选择“再记一笔”后的导航动作。
     init(onRepeatEntry: @escaping (DiningExpenseDraft) -> Void = { _ in }) {
         self.onRepeatEntry = onRepeatEntry
-        var descriptor = AccountTransaction.bookkeepingEntriesDescriptor()
+        // 搜索不分账本，账都在小账本里时也要能搜
+        var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(includesKeptApart: true)
         descriptor.fetchLimit = 1
         _anyBookkeepingEntry = Query(descriptor)
     }
@@ -39,31 +64,166 @@ struct HomeView: View {
         #if DEBUG
         let _ = treatsMonthAsNewYearJar
         #endif
-        HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
-            .navigationTitle(AppTab.home.title(locale: locale))
-            // 标题仅供返回按钮和辅助功能使用，导航栏中部由月份入口占据。
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // 两栏时这两个入口换掉右栏，不在右栏里继续往下推
-                if !anyBookkeepingEntry.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        TabRouteLink(value: HomeRoute.search, marksSelection: false) {
-                            Label(
-                                AccountLocalization.string("bookkeeping.search.title", locale: locale),
-                                systemImage: "magnifyingglass"
-                            )
-                        }
-                        .accessibilityIdentifier("home-search")
-                    }
+        let openLedger = openSmallLedger
+        ZStack {
+            if let openLedger {
+                SmallLedgerPage(ledger: openLedger) {
+                    countingLedger = SmallLedgerShelf.OpenLedger(id: openLedger.id, name: openLedger.name)
                 }
-                // 悬浮按钮留给语音记账，手动记一笔放在导航栏最右侧
-                ToolbarItem(placement: .topBarTrailing) {
-                    TabRouteLink(value: HomeRoute.expenseEntry, marksSelection: false) {
-                        Label(AccountLocalization.string("expense.entry.action", locale: locale), systemImage: "plus")
-                    }
-                    .accessibilityIdentifier("home-add-expense")
+                .id(openLedger.id)
+                .zIndex(-Double(pageTurnCount))
+                .transition(.smallLedgerPageTurn(reduceMotion: reduceMotion))
+            } else {
+                HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
+                    .environment(\.smallLedgerNames, Dictionary(
+                        smallLedgers.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }
+                    ))
+                    .zIndex(-Double(pageTurnCount))
+                    .transition(.smallLedgerPageTurn(reduceMotion: reduceMotion))
+            }
+        }
+        .navigationTitle(AppTab.home.title(locale: locale))
+        // 标题仅供返回按钮和辅助功能使用，导航栏中部由月份入口占据。
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                SmallLedgerShelfButton(openLedgerName: openLedger?.name) {
+                    AppHaptics.play(.tap)
+                    isShelfPresented = true
                 }
             }
+            if let openLedger {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ledgerMenu(for: SmallLedgerShelf.OpenLedger(id: openLedger.id, name: openLedger.name))
+                }
+            }
+            // 两栏时这两个入口换掉右栏，不在右栏里继续往下推
+            if !anyBookkeepingEntry.isEmpty, openLedger == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    TabRouteLink(value: HomeRoute.search, marksSelection: false) {
+                        Label(
+                            AccountLocalization.string("bookkeeping.search.title", locale: locale),
+                            systemImage: "magnifyingglass"
+                        )
+                    }
+                    .accessibilityIdentifier("home-search")
+                }
+            }
+            // 悬浮按钮留给语音记账，手动记一笔放在导航栏最右侧
+            ToolbarItem(placement: .topBarTrailing) {
+                TabRouteLink(value: HomeRoute.expenseEntry, marksSelection: false) {
+                    Label(AccountLocalization.string("expense.entry.action", locale: locale), systemImage: "plus")
+                }
+                .accessibilityIdentifier("home-add-expense")
+            }
+        }
+        .modifier(SmallLedgerHomeRequests(
+            openLedger: openLedger.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) },
+            shelf: shelf,
+            isShelfPresented: $isShelfPresented,
+            onReveal: reveal
+        ))
+        .sheet(isPresented: $isShelfPresented) {
+            SmallLedgerShelfView(openLedgerID: openLedger?.id) { turn(to: $0) }
+        }
+        .sheet(item: $renamingLedger) { ledger in
+            SmallLedgerNameSheet(ledger: ledger) { shelf.open($0) }
+        }
+        .sheet(item: $countingLedger) { ledger in
+            SmallLedgerCountingSheet(ledger: ledger, countsInMonth: countsInMonth(ledger.id))
+        }
+        .alert(
+            deletionTitle,
+            isPresented: Binding(
+                get: { ledgerPendingDeletion != nil },
+                set: { if !$0 { ledgerPendingDeletion = nil } }
+            ),
+            presenting: ledgerPendingDeletion
+        ) { ledger in
+            Button(text("smallLedger.delete.action"), role: .destructive) { delete(ledger) }
+            Button(text("common.cancel"), role: .cancel) {}
+        } message: { ledger in
+            Text(deletionMessage(for: ledger))
+        }
+    }
+
+    /// 现在翻开的小账本；在日常、或那本已经不在时为 `nil`。
+    private var openSmallLedger: SmallLedger? {
+        guard let id = shelf.openLedger?.id else { return nil }
+        return smallLedgers.first { $0.id == id }
+    }
+
+    /// 翻到一本；`nil` 是日常。
+    private func turn(to ledger: SmallLedgerShelf.OpenLedger?) {
+        guard ledger?.id != shelf.openLedger?.id else { return }
+        pageTurnCount += 1
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.55)) { shelf.open(ledger) }
+    }
+
+    /// 让一笔流水出现在眼前：它在单独算的小账本里、或眼前翻开的是别的一本时，翻到它所在的那本。
+    ///
+    /// 算进每月的在日常里也看得到，停在日常时不翻。
+    private func reveal(_ transactionID: UUID) {
+        guard let transaction = try? modelContext.transaction(id: transactionID) else { return }
+        let ledger = transaction.smallLedgerID.flatMap { id in smallLedgers.first { $0.id == id } }
+        guard ledger?.id != shelf.openLedger?.id, transaction.isKeptApart || shelf.openLedger != nil else { return }
+        turn(to: ledger.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) })
+    }
+
+    /// 小账本右上角的「…」：改名、怎么算、删除。
+    private func ledgerMenu(for ledger: SmallLedgerShelf.OpenLedger) -> some View {
+        Menu {
+            Button(text("smallLedger.rename"), systemImage: "pencil") { renamingLedger = ledger }
+            Button(text("smallLedger.counting.title"), systemImage: "calendar") { countingLedger = ledger }
+            Button(text("smallLedger.delete.menu"), systemImage: "trash", role: .destructive) {
+                ledgerPendingDeletion = ledger
+            }
+        } label: {
+            Label(text("smallLedger.more"), systemImage: "ellipsis")
+        }
+        .accessibilityIdentifier("small-ledger-more")
+    }
+
+    /// 一本现在算不算进每月；已经不在时按单独算。
+    private func countsInMonth(_ id: UUID) -> Bool {
+        smallLedgers.first { $0.id == id }?.countsInMonth ?? false
+    }
+
+    /// 确认删除的标题；没在删时是空的，弹窗也不显示。
+    private var deletionTitle: String {
+        guard let ledgerPendingDeletion else { return "" }
+        return AccountLocalization.formatted(
+            "smallLedger.delete.title", value: ledgerPendingDeletion.name, locale: locale
+        )
+    }
+
+    /// 删除前说清楚里面的账会怎样。
+    private func deletionMessage(for ledger: SmallLedgerShelf.OpenLedger) -> String {
+        let count = (try? modelContext.fetchCount(AccountTransaction.smallLedgerEntriesDescriptor(id: ledger.id))) ?? 0
+        guard count > 0 else { return text("smallLedger.delete.message.empty") }
+        return String(
+            format: text(countsInMonth(ledger.id) ? "smallLedger.delete.message.month" : "smallLedger.delete.message.apart"),
+            locale: locale,
+            count
+        )
+    }
+
+    /// 删掉一本，里面的账回到日常。
+    private func delete(_ ledger: SmallLedgerShelf.OpenLedger) {
+        do {
+            try LocalSmallLedgerRepository(container: modelContext.container).delete(ledger.id)
+            AppHaptics.play(.destructive)
+            turn(to: nil)
+            AppToastCenter.shared.show(.success(text("smallLedger.toast.deleted")))
+        } catch {
+            AppHaptics.play(.error)
+            AppToastCenter.shared.show(.error(text("smallLedger.save_failed")))
+        }
+    }
+
+    /// 按应用当前语言解析文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
     }
 }
 
@@ -801,7 +961,9 @@ extension HomeQueryContent {
                 for: $0, locale: locale, calendar: environmentCalendar, catalog: catalog
             )
         }
+        let previousLedgerID = previous?.smallLedgerID
         try LocalExpenseRepository(container: modelContext.container).update(draft)
+        SmallLedgerMoveNotice.announce(from: previousLedgerID, draft: draft, in: modelContext, locale: locale)
         let entry = HomeRecentEntryHighlight.Entry(
             id: draft.id,
             transactionDay: draft.transactionDay,
@@ -906,7 +1068,10 @@ extension HomeQueryContent {
     /// 小票是半屏的，滚上去的这一行露在小票上方。
     /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
     private func openWidgetQuickEditIfNeeded(animated: Bool) {
-        guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
+        // 在单独算的小账本里的，日常里没有这一行：留给 `HomeView` 翻到那本再弹
+        guard isVisible, let transactionID = widgetRouter.pendingQuickEdit,
+              fetchTransaction(id: transactionID)?.isKeptApart != true
+        else { return }
         isCalendarGuidePresented = false
         monthMenu.close()
         // 年月滚轮开着时同样弹不出小票：先收起来，收完再回到这里
@@ -953,7 +1118,10 @@ extension HomeQueryContent {
     ///
     /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
     private func locatePendingChangeIfNeeded(animated: Bool) {
-        guard isVisible, let change = voice.pendingLocate else { return }
+        // 在单独算的小账本里的，留给 `HomeView` 翻到那本再定位
+        guard isVisible, let change = voice.pendingLocate,
+              fetchTransaction(id: change.transactionID)?.isKeptApart != true
+        else { return }
         voice.pendingLocate = nil
         locate(change, animated: animated)
     }

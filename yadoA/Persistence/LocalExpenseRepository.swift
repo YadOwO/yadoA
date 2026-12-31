@@ -99,6 +99,7 @@ final class LocalExpenseRepository {
         )
 
         modelContext.insert(transaction)
+        try modelContext.assign(transaction, toSmallLedger: transaction.smallLedgerID)
         account.balance = updatedBalance
         try modelContext.saveOrRollback(beforeSave: beforeSave)
     }
@@ -170,6 +171,7 @@ final class LocalExpenseRepository {
                 effect: effect, entryType: snapshot.entryType
             )
             modelContext.insert(transaction)
+            try modelContext.assign(transaction, toSmallLedger: transaction.smallLedgerID)
         case let .replace(snapshot):
             guard let transaction = try modelContext.transaction(id: snapshot.id) else {
                 throw ExpenseRepositoryError.transactionNotFound(snapshot.id)
@@ -240,6 +242,7 @@ final class LocalExpenseRepository {
         let foreign = replacement.foreignAmount
         transaction.refundedAmount = replacement.refund?.amount
         transaction.setForeignAmount(foreign)
+        try modelContext.assign(transaction, toSmallLedger: replacement.smallLedgerID)
     }
 
     /// 原子删除一笔收支，并撤销其对当前账户余额的影响；不允许删除调整快照。

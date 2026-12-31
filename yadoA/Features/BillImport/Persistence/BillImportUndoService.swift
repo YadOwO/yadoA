@@ -187,7 +187,7 @@ final class BillImportUndoService {
         var removed = 0
         var found = 0
         do {
-            let targets = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
+            let targets = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor(includesKeptApart: true))
                 .filter { ids.contains($0.id) }
             found = targets.count
             BackupBatching.forEachChunk(of: targets) { chunk in

@@ -23,6 +23,12 @@ nonisolated enum SyncEntityType: String, CaseIterable, Sendable {
 
     /// 每月预算（`SpendingBudget`）。服务端要先接受这个类型，带它的客户端才能上线。
     case budget
+
+    /// 小账本（`SmallLedger`）。服务端要先接受这个类型，带它的客户端才能上线。
+    case smallLedger = "small_ledger"
+
+    /// 流水在哪本小账本里（`SmallLedgerLink`），记录标识就是流水的 UUID。服务端要先接受这个类型，带它的客户端才能上线。
+    case smallLedgerLink = "small_ledger_link"
 }
 
 /// 本地同步台账：每条参与同步的业务记录对应一行，记录冲突裁决和上传所需的元数据。

@@ -38,6 +38,9 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
     /// 生成这笔流水的周期记账规则；手动记的流水为 `nil`。撤销语音删除时要原样还原来源。
     var recurringRuleID: UUID?
 
+    /// 在哪本小账本；`nil` 是日常。撤销语音删除时要放回原来那本。
+    var smallLedgerID: UUID?
+
     /// 成员逐一初始化。
     init(
         id: UUID,
@@ -50,8 +53,10 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
         savedAt: Date,
         recurringRuleID: UUID? = nil,
         foreign: ForeignAmount? = nil,
-        refundedAmount: Decimal? = nil
+        refundedAmount: Decimal? = nil,
+        smallLedgerID: UUID? = nil
     ) {
+        self.smallLedgerID = smallLedgerID
         self.refundedAmount = refundedAmount
         self.id = id
         self.foreign = foreign
@@ -87,7 +92,8 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
             savedAt: transaction.savedAt,
             recurringRuleID: transaction.recurringRuleID,
             foreign: transaction.foreignAmount,
-            refundedAmount: transaction.refund?.amount
+            refundedAmount: transaction.refund?.amount,
+            smallLedgerID: transaction.smallLedgerID
         )
     }
 
@@ -114,6 +120,8 @@ struct BookkeepingEntrySnapshot: Equatable, Sendable {
         }
         transaction.recurringRuleID = recurringRuleID
         transaction.setForeignAmount(foreign)
+        // 只是带给仓库的意愿，写入时由 `ModelContext.assign(_:toSmallLedger:)` 核对并建立归属
+        transaction.smallLedgerID = smallLedgerID
         return transaction
     }
 }

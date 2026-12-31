@@ -136,7 +136,8 @@ final class BillImportLedgerStore: BillImportLedgerAccess {
     /// - Throws: 读取失败时抛出。
     func readExistingEntries() throws -> [BillImportExistingEntry] {
         let context = container.makeManualSaveContext()
-        let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor())
+        // 查重要看全部账本：放进小账本的那些也已经记过了
+        let transactions = try context.fetch(AccountTransaction.bookkeepingEntriesDescriptor(includesKeptApart: true))
         var entries: [BillImportExistingEntry] = []
         entries.reserveCapacity(transactions.count)
         BackupBatching.forEachChunk(of: transactions) { chunk in
