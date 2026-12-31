@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 首页左上角的小本子：点开「多账本」；翻开着小账本时底下垂一条红书签。
 struct SmallLedgerShelfButton: View {
@@ -35,37 +36,102 @@ extension EnvironmentValues {
     @Entry var smallLedgerNames: [UUID: String] = [:]
 }
 
-/// 翻页：旧的一页绕着左边翻过去，露出底下新的一页。
-private struct SmallLedgerPageTurn: ViewModifier {
-    /// 翻了多少，0 是没翻，1 是翻过去了。
-    let progress: Double
+/// 正在翻走的一页：翻之前给旧的一页拍的照片。
+///
+/// 翻的是照片，不是列表本身：列表跟着立体旋转时，系统排版会在它转到侧面时算出无效的位置，直接闪退。
+struct SmallLedgerTurningPage: Identifiable {
+    /// 每翻一次换一个，接连翻时动画从头播。
+    let id = UUID()
 
-    func body(content: Content) -> some View {
-        content
-            .background(Color(.paperBackground).ignoresSafeArea())
+    /// 旧的一页的样子，铺满整页（含导航栏后面）。
+    let image: UIImage
+}
+
+/// 给首页拍照用：记住首页铺满的那块区域。
+@MainActor
+final class SmallLedgerPageCamera {
+    /// 铺在首页最底下的空视图，大小和位置就是要拍的范围。
+    fileprivate weak var anchor: UIView?
+
+    /// 拍下现在这一页；页面不在屏幕上时返回 `nil`，直接换页、不播动画。
+    ///
+    /// 只拍首页自己，盖在上面的导航栏和弹层不在里面。
+    func capture() -> SmallLedgerTurningPage? {
+        guard let anchor, anchor.window != nil, let page = anchor.enclosingViewController?.view else { return nil }
+        let area = anchor.convert(anchor.bounds, to: page)
+        guard area.width > 0, area.height > 0 else { return nil }
+        let image = UIGraphicsImageRenderer(bounds: area).image { _ in
+            page.drawHierarchy(in: page.bounds, afterScreenUpdates: false)
+        }
+        return SmallLedgerTurningPage(image: image)
+    }
+}
+
+private extension UIView {
+    /// 沿响应链往上找到的第一个控制器。
+    var enclosingViewController: UIViewController? {
+        var responder = next
+        while let current = responder {
+            if let controller = current as? UIViewController { return controller }
+            responder = current.next
+        }
+        return nil
+    }
+}
+
+/// 垫在首页最底下、看不见的一层，告诉 `SmallLedgerPageCamera` 拍哪一块。
+struct SmallLedgerPageAnchor: UIViewRepresentable {
+    /// 要告诉的相机。
+    let camera: SmallLedgerPageCamera
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        camera.anchor = view
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        camera.anchor = uiView
+    }
+}
+
+/// 翻页：旧的一页绕着左边翻过去，露出底下新的一页；打开「减少动态效果」时只淡出。
+struct SmallLedgerPageTurnView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 要翻走的一页。
+    let page: SmallLedgerTurningPage
+
+    /// 翻完了，把这一页收走。
+    let onFinish: () -> Void
+
+    /// 翻了多少，0 是没翻，1 是翻过去了。
+    @State private var progress: Double = 0
+
+    var body: some View {
+        Image(uiImage: page.image)
+            .resizable()
             .overlay {
                 // 翻起来的一侧有一点影子
                 LinearGradient(
                     colors: [.clear, Color.primary.opacity(0.13)], startPoint: .center, endPoint: .trailing
                 )
-                .opacity(progress > 0 ? 1 : 0)
-                .allowsHitTesting(false)
+                .opacity(reduceMotion ? 0 : min(progress * 4, 1))
             }
-            .rotation3DEffect(.degrees(-100 * progress), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35)
-            .opacity(progress >= 1 ? 0 : 1)
-    }
-}
-
-extension AnyTransition {
-    /// 换一本账时的翻页；打开「减少动态效果」时只淡入淡出。
-    ///
-    /// - Parameter reduceMotion: 是否减少动态效果。
-    static func smallLedgerPageTurn(reduceMotion: Bool) -> AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        return .asymmetric(
-            insertion: .identity,
-            removal: .modifier(active: SmallLedgerPageTurn(progress: 1), identity: SmallLedgerPageTurn(progress: 0))
-        )
+            .rotation3DEffect(
+                .degrees(reduceMotion ? 0 : -100 * progress), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35
+            )
+            .opacity(reduceMotion ? 1 - progress : 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear {
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.55)) {
+                    progress = 1
+                } completion: {
+                    onFinish()
+                }
+            }
     }
 }
 
