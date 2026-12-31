@@ -138,7 +138,7 @@ struct SettingsView: View {
                     }
                 }
 
-                // 新建账户里列出的银行、钱包用的是官方 logo，在这里声明商标归属
+                // 账户的银行、钱包和订阅服务用的是别家的名称和标志，在这里声明商标归属
                 Text(text("settings.about.trademark_notice"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
