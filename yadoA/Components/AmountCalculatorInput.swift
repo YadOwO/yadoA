@@ -213,11 +213,19 @@ struct AmountExpressionResult: View {
                 .accessibilityIdentifier("\(identifierPrefix)-amount-result")
                 .id(scrollID)
                 // 键盘弹着时金额框常常贴着底部的保存栏，结果出现在它下面会被挡住，滚一点露出来
-                .onAppear {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        scrollProxy?.scrollTo(scrollID)
-                    }
+                .onAppear(perform: reveal)
+                // 写到一半切到桌面再回来，键盘重新弹出后又会挡住，再滚一次。
+                // 不能按「页面变矮」来判断：手指拖动页面时高度也在变，会把页面拽住拖不动（2026-12-30 在 iPhone Duo 上实测）
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    reveal()
                 }
+        }
+    }
+
+    /// 滚一点，把这一行从底部保存栏后面露出来；本来就看得见时不动。
+    private func reveal() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            scrollProxy?.scrollTo(scrollID)
         }
     }
 
@@ -231,7 +239,7 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// 加在金额框所在的 `ScrollView` 上：算式的结果出现时自动滚一点，不让它藏在底部保存栏后面。
+    /// 加在金额框所在的 `ScrollView` 上：算式的结果出现时、键盘重新弹出时自动滚一点，不让它藏在底部保存栏后面。
     func revealsAmountResult() -> some View {
         ScrollViewReader { proxy in
             environment(\.amountResultScrollProxy, proxy)
