@@ -15,7 +15,7 @@ struct AnnouncementAudience {
 /// 公告的全局状态：每次打开 App 看一次有没有该弹的，记下看过哪些，把看到了、点了什么报给 yado_hub。
 ///
 /// - **一次打开最多弹一条**；弹过公告，这次就不再弹「发现新版本」和截图记账介绍（`hasPresentedThisVisit`）；
-/// - 普通公告弹出来就算看过，不再弹；带礼物的没领时隔天再提醒，一共最多弹 `giftPresentationLimit` 次；
+/// - 每条只弹一次，弹出来就算看过；带礼物的没领就关掉时，收进首页汇总框底下的小纸条（`unclaimedGift`），领到或结束为止；
 /// - 新功能只弹给更新上来的老用户：公告的最低版本要比这台设备第一次用的版本新；
 /// - 看过哪些只记在本机，不发给服务器；登录用户「看到了、点了什么」会报给服务器，没登录的只报总数。
 @Observable
@@ -29,6 +29,8 @@ final class AnnouncementStore {
         let media: AnnouncementMedia
         /// 「开发」页的预览：不记看过、不上报、不真的领。
         var isPreview = false
+        /// 用户点首页小纸条重新打开的，不是自己弹出来的。
+        var isReopened = false
 
         var id: UUID { announcement.id }
     }
@@ -39,7 +41,7 @@ final class AnnouncementStore {
         var shownCount = 0
         /// 上次弹出的时刻。
         var lastShownAt = Date.distantPast
-        /// 不用再弹了：普通公告弹过一次，或礼物已经领到、已经结束。
+        /// 这条已经了结：普通公告弹过一次，或礼物已经领到、已经结束。弹过、还没了结的礼物写在首页小纸条上。
         var isFinished = false
     }
 
@@ -52,12 +54,6 @@ final class AnnouncementStore {
         /// 换了账号就不再报，免得记到别人头上；只在本机比较用，不发给服务器。
         let userID: String?
     }
-
-    /// 没领的礼物最多弹几次。
-    static let giftPresentationLimit = 3
-
-    /// 没领的礼物隔多久再提醒。
-    static let giftRemindInterval: TimeInterval = 24 * 60 * 60
 
     /// 两次向服务器取公告至少隔多久；中间反复切换前后台时用上次取到的。
     static let fetchInterval: TimeInterval = 10 * 60
@@ -81,8 +77,8 @@ final class AnnouncementStore {
     /// 这次打开已经弹过公告；退到后台后清掉，但弹层还开着就切走的不清，回来仍算弹过。
     private(set) var hasPresentedThisVisit = false
 
-    /// 没登录时点了「登录后领取」，真的登录后可以再弹一次；没登录成不算。
-    private var canPresentAgainAfterSignIn = false
+    /// 没登录时点了「登录后领取」的那份礼物，真的登录后可以再弹一次；没登录成不算。没有时为 nil。
+    private var giftAwaitingSignIn: UUID?
 
     /// 是不是还没决定这次弹不弹公告；「发现新版本」和截图记账介绍要等它有结论。
     var isDeciding: Bool { activeCheckCount > 0 || pending != nil }
@@ -92,6 +88,12 @@ final class AnnouncementStore {
 
     /// 上次取到的公告；换账号、换语言、隔太久时重新取。
     private var fetched: (items: [Announcement], owner: String, language: String, at: Date)?
+
+    /// 没领的礼物已经下好的视频和静态图，点小纸条时直接用；没下好时弹层只显示文字。
+    private var giftMedia: (id: UUID, media: AnnouncementMedia)?
+
+    /// 「开发」页预览过、还没点领取的礼物示例，用来看小纸条；关掉 App 就没了。
+    private var previewGift: Announcement?
 
     /// 最近一次检查用的账号和接口，上报时用它。
     private var audience: AnnouncementAudience?
@@ -145,16 +147,33 @@ final class AnnouncementStore {
     /// - Parameters:
     ///   - announcement: 公告。
     ///   - userID: 当前登录账号。
-    ///   - now: 现在。
-    func canShow(_ announcement: Announcement, userID: String?, now: Date) -> Bool {
+    func canShow(_ announcement: Announcement, userID: String?) -> Bool {
         if announcement.kind == .feature {
             guard let minVersion = announcement.minVersion,
                   let firstVersion = defaults.string(forKey: Self.firstVersionKey),
                   AppStoreLookup.isVersion(minVersion, newerThan: firstVersion)
             else { return false }
         }
-        guard let record = records[Self.recordKey(announcement, userID: userID)] else { return true }
-        return !record.isFinished && now.timeIntervalSince(record.lastShownAt) >= Self.giftRemindInterval
+        return records[Self.recordKey(announcement, userID: userID)] == nil
+    }
+
+    /// 弹过、还没领、也没结束的礼物，写在首页汇总框底下的小纸条上；没有时为 nil。
+    ///
+    /// 领过的、已经结束的服务器不再给；这次打开还没取到公告时（刚打开、断网）没有。
+    /// 第一次弹着的时候先不算，弹层收起来纸条才出来。
+    var unclaimedGift: Announcement? {
+        guard let gift = previewGift ?? firstUnclaimedGift else { return nil }
+        if let presented, presented.id == gift.id, !presented.isReopened { return nil }
+        return gift
+    }
+
+    /// 当前账号弹过、还没了结的第一份礼物。
+    private var firstUnclaimedGift: Announcement? {
+        guard let audience, let fetched, fetched.owner == audience.userID ?? "" else { return nil }
+        return fetched.items.first { item in
+            guard item.gift != nil, let record = records[Self.recordKey(item, userID: audience.userID)] else { return false }
+            return !record.isFinished
+        }
     }
 
     /// 记录的键：普通公告每台设备只看一次；礼物是送给账号的，每个账号各记各的，没登录时看过、登录后还会再弹。
@@ -167,6 +186,7 @@ final class AnnouncementStore {
     /// 看一次有没有该弹的公告；有就先下好视频，记为待弹，由调用方挑没有别的弹层的时候弹出。
     ///
     /// 每次打开 App、登录后都会调用。网络不通时这次不弹，不提示。所在的 Task 被取消时不下结论。
+    /// 这次已经弹过、不能再弹时也照样取一次公告：换了账号，小纸条要跟着换。
     ///
     /// - Parameters:
     ///   - audience: 当前账号和接口。
@@ -189,19 +209,53 @@ final class AnnouncementStore {
         if delay > .zero {
             try? await Task.sleep(for: delay)
         }
-        guard !Task.isCancelled, presented == nil,
-              !hasPresentedThisVisit || (canPresentAgainAfterSignIn && audience.userID != nil)
-        else { return }
+        guard !Task.isCancelled, presented == nil else { return }
         pending = nil
         let items = await fetchItems(audience: audience, language: language, now: now)
         guard !Task.isCancelled else { return }
         Task { await flushEvents() }
-        guard !isSuppressed(),
-              let next = items.first(where: { canShow($0, userID: audience.userID, now: now) })
-        else { return }
+        guard presented == nil, !isSuppressed() else { return }
+        guard let next = nextToPresent(in: items, userID: audience.userID) else {
+            preloadGiftMedia(isDark: isDark)
+            return
+        }
+        // 下载前会清掉缓存目录里以前的文件，留着的那份礼物视频也不能用了
+        giftMedia = nil
         let media = await loadMedia(next.media?.clip(isDark: isDark))
-        guard !Task.isCancelled, !isSuppressed(), presented == nil else { return }
+        // 等下载时用户可能点开过小纸条，那样这次就算弹过了
+        guard !Task.isCancelled, !isSuppressed(), presented == nil,
+              nextToPresent(in: [next], userID: audience.userID) != nil
+        else { return }
         pending = Presentation(announcement: next, media: media)
+    }
+
+    /// 这次该弹哪一条；这次已经弹过时，只有刚点了「登录后领取」、现在登录了的还能再弹一次，先弹那份礼物。
+    ///
+    /// - Parameters:
+    ///   - items: 取到的公告，已经排好先后。
+    ///   - userID: 当前登录账号。
+    /// - Returns: 该弹的那条；没有时为 nil。
+    private func nextToPresent(in items: [Announcement], userID: String?) -> Announcement? {
+        let awaitedID = userID == nil ? nil : giftAwaitingSignIn
+        guard !hasPresentedThisVisit || awaitedID != nil else { return nil }
+        // 这个账号以前弹过这份礼物也照样弹：用户刚说了要领
+        let awaited = items.first { item in
+            item.id == awaitedID && records[Self.recordKey(item, userID: userID)]?.isFinished != true
+        }
+        return awaited ?? items.first { canShow($0, userID: userID) }
+    }
+
+    /// 这次不弹公告、但有没领的礼物时，先把它的视频下好，点小纸条时马上能打开。不用等它，弹别的不受影响。
+    ///
+    /// - Parameter isDark: 是不是深色外观。
+    private func preloadGiftMedia(isDark: Bool) {
+        guard let gift = firstUnclaimedGift, giftMedia?.id != gift.id,
+              let clip = gift.media?.clip(isDark: isDark)
+        else { return }
+        Task {
+            let media = await loadMedia(clip)
+            giftMedia = (gift.id, media)
+        }
     }
 
     /// 取公告：离上次不久就用上次的，否则向服务器取；取不到时当作没有。
@@ -226,7 +280,23 @@ final class AnnouncementStore {
         self.pending = nil
         presented = pending
         hasPresentedThisVisit = true
-        canPresentAgainAfterSignIn = false
+        giftAwaitingSignIn = nil
+        if pending.announcement.gift != nil {
+            giftMedia = (pending.id, pending.media)
+        }
+    }
+
+    /// 点了首页小纸条：重新打开没领的那份礼物。这次打开也算弹过了，不再自己弹别的。
+    func reopenUnclaimedGift() {
+        guard presented == nil, let gift = unclaimedGift else { return }
+        pending = nil
+        presented = Presentation(
+            announcement: gift,
+            media: giftMedia.flatMap { $0.id == gift.id ? $0.media : nil } ?? AnnouncementMedia.none,
+            isPreview: previewGift != nil,
+            isReopened: true
+        )
+        hasPresentedThisVisit = true
     }
 
     /// 这次不弹了：退到后台，或等的时候变成不能弹。
@@ -238,7 +308,7 @@ final class AnnouncementStore {
     func endVisit() {
         // 弹层还开着就切走的，回来时它还在，仍算这次弹过
         hasPresentedThisVisit = presented != nil
-        canPresentAgainAfterSignIn = false
+        giftAwaitingSignIn = nil
         pending = nil
     }
 
@@ -252,7 +322,7 @@ final class AnnouncementStore {
         update(presentation.announcement, userID: audience?.userID) { record in
             record.shownCount += 1
             record.lastShownAt = now
-            record.isFinished = presentation.announcement.gift == nil || record.shownCount >= Self.giftPresentationLimit
+            record.isFinished = presentation.announcement.gift == nil
         }
         report(.shown, for: presentation)
     }
@@ -275,9 +345,10 @@ final class AnnouncementStore {
         Task { await flushEvents() }
     }
 
-    /// 没登录时点了「登录后领取」：真的登录后可以接着再弹一次；没登录就回来的，这次仍算弹过。
+    /// 没登录时点了「登录后领取」：真的登录后可以接着把这份礼物再弹一次；没登录就回来的，这次仍算弹过。
+    /// 要在弹层还开着时调用。
     func allowPresentingAfterSignIn() {
-        canPresentAgainAfterSignIn = true
+        giftAwaitingSignIn = presented?.id
     }
 
     /// 领礼物。成功或已经结束的不再弹；网络失败的可以再点，不会重复入账。
@@ -287,6 +358,7 @@ final class AnnouncementStore {
     /// - Throws: `AnnouncementClaimError`。
     func claim(_ presentation: Presentation) async throws -> AnnouncementGiftResult {
         if presentation.isPreview, let gift = presentation.announcement.gift {
+            previewGift = nil
             // 预览按「不是会员、领了马上开始」显示
             let hasMembership = gift.membershipDays > 0
             return AnnouncementGiftResult(
@@ -311,10 +383,11 @@ final class AnnouncementStore {
         }
     }
 
-    /// 「开发」页预览：直接弹出，不联网、不记录。
+    /// 「开发」页预览：直接弹出，不联网、不记录。礼物没点领取就关掉时，首页也会露出小纸条。
     ///
     /// - Parameter announcement: 示例公告。
     func presentPreview(_ announcement: Announcement) {
+        previewGift = announcement.gift == nil ? nil : announcement
         presented = Presentation(announcement: announcement, media: .none, isPreview: true)
     }
 
