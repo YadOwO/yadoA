@@ -70,6 +70,9 @@ final class AIPointsShop {
     /// 是否正在加载商品。
     private(set) var isLoading = false
 
+    /// 最近一次加载商品失败的原因，充值区据此写取不到、可以重试；加载成功、没开放购买、没登录时为 nil。
+    private(set) var loadFailure: AIBillingAPIError?
+
     /// 正在购买的商品 ID；用来显示转圈并拦住重复点击。
     private(set) var purchasingProductID: String?
 
@@ -202,7 +205,7 @@ final class AIPointsShop {
 
     /// 刷新在售商品，并补传还没结束的交易。未登录或不能联网时清空商品。
     ///
-    /// 失败时保留上一次的商品，不提示错误：充值区只是不出现或保持原样，不影响点数页的其他内容。
+    /// 失败时保留上一次的商品并记下 `loadFailure`：手上有商品时充值区保持原样，一个都没有时写取不到、可以重试。
     func refresh() async {
         guard isNetworkAllowed(), let userID = currentUserID() else {
             clear()
@@ -231,8 +234,15 @@ final class AIPointsShop {
             self.catalog = catalog
             offers = Self.offers(items: catalog.items, products: products)
             pointValue = Self.pointValue(catalog: catalog, products: products)
+            // 服务端有商品、App Store 一个都没给，也算没取到（断网时 StoreKit 可能返回空的，不报错）
+            let isMissingProducts = catalog.isEnabled && catalog.appAccountToken != nil
+                && !catalog.items.isEmpty && products.isEmpty
+            loadFailure = isMissingProducts ? .serviceUnavailable : nil
         } catch {
-            // 保留上一次的商品，下次进入页面再试
+            // 保留上一次的商品，下次进入页面再试；离开页面时取消的不算失败
+            if !Task.isCancelled, currentOwnerKey() == owner {
+                loadFailure = error as? AIBillingAPIError ?? .network
+            }
         }
         await processUnfinishedTransactions()
     }
@@ -336,6 +346,7 @@ final class AIPointsShop {
         catalog = nil
         offers = []
         pointValue = nil
+        loadFailure = nil
         ownerKey = nil
     }
 
