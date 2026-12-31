@@ -349,14 +349,7 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
 
     /// 解析指定语言环境下的模板名称。
     func name(locale: Locale) -> String {
-        guard let names = institution?.names else {
-            return AccountLocalization.string(nameLocalizationKey, locale: locale)
-        }
-        return switch AccountLocalization.language(for: locale) {
-        case "zh-Hans": names.simplified
-        case "zh-Hant": names.traditional
-        default: names.english
-        }
+        institution?.names.text(locale: locale) ?? AccountLocalization.string(nameLocalizationKey, locale: locale)
     }
 
     /// 是否是银行：同一家银行常常既有储蓄卡又有信用卡，账户名称要带上卡种才分得清，见 `Account.displayName`。

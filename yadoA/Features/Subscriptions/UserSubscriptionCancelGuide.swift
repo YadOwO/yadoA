@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 「怎么退订」的内容：按扣费渠道给几步做法、一句提醒和一个按钮。
 ///
+/// 步骤和提醒平时用 yado_ai 下发的（`UserSubscriptionCancelGuideCatalog`，在 yado_console 里改），这里写着的是 App 自带的一份，没取到时兜底。
 /// 支付宝、微信的菜单路径 2026 年 12 月核对过（支付宝「我的 → 设置 → 支付设置 → 免密支付/自动扣款」，
 /// 微信「我 → 服务 → 钱包 → 支付设置 → 自动续费」），这些菜单常随版本改，所以提醒里都留了一句找不到时怎么办。
 /// Google Play 按 Google 帮助中心的说法（Play 商店头像 → 付款和订阅 → 订阅）。
@@ -18,14 +19,29 @@ struct UserSubscriptionCancelGuide: Equatable {
         case app(URL, titleKey: String)
     }
 
-    /// 几步做法的本地化键，按顺序。
+    /// 自带的几步做法的本地化键，按顺序。
     let stepKeys: [String]
 
-    /// 一句提醒的本地化键。
+    /// 自带的一句提醒的本地化键。
     let noteKey: String
 
     /// 按钮；没有合适的去处时为 `nil`。
     let link: Destination?
+
+    /// 要显示的几步做法：有下发的用下发的，没有用自带的。
+    ///
+    /// - Parameters:
+    ///   - served: 这个渠道下发的做法；从没取到过时为 `nil`。
+    ///   - locale: 界面语言环境。
+    func steps(served: ServedCancelGuide?, locale: Locale) -> [String] {
+        served?.steps.map { $0.text(locale: locale) }
+            ?? stepKeys.map { AccountLocalization.string($0, locale: locale) }
+    }
+
+    /// 要显示的提醒，取法和 `steps(served:locale:)` 一样。
+    func note(served: ServedCancelGuide?, locale: Locale) -> String {
+        served?.note.text(locale: locale) ?? AccountLocalization.string(noteKey, locale: locale)
+    }
 
     /// Google Play 订阅管理网页：在 iPhone 上登录 Google 账号就能取消。
     static let googlePlayManagementURL = URL(string: "https://play.google.com/store/account/subscriptions")
@@ -162,8 +178,9 @@ struct UserSubscriptionCancelGuideView: View {
 
     /// 展开后的做法、提醒和按钮。
     private var content: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(guide.stepKeys.enumerated()), id: \.offset) { index, key in
+        let served = UserSubscriptionCancelGuideCatalog.shared.guide(for: channel)
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(guide.steps(served: served, locale: locale).enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(index + 1, format: .number)
                         .font(.caption.weight(.semibold).monospacedDigit())
@@ -173,14 +190,14 @@ struct UserSubscriptionCancelGuideView: View {
                                 .fill(Color.accentColor.opacity(0.1))
                         }
                         .accessibilityHidden(true)
-                    Text(text(key))
+                    Text(step)
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
 
-            Text(text(guide.noteKey))
+            Text(guide.note(served: served, locale: locale))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

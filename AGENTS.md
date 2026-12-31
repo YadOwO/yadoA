@@ -128,6 +128,12 @@
 - 股票、基金和各类型的「其他」只在 App 里。
 - 跑测试和 UI 自动化时只有自带的。
 
+## 「怎么退订」的做法
+
+- 步骤和提醒以 yado_ai 下发的为准（在 yado_console「App 内容 → 怎么退订」改，App 里是 `UserSubscriptionCancelGuideCatalog`）；字符串目录里的 `subscription.guide.*` 只在没取到时兜底，不用跟着改。
+- 按钮（打开哪个 App 或网页）只在 App 里，见 `UserSubscriptionCancelGuide`。
+- 跑测试和 UI 自动化时只有自带的。
+
 ## 操作反馈
 
 - 用户做完一个会改东西的操作（保存、取消、导出、拷贝等），要能看出来成没成。页面上看不出变化时弹一条轻提示（`AppToast`），一句短话；失败也要说，不能用 `try?` 吞掉。

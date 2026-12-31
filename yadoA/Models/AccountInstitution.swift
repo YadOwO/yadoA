@@ -2,24 +2,6 @@ import Foundation
 
 /// 服务端下发的一家银行或钱包，字段照 yado_ai `GET /v1/yadoa/account-institutions` 的响应。
 nonisolated struct AccountInstitution: Codable, Hashable, Sendable {
-    /// 各界面语言下的名称。
-    nonisolated struct Names: Codable, Hashable, Sendable {
-        /// 简体中文。
-        var simplified: String
-
-        /// 繁体中文。
-        var traditional: String
-
-        /// 英文。
-        var english: String
-
-        private enum CodingKeys: String, CodingKey {
-            case simplified = "zh-Hans"
-            case traditional = "zh-Hant"
-            case english = "en"
-        }
-    }
-
     /// 机构代码；账户存的模板编号是「类型.代码」，例如 `debitCard.icbc`。
     var code: String
 
@@ -30,7 +12,7 @@ nonisolated struct AccountInstitution: Codable, Hashable, Sendable {
     var isBank: Bool
 
     /// 各界面语言下的名称。
-    var names: Names
+    var names: ServedText
 
     /// 截图里的付款方式包含其中一个就认作这家；截图识别规则里已经有的银行是空的。
     var keywords: [String]
@@ -42,7 +24,7 @@ nonisolated struct AccountInstitution: Codable, Hashable, Sendable {
     var isValid: Bool {
         code.wholeMatch(of: #/[a-z0-9]{2,20}/#) != nil
             && code != "other"
-            && [names.simplified, names.traditional, names.english].allSatisfy { !$0.isEmpty }
+            && names.isComplete
             && (logo.map { $0.wholeMatch(of: #/[a-z0-9]+-[0-9a-f]+\.png/#) != nil } ?? true)
     }
 }

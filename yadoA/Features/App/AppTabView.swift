@@ -1149,6 +1149,11 @@ private struct ProfileBadgeRefreshModifier: ViewModifier {
                 guard trigger.isActive, trigger.isNetworkAllowed else { return }
                 await AccountInstitutionCatalog.shared.refresh(isSignedIn: trigger.userID != nil)
             }
+            // 顺带更新订阅「怎么退订」的做法；一小时内取过的不再取
+            .task(id: trigger) {
+                guard trigger.isActive, trigger.isNetworkAllowed else { return }
+                await UserSubscriptionCancelGuideCatalog.shared.refresh(isSignedIn: trigger.userID != nil)
+            }
             // 问一次后台现在用哪个皮肤
             .task(id: trigger) {
                 guard trigger.isActive, trigger.isNetworkAllowed else { return }
