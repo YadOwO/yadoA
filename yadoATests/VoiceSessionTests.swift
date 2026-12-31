@@ -549,6 +549,27 @@ struct VoiceSessionTests {
         #expect(!message.contains("午饭"))
     }
 
+    @Test("翻开着小账本时一句话记了几笔，轻提示写明记到了哪本和笔数")
+    func quietlyCompletedMultipleEntriesMentionLedger() async throws {
+        let fixture = try Fixture()
+        let ledgerID = try LocalSmallLedgerRepository(container: fixture.container)
+            .create(name: "日本旅行", countsInMonth: false)
+        fixture.api.responses = [.success(.toolCalls([
+            fixture.createCall("c1", amount: "28", note: "午饭"),
+            fixture.createCall("c2", amount: "15", note: "咖啡"),
+        ], canFinishLocally: true))]
+        await fixture.session.send(
+            "午饭 28，咖啡 15",
+            ledger: VoiceLedgerTarget(id: ledgerID, name: "日本旅行", isMentioned: true)
+        )
+
+        let turn = try #require(fixture.session.quietlyCompletedCardTurn)
+        let message = turn.completionToastText(locale: fixture.session.locale, includesTiming: false)
+        #expect(message.contains("日本旅行"))
+        #expect(message.contains("2"))
+        #expect(!message.contains("午饭"))
+    }
+
     @Test("金额、收支类型或分类待确认时不算顺利完成，卡片留着")
     func inferredFieldsKeepCard() async throws {
         for field in [VoiceInferredField.amount, .type, .category] {

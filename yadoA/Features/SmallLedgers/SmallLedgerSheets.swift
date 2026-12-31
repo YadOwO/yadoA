@@ -210,6 +210,9 @@ struct SmallLedgerCountingSheet: View {
     /// 现在的算法；改了马上保存，失败时退回来。
     @State private var countsInMonth: Bool
 
+    /// 没存上时弹在这一层里的轻提示。
+    @State private var toast: AppToast?
+
     /// - Parameters:
     ///   - ledger: 要改的那本。
     ///   - countsInMonth: 它现在算不算进每月。
@@ -234,6 +237,7 @@ struct SmallLedgerCountingSheet: View {
                 .padding(.vertical, 16)
             }
             .paperPage()
+            .appToast($toast)
             .navigationTitle(AccountLocalization.string("smallLedger.counting.title", locale: locale))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -257,7 +261,7 @@ struct SmallLedgerCountingSheet: View {
         } catch {
             countsInMonth = previous
             AppHaptics.play(.error)
-            AppToastCenter.shared.show(.error(AccountLocalization.string("smallLedger.save_failed", locale: locale)))
+            toast = .error(AccountLocalization.string("smallLedger.save_failed", locale: locale))
         }
     }
 }

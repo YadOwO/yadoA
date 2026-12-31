@@ -350,7 +350,8 @@ extension VoiceSession.Turn {
     }
 
     /// 记账顺利完成、卡片自动收起后轻提示里的一句（见 `VoiceSession.quietlyCompletedCardTurn`），
-    /// 例如「已记账：午饭 ¥28.00」；一句话记了或改了几笔时为「已完成 3 笔」。
+    /// 例如「已记账：午饭 ¥28.00」；一句话记了或改了几笔时为「已完成 3 笔」，
+    /// 翻开着小账本、几笔都是新记的时写明记到了哪本：「记到日本旅行：2 笔」。
     ///
     /// - Parameters:
     ///   - locale: 文案使用的语言环境。
@@ -378,6 +379,18 @@ extension VoiceSession.Turn {
             } else {
                 AccountLocalization.formatted(key, value: value, locale: locale)
             }
+        } else if ledger.isMentioned, entries.allSatisfy({ $0.kind == .created }) {
+            // 改过或删过的可能在别的账本里，所以只有全是新记的才写账本名
+            message = String(
+                format: AccountLocalization.string("smallLedger.toast.created", locale: locale),
+                locale: locale,
+                ledger.name ?? AccountLocalization.string("smallLedger.daily", locale: locale),
+                String(
+                    format: AccountLocalization.string("smallLedger.page.count", locale: locale),
+                    locale: locale,
+                    entries.count
+                )
+            )
         } else {
             message = String(
                 format: AccountLocalization.string("voice.toast.multiple", locale: locale),

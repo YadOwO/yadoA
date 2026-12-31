@@ -261,7 +261,8 @@ struct SmallLedgerTests {
     func backupRoundTrip() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let accountID = try makeAccount(in: container)
-        let ledgerID = try LocalSmallLedgerRepository(container: container).create(name: "日本旅行", countsInMonth: false)
+        let ledgerID = try LocalSmallLedgerRepository(container: container)
+            .create(name: "日本旅行", countsInMonth: false, now: savedAt)
         let entry = try record("30", ledgerID: ledgerID, accountID: accountID, in: container)
         let context = ModelContext(container)
         let ledger = try #require(try context.smallLedger(id: ledgerID))
