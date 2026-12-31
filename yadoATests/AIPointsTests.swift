@@ -824,6 +824,28 @@ struct AIPointsTests {
         #expect(api.tierCalls == 2)
     }
 
+    @Test("模型列表没取到时记下原因，不算余额刷新失败；取到后清掉，之后再失败沿用上次的列表")
+    func recordsTierListFailure() async {
+        let api = FakeAIBillingAPI()
+        let loaded = api.tiersResult
+        api.tiersResult = .failure(.timeout)
+        let store = AIPointsStore(api: api, defaults: .isolated()) { "user-1" }
+
+        await store.refresh()
+        #expect(store.tierList == nil)
+        #expect(store.tierListFailure == .timeout)
+        #expect(store.failure == nil)
+
+        api.tiersResult = loaded
+        await store.refresh()
+        #expect(store.tierList != nil)
+        #expect(store.tierListFailure == nil)
+
+        api.tiersResult = .failure(.network)
+        await store.refresh()
+        #expect(store.tierList != nil)
+    }
+
     @Test("运行期间服务端停用所选档位：下次刷新后不再带档位；档位列表查询失败时沿用上次的")
     func refreshPicksUpTierAvailabilityChanges() async {
         let api = FakeAIBillingAPI()

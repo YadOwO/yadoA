@@ -3,7 +3,7 @@ import SwiftUI
 
 /// “AI 点数”页的充值区：服务端列出、StoreKit 查得到的点数包，点价格按钮用 Apple 账号付款，入账后弹出提示。
 ///
-/// 只在登录后、且有可买的商品时出现（由 `AIPointsView` 判断登录，本视图在没有商品时什么都不画）。
+/// 只在登录后出现（由 `AIPointsView` 判断登录）；没开放购买时什么都不画，商品没取到时写一句取不到、可以重试。
 /// 商品出现订阅时，额外显示续订说明、服务条款与隐私政策链接、管理订阅和恢复购买，这是 App Store 对订阅的要求；
 /// 现在只卖点数包，这部分为以后开卖订阅预留，旧版 App 不用更新也能正确展示。
 struct AIPointsPurchaseSection: View {
@@ -54,6 +54,17 @@ struct AIPointsPurchaseSection: View {
                 Text(noticeMessage(notice))
             }
             .manageSubscriptionsSheet(isPresented: $isManagingSubscriptions)
+        } else if let shop, let failure = shop.loadFailure {
+            ProfileSettingsSection("ai.store.title") {
+                AILoadFailureRow(
+                    messageKey: "ai.load.unavailable",
+                    failure: failure,
+                    isLoading: shop.isLoading,
+                    retryIdentifier: "ai-points-store-retry"
+                ) {
+                    await shop.refresh()
+                }
+            }
         }
     }
 

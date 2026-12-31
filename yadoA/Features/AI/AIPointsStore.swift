@@ -37,6 +37,9 @@ final class AIPointsStore {
     /// 服务端的模型档位列表；还没取到时为 nil。与账号无关，换账号时保留。
     private(set) var tierList: AIModelTierList?
 
+    /// 最近一次查模型档位列表失败的原因；查到了为 nil。
+    private(set) var tierListFailure: AIBillingAPIError?
+
     /// 用户在本机为各入口选的模型档位；没选过的入口不在其中，用本 App 的默认档位（精准）。与账号无关，换账号时保留。
     private(set) var selectedTiers: [AIModelScope: AIModelTier]
 
@@ -832,17 +835,23 @@ final class AIPointsStore {
             }
         }
 
-        // 这次没取到时沿用上次的档位列表；从没取到过时不显示档位选择，说明文案改用不带数字的说法、是否用完按 1 点判断，不算刷新失败
+        // 这次没取到时沿用上次的档位列表；从没取到过时选模型页写取不到、可以重试，说明文案改用不带数字的说法、是否用完按 1 点判断，不算刷新失败
         if let tiers = await latestTierList {
             tierList = tiers
+            tierListFailure = nil
         }
     }
 
     /// 查询模型档位列表。
     ///
-    /// - Returns: 档位列表；查询失败时为 nil。
+    /// - Returns: 档位列表；查询失败时为 nil，原因记在 `tierListFailure`。
     private func fetchTierList() async -> AIModelTierList? {
-        try? await api.fetchModelTiers()
+        do {
+            return try await api.fetchModelTiers()
+        } catch {
+            tierListFailure = error as? AIBillingAPIError ?? .network
+            return nil
+        }
     }
 
     /// 把签到或礼包新入账的一批点数按过期时间插入批次，与服务端钱包的排序一致；下次刷新再以服务端为准。

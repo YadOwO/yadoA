@@ -95,23 +95,14 @@ struct AICreditEntriesView: View {
     ///
     /// - Parameter feed: 出错的流水分页。
     private func failureRow(_ feed: AICreditEntryFeed) -> some View {
-        HStack(spacing: 12) {
-            Text(text(feed.failure == .upgradeRequired ? "appUpdate.inline" : "ai.entries.failed"))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            if feed.failure != .upgradeRequired {
-                Button(text("common.retry")) {
-                    Task { await feed.retry() }
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .disabled(feed.isLoading)
-                .accessibilityIdentifier("ai-entries-retry")
-            }
+        AILoadFailureRow(
+            messageKey: "ai.entries.failed",
+            failure: feed.failure,
+            isLoading: feed.isLoading,
+            retryIdentifier: "ai-entries-retry"
+        ) {
+            await feed.retry()
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
     }
 
     /// 按应用当前语言解析 String Catalog 文案。
