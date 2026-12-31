@@ -834,11 +834,73 @@ struct FinanceSchemaMigrationTests {
         #expect(reread.refundedAmount == 5)
     }
 
+    @Test("V9 库迁到 V10 后流水、退款都不变，全部在日常里，可以放进小账本")
+    func migratesV9StoreToV10WithoutSmallLedgers() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let storeURL = directory.appending(path: "accounts.store")
+        let expenseID = UUID()
+
+        do {
+            let configuration = ModelConfiguration(
+                "FinanceSchemaV9",
+                schema: FinanceSchemaV9.schema,
+                url: storeURL,
+                cloudKitDatabase: .none
+            )
+            let legacy = try ModelContainer(for: FinanceSchemaV9.schema, configurations: [configuration])
+            let context = ModelContext(legacy)
+            context.insert(FinanceSchemaV9.AccountTransaction(
+                id: expenseID,
+                accountID: UUID(),
+                typeRawValue: AccountTransactionType.expense.rawValue,
+                categoryRawValue: ExpenseCategory.travel.rawValue,
+                amount: 1_680,
+                balanceBefore: nil,
+                balanceAfter: nil,
+                balanceDelta: nil,
+                counterpartAccountID: nil,
+                currencyCode: "CNY",
+                transactionDay: 20261219,
+                note: "酒店",
+                savedAt: Date(timeIntervalSince1970: 1_797_000_000),
+                refundedAmount: 20
+            ))
+            context.insert(SpendingBudget(
+                categoryKey: nil, amount: 6_000,
+                createdAt: Date(timeIntervalSince1970: 1_797_000_000), updatedAt: Date(timeIntervalSince1970: 1_797_000_000)
+            ))
+            try context.save()
+        }
+
+        let reopened = try AccountDataContainer.fileBacked(storeURL: storeURL)
+        let context = ModelContext(reopened.modelContainer)
+        let expense = try #require(try context.transaction(id: expenseID))
+        #expect(expense.amount == 1_680)
+        #expect(expense.note == "酒店")
+        #expect(expense.refundedAmount == 20)
+        #expect(expense.smallLedgerID == nil)
+        #expect(!expense.isKeptApart)
+        #expect(try context.fetchCount(FetchDescriptor<SpendingBudget>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<SmallLedger>()) == 0)
+        #expect(try context.fetchCount(AccountTransaction.bookkeepingEntriesDescriptor()) == 1)
+
+        // 迁移后可以新建小账本，把老流水放进去
+        let repository = LocalSmallLedgerRepository(container: reopened.modelContainer)
+        let ledgerID = try repository.create(name: "日本旅行", countsInMonth: false)
+        try repository.move([expenseID], to: ledgerID)
+        let verify = ModelContext(reopened.modelContainer)
+        #expect(try verify.transaction(id: expenseID)?.smallLedgerID == ledgerID)
+        #expect(try verify.fetchCount(AccountTransaction.bookkeepingEntriesDescriptor()) == 0)
+    }
+
     /// 防止新增版本时忘记同步更新当前 schema，或迁移计划与容器各自指向不同版本。
     ///
-    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V9（17.0.0）九个版本、八步迁移，
-    /// V9 包含全部 9 个顶层模型；带迁移计划的内存容器也必须能正常创建。
-    @Test("当前 schema 指向迁移计划里的最新版本 17.0.0")
+    /// 当前 schema 必须取自迁移计划里的最新版本：目前是 V1（9.0.0）到 V10（18.0.0）十个版本、九步迁移，
+    /// V10 包含全部 11 个顶层模型；带迁移计划的内存容器也必须能正常创建。
+    @Test("当前 schema 指向迁移计划里的最新版本 18.0.0")
     func currentSchemaIsLatestVersionedSchema() throws {
         #expect(FinanceSchemaV1.versionIdentifier == Schema.Version(9, 0, 0))
         #expect(FinanceSchemaV2.versionIdentifier == Schema.Version(10, 0, 0))
@@ -849,11 +911,12 @@ struct FinanceSchemaMigrationTests {
         #expect(FinanceSchemaV7.versionIdentifier == Schema.Version(15, 0, 0))
         #expect(FinanceSchemaV8.versionIdentifier == Schema.Version(16, 0, 0))
         #expect(FinanceSchemaV9.versionIdentifier == Schema.Version(17, 0, 0))
+        #expect(FinanceSchemaV10.versionIdentifier == Schema.Version(18, 0, 0))
 
         let latest = try #require(FinanceMigrationPlan.schemas.last)
-        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV9.self))
-        #expect(FinanceMigrationPlan.schemas.count == 9)
-        #expect(FinanceMigrationPlan.stages.count == 8)
+        #expect(ObjectIdentifier(latest) == ObjectIdentifier(FinanceSchemaV10.self))
+        #expect(FinanceMigrationPlan.schemas.count == 10)
+        #expect(FinanceMigrationPlan.stages.count == 9)
         #expect(
             Set(AccountDataContainer.schema.entities.map(\.name)) == [
                 "Account",
@@ -865,6 +928,8 @@ struct FinanceSchemaMigrationTests {
                 "AIChatTurnRecord",
                 "UserSubscription",
                 "SpendingBudget",
+                "SmallLedger",
+                "SmallLedgerLink",
             ]
         )
 

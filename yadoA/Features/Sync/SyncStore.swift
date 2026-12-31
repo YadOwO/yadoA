@@ -95,6 +95,7 @@ final class SyncStore {
             try context.saveOrRollback(tracksSyncChanges: false)
         }
         try normalizeLedgerCurrency()
+        try refreshSmallLedgerCaches()
         defaults.removeObject(forKey: Self.fullPullPendingKey)
     }
 
@@ -414,6 +415,8 @@ final class SyncStore {
         models += try context.fetch(FetchDescriptor<RecurringRule>()) as [any PersistentModel]
         models += try context.fetch(FetchDescriptor<UserSubscription>()) as [any PersistentModel]
         models += try context.fetch(FetchDescriptor<SpendingBudget>()) as [any PersistentModel]
+        models += try context.fetch(FetchDescriptor<SmallLedger>()) as [any PersistentModel]
+        models += try context.fetch(FetchDescriptor<SmallLedgerLink>()) as [any PersistentModel]
         var registeredCount = 0
         for model in models {
             guard let record = try SyncPayloadCoder.record(for: model) else { continue }
@@ -462,8 +465,21 @@ final class SyncStore {
         }
         // 不管这批有没有改到数据都统一一次：上次统一失败、或升级前就混了币种的账本，也能在之后的同步里补上；必须在整批写入、删除都保存之后，见 normalizeLedgerCurrency()
         try normalizeLedgerCurrency()
+        // 小账本、归属、流水可能分几批、按任意先后到达，每次都照现状对一遍；没用过多账本时只有几次空查询
+        try refreshSmallLedgerCaches()
         guard !outcome.categoryMigrations.isEmpty else { return }
         try migrateTransactions(for: outcome.categoryMigrations)
+    }
+
+    /// 照已保存的小账本和归属，更新流水上的本机缓存；缓存不在同步内容里，不登记台账。
+    ///
+    /// - Throws: 读取或保存失败时抛出底层错误。
+    private func refreshSmallLedgerCaches() throws {
+        let context = container.makeManualSaveContext()
+        try context.refreshSmallLedgerCaches()
+        if context.hasChanges {
+            try context.saveOrRollback(tracksSyncChanges: false)
+        }
     }
 
     /// 把本机全部账户和流水的币种统一成当前账本币种。

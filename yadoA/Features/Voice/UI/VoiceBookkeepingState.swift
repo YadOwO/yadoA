@@ -90,6 +90,17 @@ final class VoiceBookkeepingState {
     /// 用户是否点了“同意并继续”；向下滑关掉弹层等同于“暂不使用”，此时为 false。
     private var didAcceptAIConsent = false
 
+    /// 底部导航现在是不是停在记账页；由根导航更新。
+    var isHomeSelected = false
+
+    /// 现在发出的话记到哪本：看着哪本就记到哪本。首页翻开着小账本时记到那本（包括从首页打开的聊天页），
+    /// 在图表、账户、我的这三页说的都记到日常。
+    var ledgerTarget: VoiceLedgerTarget {
+        guard let open = SmallLedgerShelf.shared.openLedger else { return .daily }
+        guard isHomeSelected else { return VoiceLedgerTarget(isMentioned: true) }
+        return VoiceLedgerTarget(id: open.id, name: open.name, isMentioned: true)
+    }
+
     /// 现在发出的话算哪个入口：聊天页全屏盖住了一级页面，打开时发出的每一句（说话、打字、点选、重发、
     /// 建好账户后接着处理）都用 AI 对话的模型，否则用快捷语音的模型。
     var modelScope: AIModelScope {
@@ -319,13 +330,15 @@ final class VoiceBookkeepingState {
         // 说话发出的一句带上识别收尾耗时；点选候选项没有识别
         let speechFinalizeDuration = option == nil ? input.takeSpeechFinalizeDuration() : nil
         let scope = modelScope
+        let ledger = ledgerTarget
         Task {
             await session.send(
                 text,
                 selectedOption: option,
                 speechFinalizeDuration: speechFinalizeDuration,
                 images: images,
-                scope: scope
+                scope: scope,
+                ledger: ledger
             )
         }
     }

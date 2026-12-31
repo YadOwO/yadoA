@@ -309,6 +309,17 @@ enum SyncRecordApplier {
                 context.delete(budget)
                 models.didDelete(.budget, id: recordID)
             }
+        case .smallLedger:
+            // 里面的流水由 `refreshSmallLedgerCaches` 统一放回日常
+            if let ledger = try models.smallLedger(id: recordID) {
+                context.delete(ledger)
+                models.didDelete(.smallLedger, id: recordID)
+            }
+        case .smallLedgerLink:
+            if let link = try models.smallLedgerLink(id: recordID) {
+                context.delete(link)
+                models.didDelete(.smallLedgerLink, id: recordID)
+            }
         }
         if let entry = ledger.removeValue(forKey: key) {
             context.delete(entry)
@@ -390,7 +401,62 @@ enum SyncRecordApplier {
                 in: context,
                 models: models
             )
+        case .smallLedger:
+            return try upsertSmallLedger(
+                decoder.decode(BackupSmallLedger.self, from: payload),
+                recordID: recordID,
+                in: context,
+                models: models
+            )
+        case .smallLedgerLink:
+            return try upsertSmallLedgerLink(
+                decoder.decode(BackupSmallLedgerLink.self, from: payload),
+                recordID: recordID,
+                in: context,
+                models: models
+            )
         }
+    }
+
+    /// 写入小账本；字段按与备份导入相同的规则校验。
+    private static func upsertSmallLedger(
+        _ dto: BackupSmallLedger,
+        recordID: UUID,
+        in context: ModelContext,
+        models: SyncLocalModelIndex
+    ) throws -> SmallLedger {
+        guard dto.id == recordID else { throw InvalidRecord() }
+        let validated: SmallLedger
+        do {
+            validated = try dto.validatedLedger()
+        } catch is BackupImportError {
+            throw InvalidRecord()
+        }
+        if let ledger = try models.smallLedger(id: recordID) {
+            ledger.overwrite(with: validated)
+            return ledger
+        }
+        context.insert(validated)
+        models.didInsert(validated, entityType: .smallLedger, id: recordID)
+        return validated
+    }
+
+    /// 写入流水的归属；不要求流水和小账本已在本地（可能在之后才到），流水上的缓存由 `refreshSmallLedgerCaches` 统一更新。
+    private static func upsertSmallLedgerLink(
+        _ dto: BackupSmallLedgerLink,
+        recordID: UUID,
+        in context: ModelContext,
+        models: SyncLocalModelIndex
+    ) throws -> SmallLedgerLink {
+        guard dto.id == recordID else { throw InvalidRecord() }
+        let incoming = dto.makeLink()
+        if let link = try models.smallLedgerLink(id: recordID) {
+            link.overwrite(with: incoming)
+            return link
+        }
+        context.insert(incoming)
+        models.didInsert(incoming, entityType: .smallLedgerLink, id: recordID)
+        return incoming
     }
 
     /// 写入预算；字段按与备份导入相同的规则校验，不要求它管的分类已在本地（可能在同批稍后写入）。
@@ -743,6 +809,16 @@ final class SyncLocalModelIndex {
         try model(.budget, id: id) as? SpendingBudget
     }
 
+    /// 按 UUID 取小账本。
+    func smallLedger(id: UUID) throws -> SmallLedger? {
+        try model(.smallLedger, id: id) as? SmallLedger
+    }
+
+    /// 按流水 UUID 取它的归属。
+    func smallLedgerLink(id: UUID) throws -> SmallLedgerLink? {
+        try model(.smallLedgerLink, id: id) as? SmallLedgerLink
+    }
+
     /// 记下刚插入 context 的模型。
     func didInsert(_ model: any PersistentModel, entityType: SyncEntityType, id: UUID) {
         let key = SyncLedgerEntry.key(entityType: entityType, recordID: id)
@@ -774,6 +850,10 @@ final class SyncLocalModelIndex {
             return try context.userSubscription(id: id)
         case .budget:
             return try context.spendingBudget(id: id)
+        case .smallLedger:
+            return try context.smallLedger(id: id)
+        case .smallLedgerLink:
+            return try context.smallLedgerLink(id: id)
         }
     }
 
@@ -810,6 +890,16 @@ final class SyncLocalModelIndex {
             return try context.fetch(
                 FetchDescriptor<SpendingBudget>(
                     predicate: #Predicate<SpendingBudget> { budget in ids.contains(budget.id) }
+                )
+            )
+        case .smallLedger:
+            return try context.fetch(
+                FetchDescriptor<SmallLedger>(predicate: #Predicate<SmallLedger> { ledger in ids.contains(ledger.id) })
+            )
+        case .smallLedgerLink:
+            return try context.fetch(
+                FetchDescriptor<SmallLedgerLink>(
+                    predicate: #Predicate<SmallLedgerLink> { link in ids.contains(link.id) }
                 )
             )
         case .preference:

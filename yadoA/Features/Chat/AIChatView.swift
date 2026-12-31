@@ -232,7 +232,7 @@ struct AIChatView: View {
         .onChange(of: manualEntryNote == nil) { _, _ in refreshLedgerState() }
         .onChange(of: rows.map(\.snapshot)) { _, _ in refreshLedgerState() }
         .sheet(item: $manualEntryNote) { item in
-            VoiceManualEntrySheet(note: item.text) { manualEntryNote = nil }
+            VoiceManualEntrySheet(note: item.text, ledgerID: voice.ledgerTarget.id) { manualEntryNote = nil }
         }
         .sheet(item: $accountCreationTurn) { turn in
             VoiceAccountCreationSheet(turn: turn, voice: voice)

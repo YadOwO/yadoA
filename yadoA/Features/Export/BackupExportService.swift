@@ -226,6 +226,17 @@ final class BackupExportService {
             return lhs.id.uuidString < rhs.id.uuidString
         }
 
+        let smallLedgers = try context.fetch(FetchDescriptor<SmallLedger>()).sorted { lhs, rhs in
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+        // 流水或小账本已经不在的关系不写进文件：同步时旧版 App 删了流水会留下这种空关系
+        let smallLedgerIDs = Set(smallLedgers.map(\.id))
+        let transactionIDs = Set(transactions.map(\.id))
+        let smallLedgerLinks = try context.fetch(FetchDescriptor<SmallLedgerLink>())
+            .filter { smallLedgerIDs.contains($0.smallLedgerID) && transactionIDs.contains($0.id) }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
+
         let preference = try context.canonicalBookkeepingPreference()
         return BackupFile(
             exportedAt: exportedAt,
@@ -239,7 +250,9 @@ final class BackupExportService {
             categories: categories.map(BackupCategory.init),
             recurringRules: recurringRules.map(BackupRecurringRule.init),
             subscriptions: subscriptions.map(BackupSubscription.init),
-            budgets: budgets.map(BackupBudget.init)
+            budgets: budgets.map(BackupBudget.init),
+            smallLedgers: smallLedgers.map(BackupSmallLedger.init),
+            smallLedgerLinks: smallLedgerLinks.map(BackupSmallLedgerLink.init)
         )
     }
 

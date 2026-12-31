@@ -107,6 +107,7 @@ extension ModelContext {
         var recordedCount = 0
         do {
             if tracksSyncChanges {
+                try deleteSmallLedgerLinksOfDeletedEntries()
                 recordedCount = try SyncChangeTracker.recordLocalChanges(in: self)
             }
             try beforeSave()

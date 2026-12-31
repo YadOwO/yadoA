@@ -65,7 +65,9 @@ struct HomeEntryEditPage: View {
         let previousRow = previous.flatMap {
             HomeOverviewPresentation.row(for: $0, locale: locale, calendar: calendar, catalog: catalog)
         }
+        let previousLedgerID = previous?.smallLedgerID
         try LocalExpenseRepository(container: modelContext.container).update(updatedDraft)
+        SmallLedgerMoveNotice.announce(from: previousLedgerID, draft: updatedDraft, in: modelContext, locale: locale)
         // 左栏一直看得到这一行：日期没变就地改写，不滚动列表
         HomeRecentEntryHighlight.shared.mark(
             id: updatedDraft.id,

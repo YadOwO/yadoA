@@ -55,6 +55,12 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
     /// 每月预算，包含总预算和分类预算；旧文件没有这一项时为空。
     let budgets: [BackupBudget]
 
+    /// 全部小账本；旧文件没有这一项时为空。
+    let smallLedgers: [BackupSmallLedger]
+
+    /// 哪笔流水在哪本小账本里；旧文件没有这一项时为空，流水都在日常里。
+    let smallLedgerLinks: [BackupSmallLedgerLink]
+
     /// 从完整业务快照构造备份信封。
     init(
         formatVersion: Int = BackupFormatVersion.current,
@@ -67,7 +73,9 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
         categories: [BackupCategory] = [],
         recurringRules: [BackupRecurringRule] = [],
         subscriptions: [BackupSubscription] = [],
-        budgets: [BackupBudget] = []
+        budgets: [BackupBudget] = [],
+        smallLedgers: [BackupSmallLedger] = [],
+        smallLedgerLinks: [BackupSmallLedgerLink] = []
     ) {
         self.formatVersion = formatVersion
         self.exportedAt = exportedAt
@@ -80,6 +88,8 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
         self.recurringRules = recurringRules
         self.subscriptions = subscriptions
         self.budgets = budgets
+        self.smallLedgers = smallLedgers
+        self.smallLedgerLinks = smallLedgerLinks
     }
 
     /// 从备份 JSON 解码信封。
@@ -102,6 +112,8 @@ nonisolated struct BackupFile: Codable, Equatable, Sendable {
         recurringRules = try container.decodeIfPresent([BackupRecurringRule].self, forKey: .recurringRules) ?? []
         subscriptions = try container.decodeIfPresent([BackupSubscription].self, forKey: .subscriptions) ?? []
         budgets = try container.decodeIfPresent([BackupBudget].self, forKey: .budgets) ?? []
+        smallLedgers = try container.decodeIfPresent([BackupSmallLedger].self, forKey: .smallLedgers) ?? []
+        smallLedgerLinks = try container.decodeIfPresent([BackupSmallLedgerLink].self, forKey: .smallLedgerLinks) ?? []
     }
 }
 
@@ -551,6 +563,90 @@ nonisolated struct BackupRecurringRule: Codable, Equatable, Sendable {
         case originalAmount
         case originalCurrencyCode
         case exchangeRate
+    }
+}
+
+/// 备份中的小账本快照；字段与 `SmallLedger` 的持久化列一一镜像，也是同步类型 `small_ledger` 的内容。
+nonisolated struct BackupSmallLedger: Codable, Equatable, Sendable {
+    /// 小账本的稳定标识。
+    let id: UUID
+
+    /// 用户起的名字。
+    let name: String
+
+    /// 里面的流水算不算进每月收支。
+    let countsInMonth: Bool
+
+    /// 建的时间。
+    let createdAt: Date
+
+    /// 最近一次修改时间。
+    let updatedAt: Date
+
+    /// 从持久化小账本生成值快照。
+    init(_ ledger: SmallLedger) {
+        id = ledger.id
+        name = ledger.name
+        countsInMonth = ledger.countsInMonth
+        createdAt = ledger.createdAt
+        updatedAt = ledger.updatedAt
+    }
+
+    /// 编码小账本快照。
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id.backupJSONString, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(countsInMonth, forKey: .countsInMonth)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(updatedAt, forKey: .updatedAt)
+    }
+
+    /// 从备份 JSON 解码；标识严格解码，其余字段缺省时使用安全默认值，由校验拦下。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        countsInMonth = try container.decodeIfPresent(Bool.self, forKey: .countsInMonth) ?? false
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .distantPast
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .distantPast
+    }
+
+    /// 稳定 JSON 键名。
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case countsInMonth
+        case createdAt
+        case updatedAt
+    }
+}
+
+/// 备份中的「流水在哪本小账本里」；也是同步类型 `small_ledger_link` 的内容。
+nonisolated struct BackupSmallLedgerLink: Codable, Equatable, Sendable {
+    /// 流水的标识。
+    let id: UUID
+
+    /// 所在小账本的标识。
+    let smallLedgerID: UUID
+
+    /// 从持久化关系生成值快照。
+    init(_ link: SmallLedgerLink) {
+        id = link.id
+        smallLedgerID = link.smallLedgerID
+    }
+
+    /// 编码关系快照。
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id.backupJSONString, forKey: .id)
+        try container.encode(smallLedgerID.backupJSONString, forKey: .smallLedgerID)
+    }
+
+    /// 稳定 JSON 键名。
+    enum CodingKeys: String, CodingKey {
+        case id
+        case smallLedgerID
     }
 }
 

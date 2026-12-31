@@ -218,6 +218,16 @@ final class AccountTransaction {
     /// 不要再减一次；全退时 `amount` 是 0。读它用 `refund`，规则见 `docs/rules/refund-rules.md`。
     var refundedAmount: Decimal?
 
+    /// 所在小账本的 UUID；在日常里时为 `nil`。
+    ///
+    /// 照 `SmallLedgerLink` 算出来的本机缓存，不进同步和备份的内容；只经 `ModelContext.assign(_:toSmallLedger:)` 改。
+    var smallLedgerID: UUID?
+
+    /// 是否单独算：在一本不算进每月的小账本里，首页、图表、账单、预算、小组件都不读它。
+    ///
+    /// 查询里不能关联到小账本，所以把结果存在流水上供筛选；和 `smallLedgerID` 一样是本机缓存。
+    var isKeptApart: Bool = false
+
     /// 这笔支出上的退款；没有退款、不是支出或金额不合法时为 `nil`。
     var refund: EntryRefund? {
         guard let refundedAmount = Self.validRefundedAmount(refundedAmount, typeRawValue: typeRawValue),
@@ -775,12 +785,18 @@ final class AccountTransaction {
 
 extension AccountTransaction {
     /// 只读取支出和收入、不含余额调整和转账的查询；首页判断账本是否为空和图表统计共用这一口径。
-    static func bookkeepingEntriesDescriptor() -> FetchDescriptor<AccountTransaction> {
+    ///
+    /// 默认读「每月收支」的口径：单独算的小账本里的流水（`isKeptApart`）不读。首页、图表、账单、预算、小组件都用默认的；
+    /// 搜索、导入查重这类要看到全部流水的，传 `includesKeptApart: true`。
+    ///
+    /// - Parameter includesKeptApart: 是否连单独算的一起读。
+    static func bookkeepingEntriesDescriptor(includesKeptApart: Bool = false) -> FetchDescriptor<AccountTransaction> {
         let expenseType = AccountTransactionType.expense.rawValue
         let incomeType = AccountTransactionType.income.rawValue
         return FetchDescriptor(
             predicate: #Predicate<AccountTransaction> { transaction in
-                transaction.typeRawValue == expenseType || transaction.typeRawValue == incomeType
+                (transaction.typeRawValue == expenseType || transaction.typeRawValue == incomeType)
+                    && (includesKeptApart || transaction.isKeptApart == false)
             }
         )
     }
@@ -794,12 +810,14 @@ extension AccountTransaction {
     ///   - startDay: 包含在内的起始 `YYYYMMDD`。
     ///   - endDay: 包含在内的结束 `YYYYMMDD`。
     ///   - entryType: 只要支出或只要收入；为 `nil` 时两种都要。
+    ///   - includesKeptApart: 是否连单独算的小账本里的一起读，默认不读。
     ///   - sortBy: 排序，默认与首页一致的稳定顺序。
     /// - Returns: 可直接交给 `@Query` 或 `ModelContext.fetch` 的描述符。
     static func bookkeepingEntriesDescriptor(
         from startDay: Int,
         through endDay: Int,
         entryType: BookkeepingEntryType? = nil,
+        includesKeptApart: Bool = false,
         sortBy: [SortDescriptor<AccountTransaction>] = AccountTransactionOrdering.sortDescriptors
     ) -> FetchDescriptor<AccountTransaction> {
         let (firstType, secondType) = bookkeepingTypeRawValues(for: entryType)
@@ -810,6 +828,7 @@ extension AccountTransaction {
                 (transaction.typeRawValue == firstType || transaction.typeRawValue == secondType)
                     && transaction.transactionDay >= lowerDay
                     && transaction.transactionDay <= upperDay
+                    && (includesKeptApart || transaction.isKeptApart == false)
             },
             sortBy: sortBy
         )
@@ -820,9 +839,11 @@ extension AccountTransaction {
     /// - Parameters:
     ///   - day: 不包含在内的上界 `YYYYMMDD`。
     ///   - entryType: 只要支出或只要收入；为 `nil` 时两种都要。
+    ///   - includesKeptApart: 是否连单独算的小账本里的一起读，默认不读。
     static func latestBookkeepingEntryDescriptor(
         before day: Int,
-        entryType: BookkeepingEntryType? = nil
+        entryType: BookkeepingEntryType? = nil,
+        includesKeptApart: Bool = false
     ) -> FetchDescriptor<AccountTransaction> {
         let (firstType, secondType) = bookkeepingTypeRawValues(for: entryType)
         let upperDay = day
@@ -830,6 +851,7 @@ extension AccountTransaction {
             predicate: #Predicate<AccountTransaction> { transaction in
                 (transaction.typeRawValue == firstType || transaction.typeRawValue == secondType)
                     && transaction.transactionDay < upperDay
+                    && (includesKeptApart || transaction.isKeptApart == false)
             },
             sortBy: [SortDescriptor(\AccountTransaction.transactionDay, order: .reverse)]
         )
@@ -842,9 +864,11 @@ extension AccountTransaction {
     /// - Parameters:
     ///   - day: 不包含在内的下界 `YYYYMMDD`。
     ///   - entryType: 只要支出或只要收入；为 `nil` 时两种都要。
+    ///   - includesKeptApart: 是否连单独算的小账本里的一起读，默认不读。
     static func earliestBookkeepingEntryDescriptor(
         after day: Int,
-        entryType: BookkeepingEntryType? = nil
+        entryType: BookkeepingEntryType? = nil,
+        includesKeptApart: Bool = false
     ) -> FetchDescriptor<AccountTransaction> {
         let (firstType, secondType) = bookkeepingTypeRawValues(for: entryType)
         let lowerDay = day
@@ -852,6 +876,7 @@ extension AccountTransaction {
             predicate: #Predicate<AccountTransaction> { transaction in
                 (transaction.typeRawValue == firstType || transaction.typeRawValue == secondType)
                     && transaction.transactionDay > lowerDay
+                    && (includesKeptApart || transaction.isKeptApart == false)
             },
             sortBy: [SortDescriptor(\AccountTransaction.transactionDay, order: .forward)]
         )

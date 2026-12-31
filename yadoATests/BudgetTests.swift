@@ -364,7 +364,7 @@ struct BudgetTests {
     func syncSchemaVersionCoversBudgets() {
         // 预算是第 3 版加的；以后再加类型，版本号只会更大
         #expect(SyncEngine.currentSchemaVersion >= 3)
-        #expect(SyncEntityType.allCases.count == 7)
+        #expect(SyncEntityType.allCases.count == 9)
     }
 
     @Test("只有预算时也算有数据，清空后预算没了")

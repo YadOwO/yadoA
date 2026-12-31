@@ -729,12 +729,108 @@ enum FinanceSchemaV8: VersionedSchema {
 
 /// 本地财务库第九版：流水加退款金额（`AccountTransaction.refundedAmount`），支持在原来那笔支出上记退款。
 ///
-/// 只加一个可空字段，从 V8 轻量迁移即可，老流水都没有退款。它是当前最新版本，`models` 直接引用顶层模型。
+/// 只加一个可空字段，从 V8 轻量迁移即可，老流水都没有退款。V10 又改了流水，所以流水冻结成本枚举里的
+/// `FinanceSchemaV9.AccountTransaction`；其余直接引用顶层模型。
 enum FinanceSchemaV9: VersionedSchema {
     /// 版本号，比 V8 的 16.0.0 大。
     static let versionIdentifier = Schema.Version(17, 0, 0)
 
-    /// 本版本包含的全部顶层模型，与 V8 是同样的 9 个。
+    /// 本版本包含的全部模型，与 V8 是同样的 9 个；流水是冻结的副本。
+    static var models: [any PersistentModel.Type] {
+        [
+            Account.self,
+            FinanceSchemaV9.AccountTransaction.self,
+            BookkeepingPreference.self,
+            BookkeepingCategory.self,
+            RecurringRule.self,
+            SyncLedgerEntry.self,
+            AIChatTurnRecord.self,
+            UserSubscription.self,
+            SpendingBudget.self,
+        ]
+    }
+
+    /// 本版本的 Schema 实例，供容器配置和迁移测试建库使用。
+    static var schema: Schema {
+        Schema(versionedSchema: Self.self)
+    }
+
+    /// V9 的账户流水，只用于迁移，禁止修改字段。
+    @Model
+    final class AccountTransaction {
+        @Attribute(.unique) var id: UUID
+        var accountID: UUID
+        var typeRawValue: String
+        var categoryRawValue: String?
+        var amount: Decimal?
+        var balanceBefore: Decimal?
+        var balanceAfter: Decimal?
+        var balanceDelta: Decimal?
+        var counterpartAccountID: UUID?
+        var currencyCode: String
+        var transactionDay: Int
+        var note: String?
+        var savedAt: Date
+        var recurringRuleID: UUID?
+        var originalAmount: Decimal?
+        var originalCurrencyCode: String?
+        var exchangeRate: Decimal?
+        var counterpartAmount: Decimal?
+        var refundedAmount: Decimal?
+
+        init(
+            id: UUID,
+            accountID: UUID,
+            typeRawValue: String,
+            categoryRawValue: String?,
+            amount: Decimal?,
+            balanceBefore: Decimal?,
+            balanceAfter: Decimal?,
+            balanceDelta: Decimal?,
+            counterpartAccountID: UUID?,
+            currencyCode: String,
+            transactionDay: Int,
+            note: String?,
+            savedAt: Date,
+            recurringRuleID: UUID? = nil,
+            originalAmount: Decimal? = nil,
+            originalCurrencyCode: String? = nil,
+            exchangeRate: Decimal? = nil,
+            counterpartAmount: Decimal? = nil,
+            refundedAmount: Decimal? = nil
+        ) {
+            self.id = id
+            self.accountID = accountID
+            self.typeRawValue = typeRawValue
+            self.categoryRawValue = categoryRawValue
+            self.amount = amount
+            self.balanceBefore = balanceBefore
+            self.balanceAfter = balanceAfter
+            self.balanceDelta = balanceDelta
+            self.counterpartAccountID = counterpartAccountID
+            self.currencyCode = currencyCode
+            self.transactionDay = transactionDay
+            self.note = note
+            self.savedAt = savedAt
+            self.recurringRuleID = recurringRuleID
+            self.originalAmount = originalAmount
+            self.originalCurrencyCode = originalCurrencyCode
+            self.exchangeRate = exchangeRate
+            self.counterpartAmount = counterpartAmount
+            self.refundedAmount = refundedAmount
+        }
+    }
+}
+
+/// 本地财务库第十版：多账本。新增小账本（`SmallLedger`）和「流水在哪本里」（`SmallLedgerLink`），
+/// 流水加两个只在本机用的缓存字段（`smallLedgerID`、`isKeptApart`）。
+///
+/// 只新增模型、可空字段和带默认值的字段，从 V9 轻量迁移即可，老流水都在日常里。它是当前最新版本，`models` 直接引用顶层模型。
+enum FinanceSchemaV10: VersionedSchema {
+    /// 版本号，比 V9 的 17.0.0 大。
+    static let versionIdentifier = Schema.Version(18, 0, 0)
+
+    /// 本版本包含的全部顶层模型：V9 的 9 个加上小账本和流水的归属。
     static var models: [any PersistentModel.Type] {
         [
             Account.self,
@@ -746,6 +842,8 @@ enum FinanceSchemaV9: VersionedSchema {
             AIChatTurnRecord.self,
             UserSubscription.self,
             SpendingBudget.self,
+            SmallLedger.self,
+            SmallLedgerLink.self,
         ]
     }
 
@@ -772,6 +870,7 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             FinanceSchemaV7.self,
             FinanceSchemaV8.self,
             FinanceSchemaV9.self,
+            FinanceSchemaV10.self,
         ]
     }
 
@@ -794,6 +893,8 @@ enum FinanceMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: FinanceSchemaV7.self, toVersion: FinanceSchemaV8.self),
             // V9 只给流水加一个可空字段（退款金额），轻量迁移
             .lightweight(fromVersion: FinanceSchemaV8.self, toVersion: FinanceSchemaV9.self),
+            // V10 新增两个多账本模型，流水加一个可空字段和一个带默认值的字段，轻量迁移
+            .lightweight(fromVersion: FinanceSchemaV9.self, toVersion: FinanceSchemaV10.self),
         ]
     }
 }

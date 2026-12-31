@@ -575,7 +575,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 }
             }
             .sheet(item: $voice.manualEntryNote) { item in
-                VoiceManualEntrySheet(note: item.text) { voice.manualEntryNote = nil }
+                VoiceManualEntrySheet(note: item.text, ledgerID: voice.ledgerTarget.id) { voice.manualEntryNote = nil }
             }
             .sheet(item: $voice.accountCreationTurn) { turn in
                 VoiceAccountCreationSheet(turn: turn, voice: voice)

@@ -35,7 +35,8 @@ extension VoiceToolExecutor {
             transactionDay: transactionDay,
             note: input.note.map { String($0.prefix(VoiceSessionLimits.maxWrittenNoteLength)) },
             savedAt: now(),
-            foreign: foreign
+            foreign: foreign,
+            smallLedgerID: ledger.id
         )
         do {
             try repository.apply([.insert(snapshot)])

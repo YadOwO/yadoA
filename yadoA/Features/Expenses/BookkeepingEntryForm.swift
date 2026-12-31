@@ -28,6 +28,9 @@ struct BookkeepingEntryFormConfiguration {
     /// 日期是否只能选今天及以后；周期记账的下一期不能选过去，否则一保存就补记好几笔。
     var startsFromToday = false
 
+    /// 有没有「账本」一行；周期记账到期总是记到日常，不出这一行。
+    var showsSmallLedger = true
+
     /// 页面排版：整页票据，或首页点一行弹出的半屏小票。
     var layout = BookkeepingEntryFormLayout.page
 
@@ -71,7 +74,8 @@ struct BookkeepingEntryFormConfiguration {
         saveSucceededKey: "recurring.edit.save_succeeded",
         warnsInsufficientBalance: false,
         dateLabelKey: "recurring.edit.next_date",
-        startsFromToday: true
+        startsFromToday: true,
+        showsSmallLedger: false
     )
 }
 
@@ -109,6 +113,8 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var accounts: [Account]
     @Query private var categories: [BookkeepingCategory]
+    /// 全部小账本；一本都没建过时不出「账本」一行，没用多账本的人看到的和以前一样。
+    @Query(sort: \SmallLedger.createdAt) private var smallLedgers: [SmallLedger]
     @FocusState private var focusedField: BookkeepingEntryFormField?
     @ObservedObject private var flow: Flow
     @State private var isPresentingCategorySelection = false
@@ -314,6 +320,10 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
             accountRow
             fieldRule(seed: 64)
             dateRow
+            if configuration.showsSmallLedger, !smallLedgers.isEmpty {
+                fieldRule(seed: 65)
+                smallLedgerRow
+            }
             accessory
         }
         .padding(.horizontal, 20)
@@ -758,6 +768,37 @@ struct BookkeepingEntryForm<Flow: BookkeepingEntryFormFlow, Accessory: View>: Vi
         }
         .frame(minHeight: 50)
         .accessibilityIdentifier("\(configuration.identifierPrefix)-date")
+    }
+
+    /// 记到哪本：点开菜单换一本。选的那本刚在别处删了时按日常显示，保存时也会记到日常。
+    private var smallLedgerRow: some View {
+        let selected = smallLedgers.first { $0.id == flow.formSmallLedgerID }
+        return Menu {
+            Picker(
+                text("smallLedger.form.title"),
+                selection: Binding(get: { selected?.id }, set: { flow.selectSmallLedger(id: $0) })
+            ) {
+                Text(text("smallLedger.daily")).tag(UUID?.none)
+                ForEach(smallLedgers) { ledger in
+                    Text(ledger.name).tag(UUID?.some(ledger.id))
+                }
+            }
+        } label: {
+            fieldRow("smallLedger.form.title", alignment: .center) {
+                HStack(spacing: 8) {
+                    Text(selected?.name ?? text("smallLedger.daily"))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("\(configuration.identifierPrefix)-small-ledger")
     }
 
     /// 可选备注，内容多时向下换行。

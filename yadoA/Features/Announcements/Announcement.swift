@@ -18,6 +18,8 @@ nonisolated enum AnnouncementPage: String, Equatable, Sendable {
     case aiPoints
     /// 每日签到，要登录。
     case checkIn
+    /// 多账本：首页左上角小本子点开的那一层。
+    case smallLedgers
 }
 
 /// 一条公告：管理后台发布，打开 App 时弹出。文字、视频的语言已经由 yado_hub 按请求里的界面语言选好。
