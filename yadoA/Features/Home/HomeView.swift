@@ -33,11 +33,13 @@ struct HomeView: View {
     /// 等待确认删除的小账本。
     @State private var ledgerPendingDeletion: SmallLedgerShelf.OpenLedger?
 
-    /// 翻过几次页：新的一页放在旧的下面，翻走旧的才露出来。
-    @State private var pageTurnCount = 0
+    /// 正在翻走的一页，盖在新的一页上面；没在翻时为 `nil`。
+    @State private var turningPage: SmallLedgerTurningPage?
+
+    /// 翻页前给旧的一页拍照。
+    @State private var pageCamera = SmallLedgerPageCamera()
 
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     #if DEBUG
     /// 「开发」页把这个月当作新年第一罐的开关；拨动后重新决定豆架那一行读哪段流水。
@@ -71,15 +73,24 @@ struct HomeView: View {
                     countingLedger = SmallLedgerShelf.OpenLedger(id: openLedger.id, name: openLedger.name)
                 }
                 .id(openLedger.id)
-                .zIndex(-Double(pageTurnCount))
-                .transition(.smallLedgerPageTurn(reduceMotion: reduceMotion))
+                .transition(.identity)
             } else {
                 HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
                     .environment(\.smallLedgerNames, Dictionary(
                         smallLedgers.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }
                     ))
-                    .zIndex(-Double(pageTurnCount))
-                    .transition(.smallLedgerPageTurn(reduceMotion: reduceMotion))
+                    .transition(.identity)
+            }
+        }
+        .background { SmallLedgerPageAnchor(camera: pageCamera).ignoresSafeArea() }
+        .overlay {
+            if let turningPage {
+                SmallLedgerPageTurnView(page: turningPage) {
+                    if self.turningPage?.id == turningPage.id { self.turningPage = nil }
+                }
+                .id(turningPage.id)
+                .transition(.identity)
+                .ignoresSafeArea()
             }
         }
         .navigationTitle(AppTab.home.title(locale: locale))
@@ -156,8 +167,8 @@ struct HomeView: View {
     /// 翻到一本；`nil` 是日常。
     private func turn(to ledger: SmallLedgerShelf.OpenLedger?) {
         guard ledger?.id != shelf.openLedger?.id else { return }
-        pageTurnCount += 1
-        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.55)) { shelf.open(ledger) }
+        turningPage = pageCamera.capture()
+        shelf.open(ledger)
     }
 
     /// 让一笔流水出现在眼前：它在单独算的小账本里、或眼前翻开的是别的一本时，翻到它所在的那本。
