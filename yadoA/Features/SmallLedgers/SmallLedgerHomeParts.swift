@@ -13,19 +13,17 @@ struct SmallLedgerShelfButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label {
-                Text(AccountLocalization.string("smallLedger.title", locale: locale))
-            } icon: {
+            // 不用 `Label`：导航栏只取它的图标，叠在上面的书签会被丢掉
+            ZStack(alignment: .bottomTrailing) {
                 Image(systemName: "book.closed")
-                    .overlay(alignment: .bottomTrailing) {
-                        SmallLedgerRibbon()
-                            .fill(Color(.ledgerRed))
-                            .frame(width: 4, height: 9)
-                            .offset(x: -2, y: 5)
-                            .opacity(openLedgerName == nil ? 0 : 1)
-                    }
+                SmallLedgerRibbon()
+                    .fill(Color(.ledgerRed))
+                    .frame(width: 4, height: 9)
+                    .offset(x: -2, y: 5)
+                    .opacity(openLedgerName == nil ? 0 : 1)
             }
         }
+        .accessibilityLabel(AccountLocalization.string("smallLedger.title", locale: locale))
         .accessibilityValue(openLedgerName ?? AccountLocalization.string("smallLedger.daily", locale: locale))
         .accessibilityIdentifier("home-small-ledgers")
     }
