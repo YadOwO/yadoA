@@ -132,7 +132,7 @@ struct SubscriptionIconCatalogTests {
         #expect(SubscriptionIconCatalog.needsRefresh(snapshot, source: "https://a", now: Self.now.addingTimeInterval(3 * 24 * 60 * 60)))
     }
 
-    @Test("第一次下载：GET 名单、不带版本号，存进文件，重新打开还在；图标地址不合格的跳过")
+    @Test("第一次下载：GET 名单、不带账号和版本号，存进文件，重新打开还在；图标地址不合格的跳过")
     func firstDownloadStoresCatalog() async throws {
         let body = #"{"version":"v9","isUnchanged":false,"services":[{"name":"Netflix","iconUrl":"https://is1-ssl.mzstatic.com/image/thumb/netflix/128x128bb.png","category":"media","keys":["netflix","网飞"]},{"name":"Bad","iconUrl":"http://example.com/a.png","category":null,"keys":["bad"]},{"name":"Future","iconUrl":"https://is1-ssl.mzstatic.com/f/128x128bb.png","category":"games","keys":["future"]}]}"#
         let endpoint = StubURLProtocol.register(statusCode: 200, body: Data(body.utf8))
@@ -148,7 +148,7 @@ struct SubscriptionIconCatalogTests {
         #expect(request.httpMethod == "GET")
         #expect(request.url?.path() == "/v1/yadoa/subscription-icons/catalog")
         #expect(request.url?.query() == nil)
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer ai-token")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
 
         let reopened = SubscriptionIconCatalog(fileURL: fileURL, defaults: .standard)
         #expect(reopened.service(forName: "网飞")?.name == "Netflix")
@@ -176,6 +176,44 @@ struct SubscriptionIconCatalogTests {
         // 换了服务端、请求失败：名单照旧
         await catalog.refreshIfNeeded(api: Self.makeAPI(endpoint: failing), now: later)
         #expect(catalog.service(forName: "Netflix") != nil)
+    }
+
+    @Test("自带的名单：读得出来，每个服务都能用，常见的叫法认得出")
+    func builtInCatalogIsUsable() throws {
+        let builtIn = SubscriptionIconCatalog.loadBuiltIn()
+        #expect(builtIn.count >= 200)
+
+        let fileURL = FileManager.default.temporaryDirectory.appending(path: "catalog-\(UUID().uuidString).json")
+        let catalog = SubscriptionIconCatalog(fileURL: fileURL, defaults: .standard, builtIn: builtIn)
+
+        // 图标地址不合格的会被跳过，数目对得上说明都合格
+        #expect(catalog.services.count == builtIn.count)
+        #expect(catalog.services.allSatisfy { $0.category != nil })
+        #expect(catalog.service(forName: "B站大会员")?.name == "哔哩哔哩")
+        #expect(catalog.service(forName: "网飞")?.name == "Netflix")
+    }
+
+    @Test("自带的只兜底：没下载过时用它，下载到新的就换掉；存着下载过的不用它；空名单和请求失败都不换")
+    func builtInCatalogIsOnlyAFallback() async throws {
+        let body = #"{"version":"v2","isUnchanged":false,"services":[{"name":"ChatGPT","iconUrl":"https://is1-ssl.mzstatic.com/image/thumb/chatgpt/128x128bb.png","category":"ai","keys":["chatgpt"]}]}"#
+        let endpoint = StubURLProtocol.register(statusCode: 200, body: Data(body.utf8))
+        let empty = StubURLProtocol.register(statusCode: 200, body: Data(#"{"version":"v0","isUnchanged":false,"services":[]}"#.utf8))
+        let failing = StubURLProtocol.register(statusCode: 503)
+        let fileURL = FileManager.default.temporaryDirectory.appending(path: "catalog-\(UUID().uuidString).json")
+        let catalog = SubscriptionIconCatalog(fileURL: fileURL, defaults: .standard, builtIn: [Self.netflix])
+        #expect(catalog.service(forName: "网飞")?.name == "Netflix")
+
+        await catalog.refreshIfNeeded(api: Self.makeAPI(endpoint: failing), now: Self.now)
+        await catalog.refreshIfNeeded(api: Self.makeAPI(endpoint: empty), now: Self.now)
+        #expect(catalog.service(forName: "网飞")?.name == "Netflix")
+
+        // 不给登录凭证也能下载
+        let api = SubscriptionIconAPI(endpoint: endpoint, session: StubURLProtocol.makeSession())
+        await catalog.refreshIfNeeded(api: api, now: Self.now)
+        #expect(catalog.services.map(\.name) == ["ChatGPT"])
+
+        let reopened = SubscriptionIconCatalog(fileURL: fileURL, defaults: .standard, builtIn: [Self.netflix])
+        #expect(reopened.services.map(\.name) == ["ChatGPT"])
     }
 
     @Test("清除本地数据时清掉「不想改」的记录")

@@ -1496,11 +1496,10 @@ struct UserSubscriptionEditView: View {
         }
     }
 
-    /// 到时间了更新本机的图标库名单；没登录、离线模式下不更新，手上有的照常用。
+    /// 到时间了更新本机的图标库名单，没登录也更新；离线模式下不更新，手上有的照常用。
     private func refreshCatalog() async {
-        guard let authStore, authStore.isAuthenticated, privacyAgreement?.allowsNetwork ?? true else { return }
-        let api = SubscriptionIconAPI(accessToken: { try await authStore.accessTokenForAIService() })
-        await SubscriptionIconCatalog.shared.refreshIfNeeded(api: api)
+        guard privacyAgreement?.allowsNetwork ?? true else { return }
+        await SubscriptionIconCatalog.shared.refreshIfNeeded(isSignedIn: authStore?.isAuthenticated ?? false)
     }
 
     /// 关掉页面时把「图标不对」告诉服务端：本机记下不再显示这个图标；没登录时只在本机记。
