@@ -162,7 +162,10 @@ struct ScreenshotAccountDecision: Equatable {
             if let wallet, let decision = remembered(wallet.methodName) { return decision }
         }
         if canAddAccount,
-           let newAccount = ScreenshotNewAccount.detect(paymentMethod: method, wallet: wallet, in: accounts) {
+           let newAccount = ScreenshotNewAccount.detect(
+               paymentMethod: method, wallet: wallet, in: accounts,
+               extraCards: AccountInstitutionCatalog.shared.screenshotCards
+           ) {
             return ScreenshotAccountDecision(
                 accountID: Account.unlinkedID, isGuessed: true, method: newAccount.method, pending: .missing(newAccount)
             )

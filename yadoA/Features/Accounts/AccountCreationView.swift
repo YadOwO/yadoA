@@ -459,8 +459,10 @@ struct AccountTemplateIcon: View {
 
     var body: some View {
         Group {
-            if let brandImageName = template.brandImageName {
-                Image(brandImageName)
+            if let brandImage = AccountInstitutionCatalog.shared.brandImage(
+                named: template.brandImageName, logoFile: template.logoFile
+            ) {
+                brandImage
                     .resizable()
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))

@@ -118,6 +118,14 @@
 - 礼物里送的会员只有会员功能，不带每月点数（那是订阅时额外送的），要送点数单独填；正在订阅的人天数先存着（`savedGiftDays`），订阅结束后由 yado_ai 接上，App 不自己算。
 - 看过哪些只记在本机；登录用户看到了、点了什么会报给 yado_hub，没登录的只报总数，不带账号和设备标识。
 
+## 银行和钱包的名单
+
+- 名单、名称、各地区的排列和 logo 以 yado_ai 下发的为准（`modules/yadoa/account-institutions/institutions.ts`，App 里是 `AccountInstitutionCatalog`）；App 自带的一份（`Models/AccountTemplateCatalog.swift`、`AccountType.swift` 和 Asset Catalog）只在没取到时兜底。加机构、改名称和顺序都改 yado_ai，不用发新版。
+- 查模板一律用 `AccountTemplate.template(id:)`、`templates(for:region:)`、`all`，会自己选用哪份；`builtIn` 只有自带的。画标志用 `AccountInstitutionCatalog.shared.brandImage(named:logoFile:)`，不要直接写 `Image(brandImageName)`。
+- 发布过的编号只能加、不能删也不能改，两边都一样。
+- 股票、基金和各类型的「其他」只在 App 里。
+- 跑测试和 UI 自动化时只有自带的。
+
 ## 操作反馈
 
 - 用户做完一个会改东西的操作（保存、取消、导出、拷贝等），要能看出来成没成。页面上看不出变化时弹一条轻提示（`AppToast`），一句短话；失败也要说，不能用 `try?` 吞掉。
