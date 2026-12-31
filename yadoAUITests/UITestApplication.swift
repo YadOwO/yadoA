@@ -204,9 +204,16 @@ extension XCTestCase {
     /// 从默认首页切换到账户 Tab，并等待账户页完成展示。
     @MainActor
     func openAccountsTab(in app: XCUIApplication) {
-        let accountsTab = app.tabBars.buttons["Accounts"]
-        XCTAssertTrue(accountsTab.waitForExistence(timeout: 3))
-        accountsTab.tap()
+        openTab("Accounts", in: app)
         XCTAssertTrue(app.navigationBars["Accounts"].waitForExistence(timeout: 3))
+    }
+
+    /// 点底部的页签；iPad 的页签在屏幕顶部、iPhone Duo 的竖排在右边，都不在标签栏里，按标题找。
+    @MainActor
+    func openTab(_ title: String, in app: XCUIApplication) {
+        var tab = app.tabBars.buttons[title].firstMatch
+        if !tab.waitForExistence(timeout: 3) { tab = app.buttons[title].firstMatch }
+        XCTAssertTrue(tab.waitForExistence(timeout: 3), "找不到页签 \(title)")
+        tab.tap()
     }
 }
