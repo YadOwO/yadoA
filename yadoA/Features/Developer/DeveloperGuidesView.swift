@@ -6,6 +6,9 @@ struct DeveloperGuidesView: View {
     @Environment(\.locale) private var locale
     @Environment(AuthStore.self) private var authStore
 
+    /// 首页小纸条上固定写哪一种登错账号的提醒；没指定时按真实状态。
+    @AppStorage(AccountMismatchDebug.storageKey) private var accountMismatch: String?
+
     /// 正在重看的首次引导，每次打开时新建、从开场重新走；不写入数据，也不触发登录和同步。
     @State private var onboardingReplay: OnboardingStore?
 
@@ -30,6 +33,15 @@ struct DeveloperGuidesView: View {
                     AppToastCenter.shared.show(.success(text("developer.budget.done")))
                 }
                 .accessibilityIdentifier("developer-reset-hints")
+
+                // 真的登错账号不好造，选一种看纸条和说明；点过「×」要先用上面那一行放出来
+                Picker(text("developer.app.accountMismatch"), selection: $accountMismatch) {
+                    Text(text("developer.app.accountMismatch.off")).tag(String?.none)
+                    ForEach(AccountMismatch.allCases) { mismatch in
+                        Text(text(mismatch.titleKey)).tag(String?.some(mismatch.rawValue))
+                    }
+                }
+                .accessibilityIdentifier("developer-account-mismatch")
 
                 Button(text("developer.budget.resetTips")) {
                     HomeBudgetFrameStore.resetTipsForTesting()

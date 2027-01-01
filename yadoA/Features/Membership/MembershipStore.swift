@@ -265,6 +265,21 @@ final class MembershipStore {
         return membership?.pointsRecipient == .currentAccount ? .member : .otherAccount
     }
 
+    /// 这个 Apple 账号自己买的会员是不是绑在另一个芽豆账号上，换回那个账号登录才用得全。
+    ///
+    /// 比 `membersOnlyAccess == .otherAccount` 窄：要服务端明确说属于另一个账号；家人共享来的不算，那个账号是家人的；
+    /// 当前账号自己也有正式会员时不算。当前账号只有获赠的会员时照样算，买的那份还在另一个账号上。
+    ///
+    /// - Parameter transactionIDs: 服务端说属于另一个账号的交易，见 `AIPointsShop.otherAccountPurchases`。
+    /// - Returns: 有这样的会员时为 true；没登录时为 false。
+    func hasMembershipElsewhere(transactionIDs: Set<UInt64>) -> Bool {
+        guard ownerKey != nil, !transactionIDs.isEmpty else { return false }
+        if let cache, cache.isGift != true, let expiresAt = cache.expiresAt, expiresAt > now() { return false }
+        return entitlements.contains {
+            transactionIDs.contains($0.transactionID) && !$0.isFamilyShared && $0.isActive(at: now())
+        }
+    }
+
     /// 是否在「我的」页头和首页汇总框上显示会员身份（墨圈、会员印、「芽豆账本会员」一行）。
     ///
     /// 真会员和开发页指定的会员显示；UI 自动化和宣传图的「一律当作会员」只为解锁功能，不盖印，截图里的首页和「我的」页保持原样。

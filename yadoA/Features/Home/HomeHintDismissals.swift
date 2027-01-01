@@ -7,6 +7,9 @@ import SwiftUI
 /// - 扣费按「哪个订阅、哪天扣」记：这一期收起了不再写，下一期照常写；
 /// - 收起一条的当天安静下来，不马上换一条出来；只有今天、明天就要扣费的还能写。
 ///
+/// 登错账号的提醒（`AccountMismatch`）同一种收起满 3 次就不再写：有人是故意这样用的，例如一家人共用一个 Apple 账号。
+/// 换了芽豆账号登录后重新数。
+///
 /// 礼包、罐子和「账本里像订阅」收起过没有由它们各自记着，这里只管当天安静。
 /// 只是这台设备上的提示偏好，不同步、不进备份；清空数据后留着也无妨。
 @Observable
@@ -20,6 +23,15 @@ final class HomeHintDismissals {
     /// 最近一次收起是哪天，存在 UserDefaults 里的键。
     static let quietDayKey = "home.hint.quietDay"
 
+    /// 登错账号的提醒各收起过几次，存在 UserDefaults 里的键；键为 `AccountMismatch` 的原始值。
+    static let mismatchCountsKey = "home.hint.mismatchCounts"
+
+    /// 上面的次数是哪个芽豆账号登录时记的，存在 UserDefaults 里的键。
+    static let mismatchUserKey = "home.hint.mismatchUser"
+
+    /// 登错账号的提醒同一种最多收起几次，满了不再写。
+    static let mismatchLimit = 3
+
     /// 最多记多少个扣费，超过时丢掉最早的。
     static let limit = 200
 
@@ -28,6 +40,9 @@ final class HomeHintDismissals {
 
     /// 最近一次收起是哪天 `YYYYMMDD`；没收起过时为 0。
     private(set) var quietDay: Int
+
+    /// 登错账号的提醒各收起过几次。
+    private(set) var mismatchCounts: [String: Int]
 
     /// 启动页最近写的那条扣费；从详情页回来时靠它知道看过的是哪条。
     @ObservationIgnored private var shownCharge: HomeSubscriptionCharge?
@@ -42,6 +57,7 @@ final class HomeHintDismissals {
         self.defaults = defaults
         chargeKeys = Set(defaults.stringArray(forKey: Self.chargeKeysKey) ?? [])
         quietDay = defaults.integer(forKey: Self.quietDayKey)
+        mismatchCounts = defaults.dictionary(forKey: Self.mismatchCountsKey) as? [String: Int] ?? [:]
     }
 
     /// 今天是不是已经收起过一条。
@@ -74,6 +90,37 @@ final class HomeHintDismissals {
         quiet(on: today)
     }
 
+    /// 这种登错账号的提醒是不是收起够次数、不再写了。
+    ///
+    /// - Parameter mismatch: 哪一种。
+    func isMuted(_ mismatch: AccountMismatch) -> Bool {
+        mismatchCounts[mismatch.rawValue, default: 0] >= Self.mismatchLimit
+    }
+
+    /// 收起一条登错账号的提醒：今天不再写，明天还没换回去再写，收起满 `mismatchLimit` 次就不写了。
+    ///
+    /// - Parameters:
+    ///   - mismatch: 正写着的那一种。
+    ///   - userID: 现在登录的芽豆账号。
+    ///   - today: 今天的 `YYYYMMDD`。
+    func dismiss(_ mismatch: AccountMismatch, userID: String?, today: Int) {
+        noteSignedIn(userID: userID)
+        mismatchCounts[mismatch.rawValue, default: 0] += 1
+        defaults.set(mismatchCounts, forKey: Self.mismatchCountsKey)
+        defaults.set(userID, forKey: Self.mismatchUserKey)
+        quiet(on: today)
+    }
+
+    /// 现在登录的是哪个账号；和收起提醒时的不是同一个，就重新数。
+    ///
+    /// - Parameter userID: 现在登录的芽豆账号；没登录时为 nil，次数先留着，免得退出再登录同一个账号又从头提醒。
+    func noteSignedIn(userID: String?) {
+        guard let userID, !mismatchCounts.isEmpty, defaults.string(forKey: Self.mismatchUserKey) != userID else { return }
+        mismatchCounts = [:]
+        defaults.removeObject(forKey: Self.mismatchCountsKey)
+        defaults.removeObject(forKey: Self.mismatchUserKey)
+    }
+
     /// 启动页写出了一条扣费。
     ///
     /// - Parameter charge: 写出来的那条。
@@ -99,6 +146,9 @@ final class HomeHintDismissals {
     func resetForTesting() {
         defaults.removeObject(forKey: Self.chargeKeysKey)
         defaults.removeObject(forKey: Self.quietDayKey)
+        defaults.removeObject(forKey: Self.mismatchCountsKey)
+        defaults.removeObject(forKey: Self.mismatchUserKey)
+        mismatchCounts = [:]
         chargeKeys = []
         quietDay = 0
         LedgerGiftHomeHint.resetForTesting(defaults: defaults)

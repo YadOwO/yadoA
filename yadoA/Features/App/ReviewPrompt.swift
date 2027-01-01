@@ -269,8 +269,7 @@ struct ReviewPromptModifier: ViewModifier {
     /// 现在弹会不会打断用户：没在按麦克风、收音、收尾识别或处理下一句，没碰卡片，没锁屏，
     /// 登录页或去登录的询问框没开着，界面上除了聊天页没有别的弹层。
     private var isGoodMoment: Bool {
-        guard !voice.isProcessing, !voice.isTouchingCard,
-              !voice.input.isPressing, !voice.input.isRecording, !voice.input.isFinishing,
+        guard !voice.isInUse,
               appLock?.isLocked != true,
               !signInPresentation.isPresented,
               signInPresentation.pendingPromptReason == nil

@@ -243,6 +243,27 @@ struct AppUpdateNoticeTests {
         #expect(notice.pendingRelease == nil)
     }
 
+    @Test("专门来记一笔的：记上以后才算记完；来看东西的、正常打开的不受影响；退到后台后重新算")
+    func tracksEntryVisit() throws {
+        let notice = Self.makeNotice(defaults: try Self.isolatedDefaults(), log: RequestLog(), remoteVersion: "1.3.0")
+        notice.noteEntrySaved()
+        #expect(notice.entryVisit == .other)
+
+        notice.suppressForThisVisit(isForEntry: true)
+        #expect(notice.isSuppressedThisVisit)
+        #expect(notice.entryVisit == .recording)
+        notice.noteEntrySaved()
+        #expect(notice.entryVisit == .saved)
+        // 「发现新版本」仍然整次不弹
+        #expect(notice.isSuppressedThisVisit)
+
+        notice.endVisit()
+        #expect(notice.entryVisit == .other)
+        notice.suppressForThisVisit()
+        notice.noteEntrySaved()
+        #expect(notice.entryVisit == .other)
+    }
+
     @Test("开发页预览的示例版本不会在回到前台时自动再弹")
     func doesNotRequeuePreviewRelease() async throws {
         let defaults = try Self.isolatedDefaults()

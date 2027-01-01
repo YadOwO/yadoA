@@ -83,7 +83,8 @@
 
 ## 一级页面的留白和装饰
 
-- 首屏先给正事：记账页的提醒（订阅扣费、礼包、罐子）写在汇总框底下的小纸条上（`HomeHintSlip`），不另占一整行；新加提醒走 `HomeTopHint`，同时只写一样；每样都要能点「×」收起，也要有自己停下来的时候，收起后当天安静（`HomeHintDismissals`）。
+- 首屏先给正事：记账页的提醒（登错账号、订阅扣费、礼包、罐子）写在汇总框底下的小纸条上（`HomeHintSlip`），不另占一整行；新加提醒走 `HomeTopHint`，同时只写一样；每样都要能点「×」收起，也要有自己停下来的时候，收起后当天安静（`HomeHintDismissals`）。
+- 账号、购买出了问题，只有用户自己有办法解决的才上小纸条（`AccountMismatch`），断网、服务端出错不上；点开说清原因和步骤，同一种收起 3 次就不再写。
 - 图表页的趋势图把最高那天画到顶；个别特别大的日子断开画、旁边写真实金额，规则在 `ChartTrendScale`。
 - 收紧一级页面的间距前，先对照框上的装饰：胶带、垫纸和缝线（启动页）、会员印、预算的豆子都伸出框外，各占多少在 `StartPageDecorationLayout`。圣诞的彩灯只挂账户页；记账页框底要贴纸条，不挂。
 - 列表的行（`List`）和滚动视图的顶边会裁掉伸出去的内容。列表里有东西伸出框外时，让那一行多伸一截、列表再提回来（见 `AccountSummaryRowLayout`），不要靠加留白，也不要去关列表格子的裁剪：内容一变系统就悄悄开回来（2026-12 在 iOS 27 上看到）。画好要在真的页面上截图看，iOS 18、26、27 都要看：单独画出来看不出缺一截，同一个写法在 iOS 18 上还可能整段不显示。
@@ -112,6 +113,7 @@
 
 - 管理后台（yado_console「公告」）发布、存在 yado_hub，打开 App 时弹出：新功能、通知、祝福、礼物。代码在 `Features/Announcements/`，版式照 `docs/prototypes/2026-12-23-announcement.html`。
 - 一次打开最多弹一个：需要更新（426）> 公告 >「发现新版本」> 截图记账介绍。新加启动后自己弹的东西，要先看 `AnnouncementStore.shared` 的 `isDeciding` 和 `hasPresentedThisVisit`。
+- 点控制中心按钮或小组件来记一笔的，记的时候不弹公告，记上以后再弹；正常打开的也避开正在说话、等结果的时候（`AppUpdateNotice.entryVisit`、`AnnouncementStore.isVoiceInUse`）。
 - 新功能用公告介绍，不再为某个功能单独写一次性的介绍弹层。
 - 「去看看」能打开的页面在 `AnnouncementPage`，新加时同步 yado_console 的 `APP_PAGES`，写明从哪个版本开始支持。
 - 礼物里送的会员只有会员功能，不带每月点数（那是订阅时额外送的），要送点数单独填；正在订阅的人天数先存着（`savedGiftDays`），订阅结束后由 yado_ai 接上，App 不自己算。

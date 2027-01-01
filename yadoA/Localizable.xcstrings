@@ -32173,6 +32173,54 @@
         }
       }
     },
+    "developer.app.accountMismatch" : {
+      "comment" : "开发页：首页小纸条固定写哪一种登错账号的提醒",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong Account Reminder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首页登错账号提醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首頁登錯帳號提醒"
+          }
+        }
+      }
+    },
+    "developer.app.accountMismatch.off" : {
+      "comment" : "开发页：登错账号的提醒按真实状态",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual State"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按真实状态"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "依實際狀態"
+          }
+        }
+      }
+    },
     "developer.app.resetHints" : {
       "comment" : "开发页：首页小纸条收起过的提醒重新写出来",
       "extractionState" : "manual",
@@ -37785,6 +37833,294 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇月份"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.help" : {
+      "comment" : "登错账号的说明：兜底，下面一行是「意见反馈」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t remember which account, or still not right after switching? Tell us and we’ll look into it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想不起是哪个账号，或者换回去还是不对？告诉我们，我们帮你查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想不起是哪個帳號，或者換回去還是不對？告訴我們，我們幫你查。"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.ledger.reason" : {
+      "comment" : "登错账号的说明：账本",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This ledger syncs with a different Yado account. Cloud sync has stopped because you’re signed in to another one, so new entries are only saved on this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这本账一直同步在另一个芽豆账号里。现在登录的账号不一样，云端同步已经停了，新记的账只存在本机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這本帳一直同步在另一個芽豆帳號裡。目前登入的帳號不一樣，雲端同步已經停了，新記的帳只存在本機。"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.ledger.steps" : {
+      "comment" : "登错账号的解决步骤：账本，一步一行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. In Settings, tap Sign Out. Nothing on this device is deleted.\n2. Sign back in with your original account. Syncing picks up where it left off."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 在「设置」里点「退出登录」，本机的账不会删。\n2. 用原来的账号重新登录，同步会自动接上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 在「設定」裡點「登出」，本機的帳不會刪除。\n2. 用原來的帳號重新登入，同步會自動接上。"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.ledger.title" : {
+      "comment" : "记账页小纸条和说明弹层标题：本机账本在和另一个芽豆账号同步",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger on another account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本属于另一个账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本屬於另一個帳號"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.membership.reason" : {
+      "comment" : "登错账号的说明：会员",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your membership is linked to a different Yado account, so the account you’re signed in to now doesn’t get the monthly points or the members-only AI model."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的会员绑在另一个芽豆账号上，所以现在登录的这个账号拿不到每月点数，也用不了会员专属的 AI 模型。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的會員綁在另一個芽豆帳號上，所以目前登入的這個帳號拿不到每月點數，也用不了會員專屬的 AI 模型。"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.membership.title" : {
+      "comment" : "记账页小纸条和说明弹层标题：会员绑在另一个芽豆账号上",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membership on another account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会员绑在另一个账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員綁在另一個帳號"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.points.reason" : {
+      "comment" : "登错账号的说明：点数",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You bought points with a different Yado account, and they haven’t been added yet. Sign in to that account and they’ll be added automatically. No need to buy them again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一笔点数是用另一个芽豆账号买的，还没到账。换回那个账号登录后会自动到账，不用重新买。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一筆點數是用另一個芽豆帳號買的，還沒入帳。換回那個帳號登入後會自動入帳，不用重新購買。"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.points.title" : {
+      "comment" : "记账页小纸条和说明弹层标题：有一笔点数是用另一个芽豆账号买的，还没到账",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points on another account"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有点数买在另一个账号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有點數買在另一個帳號"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.settings" : {
+      "comment" : "登错账号的说明：主按钮，打开 App 里的「设置」页",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往設定"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.steps" : {
+      "comment" : "登错账号的解决步骤：会员和点数，退出时不会问本机数据留不留",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. In Settings, tap Sign Out. Nothing on this device is deleted.\n2. Sign back in with the account you used to buy it, such as your original email or Sign in with Apple."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 在「设置」里点「退出登录」，本机的账不会删。\n2. 用当初购买时的账号重新登录，比如原来的邮箱，或 Apple 登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 在「設定」裡點「登出」，本機的帳不會刪除。\n2. 用當初購買時的帳號重新登入，例如原來的電子郵件，或 Apple 登入。"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.steps.synced" : {
+      "comment" : "登错账号的解决步骤：会员和点数，退出时会问本机数据留不留；「保留在本机」和 auth.sign_out.choice.keep 一致",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. In Settings, tap Sign Out. When asked about your data, choose “Keep on This Device”.\n2. Sign back in with the account you used to buy it, such as your original email or Sign in with Apple.\n3. To keep syncing, turn cloud sync back on in Data & Sync."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 在「设置」里点「退出登录」，问到本机数据时选「保留在本机」。\n2. 用当初购买时的账号重新登录，比如原来的邮箱，或 Apple 登录。\n3. 想继续云端同步，到「数据与同步」里重新打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 在「設定」裡點「登出」，問到本機資料時選「保留在本機」。\n2. 用當初購買時的帳號重新登入，例如原來的電子郵件，或 Apple 登入。\n3. 想繼續雲端同步，到「資料與同步」裡重新開啟。"
+          }
+        }
+      }
+    },
+    "home.account_mismatch.view" : {
+      "comment" : "记账页小纸条：登错账号那一句右边的动作",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看"
           }
         }
       }
@@ -58996,19 +59332,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To sync with this account, first erase this device's data in Profile → Data & Sync → Erase all data."
+            "value" : "To keep syncing, sign out and switch back to your original account. To use this account instead, first erase this device's data in Profile → Data & Sync → Erase all data. Entries that haven't synced will be deleted too."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要用当前账号同步，请先在「我的 → 数据与同步 → 清除所有数据」里清除本机数据。"
+            "value" : "想接着同步，请退出登录，换回原来的账号。要改用当前账号，得先在「我的 → 数据与同步 → 清除所有数据」里清除本机数据，还没同步的账也会删掉。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要用目前的帳號同步，請先在「我的 → 資料與同步 → 清除所有資料」裡清除本機資料。"
+            "value" : "想接著同步，請登出，換回原來的帳號。要改用目前的帳號，得先在「我的 → 資料與同步 → 清除所有資料」裡清除本機資料，還沒同步的帳也會刪除。"
           }
         }
       }
