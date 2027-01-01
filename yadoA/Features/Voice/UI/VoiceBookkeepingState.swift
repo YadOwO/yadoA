@@ -94,10 +94,24 @@ final class VoiceBookkeepingState {
     var isHomeSelected = false
 
     /// 现在发出的话记到哪本：看着哪本就记到哪本。首页翻开着小账本时记到那本（包括从首页打开的聊天页），
-    /// 在图表、账户、我的这三页说的都记到日常，用着小账本时提示里写明。
+    /// 在图表、账户、我的这三页说的记到日常，「默认记到这本」开着的那几天记到那一本；用着小账本时提示里写明。
     var ledgerTarget: VoiceLedgerTarget {
-        let target = SmallLedgerShelf.shared.recordingTarget
-        return isHomeSelected ? target : VoiceLedgerTarget(isMentioned: target.isMentioned)
+        let shelf = SmallLedgerShelf.shared
+        guard !isHomeSelected else { return shelf.recordingTarget }
+        var target = shelf.elsewhereTarget
+        target.isMentioned = target.isMentioned || shelf.openLedger != nil
+        return target
+    }
+
+    /// 话筒和聊天输入框上「记到 X」写的那本；不用写时为 `nil`，照常轮换示例说法。
+    ///
+    /// 平时只有记到小账本才写；别的入口正默认记到小账本、眼前却是日常时也写上，免得以为在这里说的也进那本。
+    ///
+    /// - Parameter locale: 文案使用的语言环境。
+    func shownLedgerName(locale: Locale) -> String? {
+        ledgerTarget.name ?? SmallLedgerShelf.shared.activeDefault.map { _ in
+            AccountLocalization.string("smallLedger.daily", locale: locale)
+        }
     }
 
     /// 现在发出的话算哪个入口：聊天页全屏盖住了一级页面，打开时发出的每一句（说话、打字、点选、重发、

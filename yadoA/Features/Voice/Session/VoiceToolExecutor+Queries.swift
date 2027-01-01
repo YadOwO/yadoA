@@ -123,7 +123,7 @@ extension VoiceToolExecutor {
         }
 
         // 只算了翻开的那本，标题里写明是哪本
-        var titleParts: [String] = [ledger.name].compactMap { $0 }
+        var titleParts: [String] = [ledger.summaryScope.name].compactMap { $0 }
         if let range, let rangeText = AIChatInsightBuilder.rangeText(range, calendar: calendar, locale: locale) {
             titleParts.append(rangeText)
         }
@@ -194,7 +194,7 @@ extension VoiceToolExecutor {
         guard var transactions = try? context.fetch(descriptor) else { return .failure(.failed) }
         if case .openLedger = scope {
             // 翻开的那本刚被删掉时按日常算，和记账的落点一致
-            let ledgerID = ledger.id.flatMap { try? context.smallLedger(id: $0) }?.id
+            let ledgerID = ledger.summaryScope.id.flatMap { try? context.smallLedger(id: $0) }?.id
             transactions.removeAll { transaction in
                 if let ledgerID { return transaction.smallLedgerID != ledgerID }
                 return transaction.isKeptApart

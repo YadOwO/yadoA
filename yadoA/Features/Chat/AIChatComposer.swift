@@ -38,7 +38,7 @@ struct AIChatComposer: View {
     /// 输入框里的灰字：首页翻开着小账本时写明「记到 X」，平时是示例说法。
     private var placeholder: String {
         if isAwaitingAnswer { return localized("voice.chat.placeholder.answer") }
-        return voice.ledgerTarget.name.map {
+        return voice.shownLedgerName(locale: locale).map {
             AccountLocalization.formatted("smallLedger.mic.target", value: $0, locale: locale)
         } ?? localized("voice.chat.placeholder")
     }

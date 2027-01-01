@@ -127,9 +127,39 @@ struct SmallLedgerCountingView: View {
 
     /// 一个可选的词，选中时画上墨圈。
     private func choice(_ key: String, value: Bool, seed: UInt64) -> some View {
-        let isSelected = countsInMonth == value
-        return Button { choose(value) } label: {
-            Text(AccountLocalization.string(key, locale: locale))
+        SmallLedgerInkChoice(
+            title: AccountLocalization.string(key, locale: locale),
+            isSelected: countsInMonth == value,
+            seed: seed
+        ) { choose(value) }
+            .accessibilityIdentifier(value ? "small-ledger-count-month" : "small-ledger-count-apart")
+    }
+
+    /// 换一种算法。
+    private func choose(_ value: Bool) {
+        guard countsInMonth != value else { return }
+        AppHaptics.play(.tap)
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.22)) { countsInMonth = value }
+    }
+}
+
+/// 一个可选的词，选中时用墨一笔圈上；「怎么算」和「默认记到这本」共用。
+struct SmallLedgerInkChoice: View {
+    /// 已本地化的词。
+    let title: String
+
+    /// 是不是选中的那个。
+    let isSelected: Bool
+
+    /// 墨圈的笔迹种子。
+    let seed: UInt64
+
+    /// 点了这个词。
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
                 .font(.system(.title3, design: .serif, weight: isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                 .padding(.horizontal, 18)
@@ -144,14 +174,6 @@ struct SmallLedgerCountingView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier(value ? "small-ledger-count-month" : "small-ledger-count-apart")
-    }
-
-    /// 换一种算法。
-    private func choose(_ value: Bool) {
-        guard countsInMonth != value else { return }
-        AppHaptics.play(.tap)
-        withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.22)) { countsInMonth = value }
     }
 }
 

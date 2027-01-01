@@ -679,6 +679,10 @@ struct AppTabView: View {
         // 记一笔表单开着时只切过去，不动表单
         guard !isEditingHomeEntry else { return }
         switch link {
+        case .voice, .newEntry: openDefaultLedger()
+        case .home, .entry, .budget: break
+        }
+        switch link {
         case .home:
             // 盖在最上面的聊天页先收起，不然记账页被它挡住（截图记账「查看」没有流水时也走这里）
             voice.isChatPresented = false
@@ -710,6 +714,15 @@ struct AppTabView: View {
             voice.isChatPresented = false
             homePath = TabSplitPath.opening(HomeRoute.budget)
         }
+    }
+
+    /// 从小组件、控制中心按钮来记一笔：「默认记到这本」开着时先翻到那本，眼前看的就是要记的，记完也在那里。
+    private func openDefaultLedger() {
+        guard let ledger = SmallLedgerShelf.shared.activeDefault,
+              // 可能在别的设备上刚删掉
+              (try? modelContext.smallLedger(id: ledger.id)) != nil
+        else { return }
+        SmallLedgerShelf.shared.open(ledger)
     }
 
     /// 单栏时把记账页收回一级页面；两栏时一级页面一直在左栏，右栏不用动。

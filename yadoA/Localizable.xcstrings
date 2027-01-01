@@ -53115,6 +53115,414 @@
         }
       }
     },
+    "smallLedger.default.daily" : {
+      "comment" : "「默认记到这本」里两个选项之一：记到日常",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into Daily"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记到日常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記到日常"
+          }
+        }
+      }
+    },
+    "smallLedger.default.ended" : {
+      "comment" : "过了「默认记到这本」的结束那天，回到首页时的提示；%@ 是小账本的名字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” has ended. Screenshots go to Daily again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」到期了，截图又记到日常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」到期了，截圖又記到日常"
+          }
+        }
+      }
+    },
+    "smallLedger.default.from" : {
+      "comment" : "「默认记到这本」那一行右边的现状，还没到开始那天；%@ 是日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@开始"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@開始"
+          }
+        }
+      }
+    },
+    "smallLedger.default.hint.off" : {
+      "comment" : "「默认记到这本」关着时的说明，分两行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots, widgets and what you say on Charts, Accounts\nand Profile all go to Daily"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记账、小组件，还有在图表、账户、我的页说的话，\n都记到日常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記帳、小工具，還有在圖表、帳戶、我的頁說的話，\n都記到日常"
+          }
+        }
+      }
+    },
+    "smallLedger.default.hint.on" : {
+      "comment" : "「默认记到这本」开着时的说明，分两行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots, widgets and what you say on Charts, Accounts\nand Profile go here on these days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记账、小组件，还有在图表、账户、我的页说的话，\n这几天都记到这本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記帳、小工具，還有在圖表、帳戶、我的頁說的話，\n這幾天都記到這本"
+          }
+        }
+      }
+    },
+    "smallLedger.default.line" : {
+      "comment" : "「多账本」那一排本子底下的一行；%1$@ 是小账本的名字，%2$@ 是「到 1月10日」或「1月3日开始」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving to %1$@ by default, %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认记到%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設記到%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "smallLedger.default.missed.action" : {
+      "comment" : "小纸条右边的动作：打开「默认记到这本」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save here instead"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成记到这本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成記到這本"
+          }
+        }
+      }
+    },
+    "smallLedger.default.missed.screenshot" : {
+      "comment" : "翻开着小账本、截图却记进了日常时，框底下小纸条上的一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your screenshot went to Daily"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图记进了日常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖記進了日常"
+          }
+        }
+      }
+    },
+    "smallLedger.default.missed.voice" : {
+      "comment" : "翻开着小账本、在别的页说的却记进了日常时，框底下小纸条上的一句",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you said went to Daily"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刚说的进了日常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剛說的進了日常"
+          }
+        }
+      }
+    },
+    "smallLedger.default.off" : {
+      "comment" : "「默认记到这本」那一行右边的现状：没开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關"
+          }
+        }
+      }
+    },
+    "smallLedger.default.pick_end" : {
+      "comment" : "「默认记到这本」的日历：点了开始那天之后",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now tap the last day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再点结束那天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再點結束那天"
+          }
+        }
+      }
+    },
+    "smallLedger.default.range" : {
+      "comment" : "「默认记到这本」选好的日子；%@ 是「1月3日 – 1月10日」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, then back to Daily"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，过了自动回到日常"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，過了自動回到日常"
+          }
+        }
+      }
+    },
+    "smallLedger.default.replaced" : {
+      "comment" : "打开一本的「默认记到这本」时，原来开着的那本就关了；%@ 是那本的名字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned off for “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」那边关掉了"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」那邊關掉了"
+          }
+        }
+      }
+    },
+    "smallLedger.default.row.detail" : {
+      "comment" : "「默认记到这本」那一行下面的小字：管哪些入口",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots, widgets and other tabs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图、小组件、在别的页说的话"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截圖、小工具、在別的頁說的話"
+          }
+        }
+      }
+    },
+    "smallLedger.default.this" : {
+      "comment" : "「默认记到这本」里两个选项之一：记到这本小账本",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into This One"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记到这本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記到這本"
+          }
+        }
+      }
+    },
+    "smallLedger.default.title" : {
+      "comment" : "小账本里的设置：截图记账、小组件和别的页说的话默认记到这一本",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Here by Default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认记到这本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設記到這本"
+          }
+        }
+      }
+    },
+    "smallLedger.default.until" : {
+      "comment" : "「默认记到这本」那一行右边的现状：到哪天为止；%@ 是日期",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到 %@"
+          }
+        }
+      }
+    },
     "smallLedger.delete.action" : {
       "comment" : "确认删除小账本的按钮",
       "extractionState" : "manual",

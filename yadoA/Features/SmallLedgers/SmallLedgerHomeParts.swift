@@ -273,8 +273,11 @@ struct SmallLedgerPageAnchor: UIViewRepresentable {
     }
 }
 
-/// 首页跟着外面的请求翻本子：公告「去看看」、在别的设备上改名或删除、要看的一笔在另一本里。
+/// 首页跟着外面的变化走：公告「去看看」、在别的设备上改名或删除、要看的一笔在另一本里、「默认记到这本」到期了。
 struct SmallLedgerHomeRequests: ViewModifier {
+    @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
+
     /// 语音记账共享状态；卡片上点选的流水不在眼前这本里时，先翻过去。
     @Environment(VoiceBookkeepingState.self) private var voice
 
@@ -283,6 +286,9 @@ struct SmallLedgerHomeRequests: ViewModifier {
 
     /// 从账本里查到的、现在翻开的那本；在日常或那本已经不在时为 `nil`。
     let openLedger: SmallLedgerShelf.OpenLedger?
+
+    /// 现在有的全部小账本。
+    let ledgers: [SmallLedgerShelf.OpenLedger]
 
     /// 记着翻开哪本的地方。
     let shelf: SmallLedgerShelf
@@ -304,6 +310,19 @@ struct SmallLedgerHomeRequests: ViewModifier {
             // 翻开的那本在别的设备上改了名就跟着改，删了就回到日常
             .onChange(of: openLedger, initial: true) { _, ledger in
                 shelf.open(ledger)
+            }
+            // 「默认记到这本」的那本同样跟着改名、跟着关掉
+            .onChange(of: ledgers, initial: true) { _, ledgers in
+                shelf.refreshDefault(from: ledgers)
+            }
+            // 过了结束那天，第一次回到首页时说一声，免得奇怪截图怎么又进了日常
+            .task(id: scenePhase) {
+                guard scenePhase == .active, (try? await Task.sleep(for: .milliseconds(600))) != nil,
+                      let ledger = shelf.takeEndedDefault()
+                else { return }
+                AppToastCenter.shared.show(.info(
+                    AccountLocalization.formatted("smallLedger.default.ended", value: ledger.name, locale: locale)
+                ))
             }
             .onChange(of: widgetRouter.pendingQuickEdit, initial: true) { _, id in
                 if let id { onReveal(id) }

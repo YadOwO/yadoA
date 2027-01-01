@@ -41,23 +41,7 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
 
         // 看着哪本就记到哪本
-        app.buttons["home-add-expense"].tap()
-        let amount = app.textFields["expense-entry-amount"]
-        XCTAssertTrue(amount.waitForExistence(timeout: 5))
-        amount.tap()
-        amount.typeText("12.34")
-        let done = app.buttons["keyboard-bar-done"]
-        if done.exists { done.tap() }
-        app.buttons["expense-entry-account"].tap()
-        let account = app.buttons.matching(
-            NSPredicate(format: "identifier BEGINSWITH 'expense-account-selection-row-'")
-        ).firstMatch
-        XCTAssertTrue(account.waitForExistence(timeout: 3))
-        account.tap()
-        let save = app.buttons["expense-entry-save"].firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 3))
-        save.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["small-ledger-total"].waitForExistence(timeout: 5))
+        recordEntry(in: app)
         keepScreenshot("03-ledger-with-entry")
 
         for _ in 0 ..< 2 {
@@ -215,6 +199,161 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("Daily"), row.label)
         keepScreenshot("screenshot-form")
+    }
+
+    /// 「默认记到这本」：截图进了日常 → 纸条提醒 → 点了直接打开 → 换日子 → 别处的话筒和截图都进这本 → 关掉。
+    @MainActor
+    func testSavesHereByDefaultForChosenDays() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "--ui-testing-in-memory", "--ui-testing-home-fixture", "--ui-testing-screenshot-shortcut",
+            "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+        ]
+        app.launch()
+        createLedger("日本旅行", in: app)
+        let row = app.buttons["small-ledger-default"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("关"), row.label)
+        keepScreenshot("default-01-empty-off")
+
+        // 记一笔，纸条露在有账的那一页上；截图用夹具里的按钮代替
+        recordEntry(in: app)
+        openScreenshotSettings(in: app)
+        let missed = app.buttons["screenshot-shortcut-test-missed"]
+        app.swipeUp()
+        XCTAssertTrue(missed.waitForExistence(timeout: 5))
+        missed.tap()
+        // 二级页没有底部标签，退回「我的」再切
+        for _ in 0 ..< 2 { app.navigationBars.buttons.firstMatch.tap() }
+        // 刚才往上滑时标签栏收起来了，滑回来
+        app.swipeDown()
+        openTab("记账", in: app)
+        let slip = app.buttons["small-ledger-missed"]
+        XCTAssertTrue(slip.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.8)
+        keepScreenshot("default-02-slip")
+        slip.tap()
+
+        let on = app.buttons["small-ledger-default-on"]
+        XCTAssertTrue(on.waitForExistence(timeout: 5))
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: on)], timeout: 5)
+        Thread.sleep(forTimeInterval: 1.2)
+        keepScreenshot("default-03-on")
+
+        // 换成今天到下个月 2 号
+        let today = TransactionDayText.today
+        app.buttons["small-ledger-day-\(today)"].tap()
+        keepScreenshot("default-04-picking")
+        app.buttons["small-ledger-next-month"].tap()
+        let end = app.buttons["small-ledger-day-\(TransactionDayText.nextMonth * 100 + 2)"]
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        end.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        keepScreenshot("default-05-picked")
+
+        // 关了再开，来回两次，最后停在开着
+        for name in ["off", "on", "off", "on"] {
+            app.buttons["small-ledger-default-\(name)"].tap()
+            Thread.sleep(forTimeInterval: 1.3)
+        }
+        XCTAssertTrue(on.isSelected)
+        app.buttons["small-ledger-default-close"].tap()
+        XCTAssertTrue(on.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("到"), row.label)
+        XCTAssertTrue(slip.waitForNonExistence(timeout: 5))
+        keepScreenshot("default-06-row")
+
+        let form = app.buttons["expense-entry-small-ledger"]
+
+        // 别的页的话筒跟着走；翻回日常时写明是日常
+        let mic = app.descendants(matching: .any)["voice-mic"].firstMatch
+        openTab("账户", in: app)
+        XCTAssertTrue(mic.waitForExistence(timeout: 5))
+        XCTAssertEqual(mic.value as? String, "记到日本旅行")
+        openTab("记账", in: app)
+        openShelf(in: app)
+        XCTAssertTrue(app.buttons["small-ledger-default-line"].waitForExistence(timeout: 5))
+        keepScreenshot("default-07-shelf")
+        app.buttons["small-ledger-daily"].tap()
+        XCTAssertTrue(app.buttons["small-ledger-more"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(mic.value as? String, "记到日常")
+        keepScreenshot("default-08-daily")
+
+        // 从小组件来记一笔：先翻到这本，表单选中它；小组件的链接系统里打不开，用夹具里的按钮走同一个入口
+        openScreenshotSettings(in: app)
+        app.swipeUp()
+        let widget = app.buttons["screenshot-shortcut-test-widget"]
+        XCTAssertTrue(widget.waitForExistence(timeout: 5))
+        widget.tap()
+        XCTAssertTrue(form.waitForExistence(timeout: 8))
+        XCTAssertTrue(form.label.contains("日本旅行"), form.label)
+        keepScreenshot("default-09-widget-form")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
+
+        // 截图转到的表单默认选中这本
+        app.swipeDown()
+        openTab("我的", in: app)
+        let invoke = app.buttons["screenshot-shortcut-test-invoke"]
+        XCTAssertTrue(invoke.waitForExistence(timeout: 5))
+        invoke.tap()
+        XCTAssertTrue(app.buttons["screenshot-entry-close"].waitForExistence(timeout: 5))
+        XCTAssertTrue(form.waitForExistence(timeout: 5))
+        XCTAssertTrue(form.label.contains("日本旅行"), form.label)
+    }
+
+    /// 在翻开的那本里手动记一笔，等它出现在这本里。
+    @MainActor
+    private func recordEntry(in app: XCUIApplication) {
+        app.buttons["home-add-expense"].tap()
+        let amount = app.textFields["expense-entry-amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        amount.tap()
+        amount.typeText("12.34")
+        let done = app.buttons["keyboard-bar-done"]
+        if done.exists { done.tap() }
+        app.buttons["expense-entry-account"].tap()
+        let account = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'expense-account-selection-row-'")
+        ).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 3))
+        account.tap()
+        let save = app.buttons["expense-entry-save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 3))
+        save.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["small-ledger-total"].waitForExistence(timeout: 5))
+    }
+
+    /// 今天和下个月，写成日历格子标识里的数字。
+    private enum TransactionDayText {
+        /// 公历。
+        private static let calendar = Calendar(identifier: .gregorian)
+
+        /// 今天，`YYYYMMDD`。
+        static var today: Int { month(of: .now) * 100 + calendar.component(.day, from: .now) }
+
+        /// 下个月，`YYYYMM`。
+        static var nextMonth: Int {
+            let start = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
+            return month(of: calendar.date(byAdding: .month, value: 1, to: start) ?? .now)
+        }
+
+        /// 日期所在的月，`YYYYMM`。
+        private static func month(of date: Date) -> Int {
+            calendar.component(.year, from: date) * 100 + calendar.component(.month, from: date)
+        }
+    }
+
+    /// 在「我的」里打开截图记账的设置页。
+    @MainActor
+    private func openScreenshotSettings(in app: XCUIApplication) {
+        openTab("我的", in: app)
+        let settings = app.buttons["profile-bookkeeping-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let screenshot = app.buttons["profile-screenshot-shortcut"]
+        XCTAssertTrue(screenshot.waitForExistence(timeout: 5))
+        screenshot.tap()
     }
 
     /// 在「多账本」里点一本；`nil` 是日常。

@@ -120,6 +120,7 @@ struct HomeView: View {
         }
         .modifier(SmallLedgerHomeRequests(
             openLedger: openLedger.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) },
+            ledgers: smallLedgers.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) },
             shelf: shelf,
             isShelfPresented: $isShelfPresented,
             onReveal: reveal

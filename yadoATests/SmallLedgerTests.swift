@@ -221,6 +221,163 @@ struct SmallLedgerTests {
         #expect(voice.ledgerTarget == .daily)
     }
 
+    // MARK: - 默认记到这本
+
+    /// 一份隔离的设置，今天是哪天可以随时改。
+    @MainActor
+    private final class ShelfFixture {
+        /// 存储的名字，用完删掉。
+        let suite = "small-ledger.tests.\(UUID().uuidString)"
+
+        /// 隔离的存储。
+        let defaults: UserDefaults
+
+        /// 今天，`YYYYMMDD`。
+        var today = 20270103
+
+        init() throws {
+            defaults = try #require(UserDefaults(suiteName: suite))
+        }
+
+        deinit {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
+
+        /// 重新打开 App 时读出来的样子。
+        func makeShelf() -> SmallLedgerShelf {
+            SmallLedgerShelf(defaults: defaults, today: { [unowned self] in today })
+        }
+    }
+
+    @Test("默认记到这本：只管选好的那几天，前后都进日常；记账页上还是看着哪本就记到哪本")
+    func defaultPeriodCoversChosenDays() throws {
+        let fixture = try ShelfFixture()
+        let trip = SmallLedgerShelf.OpenLedger(id: UUID(), name: "日本旅行")
+        let shelf = fixture.makeShelf()
+        #expect(shelf.elsewhereTarget == .daily)
+        shelf.setDefault(.init(ledger: trip, startDay: 20270104, endDay: 20270110))
+
+        let expected = VoiceLedgerTarget(id: trip.id, name: "日本旅行", isMentioned: true, answersForMonth: true)
+        for (day, target) in [(20270103, .daily), (20270104, expected), (20270110, expected), (20270111, .daily)] as [(Int, VoiceLedgerTarget)] {
+            fixture.today = day
+            #expect(shelf.elsewhereTarget == target, "\(day)")
+            #expect(fixture.makeShelf().elsewhereTarget == target, "重新打开 \(day)")
+        }
+
+        // 停在日常时写明是日常，免得以为在这里说的也进了那本
+        fixture.today = 20270105
+        #expect(shelf.recordingTarget == VoiceLedgerTarget(isMentioned: true))
+        let reno = SmallLedgerShelf.OpenLedger(id: UUID(), name: "装修")
+        shelf.open(reno)
+        #expect(shelf.recordingTarget.id == reno.id)
+        #expect(shelf.elsewhereTarget.id == trip.id)
+    }
+
+    @Test("默认记到这本：到期只提示一次；那本改名跟着改，删了就关掉；清空数据一起清掉")
+    func defaultPeriodEndsAndFollowsLedger() throws {
+        let fixture = try ShelfFixture()
+        let trip = SmallLedgerShelf.OpenLedger(id: UUID(), name: "日本旅行")
+        let shelf = fixture.makeShelf()
+        shelf.setDefault(.init(ledger: trip, startDay: 20270103, endDay: 20270105))
+        fixture.today = 20270105
+        #expect(shelf.takeEndedDefault() == nil)
+        fixture.today = 20270106
+        #expect(shelf.takeEndedDefault() == trip)
+        #expect(shelf.takeEndedDefault() == nil)
+        #expect(fixture.makeShelf().defaultPeriod == nil)
+
+        shelf.setDefault(.init(ledger: trip, startDay: 20270106, endDay: 20270108))
+        shelf.refreshDefault(from: [.init(id: trip.id, name: "大阪")])
+        #expect(shelf.elsewhereTarget.name == "大阪")
+        shelf.refreshDefault(from: [])
+        #expect(shelf.defaultPeriod == nil)
+
+        shelf.setDefault(.init(ledger: trip, startDay: 20270106, endDay: 20270108))
+        shelf.open(trip)
+        shelf.erase()
+        #expect(shelf.elsewhereTarget == .daily)
+        #expect(shelf.openLedger == nil)
+        let keys = [
+            SmallLedgerShelf.storageKey, SmallLedgerShelf.defaultPeriodKey,
+            SmallLedgerShelf.missedEntryKey, SmallLedgerShelf.remindedKey,
+        ]
+        #expect(keys.allSatisfy { fixture.defaults.object(forKey: $0) == nil })
+    }
+
+    @Test("小纸条：翻开着小账本却记进日常才提醒，当天有效，每本只提醒一次")
+    func missedEntryRemindsOnce() throws {
+        let fixture = try ShelfFixture()
+        let trip = SmallLedgerShelf.OpenLedger(id: UUID(), name: "日本旅行")
+        let shelf = fixture.makeShelf()
+        shelf.noteEntryInDaily(.screenshot)
+        #expect(shelf.missedEntry(for: trip.id) == nil)
+
+        shelf.open(trip)
+        shelf.noteEntryInDaily(.screenshot)
+        #expect(shelf.missedEntry(for: trip.id)?.source == .screenshot)
+        #expect(shelf.missedEntry(for: UUID()) == nil)
+        // 截图时 App 可能没开着，重新打开也要看得到
+        #expect(fixture.makeShelf().missedEntry(for: trip.id)?.source == .screenshot)
+        // 没理它，第二天自己收起；再记一笔又提醒
+        fixture.today = 20270104
+        #expect(shelf.missedEntry(for: trip.id) == nil)
+        shelf.noteEntryInDaily(.voice)
+        #expect(shelf.missedEntry(for: trip.id)?.source == .voice)
+        shelf.finishReminding(about: trip.id)
+        shelf.noteEntryInDaily(.voice)
+        #expect(shelf.missedEntry(for: trip.id) == nil)
+        #expect(fixture.makeShelf().missedEntry(for: trip.id) == nil)
+
+        // 已经自己打开过的那本不用提醒
+        let reno = SmallLedgerShelf.OpenLedger(id: UUID(), name: "装修")
+        shelf.setDefault(.init(ledger: reno, startDay: 20270110, endDay: 20270112))
+        shelf.open(reno)
+        shelf.noteEntryInDaily(.screenshot)
+        #expect(shelf.missedEntry(for: reno.id) == nil)
+    }
+
+    @Test("默认记到这本时，另外三页说的记进那本，问「花了多少」仍按每月收支算")
+    func defaultLedgerAnswersForMonth() throws {
+        let container = try AccountDataContainer.inMemory().modelContainer
+        let accountID = try makeAccount(in: container)
+        let ledgerID = try LocalSmallLedgerRepository(container: container).create(name: "日本旅行", countsInMonth: false)
+        _ = try record("10", ledgerID: nil, accountID: accountID, in: container)
+        var executor = VoiceToolExecutor(
+            container: container, locale: Locale(identifier: "zh-Hans"), calendar: Calendar(identifier: .gregorian),
+            currencyCode: "CNY", now: { savedAt }
+        )
+        executor.ledger = VoiceLedgerTarget(id: ledgerID, name: "日本旅行", isMentioned: true, answersForMonth: true)
+        let created = executor.execute(.createTransaction(id: "c1", input: VoiceCreateTransactionInput(
+            type: .expense, amount: "62", accountId: accountID.uuidString, categoryId: "dining",
+            date: "2026-12-20", note: "拉面", inferredFields: []
+        )))
+        guard case let .created(idText) = created.result.output, let id = UUID(uuidString: idText) else {
+            Issue.record("应记上一笔")
+            return
+        }
+        #expect(try ledgerIDs(ledgerID, in: container) == [id])
+        let all = VoiceTransactionFilter(dateFrom: "2026-12-01", dateTo: "2026-12-31")
+        #expect(executor.summarize(VoiceSummarizeTransactionsInput(filter: all))
+            == .summary(count: 1, expenseTotal: "10", incomeTotal: "0"))
+        #expect(executor.queryInsight(for: all)?.title.contains("日本旅行") == false)
+    }
+
+    @Test("刚打开时选今天起的一周，跨月、跨年都对；日子写得出来")
+    func defaultDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 23)))
+        #expect(SmallLedgerDefaultDays.initialRange(from: date, calendar: calendar) == 20261229...20270104)
+        let locale = Locale(identifier: "zh-Hans")
+        #expect(SmallLedgerDefaultDays.text(20270103...20270110, calendar: calendar, locale: locale) == "1月3日 – 1月10日")
+        #expect(SmallLedgerDefaultDays.text(20270103...20270103, calendar: calendar, locale: locale) == "1月3日")
+        let period = SmallLedgerShelf.DefaultPeriod(
+            ledger: .init(id: UUID(), name: "日本旅行"), startDay: 20270103, endDay: 20270110
+        )
+        #expect(SmallLedgerDefaultDays.status(of: period, today: 20270101, calendar: calendar, locale: locale) == "1月3日开始")
+        #expect(SmallLedgerDefaultDays.status(of: period, today: 20270105, calendar: calendar, locale: locale) == "到 1月10日")
+    }
+
     // MARK: - 备份、同步、清空
 
     @Test("同步内容往返不变；流水的同步内容里没有账本，换账本不算改流水")

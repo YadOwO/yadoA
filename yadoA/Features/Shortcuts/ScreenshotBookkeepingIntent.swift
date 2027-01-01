@@ -83,8 +83,8 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         // 已经在用截图记账了，升级后的截图记账介绍不用再弹
         ScreenshotIntroNotice.markSeen()
         let data = screenshot.data
-        // 截屏记账都进日常，不跟着翻开的小账本；在这里定下来，处理、弹窗问、转到 App 里手动记都用这一份
-        let ledger = VoiceLedgerTarget.daily
+        // 平时进日常，「默认记到这本」开着的那几天进那一本；在这里定下来，处理、弹窗问、转到 App 里手动记都用这一份
+        let ledger = SmallLedgerShelf.shared.elsewhereTarget
         // 坏图、超大图直接报错，不扣点数、不打开 App
         _ = try ScreenshotBookkeepingRequest(data: data)
         // 有人只用快捷指令、很少打开 App，识别规则也在这里顺带更新；和记账同时进行，不让用户等，下一张截图起用。
@@ -99,6 +99,8 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         if case .recorded(_, .some, _) = outcome {
             // 记上了流水：给评分弹窗算一天，等用户打开 App 再判断弹不弹
             ReviewPromptStore.shared.recordBackgroundEntry()
+            // 翻开着小账本，截图却记进了日常：回到那本的页面时提醒一次
+            if ledger.id == nil { SmallLedgerShelf.shared.noteEntryInDaily(.screenshot) }
         }
         switch outcome {
         case .skipped:

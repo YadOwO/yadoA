@@ -178,8 +178,14 @@ struct HomeHintSlip: View {
     static let innerPadding: CGFloat = 13
 
     var body: some View {
-        row
-            .padding(.horizontal, Self.innerPadding)
+        row.hintSlipPaper()
+    }
+}
+
+extension View {
+    /// 写在汇总框底下那张小纸条上：铺纸、描边、左右缩进。首页和小账本的页面共用。
+    func hintSlipPaper() -> some View {
+        padding(.horizontal, HomeHintSlip.innerPadding)
             // 上面多留一点：预算的豆子走到框底时有一半在框外，不压到字
             .padding(.top, 8)
             .padding(.bottom, 6)
@@ -192,7 +198,7 @@ struct HomeHintSlip: View {
                     style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round)
                 )
             }
-            .padding(.horizontal, Self.sideInset)
+            .padding(.horizontal, HomeHintSlip.sideInset)
     }
 }
 

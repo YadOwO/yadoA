@@ -17,6 +17,9 @@ struct VoiceMicButton: View {
     /// 会话是否正在处理上一句；处理中不响应按下。
     let isProcessing: Bool
 
+    /// 用着小账本时会记到哪本，念给读屏听；不用说明时为 `nil`。
+    var ledgerName: String?
+
     /// 手指按下、确定要开始收音时调用，由外层决定登录态和识别专有名词。
     let onPressBegan: () -> Void
 
@@ -71,10 +74,18 @@ struct VoiceMicButton: View {
         .accessibilityElement()
         .accessibilityLabel(text("voice.mic.label"))
         .accessibilityHint(text("voice.mic.hint"))
-        .accessibilityValue(controller.isRecording ? text("voice.recording.listening") : "")
+        .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { onAccessibilityToggle() }
         .accessibilityIdentifier("voice-mic")
+    }
+
+    /// 读屏念的状态：正在听，或用着小账本时会记到哪本。
+    private var accessibilityValue: String {
+        if controller.isRecording { return text("voice.recording.listening") }
+        return ledgerName.map {
+            AccountLocalization.formatted("smallLedger.mic.target", value: $0, locale: locale)
+        } ?? ""
     }
 
     private func text(_ key: String) -> String {
@@ -126,7 +137,8 @@ struct VoiceMicAccessory: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             if showsSpeakingPrompt {
-                VoiceRotatingHoldPrompt(isRotating: voice.ledgerTarget.name == nil, ledgerName: voice.ledgerTarget.name)
+                let ledgerName = voice.shownLedgerName(locale: locale)
+                VoiceRotatingHoldPrompt(isRotating: ledgerName == nil, ledgerName: ledgerName)
                     .lineLimit(1)
             } else {
                 Text(title)
@@ -176,10 +188,10 @@ struct VoiceMicAccessory: View {
         .accessibilityIdentifier("voice-mic")
     }
 
-    /// 读屏念的状态：正在听，或翻开着小账本时会记到哪本。
+    /// 读屏念的状态：正在听，或用着小账本时会记到哪本。
     private var accessibilityValue: String {
         if controller.isRecording { return text("voice.recording.listening") }
-        return voice.ledgerTarget.name.map {
+        return voice.shownLedgerName(locale: locale).map {
             AccountLocalization.formatted("smallLedger.mic.target", value: $0, locale: locale)
         } ?? ""
     }

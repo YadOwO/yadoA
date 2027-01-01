@@ -7,7 +7,7 @@ struct ScreenshotBookkeepingRequest: Identifiable {
     let id = UUID()
     let image: UIImage
 
-    /// 记到哪本：开始处理这张截图时就定了，表单默认选中它；现在都是日常。
+    /// 记到哪本：开始处理这张截图时就定了，表单默认选中它。
     let ledger: VoiceLedgerTarget
 
     /// 先弹出「AI 记账说明」，同意了让 AI 记这张；为 nil 时只是手动记账。

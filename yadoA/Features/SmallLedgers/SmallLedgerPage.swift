@@ -46,6 +46,9 @@ struct SmallLedgerPage: View {
     /// 是否打开「按日期添加」。
     @State private var isAddingEntries = false
 
+    /// 要不要打开「默认记到这本」。
+    @State private var defaultPresenter = SmallLedgerDefaultPresenter()
+
     /// 悬浮麦克风按钮占用的底部高度，列表末尾据此留白；麦克风在 Tab Bar 附属栏里时为 0。
     @State private var micClearance: CGFloat = 76
 
@@ -108,6 +111,7 @@ struct SmallLedgerPage: View {
         .sheet(isPresented: $isAddingEntries) {
             SmallLedgerAddEntriesView(ledger: openLedger, countsInMonth: ledger.countsInMonth)
         }
+        .modifier(SmallLedgerDefaultSheetHost(presenter: defaultPresenter))
         .onAppear {
             // 新记的一笔直接出现在列表里，不另播提示；取走它，免得翻回日常时才跳出来
             _ = HomeRecentEntryHighlight.shared.consume()
@@ -145,7 +149,15 @@ struct SmallLedgerPage: View {
     private func list(_ entries: BookkeepingSearchPresentation, catalog: BookkeepingCategoryCatalog) -> some View {
         ScrollViewReader { proxy in
             List {
-                Section { summaryCard(entries.summary) }
+                Section {
+                    VStack(spacing: 0) {
+                        summaryCard(entries.summary)
+                            // 纸条压在框底下
+                            .zIndex(1)
+                        SmallLedgerMissedSlip(ledger: openLedger, presenter: defaultPresenter)
+                            .padding(.top, -2)
+                    }
+                }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -180,7 +192,7 @@ struct SmallLedgerPage: View {
         }
     }
 
-    /// 汇总框：一共花了多少、从哪天到哪天、几笔，右上角写现在怎么算，下面一行「按日期添加」。
+    /// 汇总框：一共花了多少、从哪天到哪天、几笔，右上角写现在怎么算，下面两行「按日期添加」「默认记到这本」。
     private func summaryCard(_ summary: BookkeepingSearchSummary?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -245,11 +257,18 @@ struct SmallLedgerPage: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("small-ledger-add")
+            HandDrawnRule(seed: 32)
+                .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                .frame(height: 3)
+            SmallLedgerDefaultRow(ledger: openLedger, presenter: defaultPresenter)
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 2)
         .background {
+            // 铺纸色，小纸条从底下伸出来时不会透上来
+            HandDrawnBox(cornerRadius: 22, seed: 23)
+                .fill(Color(.paperBackground))
             HandDrawnBox(cornerRadius: 22, seed: 23)
                 .stroke(Color.primary.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
@@ -307,6 +326,23 @@ struct SmallLedgerPage: View {
                     .buttonStyle(InkCapsuleButtonStyle())
                     .padding(.top, 10)
                     .accessibilityIdentifier("small-ledger-add")
+                VStack(spacing: 0) {
+                    SmallLedgerDefaultRow(ledger: openLedger, presenter: defaultPresenter)
+                        .padding(.horizontal, 18)
+                        .background {
+                            HandDrawnBox(cornerRadius: 18, seed: 33)
+                                .fill(Color(.paperBackground))
+                            HandDrawnBox(cornerRadius: 18, seed: 33)
+                                .stroke(
+                                    Color.primary.opacity(0.5),
+                                    style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round)
+                                )
+                        }
+                        .zIndex(1)
+                    SmallLedgerMissedSlip(ledger: openLedger, presenter: defaultPresenter)
+                }
+                .frame(maxWidth: 420)
+                .padding(.top, 14)
             }
             .padding(.horizontal, 30)
             .padding(.top, 48)

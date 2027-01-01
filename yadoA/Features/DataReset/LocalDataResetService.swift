@@ -100,7 +100,7 @@ final class LocalDataResetService {
         NotificationCenter.default.post(name: .aiChatContextInvalidated, object: nil)
     }
 
-    /// 清掉账本数据库之外保存的用户内容：上次导入的撤销记录、最近搜索词、记住的习惯、「AI 过程」记录和上次翻开的小账本，
+    /// 清掉账本数据库之外保存的用户内容：上次导入的撤销记录、最近搜索词、记住的习惯、「AI 过程」记录和翻开着、默认记到的小账本，
     /// 里面有人名、商家、卡尾号和用户起的账本名。
     ///
     /// 清空数据、退出登录并清除、注销并清除三处共用；偏好设置里新增的用户内容都要在这里一起清。
@@ -111,7 +111,7 @@ final class LocalDataResetService {
         Self.removeRetiredContent(from: defaults)
         BookkeepingHabitStore.shared.erase()
         VoiceTraceStore.shared.clear()
-        SmallLedgerShelf.shared.open(nil)
+        SmallLedgerShelf.shared.erase()
     }
 
     /// 已经去掉的功能留在偏好设置里的内容，不再读：截图记账「给 AI 的补充」（用户自己写的话），和给它看的默认说明。

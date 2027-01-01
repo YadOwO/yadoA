@@ -38,6 +38,9 @@ struct SmallLedgerShelfView: View {
     /// 是否打开会员页。
     @State private var isMembershipPresented = false
 
+    /// 点了「默认记到日本旅行」那一行，要改的那本。
+    @State private var defaultRequest: SmallLedgerDefaultRequest?
+
     /// 创建这一层。
     ///
     /// - Parameters:
@@ -76,6 +79,7 @@ struct SmallLedgerShelfView: View {
                             .padding(.top, 24)
                             .accessibilityIdentifier("small-ledger-intro")
                     }
+                    SmallLedgerDefaultLine { defaultRequest = SmallLedgerDefaultRequest(ledger: $0) }
                 }
                 .padding(.bottom, 24)
             }
@@ -93,6 +97,7 @@ struct SmallLedgerShelfView: View {
         .sheet(isPresented: $isCreating, onDismiss: openCreatedLedger) {
             SmallLedgerNameSheet(ledger: nil) { createdLedger = $0 }
         }
+        .sheet(item: $defaultRequest) { SmallLedgerDefaultSheet(ledger: $0.ledger) }
         .membershipSheet(isPresented: $isMembershipPresented)
     }
 
