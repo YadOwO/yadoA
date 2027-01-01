@@ -90,7 +90,7 @@ final class AccountInstitutionCatalog {
         list?.lineups.compactMap(\.region)
     }
 
-    /// 截图里写着哪些字样时能照着建哪种卡：key 是模板编号，例如 `debitCard.psbc`；识别规则里已经有的银行不在这里。
+    /// 截图里写着哪些字样时能照着建哪种卡：key 是模板编号，例如 `debitCard.psbc`；识别规则里已经有的银行、信用支付不在这里。
     var screenshotCards: [ScreenshotRules.Group] {
         templates.compactMap { template in
             guard template.accountType.showsInstitution, let keywords = template.institution?.keywords, !keywords.isEmpty
@@ -182,7 +182,7 @@ final class AccountInstitutionCatalog {
         templates = list.institutions.flatMap { institution in
             // 别的类型没有机构可选，给它们建了模板，这类账户反而建不出来
             institution.types.compactMap(AccountType.init(rawValue:))
-                .filter { AccountTemplate.regionalAccountTypes.contains($0) }
+                .filter { type in AccountCategory.regional.contains { $0.accountType == type } }
                 .map { type in
                     AccountTemplate(institution: institution, accountType: type)
                 }

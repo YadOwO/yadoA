@@ -42,11 +42,11 @@ nonisolated enum ScreenshotWallet: String, Equatable, Sendable {
         return matches.count == 1 ? matches[0].id : nil
     }
 
-    /// 一个账户是不是对家钱包的，在这个钱包里付的钱不会从那里出；花呗算支付宝的。
+    /// 一个账户是不是对家钱包的，在这个钱包里付的钱不会从那里出；花呗算支付宝的，分付算微信的。
     func excludes(_ candidate: ScreenshotAccountCandidate) -> Bool {
         switch self {
         case .wechat: Self.alipay.isAccount(candidate) || candidate.templateID == "creditCard.huabei"
-        case .alipay: Self.wechat.isAccount(candidate)
+        case .alipay: Self.wechat.isAccount(candidate) || candidate.templateID == "creditCard.fenfu"
         }
     }
 }

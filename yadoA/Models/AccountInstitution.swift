@@ -11,6 +11,9 @@ nonisolated struct AccountInstitution: Codable, Hashable, Sendable {
     /// 是不是银行：银行的账户名带上卡种。
     var isBank: Bool
 
+    /// 是不是信用支付（花呗、白条、月付这类，没有卡）；旧的服务端不带这一项，为 nil。
+    var isPayLater: Bool?
+
     /// 各界面语言下的名称。
     var names: ServedText
 

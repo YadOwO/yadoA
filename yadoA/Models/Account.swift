@@ -274,7 +274,8 @@ extension Account {
     ///
     /// 银行卡、信用卡不能改名，固定显示机构名称（按当前语言取，不读创建时存的 `name`）；
     /// 机构是银行时再带上卡种，例如「招商银行储蓄卡」「招商银行信用卡」，同一家银行的两种卡一眼分得清，
-    /// AI 拿到的也是这个名字。花呗、Amex 这类只有信用账户的机构不带卡种。模板找不到时退回存的名称。
+    /// AI 拿到的也是这个名字。花呗、Amex 这类只有信用账户的机构不带卡种；「其他信用支付」显示用户填的名称。
+    /// 模板找不到时退回存的名称。
     /// - Parameters:
     ///   - accountType: 账户类型；未知类型为 `nil`。
     ///   - templateID: 账户存的模板编号。
@@ -282,8 +283,9 @@ extension Account {
     ///   - locale: 文案使用的语言环境。
     /// - Returns: 展示用的账户名称，不带卡号尾号。
     static func displayName(accountType: AccountType?, templateID: String?, name: String, locale: Locale) -> String {
-        guard let accountType, !accountType.showsEditableName,
-              let template = AccountTemplate.template(id: templateID, matching: accountType)
+        guard let accountType,
+              let template = AccountTemplate.template(id: templateID, matching: accountType),
+              !template.allowsCustomName
         else { return name }
         let institution = template.name(locale: locale)
         guard template.isBank else { return institution }

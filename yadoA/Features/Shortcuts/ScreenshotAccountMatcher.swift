@@ -37,6 +37,7 @@ nonisolated enum ScreenshotAccountMatcher {
         in candidates: [ScreenshotAccountCandidate]
     ) -> (id: UUID, isMatched: Bool)? {
         let base = baseName(paymentMethod)
+        if let payLater = payLaterGroup(of: base) { return matchPayLater(payLater, named: base, in: candidates) }
         if let tail = lastFourDigits(in: paymentMethod) {
             let sameTail = candidates.filter { $0.lastFourDigits == tail }
             if sameTail.count == 1 { return (sameTail[0].id, true) }
@@ -54,6 +55,28 @@ nonisolated enum ScreenshotAccountMatcher {
             if let wallet = wallets.first { return (wallet.id, wallets.count == 1) }
         }
         return nil
+    }
+
+    /// 付款方式是哪种信用支付（花呗、白条、月付、分付）；写着银行的、不是信用支付的为 nil。
+    private static func payLaterGroup(of base: String) -> ScreenshotRules.Group? {
+        guard !base.contains("银行"), let group = ScreenshotRulesStore.current.account.wallets
+            .first(where: { group in group.keywords.contains { base.contains($0) } })
+        else { return nil }
+        return group.key.hasPrefix("creditCard.") ? group : nil
+    }
+
+    /// 信用支付只认它自己的账户：「微信分付」欠的钱不在微信里，「美团月付」也不是叫「美团」的那个账户。
+    private static func matchPayLater(
+        _ group: ScreenshotRules.Group,
+        named base: String,
+        in candidates: [ScreenshotAccountCandidate]
+    ) -> (id: UUID, isMatched: Bool)? {
+        if let exact = candidates.first(where: { $0.name == base }) { return (exact.id, true) }
+        let sameTemplate = candidates.filter { $0.templateID == group.key }
+        let own = sameTemplate.isEmpty
+            ? candidates.filter { candidate in group.keywords.contains { candidate.name.contains($0) } }
+            : sameTemplate
+        return own.first.map { ($0.id, own.count == 1) }
     }
 
     /// 明确就是这种付款方式的那一个账户；对不上、只是像的，或有好几个分不清时为 nil。

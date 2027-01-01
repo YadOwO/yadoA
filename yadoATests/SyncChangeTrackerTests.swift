@@ -159,7 +159,7 @@ struct SyncChangeTrackerTests {
         try withSyncState(boundUserID: nil) {
             let container = try AccountDataContainer.inMemory().modelContainer
             try LocalAccountRepository(container: container, defaults: LedgerTestDefaults.cny).saveAccountTypeOrder(
-                AccountDisplayOrder(accountTypes: [.creditCard, .cash])
+                AccountDisplayOrder(categories: [.creditCard, .cash])
             )
 
             let entry = try #require(

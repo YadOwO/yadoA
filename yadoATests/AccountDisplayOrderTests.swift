@@ -8,7 +8,7 @@ import Testing
 struct AccountDisplayOrderTests {
     @Test("默认分类顺序与添加账户页一致，且不写入存储")
     func defaultOrderMatchesCreationPage() {
-        #expect(AccountDisplayOrder.default.accountTypes == AccountType.allCases)
+        #expect(AccountDisplayOrder.default.categories == AccountCategory.allCases)
         #expect(AccountDisplayOrder(storedRawValues: nil) == .default)
         #expect(AccountDisplayOrder.default.storedRawValues == nil)
     }
@@ -19,9 +19,34 @@ struct AccountDisplayOrderTests {
             storedRawValues: ["creditCard", "futureType", "cash", "creditCard"]
         )
 
-        #expect(order.accountTypes.prefix(2) == [.creditCard, .cash])
-        #expect(Array(order.accountTypes.dropFirst(2)) == AccountType.allCases.filter { $0 != .creditCard && $0 != .cash })
-        #expect(order.storedRawValues?.count == AccountType.allCases.count)
+        // 以前存的顺序里没有信用支付，紧跟在信用卡后面
+        let leading: [AccountCategory] = [.creditCard, .payLater, .cash]
+        #expect(Array(order.categories.prefix(3)) == leading)
+        #expect(Array(order.categories.dropFirst(3)) == AccountCategory.allCases.filter { !leading.contains($0) })
+        #expect(order.storedRawValues?.count == AccountCategory.allCases.count)
+    }
+
+    @Test("排过信用支付的位置以后照着排")
+    func storedPayLaterPositionIsKept() {
+        let order = AccountDisplayOrder(storedRawValues: ["payLater", "cash", "creditCard"])
+        let leading: [AccountCategory] = [.payLater, .cash, .creditCard]
+        #expect(Array(order.categories.prefix(3)) == leading)
+    }
+
+    @Test("花呗和银行信用卡分成两组，存的类型都是信用卡")
+    func payLaterHasItsOwnSection() {
+        let type = AccountType.creditCard.rawValue
+        let huabei = makeAccount(typeRawValue: type, templateID: "creditCard.huabei")
+        let card = makeAccount(typeRawValue: type, templateID: "creditCard.cmb")
+        // 模板认不出的仍算信用卡
+        let unknown = makeAccount(typeRawValue: type, templateID: "creditCard.notyet")
+
+        let sections = AccountDisplayOrder.default.sections([huabei, card, unknown])
+
+        let categories: [AccountCategory?] = [.creditCard, .payLater]
+        #expect(sections.map(\.category) == categories)
+        #expect(sections.last?.accounts.map(\.id) == [huabei.id])
+        #expect(sections.last?.title(locale: Locale(identifier: "zh-Hans")) == "信用支付")
     }
 
     @Test("先按分类排序，同一分类内先创建的在前，时间相同按 UUID，未知类型排最后")
@@ -49,7 +74,7 @@ struct AccountDisplayOrderTests {
         let expectedDefaultIDs: [UUID] = [earlyCash.id, lateCash.id, tieFirst.id, tieSecond.id, credit.id, unknown.id]
         #expect(defaultIDs == expectedDefaultIDs)
 
-        let creditFirstIDs: [UUID] = AccountDisplayOrder(accountTypes: [.creditCard]).sorted(accounts).map(\.id)
+        let creditFirstIDs: [UUID] = AccountDisplayOrder(categories: [.creditCard]).sorted(accounts).map(\.id)
         let expectedCreditFirstIDs: [UUID] = [credit.id, earlyCash.id, lateCash.id, tieFirst.id, tieSecond.id, unknown.id]
         #expect(creditFirstIDs == expectedCreditFirstIDs)
     }
@@ -61,10 +86,10 @@ struct AccountDisplayOrderTests {
         let unknownA = makeAccount(typeRawValue: "futureA")
         let unknownB = makeAccount(typeRawValue: "futureB")
 
-        let sections = AccountDisplayOrder(accountTypes: [.liability])
+        let sections = AccountDisplayOrder(categories: [.liability])
             .sections([unknownA, cash, unknownB, liability])
 
-        #expect(sections.map(\.accountType) == [.liability, .cash, nil])
+        #expect(sections.map(\.category) == [.liability, .cash, nil])
         #expect(sections.last?.accounts.count == 2)
         #expect(sections.last?.title(locale: Locale(identifier: "en")) == "Unknown Account")
         #expect(sections.first?.title(locale: Locale(identifier: "zh-Hans")) == "负债")
@@ -92,7 +117,7 @@ struct AccountDisplayOrderTests {
 
         #expect(try repository.accounts().map(\.id) == [cash.id, credit.id, virtual.id])
 
-        try repository.saveAccountTypeOrder(AccountDisplayOrder(accountTypes: [.virtualAccount, .creditCard]))
+        try repository.saveAccountTypeOrder(AccountDisplayOrder(categories: [.virtualAccount, .creditCard]))
 
         #expect(try repository.accounts().map(\.id) == [virtual.id, credit.id, cash.id])
         let preference = try #require(try repository.modelContext.canonicalBookkeepingPreference())
@@ -110,12 +135,13 @@ struct AccountDisplayOrderTests {
     private func makeAccount(
         id: UUID = UUID(),
         typeRawValue: String,
+        templateID: String? = nil,
         createdAt: Date = Date(timeIntervalSince1970: 100)
     ) -> Account {
         Account(
             id: id,
             typeRawValue: typeRawValue,
-            templateID: nil,
+            templateID: templateID,
             name: "账户",
             note: nil,
             lastFourDigits: nil,

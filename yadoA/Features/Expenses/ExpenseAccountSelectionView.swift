@@ -102,7 +102,7 @@ struct ExpenseAccountSelectionView: View {
     /// 复用账户列表展示转换和共享行，按分类分组，保持名称、类型、尾号与金额语义及顺序一致。
     ///
     /// - Parameter sections: 按统一顺序分好组的启用账户。
-    private func accountList(_ sections: [AccountTypeSection]) -> some View {
+    private func accountList(_ sections: [AccountCategorySection]) -> some View {
         LedgerFormPage {
             AccountSectionCards(sections: sections) { account in
                 Button {

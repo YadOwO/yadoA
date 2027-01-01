@@ -125,6 +125,29 @@ struct AccountInstitutionCatalogTests {
         #expect(catalog.templates.map(\.id) == ["debitCard.webank"])
     }
 
+    @Test("是不是信用支付听服务端的；旧的服务端没写时按自带的代码认")
+    func servedPayLater() async throws {
+        /// 一家只有信用账户的机构，`flag` 是多带的字段。
+        func credit(_ code: String, flag: String) -> String {
+            """
+            {"code":"\(code)","types":["creditCard"],"isBank":false,\(flag)\
+            "names":{"zh-Hans":"名","zh-Hant":"名","en":"Name"},"keywords":[],"logo":null}
+            """
+        }
+        let catalog = AccountInstitutionCatalog(directory: nil)
+        await refresh(catalog, body: body([
+            credit("newone", flag: #""isPayLater":true,"#),
+            credit("amex", flag: #""isPayLater":false,"#),
+            credit("huabei", flag: ""),
+        ], listed: []))
+        let newOne = try #require(catalog.template(id: "creditCard.newone"))
+        let amex = try #require(catalog.template(id: "creditCard.amex"))
+        let huabei = try #require(catalog.template(id: "creditCard.huabei"))
+        #expect(newOne.isPayLater)
+        #expect(!amex.isPayLater)
+        #expect(huabei.isPayLater)
+    }
+
     @Test("服务端不再给的机构：不列出来，建好的账户照常认得")
     func neverForgets() async {
         let catalog = AccountInstitutionCatalog(directory: nil)

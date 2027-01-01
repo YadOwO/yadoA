@@ -155,7 +155,7 @@ struct AssetAnalysisPresentation: Equatable {
         metric == .liabilities ? liabilityRanking : assetRanking
     }
 
-    /// 同一侧账户按类型合计；合计不为正的类型不画，超过 `maxCompositionSegments` 类时把较小的合并成「其他」。
+    /// 同一侧账户按分类（`AccountCategory`）合计；合计不为正的分类不画，超过 `maxCompositionSegments` 类时把较小的合并成「其他」。
     ///
     /// - Parameters:
     ///   - accounts: 同一侧（资产或负债）的启用账户。
@@ -169,19 +169,19 @@ struct AssetAnalysisPresentation: Equatable {
         balances: [UUID: Decimal] = [:]
     ) -> CategoryBreakdownPresentation {
         var totals: [String: Decimal] = [:]
-        var types: [String: AccountType?] = [:]
+        var categories: [String: AccountCategory?] = [:]
         for account in accounts {
-            let id = account.accountType?.rawValue ?? unknownTypeID
+            let id = account.category?.rawValue ?? unknownTypeID
             totals[id, default: .zero] += balances[account.id] ?? account.balance
-            types[id] = account.accountType
+            categories[id] = account.category
         }
         var items = totals.map { id, amount in
-            let type = types[id] ?? nil
+            let category = categories[id] ?? nil
             return CategoryRankingItem(
                 id: id,
-                title: type?.title(locale: locale)
+                title: category?.title(locale: locale)
                     ?? AccountLocalization.string("account.type.unknown.title", locale: locale),
-                symbolName: type?.symbolName ?? "questionmark.circle.fill",
+                symbolName: category?.symbolName ?? "questionmark.circle.fill",
                 amount: amount
             )
         }
