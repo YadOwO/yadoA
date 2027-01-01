@@ -107,6 +107,15 @@ struct SmallLedgerPageTurnView: View {
     /// 翻了多少，0 是没翻，1 是翻过去了。
     @State private var progress: Double = 0
 
+    /// 影子的浓淡：翻过四分之一时到最深；减少动态效果时没有影子。
+    private var shadowOpacity: Double { reduceMotion ? 0 : min(progress * 4, 1) }
+
+    /// 绕左边转过的角度；减少动态效果时不转。
+    private var turnDegrees: Double { reduceMotion ? 0 : -100 * progress }
+
+    /// 整页的不透明度：只有减少动态效果时才淡出。
+    private var pageOpacity: Double { reduceMotion ? 1 - progress : 1 }
+
     var body: some View {
         Image(uiImage: page.image)
             .resizable()
@@ -115,12 +124,12 @@ struct SmallLedgerPageTurnView: View {
                 LinearGradient(
                     colors: [.clear, Color.primary.opacity(0.13)], startPoint: .center, endPoint: .trailing
                 )
-                .opacity(reduceMotion ? 0 : min(progress * 4, 1))
+                .opacity(shadowOpacity)
             }
             .rotation3DEffect(
-                .degrees(reduceMotion ? 0 : -100 * progress), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35
+                .degrees(turnDegrees), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35
             )
-            .opacity(reduceMotion ? 1 - progress : 1)
+            .opacity(pageOpacity)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onAppear {
