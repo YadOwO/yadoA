@@ -82,6 +82,67 @@ final class SmallLedgerFlowUITests: XCTestCase {
         keepScreenshot("05-back-to-daily")
     }
 
+    /// 「按日期添加」的日历：往回翻一年，每个月都从 1 号开始，而且排在对的星期下面。每周从周日开始。
+    @MainActor
+    func testAddByDateCalendarShowsWholeMonths() throws {
+        try checkAddByDateCalendar(in: launchHomeFixtureInEnglish(), firstWeekday: 1)
+    }
+
+    /// 同上，每周从周一开始的地区（英国；中国大陆的系统默认是周日）。
+    @MainActor
+    func testAddByDateCalendarShowsWholeMonthsFromMonday() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "--ui-testing-in-memory", "--ui-testing-home-fixture",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_GB",
+        ]
+        app.launch()
+        try checkAddByDateCalendar(in: app, firstWeekday: 2)
+    }
+
+    /// 建一本、打开「按日期添加」，从这个月往回翻 12 个月，逐月核对 1 号到月末的位置。
+    @MainActor
+    private func checkAddByDateCalendar(in app: XCUIApplication, firstWeekday: Int) throws {
+        createLedger("Japan", in: app)
+        let add = app.buttons["small-ledger-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+
+        let calendar = Calendar(identifier: .gregorian)
+        let thisMonth = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
+        for offset in 0 ..< 12 {
+            guard let first = calendar.date(byAdding: .month, value: -offset, to: thisMonth),
+                  let dayCount = calendar.range(of: .day, in: .month, for: first)?.count else { return XCTFail("算不出月份") }
+            let month = calendar.component(.year, from: first) * 100 + calendar.component(.month, from: first)
+            let leading = (calendar.component(.weekday, from: first) - firstWeekday + 7) % 7
+            XCTAssertTrue(app.buttons["small-ledger-day-\(month * 100 + 1)"].waitForExistence(timeout: 5), "\(month) 没有 1 号")
+            // 整页只读一次，逐个去问每一天会慢很多
+            let frames = Self.dayFrames(in: try app.snapshot())
+            guard let origin = frames[month * 100 + 1] else { return XCTFail("\(month) 没有 1 号") }
+            let left = origin.minX - CGFloat(leading) * origin.width
+            XCTAssertGreaterThanOrEqual(left, 0, "\(month) 的 1 号排错了列")
+            for number in 1 ... dayCount {
+                guard let frame = frames[month * 100 + number] else { XCTFail("\(month) 没有 \(number) 号"); continue }
+                let cell = leading + number - 1
+                XCTAssertEqual(frame.minX, left + CGFloat(cell % 7) * origin.width, accuracy: 2, "\(month) 的 \(number) 号排错了列")
+                XCTAssertEqual(frame.minY > origin.minY + 1, cell >= 7, "\(month) 的 \(number) 号排错了行")
+            }
+            keepScreenshot("calendar-\(firstWeekday)-\(month)")
+            app.buttons["small-ledger-previous-month"].tap()
+        }
+    }
+
+    /// 一份界面快照里每一天的位置，键是 `YYYYMMDD`。
+    private static func dayFrames(in snapshot: any XCUIElementSnapshot) -> [Int: CGRect] {
+        let prefix = "small-ledger-day-"
+        var frames: [Int: CGRect] = [:]
+        if snapshot.identifier.hasPrefix(prefix), let day = Int(snapshot.identifier.dropFirst(prefix.count)) {
+            frames[day] = snapshot.frame
+        }
+        for child in snapshot.children { frames.merge(dayFrames(in: child)) { first, _ in first } }
+        return frames
+    }
+
     /// 打开左上角的「多账本」。
     @MainActor
     private func openShelf(in app: XCUIApplication) {

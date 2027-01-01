@@ -91,9 +91,11 @@ private struct SmallLedgerRangeCalendar: View {
     /// 点了一天。
     let onSelect: (Int) -> Void
 
-    /// 换月用的公历。
+    /// 换月、排格子用的公历；每周从星期几开始跟着系统设置，和首页日历一致。
     private var calendar: Calendar {
-        TransactionDay.gregorianCalendar(basedOn: environmentCalendar, locale: locale)
+        var calendar = TransactionDay.gregorianCalendar(basedOn: environmentCalendar, locale: locale)
+        calendar.firstWeekday = environmentCalendar.firstWeekday
+        return calendar
     }
 
     var body: some View {
@@ -123,6 +125,7 @@ private struct SmallLedgerRangeCalendar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(AccountLocalization.string(titleKey, locale: locale))
+        .accessibilityIdentifier(count < 0 ? "small-ledger-previous-month" : "small-ledger-next-month")
     }
 }
 
@@ -162,21 +165,28 @@ private struct SmallLedgerCalendarGrid: View {
         let blankCount = firstDate.map {
             (calendar.component(.weekday, from: $0) - calendar.firstWeekday + 7) % 7
         } ?? 0
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
-            ForEach(
-                Array(CheckInCalendarMonth.weekdaySymbols(firstWeekday: calendar.firstWeekday, locale: locale).enumerated()),
-                id: \.offset
-            ) { _, symbol in
-                Text(symbol)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+        VStack(spacing: 4) {
+            // 星期单独一行，不和日期放进同一个网格：两边的编号重了，1 到 6 号会画不出来
+            HStack(spacing: 0) {
+                ForEach(
+                    Array(CheckInCalendarMonth.weekdaySymbols(firstWeekday: calendar.firstWeekday, locale: locale).enumerated()),
+                    id: \.offset
+                ) { _, symbol in
+                    Text(symbol)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
             }
-            ForEach(0..<blankCount, id: \.self) { index in
-                Color.clear.frame(height: 1).id("blank-\(index)")
-            }
-            ForEach(Array(1...max(dayCount, 1)), id: \.self) { day in
-                dayButton(day, isRecorded: recordedDays.contains(month.value * 100 + day))
+            .accessibilityHidden(true)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
+                // 空格用负数编号，同样不和日期重
+                ForEach(-blankCount..<0, id: \.self) { _ in
+                    Color.clear.frame(height: 1).accessibilityHidden(true)
+                }
+                ForEach(Array(1...max(dayCount, 1)), id: \.self) { day in
+                    dayButton(day, isRecorded: recordedDays.contains(month.value * 100 + day))
+                }
             }
         }
     }
