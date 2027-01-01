@@ -165,9 +165,9 @@ final class SmallLedgerFlowUITests: XCTestCase {
         }
     }
 
-    /// 在别的页说话、截图转到表单手动记，都跟着翻开的那本；导出 Excel 可以只选这一本。
+    /// 翻开着小账本：只有记账页的话筒跟着它，另外三页的话筒、截图转到的表单都是日常；导出 Excel 可以只选一本。
     @MainActor
-    func testMicScreenshotFormAndExportFollowOpenLedger() throws {
+    func testOnlyHomeMicFollowsOpenLedgerAndExportPicksOne() throws {
         let app = XCUIApplication()
         app.launchArguments += [
             "--ui-testing-in-memory", "--ui-testing-home-fixture", "--ui-testing-screenshot-shortcut",
@@ -178,10 +178,12 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
 
         let mic = app.descendants(matching: .any)["voice-mic"].firstMatch
+        XCTAssertTrue(mic.waitForExistence(timeout: 5))
+        XCTAssertEqual(mic.value as? String, "Into Japan")
         for tab in ["Charts", "Accounts", "Profile"] {
             openTab(tab, in: app)
             XCTAssertTrue(mic.waitForExistence(timeout: 5), tab)
-            XCTAssertEqual(mic.value as? String, "Into Japan", tab)
+            XCTAssertNotEqual(mic.value as? String, "Into Japan", tab)
             keepScreenshot("mic-\(tab)")
         }
 
@@ -211,7 +213,7 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["screenshot-entry-close"].waitForExistence(timeout: 5))
         let row = app.buttons["expense-entry-small-ledger"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertTrue(row.label.contains("Japan"), row.label)
+        XCTAssertTrue(row.label.contains("Daily"), row.label)
         keepScreenshot("screenshot-form")
     }
 

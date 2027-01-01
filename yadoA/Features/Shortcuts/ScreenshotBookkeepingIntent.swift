@@ -83,8 +83,8 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         // 已经在用截图记账了，升级后的截图记账介绍不用再弹
         ScreenshotIntroNotice.markSeen()
         let data = screenshot.data
-        // 记到现在翻开的那本；先定下来，处理、弹窗问、转到 App 里手动记期间翻页都不影响
-        let ledger = SmallLedgerShelf.shared.recordingTarget
+        // 截屏记账都进日常，不跟着翻开的小账本；在这里定下来，处理、弹窗问、转到 App 里手动记都用这一份
+        let ledger = VoiceLedgerTarget.daily
         // 坏图、超大图直接报错，不扣点数、不打开 App
         _ = try ScreenshotBookkeepingRequest(data: data)
         // 有人只用快捷指令、很少打开 App，识别规则也在这里顺带更新；和记账同时进行，不让用户等，下一张截图起用。

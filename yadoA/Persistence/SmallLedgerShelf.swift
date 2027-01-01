@@ -4,7 +4,8 @@ import Observation
 /// 首页现在翻开的是哪一本；没有翻开小账本时是日常。
 ///
 /// 记在本机、不同步：重新打开 App 停在上次翻开的那本，直到用户自己翻走。每台设备各翻各的。
-/// 自己动手记的都进翻开的这本：「＋」、各页的话筒、聊天页、小组件记一笔、截图记账都读它；自动扣的、批量导的进日常。
+/// 「看着哪本就记到哪本」：记账页的「＋」、话筒、从那里进的聊天页，小组件和控制中心按钮都读它；
+/// 截屏记账、另外三页的话筒、自动扣的、批量导的都进日常。
 @MainActor
 @Observable
 final class SmallLedgerShelf {
@@ -26,7 +27,7 @@ final class SmallLedgerShelf {
     /// 现在翻开的小账本；`nil` 是日常。
     private(set) var openLedger: OpenLedger?
 
-    /// 现在动手记一笔该记到哪本：翻开着小账本时是那本，提示里写明；没翻开时是日常，提示和没用多账本时一样。
+    /// 在记账页上动手记一笔该记到哪本：翻开着小账本时是那本，提示里写明；没翻开时是日常，提示和没用多账本时一样。
     var recordingTarget: VoiceLedgerTarget {
         openLedger.map { VoiceLedgerTarget(id: $0.id, name: $0.name, isMentioned: true) } ?? .daily
     }

@@ -131,7 +131,7 @@ enum ScreenshotAutoBookkeeper {
     ///   - mode: 识别方式；为空时现读用户选的。
     ///   - asker: 缺信息时怎么问用户；为空时不问，改为打开 App 手动记。
     ///   - habits: 「记住的习惯」；为空时取 App 共用的那一份。
-    ///   - ledger: 记到哪本；为空时取现在翻开的那本，处理期间翻页不影响。那本已经不在时记到日常。
+    ///   - ledger: 记到哪本，默认日常；处理期间翻页不影响。那本已经不在时记到日常。
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
     ///   - recognizeText: 本机识别读文字的动作；默认用系统文字识别，测试可注入。
     /// - Returns: 这次的结果。
@@ -143,7 +143,7 @@ enum ScreenshotAutoBookkeeper {
         mode: ScreenshotRecognitionMode? = nil,
         asker: ScreenshotAsker? = nil,
         habits: BookkeepingHabitStore? = nil,
-        ledger: VoiceLedgerTarget? = nil,
+        ledger: VoiceLedgerTarget = .daily,
         openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]? = { await ScreenshotTextRecognizer.recognize($0) }
     ) async throws -> ScreenshotAutoBookkeepingOutcome {
@@ -154,7 +154,6 @@ enum ScreenshotAutoBookkeeper {
         let duplicates = duplicates ?? .shared
         let mode = mode ?? .current()
         let habits = habits ?? .shared
-        let ledger = ledger ?? SmallLedgerShelf.shared.recordingTarget
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 
@@ -713,7 +712,7 @@ enum ScreenshotAutoBookkeeper {
             duplicates.finish(fingerprint, isRecorded: isRecorded, transactionID: transactionID)
         }
 
-        /// 「已记到日本旅行」：翻开着小账本时写在提示里，旅行回来忘了翻回日常也看得出来；没翻开时为 nil。
+        /// 「已记到日本旅行」：传进来要写明记到哪本时才有；现在截屏都记到日常、不写，为 nil。
         ///
         /// 按这笔实际在哪本写：那本刚在别处删掉时，这笔在日常里。
         func ledgerLine(for transactionID: UUID) -> String? {
@@ -1356,7 +1355,7 @@ enum ScreenshotAutoBookkeeper {
     ///   - locale: 文案语言。
     ///   - hasSingleAccount: 能记进去的账户是不是只有一个；只有一个时不说账户是猜的。
     ///   - pendingCount: 几笔没认准账户、先不关联；一次记了几笔的不弹窗问，在提示里写明。
-    ///   - ledgerLine: 「已记到日本旅行」；没翻开小账本时为 nil。
+    ///   - ledgerLine: 「已记到日本旅行」；不用写明时为 nil。
     /// - Returns: 给快捷指令的结果。
     static func outcome(
         of turn: VoiceSession.Turn,

@@ -427,7 +427,7 @@ struct ScreenshotAskTests {
 
     // MARK: - 多账本
 
-    @Test("翻开着小账本：记到那本，问过收支再改也还在那本，提示里写明；两种识别方式、自己填金额都一样")
+    @Test("指定了小账本（现在没有入口这样传）：记到那本，问过收支再改也还在那本，提示里写明；两种识别方式、自己填金额都一样")
     func recordsIntoOpenLedger() async throws {
         let fixture = try Fixture()
         _ = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
@@ -464,7 +464,7 @@ struct ScreenshotAskTests {
         #expect(try fixture.recordedTransaction(typed).smallLedgerID == tripID)
     }
 
-    @Test("那本刚在别处删了：记到日常，提示写日常；没翻开小账本的提示里没有这一句")
+    @Test("那本刚在别处删了：记到日常，提示写日常；没指定时记到日常，提示里没有这一句")
     func recordsIntoDailyWhenLedgerIsGone() async throws {
         let fixture = try Fixture()
         _ = try fixture.insertAccount("招商银行", template: "creditCard.cmb", type: .creditCard, lastFour: "4412")

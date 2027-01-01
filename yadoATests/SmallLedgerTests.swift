@@ -205,6 +205,22 @@ struct SmallLedgerTests {
         #expect(SmallLedgerShelf(defaults: defaults).openLedger == nil)
     }
 
+    @Test("话筒：只有记账页跟着翻开的那本，另外三页记到日常、提示里写明；没翻开时哪页都不写")
+    func micFollowsLedgerOnlyOnHome() {
+        let shelf = SmallLedgerShelf.shared
+        let previous = shelf.openLedger
+        defer { shelf.open(previous) }
+        let voice = VoiceBookkeepingState()
+        let ledger = SmallLedgerShelf.OpenLedger(id: UUID(), name: "日本旅行")
+        shelf.open(ledger)
+        voice.isHomeSelected = true
+        #expect(voice.ledgerTarget == VoiceLedgerTarget(id: ledger.id, name: "日本旅行", isMentioned: true))
+        voice.isHomeSelected = false
+        #expect(voice.ledgerTarget == VoiceLedgerTarget(isMentioned: true))
+        shelf.open(nil)
+        #expect(voice.ledgerTarget == .daily)
+    }
+
     // MARK: - 备份、同步、清空
 
     @Test("同步内容往返不变；流水的同步内容里没有账本，换账本不算改流水")

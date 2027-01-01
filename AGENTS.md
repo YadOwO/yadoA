@@ -140,7 +140,7 @@
 ## 多账本
 
 - 规则见 `docs/rules/small-ledger-rules.md`。共用查询 `AccountTransaction.bookkeepingEntriesDescriptor` 默认只读「每月收支」口径，不含单独算的小账本；搜索、查重这类要看到全部流水的传 `includesKeptApart: true`。
-- 新加记账入口时先定记到哪本：自己动手记的（记一笔、说话、截屏）进翻开的那本（`SmallLedgerShelf`），自动扣的、批量导的进日常。
+- 新加记账入口时先定记到哪本：记账页上动手记的（「＋」、话筒、从那里进的聊天页）和小组件、控制中心按钮进翻开的那本（`SmallLedgerShelf`）；截屏记账、图表 / 账户 / 我的三页的话筒、周期记账、订阅扣费、导入账单进日常。
 - 流水上的 `smallLedgerID`、`isKeptApart` 是本机缓存，只经 `ModelContext.assign(_:toSmallLedger:)` 改。
 
 ## 操作反馈
