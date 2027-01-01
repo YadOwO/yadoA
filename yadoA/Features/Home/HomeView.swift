@@ -33,11 +33,11 @@ struct HomeView: View {
     /// 等待确认删除的小账本。
     @State private var ledgerPendingDeletion: SmallLedgerShelf.OpenLedger?
 
-    /// 正在翻走的一页，盖在新的一页上面；没在翻时为 `nil`。
-    @State private var turningPage: SmallLedgerTurningPage?
+    /// 换一本时的翻页。
+    @State private var pageTurner = SmallLedgerPageTurner()
 
-    /// 翻页前给旧的一页拍照。
-    @State private var pageCamera = SmallLedgerPageCamera()
+    /// 在「多账本」里点了一本，等弹层落下去再翻；没在等时为 `nil`。
+    @State private var pendingTurn: Task<Void, Never>?
 
     @Environment(\.modelContext) private var modelContext
 
@@ -82,17 +82,7 @@ struct HomeView: View {
                     .transition(.identity)
             }
         }
-        .background { SmallLedgerPageAnchor(camera: pageCamera).ignoresSafeArea() }
-        .overlay {
-            if let turningPage {
-                SmallLedgerPageTurnView(page: turningPage) {
-                    if self.turningPage?.id == turningPage.id { self.turningPage = nil }
-                }
-                .id(turningPage.id)
-                .transition(.identity)
-                .ignoresSafeArea()
-            }
-        }
+        .background { SmallLedgerPageAnchor(turner: pageTurner).ignoresSafeArea() }
         .navigationTitle(AppTab.home.title(locale: locale))
         // 标题仅供返回按钮和辅助功能使用，导航栏中部由月份入口占据。
         .navigationBarTitleDisplayMode(.inline)
@@ -135,7 +125,7 @@ struct HomeView: View {
             onReveal: reveal
         ))
         .sheet(isPresented: $isShelfPresented) {
-            SmallLedgerShelfView(openLedgerID: openLedger?.id) { turn(to: $0) }
+            SmallLedgerShelfView(openLedgerID: openLedger?.id) { turnAfterShelfCloses(to: $0) }
         }
         .sheet(item: $renamingLedger) { ledger in
             SmallLedgerNameSheet(ledger: ledger) { shelf.open($0) }
@@ -164,11 +154,25 @@ struct HomeView: View {
         return smallLedgers.first { $0.id == id }
     }
 
-    /// 翻到一本；`nil` 是日常。
+    /// 翻到一本；`nil` 是日常。去后面的一本往前翻，去前面的一本倒着翻回来。
     private func turn(to ledger: SmallLedgerShelf.OpenLedger?) {
+        pendingTurn?.cancel()
+        pendingTurn = nil
         guard ledger?.id != shelf.openLedger?.id else { return }
-        turningPage = pageCamera.capture()
-        shelf.open(ledger)
+        let direction = SmallLedgerTurnDirection(
+            from: shelf.openLedger?.id, to: ledger?.id, order: smallLedgers.map(\.id)
+        )
+        pageTurner.turn(direction) { shelf.open(ledger) }
+    }
+
+    /// 在「多账本」里点了一本：弹层快落到底时再翻，两个动作接着来，不叠在一起。
+    private func turnAfterShelfCloses(to ledger: SmallLedgerShelf.OpenLedger?) {
+        pendingTurn?.cancel()
+        pendingTurn = Task {
+            try? await Task.sleep(for: .milliseconds(280))
+            guard !Task.isCancelled else { return }
+            turn(to: ledger)
+        }
     }
 
     /// 让一笔流水出现在眼前：它在单独算的小账本里、或眼前翻开的是别的一本时，翻到它所在的那本。

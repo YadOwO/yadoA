@@ -197,7 +197,9 @@ struct SmallLedgerTests {
         let ledger = SmallLedgerShelf.OpenLedger(id: UUID(), name: "日本旅行")
         let shelf = SmallLedgerShelf(defaults: defaults)
         #expect(shelf.openLedger == nil)
+        #expect(shelf.recordingTarget == .daily)
         shelf.open(ledger)
+        #expect(shelf.recordingTarget == VoiceLedgerTarget(id: ledger.id, name: "日本旅行", isMentioned: true))
         #expect(SmallLedgerShelf(defaults: defaults).openLedger == ledger)
         shelf.open(nil)
         #expect(SmallLedgerShelf(defaults: defaults).openLedger == nil)
@@ -315,6 +317,18 @@ struct SmallLedgerTests {
         #expect(expense.base == 10)
         #expect(expense.ledger == 20)
         #expect(SmallLedgerShelfView.expenseTotals(of: entries) == [trip: 20, home: 40])
+    }
+
+    @Test("翻页方向：去后面的一本往前翻，去前面的一本和日常往回翻；刚建好的算最后，刚删掉的回日常也是往回翻")
+    func turnDirection() {
+        let first = UUID(), second = UUID(), third = UUID()
+        let order = [first, second, third]
+        #expect(SmallLedgerTurnDirection(from: nil, to: first, order: order) == .forward)
+        #expect(SmallLedgerTurnDirection(from: first, to: third, order: order) == .forward)
+        #expect(SmallLedgerTurnDirection(from: third, to: second, order: order) == .backward)
+        #expect(SmallLedgerTurnDirection(from: third, to: nil, order: order) == .backward)
+        #expect(SmallLedgerTurnDirection(from: second, to: UUID(), order: order) == .forward)
+        #expect(SmallLedgerTurnDirection(from: UUID(), to: nil, order: order) == .backward)
     }
 
     @Test("中文书名竖着写，太长的末尾省略；混着字母数字的横着写")

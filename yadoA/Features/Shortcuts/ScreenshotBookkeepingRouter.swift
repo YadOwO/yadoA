@@ -7,6 +7,9 @@ struct ScreenshotBookkeepingRequest: Identifiable {
     let id = UUID()
     let image: UIImage
 
+    /// 记到哪本：开始处理这张截图时翻开的那本，表单默认选中它。
+    let ledger: VoiceLedgerTarget
+
     /// 先弹出「AI 记账说明」，同意了让 AI 记这张；为 nil 时只是手动记账。
     let consentFlow: ScreenshotConsentFlow?
 
@@ -14,8 +17,9 @@ struct ScreenshotBookkeepingRequest: Identifiable {
     ///
     /// - Parameters:
     ///   - data: 快捷指令传来的原始图片。
+    ///   - ledger: 记到哪本。
     ///   - asksAIConsent: 是否因为没同意「AI 记账说明」才打开 App。
-    init(data: Data, asksAIConsent: Bool = false) throws {
+    init(data: Data, ledger: VoiceLedgerTarget = .daily, asksAIConsent: Bool = false) throws {
         guard !data.isEmpty else { throw ScreenshotBookkeepingError.invalidImage }
         guard data.count <= 20 * 1_024 * 1_024 else {
             throw ScreenshotBookkeepingError.imageTooLarge
@@ -29,7 +33,8 @@ struct ScreenshotBookkeepingRequest: Identifiable {
               ] as CFDictionary)
         else { throw ScreenshotBookkeepingError.invalidImage }
         image = UIImage(cgImage: thumbnail)
-        consentFlow = asksAIConsent ? ScreenshotConsentFlow(imageData: data) : nil
+        self.ledger = ledger
+        consentFlow = asksAIConsent ? ScreenshotConsentFlow(imageData: data, ledger: ledger) : nil
     }
 }
 
@@ -52,10 +57,13 @@ final class ScreenshotBookkeepingRouter {
     ///
     /// - Parameters:
     ///   - data: 快捷指令传来的原始图片。
+    ///   - ledger: 记到哪本；为空时取现在翻开的那本。
     ///   - asksAIConsent: 是否因为没同意「AI 记账说明」才打开 App；是的话在表单上直接弹出说明。
-    func receive(_ data: Data, asksAIConsent: Bool = false) throws {
+    func receive(_ data: Data, ledger: VoiceLedgerTarget? = nil, asksAIConsent: Bool = false) throws {
         guard request == nil else { throw ScreenshotBookkeepingError.alreadyEditing }
-        request = try ScreenshotBookkeepingRequest(data: data, asksAIConsent: asksAIConsent)
+        request = try ScreenshotBookkeepingRequest(
+            data: data, ledger: ledger ?? SmallLedgerShelf.shared.recordingTarget, asksAIConsent: asksAIConsent
+        )
         // 截图记账打开了 App，这次不弹「发现新版本」，免得挡住记账
         AppUpdateNotice.shared.suppressForThisVisit()
     }

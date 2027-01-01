@@ -32,7 +32,7 @@ final class ExcelExportFlow: Identifiable {
     private let exportAction: (ExcelExportRequest) async throws -> URL
 
     /// 数一个范围里有几笔记录的动作。
-    private let countAction: (ExcelExportRange) -> Int
+    private let countAction: (ExcelExportRange, ExcelExportLedger) -> Int
 
     /// 分享面板关闭后删除临时文件的动作。
     private let removeExportedFile: (URL) -> Void
@@ -46,7 +46,7 @@ final class ExcelExportFlow: Identifiable {
     convenience init(service: ExcelExportService) {
         self.init(
             exportAction: { try await service.export($0) },
-            countAction: { service.recordCount(in: $0) },
+            countAction: { service.recordCount(in: $0, ledger: $1) },
             removeExportedFile: { service.removeExportedFile(at: $0) }
         )
         service.sweepStaleExports()
@@ -56,11 +56,11 @@ final class ExcelExportFlow: Identifiable {
     ///
     /// - Parameters:
     ///   - exportAction: 点「导出」后执行的完整导出。
-    ///   - countAction: 数一个范围里有几笔记录。
+    ///   - countAction: 数一个范围、一本账里有几笔记录。
     ///   - removeExportedFile: 分享关闭后删除临时文件。
     init(
         exportAction: @escaping (ExcelExportRequest) async throws -> URL,
-        countAction: @escaping (ExcelExportRange) -> Int,
+        countAction: @escaping (ExcelExportRange, ExcelExportLedger) -> Int,
         removeExportedFile: @escaping (URL) -> Void
     ) {
         self.exportAction = exportAction
@@ -86,9 +86,11 @@ final class ExcelExportFlow: Identifiable {
 
     /// 范围里有几笔记录。
     ///
-    /// - Parameter range: 时间范围。
-    func recordCount(in range: ExcelExportRange) -> Int {
-        countAction(range)
+    /// - Parameters:
+    ///   - range: 时间范围。
+    ///   - ledger: 导出哪本。
+    func recordCount(in range: ExcelExportRange, ledger: ExcelExportLedger = .all) -> Int {
+        countAction(range, ledger)
     }
 
     /// 开始一次导出。只有空闲或失败状态可以开始，导出中、分享中拒绝重入。

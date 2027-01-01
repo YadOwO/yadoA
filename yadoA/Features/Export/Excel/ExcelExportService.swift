@@ -58,10 +58,25 @@ enum ExcelExportRangeOption: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// 导出哪本账。
+enum ExcelExportLedger: Hashable, Sendable {
+    /// 所有账本放在一张明细表里；建过小账本时多一列写明每笔在哪本。转账、余额调整也在里面，另附账户表。
+    case all
+
+    /// 日常：不在任何小账本里的收支。
+    case daily
+
+    /// 一本小账本里的收支。
+    case small(UUID)
+}
+
 /// 一次导出要的东西：时间范围和表格用的语言、日历。点「导出」那一刻定下来，重试时原样再用。
 struct ExcelExportRequest: Equatable {
     /// 时间范围。
     var range: ExcelExportRange
+
+    /// 导出哪本。
+    var ledger: ExcelExportLedger = .all
 
     /// 表头、类型名、账户和分类名称用的语言。
     var locale: Locale
@@ -119,12 +134,14 @@ enum ExcelExportRows {
     ///   - transaction: 流水。
     ///   - accounts: `accountInfo(for:locale:)` 的结果。
     ///   - catalog: 解析分类名称用的分类目录。
-    ///   - locale: 分类名称、「未知账户」用的语言。
+    ///   - ledgerNames: 小账本的名字；没建过小账本时是空的，「账本」列不写。
+    ///   - locale: 分类名称、「未知账户」、「日常」用的语言。
     /// - Returns: 明细表的一行。
     static func entry(
         for transaction: AccountTransaction,
         accounts: [UUID: AccountInfo],
         catalog: BookkeepingCategoryCatalog,
+        ledgerNames: [UUID: String] = [:],
         locale: Locale
     ) -> ExcelExportEntryRow? {
         guard let payload = try? transaction.validatedPayload() else { return nil }
@@ -151,6 +168,10 @@ enum ExcelExportRows {
             row.amount = entry.amount
             row.categoryTitle = payload.categoryTitle(locale: locale, catalog: catalog)
             row.refundedAmount = transaction.refund?.amount
+            if !ledgerNames.isEmpty {
+                row.ledgerName = transaction.smallLedgerID.flatMap { ledgerNames[$0] }
+                    ?? AccountLocalization.string("smallLedger.daily", locale: locale)
+            }
             if let foreign = transaction.foreignAmount {
                 row.originalAmount = foreign.amount
                 row.originalCurrencyCode = foreign.currencyCode
@@ -242,35 +263,47 @@ final class ExcelExportService {
 
     /// 范围里有几笔记录（收支、转账、余额调整都算）；弹层上的提示和「导出」按钮用它。读不出来时按 0。
     ///
-    /// - Parameter range: 时间范围。
-    func recordCount(in range: ExcelExportRange) -> Int {
+    /// - Parameters:
+    ///   - range: 时间范围。
+    ///   - ledger: 导出哪本；只选一本时只数收支。
+    func recordCount(in range: ExcelExportRange, ledger: ExcelExportLedger = .all) -> Int {
         let context = container.makeManualSaveContext()
-        return (try? context.fetchCount(Self.descriptor(for: range))) ?? 0
+        return (try? context.fetchCount(Self.descriptor(for: range, ledger: ledger))) ?? 0
     }
 
-    /// 读出范围里的明细和全部账户。
+    /// 读出范围里的明细和全部账户；只选一本时不读账户，里面有余额，方便把这本的账发给别人。
     ///
     /// - Parameters:
     ///   - range: 时间范围。
+    ///   - ledger: 导出哪本。
     ///   - locale: 名称用的语言。
     /// - Returns: 明细按业务日、保存时间从早到晚；账户按账户页的顺序，不含「不关联账户」。
     /// - Throws: SwiftData 读取失败时原样抛出。
-    func makeSnapshot(range: ExcelExportRange, locale: Locale) throws -> ExcelExportSnapshot {
+    func makeSnapshot(range: ExcelExportRange, ledger: ExcelExportLedger = .all, locale: Locale) throws -> ExcelExportSnapshot {
         let context = container.makeManualSaveContext()
         let accounts = try context.fetch(FetchDescriptor<Account>())
         let accountInfo = ExcelExportRows.accountInfo(for: accounts, locale: locale)
         let catalog = BookkeepingCategoryCatalog(categories: try context.fetch(FetchDescriptor<BookkeepingCategory>()))
 
-        let transactions = try context.fetch(Self.descriptor(for: range))
+        // 只选一本时每笔都在同一本里，不用写
+        let ledgerNames: [UUID: String] = ledger == .all
+            ? Dictionary(try context.fetch(FetchDescriptor<SmallLedger>()).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            : [:]
+
+        let transactions = try context.fetch(Self.descriptor(for: range, ledger: ledger))
         var entries: [ExcelExportEntryRow] = []
         entries.reserveCapacity(transactions.count)
         BackupBatching.forEachChunk(of: transactions) { chunk in
             for transaction in chunk {
-                if let row = ExcelExportRows.entry(for: transaction, accounts: accountInfo, catalog: catalog, locale: locale) {
+                if let row = ExcelExportRows.entry(
+                    for: transaction, accounts: accountInfo, catalog: catalog, ledgerNames: ledgerNames, locale: locale
+                ) {
                     entries.append(row)
                 }
             }
         }
+
+        guard ledger == .all else { return ExcelExportSnapshot(entries: entries, accounts: [], includesAccounts: false) }
 
         let order = AccountDisplayOrder(preference: try context.canonicalBookkeepingPreference())
         let accountRows = order.sorted(accounts.filter { !$0.isUnlinked }).map { account in
@@ -280,7 +313,7 @@ final class ExcelExportService {
                 locale: locale
             )
         }
-        return ExcelExportSnapshot(entries: entries, accounts: accountRows)
+        return ExcelExportSnapshot(entries: entries, accounts: accountRows, showsLedgers: !ledgerNames.isEmpty)
     }
 
     /// 执行一次导出，返回写好的 xlsx 临时文件。
@@ -296,8 +329,10 @@ final class ExcelExportService {
         let exportedAt = now()
 
         let snapshot: ExcelExportSnapshot
+        let ledgerName: String?
         do {
-            snapshot = try makeSnapshot(range: request.range, locale: request.locale)
+            snapshot = try makeSnapshot(range: request.range, ledger: request.ledger, locale: request.locale)
+            ledgerName = try self.ledgerName(of: request.ledger, locale: request.locale)
         } catch {
             throw ExcelExportError.readFailed
         }
@@ -313,7 +348,9 @@ final class ExcelExportService {
         }
 
         let fileURL = exportDirectory.appending(
-            path: Self.fileName(exportedAt: exportedAt, locale: request.locale, calendar: request.calendar)
+            path: Self.fileName(
+                exportedAt: exportedAt, ledgerName: ledgerName, locale: request.locale, calendar: request.calendar
+            )
         )
         let directory = exportDirectory
         nonisolated(unsafe) let fileManager = fileManager
@@ -330,6 +367,15 @@ final class ExcelExportService {
         return fileURL
     }
 
+    /// 写在文件名里的账本名；导出全部、或那本刚被删掉时为 nil。
+    private func ledgerName(of ledger: ExcelExportLedger, locale: Locale) throws -> String? {
+        switch ledger {
+        case .all: nil
+        case .daily: AccountLocalization.string("smallLedger.daily", locale: locale)
+        case let .small(id): try container.makeManualSaveContext().smallLedger(id: id)?.name
+        }
+    }
+
     /// 删除分享面板关闭后的导出文件；尽力而为，失败不向调用方抛错。
     func removeExportedFile(at url: URL) {
         try? fileManager.removeItem(at: url)
@@ -340,38 +386,58 @@ final class ExcelExportService {
         BackupExportService.removeFiles(in: exportDirectory, fileManager: fileManager)
     }
 
-    /// 范围内全部流水的查询：业务日、保存时间从早到晚，最后按 UUID，顺序确定。
+    /// 范围内流水的查询：业务日、保存时间从早到晚，最后按 UUID，顺序确定。
     ///
-    /// - Parameter range: 时间范围。
-    static func descriptor(for range: ExcelExportRange) -> FetchDescriptor<AccountTransaction> {
+    /// - Parameters:
+    ///   - range: 时间范围。
+    ///   - ledger: 导出哪本；只选一本时只有收支，转账和余额调整不属于哪一本。
+    static func descriptor(
+        for range: ExcelExportRange,
+        ledger: ExcelExportLedger = .all
+    ) -> FetchDescriptor<AccountTransaction> {
         let sortBy = [
             SortDescriptor(\AccountTransaction.transactionDay, order: .forward),
             SortDescriptor(\AccountTransaction.savedAt, order: .forward),
             SortDescriptor(\AccountTransaction.id, order: .forward),
         ]
-        switch range {
+        let (lowerDay, upperDay) = switch range {
+        case .all: (Int.min, Int.max)
+        case let .days(days): (days.startDay, days.endDay)
+        }
+        let ledgerID: UUID?
+        switch ledger {
         case .all:
-            return FetchDescriptor(sortBy: sortBy)
-        case let .days(days):
-            let lowerDay = days.startDay
-            let upperDay = days.endDay
             return FetchDescriptor(
                 predicate: #Predicate<AccountTransaction> { transaction in
                     transaction.transactionDay >= lowerDay && transaction.transactionDay <= upperDay
                 },
                 sortBy: sortBy
             )
+        case .daily: ledgerID = nil
+        case let .small(id): ledgerID = id
         }
+        let expenseType = AccountTransactionType.expense.rawValue
+        let incomeType = AccountTransactionType.income.rawValue
+        return FetchDescriptor(
+            predicate: #Predicate<AccountTransaction> { transaction in
+                transaction.smallLedgerID == ledgerID
+                    && (transaction.typeRawValue == expenseType || transaction.typeRawValue == incomeType)
+                    && transaction.transactionDay >= lowerDay && transaction.transactionDay <= upperDay
+            },
+            sortBy: sortBy
+        )
     }
 
-    /// 导出文件名：「{app} 账单 2026-12-20.xlsx」，日期按用户时区的公历，数字固定 `yyyy-MM-dd`。
+    /// 导出文件名：「{app} 账单 2026-12-20.xlsx」，只导一本时是「{app} 账单 日本旅行 2026-12-20.xlsx」；
+    /// 日期按用户时区的公历，数字固定 `yyyy-MM-dd`。
     ///
     /// - Parameters:
     ///   - exportedAt: 导出时间。
+    ///   - ledgerName: 只导一本时那本的名字。
     ///   - locale: 文件名文字用的语言。
     ///   - calendar: 取时区用的日历。
     /// - Returns: 带 `.xlsx` 扩展名、不含路径分隔符的文件名。
-    static func fileName(exportedAt: Date, locale: Locale, calendar: Calendar) -> String {
+    static func fileName(exportedAt: Date, ledgerName: String? = nil, locale: Locale, calendar: Calendar) -> String {
         let formatter = DateFormatter()
         formatter.calendar = TransactionDay.gregorianCalendar(basedOn: calendar)
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -379,7 +445,7 @@ final class ExcelExportService {
         formatter.dateFormat = "yyyy-MM-dd"
         let base = AccountLocalization.formatted(
             "excel_export.file_name",
-            value: formatter.string(from: exportedAt),
+            value: [ledgerName, formatter.string(from: exportedAt)].compactMap { $0 }.joined(separator: " "),
             locale: locale
         )
         // 文件名里不能有路径分隔符；冒号在「文件」App 里也显示成斜杠

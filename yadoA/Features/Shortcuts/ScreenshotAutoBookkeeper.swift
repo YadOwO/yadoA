@@ -131,6 +131,7 @@ enum ScreenshotAutoBookkeeper {
     ///   - mode: 识别方式；为空时现读用户选的。
     ///   - asker: 缺信息时怎么问用户；为空时不问，改为打开 App 手动记。
     ///   - habits: 「记住的习惯」；为空时取 App 共用的那一份。
+    ///   - ledger: 记到哪本；为空时取现在翻开的那本，处理期间翻页不影响。那本已经不在时记到日常。
     ///   - openContainer: 打开账本容器的动作；默认取 App 共用的生产容器，测试可注入。
     ///   - recognizeText: 本机识别读文字的动作；默认用系统文字识别，测试可注入。
     /// - Returns: 这次的结果。
@@ -142,6 +143,7 @@ enum ScreenshotAutoBookkeeper {
         mode: ScreenshotRecognitionMode? = nil,
         asker: ScreenshotAsker? = nil,
         habits: BookkeepingHabitStore? = nil,
+        ledger: VoiceLedgerTarget? = nil,
         openContainer: () async throws -> AccountDataContainer = { try await SharedProductionDataContainer.open() },
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]? = { await ScreenshotTextRecognizer.recognize($0) }
     ) async throws -> ScreenshotAutoBookkeepingOutcome {
@@ -152,6 +154,7 @@ enum ScreenshotAutoBookkeeper {
         let duplicates = duplicates ?? .shared
         let mode = mode ?? .current()
         let habits = habits ?? .shared
+        let ledger = ledger ?? SmallLedgerShelf.shared.recordingTarget
         let locale = appLocale()
         func text(_ key: String) -> String { AccountLocalization.string(key, locale: locale) }
 
@@ -168,6 +171,7 @@ enum ScreenshotAutoBookkeeper {
                 mode: mode,
                 asker: asker,
                 habits: habits,
+                ledger: ledger,
                 openContainer: openContainer,
                 recognizeText: recognizeText,
                 locale: locale
@@ -181,6 +185,7 @@ enum ScreenshotAutoBookkeeper {
             mode: mode,
             asker: asker,
             habits: habits,
+            ledger: ledger,
             openContainer: openContainer,
             recognizeText: recognizeText,
             locale: locale
@@ -220,6 +225,7 @@ enum ScreenshotAutoBookkeeper {
         mode: ScreenshotRecognitionMode,
         asker: ScreenshotAsker?,
         habits: BookkeepingHabitStore,
+        ledger: VoiceLedgerTarget,
         openContainer: () async throws -> AccountDataContainer,
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?,
         locale: Locale,
@@ -234,6 +240,7 @@ enum ScreenshotAutoBookkeeper {
                 duplicates: duplicates,
                 asker: asker,
                 habits: habits,
+                ledger: ledger,
                 openContainer: openContainer,
                 recognizeText: recognizeText,
                 locale: locale
@@ -251,6 +258,7 @@ enum ScreenshotAutoBookkeeper {
                 duplicates: duplicates,
                 asker: asker,
                 habits: habits,
+                ledger: ledger,
                 openContainer: openContainer,
                 recognizeText: recognizeText,
                 locale: locale
@@ -291,6 +299,7 @@ enum ScreenshotAutoBookkeeper {
             locale: locale,
             asker: asker,
             habits: habits,
+            ledger: ledger,
             recognizeText: recognizeText
         )
         // 同一张截图记过就不再发给 AI：不扣点，提示里照样能「查看」那一笔
@@ -336,7 +345,8 @@ enum ScreenshotAutoBookkeeper {
                 )
                 pendings += adjustment.pendings
                 return adjustment
-            }
+            },
+            ledger: ledger
         )
         guard let turn = session.latestTurn else {
             job.finish(isRecorded: false)
@@ -377,7 +387,9 @@ enum ScreenshotAutoBookkeeper {
             return try await askHowToRecord(reason, lines: nil, offersAI: false, job: job)
         }
         return tagged(outcome(
-            of: turn, locale: locale, hasSingleAccount: !job.hasSeveralAccounts(), pendingCount: pendings.count
+            of: turn, locale: locale, hasSingleAccount: !job.hasSeveralAccounts(), pendingCount: pendings.count,
+            ledgerLine: turn.changes.compactMap(\.entryChange).first { $0.kind == .created }
+                .flatMap { job.ledgerLine(for: $0.transactionID) }
         ), aiTag)
     }
 
@@ -420,6 +432,7 @@ enum ScreenshotAutoBookkeeper {
         duplicates: ScreenshotDuplicateGuard,
         asker: ScreenshotAsker?,
         habits: BookkeepingHabitStore,
+        ledger: VoiceLedgerTarget,
         openContainer: () async throws -> AccountDataContainer,
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?,
         locale: Locale
@@ -441,6 +454,7 @@ enum ScreenshotAutoBookkeeper {
             locale: locale,
             asker: asker,
             habits: habits,
+            ledger: ledger,
             recognizeText: recognizeText
         )
         if let duplicate = job.duplicateOutcome() { return .settled(duplicate) }
@@ -448,6 +462,7 @@ enum ScreenshotAutoBookkeeper {
             lines: lines,
             wallet: wallet,
             onlyIfCertain: true,
+            ledger: ledger,
             habits: habits,
             container: container.modelContainer,
             locale: locale
@@ -503,6 +518,7 @@ enum ScreenshotAutoBookkeeper {
         duplicates: ScreenshotDuplicateGuard,
         asker: ScreenshotAsker?,
         habits: BookkeepingHabitStore,
+        ledger: VoiceLedgerTarget,
         openContainer: () async throws -> AccountDataContainer,
         recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?,
         locale: Locale
@@ -521,6 +537,7 @@ enum ScreenshotAutoBookkeeper {
             locale: locale,
             asker: asker,
             habits: habits,
+            ledger: ledger,
             recognizeText: recognizeText
         )
         if let duplicate = job.duplicateOutcome() { return duplicate }
@@ -561,6 +578,7 @@ enum ScreenshotAutoBookkeeper {
                 typedAmount: typedAmount,
                 accountID: accountID,
                 wallet: wallet,
+                ledger: job.ledger,
                 habits: job.habits,
                 container: job.container.modelContainer,
                 locale: job.locale
@@ -641,6 +659,9 @@ enum ScreenshotAutoBookkeeper {
         /// 「记住的习惯」。
         let habits: BookkeepingHabitStore
 
+        /// 记到哪本，开始处理时就定了。
+        let ledger: VoiceLedgerTarget
+
         /// 本机识别读文字的动作。
         let recognizeText: (Data) async -> [ScreenshotTextLine]?
 
@@ -652,6 +673,7 @@ enum ScreenshotAutoBookkeeper {
             locale: Locale,
             asker: ScreenshotAsker?,
             habits: BookkeepingHabitStore,
+            ledger: VoiceLedgerTarget,
             recognizeText: @escaping (Data) async -> [ScreenshotTextLine]?
         ) {
             self.imageData = imageData
@@ -662,6 +684,7 @@ enum ScreenshotAutoBookkeeper {
             self.locale = locale
             self.asker = asker
             self.habits = habits
+            self.ledger = ledger
             self.recognizeText = recognizeText
         }
 
@@ -688,6 +711,21 @@ enum ScreenshotAutoBookkeeper {
         func finish(isRecorded: Bool, transactionID: UUID? = nil) {
             guard let fingerprint else { return }
             duplicates.finish(fingerprint, isRecorded: isRecorded, transactionID: transactionID)
+        }
+
+        /// 「已记到日本旅行」：翻开着小账本时写在提示里，旅行回来忘了翻回日常也看得出来；没翻开时为 nil。
+        ///
+        /// 按这笔实际在哪本写：那本刚在别处删掉时，这笔在日常里。
+        func ledgerLine(for transactionID: UUID) -> String? {
+            guard ledger.isMentioned else { return nil }
+            let context = container.modelContainer.makeManualSaveContext()
+            let name = withExtendedLifetime(context) {
+                (try? context.transaction(id: transactionID))?.smallLedgerID
+                    .flatMap { try? context.smallLedger(id: $0) }?.name
+            }
+            return AccountLocalization.formatted(
+                "shortcut.screenshot.auto.ledger", value: name ?? text("smallLedger.daily"), locale: locale
+            )
         }
 
         /// 账本有改动后重写小组件摘要。
@@ -1162,6 +1200,7 @@ enum ScreenshotAutoBookkeeper {
                 mode: .ai,
                 asker: asker,
                 habits: job.habits,
+                ledger: job.ledger,
                 openContainer: { job.container },
                 recognizeText: job.recognizeText,
                 locale: job.locale,
@@ -1231,6 +1270,7 @@ enum ScreenshotAutoBookkeeper {
         var message = entry.isSaved
             ? noting(guessed, in: recorded, hasSingleAccount: !job.hasSeveralAccounts(), locale: job.locale)
             : AccountLocalization.formatted("shortcut.screenshot.ask.save_failed", value: recorded, locale: job.locale)
+        if let line = job.ledgerLine(for: entry.change.transactionID) { message += "\n" + line }
         if entry.isSaved, let pending = entry.pending {
             message += "\n" + (pending.newAccount.map {
                 AccountLocalization.formatted(
@@ -1316,12 +1356,14 @@ enum ScreenshotAutoBookkeeper {
     ///   - locale: 文案语言。
     ///   - hasSingleAccount: 能记进去的账户是不是只有一个；只有一个时不说账户是猜的。
     ///   - pendingCount: 几笔没认准账户、先不关联；一次记了几笔的不弹窗问，在提示里写明。
+    ///   - ledgerLine: 「已记到日本旅行」；没翻开小账本时为 nil。
     /// - Returns: 给快捷指令的结果。
     static func outcome(
         of turn: VoiceSession.Turn,
         locale: Locale,
         hasSingleAccount: Bool = false,
-        pendingCount: Int = 0
+        pendingCount: Int = 0,
+        ledgerLine: String? = nil
     ) -> ScreenshotAutoBookkeepingOutcome {
         if !turn.changes.isEmpty {
             let recorded = VoiceSessionSummary.text(
@@ -1332,6 +1374,7 @@ enum ScreenshotAutoBookkeeper {
             // 没关联账户的不是猜的；除了它们还有别的才说账户是猜的
             if fields.count(where: { $0.contains(.account) }) <= pendingCount { guessed.remove(.account) }
             var message = noting(guessed, in: recorded, hasSingleAccount: hasSingleAccount, locale: locale)
+            if let ledgerLine { message += "\n" + ledgerLine }
             if pendingCount > 0 {
                 message += "\n" + AccountLocalization.string("shortcut.screenshot.auto.accounts_unlinked", locale: locale)
             }

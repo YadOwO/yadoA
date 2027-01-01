@@ -34,34 +34,213 @@ extension EnvironmentValues {
     @Entry var smallLedgerNames: [UUID: String] = [:]
 }
 
-/// 正在翻走的一页：翻之前给旧的一页拍的照片。
-///
-/// 翻的是照片，不是列表本身：列表跟着立体旋转时，系统排版会在它转到侧面时算出无效的位置，直接闪退。
-struct SmallLedgerTurningPage: Identifiable {
-    /// 每翻一次换一个，接连翻时动画从头播。
-    let id = UUID()
+/// 往哪边翻：日常在最前，小账本先建的在前。
+enum SmallLedgerTurnDirection {
+    /// 去后面的一本：旧的一页绕左边翻走，露出新的一页。
+    case forward
 
-    /// 旧的一页的样子，铺满整页（含导航栏后面）。
-    let image: UIImage
+    /// 去前面的一本：前面那页从左边翻回来，盖住现在这页。
+    case backward
+
+    /// 两本之间该往哪边翻。
+    ///
+    /// - Parameters:
+    ///   - from: 现在翻开的；`nil` 是日常。
+    ///   - to: 要去的；`nil` 是日常。
+    ///   - order: 全部小账本，先建的在前。刚建好的、刚删掉的可能不在里面，都算在最后。
+    init(from: UUID?, to: UUID?, order: [UUID]) {
+        func position(_ id: UUID?) -> Int {
+            guard let id else { return -1 }
+            return order.firstIndex(of: id) ?? order.count
+        }
+        self = position(to) < position(from) ? .backward : .forward
+    }
 }
 
-/// 给首页拍照用：记住首页铺满的那块区域。
+/// 给首页翻页：旧的一页、新的一页各拍一张照片，在首页上面临时盖一层来翻，翻完就拿掉。
+///
+/// 翻的是照片，不是列表本身：列表跟着立体旋转时，系统排版会在它转到侧面时算出无效的位置，直接闪退。
+/// 盖的这一层和首页的视图并排放，不在首页里面：往回翻时要在它盖着的时候拍新的一页，放在里面会把它自己也拍进去。
+/// 导航栏和底部的标签栏在更上面，不跟着翻。
 @MainActor
-final class SmallLedgerPageCamera {
+final class SmallLedgerPageTurner {
+    /// 打开「减少动态效果」时淡出用多久。
+    private static let fadeDuration: TimeInterval = 0.2
+
+    /// 换了页以后等多久再拍新的一页，让列表先排好；这段时间旧的一页盖着，看不出来。
+    private static let settleDelay: Duration = .milliseconds(60)
+
     /// 铺在首页最底下的空视图，大小和位置就是要拍的范围。
     fileprivate weak var anchor: UIView?
 
-    /// 拍下现在这一页；页面不在屏幕上时返回 `nil`，直接换页、不播动画。
+    /// 正盖在首页上的一层；没在翻时为空。
+    private weak var stage: UIView?
+
+    /// 翻到另一页；页面不在屏幕上时直接换，不播动画。
     ///
-    /// 只拍首页自己，盖在上面的导航栏和弹层不在里面。
-    func capture() -> SmallLedgerTurningPage? {
-        guard let anchor, anchor.window != nil, let page = anchor.enclosingViewController?.view else { return nil }
+    /// - Parameters:
+    ///   - direction: 往哪边翻。
+    ///   - switchPage: 真正换掉首页内容的动作，一定会执行一次。
+    func turn(_ direction: SmallLedgerTurnDirection, switchPage: () -> Void) {
+        // 上一次还没翻完又翻：先收掉，从现在的样子重新翻
+        stage?.removeFromSuperview()
+        guard let anchor, anchor.window != nil, let page = anchor.enclosingViewController?.view,
+              let host = page.superview, let oldPage = Self.picture(of: page, anchor: anchor, afterUpdates: false)
+        else {
+            switchPage()
+            return
+        }
+        let stage = UIView(frame: anchor.convert(anchor.bounds, to: host))
+        stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        stage.clipsToBounds = true
+        stage.isUserInteractionEnabled = false
+        stage.accessibilityElementsHidden = true
+        host.insertSubview(stage, aboveSubview: page)
+        self.stage = stage
+        let oldLeaf = SmallLedgerLeafView(image: oldPage, frame: stage.bounds)
+        stage.addSubview(oldLeaf)
+        switchPage()
+
+        if UIAccessibility.isReduceMotionEnabled {
+            fadeOut(stage)
+            return
+        }
+        switch direction {
+        case .forward:
+            oldLeaf.turn(.forward) { [weak stage] in stage?.removeFromSuperview() }
+        case .backward:
+            Task { [weak self, weak stage, weak page, weak anchor] in
+                try? await Task.sleep(for: Self.settleDelay)
+                guard let self, let stage, stage.superview != nil else { return }
+                guard let page, let anchor, anchor.window != nil,
+                      let newPage = Self.picture(of: page, anchor: anchor, afterUpdates: true)
+                else {
+                    fadeOut(stage)
+                    return
+                }
+                let newLeaf = SmallLedgerLeafView(image: newPage, frame: stage.bounds)
+                stage.addSubview(newLeaf)
+                newLeaf.turn(.backward) { [weak stage] in stage?.removeFromSuperview() }
+            }
+        }
+    }
+
+    /// 让盖着的一层淡出。
+    private func fadeOut(_ stage: UIView) {
+        UIView.animate(withDuration: Self.fadeDuration) {
+            stage.alpha = 0
+        } completion: { _ in
+            stage.removeFromSuperview()
+        }
+    }
+
+    /// 拍下首页现在的样子，铺满整页（含导航栏后面）；只拍首页自己，导航栏和弹层不在里面。
+    ///
+    /// - Parameters:
+    ///   - page: 首页的视图。
+    ///   - anchor: 标出拍哪一块的空视图。
+    ///   - afterUpdates: 是否等刚换的内容画好再拍。
+    private static func picture(of page: UIView, anchor: UIView, afterUpdates: Bool) -> UIImage? {
         let area = anchor.convert(anchor.bounds, to: page)
         guard area.width > 0, area.height > 0 else { return nil }
-        let image = UIGraphicsImageRenderer(bounds: area).image { _ in
-            page.drawHierarchy(in: page.bounds, afterScreenUpdates: false)
+        return UIGraphicsImageRenderer(bounds: area).image { _ in
+            page.drawHierarchy(in: page.bounds, afterScreenUpdates: afterUpdates)
         }
-        return SmallLedgerTurningPage(image: image)
+    }
+}
+
+/// 翻页时的一页纸：绕左边立起来、翻出屏幕，或者反过来；带着自己的明暗和落在下面那页上的影子。
+private final class SmallLedgerLeafView: UIView {
+    /// 立起来的最大角度：按下面的透视，转到这里外沿刚好离开屏幕左边；再大就是空转，看着像卡住。
+    private static let fullAngle = -CGFloat.pi * 80 / 180
+
+    /// 眼睛离纸面多远，按页宽算；越小透视越强。
+    private static let eyeDistance: CGFloat = 2.6
+
+    /// 翻走：慢慢掀起来，越翻越快，离开屏幕前收一点。
+    private static let leavingCurve = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.7, 0.9)
+
+    /// 翻走用多久。
+    private static let leavingDuration: TimeInterval = 0.6
+
+    /// 翻回来：从左边稳稳进来，快贴上时放慢、轻轻落下。
+    private static let returningCurve = CAMediaTimingFunction(controlPoints: 0.3, 0.1, 0.3, 1)
+
+    /// 翻回来用多久；落下那一段要看得清，比翻走长一点。
+    private static let returningDuration: TimeInterval = 0.72
+
+    /// 落在下面那页上的影子：纸平放时最深，翻走以后没有。
+    private let castShadow = UIView()
+
+    /// 转动的那张纸。
+    private let leaf = UIView()
+
+    /// 纸自己背光的一面，越往外沿越暗。
+    private let shade = CAGradientLayer()
+
+    init(image: UIImage, frame: CGRect) {
+        super.init(frame: frame)
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        castShadow.frame = bounds
+        castShadow.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        castShadow.backgroundColor = .black
+        castShadow.alpha = 0
+        addSubview(castShadow)
+
+        var perspective = CATransform3DIdentity
+        perspective.m34 = -1 / (Self.eyeDistance * max(bounds.width, 1))
+        layer.sublayerTransform = perspective
+
+        leaf.layer.anchorPoint = CGPoint(x: 0, y: 0.5)
+        leaf.frame = bounds
+        leaf.layer.shadowPath = CGPath(rect: bounds, transform: nil)
+        leaf.layer.shadowColor = UIColor.black.cgColor
+        leaf.layer.shadowRadius = 14
+        leaf.layer.shadowOffset = .zero
+        let picture = UIImageView(image: image)
+        picture.frame = leaf.bounds
+        leaf.addSubview(picture)
+        shade.frame = leaf.bounds
+        shade.colors = [UIColor.black.withAlphaComponent(0.04).cgColor, UIColor.black.withAlphaComponent(0.3).cgColor]
+        shade.startPoint = CGPoint(x: 0, y: 0.5)
+        shade.endPoint = CGPoint(x: 1, y: 0.5)
+        shade.opacity = 0
+        leaf.layer.addSublayer(shade)
+        addSubview(leaf)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("不从 nib 创建") }
+
+    /// 翻这一页。
+    ///
+    /// - Parameters:
+    ///   - direction: 往前是把平放的这页翻出屏幕，往回是从屏幕外翻回来放平。
+    ///   - completion: 翻完了。
+    func turn(_ direction: SmallLedgerTurnDirection, completion: @escaping () -> Void) {
+        let isLeaving = direction == .forward
+        // 0 是平放，1 是翻出屏幕
+        let start: CGFloat = isLeaving ? 0 : 1
+        let end: CGFloat = isLeaving ? 1 : 0
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(isLeaving ? Self.leavingDuration : Self.returningDuration)
+        CATransaction.setAnimationTimingFunction(isLeaving ? Self.leavingCurve : Self.returningCurve)
+        CATransaction.setCompletionBlock(completion)
+        animate(leaf.layer, "transform.rotation.y", from: start * Self.fullAngle, to: end * Self.fullAngle)
+        animate(shade, "opacity", from: start, to: end)
+        // 平放着的一页没有影子，一翻起来就有
+        animate(leaf.layer, "shadowOpacity", from: start * 0.35, to: end * 0.35)
+        animate(castShadow.layer, "opacity", from: (1 - start) * 0.22, to: (1 - end) * 0.22)
+        CATransaction.commit()
+    }
+
+    /// 播一个属性，播完停在终点。
+    private func animate(_ layer: CALayer, _ keyPath: String, from start: CGFloat, to end: CGFloat) {
+        let animation = CABasicAnimation(keyPath: keyPath)
+        animation.fromValue = start
+        animation.toValue = end
+        layer.setValue(end, forKeyPath: keyPath)
+        layer.add(animation, forKey: keyPath)
     }
 }
 
@@ -77,68 +256,20 @@ private extension UIView {
     }
 }
 
-/// 垫在首页最底下、看不见的一层，告诉 `SmallLedgerPageCamera` 拍哪一块。
+/// 垫在首页最底下、看不见的一层，告诉 `SmallLedgerPageTurner` 翻哪一块。
 struct SmallLedgerPageAnchor: UIViewRepresentable {
-    /// 要告诉的相机。
-    let camera: SmallLedgerPageCamera
+    /// 要告诉的那个。
+    let turner: SmallLedgerPageTurner
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
-        camera.anchor = view
+        turner.anchor = view
         return view
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        camera.anchor = uiView
-    }
-}
-
-/// 翻页：旧的一页绕着左边翻过去，露出底下新的一页；打开「减少动态效果」时只淡出。
-struct SmallLedgerPageTurnView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// 要翻走的一页。
-    let page: SmallLedgerTurningPage
-
-    /// 翻完了，把这一页收走。
-    let onFinish: () -> Void
-
-    /// 翻了多少，0 是没翻，1 是翻过去了。
-    @State private var progress: Double = 0
-
-    /// 影子的浓淡：翻过四分之一时到最深；减少动态效果时没有影子。
-    private var shadowOpacity: Double { reduceMotion ? 0 : min(progress * 4, 1) }
-
-    /// 绕左边转过的角度；减少动态效果时不转。
-    private var turnDegrees: Double { reduceMotion ? 0 : -100 * progress }
-
-    /// 整页的不透明度：只有减少动态效果时才淡出。
-    private var pageOpacity: Double { reduceMotion ? 1 - progress : 1 }
-
-    var body: some View {
-        Image(uiImage: page.image)
-            .resizable()
-            .overlay {
-                // 翻起来的一侧有一点影子
-                LinearGradient(
-                    colors: [.clear, Color.primary.opacity(0.13)], startPoint: .center, endPoint: .trailing
-                )
-                .opacity(shadowOpacity)
-            }
-            .rotation3DEffect(
-                .degrees(turnDegrees), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35
-            )
-            .opacity(pageOpacity)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .onAppear {
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: 0.55)) {
-                    progress = 1
-                } completion: {
-                    onFinish()
-                }
-            }
+        turner.anchor = uiView
     }
 }
 

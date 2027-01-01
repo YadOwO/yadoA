@@ -76,7 +76,7 @@ struct ScreenshotBookkeepingPresenter: UIViewControllerRepresentable {
             // 这里不在 App 的视图树里，读不到外面注入的环境；说明小卡要用的语言、点数、登录状态和赞踩单独带上
             let dependencies = ScreenshotAutoBookkeepingDependencies.shared
             let content = NavigationStack {
-                DiningExpenseEntryView(screenshot: request.image, onFinish: {
+                DiningExpenseEntryView(smallLedgerID: request.ledger.id, screenshot: request.image, onFinish: {
                     flow?.formDidClose()
                     close {}
                 }) { draft in

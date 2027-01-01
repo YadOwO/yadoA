@@ -143,6 +143,89 @@ final class SmallLedgerFlowUITests: XCTestCase {
         return frames
     }
 
+    /// 三本之间跳着翻：往后翻、隔着一本翻、往回翻、回日常，再连着快翻，最后都停在对的那本。
+    @MainActor
+    func testTurnsAcrossThreeLedgers() throws {
+        let app = launchHomeFixtureInEnglish()
+        createLedger("Japan", in: app)
+        XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
+        createLedger("Reno", in: app)
+        XCTAssertTrue(app.staticTexts["Reno"].firstMatch.waitForExistence(timeout: 5))
+
+        // Reno → Japan → 日常 → Reno → 日常 → Japan
+        for name in ["Japan", nil, "Reno", nil, "Japan"] as [String?] {
+            turn(to: name, in: app)
+            if let name {
+                XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 5))
+            } else {
+                XCTAssertTrue(app.staticTexts["home-summary-expense"].waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["small-ledger-more"].exists)
+            }
+        }
+    }
+
+    /// 在别的页说话、截图转到表单手动记，都跟着翻开的那本；导出 Excel 可以只选这一本。
+    @MainActor
+    func testMicScreenshotFormAndExportFollowOpenLedger() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "--ui-testing-in-memory", "--ui-testing-home-fixture", "--ui-testing-screenshot-shortcut",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        ]
+        app.launch()
+        createLedger("Japan", in: app)
+        XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
+
+        let mic = app.descendants(matching: .any)["voice-mic"].firstMatch
+        for tab in ["Charts", "Accounts", "Profile"] {
+            openTab(tab, in: app)
+            XCTAssertTrue(mic.waitForExistence(timeout: 5), tab)
+            XCTAssertEqual(mic.value as? String, "Into Japan", tab)
+            keepScreenshot("mic-\(tab)")
+        }
+
+        app.buttons["profile-data-settings"].tap()
+        let export = app.buttons["settings-excel-export"]
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
+        scroll(to: export, in: app, by: { $0.swipeUp() })
+        export.tap()
+        let ledger = app.buttons["excel-export-ledger"]
+        XCTAssertTrue(ledger.waitForExistence(timeout: 5))
+        keepScreenshot("export-all")
+        ledger.tap()
+        app.buttons["Daily"].firstMatch.tap()
+        let summary = app.staticTexts["excel-export-summary"]
+        let isDaily = NSPredicate(format: "label CONTAINS 'Transfers and account balances are left out'")
+        wait(for: [expectation(for: isDaily, evaluatedWith: summary)], timeout: 5)
+        keepScreenshot("export-daily")
+        app.buttons["excel-export-close"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["profile-bookkeeping-settings"].tap()
+        app.buttons["profile-screenshot-shortcut"].tap()
+        let invoke = app.buttons["screenshot-shortcut-test-invoke"]
+        app.swipeUp()
+        XCTAssertTrue(invoke.waitForExistence(timeout: 5))
+        invoke.tap()
+        XCTAssertTrue(app.buttons["screenshot-entry-close"].waitForExistence(timeout: 5))
+        let row = app.buttons["expense-entry-small-ledger"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Japan"), row.label)
+        keepScreenshot("screenshot-form")
+    }
+
+    /// 在「多账本」里点一本；`nil` 是日常。
+    @MainActor
+    private func turn(to name: String?, in app: XCUIApplication) {
+        openShelf(in: app)
+        if let name {
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.tap()
+        } else {
+            app.buttons["small-ledger-daily"].tap()
+        }
+    }
+
     /// 打开左上角的「多账本」。
     @MainActor
     private func openShelf(in app: XCUIApplication) {

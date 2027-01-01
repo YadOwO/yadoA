@@ -314,7 +314,7 @@ struct ScreenshotBookkeepingTests {
     @Test("一张截图记了几笔：没认准账户、先不关联的写明一句，不说成账户是猜的；还有别的账户是猜的照样说")
     func multipleEntriesNoteUnlinkedAccounts() {
         let locale = Locale(identifier: "zh-Hans")
-        func message(_ fields: [[VoiceInferredField]], pendingCount: Int) -> String {
+        func message(_ fields: [[VoiceInferredField]], pendingCount: Int, ledgerLine: String? = nil) -> String {
             var turn = VoiceSession.Turn(userText: "截图", eventStartIndex: 0)
             turn.changes = fields.map { inferred in
                 let id = UUID()
@@ -324,7 +324,9 @@ struct ScreenshotBookkeepingTests {
                 ))
             }
             turn.outcome = .reply("记好了")
-            let outcome = ScreenshotAutoBookkeeper.outcome(of: turn, locale: locale, pendingCount: pendingCount)
+            let outcome = ScreenshotAutoBookkeeper.outcome(
+                of: turn, locale: locale, pendingCount: pendingCount, ledgerLine: ledgerLine
+            )
             guard case let .recorded(message, _, _) = outcome else { return "" }
             return message
         }
@@ -334,6 +336,9 @@ struct ScreenshotBookkeepingTests {
         #expect(!unlinked.contains("是猜的"))
         #expect(message([[.account], [.account]], pendingCount: 1).contains("账户是猜的"))
         #expect(!message([[], []], pendingCount: 0).contains(note))
+        // 翻开着小账本时写明记到了哪本，写在账户那句前面
+        let mentioned = message([[.account], []], pendingCount: 1, ledgerLine: "已记到日本旅行")
+        #expect(mentioned.hasSuffix("\n已记到日本旅行\n" + note))
     }
 
     @Test("截图指纹跳过顶部状态栏：只有状态栏不同算同一张，内容不同就不是同一张")

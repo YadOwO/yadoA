@@ -83,6 +83,8 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
         // 已经在用截图记账了，升级后的截图记账介绍不用再弹
         ScreenshotIntroNotice.markSeen()
         let data = screenshot.data
+        // 记到现在翻开的那本；先定下来，处理、弹窗问、转到 App 里手动记期间翻页都不影响
+        let ledger = SmallLedgerShelf.shared.recordingTarget
         // 坏图、超大图直接报错，不扣点数、不打开 App
         _ = try ScreenshotBookkeepingRequest(data: data)
         // 有人只用快捷指令、很少打开 App，识别规则也在这里顺带更新；和记账同时进行，不让用户等，下一张截图起用。
@@ -93,7 +95,7 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
             Task { await ScreenshotServerContent.refreshRules(isSignedIn: isSignedIn) }
         }
         let locale = ScreenshotAutoBookkeeper.appLocale()
-        let outcome = try await ScreenshotAutoBookkeeper.record(data, asker: asker)
+        let outcome = try await ScreenshotAutoBookkeeper.record(data, asker: asker, ledger: ledger)
         if case .recorded(_, .some, _) = outcome {
             // 记上了流水：给评分弹窗算一天，等用户打开 App 再判断弹不弹
             ReviewPromptStore.shared.recordBackgroundEntry()
@@ -137,7 +139,7 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
             }
             // 点「继续」打开 App，直接弹出「AI 记账说明」；同意了接着记这张截图，不用再截一次
             throw needsToContinueInForegroundError(IntentDialog(stringLiteral: reason)) {
-                try? ScreenshotBookkeepingRouter.shared.receive(data, asksAIConsent: true)
+                try? ScreenshotBookkeepingRouter.shared.receive(data, ledger: ledger, asksAIConsent: true)
             }
         case let .needsApp(reason):
             // 已经有一张截图在手动记账时不覆盖它，直接提示忙碌，不打开 App
@@ -146,12 +148,12 @@ struct ScreenshotBookkeepingIntent: AppIntent, ForegroundContinuableIntent {
             }
             // 没有说明的是用户自己选了「打开 App 手动记」，iOS 26 起直接打开，不再问一次「继续」
             if #available(iOS 26, *), reason == nil, systemContext.currentMode.canContinueInForeground {
-                try ScreenshotBookkeepingRouter.shared.receive(data)
+                try ScreenshotBookkeepingRouter.shared.receive(data, ledger: ledger)
                 throw needsToContinueInForegroundError(alwaysConfirm: false)
             }
             throw needsToContinueInForegroundError(reason.map { IntentDialog(stringLiteral: $0) }) {
                 // 等待打开期间又有截图进了手动记账时同样不覆盖，这张就不再打开
-                try? ScreenshotBookkeepingRouter.shared.receive(data)
+                try? ScreenshotBookkeepingRouter.shared.receive(data, ledger: ledger)
             }
         }
     }

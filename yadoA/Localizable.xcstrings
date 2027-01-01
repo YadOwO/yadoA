@@ -35271,6 +35271,30 @@
         }
       }
     },
+    "excel_export.summary.ledger" : {
+      "comment" : "导出为 Excel：只选一本账时的一行说明，%@ 为收支笔数（已按语言加千分位）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Income and expenses: %@. Transfers and account balances are left out."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %@ 笔收支，不含转账和账户余额。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %@ 筆收支，不含轉帳和帳戶餘額。"
+          }
+        }
+      }
+    },
     "excel_export.type.balance_adjustment" : {
       "comment" : "导出的表格：类型列",
       "extractionState" : "manual",
@@ -51546,6 +51570,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@。%2$@是猜的，點開可以改。"
+          }
+        }
+      }
+    },
+    "shortcut.screenshot.auto.ledger" : {
+      "comment" : "截图记账的提示，翻开着小账本时另起一行写明记到了哪本，%@ 为账本名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记到%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已記到%@"
           }
         }
       }
