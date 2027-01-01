@@ -26,7 +26,7 @@ struct AccountSectionCards<Row: View>: View {
     @Environment(\.locale) private var locale
 
     /// 由 `AccountDisplayOrder.sections(_:)` 分好的组。
-    let sections: [AccountTypeSection]
+    let sections: [AccountCategorySection]
 
     /// 一个账户对应的行。
     @ViewBuilder let row: (Account) -> Row

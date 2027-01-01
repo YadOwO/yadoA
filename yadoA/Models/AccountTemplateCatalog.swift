@@ -58,7 +58,11 @@ extension AccountTemplate {
         case .investment: return investments
         case .cash, .liability, .receivable, .customAsset: return []
         }
-        return (codes + [otherCode]).compactMap { template(id: "\(accountType.rawValue).\($0)") }
+        var templates = codes.compactMap { template(id: "\(accountType.rawValue).\($0)") }
+        // 当地有信用支付的才有「其他信用支付」，跟在它们后面
+        if let index = templates.lastIndex(where: { $0.isPayLater }) { templates.insert(otherPayLater, at: index + 1) }
+        if let other = template(id: "\(accountType.rawValue).\(otherCode)") { templates.append(other) }
+        return templates
     }
 
     // MARK: - 其他国家和地区
@@ -71,21 +75,21 @@ extension AccountTemplate {
     /// App 自带的名单里单独定了列表的地区。
     private static let builtInRegionCodes = ["CN", "HK", "TW", "US", "CA", "GB", "AU", "NZ", "SG", "JP", "KR"]
 
-    /// 账户能挑别处机构的类型：银行、信用卡、钱包随地区变；投资账户各地一样，不用挑。
-    static let regionalAccountTypes: [AccountType] = [.virtualAccount, .debitCard, .creditCard]
-
     /// 「其他国家和地区」页能选的地区：单独定了列表的地区，去掉手机所在的地区。
     ///
     /// 给在两个地方都有账户的人用，例如在美国生活、手里还有国内的招行卡和微信。
     /// - Parameters:
     ///   - region: 手机所在地区（`AppRegion.code`）；不在列表里时所有定了列表的地区都能选。
-    ///   - accountType: 只要能列出这种账户的地区；为 `nil` 时不限。不在 `regionalAccountTypes` 里的类型
+    ///   - categories: 只要能列出其中某一类账户的地区；默认不限。不在 `AccountCategory.regional` 里的分类
     ///     （例如投资账户）各地一样，返回空列表。
     /// - Returns: 按显示顺序排列的两位大写地区代码。
-    static func otherRegionCodes(excluding region: String?, accountType: AccountType? = nil) -> [String] {
-        if let accountType, !regionalAccountTypes.contains(accountType) { return [] }
+    static func otherRegionCodes(
+        excluding region: String?,
+        categories: [AccountCategory] = AccountCategory.regional
+    ) -> [String] {
+        let regional = categories.filter { AccountCategory.regional.contains($0) }
         return customizedRegionCodes.filter { code in
-            code != region && (accountType.map { !regionalTemplates(for: $0, region: code).isEmpty } ?? true)
+            code != region && regional.contains { !$0.regionalTemplates(region: code).isEmpty }
         }
     }
 
@@ -100,16 +104,6 @@ extension AccountTemplate {
         let key = "account.region.\(code)"
         let name = AccountLocalization.string(key, locale: locale)
         return name != key ? name : (locale.localizedString(forRegionCode: code) ?? code)
-    }
-
-    /// 别的地区某个类型的机构，不含末尾的「其他」：本地区的列表里已经有「其他」，从别处挑时只列真实的机构。
-    ///
-    /// - Parameters:
-    ///   - accountType: 账户类型。
-    ///   - region: 两位大写地区代码。
-    /// - Returns: 按显示顺序排列的模板。
-    static func regionalTemplates(for accountType: AccountType, region: String) -> [AccountTemplate] {
-        templates(for: accountType, region: region).filter { $0.id != "\(accountType.rawValue).\(otherCode)" }
     }
 
     // MARK: - 全部模板
@@ -240,11 +234,11 @@ extension AccountTemplate {
 
     // MARK: - 各地区列表
 
-    /// 中国大陆：沿用原来的列表和顺序。
+    /// 中国大陆。
     private static let mainlandLineup = AccountTemplateLineup(
         walletCodes: ["wechat", "alipay"],
         bankCodes: ["icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"],
-        creditCodes: ["huabei", "baitiao", "suning", "icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"]
+        creditCodes: ["huabei", "baitiao", "douyinyuefu", "meituanyuefu", "fenfu", "suning", "icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"]
     )
 
     /// 没有单独定制的地区：只列跨国钱包，银行和信用卡选「其他」。

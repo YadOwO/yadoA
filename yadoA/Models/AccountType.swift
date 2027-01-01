@@ -140,17 +140,16 @@ enum AccountType: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     /// 账户类型说明对应的稳定本地化键；无需说明时为 `nil`。
     ///
-    /// 大陆以外的地区（包括取不到地区时）信用卡和虚拟账户换一套说明，不提花呗、白条、云闪付，
-    /// 因为这些地区的模板列表里没有它们；判断规则和 `AccountTemplate.lineup(region:)` 一致，只有 `CN` 用大陆列表。
+    /// 大陆以外的地区（包括取不到地区时）虚拟账户换一套说明，不提云闪付，因为这些地区没有它；
+    /// 判断规则和 `AccountTemplate.lineup(region:)` 一致，只有 `CN` 用大陆列表。
+    /// 花呗、白条这类单独算「信用支付」，说明在 `AccountCategory`。
     ///
     /// - Parameter region: 两位大写地区代码，通常取 `AppRegion.code`。
     /// - Returns: 本地化键。
     func subtitleLocalizationKey(region: String?) -> String? {
         switch self {
-        case .cash, .debitCard, .customAsset:
+        case .cash, .debitCard, .creditCard, .customAsset:
             nil
-        case .creditCard:
-            region == "CN" ? "account.type.creditCard.subtitle" : "account.type.creditCard.subtitle.overseas"
         case .virtualAccount:
             region == "CN" ? "account.type.virtualAccount.subtitle" : "account.type.virtualAccount.subtitle.overseas"
         case .investment:
@@ -171,7 +170,7 @@ enum AccountType: String, CaseIterable, Identifiable, Hashable, Sendable {
     ///
     /// - Parameters:
     ///   - locale: 用于解析文案的语言环境。
-    ///   - region: 两位大写地区代码；大陆以外的地区不提花呗、白条、云闪付，见 `subtitleLocalizationKey(region:)`。
+    ///   - region: 两位大写地区代码；大陆以外的地区不提云闪付，见 `subtitleLocalizationKey(region:)`。
     /// - Returns: 本地化说明；无需说明时为 `nil`。
     func subtitle(locale: Locale, region: String?) -> String? {
         subtitleLocalizationKey(region: region).map {
@@ -341,7 +340,9 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
         self.id = id
         self.accountType = accountType
         nameLocalizationKey = builtIn?.nameLocalizationKey ?? "account.template.institution.\(institution.code)"
-        symbolName = builtIn?.symbolName ?? (institution.isBank ? "building.columns.fill" : accountType.symbolName)
+        symbolName = builtIn?.symbolName
+            ?? (institution.isBank ? "building.columns.fill"
+                : institution.isPayLater == true ? AccountCategory.payLater.symbolName : accountType.symbolName)
         brandImageName = builtIn?.brandImageName
         logoFile = institution.logo.flatMap { AccountBundledLogos.files.contains($0) ? nil : $0 }
         self.institution = institution
@@ -359,6 +360,45 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
     /// 服务端下发的机构看它自己写的。
     var isBank: Bool {
         institution?.isBank ?? nameLocalizationKey.hasPrefix("account.template.bank.")
+    }
+
+    /// 是不是信用支付（花呗、白条、月付这类，没有卡）；服务端下发的机构看它自己写的，没写时按 App 自带的代码认。
+    var isPayLater: Bool {
+        guard accountType == .creditCard else { return false }
+        return institution?.isPayLater ?? Self.builtInPayLaterIDs.contains(id)
+    }
+
+    /// 账户的模板编号是不是信用支付。名单还没下载到、模板认不出时也按 App 自带的代码认，账户不会先归到信用卡再跳过来。
+    static func isPayLater(id: String?) -> Bool {
+        guard let id else { return false }
+        return template(id: id)?.isPayLater ?? builtInPayLaterIDs.contains(id)
+    }
+
+    /// App 自己知道的信用支付模板编号。
+    private static let builtInPayLaterIDs: Set<String> = [
+        "creditCard.huabei", "creditCard.baitiao", "creditCard.douyinyuefu", "creditCard.meituanyuefu",
+        "creditCard.fenfu", "creditCard.suning", "creditCard.otherpaylater",
+        "creditCard.klarna", "creditCard.afterpay", "creditCard.zip"
+    ]
+
+    /// 是不是兜底的「其他」，不指某一家机构。
+    var isOther: Bool {
+        id == "\(accountType.rawValue).other" || id == Self.otherPayLater.id
+    }
+
+    /// 账户名称由用户自己填，还是固定显示机构名称：卡固定显示机构名称，只有「其他信用支付」例外，不填名字分不清是哪家。
+    var allowsCustomName: Bool {
+        accountType.showsEditableName || id == Self.otherPayLater.id
+    }
+
+    /// 要不要填卡号后四位：信用支付没有卡。
+    var showsLastFourDigits: Bool {
+        accountType.showsLastFourDigits && !isPayLater
+    }
+
+    /// 选了这个模板后预填的账户名称：「其他信用支付」预填「信用支付」，用户再改成具体的名字。
+    func defaultAccountName(locale: Locale) -> String {
+        id == Self.otherPayLater.id ? AccountCategory.payLater.title(locale: locale) : name(locale: locale)
     }
 
     /// 按编号找账户用的模板，并要求模板和账户类型一致，避免过期或损坏的编号配错机构。
@@ -400,12 +440,26 @@ struct AccountTemplate: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// 中国大陆的信用账户机构模板：花呗、白条、苏宁，再加大陆银行。
+    /// 中国大陆的信用账户机构模板：信用支付（花呗、白条、各家月付），再加大陆银行。
+    ///
+    /// 抖音月付、美团月付、微信分付没有自带的 logo，用服务端下发的；下载到之前显示通用图标。
     static let creditInstitutions: [AccountTemplate] = [
         AccountTemplate(id: "creditCard.huabei", accountType: .creditCard, nameLocalizationKey: "account.template.credit.huabei", symbolName: "a.circle.fill", brandImageName: "BrandHuabei"),
         AccountTemplate(id: "creditCard.baitiao", accountType: .creditCard, nameLocalizationKey: "account.template.credit.baitiao", symbolName: "b.circle.fill", brandImageName: "BrandJDBaitiao"),
-        AccountTemplate(id: "creditCard.suning", accountType: .creditCard, nameLocalizationKey: "account.template.credit.suning", symbolName: "s.circle.fill", brandImageName: "BrandSuningFinance")
+        AccountTemplate(id: "creditCard.douyinyuefu", accountType: .creditCard, nameLocalizationKey: "account.template.credit.douyinyuefu", symbolName: AccountCategory.payLater.symbolName),
+        AccountTemplate(id: "creditCard.meituanyuefu", accountType: .creditCard, nameLocalizationKey: "account.template.credit.meituanyuefu", symbolName: AccountCategory.payLater.symbolName),
+        AccountTemplate(id: "creditCard.fenfu", accountType: .creditCard, nameLocalizationKey: "account.template.credit.fenfu", symbolName: AccountCategory.payLater.symbolName),
+        AccountTemplate(id: "creditCard.suning", accountType: .creditCard, nameLocalizationKey: "account.template.credit.suning", symbolName: "s.circle.fill", brandImageName: "BrandSuningFinance"),
+        otherPayLater
     ] + banks(for: .creditCard)
+
+    /// 「其他信用支付」：名单里没有的（携程拿去花、唯品花等），名称由用户自己填。
+    static let otherPayLater = AccountTemplate(
+        id: "creditCard.otherpaylater",
+        accountType: .creditCard,
+        nameLocalizationKey: "account.template.credit.otherpaylater",
+        symbolName: AccountCategory.payLater.symbolName
+    )
 
     /// 中国大陆的虚拟账户模板：支付宝、微信，以及各地区共用的「其他虚拟账户」。
     static let virtualAccounts: [AccountTemplate] = [
@@ -464,7 +518,7 @@ struct AccountDraft: Identifiable, Equatable, Sendable {
         self.accountType = accountType
         self.template = template
         // 直接新建时自动带上的模板（如「其他虚拟账户」）不是用户选的，名字按类型预填
-        let templateName = template == accountType.directCreationTemplate ? nil : template?.name(locale: locale)
+        let templateName = template == accountType.directCreationTemplate ? nil : template?.defaultAccountName(locale: locale)
         self.name = name
             ?? templateName
             ?? accountType.defaultAccountName(locale: locale)
@@ -472,6 +526,16 @@ struct AccountDraft: Identifiable, Equatable, Sendable {
         self.lastFourDigits = lastFourDigits
         self.amountText = amountText
         self.foreignCurrencyCode = foreignCurrencyCode
+    }
+
+    /// 表单能不能改名称：卡固定显示机构名称。
+    var allowsCustomName: Bool {
+        template?.allowsCustomName ?? accountType.showsEditableName
+    }
+
+    /// 表单要不要填卡号后四位。
+    var showsLastFourDigits: Bool {
+        template?.showsLastFourDigits ?? accountType.showsLastFourDigits
     }
 
     /// 名称非空且金额没填或可解析为非负值时允许保存。
@@ -526,6 +590,9 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
     /// 用户编辑后的银行卡号后四位。
     var lastFourDigits: String
 
+    /// 打开编辑页时账户是否填着卡号后四位。
+    private let hadLastFourDigits: Bool
+
     /// 编辑页「计入净资产」开关：打开为计入，保存时取反写进 `Account.excludedFromNetWorth`。
     var countsTowardNetWorth: Bool
 
@@ -542,8 +609,25 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
         name = account.name
         note = account.note ?? ""
         lastFourDigits = account.lastFourDigits ?? ""
+        hadLastFourDigits = account.lastFourDigits?.isEmpty == false
         countsTowardNetWorth = !account.excludedFromNetWorth
         foreignCurrencyCode = account.isForeignCurrency ? account.foreignCurrencyCode : nil
+    }
+
+    /// 当前所属机构的模板；没有模板或找不到时为 `nil`。
+    var template: AccountTemplate? {
+        AccountTemplate.template(id: templateID, matching: accountType)
+    }
+
+    /// 编辑页能不能改名称。
+    var allowsCustomName: Bool {
+        template?.allowsCustomName ?? accountType?.showsEditableName ?? true
+    }
+
+    /// 编辑页要不要填卡号后四位：信用支付没有卡，不填；以前填过的留着这一行，可以清掉。
+    var showsLastFourDigits: Bool {
+        guard accountType?.showsLastFourDigits == true else { return false }
+        return !AccountTemplate.isPayLater(id: templateID) || hadLastFourDigits
     }
 
     /// 名称非空时允许提交；其他字段由持久化边界负责清理。
@@ -560,6 +644,6 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
     mutating func selectInstitution(_ template: AccountTemplate, locale: Locale) {
         guard let accountType, accountType.showsInstitution, template.accountType == accountType else { return }
         templateID = template.id
-        name = template.name(locale: locale)
+        name = template.defaultAccountName(locale: locale)
     }
 }

@@ -73,7 +73,7 @@ enum AccountDetailPresentationFactory {
         return AccountDetailPresentation(
             id: account.id,
             name: row.name,
-            typeTitle: accountType?.title(locale: locale)
+            typeTitle: account.category?.title(locale: locale)
                 ?? AccountLocalization.string("account.type.unknown.title", locale: locale),
             institution: template?.name(locale: locale),
             lastFourDigits: account.lastFourDigits,

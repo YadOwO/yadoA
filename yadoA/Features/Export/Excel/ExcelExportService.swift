@@ -202,7 +202,7 @@ enum ExcelExportRows {
     static func account(_ account: Account, name: String, locale: Locale) -> ExcelExportAccountRow {
         ExcelExportAccountRow(
             name: name,
-            typeTitle: account.accountType?.title(locale: locale) ?? "",
+            typeTitle: account.category?.title(locale: locale) ?? "",
             currencyCode: account.balanceCurrencyCode,
             balance: account.balance,
             countsTowardNetWorth: account.countsTowardNetWorth,

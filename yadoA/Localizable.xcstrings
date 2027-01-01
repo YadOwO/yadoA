@@ -1059,6 +1059,75 @@
         }
       }
     },
+    "account.category.payLater.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huabei, JD Baitiao, Douyin Pay Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花呗、白条、抖音月付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "花唄、白條、抖音月付"
+          }
+        }
+      }
+    },
+    "account.category.payLater.subtitle.overseas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy now, pay later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先买后付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先買後付"
+          }
+        }
+      }
+    },
+    "account.category.payLater.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信用支付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信用支付"
+          }
+        }
+      }
+    },
     "account.creation.debt_hint" : {
       "comment" : "新建信用卡、负债账户时金额下方的说明",
       "extractionState" : "manual",
@@ -9296,6 +9365,29 @@
         }
       }
     },
+    "account.template.credit.douyinyuefu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Douyin Pay Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抖音月付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抖音月付"
+          }
+        }
+      }
+    },
     "account.template.credit.epos" : {
       "comment" : "新建账户可选的海外机构名称，按地区列出",
       "extractionState" : "manual",
@@ -9316,6 +9408,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EPOS 卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.fenfu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WeChat Fenfu"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微信分付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "微信分付"
           }
         }
       }
@@ -9483,6 +9598,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "LOTTE 卡"
+          }
+        }
+      }
+    },
+    "account.template.credit.meituanyuefu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meituan Pay Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美团月付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "美團月付"
+          }
+        }
+      }
+    },
+    "account.template.credit.otherpaylater" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Pay Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他信用支付"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他信用支付"
           }
         }
       }
@@ -11333,52 +11494,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現金"
-          }
-        }
-      }
-    },
-    "account.type.creditCard.subtitle" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Credit cards, Huabei, JD Baitiao"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "信用卡、花呗、白条"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "信用卡、花唄、白條"
-          }
-        }
-      }
-    },
-    "account.type.creditCard.subtitle.overseas" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Credit cards, buy now pay later"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "信用卡、先买后付"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "信用卡、先買後付"
           }
         }
       }

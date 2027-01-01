@@ -128,6 +128,7 @@
 - 查模板一律用 `AccountTemplate.template(id:)`、`templates(for:region:)`、`all`，会自己选用哪份；`builtIn` 只有自带的。画标志用 `AccountInstitutionCatalog.shared.brandImage(named:logoFile:)`，不要直接写 `Image(brandImageName)`。
 - 发布过的编号只能加、不能删也不能改，两边都一样。
 - 股票、基金和各类型的「其他」只在 App 里。
+- 界面上按 `AccountCategory` 分类：信用支付（花呗、白条、月付）单独一类，存的类型仍是 `creditCard`，靠模板的 `isPayLater` 区分。不要给它加新的 `AccountType`：旧版本不认识，会把欠款算成资产。余额方向这些规则照旧看 `AccountType`。
 - 跑测试和 UI 自动化时只有自带的。
 
 ## 「怎么退订」的做法

@@ -217,7 +217,7 @@ enum UserSubscriptionLedgerScan {
         switch accountTemplateID {
         case "virtualAccount.alipay", "creditCard.huabei":
             return .alipay
-        case "virtualAccount.wechat":
+        case "virtualAccount.wechat", "creditCard.fenfu":
             return .wechat
         default:
             break
