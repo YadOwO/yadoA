@@ -804,6 +804,10 @@ struct AppTabView: View {
                 homeDestination(route)
             }
             .environment(\.beanShelfNavigation, beanShelfNavigation(from: .home))
+            .environment(\.profileRouteOpen, ProfileRouteOpenAction { route in
+                selectedTab = .profile
+                profilePath = [route]
+            })
         case .charts:
             NavigationStack(path: $chartsPath) {
                 ChartView {

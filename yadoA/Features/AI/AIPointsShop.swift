@@ -89,6 +89,9 @@ final class AIPointsShop {
     /// 正在上传的交易 ID；同一笔交易同时从购买结果和交易更新两条路过来时只传一次。
     private var uploadingTransactionIDs: Set<UInt64> = []
 
+    /// 服务端说属于另一个芽豆账号的交易，和问的时候登录的是哪个账号；见 `otherAccountPurchases`。
+    private var otherAccountRecord: (ownerKey: String, productIDs: [UInt64: String])?
+
     /// 交易更新的监听任务；整个 App 生命周期只有一个。
     private var updatesTask: Task<Void, Never>?
 
@@ -155,6 +158,15 @@ final class AIPointsShop {
             isNetworkAllowed: isNetworkAllowed,
             didCredit: { await aiPoints.refresh() }
         )
+    }
+
+    /// 服务端明确说属于另一个芽豆账号的交易：键为交易 ID，值为商品 ID，点数包和会员都在里面。换了账号登录后为空。
+    ///
+    /// 只记服务端答复的「换回那个账号就行」，不含买它的账号认不出、在另一套服务器上买的：那些换账号不一定解决得了。
+    /// 只在内存里，每次打开 App 补传交易时重新得到。
+    var otherAccountPurchases: [UInt64: String] {
+        guard let otherAccountRecord, otherAccountRecord.ownerKey == currentOwnerKey() else { return [:] }
+        return otherAccountRecord.productIDs
     }
 
     /// 是否有订阅类商品；有时界面要显示续订说明、管理订阅和恢复购买。
@@ -318,8 +330,10 @@ final class AIPointsShop {
         }
         guard uploadingTransactionIDs.insert(transaction.id).inserted else { return .deferred(nil) }
         defer { uploadingTransactionIDs.remove(transaction.id) }
+        let owner = currentOwnerKey()
         do {
             let result = try await api.submitPurchase(signedTransaction: transaction.signedTransaction)
+            noteOwnership(of: transaction, isOtherAccount: false, askedBy: owner)
             await transaction.finish()
             // 服务端只要有这个账号付过钱的购买记录，新人包资格就没了（免费兑换码不算，新人包留着）；
             // 不重新拉列表，免得和补传交易互相调用
@@ -329,6 +343,9 @@ final class AIPointsShop {
             await didCredit()
             return .delivered(result)
         } catch let error as AIStoreUploadError {
+            if error == .otherAccount {
+                noteOwnership(of: transaction, isOtherAccount: true, askedBy: owner)
+            }
             if error.shouldFinishTransaction {
                 await transaction.finish()
                 return .abandoned
@@ -340,6 +357,21 @@ final class AIPointsShop {
     }
 
     // MARK: - 私有
+
+    /// 记下服务端说这笔交易是不是另一个账号的；等答复时已经换了账号的不记。
+    ///
+    /// - Parameters:
+    ///   - transaction: 刚上传的交易。
+    ///   - isOtherAccount: 服务端是否说它属于另一个账号。
+    ///   - owner: 上传时登录的账号键。
+    private func noteOwnership(of transaction: AIStoreTransaction, isOtherAccount: Bool, askedBy owner: String?) {
+        guard let owner, owner == currentOwnerKey() else { return }
+        var productIDs = otherAccountPurchases
+        productIDs[transaction.id] = isOtherAccount ? transaction.productID : nil
+        // 没变就不写，免得首页跟着白算一遍
+        guard productIDs != otherAccountPurchases else { return }
+        otherAccountRecord = (owner, productIDs)
+    }
 
     /// 清空与账号相关的状态。正在进行的购买不打断，它的结果仍会提示。
     private func clear() {

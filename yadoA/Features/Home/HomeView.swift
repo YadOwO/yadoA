@@ -302,6 +302,12 @@ private struct HomeQueryContent: View {
     /// 公告送的、弹过还没领的礼物，写在汇总框底下的纸条上；跟着 `AnnouncementStore.unclaimedGift` 变，存一份是为了带动画地露出和收起。
     @State private var unclaimedGift: Announcement?
 
+    /// 会员、点数或账本绑在另一个账号上，写在汇总框底下的纸条上；由 `AccountMismatchHost` 算好放进来。
+    @State private var accountMismatch: AccountMismatch?
+
+    /// 正在看说明的登错账号提醒，非空时弹出说明。
+    @State private var openedAccountMismatch: AccountMismatch?
+
     /// 正在开的记账礼包，非空时弹出开礼包的整屏。
     @State private var openingLedgerGift: AICheckInGift?
 
@@ -559,6 +565,7 @@ private struct HomeQueryContent: View {
             refreshToday()
         }
         .refreshesLedgerGift()
+        .modifier(AccountMismatchHost(mismatch: $accountMismatch, opened: $openedAccountMismatch))
         // 罐子封好了才查送的点数领过没有，没领过就在汇总框下面写「收下 100 点」
         .task(id: JarGiftTrigger(
             month: sealedJarGiftMonth,
@@ -638,6 +645,10 @@ private struct HomeQueryContent: View {
                         hint: $0,
                         areAmountsVisible: areAmountsVisible,
                         isCompact: !usesStackedHeader,
+                        onOpenAccountMismatch: {
+                            AppHaptics.play(.tap)
+                            openedAccountMismatch = $0
+                        },
                         onOpenAnnouncementGift: { AnnouncementStore.shared.reopenUnclaimedGift() },
                         onOpenLedgerGift: { openingLedgerGift = $0 },
                         onOpenLedgerFindings: openLedgerFindings,
@@ -751,7 +762,7 @@ private struct HomeQueryContent: View {
 // MARK: - 流水快捷操作
 
 extension HomeQueryContent {
-    /// 汇总框下面写哪一句：公告送的礼物最先（会过期，别处也领不到），然后是记账礼包、罐子，最后是订阅；
+    /// 汇总框下面写哪一句：登错账号最先（付过钱的东西用不上），然后是公告送的礼物（会过期，别处也领不到）、记账礼包、罐子，最后是订阅；
     /// 今明两天就要扣费的订阅排在它们前面。都没有时为 `nil`。
     ///
     /// 今天已经收起过一条时，只有今明两天就要扣费的还写，别的明天再写。
@@ -761,6 +772,7 @@ extension HomeQueryContent {
         let charge = subscriptionHint(in: month)
         let today = TransactionDay.encode(.now, calendar: environmentCalendar)
         guard !HomeHintDismissals.shared.isQuiet(on: today) else { return charge.map(HomeTopHint.subscription) }
+        if let mismatch = accountMismatchHint(in: month, subscriptionHint: charge) { return .accountMismatch(mismatch) }
         if showsAnnouncementGift(in: month, subscriptionHint: charge) { return .announcementGift }
         if let gift = ledgerGiftHint(in: month, subscriptionHint: charge) { return .ledgerGift(gift) }
         if let jar = beanShelfHint(in: month, subscriptionHint: charge) { return .beanShelf(jar) }
@@ -776,6 +788,8 @@ extension HomeQueryContent {
         let today = TransactionDay.encode(.now, calendar: environmentCalendar)
         withAnimation(HomeHintMotion.dismissal(reduceMotion: reduceMotion)) {
             switch hint {
+            case let .accountMismatch(mismatch):
+                HomeHintDismissals.shared.dismiss(mismatch, userID: authStore?.userID, today: today)
             case .announcementGift:
                 HomeHintDismissals.shared.quiet(on: today)
             case let .ledgerGift(gift):
@@ -814,6 +828,24 @@ extension HomeQueryContent {
             isQuiet: dismissals.isQuiet(on: today),
             latestRate: { ExchangeRateStore.shared.rate(from: $0, to: mainCurrencyCode) }
         )
+    }
+
+    /// 汇总框下面那一句「会员绑在另一个账号」：看的是本月才写，不要求记账页是启动页；今天、明天要扣费的订阅更急，让它先写。
+    ///
+    /// - Parameters:
+    ///   - month: 正在看的月份。
+    ///   - subscriptionHint: 这时要写的订阅提示。
+    /// - Returns: 要写的那一种；没有、或收起满次数时为 `nil`。
+    private func accountMismatchHint(
+        in month: HomeMonth,
+        subscriptionHint: StartPageSubscriptionHint?
+    ) -> AccountMismatch? {
+        if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
+        guard let accountMismatch,
+              month == HomeMonth.containing(.now, calendar: environmentCalendar, locale: locale),
+              !HomeHintDismissals.shared.isMuted(accountMismatch)
+        else { return nil }
+        return accountMismatch
     }
 
     /// 汇总框下面写不写「有一份礼物还没领」：看的是本月才写；今天、明天要扣费的订阅更急，让它先写。

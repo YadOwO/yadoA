@@ -2,6 +2,9 @@ import SwiftUI
 
 /// 记账页汇总框下面的那一句提醒；几样都有时只写一样，由 `HomeView` 决定写哪样。
 enum HomeTopHint {
+    /// 会员、点数或账本绑在另一个芽豆账号上。
+    case accountMismatch(AccountMismatch)
+
     /// 公告送的礼物弹过、还没领，见 `AnnouncementStore.unclaimedGift`。
     case announcementGift
 
@@ -26,6 +29,9 @@ struct HomeTopHintRow: View {
     /// 是否写在纸条上：图标小一点，高度跟着文字走。
     let isCompact: Bool
 
+    /// 点了「会员绑在另一个账号」：打开说明。
+    let onOpenAccountMismatch: (AccountMismatch) -> Void
+
     /// 点了「有一份礼物还没领」：重新打开那条公告。
     let onOpenAnnouncementGift: () -> Void
 
@@ -48,6 +54,18 @@ struct HomeTopHintRow: View {
     @ViewBuilder
     private var content: some View {
         switch hint {
+        case let .accountMismatch(mismatch):
+            HomeActionHintRow(
+                titleKey: mismatch.titleKey,
+                actionKey: "home.account_mismatch.view",
+                isCompact: isCompact,
+                onOpen: { onOpenAccountMismatch(mismatch) }
+            ) {
+                Image(systemName: "person.crop.circle.badge.questionmark")
+                    .font(isCompact ? .subheadline : .title3)
+                    .foregroundStyle(Color.primary)
+            }
+            .accessibilityIdentifier("home-account-mismatch")
         case .announcementGift:
             HomeGiftHintRow(
                 tier: .ledger,
@@ -74,10 +92,8 @@ struct HomeTopHintRow: View {
     }
 }
 
-/// 有礼物可以拿的那一行，和豆架那一行一致：小礼盒、衬线字、右边带下划线的「开启」或「领取」。
+/// 有礼物可以拿的那一行：小礼盒，右边「开启」或「领取」。
 struct HomeGiftHintRow: View {
-    @Environment(\.locale) private var locale
-
     /// 礼盒画成哪一档的颜色。
     let tier: AICheckInGiftTier
 
@@ -94,10 +110,36 @@ struct HomeGiftHintRow: View {
     let onOpen: () -> Void
 
     var body: some View {
+        HomeActionHintRow(titleKey: titleKey, actionKey: actionKey, isCompact: isCompact, onOpen: onOpen) {
+            CheckInGiftBox(tier: tier)
+                .frame(width: isCompact ? 20 : 32, height: isCompact ? 20 : 32)
+        }
+    }
+}
+
+/// 点开来办一件事的那一行，和豆架那一行一致：左边小图标、衬线字、右边带下划线的动作。
+struct HomeActionHintRow<Icon: View>: View {
+    @Environment(\.locale) private var locale
+
+    /// 那一句话的文案键。
+    let titleKey: String
+
+    /// 右边那个词的文案键。
+    let actionKey: String
+
+    /// 是否写在汇总框底下的纸条上：高度跟着文字走。
+    let isCompact: Bool
+
+    /// 点了这一行。
+    let onOpen: () -> Void
+
+    /// 左边的小图标。
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 10) {
-                CheckInGiftBox(tier: tier)
-                    .frame(width: isCompact ? 20 : 32, height: isCompact ? 20 : 32)
+                icon
                 Text(text(titleKey))
                     .font(.system(.subheadline, design: .serif, weight: .semibold))
                     .foregroundStyle(Color.primary)
