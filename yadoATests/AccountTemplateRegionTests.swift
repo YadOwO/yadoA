@@ -12,8 +12,8 @@ private let institutionTypes: [AccountType] = [.debitCard, .creditCard, .virtual
 @Suite("账户模板按地区")
 @MainActor
 struct AccountTemplateRegionTests {
-    @Test("大陆的列表和原来一样")
-    func mainlandLineupIsUnchanged() {
+    @Test("大陆自带的列表和登记的模板一致")
+    func mainlandLineupMatchesTemplates() {
         #expect(AccountType.debitCard.templates(region: "CN").map(\.id) == AccountTemplate.banks(for: .debitCard).map(\.id))
         #expect(AccountType.creditCard.templates(region: "CN").map(\.id) == AccountTemplate.creditInstitutions.map(\.id))
         #expect(AccountTemplate.featured(region: "CN").map(\.id) == ["virtualAccount.wechat", "virtualAccount.alipay"])
@@ -24,7 +24,7 @@ struct AccountTemplateRegionTests {
         let mainlandIDs = Set(
             (AccountTemplate.banks(for: .debitCard) + AccountTemplate.creditInstitutions + AccountTemplate.virtualAccounts)
                 .map(\.id)
-                .filter { !$0.hasSuffix(".other") }
+                .filter { !$0.hasSuffix(".other") && $0 != AccountTemplate.otherPayLater.id }
         )
         let listed = institutionTypes.flatMap { $0.templates(region: region) } + AccountTemplate.featured(region: region)
         #expect(listed.allSatisfy { !mainlandIDs.contains($0.id) })
@@ -54,12 +54,14 @@ struct AccountTemplateRegionTests {
         }
     }
 
-    @Test("账户类型说明按地区换：大陆以外不提花呗、白条、云闪付")
+    @Test("账户类型说明按地区换：大陆以外不提花呗、白条、云闪付；信用卡不用说明")
     func typeSubtitlesFollowRegion() {
-        #expect(AccountType.creditCard.subtitleLocalizationKey(region: "CN") == "account.type.creditCard.subtitle")
+        let chinese = Locale(identifier: "zh-Hans")
+        #expect(AccountCategory.creditCard.subtitle(locale: chinese, region: "CN") == nil)
+        #expect(AccountCategory.payLater.subtitle(locale: chinese, region: "CN") == "花呗、白条、抖音月付")
         #expect(AccountType.virtualAccount.subtitleLocalizationKey(region: "CN") == "account.type.virtualAccount.subtitle")
         for region in ["US", nil] as [String?] {
-            #expect(AccountType.creditCard.subtitleLocalizationKey(region: region) == "account.type.creditCard.subtitle.overseas")
+            #expect(AccountCategory.payLater.subtitle(locale: chinese, region: region) == "先买后付")
             #expect(AccountType.virtualAccount.subtitleLocalizationKey(region: region) == "account.type.virtualAccount.subtitle.overseas")
         }
         for region in ["CN", "US", nil] as [String?] {
@@ -109,25 +111,85 @@ struct AccountTemplateRegionTests {
             #expect(AccountTemplate.otherRegionCodes(excluding: region) == ["CN"] + overseasRegions)
         }
         // 每个定制过的地区都有银行和信用卡可挑
-        for accountType in [AccountType.debitCard, .creditCard, .virtualAccount] {
-            #expect(AccountTemplate.otherRegionCodes(excluding: "DE", accountType: accountType).count == 11)
+        for category in [AccountCategory.debitCard, .creditCard, .virtualAccount] {
+            #expect(AccountTemplate.otherRegionCodes(excluding: "DE", categories: [category]).count == 11)
         }
+        // 信用支付只有几个地区有
+        #expect(AccountTemplate.otherRegionCodes(excluding: "DE", categories: [.payLater]) == ["CN", "GB", "AU", "NZ"])
         // 投资账户各地一样，没有可挑的
-        #expect(AccountTemplate.otherRegionCodes(excluding: "DE", accountType: .investment).isEmpty)
+        #expect(AccountTemplate.otherRegionCodes(excluding: "DE", categories: [.investment]).isEmpty)
     }
 
     @Test("从别的地区挑机构时不列「其他」，类型都对", arguments: ["CN"] + overseasRegions)
     func regionalTemplatesDropOther(region: String) {
-        for accountType in AccountTemplate.regionalAccountTypes {
-            let templates = AccountTemplate.regionalTemplates(for: accountType, region: region)
-            #expect(!templates.isEmpty)
-            #expect(templates.allSatisfy { $0.accountType == accountType && !$0.id.hasSuffix(".other") })
-            #expect(templates.map(\.id) == Array(accountType.templates(region: region).map(\.id).dropLast()))
+        for category in AccountCategory.regional {
+            let templates = category.regionalTemplates(region: region)
+            #expect(templates.isEmpty == !category.isAvailable(region: region))
+            #expect(templates.allSatisfy { $0.accountType == category.accountType && !$0.isOther })
+            #expect(templates.map(\.id) == Array(category.templates(region: region).map(\.id).dropLast()))
         }
-        #expect(AccountTemplate.regionalTemplates(for: .debitCard, region: "CN").first?.id == "debitCard.icbc")
-        #expect(AccountTemplate.regionalTemplates(for: .virtualAccount, region: "CN").map(\.id) == [
+        #expect(AccountCategory.debitCard.regionalTemplates(region: "CN").first?.id == "debitCard.icbc")
+        #expect(AccountCategory.virtualAccount.regionalTemplates(region: "CN").map(\.id) == [
             "virtualAccount.wechat", "virtualAccount.alipay",
         ])
+    }
+
+    @Test("信用卡只列银行，花呗、白条、月付单独一类，末尾各有「其他」")
+    func payLaterIsSeparateFromCreditCards() {
+        #expect(AccountCategory.creditCard.templates(region: "CN").map(\.id) == AccountTemplate.banks(for: .creditCard).map(\.id))
+        let payLater: [String] = [
+            "creditCard.huabei", "creditCard.baitiao", "creditCard.douyinyuefu", "creditCard.meituanyuefu",
+            "creditCard.fenfu", "creditCard.suning", "creditCard.otherpaylater",
+        ]
+        #expect(AccountCategory.payLater.templates(region: "CN").map(\.id) == payLater)
+        #expect(AccountCategory.payLater.templates(region: "GB").map(\.id) == ["creditCard.klarna", "creditCard.otherpaylater"])
+        for region in ["US", "DE", nil] as [String?] {
+            #expect(!AccountCategory.payLater.isAvailable(region: region))
+            #expect(AccountCategory.creditCard.isAvailable(region: region))
+        }
+    }
+
+    @Test("信用支付不填卡号后四位、名称固定；「其他信用支付」自己起名")
+    func payLaterForm() throws {
+        let locale = Locale(identifier: "zh-Hans")
+        let huabei = AccountDraft(accountType: .creditCard, template: AccountTemplate.template(id: "creditCard.huabei"), locale: locale)
+        #expect(!huabei.showsLastFourDigits)
+        #expect(!huabei.allowsCustomName)
+
+        var other = AccountDraft(accountType: .creditCard, template: .otherPayLater, locale: locale)
+        #expect(!other.showsLastFourDigits)
+        #expect(other.allowsCustomName)
+        #expect(other.name == "信用支付")
+        other.name = "携程拿去花"
+        let account = try Account.validating(draft: other, currencyCode: "CNY", locale: locale)
+        #expect(account.category == .payLater)
+        #expect(account.accountType == .creditCard)
+        #expect(account.localizedName(locale: locale) == "携程拿去花")
+
+        let card = AccountDraft(accountType: .creditCard, template: AccountTemplate.template(id: "creditCard.cmb"), locale: locale)
+        #expect(card.showsLastFourDigits)
+    }
+
+    @Test("以前建成「其他银行」信用卡的，编辑时能换成抖音月付；填过的尾号还看得到")
+    func creditCardCanSwitchToPayLater() throws {
+        let locale = Locale(identifier: "zh-Hans")
+        let other = try #require(AccountTemplate.template(id: "creditCard.other"))
+        let douyin = try #require(AccountTemplate.template(id: "creditCard.douyinyuefu"))
+        let account = try Account.validating(
+            draft: AccountDraft(accountType: .creditCard, template: other, amountText: "300", locale: locale),
+            currencyCode: "CNY", locale: locale
+        )
+        var draft = AccountEditDraft(account: account)
+        #expect(draft.showsLastFourDigits)
+        draft.selectInstitution(douyin, locale: locale)
+        #expect(!draft.showsLastFourDigits)
+        try account.applying(draft)
+        #expect(account.category == .payLater)
+        #expect(account.localizedName(locale: locale) == "抖音月付")
+        #expect(account.balance == 300)
+
+        account.lastFourDigits = "1234"
+        #expect(AccountEditDraft(account: account).showsLastFourDigits)
     }
 
     @Test("地区名称有英文、简体、繁体", arguments: ["CN"] + overseasRegions)

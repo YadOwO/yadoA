@@ -142,9 +142,9 @@ struct AIFeedbackMasker {
         name.replacing(#/\s*[（(][0-9]{1,4}[）)]$/#, with: "")
     }
 
-    /// App 自带的账户名称：各家机构的、带卡种的、账户类型的，和「不关联账户」；这些不是用户起的，可以照写。
+    /// App 自带的账户名称：各家机构的、带卡种的、账户分类的，和「不关联账户」；这些不是用户起的，可以照写。
     private static func standardNames(locale: Locale) -> Set<String> {
-        var names = Set(AccountType.allCases.map { $0.title(locale: locale) })
+        var names = Set(AccountCategory.allCases.map { $0.title(locale: locale) })
         names.insert(AccountLocalization.string("account.unlinked.name", locale: locale))
         for template in AccountTemplate.all {
             let name = template.name(locale: locale)

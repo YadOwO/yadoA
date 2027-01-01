@@ -18,19 +18,22 @@ struct AccountTypeOrderView: View {
 
     var body: some View {
         let order = AccountDisplayOrder(preferences: preferences)
-        let accountTypes = order.accountTypes
+        // 当地没有信用支付、账本里也没有时不列；没列的由 AccountDisplayOrder 放回信用卡后面
+        let categories = order.categories.filter { category in
+            category.isAvailable(region: region) || queriedAccounts.contains { $0.category == category }
+        }
 
         List {
             Section {
-                ForEach(Array(accountTypes.enumerated()), id: \.element) { index, accountType in
-                    row(accountType)
-                        .ledgerRow(seed: 330 + UInt64(index), showsRule: index != accountTypes.count - 1)
-                        .accessibilityIdentifier("account-type-order-row-\(accountType.rawValue)")
+                ForEach(Array(categories.enumerated()), id: \.element) { index, category in
+                    row(category)
+                        .ledgerRow(seed: 330 + UInt64(index), showsRule: index != categories.count - 1)
+                        .accessibilityIdentifier("account-type-order-row-\(category.rawValue)")
                 }
                 .onMove { source, destination in
-                    var reordered = accountTypes
+                    var reordered = categories
                     reordered.move(fromOffsets: source, toOffset: destination)
-                    save(AccountDisplayOrder(accountTypes: reordered))
+                    save(AccountDisplayOrder(categories: reordered))
                 }
             } footer: {
                 Text(text("account.type_order.footer"))
@@ -39,7 +42,7 @@ struct AccountTypeOrderView: View {
         .contentMargins(.top, 4, for: .scrollContent)
         // 这一页只用来排序，打开即可拖动。
         .environment(\.editMode, .constant(.active))
-        .animation(.default, value: accountTypes)
+        .animation(.default, value: categories)
         .paperPage()
         .navigationTitle(text("account.type_order.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -58,18 +61,18 @@ struct AccountTypeOrderView: View {
     }
 
     /// 一个分类：图标、名称、包含哪些账户的说明，以及该分类下启用账户的数量。
-    private func row(_ accountType: AccountType) -> some View {
-        let count = queriedAccounts.count { $0.isActive && $0.accountType == accountType }
+    private func row(_ category: AccountCategory) -> some View {
+        let count = queriedAccounts.count { $0.isActive && $0.category == category }
         return HStack(spacing: 12) {
-            Image(systemName: accountType.symbolName)
+            Image(systemName: category.symbolName)
                 .font(.body)
-                .foregroundStyle(accountType.tint)
+                .foregroundStyle(category.tint)
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(accountType.title(locale: locale))
+                Text(category.title(locale: locale))
                     .foregroundStyle(.primary)
-                if let note = note(for: accountType) {
+                if let note = note(for: category) {
                     Text(note)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -87,22 +90,22 @@ struct AccountTypeOrderView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// 分类名下面的一行说明，告诉用户这个分类里有哪些账户；没有说明的分类（现金、储蓄卡、自定义资产）为 nil。
+    /// 分类名下面的一行说明，告诉用户这个分类里有哪些账户；没有说明的分类（现金、储蓄卡、信用卡、自定义资产）为 nil。
     ///
     /// 虚拟账户单独写明包含哪些钱包：新建账户时当地常用钱包是单独的快捷入口，用户不知道排序时要拖「虚拟账户」。
     /// 大陆写明微信、支付宝、云闪付，其他地区只笼统写电子钱包和支付应用。
     /// 新建页里虚拟账户的说明是「其他电子钱包」，因为常用钱包已经列在旁边，这里不能照搬。
     ///
-    /// - Parameter accountType: 要说明的分类。
-    private func note(for accountType: AccountType) -> String? {
-        if accountType == .virtualAccount {
+    /// - Parameter category: 要说明的分类。
+    private func note(for category: AccountCategory) -> String? {
+        if category == .virtualAccount {
             return text(
                 region == "CN"
                     ? "account.type_order.virtualAccount.note"
                     : "account.type_order.virtualAccount.note.overseas"
             )
         }
-        return accountType.subtitle(locale: locale, region: region)
+        return category.subtitle(locale: locale, region: region)
     }
 
     /// 写入新的分类顺序，失败时提示。

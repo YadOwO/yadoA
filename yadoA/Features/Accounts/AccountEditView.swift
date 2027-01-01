@@ -153,7 +153,7 @@ private struct AccountEditFormView: View {
                     institutionRow
                 }
 
-                if flow.draft.accountType?.showsEditableName ?? true {
+                if flow.draft.allowsCustomName {
                     LedgerFormRow(title: text("account.creation.field.name")) {
                         TextField(
                             text("account.creation.field.name"),
@@ -164,7 +164,7 @@ private struct AccountEditFormView: View {
                     }
                 }
 
-                if flow.draft.accountType?.showsLastFourDigits == true {
+                if flow.draft.showsLastFourDigits {
                     LedgerFormRow(title: text("account.detail.last_four_digits")) {
                         AccountLastFourDigitsField(
                             locale: locale,
@@ -275,7 +275,7 @@ private struct AccountEditFormView: View {
 
     /// 所属机构一行，点了去换。机构已经下架、找不到模板时显示存的名称，也能换。
     private var institutionRow: some View {
-        let template = AccountTemplate.template(id: flow.draft.templateID, matching: flow.draft.accountType)
+        let template = flow.draft.template
         return Button {
             isPickingInstitution = true
         } label: {

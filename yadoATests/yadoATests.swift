@@ -71,7 +71,7 @@ struct yadoATests {
         let debitCardTemplates = AccountTemplate.banks(for: .debitCard)
         #expect(debitCardTemplates.dropLast().allSatisfy { $0.brandImageName != nil })
         #expect(debitCardTemplates.last?.brandImageName == nil)
-        #expect(AccountTemplate.creditInstitutions.prefix(3).allSatisfy { $0.brandImageName != nil })
+        #expect(AccountTemplate.creditInstitutions.prefix(2).allSatisfy { $0.brandImageName != nil })
         #expect(AccountTemplate.virtualAccounts.prefix(2).allSatisfy { $0.brandImageName != nil })
         #expect(AccountTemplate.virtualAccounts.last?.brandImageName == nil)
 

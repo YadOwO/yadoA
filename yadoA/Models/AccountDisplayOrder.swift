@@ -6,25 +6,30 @@ import Foundation
 /// 分类顺序由用户在「账户分类排序」中调整，默认与添加账户页的分类顺序一致。
 struct AccountDisplayOrder: Equatable, Sendable {
     /// 完整的分类顺序，包含全部已知分类且不重复。
-    let accountTypes: [AccountType]
+    let categories: [AccountCategory]
 
     /// 默认顺序，与添加账户页的分类顺序一致。
-    static let `default` = AccountDisplayOrder(accountTypes: AccountType.allCases)
+    static let `default` = AccountDisplayOrder(categories: AccountCategory.allCases)
 
     /// 用排好的分类创建顺序；重复的只保留第一次，缺少的分类按默认顺序补在末尾。
     ///
-    /// - Parameter accountTypes: 用户排好的分类，可以不完整。
-    init(accountTypes: [AccountType]) {
-        var seen = Set<AccountType>()
-        let ordered = accountTypes.filter { seen.insert($0).inserted }
-        self.accountTypes = ordered + AccountType.allCases.filter { !seen.contains($0) }
+    /// 信用支付是从信用卡里分出来的：以前排过顺序、存的里面没有它时，紧跟在信用卡后面，不掉到最后。
+    /// - Parameter categories: 用户排好的分类，可以不完整。
+    init(categories: [AccountCategory]) {
+        var seen = Set<AccountCategory>()
+        var ordered = categories.filter { seen.insert($0).inserted }
+        if !seen.contains(.payLater), let index = ordered.firstIndex(of: .creditCard) {
+            ordered.insert(.payLater, at: index + 1)
+            seen.insert(.payLater)
+        }
+        self.categories = ordered + AccountCategory.allCases.filter { !seen.contains($0) }
     }
 
     /// 由偏好中存储的原始值还原；旧版本不认识的值直接忽略。
     ///
     /// - Parameter storedRawValues: `BookkeepingPreference.accountTypeOrder`。
     init(storedRawValues: [String]?) {
-        self.init(accountTypes: (storedRawValues ?? []).compactMap(AccountType.init(rawValue:)))
+        self.init(categories: (storedRawValues ?? []).compactMap(AccountCategory.init(rawValue:)))
     }
 
     /// 读取偏好中的分类顺序；没有偏好时使用默认顺序。
@@ -43,7 +48,7 @@ struct AccountDisplayOrder: Equatable, Sendable {
 
     /// 写回偏好时使用的原始值；与默认顺序相同时为 `nil`，以后默认顺序调整时自动跟随。
     var storedRawValues: [String]? {
-        self == .default ? nil : accountTypes.map(\.rawValue)
+        self == .default ? nil : categories.map(\.rawValue)
     }
 
     /// 按统一顺序排列账户，不做筛选；未知类型的账户排在最后。
@@ -51,11 +56,11 @@ struct AccountDisplayOrder: Equatable, Sendable {
     /// - Parameter accounts: 任意顺序的账户。
     /// - Returns: 先按分类、再按创建时间排好的账户。
     func sorted(_ accounts: [Account]) -> [Account] {
-        let ranks = Dictionary(uniqueKeysWithValues: accountTypes.enumerated().map { ($0.element, $0.offset) })
+        let ranks = Dictionary(uniqueKeysWithValues: categories.enumerated().map { ($0.element, $0.offset) })
         let unknownRank = ranks.count
         return accounts.sorted { lhs, rhs in
-            let lhsRank = lhs.accountType.flatMap { ranks[$0] } ?? unknownRank
-            let rhsRank = rhs.accountType.flatMap { ranks[$0] } ?? unknownRank
+            let lhsRank = lhs.category.flatMap { ranks[$0] } ?? unknownRank
+            let rhsRank = rhs.category.flatMap { ranks[$0] } ?? unknownRank
             if lhsRank != rhsRank {
                 return lhsRank < rhsRank
             }
@@ -67,13 +72,13 @@ struct AccountDisplayOrder: Equatable, Sendable {
     ///
     /// - Parameter accounts: 任意顺序的账户，不做筛选。
     /// - Returns: 按统一顺序排好的分组。
-    func sections(_ accounts: [Account]) -> [AccountTypeSection] {
-        var sections: [AccountTypeSection] = []
+    func sections(_ accounts: [Account]) -> [AccountCategorySection] {
+        var sections: [AccountCategorySection] = []
         for account in sorted(accounts) {
-            if let last = sections.last, last.accountType == account.accountType {
+            if let last = sections.last, last.category == account.category {
                 sections[sections.count - 1].accounts.append(account)
             } else {
-                sections.append(AccountTypeSection(accountType: account.accountType, accounts: [account]))
+                sections.append(AccountCategorySection(category: account.category, accounts: [account]))
             }
         }
         return sections
@@ -89,22 +94,22 @@ struct AccountDisplayOrder: Equatable, Sendable {
 }
 
 /// 按账户分类分出的一组账户。
-struct AccountTypeSection: Identifiable {
-    /// 这一组的账户类型；旧版本不认识的类型为 `nil`，合成一组。
-    let accountType: AccountType?
+struct AccountCategorySection: Identifiable {
+    /// 这一组的分类；旧版本不认识的类型为 `nil`，合成一组。
+    let category: AccountCategory?
 
     /// 组内按统一顺序排好的账户。
     var accounts: [Account]
 
     /// 列表分组的稳定标识。
-    var id: String { accountType?.rawValue ?? "unknown" }
+    var id: String { category?.rawValue ?? "unknown" }
 
-    /// 分组标题：账户类型名称，未知类型显示「未知账户」。
+    /// 分组标题：分类名称，未知类型显示「未知账户」。
     ///
     /// - Parameter locale: 文案使用的语言环境。
     /// - Returns: 已本地化的分组标题。
     func title(locale: Locale) -> String {
-        accountType?.title(locale: locale)
+        category?.title(locale: locale)
             ?? AccountLocalization.string("account.type.unknown.title", locale: locale)
     }
 }

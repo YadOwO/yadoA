@@ -68,7 +68,7 @@ struct AssetAnalysisPresentationTests {
         let assetTypes = Set(analysis.assetComposition.segments.map(\.id))
         #expect(!assetTypes.contains(AccountType.customAsset.rawValue))
         #expect(!assetTypes.contains(AccountType.investment.rawValue))
-        #expect(analysis.liabilityComposition.segments.map(\.id) == [AccountType.creditCard.rawValue])
+        #expect(analysis.liabilityComposition.segments.map(\.id) == [AccountCategory.payLater.rawValue])
     }
 
     @Test("资产负债率的说明分档")
