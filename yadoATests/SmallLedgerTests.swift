@@ -376,6 +376,7 @@ struct SmallLedgerTests {
         )
         #expect(SmallLedgerDefaultDays.status(of: period, today: 20270101, calendar: calendar, locale: locale) == "1月3日开始")
         #expect(SmallLedgerDefaultDays.status(of: period, today: 20270105, calendar: calendar, locale: locale) == "到 1月10日")
+        #expect(SmallLedgerDefaultDays.line(for: period, today: 20270105, calendar: calendar, locale: locale) == "默认记到日本旅行，到 1月10日")
     }
 
     // MARK: - 备份、同步、清空

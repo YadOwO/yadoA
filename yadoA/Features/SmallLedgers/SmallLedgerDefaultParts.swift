@@ -195,12 +195,9 @@ struct SmallLedgerDefaultLine: View {
 
     /// 「默认记到日本旅行，到 1月10日」，账本名写重一点。
     private func line(for period: SmallLedgerShelf.DefaultPeriod, today: Int) -> AttributedString {
-        var line = AttributedString(String(
-            format: AccountLocalization.string("smallLedger.default.line", locale: locale),
-            locale: locale,
-            period.ledger.name,
-            SmallLedgerDefaultDays.status(of: period, today: today, calendar: calendar, locale: locale)
-        ))
+        var line = AttributedString(
+            SmallLedgerDefaultDays.line(for: period, today: today, calendar: calendar, locale: locale)
+        )
         if let range = line.range(of: period.ledger.name) {
             line[range].foregroundColor = .primary
             line[range].font = .footnote.weight(.semibold)

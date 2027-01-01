@@ -66,6 +66,8 @@ final class ScreenshotConsentFlow {
                 )
                 if case .recorded(_, .some, _) = outcome {
                     ReviewPromptStore.shared.recordBackgroundEntry()
+                    // 翻开着小账本，截图却记进了日常：回到那本的页面时提醒一次
+                    if ledger.id == nil { SmallLedgerShelf.shared.noteEntryInDaily(.screenshot) }
                 }
                 return outcome
             },

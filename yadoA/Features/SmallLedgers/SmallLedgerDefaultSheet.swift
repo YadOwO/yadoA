@@ -85,6 +85,31 @@ struct SmallLedgerDefaultSheet: View {
         _detents = State(initialValue: turnsOnWhenShown ? [Self.compactDetent, Self.fullDetent] : [detent])
     }
 
+    /// 别的一本正占着默认（开着或还没到开始那天）时的那一段；没有时为 `nil`。
+    private var otherPeriod: SmallLedgerShelf.DefaultPeriod? {
+        let today = TransactionDay.encode(.now, calendar: calendar)
+        return shelf.defaultPeriod.flatMap { $0.ledger.id != ledger.id && $0.endDay >= today ? $0 : nil }
+    }
+
+    /// 两个词底下的说明：别的一本占着默认时写明现在记到哪本。
+    private var hint: String {
+        if isOn { return text("smallLedger.default.hint.on") }
+        guard let otherPeriod else { return text("smallLedger.default.hint.off") }
+        let today = TransactionDay.encode(.now, calendar: calendar)
+        return SmallLedgerDefaultDays.line(for: otherPeriod, today: today, calendar: calendar, locale: locale)
+    }
+
+    /// 弹层能停的高度；字号调得很大时直接铺满。
+    private var sheetDetents: Set<PresentationDetent> {
+        dynamicTypeSize.isAccessibilitySize ? [.large] : detents
+    }
+
+    /// 日历露出和藏起的动画：出来时跟着弹层慢慢显，收起时先淡掉再降。
+    private var daysAnimation: Animation? {
+        if reduceMotion { return nil }
+        return isOn ? .smooth(duration: 0.42).delay(0.16) : .easeOut(duration: 0.14)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -96,7 +121,7 @@ struct SmallLedgerDefaultSheet: View {
                     .accessibilityHidden(true)
                     choices
                         .padding(.top, 10)
-                    Text(text(isOn ? "smallLedger.default.hint.on" : "smallLedger.default.hint.off"))
+                    Text(hint)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -125,7 +150,7 @@ struct SmallLedgerDefaultSheet: View {
                 }
             }
         }
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : detents, selection: $detent)
+        .presentationDetents(sheetDetents, selection: $detent)
         .presentationDragIndicator(.visible)
         .task(id: isOn) { await resize() }
         .task {
@@ -137,7 +162,7 @@ struct SmallLedgerDefaultSheet: View {
     /// 两个词，各在自己那本底下。
     private var choices: some View {
         HStack(spacing: 0) {
-            SmallLedgerInkChoice(title: text("smallLedger.default.daily"), isSelected: !isOn, seed: 90) { choose(false) }
+            SmallLedgerInkChoice(title: text("smallLedger.default.daily"), isSelected: !isOn && otherPeriod == nil, seed: 90) { choose(false) }
                 .frame(width: SmallLedgerTicketScene.bookDistance)
                 .accessibilityIdentifier("small-ledger-default-off")
             SmallLedgerInkChoice(title: text("smallLedger.default.this"), isSelected: isOn, seed: 108) { choose(true) }
@@ -172,28 +197,29 @@ struct SmallLedgerDefaultSheet: View {
         }
         .opacity(isOn ? 1 : 0)
         .offset(y: isOn || reduceMotion ? 0 : 14)
-        // 出来时跟着弹层慢慢显，收起时先淡掉再降
-        .animation(reduceMotion ? nil : isOn ? .smooth(duration: 0.42).delay(0.16) : .easeOut(duration: 0.14), value: isOn)
+        .animation(daysAnimation, value: isOn)
         .allowsHitTesting(isOn)
         .accessibilityHidden(!isOn)
     }
 
     /// 打开或关掉，马上生效；别的一本正开着时它就停了，说一声。
     private func choose(_ value: Bool) {
-        guard isOn != value else { return }
+        // 改设置之前先记下，改完就读不到了
+        let other = otherPeriod?.ledger
+        // 这本本来就没开，但别的一本开着时，点「记到日常」也要把它关掉
+        guard isOn != value || (!value && other != nil) else { return }
         AppHaptics.play(.tap)
-        let previous = shelf.defaultPeriod?.ledger
         withAnimation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.2)) {
             isOn = value
             pendingDay = nil
         }
-        guard value else {
+        if value {
+            save()
+        } else {
             shelf.setDefault(nil)
-            return
         }
-        save()
-        if let previous, previous.id != ledger.id {
-            toast = .info(AccountLocalization.formatted("smallLedger.default.replaced", value: previous.name, locale: locale))
+        if let other {
+            toast = .info(AccountLocalization.formatted("smallLedger.default.replaced", value: other.name, locale: locale))
         }
     }
 
@@ -416,6 +442,22 @@ enum SmallLedgerDefaultDays {
             isWaiting ? "smallLedger.default.from" : "smallLedger.default.until",
             value: text(isWaiting ? period.startDay : period.endDay, calendar: calendar, locale: locale),
             locale: locale
+        )
+    }
+
+    /// 说清现在默认记到哪本，例如「默认记到日本旅行，到 1月10日」。
+    ///
+    /// - Parameters:
+    ///   - period: 开着的那一段。
+    ///   - today: 今天，`YYYYMMDD`。
+    ///   - calendar: 取时区用的日历。
+    ///   - locale: 文案使用的语言环境。
+    static func line(for period: SmallLedgerShelf.DefaultPeriod, today: Int, calendar: Calendar, locale: Locale) -> String {
+        String(
+            format: AccountLocalization.string("smallLedger.default.line", locale: locale),
+            locale: locale,
+            period.ledger.name,
+            status(of: period, today: today, calendar: calendar, locale: locale)
         )
     }
 }
