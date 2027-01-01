@@ -274,11 +274,12 @@ struct VoiceAccountToolExecutorTests {
         #expect(try defaultAccountID(in: container) == nil)
     }
 
-    @Test("修改账户：余额不为 0 不能停用，默认账户不能直接停用，银行卡不能改名，现金不能填卡号，空修改不执行")
+    @Test("修改账户：余额不为 0 不能停用，默认账户不能直接停用，银行卡不能改名，现金、信用支付不能填卡号，空修改不执行")
     func updateAccountErrors() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let cash = try makeAccount(.cash, balance: 10, in: container)
         let bank = try makeAccount(.debitCard, templateID: "debitCard.cmb", balance: 0, in: container)
+        let huabei = try makeAccount(.creditCard, templateID: "creditCard.huabei", balance: 0, in: container)
         try LocalAccountRepository(container: container, defaults: LedgerTestDefaults.cny).setDefaultAccount(id: bank)
         let executor = makeExecutor(container)
         func update(_ id: UUID, _ patch: VoiceAccountPatch) -> VoiceToolOutput {
@@ -291,6 +292,7 @@ struct VoiceAccountToolExecutorTests {
         #expect(update(bank, VoiceAccountPatch(isActive: false)) == .failure(.invalidInput))
         #expect(update(bank, VoiceAccountPatch(name: "工资卡")) == .failure(.invalidInput))
         #expect(update(cash, VoiceAccountPatch(lastFourDigits: .set("1234"))) == .failure(.invalidInput))
+        #expect(update(huabei, VoiceAccountPatch(lastFourDigits: .set("1234"))) == .failure(.invalidInput))
         #expect(update(cash, VoiceAccountPatch()) == .failure(.invalidInput))
         #expect(update(UUID(), VoiceAccountPatch(isActive: true)) == .failure(.notFound))
         #expect(try #require(try fetchAccount(cash, in: container)).isActive)

@@ -197,8 +197,8 @@ enum UserSubscriptionLedgerScan {
         return change.isValid ? [change] : []
     }
 
-    /// 按备注和记账的账户猜扣费渠道：备注里有苹果、iCloud 的算 App Store，支付宝、花呗算支付宝，微信算微信支付，
-    /// 银行卡算官网信用卡，其余算「其他」。
+    /// 按备注和记账的账户猜扣费渠道：备注里有苹果、iCloud 的算 App Store，支付宝、花呗算支付宝，
+    /// 微信、微信分付算微信支付，别的信用支付（白条、月付）算「其他」，银行卡算官网信用卡，其余算「其他」。
     ///
     /// - Parameters:
     ///   - note: 订阅名称或流水备注。
@@ -221,6 +221,9 @@ enum UserSubscriptionLedgerScan {
             return .wechat
         default:
             break
+        }
+        if AccountTemplate.isPayLater(id: accountTemplateID) {
+            return .other
         }
         switch accountType {
         case .debitCard, .creditCard:
