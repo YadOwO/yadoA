@@ -83,6 +83,9 @@ final class AnnouncementStore {
     /// 是不是还没决定这次弹不弹公告；「发现新版本」和截图记账介绍要等它有结论。
     var isDeciding: Bool { activeCheckCount > 0 || pending != nil }
 
+    /// 用户是不是正在用语音记账；由语音那边接上，没接上时当作没有。
+    @ObservationIgnored var isVoiceInUse: () -> Bool = { false }
+
     /// 正在进行的检查数。
     private var activeCheckCount = 0
 

@@ -136,6 +136,11 @@ final class VoiceBookkeepingState {
         session?.isProcessing == true
     }
 
+    /// 用户是不是正在说话、等结果或碰着卡片；自己弹出来的东西（评分、公告）要避开这些时候。
+    var isInUse: Bool {
+        isProcessing || isTouchingCard || input.isPressing || input.isRecording || input.isFinishing
+    }
+
     /// 未登录且已知免费试用用完：这时不收音、不发请求，改为弹出「试用已用完」询问去登录还是手动记账。
     ///
     /// - Parameter isSignedIn: 当前是否已登录。

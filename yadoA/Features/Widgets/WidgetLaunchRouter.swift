@@ -29,8 +29,12 @@ final class WidgetLaunchRouter {
         pending = link
         // 点某一笔时日历由弹小票的流程自己收起，这里不计
         if case .entry = link {} else { pageOpenCount += 1 }
-        // 从小组件、控制中心按钮来是为了马上记一笔，这次不弹「发现新版本」
-        AppUpdateNotice.shared.suppressForThisVisit()
+        // 从小组件、控制中心按钮来是为了马上做事，这次不弹「发现新版本」；来记一笔的，公告等记上以后再弹
+        let isForEntry = switch link {
+        case .voice, .newEntry: true
+        case .home, .entry, .budget: false
+        }
+        AppUpdateNotice.shared.suppressForThisVisit(isForEntry: isForEntry)
     }
 
     /// 收下打开 App 时带来的 URL；不是小组件的 URL 时不处理。

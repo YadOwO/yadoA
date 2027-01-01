@@ -8,6 +8,12 @@ struct AnnouncementModifier: ViewModifier {
     /// 启动动画和引导收尾的过渡要多久；等它们走完再弹。
     private static let settleDelay: Duration = .seconds(2)
 
+    /// 等用户记完账、关掉别的弹层时，两次查看的间隔；有人记完就走，不能隔太久。
+    private static let pollInterval: Duration = .seconds(1)
+
+    /// 等到空下来以后再停多久才弹：让用户先看清刚记上的那一笔。
+    private static let resultDelay: Duration = .milliseconds(1500)
+
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
@@ -146,20 +152,32 @@ struct AnnouncementModifier: ViewModifier {
             isSuppressed: { Self.isSuppressed },
             after: Self.settleDelay
         )
+        var hasWaited = false
         while store.pending != nil, !Task.isCancelled {
             if Self.isSuppressed {
                 store.dropPending()
-            } else if LaunchPopupTiming.isScreenFree {
-                store.presentPending()
+            } else if isBusy {
+                hasWaited = true
+                try? await Task.sleep(for: Self.pollInterval)
+            } else if hasWaited {
+                // 停一下再看一眼，这时又开始说下一句的接着等
+                hasWaited = false
+                try? await Task.sleep(for: Self.resultDelay)
             } else {
-                try? await Task.sleep(for: LaunchPopupTiming.retryInterval)
+                store.presentPending()
             }
         }
     }
 
-    /// 这次打开不弹：从小组件、控制中心、截图记账、外部链接来的，或正弹着「需要更新」。
+    /// 现在弹会不会打断用户：专门来记一笔的还没记上、正在说话或等结果，或开着别的弹层。
+    private var isBusy: Bool {
+        AppUpdateNotice.shared.entryVisit == .recording || store.isVoiceInUse() || !LaunchPopupTiming.isScreenFree
+    }
+
+    /// 这次打开不弹：从小组件、截图记账、外部链接来看东西的，或正弹着「需要更新」。专门来记一笔的不算，等记上以后再弹。
     private static var isSuppressed: Bool {
-        AppUpdateNotice.shared.isSuppressedThisVisit || AppUpdatePrompt.shared.isPresented
+        let update = AppUpdateNotice.shared
+        return AppUpdatePrompt.shared.isPresented || (update.isSuppressedThisVisit && update.entryVisit == .other)
     }
 
     /// 弹层收起来了：打开页面、登录，或弹一条「到账了」。

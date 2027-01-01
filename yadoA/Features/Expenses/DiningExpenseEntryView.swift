@@ -74,6 +74,7 @@ struct DiningExpenseEntryView: View {
             learnHabits()
             // 手动记上的也给评分弹窗算一天；到时机时等本页关掉、不打断用户再弹
             ReviewPromptStore.shared.recordSuccessfulEntries(1)
+            AppUpdateNotice.shared.noteEntrySaved()
             finishEntry()
         } prepareInitialDraft: {
             // 截图和最近记的账没有关系，预选了又不弹面板，容易存错分类。

@@ -645,11 +645,12 @@ struct AIPointsShopTests {
     }
 
     @Test("服务端说属于另一个账号的交易记下来给首页提醒；传成了、换了账号就没有了，别的失败不记")
-    func remembersPurchasesOfOtherAccount() async {
+    func remembersPurchasesOfOtherAccount() async throws {
         let api = FakeStoreAPI()
         let storeKit = FakeStoreKit()
         var userID: String? = "user-1"
-        let shop = AIPointsShop(api: api, storeKit: storeKit, currentUserID: { userID })
+        let defaults = try Self.isolatedDefaults("otherAccount")
+        let shop = AIPointsShop(api: api, storeKit: storeKit, currentUserID: { userID }, defaults: defaults)
 
         api.uploadResults = [.failure(.billing(.network)), .failure(.unknownAccount), .failure(.rejected(reason: nil))]
         for id in [1, 2, 3] as [UInt64] {
@@ -666,6 +667,14 @@ struct AIPointsShopTests {
         api.uploadResults = [.failure(.billing(.network))]
         await shop.deliver(Self.transaction(4, finishedIDs: storeKit))
         #expect(shop.otherAccountPurchases == expected)
+
+        // 重开 App 不用等服务端答复就有
+        let reopened = AIPointsShop(api: api, storeKit: storeKit, currentUserID: { userID }, defaults: defaults)
+        #expect(reopened.otherAccountPurchases == expected)
+        // 交易已经结束了（例如换回原账号入了账）就不再算
+        storeKit.unfinished = []
+        await reopened.processUnfinishedTransactions()
+        #expect(reopened.otherAccountPurchases.isEmpty)
 
         userID = nil
         #expect(shop.otherAccountPurchases.isEmpty)
