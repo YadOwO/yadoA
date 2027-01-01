@@ -638,11 +638,13 @@ struct AccountEditDraft: Identifiable, Equatable, Sendable {
     /// 换成另一家机构，名称跟着换；余额、流水和账户类型不变。
     ///
     /// 只用于固定显示机构名称的银行卡、信用卡；类型对不上的模板忽略（储蓄卡和信用卡的余额方向相反，不能互换）。
+    /// 选的就是当前机构时什么都不改，「其他信用支付」里用户自己填的名称得以保留。
     /// - Parameters:
     ///   - template: 选中的机构模板。
     ///   - locale: 名称使用的语言环境。
     mutating func selectInstitution(_ template: AccountTemplate, locale: Locale) {
-        guard let accountType, accountType.showsInstitution, template.accountType == accountType else { return }
+        guard let accountType, accountType.showsInstitution, template.accountType == accountType,
+              template.id != templateID else { return }
         templateID = template.id
         name = template.defaultAccountName(locale: locale)
     }

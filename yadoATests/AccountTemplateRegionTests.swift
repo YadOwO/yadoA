@@ -166,6 +166,15 @@ struct AccountTemplateRegionTests {
         #expect(account.accountType == .creditCard)
         #expect(account.localizedName(locale: locale) == "携程拿去花")
 
+        // 重选当前机构不改自填名称，换成别的机构才跟着换
+        var edit = AccountEditDraft(account: account)
+        edit.selectInstitution(.otherPayLater, locale: locale)
+        #expect(edit.name == "携程拿去花")
+        let huabeiTemplate = try #require(AccountTemplate.template(id: "creditCard.huabei"))
+        edit.selectInstitution(huabeiTemplate, locale: locale)
+        #expect(edit.templateID == "creditCard.huabei")
+        #expect(edit.name == huabeiTemplate.name(locale: locale))
+
         let card = AccountDraft(accountType: .creditCard, template: AccountTemplate.template(id: "creditCard.cmb"), locale: locale)
         #expect(card.showsLastFourDigits)
     }

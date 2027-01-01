@@ -6,7 +6,7 @@ import Foundation
 /// yado_ai 里也有一份（`screenshot/default-rules.ts`），没发布过时给管理端看，按 yado_ai `tools/screenshot-agent` 的说明重新生成。
 nonisolated extension ScreenshotRules {
     /// 自带这份写于什么时候（Unix 秒）；服务端发布得更晚才用服务端的。
-    static let builtInVersion = 1_798_547_049
+    static let builtInVersion = 1_798_813_970
 
     static let builtIn = ScreenshotRules(
         page: builtInPage,

@@ -250,7 +250,8 @@ extension VoiceToolExecutor {
             case nil: break
             }
             if let lastFourDigits = patch.lastFourDigits {
-                guard account.accountType?.showsLastFourDigits == true else { return (.failure(.invalidInput), nil) }
+                // 和编辑页同一条规则：信用支付没有卡号，只有以前填过尾号的还能改、能清
+                guard profile.showsLastFourDigits else { return (.failure(.invalidInput), nil) }
                 switch lastFourDigits {
                 case let .set(digits): profile.lastFourDigits = digits
                 case .clear: profile.lastFourDigits = ""
