@@ -436,6 +436,9 @@ private struct VoiceBookkeepingHost: ViewModifier {
                     if AppStoreScreenshotFixture.isEnabled { return }
                     #endif
                     ReviewPromptStore.shared.recordSuccessfulEntries(turn.successfulCreatedEntryCount)
+                    if turn.successfulCreatedEntryCount > 0 {
+                        AppUpdateNotice.shared.noteEntrySaved()
+                    }
                 }
                 voice.session?.observeFeedback(with: aiFeedback, container: modelContext.container)
                 #if DEBUG
@@ -508,6 +511,10 @@ private struct VoiceBookkeepingHost: ViewModifier {
             }
             // 记过几天账、到了有成就感的时候，稍等片刻、不打断用户时弹一次系统评分
             .modifier(ReviewPromptModifier(voice: voice))
+            // 公告弹在根视图上，看不到语音状态，由这里告诉它
+            .onAppear {
+                AnnouncementStore.shared.isVoiceInUse = { [weak voice] in voice?.isInUse == true }
+            }
             // 每轮结束后用触感和 VoiceOver 播报结果；记账顺利完成时立即收起卡片、换成轻提示
             .onChange(of: session?.latestTurn?.outcome) { _, outcome in
                 announce(outcome)

@@ -86,6 +86,20 @@ final class AIPointsShop {
     /// 正在上传的交易 ID；同一笔交易同时从购买结果和交易更新两条路过来时只传一次。
     private var uploadingTransactionIDs: Set<UInt64> = []
 
+    /// 服务端说属于另一个芽豆账号的交易，和问的时候登录的是哪个账号。
+    private nonisolated struct OtherAccountRecord: Codable {
+        /// 账号键（`ServerRegion.accountKey(for:)`）。
+        let ownerKey: String
+        /// 键为交易 ID，值为商品 ID。
+        let productIDs: [UInt64: String]
+    }
+
+    /// 见 `otherAccountPurchases`；改动用 `saveOtherAccountPurchases(_:owner:)`，同时存到本机。
+    private var otherAccountRecord: OtherAccountRecord?
+
+    /// 上面那份记录在本机存储里的键。
+    static let otherAccountRecordKey = "ai.store.otherAccountPurchases"
+
     /// 交易更新的监听任务；整个 App 生命周期只有一个。
     private var updatesTask: Task<Void, Never>?
 
@@ -136,6 +150,8 @@ final class AIPointsShop {
         self.defaults = defaults
         self.isNetworkAllowed = isNetworkAllowed
         self.didCredit = didCredit
+        otherAccountRecord = defaults.data(forKey: Self.otherAccountRecordKey)
+            .flatMap { try? JSONDecoder().decode(OtherAccountRecord.self, from: $0) }
     }
 
     /// 用登录状态和点数状态创建：凭证取自 AI 服务的 access token，入账后刷新 `aiPoints` 的余额。
@@ -152,6 +168,15 @@ final class AIPointsShop {
             isNetworkAllowed: isNetworkAllowed,
             didCredit: { await aiPoints.refresh() }
         )
+    }
+
+    /// 服务端明确说属于另一个芽豆账号的交易：键为交易 ID，值为商品 ID，点数包和会员都在里面。换了账号登录后为空。
+    ///
+    /// 只记服务端答复的「换回那个账号就行」，不含买它的账号认不出、在另一套服务器上买的：那些换账号不一定解决得了。
+    /// 存在本机：首页一打开就能提醒，不用等这次补传的答复；有人打开 App 说完一句就走，等不到。
+    var otherAccountPurchases: [UInt64: String] {
+        guard let otherAccountRecord, otherAccountRecord.ownerKey == currentOwnerKey() else { return [:] }
+        return otherAccountRecord.productIDs
     }
 
     /// 是否有订阅类商品；有时界面要显示续订说明、管理订阅和恢复购买。
@@ -195,7 +220,9 @@ final class AIPointsShop {
     /// 补传还没结束的交易：App 启动、换账号登录、打开点数页时调用。未登录或不能联网时什么都不做。
     func processUnfinishedTransactions() async {
         guard isNetworkAllowed(), currentUserID() != nil else { return }
-        for transaction in await storeKit.unfinishedTransactions() {
+        let transactions = await storeKit.unfinishedTransactions()
+        forgetSettledPurchases(unfinishedIDs: Set(transactions.map(\.id)))
+        for transaction in transactions {
             await deliver(transaction)
         }
     }
@@ -308,8 +335,10 @@ final class AIPointsShop {
         }
         guard uploadingTransactionIDs.insert(transaction.id).inserted else { return .deferred(nil) }
         defer { uploadingTransactionIDs.remove(transaction.id) }
+        let owner = currentOwnerKey()
         do {
             let result = try await api.submitPurchase(signedTransaction: transaction.signedTransaction)
+            noteOwnership(of: transaction, isOtherAccount: false, askedBy: owner)
             await transaction.finish()
             // 服务端只要有这个账号付过钱的购买记录，新人包资格就没了（免费兑换码不算，新人包留着）；
             // 不重新拉列表，免得和补传交易互相调用
@@ -319,6 +348,9 @@ final class AIPointsShop {
             await didCredit()
             return .delivered(result)
         } catch let error as AIStoreUploadError {
+            if error == .otherAccount {
+                noteOwnership(of: transaction, isOtherAccount: true, askedBy: owner)
+            }
             if error.shouldFinishTransaction {
                 await transaction.finish()
                 return .abandoned
@@ -330,6 +362,46 @@ final class AIPointsShop {
     }
 
     // MARK: - 私有
+
+    /// 记下服务端说这笔交易是不是另一个账号的；等答复时已经换了账号的不记。
+    ///
+    /// - Parameters:
+    ///   - transaction: 刚上传的交易。
+    ///   - isOtherAccount: 服务端是否说它属于另一个账号。
+    ///   - owner: 上传时登录的账号键。
+    private func noteOwnership(of transaction: AIStoreTransaction, isOtherAccount: Bool, askedBy owner: String?) {
+        guard let owner, owner == currentOwnerKey() else { return }
+        var productIDs = otherAccountPurchases
+        productIDs[transaction.id] = isOtherAccount ? transaction.productID : nil
+        saveOtherAccountPurchases(productIDs, owner: owner)
+    }
+
+    /// 上次记下的点数包，交易已经结束了（换回原账号入了账、退了款）就不再算。
+    ///
+    /// 会员不在这里去掉：它的交易早就结束了，还有没有效由 `MembershipStore` 对照 StoreKit 的有效订阅判断。
+    ///
+    /// - Parameter unfinishedIDs: StoreKit 里还没结束的交易。
+    private func forgetSettledPurchases(unfinishedIDs: Set<UInt64>) {
+        guard let owner = currentOwnerKey() else { return }
+        saveOtherAccountPurchases(
+            otherAccountPurchases.filter { id, productID in
+                unfinishedIDs.contains(id) || MembershipStore.period(forProductID: productID) != nil
+            },
+            owner: owner
+        )
+    }
+
+    /// 更新属于另一个账号的交易，并存到本机；没变就不写，免得首页跟着白算一遍。
+    ///
+    /// - Parameters:
+    ///   - productIDs: 键为交易 ID，值为商品 ID。
+    ///   - owner: 登录着的账号键。
+    private func saveOtherAccountPurchases(_ productIDs: [UInt64: String], owner: String) {
+        guard productIDs != otherAccountPurchases else { return }
+        let record = OtherAccountRecord(ownerKey: owner, productIDs: productIDs)
+        otherAccountRecord = record
+        defaults.set(try? JSONEncoder().encode(record), forKey: Self.otherAccountRecordKey)
+    }
 
     /// 清空与账号相关的状态。正在进行的购买不打断，它的结果仍会提示。
     private func clear() {

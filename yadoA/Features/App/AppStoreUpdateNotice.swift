@@ -232,6 +232,21 @@ final class AppUpdateNotice {
     /// 这次打开是从小组件、控制中心按钮、截图记账或外部链接来的：退到后台之前不弹。截图记账介绍（`ScreenshotIntroNotice`）也看它。
     private(set) var isSuppressedThisVisit = false
 
+    /// 这次打开是不是专门来记一笔的。
+    enum EntryVisit: Equatable {
+        /// 不是。
+        case other
+
+        /// 点控制中心按钮或小组件来记一笔，还没记上。
+        case recording
+
+        /// 来记的那一笔已经记上了。
+        case saved
+    }
+
+    /// 这次打开是不是专门来记一笔的。公告看它：记的时候不打扰，记上以后再弹（`AnnouncementModifier`）；「发现新版本」仍然整次不弹。
+    private(set) var entryVisit: EntryVisit = .other
+
     /// 426「需要更新」提示是在之前某次打开时弹的：只有弹出它的那次打开不再叠「发现新版本」，之后照常弹。
     private var isUpgradePromptFromEarlierVisit = false
 
@@ -377,9 +392,18 @@ final class AppUpdateNotice {
     }
 
     /// 这次打开是从小组件、控制中心按钮、截图记账或外部链接来的：这次不弹，已经待弹的也撤掉；切走再正常打开照常弹。
-    func suppressForThisVisit() {
+    ///
+    /// - Parameter isForEntry: 是不是专门来记一笔的；是的话公告等记上以后再弹。
+    func suppressForThisVisit(isForEntry: Bool = false) {
         isSuppressedThisVisit = true
+        entryVisit = isForEntry ? .recording : .other
         pendingRelease = nil
+    }
+
+    /// 用户刚记上一笔（说的、手动填的都算）。
+    func noteEntrySaved() {
+        guard entryVisit == .recording else { return }
+        entryVisit = .saved
     }
 
     /// 这次打开已经弹过公告：不再弹，下次打开重新判断。
@@ -392,6 +416,7 @@ final class AppUpdateNotice {
     /// 要在退到后台时调用，不能等回到前台：点小组件回来时，跳转可能比「已回到前台」先到，那时再清会把刚记下的「这次不弹」清掉。
     func endVisit() {
         isSuppressedThisVisit = false
+        entryVisit = .other
         isUpgradePromptFromEarlierVisit = (upgradePrompt ?? .shared).hasPrompted
         pendingRelease = nil
     }

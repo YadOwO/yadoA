@@ -2,6 +2,9 @@ import SwiftUI
 
 /// 记账页汇总框下面的那一句提醒；几样都有时只写一样，由 `HomeView` 决定写哪样。
 enum HomeTopHint {
+    /// 会员、点数或账本绑在另一个芽豆账号上。
+    case accountMismatch(AccountMismatch)
+
     /// 「记账礼包到了」。
     case ledgerGift(AICheckInGift)
 
@@ -23,6 +26,9 @@ struct HomeTopHintRow: View {
     /// 是否写在纸条上：图标小一点，高度跟着文字走。
     let isCompact: Bool
 
+    /// 点了「会员绑在另一个账号」：打开说明。
+    let onOpenAccountMismatch: (AccountMismatch) -> Void
+
     /// 点了「记账礼包到了」：打开礼包。
     let onOpenLedgerGift: (AICheckInGift) -> Void
 
@@ -42,6 +48,18 @@ struct HomeTopHintRow: View {
     @ViewBuilder
     private var content: some View {
         switch hint {
+        case let .accountMismatch(mismatch):
+            HomeActionHintRow(
+                titleKey: mismatch.titleKey,
+                actionKey: "home.account_mismatch.view",
+                isCompact: isCompact,
+                onOpen: { onOpenAccountMismatch(mismatch) }
+            ) {
+                Image(systemName: "person.crop.circle.badge.questionmark")
+                    .font(isCompact ? .subheadline : .title3)
+                    .foregroundStyle(Color.primary)
+            }
+            .accessibilityIdentifier("home-account-mismatch")
         case let .ledgerGift(gift):
             LedgerGiftHomeHintRow(gift: gift, isCompact: isCompact) { onOpenLedgerGift(gift) }
         case let .beanShelf(hint):
@@ -56,6 +74,53 @@ struct HomeTopHintRow: View {
                 isCompact: isCompact
             )
         }
+    }
+}
+
+/// 点开来办一件事的那一行，和豆架那一行一致：左边小图标、衬线字、右边带下划线的动作。
+struct HomeActionHintRow<Icon: View>: View {
+    @Environment(\.locale) private var locale
+
+    /// 那一句话的文案键。
+    let titleKey: String
+
+    /// 右边那个词的文案键。
+    let actionKey: String
+
+    /// 是否写在汇总框底下的纸条上：高度跟着文字走。
+    let isCompact: Bool
+
+    /// 点了这一行。
+    let onOpen: () -> Void
+
+    /// 左边的小图标。
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 10) {
+                icon
+                Text(text(titleKey))
+                    .font(.system(.subheadline, design: .serif, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text(text(actionKey))
+                    .font(.footnote)
+                    .underline()
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: isCompact ? 20 : 44, alignment: .leading)
+            // 纸条矮，上下多出一截可点
+            .contentShape(.interaction, Rectangle().inset(by: isCompact ? -12 : 0))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(text(titleKey))
+    }
+
+    /// 按应用当前语言解析文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
     }
 }
 

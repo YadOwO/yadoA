@@ -399,6 +399,38 @@ struct MembershipStoreTests {
         #expect(signedOut.membersOnlyAccess == .otherAccount)
     }
 
+    @Test("会员绑在另一个账号：要服务端明确说过；家人共享的、到期的、没登录、自己也有正式会员时不算，只有获赠会员时照样算")
+    func detectsMembershipElsewhere() async {
+        func elsewhere(
+            _ entitlement: AIStoreSubscriptionEntitlement,
+            membership: AIMembershipStatus? = nil,
+            userID: String? = "user-1"
+        ) async -> Bool {
+            let storeKit = FakeMembershipStoreKit()
+            storeKit.entitlements = [entitlement]
+            let store = makeStore(
+                api: FakeMembershipAPI(page: page(membership: membership)), storeKit: storeKit, userID: userID
+            ) { _ in .deferred(.otherAccount) }
+            await store.refresh()
+            #expect(!store.hasMembershipElsewhere(transactionIDs: []))
+            return store.hasMembershipElsewhere(transactionIDs: [1])
+        }
+        let foreign = entitlement(token: Self.otherToken)
+        var shared = foreign
+        shared.isFamilyShared = true
+        let future = Self.now.addingTimeInterval(86_400 * 10)
+        let own = AIMembershipStatus(productID: Self.yearlyID, period: .year, expiresAt: future, isSandbox: false)
+        let gift = AIMembershipStatus(productID: MembershipStore.giftProductID, period: nil, expiresAt: future, isSandbox: false)
+
+        #expect(await elsewhere(foreign))
+        #expect(await elsewhere(foreign, membership: gift))
+        #expect(await !elsewhere(foreign, membership: own))
+        #expect(await !elsewhere(foreign, userID: nil))
+        #expect(await !elsewhere(shared))
+        #expect(await !elsewhere(entitlement(token: Self.otherToken, expiresIn: -60)))
+        #expect(await !elsewhere(entitlement(token: Self.otherToken, id: 2)))
+    }
+
     // MARK: - 回归优惠
 
     @Test("回归优惠：Apple 说能用的那一档带上它，并且压过新人首期优惠；没资格的一档不受影响")
