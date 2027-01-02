@@ -584,10 +584,7 @@ struct VoiceTurnActions: View {
                         } else if requiresSignIn {
                             // 免费试用用完：不登录也可以带着这句话去手动记账
                             if turn.failure == .guestTrialExhausted {
-                                Button(text("voice.turn.manualEntry")) { onManualEntry(turn.userText) }
-                                    .buttonStyle(.bordered)
-                                    .controlSize(.small)
-                                    .accessibilityIdentifier("voice-manual-entry")
+                                manualEntryButton
                             }
                             Button(text("voice.signIn.action"), action: onSignIn)
                                 .buttonStyle(.bordered)
@@ -599,10 +596,7 @@ struct VoiceTurnActions: View {
                                     .controlSize(.small)
                                     .accessibilityIdentifier("voice-switch-model-tier")
                             }
-                            Button(text("voice.turn.manualEntry")) { onManualEntry(turn.userText) }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .accessibilityIdentifier("voice-manual-entry")
+                            manualEntryButton
                             if offersRetry, let onRetry {
                                 Button(text("voice.chat.retry"), action: onRetry)
                                     .buttonStyle(.borderedProminent)
@@ -631,6 +625,14 @@ struct VoiceTurnActions: View {
                 await shop?.refreshIfNeeded()
             }
         }
+    }
+
+    /// 带着这句话去手动记账的按钮；免费试用用完和这句话没能记上时共用。
+    private var manualEntryButton: some View {
+        Button(text("voice.turn.manualEntry")) { onManualEntry(turn.userText) }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .accessibilityIdentifier("voice-manual-entry")
     }
 
     private func text(_ key: String) -> String {
