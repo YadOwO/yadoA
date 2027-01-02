@@ -27,6 +27,7 @@ struct DiningExpenseEntryView: View {
     ///
     /// - Parameters:
     ///   - draft: 可选的既有草稿，默认创建以今天为日期的新草稿。
+    ///   - smallLedgerID: 新草稿记到哪本小账本，默认日常；传了 `draft` 时以草稿里的为准。
     ///   - screenshot: 截图入口的参考图片，为空时保持普通记账流程。
     ///   - onFinish: 外部展示容器在取消或保存成功后的收尾动作。
     ///   - showsCloseButton: 非截图入口时是否也显示关闭按钮，两栏展开且本页是右栏根页面时为 `true`。
@@ -34,6 +35,7 @@ struct DiningExpenseEntryView: View {
     ///   - save: 上层注入的本地餐饮支出保存动作。
     init(
         draft: DiningExpenseDraft? = nil,
+        smallLedgerID: UUID? = nil,
         screenshot: UIImage? = nil,
         onFinish: (@MainActor () -> Void)? = nil,
         showsCloseButton: Bool = false,
@@ -49,6 +51,7 @@ struct DiningExpenseEntryView: View {
         _flow = StateObject(
             wrappedValue: DiningExpenseEntryFlow(
                 draft: draft,
+                smallLedgerID: smallLedgerID,
                 saveAction: save
             )
         )
@@ -67,6 +70,7 @@ struct DiningExpenseEntryView: View {
                 id: flow.draft.id,
                 transactionDay: flow.draft.transactionDay
             )
+            SmallLedgerMoveNotice.announceNewEntry(in: flow.draft.smallLedgerID, context: modelContext, locale: locale)
             learnHabits()
             // 手动记上的也给评分弹窗算一天；到时机时等本页关掉、不打断用户再弹
             ReviewPromptStore.shared.recordSuccessfulEntries(1)

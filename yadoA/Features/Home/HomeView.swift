@@ -15,6 +15,26 @@ struct HomeView: View {
     /// 回到前台时重新决定豆架那一行读哪段流水：App 一直没退出、跨过了月初或活动开始的日子时，不会还停在旧的范围上。
     @Environment(\.scenePhase) private var scenePhase
 
+    /// 全部小账本，先建的在前；翻开的那本从这里找，找不到（在别处删了）就回到日常。
+    @Query(sort: \SmallLedger.createdAt) private var smallLedgers: [SmallLedger]
+
+    /// 现在翻开的是哪一本。
+    @State private var shelf = SmallLedgerShelf.shared
+
+    /// 是否打开「多账本」。
+    @State private var isShelfPresented = false
+
+    /// 翻开的小账本上弹着哪一层；右上角的「…」用它打开「账本设置」。
+    @State private var ledgerPresenter = SmallLedgerPagePresenter()
+
+    /// 换一本时的翻页。
+    @State private var pageTurner = SmallLedgerPageTurner()
+
+    /// 在「多账本」里点了一本，等弹层落下去再翻；没在等时为 `nil`。
+    @State private var pendingTurn: Task<Void, Never>?
+
+    @Environment(\.modelContext) private var modelContext
+
     #if DEBUG
     /// 「开发」页把这个月当作新年第一罐的开关；拨动后重新决定豆架那一行读哪段流水。
     @AppStorage(BeanJarEditionDebug.storageKey) private var treatsMonthAsNewYearJar = false
@@ -28,7 +48,8 @@ struct HomeView: View {
     /// - Parameter onRepeatEntry: 选择“再记一笔”后的导航动作。
     init(onRepeatEntry: @escaping (DiningExpenseDraft) -> Void = { _ in }) {
         self.onRepeatEntry = onRepeatEntry
-        var descriptor = AccountTransaction.bookkeepingEntriesDescriptor()
+        // 搜索不分账本，账都在小账本里时也要能搜
+        var descriptor = AccountTransaction.bookkeepingEntriesDescriptor(includesKeptApart: true)
         descriptor.fetchLimit = 1
         _anyBookkeepingEntry = Query(descriptor)
     }
@@ -39,31 +60,124 @@ struct HomeView: View {
         #if DEBUG
         let _ = treatsMonthAsNewYearJar
         #endif
-        HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
-            .navigationTitle(AppTab.home.title(locale: locale))
-            // 标题仅供返回按钮和辅助功能使用，导航栏中部由月份入口占据。
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // 两栏时这两个入口换掉右栏，不在右栏里继续往下推
-                if !anyBookkeepingEntry.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        TabRouteLink(value: HomeRoute.search, marksSelection: false) {
-                            Label(
-                                AccountLocalization.string("bookkeeping.search.title", locale: locale),
-                                systemImage: "magnifyingglass"
-                            )
-                        }
-                        .accessibilityIdentifier("home-search")
-                    }
-                }
-                // 悬浮按钮留给语音记账，手动记一笔放在导航栏最右侧
-                ToolbarItem(placement: .topBarTrailing) {
-                    TabRouteLink(value: HomeRoute.expenseEntry, marksSelection: false) {
-                        Label(AccountLocalization.string("expense.entry.action", locale: locale), systemImage: "plus")
-                    }
-                    .accessibilityIdentifier("home-add-expense")
+        let openLedger = openSmallLedger
+        ZStack {
+            if let openLedger {
+                SmallLedgerPage(ledger: openLedger, presenter: ledgerPresenter) { [id = openLedger.id] in delete(id) }
+                    .id(openLedger.id)
+                    .transition(.identity)
+            } else {
+                HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
+                    .environment(\.smallLedgerNames, Dictionary(
+                        smallLedgers.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first }
+                    ))
+                    .transition(.identity)
+            }
+        }
+        .background { SmallLedgerPageAnchor(turner: pageTurner).ignoresSafeArea() }
+        .navigationTitle(AppTab.home.title(locale: locale))
+        // 标题仅供返回按钮和辅助功能使用，导航栏中部由月份入口占据。
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                SmallLedgerShelfButton(openLedgerName: openLedger?.name) {
+                    AppHaptics.play(.tap)
+                    isShelfPresented = true
                 }
             }
+            if openLedger != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(text("smallLedger.settings.title"), systemImage: "ellipsis") {
+                        ledgerPresenter.sheet = .settings
+                    }
+                    .accessibilityIdentifier("small-ledger-more")
+                }
+            }
+            // 两栏时这两个入口换掉右栏，不在右栏里继续往下推
+            if !anyBookkeepingEntry.isEmpty, openLedger == nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    TabRouteLink(value: HomeRoute.search, marksSelection: false) {
+                        Label(
+                            AccountLocalization.string("bookkeeping.search.title", locale: locale),
+                            systemImage: "magnifyingglass"
+                        )
+                    }
+                    .accessibilityIdentifier("home-search")
+                }
+            }
+            // 悬浮按钮留给语音记账，手动记一笔放在导航栏最右侧
+            ToolbarItem(placement: .topBarTrailing) {
+                TabRouteLink(value: HomeRoute.expenseEntry, marksSelection: false) {
+                    Label(AccountLocalization.string("expense.entry.action", locale: locale), systemImage: "plus")
+                }
+                .accessibilityIdentifier("home-add-expense")
+            }
+        }
+        .modifier(SmallLedgerHomeRequests(
+            openLedger: openLedger.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) },
+            ledgers: smallLedgers.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) },
+            shelf: shelf,
+            isShelfPresented: $isShelfPresented,
+            onReveal: reveal
+        ))
+        .sheet(isPresented: $isShelfPresented) {
+            SmallLedgerShelfView(openLedgerID: openLedger?.id) { turnAfterShelfCloses(to: $0) }
+        }
+    }
+
+    /// 现在翻开的小账本；在日常、或那本已经不在时为 `nil`。
+    private var openSmallLedger: SmallLedger? {
+        guard let id = shelf.openLedger?.id else { return nil }
+        return smallLedgers.first { $0.id == id }
+    }
+
+    /// 翻到一本；`nil` 是日常。去后面的一本往前翻，去前面的一本倒着翻回来。
+    private func turn(to ledger: SmallLedgerShelf.OpenLedger?) {
+        pendingTurn?.cancel()
+        pendingTurn = nil
+        guard ledger?.id != shelf.openLedger?.id else { return }
+        let direction = SmallLedgerTurnDirection(
+            from: shelf.openLedger?.id, to: ledger?.id, order: smallLedgers.map(\.id)
+        )
+        pageTurner.turn(direction) { shelf.open(ledger) }
+    }
+
+    /// 在「多账本」里点了一本：弹层快落到底时再翻，两个动作接着来，不叠在一起。
+    private func turnAfterShelfCloses(to ledger: SmallLedgerShelf.OpenLedger?) {
+        pendingTurn?.cancel()
+        pendingTurn = Task {
+            try? await Task.sleep(for: .milliseconds(280))
+            guard !Task.isCancelled else { return }
+            turn(to: ledger)
+        }
+    }
+
+    /// 让一笔流水出现在眼前：它在单独算的小账本里、或眼前翻开的是别的一本时，翻到它所在的那本。
+    ///
+    /// 算进每月的在日常里也看得到，停在日常时不翻。
+    private func reveal(_ transactionID: UUID) {
+        guard let transaction = try? modelContext.transaction(id: transactionID) else { return }
+        let ledger = transaction.smallLedgerID.flatMap { id in smallLedgers.first { $0.id == id } }
+        guard ledger?.id != shelf.openLedger?.id, transaction.isKeptApart || shelf.openLedger != nil else { return }
+        turn(to: ledger.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) })
+    }
+
+    /// 删掉一本，里面的账回到日常。
+    private func delete(_ id: UUID) {
+        do {
+            try LocalSmallLedgerRepository(container: modelContext.container).delete(id)
+            AppHaptics.play(.destructive)
+            turn(to: nil)
+            AppToastCenter.shared.show(.success(text("smallLedger.toast.deleted")))
+        } catch {
+            AppHaptics.play(.error)
+            AppToastCenter.shared.show(.error(text("smallLedger.save_failed")))
+        }
+    }
+
+    /// 按应用当前语言解析文案。
+    private func text(_ key: String) -> String {
+        AccountLocalization.string(key, locale: locale)
     }
 }
 
@@ -127,6 +241,9 @@ private struct HomeQueryContent: View {
 
     /// 那一句第一次写出来的时刻（距 1970 年的秒数）。
     @AppStorage(LedgerGiftHomeHint.shownAtKey) private var ledgerGiftHintShownAt = 0.0
+
+    /// 弹过还没领的礼物、或刚弹出就划掉的公告，写在汇总框底下的纸条上；跟着 `AnnouncementStore.hint` 变，存一份是为了带动画地露出和收起。
+    @State private var announcementHint: Announcement?
 
     /// 会员、点数或账本绑在另一个账号上，写在汇总框底下的纸条上；由 `AccountMismatchHost` 算好放进来。
     @State private var accountMismatch: AccountMismatch?
@@ -475,6 +592,7 @@ private struct HomeQueryContent: View {
                             AppHaptics.play(.tap)
                             openedAccountMismatch = $0
                         },
+                        onOpenAnnouncement: { AnnouncementStore.shared.reopenHint() },
                         onOpenLedgerGift: { openingLedgerGift = $0 },
                         onOpenLedgerFindings: openLedgerFindings,
                         onDismiss: dismissTopHint
@@ -545,6 +663,12 @@ private struct HomeQueryContent: View {
                 }
             }
         }
+        // 公告弹层收起来、或打开 App 后取到公告时纸条露出来；领到了、看过了就缩回去
+        .onChange(of: AnnouncementStore.shared.hint, initial: true) { _, hint in
+            withAnimation(HomeHintMotion.dismissal(reduceMotion: reduceMotion)) {
+                announcementHint = hint
+            }
+        }
         .task(id: isCalendarGuideDue) {
             guard isCalendarGuideDue else { return }
             await presentCalendarGuide()
@@ -581,7 +705,7 @@ private struct HomeQueryContent: View {
 // MARK: - 流水快捷操作
 
 extension HomeQueryContent {
-    /// 汇总框下面写哪一句：登错账号最先（付过钱的东西用不上），其次是礼包、罐子，最后是订阅；
+    /// 汇总框下面写哪一句：登错账号最先（付过钱的东西用不上），然后是公告送的礼物（会过期，别处也领不到）、刚弹出就划掉的公告、记账礼包、罐子，最后是订阅；
     /// 今明两天就要扣费的订阅排在它们前面。都没有时为 `nil`。
     ///
     /// 今天已经收起过一条时，只有今明两天就要扣费的还写，别的明天再写。
@@ -592,12 +716,14 @@ extension HomeQueryContent {
         let today = TransactionDay.encode(.now, calendar: environmentCalendar)
         guard !HomeHintDismissals.shared.isQuiet(on: today) else { return charge.map(HomeTopHint.subscription) }
         if let mismatch = accountMismatchHint(in: month, subscriptionHint: charge) { return .accountMismatch(mismatch) }
+        if let announcement = announcementTopHint(in: month, subscriptionHint: charge) { return announcement }
         if let gift = ledgerGiftHint(in: month, subscriptionHint: charge) { return .ledgerGift(gift) }
         if let jar = beanShelfHint(in: month, subscriptionHint: charge) { return .beanShelf(jar) }
         return charge.map(HomeTopHint.subscription)
     }
 
-    /// 点了那一句右边的「×」：收起它，当天不马上换一句出来。收起的只是提醒，礼包还在「每日签到」里，罐子还在豆架上。
+    /// 点了那一句右边的「×」：收起它，当天不马上换一句出来。收起的只是提醒，礼包还在「每日签到」里，罐子还在豆架上；
+    /// 公告送的礼物没有别的入口，只收起今天，明天再写，直到领到或结束；划掉的公告点了「×」就是不想看，不再写。
     ///
     /// - Parameter hint: 正写着的那一句。
     private func dismissTopHint(_ hint: HomeTopHint) {
@@ -607,6 +733,11 @@ extension HomeQueryContent {
             switch hint {
             case let .accountMismatch(mismatch):
                 HomeHintDismissals.shared.dismiss(mismatch, userID: authStore?.userID, today: today)
+            case .announcementGift:
+                HomeHintDismissals.shared.quiet(on: today)
+            case .announcement:
+                AnnouncementStore.shared.dismissHint()
+                HomeHintDismissals.shared.quiet(on: today)
             case let .ledgerGift(gift):
                 LedgerGiftHomeHint.dismiss(month: gift.checkInDate)
                 HomeHintDismissals.shared.quiet(on: today)
@@ -661,6 +792,20 @@ extension HomeQueryContent {
               !HomeHintDismissals.shared.isMuted(accountMismatch)
         else { return nil }
         return accountMismatch
+    }
+
+    /// 汇总框下面那一句「有一份礼物还没领」，或刚弹出就划掉的公告的标题：看的是本月才写；今天、明天要扣费的订阅更急，让它先写。
+    ///
+    /// - Parameters:
+    ///   - month: 正在看的月份。
+    ///   - subscriptionHint: 这时要写的订阅提示。
+    /// - Returns: 要写的那一句；没有或不该写时为 `nil`。
+    private func announcementTopHint(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> HomeTopHint? {
+        if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
+        guard let announcementHint,
+              month == HomeMonth.containing(.now, calendar: environmentCalendar, locale: locale)
+        else { return nil }
+        return announcementHint.gift == nil ? .announcement(title: announcementHint.title) : .announcementGift
     }
 
     /// 汇总框下面那一句「记账礼包到了」；看的是本月才写，写出来三天没开就不再写，礼包还在「每日签到」里等着。
@@ -808,7 +953,9 @@ extension HomeQueryContent {
                 for: $0, locale: locale, calendar: environmentCalendar, catalog: catalog
             )
         }
+        let previousLedgerID = previous?.smallLedgerID
         try LocalExpenseRepository(container: modelContext.container).update(draft)
+        SmallLedgerMoveNotice.announce(from: previousLedgerID, draft: draft, in: modelContext, locale: locale)
         let entry = HomeRecentEntryHighlight.Entry(
             id: draft.id,
             transactionDay: draft.transactionDay,
@@ -913,7 +1060,10 @@ extension HomeQueryContent {
     /// 小票是半屏的，滚上去的这一行露在小票上方。
     /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
     private func openWidgetQuickEditIfNeeded(animated: Bool) {
-        guard isVisible, let transactionID = widgetRouter.pendingQuickEdit else { return }
+        // 在单独算的小账本里的，日常里没有这一行：留给 `HomeView` 翻到那本再弹
+        guard isVisible, let transactionID = widgetRouter.pendingQuickEdit,
+              fetchTransaction(id: transactionID)?.isKeptApart != true
+        else { return }
         isCalendarGuidePresented = false
         monthMenu.close()
         // 年月滚轮开着时同样弹不出小票：先收起来，收完再回到这里
@@ -960,7 +1110,10 @@ extension HomeQueryContent {
     ///
     /// - Parameter animated: 是否带动画滚动；刚切过来时列表才出现，直接定位。
     private func locatePendingChangeIfNeeded(animated: Bool) {
-        guard isVisible, let change = voice.pendingLocate else { return }
+        // 在单独算的小账本里的，留给 `HomeView` 翻到那本再定位
+        guard isVisible, let change = voice.pendingLocate,
+              fetchTransaction(id: change.transactionID)?.isKeptApart != true
+        else { return }
         voice.pendingLocate = nil
         locate(change, animated: animated)
     }

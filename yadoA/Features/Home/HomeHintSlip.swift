@@ -5,6 +5,12 @@ enum HomeTopHint {
     /// 会员、点数或账本绑在另一个芽豆账号上。
     case accountMismatch(AccountMismatch)
 
+    /// 公告送的礼物弹过、还没领，见 `AnnouncementStore.hint`。
+    case announcementGift
+
+    /// 刚弹出就划掉的公告，写它的标题，见 `AnnouncementStore.hint`。
+    case announcement(title: String)
+
     /// 「记账礼包到了」。
     case ledgerGift(AICheckInGift)
 
@@ -17,6 +23,8 @@ enum HomeTopHint {
 
 /// 那一句提醒的内容，右边带「×」；平时写在汇总框底下的纸条上（`HomeHintSlip`），大字号时放回明细最上面，占整整一行。
 struct HomeTopHintRow: View {
+    @Environment(\.locale) private var locale
+
     /// 要写的那一句。
     let hint: HomeTopHint
 
@@ -28,6 +36,9 @@ struct HomeTopHintRow: View {
 
     /// 点了「会员绑在另一个账号」：打开说明。
     let onOpenAccountMismatch: (AccountMismatch) -> Void
+
+    /// 点了「有一份礼物还没领」或公告的标题：重新打开那条公告。
+    let onOpenAnnouncement: () -> Void
 
     /// 点了「记账礼包到了」：打开礼包。
     let onOpenLedgerGift: (AICheckInGift) -> Void
@@ -50,7 +61,7 @@ struct HomeTopHintRow: View {
         switch hint {
         case let .accountMismatch(mismatch):
             HomeActionHintRow(
-                titleKey: mismatch.titleKey,
+                title: AccountLocalization.string(mismatch.titleKey, locale: locale),
                 actionKey: "home.account_mismatch.view",
                 isCompact: isCompact,
                 onOpen: { onOpenAccountMismatch(mismatch) }
@@ -60,6 +71,30 @@ struct HomeTopHintRow: View {
                     .foregroundStyle(Color.primary)
             }
             .accessibilityIdentifier("home-account-mismatch")
+        case .announcementGift:
+            HomeGiftHintRow(
+                tier: .ledger,
+                titleKey: "announcement.gift.hint",
+                actionKey: "announcement.gift.claim",
+                isCompact: isCompact,
+                onOpen: onOpenAnnouncement
+            )
+            .accessibilityIdentifier("home-announcement-gift")
+        case let .announcement(title):
+            HomeActionHintRow(
+                title: title,
+                actionKey: "announcement.hint.view",
+                isCompact: isCompact,
+                // 标题最长 60 个字，纸条上只写一行，点开看全
+                titleLineLimit: isCompact ? 1 : nil,
+                onOpen: onOpenAnnouncement
+            ) {
+                // 和公告弹层顶上的红点一样，认得出是同一条
+                Circle()
+                    .fill(Color(.ledgerRed))
+                    .frame(width: 6, height: 6)
+            }
+            .accessibilityIdentifier("home-announcement")
         case let .ledgerGift(gift):
             LedgerGiftHomeHintRow(gift: gift, isCompact: isCompact) { onOpenLedgerGift(gift) }
         case let .beanShelf(hint):
@@ -77,9 +112,12 @@ struct HomeTopHintRow: View {
     }
 }
 
-/// 点开来办一件事的那一行，和豆架那一行一致：左边小图标、衬线字、右边带下划线的动作。
-struct HomeActionHintRow<Icon: View>: View {
+/// 有礼物可以拿的那一行：小礼盒，右边「开启」或「领取」。
+struct HomeGiftHintRow: View {
     @Environment(\.locale) private var locale
+
+    /// 礼盒画成哪一档的颜色。
+    let tier: AICheckInGiftTier
 
     /// 那一句话的文案键。
     let titleKey: String
@@ -87,8 +125,40 @@ struct HomeActionHintRow<Icon: View>: View {
     /// 右边那个词的文案键。
     let actionKey: String
 
+    /// 是否写在汇总框底下的纸条上：礼盒小一点，高度跟着文字走。
+    var isCompact = false
+
+    /// 点了这一行。
+    let onOpen: () -> Void
+
+    var body: some View {
+        HomeActionHintRow(
+            title: AccountLocalization.string(titleKey, locale: locale),
+            actionKey: actionKey,
+            isCompact: isCompact,
+            onOpen: onOpen
+        ) {
+            CheckInGiftBox(tier: tier)
+                .frame(width: isCompact ? 20 : 32, height: isCompact ? 20 : 32)
+        }
+    }
+}
+
+/// 点开来办一件事的那一行，和豆架那一行一致：左边小图标、衬线字、右边带下划线的动作。
+struct HomeActionHintRow<Icon: View>: View {
+    @Environment(\.locale) private var locale
+
+    /// 那一句话，已经是界面语言。
+    let title: String
+
+    /// 右边那个词的文案键。
+    let actionKey: String
+
     /// 是否写在汇总框底下的纸条上：高度跟着文字走。
     let isCompact: Bool
+
+    /// 那一句话最多写几行，写不下的省略；nil 时不限。
+    var titleLineLimit: Int?
 
     /// 点了这一行。
     let onOpen: () -> Void
@@ -100,12 +170,13 @@ struct HomeActionHintRow<Icon: View>: View {
         Button(action: onOpen) {
             HStack(spacing: 10) {
                 icon
-                Text(text(titleKey))
+                Text(title)
                     .font(.system(.subheadline, design: .serif, weight: .semibold))
                     .foregroundStyle(Color.primary)
+                    .lineLimit(titleLineLimit)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Text(text(actionKey))
+                Text(AccountLocalization.string(actionKey, locale: locale))
                     .font(.footnote)
                     .underline()
                     .foregroundStyle(.secondary)
@@ -115,12 +186,7 @@ struct HomeActionHintRow<Icon: View>: View {
             .contentShape(.interaction, Rectangle().inset(by: isCompact ? -12 : 0))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(text(titleKey))
-    }
-
-    /// 按应用当前语言解析文案。
-    private func text(_ key: String) -> String {
-        AccountLocalization.string(key, locale: locale)
+        .accessibilityLabel(title)
     }
 }
 
@@ -138,8 +204,14 @@ struct HomeHintSlip: View {
     static let innerPadding: CGFloat = 13
 
     var body: some View {
-        row
-            .padding(.horizontal, Self.innerPadding)
+        row.hintSlipPaper()
+    }
+}
+
+extension View {
+    /// 写在汇总框底下那张小纸条上：铺纸、描边、左右缩进。首页和小账本的页面共用。
+    func hintSlipPaper() -> some View {
+        padding(.horizontal, HomeHintSlip.innerPadding)
             // 上面多留一点：预算的豆子走到框底时有一半在框外，不压到字
             .padding(.top, 8)
             .padding(.bottom, 6)
@@ -152,7 +224,7 @@ struct HomeHintSlip: View {
                     style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round)
                 )
             }
-            .padding(.horizontal, Self.sideInset)
+            .padding(.horizontal, HomeHintSlip.sideInset)
     }
 }
 

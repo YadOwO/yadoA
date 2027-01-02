@@ -2,6 +2,7 @@ import Foundation
 
 /// 某个地区建账户时列出的机构：常用钱包、银行和信用卡发卡机构。
 ///
+/// 平时用 yado_ai 下发的名单（`AccountInstitutionCatalog`），这个文件里写着的是 App 自带的一份，从没取到过时兜底。
 /// 只决定「列出哪些」。模板本身（名称、图标）在 `AccountTemplate.all` 里统一登记，不随地区变：
 /// 账户靠模板编号找名称和图标，换了地区或出国以后，老账户照样显示原来的机构。
 struct AccountTemplateLineup: Sendable {
@@ -25,6 +26,11 @@ extension AccountTemplate {
     /// - Parameter region: 两位大写地区代码，通常取 `AppRegion.code`；取不到地区（`nil`）时和未定制的地区一样处理。
     /// - Returns: 该地区的机构列表。
     static func lineup(region: String?) -> AccountTemplateLineup {
+        AccountInstitutionCatalog.shared.lineup(region: region) ?? builtInLineup(region: region)
+    }
+
+    /// App 自带的某个地区的列表。
+    private static func builtInLineup(region: String?) -> AccountTemplateLineup {
         region.flatMap { regionLineups[$0] } ?? internationalLineup
     }
 
@@ -52,29 +58,38 @@ extension AccountTemplate {
         case .investment: return investments
         case .cash, .liability, .receivable, .customAsset: return []
         }
-        return (codes + [otherCode]).compactMap { template(id: "\(accountType.rawValue).\($0)") }
+        var templates = codes.compactMap { template(id: "\(accountType.rawValue).\($0)") }
+        // 当地有信用支付的才有「其他信用支付」，跟在它们后面
+        if let index = templates.lastIndex(where: { $0.isPayLater }) { templates.insert(otherPayLater, at: index + 1) }
+        if let other = template(id: "\(accountType.rawValue).\(otherCode)") { templates.append(other) }
+        return templates
     }
 
     // MARK: - 其他国家和地区
 
     /// 单独定了机构列表的地区，按「其他国家和地区」页的显示顺序：大陆在前，其余按计划上线的顺序。
-    static let customizedRegionCodes = ["CN", "HK", "TW", "US", "CA", "GB", "AU", "NZ", "SG", "JP", "KR"]
+    static var customizedRegionCodes: [String] {
+        AccountInstitutionCatalog.shared.regionCodes ?? builtInRegionCodes
+    }
 
-    /// 账户能挑别处机构的类型：银行、信用卡、钱包随地区变；投资账户各地一样，不用挑。
-    static let regionalAccountTypes: [AccountType] = [.virtualAccount, .debitCard, .creditCard]
+    /// App 自带的名单里单独定了列表的地区。
+    private static let builtInRegionCodes = ["CN", "HK", "TW", "US", "CA", "GB", "AU", "NZ", "SG", "JP", "KR"]
 
     /// 「其他国家和地区」页能选的地区：单独定了列表的地区，去掉手机所在的地区。
     ///
     /// 给在两个地方都有账户的人用，例如在美国生活、手里还有国内的招行卡和微信。
     /// - Parameters:
     ///   - region: 手机所在地区（`AppRegion.code`）；不在列表里时所有定了列表的地区都能选。
-    ///   - accountType: 只要能列出这种账户的地区；为 `nil` 时不限。不在 `regionalAccountTypes` 里的类型
+    ///   - categories: 只要能列出其中某一类账户的地区；默认不限。不在 `AccountCategory.regional` 里的分类
     ///     （例如投资账户）各地一样，返回空列表。
     /// - Returns: 按显示顺序排列的两位大写地区代码。
-    static func otherRegionCodes(excluding region: String?, accountType: AccountType? = nil) -> [String] {
-        if let accountType, !regionalAccountTypes.contains(accountType) { return [] }
+    static func otherRegionCodes(
+        excluding region: String?,
+        categories: [AccountCategory] = AccountCategory.regional
+    ) -> [String] {
+        let regional = categories.filter { AccountCategory.regional.contains($0) }
         return customizedRegionCodes.filter { code in
-            code != region && (accountType.map { !regionalTemplates(for: $0, region: code).isEmpty } ?? true)
+            code != region && regional.contains { !$0.regionalTemplates(region: code).isEmpty }
         }
     }
 
@@ -91,23 +106,22 @@ extension AccountTemplate {
         return name != key ? name : (locale.localizedString(forRegionCode: code) ?? code)
     }
 
-    /// 别的地区某个类型的机构，不含末尾的「其他」：本地区的列表里已经有「其他」，从别处挑时只列真实的机构。
-    ///
-    /// - Parameters:
-    ///   - accountType: 账户类型。
-    ///   - region: 两位大写地区代码。
-    /// - Returns: 按显示顺序排列的模板。
-    static func regionalTemplates(for accountType: AccountType, region: String) -> [AccountTemplate] {
-        templates(for: accountType, region: region).filter { $0.id != "\(accountType.rawValue).\(otherCode)" }
-    }
-
     // MARK: - 全部模板
 
-    /// 所有地区用到的模板，大陆的排在最前面。
+    /// 所有地区用到的模板：服务端下发的，加上只有 App 自带名单里才有的。
     ///
     /// 保存校验、按编号找名称和图标、语音建账户都查这里，不看当前地区：在哪个地区建的账户，换地区以后都要认得。
+    static var all: [AccountTemplate] {
+        let served = AccountInstitutionCatalog.shared.templates
+        guard !served.isEmpty else { return builtIn }
+        let servedIDs = Set(served.map(\.id))
+        return served + builtIn.filter { !servedIDs.contains($0.id) }
+    }
+
+    /// App 自带的模板，大陆的排在最前面；断网、第一次打开时靠它。
+    ///
     /// 已经发出去的模板编号只能加，不能删也不能改，否则老账户会丢图标、保存校验不过。
-    static let all: [AccountTemplate] = {
+    static let builtIn: [AccountTemplate] = {
         let mainland = banks(for: .debitCard) + creditInstitutions + virtualAccounts + investments
         let overseasBanks = overseasBankCodes.flatMap { code in
             [AccountType.debitCard, .creditCard].map { accountType in
@@ -152,17 +166,22 @@ extension AccountTemplate {
     /// 还没有官方 logo 的海外机构代码，显示通用图标。
     private static let overseasCodesWithoutLogo: Set<String> = []
 
-    /// 按编号查模板，不分地区。
+    /// 按编号查模板，不分地区；服务端下发的优先，没有时用 App 自带的。
     ///
     /// - Parameter id: 模板编号，例如 `debitCard.chase`。
     /// - Returns: 登记过的模板；不认识的编号为 `nil`。
     static func template(id: String) -> AccountTemplate? {
-        templatesByID[id]
+        AccountInstitutionCatalog.shared.template(id: id) ?? builtInTemplate(id: id)
     }
 
-    /// 模板编号到模板的索引，账户列表每一行都要查，避免逐个比较。
-    private static let templatesByID: [String: AccountTemplate] = Dictionary(
-        all.map { ($0.id, $0) },
+    /// 按编号查 App 自带的模板；自带的名单里没有时为 `nil`。
+    static func builtInTemplate(id: String) -> AccountTemplate? {
+        builtInByID[id]
+    }
+
+    /// 自带模板的编号到模板的索引，账户列表每一行都要查，避免逐个比较。
+    private static let builtInByID: [String: AccountTemplate] = Dictionary(
+        builtIn.map { ($0.id, $0) },
         uniquingKeysWith: { first, _ in first }
     )
 
@@ -215,11 +234,11 @@ extension AccountTemplate {
 
     // MARK: - 各地区列表
 
-    /// 中国大陆：沿用原来的列表和顺序。
+    /// 中国大陆。
     private static let mainlandLineup = AccountTemplateLineup(
         walletCodes: ["wechat", "alipay"],
         bankCodes: ["icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"],
-        creditCodes: ["huabei", "baitiao", "suning", "icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"]
+        creditCodes: ["huabei", "baitiao", "douyinyuefu", "meituanyuefu", "fenfu", "suning", "icbc", "ccb", "abc", "boc", "cmb", "bocom", "citic", "spdb", "ceb", "cgb"]
     )
 
     /// 没有单独定制的地区：只列跨国钱包，银行和信用卡选「其他」。

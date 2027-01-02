@@ -81,6 +81,10 @@ struct ScreenshotShortcutSetupView: View {
                         Task { await ScreenshotShortcutUITestFixture.invoke() }
                     }
                     .accessibilityIdentifier("screenshot-shortcut-test-invoke")
+                    Button("UITest screenshot in Daily") { SmallLedgerShelf.shared.noteEntryInDaily(.screenshot) }
+                        .accessibilityIdentifier("screenshot-shortcut-test-missed")
+                    Button("UITest widget entry") { WidgetLaunchRouter.shared.receive(.newEntry(categoryKey: nil)) }
+                        .accessibilityIdentifier("screenshot-shortcut-test-widget")
                 }
                 #endif
             }

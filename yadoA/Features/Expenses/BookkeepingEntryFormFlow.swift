@@ -38,6 +38,9 @@ protocol BookkeepingEntryFormFlow: ObservableObject {
     /// 退款之后实际花的钱；金额没填好、退的比付的多时为 `nil`。
     var formNetAmount: Decimal? { get }
 
+    /// 记到哪本小账本；`nil` 是日常。
+    var formSmallLedgerID: UUID? { get }
+
     /// 当前是否正在保存。
     var isSaving: Bool { get }
 
@@ -64,6 +67,9 @@ protocol BookkeepingEntryFormFlow: ObservableObject {
 
     /// 回填用户选中的账户。
     func selectFormAccount(id: UUID)
+
+    /// 换一本账；`nil` 是日常。
+    func selectSmallLedger(id: UUID?)
 
     /// 修改记账日期。
     func updateTransactionDate(_ date: Date)
@@ -113,6 +119,8 @@ extension DiningExpenseEntryFlow: BookkeepingEntryFormFlow {
 
     var formForeignCurrency: ForeignCurrencySelection? { draft.foreignCurrency }
 
+    var formSmallLedgerID: UUID? { draft.smallLedgerID }
+
     var isEntryRemoved: Bool { false }
 
     func selectFormAccount(id: UUID) {
@@ -148,6 +156,8 @@ extension DiningExpenseEditFlow: BookkeepingEntryFormFlow {
 
     var formNetAmount: Decimal? { draft.netAmount }
 
+    var formSmallLedgerID: UUID? { draft.smallLedgerID }
+
     var isEntryRemoved: Bool { isTransactionRemoved }
 
     func selectEntryType(_ entryType: BookkeepingEntryType) {
@@ -156,6 +166,10 @@ extension DiningExpenseEditFlow: BookkeepingEntryFormFlow {
 
     func selectFormAccount(id: UUID) {
         update { $0.accountID = id }
+    }
+
+    func selectSmallLedger(id: UUID?) {
+        update { $0.smallLedgerID = id }
     }
 
     func updateTransactionDate(_ date: Date) {

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import yadoA
 
 /// 验证公告：解析响应、谁能看到、弹几次、一次打开只弹一条、上报和补报、领礼物。
@@ -166,28 +167,186 @@ struct AnnouncementTests {
         #expect(await open(makeStore(newUserDefaults, version: "1.10"), api) == "下一个")
     }
 
-    @Test("没领的礼物隔天再提醒，一共三次；领到后不再弹")
-    func giftRemindsUntilClaimed() async throws {
+    @Test("礼物只弹一次；没领就关掉的收进小纸条，点纸条能再打开，领到后纸条收起")
+    func unclaimedGiftMovesToHint() async throws {
+        let defaults = try makeDefaults()
+        let store = makeStore(defaults)
+        let api = FakeAPI()
+        api.items = [Self.notice, Self.gift]
+        #expect(await open(store, api, userID: "u1") == "通知")
+        leave(store)
+        // 还没弹过的礼物不写在纸条上，先弹
+        #expect(store.hint == nil)
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        // 弹着的时候纸条先不出来
+        #expect(store.hint == nil)
+        leave(store)
+        #expect(store.hint?.id == Self.gift.id)
+
+        // 过几天、重启后都不再弹，纸条还在
+        let later = Self.now + 86_400 * 5
+        let restarted = makeStore(defaults)
+        #expect(restarted.hint == nil)
+        #expect(await open(restarted, api, userID: "u1", at: later) == nil)
+        #expect(restarted.hint?.id == Self.gift.id)
+
+        restarted.reopenHint()
+        let presented = try #require(restarted.presented)
+        restarted.markShown(presented, now: later)
+        #expect(presented.announcement.id == Self.gift.id)
+        #expect(restarted.hasPresentedThisVisit)
+        // 从纸条打开的，纸条留在原处
+        #expect(restarted.hint?.id == Self.gift.id)
+        let result = try await restarted.claim(presented)
+        #expect(result.points == 60)
+        #expect(restarted.hint == nil)
+        leave(restarted)
+        #expect(await open(restarted, api, userID: "u1", at: later + 86_400) == nil)
+        #expect(restarted.hint == nil)
+    }
+
+    @Test("服务器不再给的礼物，纸条跟着收起；换了账号各看各的")
+    func hintFollowsServerAndAccount() async throws {
         let store = makeStore(try makeDefaults())
         let api = FakeAPI()
         api.items = [Self.gift]
-        let day: TimeInterval = 24 * 60 * 60
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        store.presented = nil
+        #expect(store.hint?.id == Self.gift.id)
+
+        // 这次已经弹过，换账号不再弹；u2 没看过这份，纸条也不写
+        #expect(await open(store, api, userID: "u2") == nil)
+        #expect(store.hint == nil)
+        #expect(await open(store, api, userID: "u1") == nil)
+        #expect(store.hint?.id == Self.gift.id)
+
+        leave(store)
+        api.items = []
+        #expect(await open(store, api, userID: "u1", at: Self.now + 86_400) == nil)
+        #expect(store.hint == nil)
+    }
+
+    // MARK: - 刚弹出就划掉的
+
+    /// 弹出来过几秒关掉弹层。
+    private func close(_ store: AnnouncementStore, isSwiped: Bool, after seconds: TimeInterval, shownAt: Date? = nil) throws {
+        let presented = try #require(store.presented)
+        store.presented = nil
+        store.markClosed(presented, isSwiped: isSwiped, now: (shownAt ?? Self.now) + seconds)
+    }
+
+    @Test("很快就划掉的写在小纸条上，重启后还在；从纸条打开再怎么关都算看过")
+    func quickSwipeMovesToHint() async throws {
+        let defaults = try makeDefaults()
+        let store = makeStore(defaults)
+        let api = FakeAPI()
+        api.items = [Self.notice]
+        #expect(await open(store, api) == "通知")
+        #expect(store.hint == nil)
+        try close(store, isSwiped: true, after: 1.9)
+        #expect(store.hint?.id == Self.notice.id)
+
+        let later = Self.now + 86_400
+        let restarted = makeStore(defaults)
+        // 不再自己弹
+        #expect(await open(restarted, api, at: later) == nil)
+        #expect(restarted.hint?.id == Self.notice.id)
+        restarted.reopenHint()
+        restarted.markShown(try #require(restarted.presented), now: later)
+        // 弹着的时候纸条留在原处
+        #expect(restarted.hint?.id == Self.notice.id)
+        try close(restarted, isSwiped: true, after: 1, shownAt: later)
+        #expect(restarted.hint == nil)
+        #expect(await open(makeStore(defaults), api, at: later) == nil)
+    }
+
+    @Test("过了两秒才划掉的、点了按钮的（再快也算），不写在小纸条上")
+    func readAnnouncementLeavesNoHint() async throws {
+        for (isSwiped, seconds) in [(true, AnnouncementStore.quickSwipeLimit), (false, 0.3)] {
+            let store = makeStore(try makeDefaults())
+            let api = FakeAPI()
+            api.items = [Self.notice]
+            #expect(await open(store, api) == "通知")
+            try close(store, isSwiped: isSwiped, after: seconds)
+            #expect(store.hint == nil)
+        }
+    }
+
+    @Test("划掉的公告：点「×」不再写，满三天不再写，停用了跟着收起")
+    func swipedHintGoesAway() async throws {
+        let api = FakeAPI()
+        /// 弹出来、很快划掉，写在纸条上的一份状态。
+        func makeSwiped() async throws -> AnnouncementStore {
+            api.items = [Self.notice]
+            let store = makeStore(try makeDefaults())
+            #expect(await open(store, api) == "通知")
+            try close(store, isSwiped: true, after: 1)
+            store.endVisit()
+            #expect(store.hint != nil)
+            return store
+        }
+
+        let dismissed = try await makeSwiped()
+        dismissed.dismissHint()
+        #expect(dismissed.hint == nil)
+        #expect(await open(dismissed, api, at: Self.now + 86_400) == nil)
+        #expect(dismissed.hint == nil)
+
+        let expired = try await makeSwiped()
+        #expect(await open(expired, api, at: Self.now + AnnouncementStore.hintLifetime - 60) == nil)
+        #expect(expired.hint != nil)
+        #expect(await open(expired, api, at: Self.now + AnnouncementStore.hintLifetime + 60) == nil)
+        #expect(expired.hint == nil)
+
+        let stopped = try await makeSwiped()
+        api.items = []
+        #expect(await open(stopped, api, at: Self.now + 86_400) == nil)
+        #expect(stopped.hint == nil)
+    }
+
+    @Test("没领的礼物排在划掉的公告前面；礼物点「×」还留着")
+    func giftHintComesFirst() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.notice, Self.gift]
+        #expect(await open(store, api, userID: "u1") == "通知")
+        try close(store, isSwiped: true, after: 1)
+        store.endVisit()
+        #expect(await open(store, api, userID: "u1") == "礼物")
+        try close(store, isSwiped: true, after: 1)
+        #expect(store.hint?.id == Self.gift.id)
+        store.dismissHint()
+        #expect(store.hint?.id == Self.gift.id)
+
+        store.reopenHint()
+        _ = try await store.claim(try #require(store.presented))
+        store.presented = nil
+        #expect(store.hint?.id == Self.notice.id)
+    }
+
+    @Test("旧版本存的观看记录没有划掉的时刻，照样读得出来")
+    func readsOldRecords() throws {
+        let json = #"{"shownCount":1,"lastShownAt":0,"isFinished":true}"#
+        let record = try JSONDecoder().decode(AnnouncementStore.Record.self, from: Data(json.utf8))
+        #expect(record.swipedAt == nil)
+        #expect(record.isFinished)
+    }
+
+    @Test("没登录时从纸条点「登录后领取」：这个账号以前弹过也再弹一次")
+    func reopenedGiftShowsAfterSignIn() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.gift]
         #expect(await open(store, api, userID: "u1") == "礼物")
         leave(store)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day / 2) == nil)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day) == "礼物")
+        #expect(await open(store, api) == "礼物")
         leave(store)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day * 2) == "礼物")
-        leave(store)
-        #expect(await open(store, api, userID: "u1", at: Self.now + day * 3) == nil)
-
-        // 另一个账号各记各的；领到后就不再提醒
-        #expect(await open(store, api, userID: "u2", at: Self.now + day * 3) == "礼物")
-        let presented = try #require(store.presented)
-        let result = try await store.claim(presented)
-        #expect(result.points == 60)
-        leave(store)
-        #expect(await open(store, api, userID: "u2", at: Self.now + day * 9) == nil)
+        #expect(await open(store, api) == nil)
+        store.reopenHint()
+        #expect(store.presented != nil)
+        store.allowPresentingAfterSignIn()
+        store.presented = nil
+        #expect(await open(store, api, userID: "u1") == "礼物")
     }
 
     @Test("没登录时看过礼物，点「登录后领取」，登录后马上再弹")
@@ -276,6 +435,35 @@ struct AnnouncementTests {
         #expect(api.fetchCount == 3)
     }
 
+    @Test("礼物的视频和静态图没下到，下次检查时再下")
+    func retriesFailedGiftMedia() async throws {
+        let url = try #require(URL(string: "https://a.example/gift"))
+        let clip = Announcement.Clip(videoUrl: url, imageUrl: url)
+        let gift = Announcement(
+            id: UUID(),
+            kind: .gift,
+            title: "礼物",
+            media: Announcement.Media(light: clip, dark: nil),
+            gift: Announcement.Gift(points: 60, pointsValidDays: 30, membershipDays: 0)
+        )
+        var loadCount = 0
+        let store = AnnouncementStore(defaults: try makeDefaults(), currentVersion: "1.8", loadMedia: { _ -> AnnouncementMedia in
+            loadCount += 1
+            return loadCount == 1 ? AnnouncementMedia.none : AnnouncementMedia(image: UIImage())
+        })
+        store.rememberFirstVersion(isOnboardingCompleted: true)
+        let api = FakeAPI()
+        api.items = [gift]
+        #expect(await open(store, api) == "礼物")
+        leave(store)
+        #expect(await open(store, api) == nil)
+        // 预下载不用等，这里让它跑完
+        await settle()
+        store.reopenHint()
+        #expect(store.presented?.media.image != nil)
+        #expect(loadCount == 2)
+    }
+
     // MARK: - 领取和上报
 
     @Test("网络失败可以再领；已经结束的不再弹")
@@ -290,6 +478,8 @@ struct AnnouncementTests {
         api.claimError = .ended
         await #expect(throws: AnnouncementClaimError.ended) { try await store.claim(presented) }
         leave(store)
+        // 已经结束的也不留在纸条上
+        #expect(store.hint == nil)
         #expect(await open(store, api, userID: "u1", at: Self.now + 86_400 * 2) == nil)
     }
 
@@ -305,7 +495,7 @@ struct AnnouncementTests {
 
         api.isOnline = false
         let presented = try #require(store.presented)
-        store.report(.dismiss, for: presented)
+        store.report(.acknowledge, for: presented)
         await settle()
         leave(store)
         #expect(api.events == ["shown-guest"])
@@ -320,6 +510,19 @@ struct AnnouncementTests {
         #expect(api.events == ["shown-guest", "primary-user"])
     }
 
+    @Test("点「知道了」和划掉分开报，名字和 yado_hub 的一致")
+    func reportsHowItWasClosed() async throws {
+        let store = makeStore(try makeDefaults())
+        let api = FakeAPI()
+        api.items = [Self.notice]
+        #expect(await open(store, api) == "通知")
+        let presented = try #require(store.presented)
+        store.report(.acknowledge, for: presented)
+        store.report(.swipe, for: presented)
+        await settle()
+        #expect(api.events == ["shown-guest", "acknowledge-guest", "swipe-guest"])
+    }
+
     @Test("开发页预览不记看过、不上报、不真的领")
     func previewLeavesNoTrace() async throws {
         let store = makeStore(try makeDefaults())
@@ -329,7 +532,20 @@ struct AnnouncementTests {
         store.report(.primary, for: presented)
         let result = try await store.claim(presented)
         #expect(result.points == 60)
-        #expect(store.canShow(presented.announcement, userID: nil, now: Self.now))
+        #expect(store.canShow(presented.announcement, userID: nil))
+        #expect(store.hint == nil)
+
+        // 很快就划掉的示例也露出纸条，打开看过就收起
+        store.presented = nil
+        store.presentPreview(.previewFeature)
+        let feature = try #require(store.presented)
+        store.markShown(feature, now: Self.now)
+        try close(store, isSwiped: true, after: 1)
+        #expect(store.hint?.id == feature.id)
+        #expect(store.canShow(feature.announcement, userID: nil))
+        store.reopenHint()
+        try close(store, isSwiped: false, after: 1)
+        #expect(store.hint == nil)
     }
 
     @Test("到账的轻提示：点数只写单独送的；正在订阅的写天数先存着；只送会员时不提点数")

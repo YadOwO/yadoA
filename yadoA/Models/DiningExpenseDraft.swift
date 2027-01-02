@@ -50,6 +50,9 @@ struct DiningExpenseDraft: Hashable, Sendable {
     /// 允许为空的备注原始值。
     var note: String
 
+    /// 记到哪本小账本；`nil` 是日常。
+    var smallLedgerID: UUID?
+
     /// 创建收支草稿。
     ///
     /// - Parameters:
@@ -63,6 +66,7 @@ struct DiningExpenseDraft: Hashable, Sendable {
     ///   - note: 允许为空的备注。
     ///   - foreignCurrency: 选的外币和汇率，默认按主货币记。
     ///   - refundedAmount: 退回来的金额，默认没有退款。
+    ///   - smallLedgerID: 记到哪本小账本，默认日常。
     init(
         id: UUID = UUID(),
         accountID: UUID? = nil,
@@ -73,8 +77,10 @@ struct DiningExpenseDraft: Hashable, Sendable {
         transactionDay: Int,
         note: String = "",
         foreignCurrency: ForeignCurrencySelection? = nil,
-        refundedAmount: Decimal? = nil
+        refundedAmount: Decimal? = nil,
+        smallLedgerID: UUID? = nil
     ) {
+        self.smallLedgerID = smallLedgerID
         self.refundedAmount = refundedAmount
         self.id = id
         self.accountID = accountID
@@ -87,7 +93,7 @@ struct DiningExpenseDraft: Hashable, Sendable {
         self.foreignCurrency = foreignCurrency
     }
 
-    /// 以一笔已有收支为模板创建“再记一笔”的新草稿：沿用方向、分类、金额、账户和备注，日期改为指定日期。
+    /// 以一笔已有收支为模板创建“再记一笔”的新草稿：沿用方向、分类、金额、账户、备注和所在的账本，日期改为指定日期。
     ///
     /// - Parameters:
     ///   - transaction: 作为模板的流水；不是合法收支时返回 `nil`。
@@ -119,7 +125,8 @@ struct DiningExpenseDraft: Hashable, Sendable {
             transactionDay: transactionDay,
             note: source.note,
             // 沿用原来的币种，但汇率留空：新的一笔要用现在的汇率，由记账页从本机汇率补上
-            foreignCurrency: source.foreignCurrency.map { ForeignCurrencySelection(currencyCode: $0.currencyCode, rate: nil) }
+            foreignCurrency: source.foreignCurrency.map { ForeignCurrencySelection(currencyCode: $0.currencyCode, rate: nil) },
+            smallLedgerID: source.smallLedgerID
         )
     }
 
@@ -218,6 +225,8 @@ extension AccountTransaction {
             )
         }
         transaction.setForeignAmount(draft.foreignAmount)
+        // 只是带给仓库的意愿，写入时由 `ModelContext.assign(_:toSmallLedger:)` 核对并建立归属
+        transaction.smallLedgerID = draft.smallLedgerID
         return transaction
     }
 }

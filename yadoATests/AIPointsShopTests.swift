@@ -855,6 +855,39 @@ struct AIPointsShopTests {
         #expect(shop.pointValue == nil)
     }
 
+    @Test("商品没取到时记下原因：服务端失败、App Store 一个商品都没给都算；取到了、没开放购买、退出登录后清掉")
+    func recordsLoadFailure() async {
+        let api = FakeStoreAPI()
+        let storeKit = FakeStoreKit()
+        var userID: String? = "user-1"
+        let shop = AIPointsShop(api: api, storeKit: storeKit, currentUserID: { userID })
+
+        api.catalogResults = [.failure(.network)]
+        await shop.refresh()
+        #expect(shop.loadFailure == .network)
+
+        api.catalogResults = [.success(Self.catalog(["p60"]))]
+        await shop.refresh()
+        #expect(shop.offers.isEmpty)
+        #expect(shop.loadFailure == .serviceUnavailable)
+
+        storeKit.products = [Self.product("p60")]
+        await shop.refresh()
+        #expect(shop.offers.map(\.id) == ["p60"])
+        #expect(shop.loadFailure == nil)
+
+        api.catalogResults = [.success(AIStoreCatalog(isEnabled: false, appAccountToken: nil, items: []))]
+        await shop.refresh()
+        #expect(shop.loadFailure == nil)
+
+        api.catalogResults = [.failure(.upgradeRequired)]
+        await shop.refresh()
+        #expect(shop.loadFailure == .upgradeRequired)
+        userID = nil
+        await shop.refresh()
+        #expect(shop.loadFailure == nil)
+    }
+
     @Test("refreshIfNeeded：没加载过时加载，加载失败下次再试，成功后不再查询商品列表，换账号后重新加载")
     func refreshesOnlyWhenNeeded() async {
         let api = FakeStoreAPI()

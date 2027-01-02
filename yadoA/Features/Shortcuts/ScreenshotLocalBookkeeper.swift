@@ -43,6 +43,7 @@ enum ScreenshotLocalBookkeeper {
     ///   - accountID: 用户选的账户；为 nil 时按付款方式对。
     ///   - wallet: 看颜色认出的钱包；页面没写付款方式时记到它的账户，仍算猜的（付的可能是里面绑的卡）。
     ///   - onlyIfCertain: 是不是样样有依据才记；为 true 时有一项拿不准就不记，返回 `uncertain`。
+    ///   - ledger: 记到哪本；那本已经不在时记到日常。
     ///   - habits: 「记住的习惯」；用户选了账户时记住这种付款方式，没选的记着是怎么定的，以后改了就跟着学。
     ///   - container: 账本容器。
     ///   - locale: 文案语言。
@@ -55,6 +56,7 @@ enum ScreenshotLocalBookkeeper {
         accountID: UUID? = nil,
         wallet: ScreenshotWallet? = nil,
         onlyIfCertain: Bool = false,
+        ledger: VoiceLedgerTarget = .daily,
         habits: BookkeepingHabitStore,
         container: ModelContainer,
         locale: Locale,
@@ -138,13 +140,14 @@ enum ScreenshotLocalBookkeeper {
         // 微信、支付宝页面上的金额是人民币；账本不是人民币时交给执行器按汇率换算。用户自己填的已经是账本币种
         if typedAmount == nil, currencyCode != "CNY" { input.currency = "CNY" }
 
-        let executor = VoiceToolExecutor(
+        var executor = VoiceToolExecutor(
             container: container,
             locale: locale,
             calendar: calendar,
             currencyCode: currencyCode,
             now: { now }
         )
+        executor.ledger = ledger
         let (output, change) = executor.create(input)
         if let change {
             let categoryHabit = category.habitID.map {

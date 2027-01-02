@@ -201,6 +201,17 @@ struct ScreenshotLocalRecognitionTests {
             #expect(decide(payment).method == payment)
         }
 
+        // 信用支付只认它自己的账户：没有「微信分付」时不记到微信，先问要不要添加
+        let fenfu = ScreenshotAccountCandidate(id: UUID(), name: "微信分付", templateID: "creditCard.fenfu")
+        let meituan = ScreenshotAccountCandidate(id: UUID(), name: "Meituan Pay Later", templateID: "creditCard.meituanyuefu")
+        #expect(decide("分付", all + [fenfu]).accountID == fenfu.id)
+        #expect(decide("微信分付").pending?.newAccount?.templateIDs == ["creditCard.fenfu"])
+        #expect(decide("美团月付", all + [meituan]).accountID == meituan.id)
+        #expect(decide("抖音月付").pending?.newAccount?.templateIDs == ["creditCard.douyinyuefu"])
+        // 用户自己起名、建成别的类型的也认
+        let loan = ScreenshotAccountCandidate(id: UUID(), name: "我的抖音月付")
+        #expect(decide("抖音月付", all + [loan]).accountID == loan.id)
+
         // 对得上好几个的挑最像的，算猜的；没填尾号的卡就当是它，卡种不一样的是另一张卡
         #expect(decide("招商银行").isGuessed)
         #expect(!decide("招商银行").hasEvidence)

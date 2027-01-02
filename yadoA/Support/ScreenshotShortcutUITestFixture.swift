@@ -30,7 +30,7 @@ enum ScreenshotShortcutUITestFixture {
     /// 这里直接交给根路由（打开 App 这一步只能由系统完成）；测试错误必须显式失败。
     static func invoke() async {
         do {
-            try ScreenshotBookkeepingRouter.shared.receive(imageData())
+            try ScreenshotBookkeepingRouter.shared.receive(imageData(), ledger: SmallLedgerShelf.shared.elsewhereTarget)
         } catch {
             fatalError("Unable to invoke screenshot test intent: \(error)")
         }

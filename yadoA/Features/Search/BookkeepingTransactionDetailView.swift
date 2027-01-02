@@ -40,7 +40,11 @@ struct BookkeepingTransactionDetailView: View {
                             for: $0, locale: locale, calendar: calendar, catalog: currentCatalog()
                         )
                     }
+                    let previousLedgerID = transaction(id: updatedDraft.id)?.smallLedgerID
                     try LocalExpenseRepository(container: modelContext.container).update(updatedDraft)
+                    SmallLedgerMoveNotice.announce(
+                        from: previousLedgerID, draft: updatedDraft, in: modelContext, locale: locale
+                    )
                     queryRefreshToken = UUID()
                     // 日期改到别的月份时首页会跟着切过去。
                     HomeRecentEntryHighlight.shared.mark(

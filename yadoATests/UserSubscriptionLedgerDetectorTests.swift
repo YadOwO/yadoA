@@ -281,6 +281,10 @@ struct UserSubscriptionLedgerDetectorTests {
         #expect(guess("腾讯视频", "virtualAccount.wechat", .virtualAccount) == .wechat)
         #expect(guess("Netflix", "creditCard.cmb", .creditCard) == .card)
         #expect(guess("Netflix", nil, .cash) == .other)
+        #expect(guess("爱奇艺", "creditCard.fenfu", .creditCard) == .wechat)
+        #expect(guess("爱奇艺", "creditCard.douyinyuefu", .creditCard) == .other)
+        #expect(guess("爱奇艺", "creditCard.baitiao", .creditCard) == .other)
+        #expect(guess("爱奇艺", "creditCard.otherpaylater", .creditCard) == .other)
     }
 
     @Test("「新」字：第一次出现起 30 天内显示，用过就不显示")

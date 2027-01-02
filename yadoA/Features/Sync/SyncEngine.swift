@@ -43,7 +43,8 @@ final class SyncEngine {
     ///
     /// 3：新增每月预算（`SyncEntityType.budget`）。
     /// 4：流水加退款金额。旧版本会跳过全额退款（金额为 0）的流水、读不到退款金额，升级后全量拉一次补回来。
-    static let currentSchemaVersion = 4
+    /// 5：多账本，新增小账本和流水的归属（`SyncEntityType.smallLedger`、`.smallLedgerLink`）。
+    static let currentSchemaVersion = 5
 
     /// 本地修改后等待多久再同步，合并连续的保存。
     static let localChangeDebounce: Duration = .seconds(2)

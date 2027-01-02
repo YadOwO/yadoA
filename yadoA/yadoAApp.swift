@@ -303,6 +303,8 @@ struct yadoAApp: App {
             .environment(seriesCatalog)
             .environment(dataLinks)
             .environment(appLock)
+            // 灵动岛下面的落款，截屏时才看得到；挂在显示偏好里面，名字才跟着 App 内选的语言走
+            .background { IslandSignatureHost() }
             .modifier(AppDisplayPreferencesModifier())
             // 付了款还没入账的交易：启动时开始监听交易更新，并在启动和每次换账号登录后补传
             // 会员交易也从这里来（例如系统弹出的回归优惠里开通的），上传后马上重新判断会员，不等回到前台；

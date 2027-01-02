@@ -392,7 +392,7 @@ struct BookkeepingSearchView: View {
         defer { withExtendedLifetime(context) {} }
         // 只用于展示的常用分类：读不出来时继续用最近一批的结果
         guard let transactions = try? context.fetch(
-            AccountTransaction.bookkeepingEntriesDescriptor(from: Int.min, through: Int.max)
+            AccountTransaction.bookkeepingEntriesDescriptor(from: Int.min, through: Int.max, includesKeptApart: true)
         ),
         let categories = try? context.fetch(FetchDescriptor<BookkeepingCategory>())
         else { return }

@@ -125,23 +125,23 @@ struct AccountCreationView: View {
                         .accessibilityIdentifier("account-creation-featured-\(template.id)")
                     }
 
-                    ForEach(AccountType.allCases) { accountType in
-                        NavigationLink(value: accountType.nextRoute(region: region)) {
+                    ForEach(AccountCategory.allCases.filter { $0.isAvailable(region: region) }) { category in
+                        NavigationLink(value: category.nextRoute(region: region)) {
                             HStack(spacing: 12) {
-                                AccountTypeRow(accountType: accountType, region: region)
+                                AccountCategoryRow(category: category, region: region)
                                 Spacer(minLength: 8)
                                 LedgerChevron()
                             }
                             .ledgerCardRow()
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("account-creation-type-\(accountType.rawValue)")
+                        .accessibilityIdentifier("account-creation-type-\(category.rawValue)")
                     }
                 }
 
                 // 在两个地方都有账户的人（例如在国外生活、还有国内的卡和微信）从这里挑别处的银行、钱包
                 LedgerCard(seed: 131) {
-                    OtherRegionsLink(accountType: nil)
+                    OtherRegionsLink(category: nil)
                 }
             }
             .navigationTitle(AccountLocalization.string("account.creation.title", locale: locale))
@@ -164,14 +164,14 @@ struct AccountCreationView: View {
     @ViewBuilder
     private func destination(for route: AccountCreationRoute) -> some View {
         switch route {
-        case let .templates(accountType):
-            AccountTemplateListView(accountType: accountType, region: region)
+        case let .templates(category):
+            AccountTemplateListView(category: category, region: region)
         case let .form(accountType, template):
             formView(accountType: accountType, template: template)
-        case let .regions(accountType):
-            AccountRegionPickerView(accountType: accountType, currentRegion: region)
-        case let .regionTemplates(code, accountType):
-            AccountRegionTemplatesView(region: code, accountType: accountType)
+        case let .regions(category):
+            AccountRegionPickerView(category: category, currentRegion: region)
+        case let .regionTemplates(code, category):
+            AccountRegionTemplatesView(region: code, category: category)
         case let .regionForm(template, code):
             formView(
                 accountType: template.accountType,
@@ -213,32 +213,32 @@ struct AccountCreationView: View {
 }
 
 private enum AccountCreationRoute: Hashable {
-    case templates(AccountType)
+    case templates(AccountCategory)
     case form(AccountType, AccountTemplate?)
 
-    /// 选别的国家或地区；带类型时只列能建这种账户的地区，为 `nil` 时钱包、银行、信用卡都看。
-    case regions(AccountType?)
+    /// 选别的国家或地区；带分类时只列能建这种账户的地区，为 `nil` 时钱包、银行、信用卡、信用支付都看。
+    case regions(AccountCategory?)
 
-    /// 某个地区的机构（地区代码、类型）；类型为 `nil` 时按钱包、储蓄卡、信用卡分组列出。
-    case regionTemplates(String, AccountType?)
+    /// 某个地区的机构（地区代码、分类）；分类为 `nil` 时按钱包、储蓄卡、信用卡、信用支付分组列出。
+    case regionTemplates(String, AccountCategory?)
 
     /// 用别的地区的机构建账户，币种按那个地区的货币预填。
     case regionForm(AccountTemplate, region: String)
 }
 
-private extension AccountType {
-    /// 点了某个类型之后去哪：不用选机构的直接进表单；该地区只有「其他」一个机构时也直接带上它进表单，不列只有一行的列表。
+private extension AccountCategory {
+    /// 点了某个分类之后去哪：不用选机构的直接进表单；该地区只有「其他」一个机构时也直接带上它进表单，不列只有一行的列表。
     ///
     /// - Parameter region: 两位大写地区代码。
     /// - Returns: 下一个页面。
     func nextRoute(region: String?) -> AccountCreationRoute {
-        if let directCreationTemplate {
-            return .form(self, directCreationTemplate)
+        if let template = accountType.directCreationTemplate {
+            return .form(accountType, template)
         }
-        guard requiresTemplateSelection else { return .form(self, nil) }
+        guard accountType.requiresTemplateSelection else { return .form(accountType, nil) }
         let templates = self.templates(region: region)
         if templates.count == 1, let onlyTemplate = templates.first {
-            return .form(self, onlyTemplate)
+            return .form(accountType, onlyTemplate)
         }
         return .templates(self)
     }
@@ -248,27 +248,27 @@ private extension AccountType {
     AccountCreationView(save: { _ in })
 }
 
-private struct AccountTypeRow: View {
+private struct AccountCategoryRow: View {
     @Environment(\.locale) private var locale
-    let accountType: AccountType
+    let category: AccountCategory
 
-    /// 按哪个地区写类型说明。
+    /// 按哪个地区写分类说明。
     let region: String?
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(accountType.title(locale: locale))
+                Text(category.title(locale: locale))
 
-                if let subtitle = accountType.subtitle(locale: locale, region: region) {
+                if let subtitle = category.subtitle(locale: locale, region: region) {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
         } icon: {
-            Image(systemName: accountType.symbolName)
-                .foregroundStyle(accountType.tint)
+            Image(systemName: category.symbolName)
+                .foregroundStyle(category.tint)
         }
         .padding(.vertical, 4)
     }
@@ -293,7 +293,7 @@ private struct FeaturedTemplateRow: View {
 
 private struct AccountTemplateListView: View {
     @Environment(\.locale) private var locale
-    let accountType: AccountType
+    let category: AccountCategory
 
     /// 列出哪个地区的机构。
     let region: String?
@@ -301,8 +301,8 @@ private struct AccountTemplateListView: View {
     var body: some View {
         LedgerFormPage {
             LedgerCard(seed: 112) {
-                ForEach(accountType.templates(region: region)) { template in
-                    NavigationLink(value: AccountCreationRoute.form(accountType, template)) {
+                ForEach(category.templates(region: region)) { template in
+                    NavigationLink(value: AccountCreationRoute.form(template.accountType, template)) {
                         HStack(spacing: 12) {
                             AccountTemplateIcon(template: template)
                             Text(template.name(locale: locale))
@@ -317,16 +317,16 @@ private struct AccountTemplateListView: View {
             }
 
             // 本地没有的银行（例如在国外还用着国内的卡）去别的地区挑
-            if !AccountTemplate.otherRegionCodes(excluding: region, accountType: accountType).isEmpty {
+            if !AccountTemplate.otherRegionCodes(excluding: region, categories: [category]).isEmpty {
                 LedgerCard(seed: 132) {
-                    OtherRegionsLink(accountType: accountType)
+                    OtherRegionsLink(category: category)
                 }
             }
         }
         .navigationTitle(
             AccountLocalization.formatted(
                 "account.creation.navigation.title_format",
-                value: accountType.title(locale: locale),
+                value: category.title(locale: locale),
                 locale: locale
             )
         )
@@ -337,17 +337,17 @@ private struct AccountTemplateListView: View {
 private struct OtherRegionsLink: View {
     @Environment(\.locale) private var locale
 
-    /// 只看这一类机构；为 `nil` 时（新建账户首页）钱包、银行、信用卡都看，并多一行说明。
-    let accountType: AccountType?
+    /// 只看这一类机构；为 `nil` 时（新建账户首页）钱包、银行、信用卡、信用支付都看，并多一行说明。
+    let category: AccountCategory?
 
     var body: some View {
-        NavigationLink(value: AccountCreationRoute.regions(accountType)) {
+        NavigationLink(value: AccountCreationRoute.regions(category)) {
             HStack(spacing: 12) {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AccountLocalization.string("account.creation.other_regions", locale: locale))
 
-                        if accountType == nil {
+                        if category == nil {
                             Text(AccountLocalization.string("account.creation.other_regions.subtitle", locale: locale))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -373,16 +373,23 @@ private struct AccountRegionPickerView: View {
     @Environment(\.locale) private var locale
 
     /// 只列能建这种账户的地区；为 `nil` 时不限。
-    let accountType: AccountType?
+    let category: AccountCategory?
 
     /// 手机所在地区（`AppRegion.code`）。
     let currentRegion: String?
 
+    /// 要列出的地区。
+    private var regionCodes: [String] {
+        AccountTemplate.otherRegionCodes(
+            excluding: currentRegion, categories: category.map { [$0] } ?? AccountCategory.regional
+        )
+    }
+
     var body: some View {
         LedgerFormPage {
             LedgerCard(seed: 133) {
-                ForEach(AccountTemplate.otherRegionCodes(excluding: currentRegion, accountType: accountType), id: \.self) { code in
-                    NavigationLink(value: AccountCreationRoute.regionTemplates(code, accountType)) {
+                ForEach(regionCodes, id: \.self) { code in
+                    NavigationLink(value: AccountCreationRoute.regionTemplates(code, category)) {
                         HStack(spacing: 12) {
                             Text(AccountTemplate.regionName(code, locale: locale))
                             Spacer(minLength: 8)
@@ -406,28 +413,28 @@ private struct AccountRegionTemplatesView: View {
     /// 两位大写地区代码。
     let region: String
 
-    /// 只列这一类；为 `nil` 时钱包、储蓄卡、信用卡分组列出，各组带小标题。
-    let accountType: AccountType?
+    /// 只列这一类；为 `nil` 时钱包、储蓄卡、信用卡、信用支付分组列出，各组带小标题。
+    let category: AccountCategory?
 
-    private var accountTypes: [AccountType] {
-        accountType.map { [$0] } ?? AccountTemplate.regionalAccountTypes
+    private var categories: [AccountCategory] {
+        category.map { [$0] } ?? AccountCategory.regional
     }
 
     var body: some View {
         LedgerFormPage {
-            ForEach(accountTypes) { type in
-                let templates = AccountTemplate.regionalTemplates(for: type, region: region)
+            ForEach(categories) { item in
+                let templates = item.regionalTemplates(region: region)
                 if !templates.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        if accountType == nil {
-                            Text(type.title(locale: locale))
+                        if category == nil {
+                            Text(item.title(locale: locale))
                                 .font(.system(.subheadline, design: .serif, weight: .medium))
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 6)
                                 .accessibilityAddTraits(.isHeader)
                         }
 
-                        LedgerCard(seed: type.rawValue.handDrawnSeed) {
+                        LedgerCard(seed: item.rawValue.handDrawnSeed) {
                             ForEach(templates) { template in
                                 NavigationLink(value: AccountCreationRoute.regionForm(template, region: region)) {
                                     HStack(spacing: 12) {
@@ -459,8 +466,10 @@ struct AccountTemplateIcon: View {
 
     var body: some View {
         Group {
-            if let brandImageName = template.brandImageName {
-                Image(brandImageName)
+            if let brandImage = AccountInstitutionCatalog.shared.brandImage(
+                named: template.brandImageName, logoFile: template.logoFile
+            ) {
+                brandImage
                     .resizable()
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -559,7 +568,7 @@ private struct AccountFormView: View {
                     }
                 }
 
-                if flow.draft.accountType.showsEditableName {
+                if flow.draft.allowsCustomName {
                     LedgerFormRow(title: text("account.creation.field.name")) {
                         TextField(
                             text("account.creation.field.name"),
@@ -571,7 +580,7 @@ private struct AccountFormView: View {
                     }
                 }
 
-                if flow.draft.accountType.showsLastFourDigits {
+                if flow.draft.showsLastFourDigits {
                     LedgerFormRow(title: text("account.detail.last_four_digits")) {
                         AccountLastFourDigitsField(
                             locale: locale,

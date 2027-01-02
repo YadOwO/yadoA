@@ -52,6 +52,10 @@ enum SyncPayloadCoder {
             (.subscription, subscription.id)
         case let budget as SpendingBudget:
             (.budget, budget.id)
+        case let ledger as SmallLedger:
+            (.smallLedger, ledger.id)
+        case let link as SmallLedgerLink:
+            (.smallLedgerLink, link.id)
         default:
             nil
         }
@@ -78,6 +82,10 @@ enum SyncPayloadCoder {
             return try makeRecord(.subscription, id: subscription.id, dto: BackupSubscription(subscription))
         case let budget as SpendingBudget:
             return try makeRecord(.budget, id: budget.id, dto: BackupBudget(budget))
+        case let ledger as SmallLedger:
+            return try makeRecord(.smallLedger, id: ledger.id, dto: BackupSmallLedger(ledger))
+        case let link as SmallLedgerLink:
+            return try makeRecord(.smallLedgerLink, id: link.id, dto: BackupSmallLedgerLink(link))
         default:
             return nil
         }

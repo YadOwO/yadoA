@@ -425,6 +425,65 @@ struct ScreenshotAskTests {
         #expect(answers.asked.count == 1)
     }
 
+    // MARK: - 多账本
+
+    @Test("指定了小账本（现在没有入口这样传）：记到那本，问过收支再改也还在那本，提示里写明；两种识别方式、自己填金额都一样")
+    func recordsIntoOpenLedger() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertAccount("微信", template: "virtualAccount.wechat")
+        let tripID = try LocalSmallLedgerRepository(container: fixture.container.modelContainer)
+            .create(name: "日本旅行", countsInMonth: false)
+        let trip = VoiceLedgerTarget(id: tripID, name: "日本旅行", isMentioned: true)
+        let line = AccountLocalization.formatted("shortcut.screenshot.auto.ledger", value: "日本旅行", locale: locale)
+        let income = text("bookkeeping.entry.type.income")
+        let salary = try #require(categoryTitle(.income, IncomeCategory.salary.rawValue))
+
+        let asked = try await fixture.record(
+            Self.unsignedBill, ledger: trip, answers: ScriptedAnswers([.choice(income), .choice(salary)])
+        )
+        #expect(try fixture.recordedTransaction(asked).transactionType == .income)
+        #expect(try fixture.recordedTransaction(asked).smallLedgerID == tripID)
+        #expect(message(asked).contains(line))
+
+        // 交给 AI 的开关开着、本机样样认得准的
+        _ = try fixture.insertAccount("招商银行", template: "creditCard.cmb", type: .creditCard, lastFour: "4412")
+        let certain = try await fixture.record(
+            ScreenshotLocalRecognitionTests.alipayMeituan, color: .systemRed, mode: .ai, ledger: trip,
+            answers: ScriptedAnswers([])
+        )
+        #expect(try fixture.recordedTransaction(certain).smallLedgerID == tripID)
+        #expect(message(certain).contains(line))
+
+        let other = try #require(categoryTitle(.expense, BookkeepingCategoryKey.other))
+        let wallet = try #require(ScreenshotLocalBookkeeper.accountCandidates(
+            in: fixture.container.modelContainer, locale: locale
+        ).first?.name)
+        let typed = try await fixture.record([], color: .systemYellow, ledger: trip, answers: ScriptedAnswers([
+            .choice(text("shortcut.screenshot.ask.type_amount")), .amount(30), .choice(wallet), .choice(other),
+        ]))
+        #expect(try fixture.recordedTransaction(typed).smallLedgerID == tripID)
+    }
+
+    @Test("那本刚在别处删了：记到日常，提示写日常；没指定时记到日常，提示里没有这一句")
+    func recordsIntoDailyWhenLedgerIsGone() async throws {
+        let fixture = try Fixture()
+        _ = try fixture.insertAccount("招商银行", template: "creditCard.cmb", type: .creditCard, lastFour: "4412")
+        let gone = VoiceLedgerTarget(id: UUID(), name: "日本旅行", isMentioned: true)
+        let page = ScreenshotLocalRecognitionTests.alipayMeituan
+        let daily = AccountLocalization.formatted(
+            "shortcut.screenshot.auto.ledger", value: text("smallLedger.daily"), locale: locale
+        )
+
+        let outcome = try await fixture.record(page, ledger: gone, answers: ScriptedAnswers([]))
+        #expect(try fixture.recordedTransaction(outcome).smallLedgerID == nil)
+        #expect(message(outcome).contains(daily))
+        #expect(!message(outcome).contains("日本旅行"))
+
+        let plain = try await fixture.record(page, color: .systemRed, answers: ScriptedAnswers([]))
+        #expect(try fixture.recordedTransaction(plain).smallLedgerID == nil)
+        #expect(!message(plain).contains(daily))
+    }
+
     // MARK: - 弹窗
 
     @Test("弹窗弹不出来：一律改为打开 App 手动记，不会没有下文；分类弹不出来时这笔照样在")
@@ -498,6 +557,7 @@ struct ScreenshotAskTests {
             _ lines: [ScreenshotTextLine],
             color: UIColor = .white,
             mode: ScreenshotRecognitionMode = .onDevice,
+            ledger: VoiceLedgerTarget = .daily,
             answers: ScriptedAnswers
         ) async throws -> ScreenshotAutoBookkeepingOutcome {
             try await ScreenshotAutoBookkeeper.record(
@@ -507,6 +567,7 @@ struct ScreenshotAskTests {
                 mode: mode,
                 asker: answers.asker,
                 habits: habits,
+                ledger: ledger,
                 openContainer: { container },
                 recognizeText: { _ in lines }
             )

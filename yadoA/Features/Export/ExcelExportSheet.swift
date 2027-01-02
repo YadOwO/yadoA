@@ -1,6 +1,7 @@
+import SwiftData
 import SwiftUI
 
-/// 「导出为 Excel」弹层：一页选时间范围（全部 / 今年 / 自定义），下面一行说表格里有什么，底部「导出」。
+/// 「导出为 Excel」弹层：一页选时间范围（全部 / 今年 / 自定义），建过小账本的再选导出哪本，下面一行说表格里有什么，底部「导出」。
 ///
 /// 点「导出」后在后台生成表格，好了直接弹系统分享面板（存到「文件」、发给别人都行）；
 /// 分享真正完成（不是取消）后弹层跟着关掉，并通过 `onExported` 告诉入口，由设置页弹「已导出」轻提示。导出失败时弹提示，可以重试。
@@ -14,6 +15,12 @@ struct ExcelExportSheet: View {
 
     /// 分享真正完成、弹层要关掉时调用一次。
     let onExported: () -> Void
+
+    /// 全部小账本，先建的在前；一本都没有时不显示「账本」这一行。
+    @Query(sort: \SmallLedger.createdAt) private var smallLedgers: [SmallLedger]
+
+    /// 选的账本，默认全部；读的时候用 `ledger`。
+    @State private var pickedLedger: ExcelExportLedger = .all
 
     /// 选的时间范围，默认全部。
     @State private var rangeOption: ExcelExportRangeOption = .all
@@ -65,8 +72,8 @@ struct ExcelExportSheet: View {
         // 内容不多，先停在半屏；选了自定义日期也放得下，想看全可以往上拉
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(flow.isPreparing)
-        .task(id: range) {
-            recordCount = range.map { flow.recordCount(in: $0) }
+        .task(id: CountTrigger(range: range, ledger: ledger)) {
+            recordCount = range.map { flow.recordCount(in: $0, ledger: ledger) }
         }
         .alert(text("excel_export.error"), isPresented: failurePresented) {
             Button(text("common.retry")) {
@@ -101,6 +108,10 @@ struct ExcelExportSheet: View {
 
             if rangeOption == .custom {
                 customRangeCard
+            }
+
+            if !smallLedgers.isEmpty {
+                ledgerCard
             }
 
             if let summary {
@@ -140,6 +151,38 @@ struct ExcelExportSheet: View {
         }
     }
 
+    /// 导出哪本：点开菜单选，默认全部。
+    private var ledgerCard: some View {
+        LedgerCard(seed: 137) {
+            Menu {
+                Picker(text("smallLedger.form.title"), selection: $pickedLedger) {
+                    Text(text("excel_export.range.all")).tag(ExcelExportLedger.all)
+                    Text(text("smallLedger.daily")).tag(ExcelExportLedger.daily)
+                    ForEach(smallLedgers) { ledger in
+                        Text(ledger.name).tag(ExcelExportLedger.small(ledger.id))
+                    }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(text("smallLedger.form.title"))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 12)
+                    Text(ledgerTitle)
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .ledgerCardRow()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("excel-export-ledger")
+        }
+        .disabled(flow.isPreparing)
+    }
+
     /// 底部「导出」：导出中转圈，范围里没有记录时不能点。
     private var exportButton: some View {
         LedgerSubmitButton(title: text("excel_export.action"), isSaving: flow.isPreparing) {
@@ -157,17 +200,41 @@ struct ExcelExportSheet: View {
         rangeOption.range(today: .now, calendar: calendar, customStart: customStart, customEnd: customEnd)
     }
 
+    /// 导出哪本；选的那本刚在别处删了时按全部算。
+    private var ledger: ExcelExportLedger {
+        if case let .small(id) = pickedLedger, !smallLedgers.contains(where: { $0.id == id }) { return .all }
+        return pickedLedger
+    }
+
+    /// 选的账本叫什么。
+    private var ledgerTitle: String {
+        switch ledger {
+        case .all: text("excel_export.range.all")
+        case .daily: text("smallLedger.daily")
+        case let .small(id): smallLedgers.first { $0.id == id }?.name ?? ""
+        }
+    }
+
+    /// 什么变了要重新数笔数。
+    private struct CountTrigger: Equatable {
+        /// 时间范围。
+        let range: ExcelExportRange?
+
+        /// 导出哪本。
+        let ledger: ExcelExportLedger
+    }
+
     /// 能不能点「导出」：不在导出中，范围里有记录。
     private var canExport: Bool {
         !flow.isPreparing && (recordCount ?? 0) > 0
     }
 
-    /// 范围下面的一行：有记录时说一共几笔、另附账户表；没有记录时直说。
+    /// 范围下面的一行：有记录时说一共几笔、另附账户表，只选一本时说明不含转账和余额；没有记录时直说。
     private var summary: String? {
         guard let recordCount else { return nil }
         guard recordCount > 0 else { return text("excel_export.summary.empty") }
         return AccountLocalization.formatted(
-            "excel_export.summary",
+            ledger == .all ? "excel_export.summary" : "excel_export.summary.ledger",
             value: recordCount.formatted(.number.locale(locale)),
             locale: locale
         )
@@ -176,7 +243,7 @@ struct ExcelExportSheet: View {
     /// 按当前范围开始导出。
     private func export() {
         guard canExport, let range else { return }
-        flow.startExport(ExcelExportRequest(range: range, locale: locale, calendar: calendar))
+        flow.startExport(ExcelExportRequest(range: range, ledger: ledger, locale: locale, calendar: calendar))
     }
 
     /// 分享面板关掉：删临时文件；分享真正完成过就连导出弹层一起关。

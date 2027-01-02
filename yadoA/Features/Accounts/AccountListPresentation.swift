@@ -224,7 +224,8 @@ enum AccountListPresentation {
         isDefault: Bool = false
     ) -> AccountRowPresentation {
         let template = template(id: templateID, accountType: accountType)
-        let typeTitle = accountType?.title(locale: locale)
+        let category = AccountCategory(accountType: accountType, templateID: templateID)
+        let typeTitle = category?.title(locale: locale)
             ?? AccountLocalization.string("account.type.unknown.title", locale: locale)
         // 与物品估值同一个写法：不计入净资产时标签说明这一点，「余额」「欠款」的含义由类型那一行交代
         let amountLabel = countsTowardNetWorth
@@ -264,8 +265,9 @@ enum AccountListPresentation {
             isDefault: isDefault,
             icon: AccountIconPresentation(
                 brandImageName: template?.brandImageName,
-                symbolName: template?.symbolName ?? accountType?.symbolName ?? "questionmark.circle.fill",
-                tint: accountType?.tint ?? .secondary
+                symbolName: template?.symbolName ?? category?.symbolName ?? "questionmark.circle.fill",
+                tint: accountType?.tint ?? .secondary,
+                logoFile: template?.logoFile
             )
         )
     }

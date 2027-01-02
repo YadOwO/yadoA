@@ -42,7 +42,7 @@ final class LocalDataResetService {
         self.defaults = defaults
     }
 
-    /// 账本里是否还有可清除的内容（账户、流水、周期记账、订阅或预算）。
+    /// 账本里是否还有可清除的内容（账户、流水、周期记账、订阅、预算或小账本）。
     ///
     /// 只剩默认记账账户偏好时视为没有数据：偏好指向的账户已不存在，对用户不可见。
     ///
@@ -55,12 +55,13 @@ final class LocalDataResetService {
                 || context.fetchCount(FetchDescriptor<UserSubscription>()) > 0
                 || context.fetchCount(FetchDescriptor<RecurringRule>()) > 0
                 || context.fetchCount(FetchDescriptor<SpendingBudget>()) > 0
+                || context.fetchCount(FetchDescriptor<SmallLedger>()) > 0
         } catch {
             throw LocalDataResetError.resetFailed
         }
     }
 
-    /// 删除全部账户、流水、记账偏好、分类设置、周期记账规则、订阅、预算和同步台账，并补回预置分类默认值。
+    /// 删除全部账户、流水、记账偏好、分类设置、周期记账规则、订阅、预算、小账本和同步台账，并补回预置分类默认值。
     ///
     /// 台账一并清空、本次删除不登记墓碑：清空是本机行为，是否同时删除云端数据由调用方另行处理。
     /// 保存成功后同时清掉备份提醒的两个本机记录；保存失败时它们保持不动。
@@ -78,6 +79,8 @@ final class LocalDataResetService {
             try deleteAll(RecurringRule.self, in: context)
             try deleteAll(UserSubscription.self, in: context)
             try deleteAll(SpendingBudget.self, in: context)
+            try deleteAll(SmallLedger.self, in: context)
+            try deleteAll(SmallLedgerLink.self, in: context)
             try deleteAll(SyncLedgerEntry.self, in: context)
             try deleteAll(AIChatTurnRecord.self, in: context)
             try context.saveOrRollback(tracksSyncChanges: false, beforeSave: beforeSave)
@@ -97,8 +100,8 @@ final class LocalDataResetService {
         NotificationCenter.default.post(name: .aiChatContextInvalidated, object: nil)
     }
 
-    /// 清掉账本数据库之外保存的用户内容：上次导入的撤销记录、最近搜索词、记住的习惯和「AI 过程」记录，
-    /// 里面有人名、商家和卡尾号。
+    /// 清掉账本数据库之外保存的用户内容：上次导入的撤销记录、最近搜索词、记住的习惯、「AI 过程」记录和翻开着、默认记到的小账本，
+    /// 里面有人名、商家、卡尾号和用户起的账本名。
     ///
     /// 清空数据、退出登录并清除、注销并清除三处共用；偏好设置里新增的用户内容都要在这里一起清。
     /// 不动数据撤销快照：清空数据要靠它撤销。只在账本清除成功后调用。
@@ -108,6 +111,7 @@ final class LocalDataResetService {
         Self.removeRetiredContent(from: defaults)
         BookkeepingHabitStore.shared.erase()
         VoiceTraceStore.shared.clear()
+        SmallLedgerShelf.shared.erase()
     }
 
     /// 已经去掉的功能留在偏好设置里的内容，不再读：截图记账「给 AI 的补充」（用户自己写的话），和给它看的默认说明。

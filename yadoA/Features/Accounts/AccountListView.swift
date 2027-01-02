@@ -319,7 +319,7 @@ struct AccountListView: View {
     /// - Parameters:
     ///   - accounts: 按统一顺序排好的启用账户。
     ///   - sections: 同一批账户按分类分好的组。
-    private func accountList(_ accounts: [Account], sections: [AccountTypeSection]) -> some View {
+    private func accountList(_ accounts: [Account], sections: [AccountCategorySection]) -> some View {
         // 估值只在「计入净资产」打开时加进资产。迷你走势不含它，但不用说明：估值每天都一样，
         // 加不加只是整条线平移，没有坐标轴的线走向不变，「较某天」的变化也不变；有坐标的走势在资产分析页另有说明
         let summary = AccountSummaryPresentation.summary(
@@ -336,6 +336,10 @@ struct AccountListView: View {
             in: accounts,
             dismissedIDs: NegativeDebtHint.dismissedIDs(from: dismissedNegativeDebtIDs)
         )
+        // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
+        let summarySkin: AppSkin? = showsBackupReminder ? nil : skin
+        let summaryTopInset: CGFloat = AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder)
+            + SkinDecorationLayout.topGap(summarySkin)
 
         return ScrollViewReader { proxy in
             List {
@@ -354,14 +358,12 @@ struct AccountListView: View {
                     summaryCard(
                         summary,
                         history: netWorthHistory(of: accounts),
-                        // 上面紧挨着备份提醒时不挂，装饰会盖住它的按钮
-                        skin: showsBackupReminder ? nil : skin,
+                        skin: summarySkin,
                         showsBottomDecoration: AccountSummaryRowLayout.includesSectionSpacing
                             && subscriptionHint == nil && negativeDebtAccounts.isEmpty
                     )
                         .listRowInsets(EdgeInsets(
-                            top: AccountSummaryRowLayout.topInset(isFirstRow: !showsBackupReminder)
-                                + SkinDecorationLayout.topGap(showsBackupReminder ? nil : skin),
+                            top: summaryTopInset,
                             leading: 2,
                             bottom: AccountSummaryRowLayout.bottomInset(isLastRow: subscriptionHint == nil && negativeDebtAccounts.isEmpty),
                             trailing: 2

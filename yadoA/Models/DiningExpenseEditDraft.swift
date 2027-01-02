@@ -33,6 +33,9 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
     /// 可选备注；空白内容在保存时归一为 nil，展示层随之回退到分类名称。
     var note: String
 
+    /// 在哪本小账本；`nil` 是日常。
+    var smallLedgerID: UUID?
+
     /// 创建一份收支流水完整编辑草稿。
     ///
     /// - Parameters:
@@ -46,6 +49,7 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
     ///   - note: 允许为空的备注。
     ///   - foreignCurrency: 选的外币和汇率，默认按主货币记。
     ///   - refundText: 退款金额字符，默认没点开退款。
+    ///   - smallLedgerID: 在哪本小账本，默认日常。
     init(
         id: UUID,
         accountID: UUID,
@@ -56,8 +60,10 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
         transactionDay: Int,
         note: String = "",
         foreignCurrency: ForeignCurrencySelection? = nil,
-        refundText: String? = nil
+        refundText: String? = nil,
+        smallLedgerID: UUID? = nil
     ) {
+        self.smallLedgerID = smallLedgerID
         self.refundText = refundText
         self.id = id
         self.accountID = accountID
@@ -108,7 +114,8 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
             transactionDay: transaction.transactionDay,
             note: transaction.note ?? "",
             foreignCurrency: foreign.map { ForeignCurrencySelection($0) },
-            refundText: refund.map { AmountExpression.amountText($0.amount) }
+            refundText: refund.map { AmountExpression.amountText($0.amount) },
+            smallLedgerID: transaction.smallLedgerID
         )
     }
 
@@ -127,7 +134,7 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
             id: id, accountID: accountID, entryType: entryType,
             expenseCategoryKey: expenseCategoryKey, incomeCategoryKey: incomeCategoryKey,
             amountText: amountText, transactionDay: transactionDay, note: note,
-            foreignCurrency: foreignCurrency, refundedAmount: refundedAmount
+            foreignCurrency: foreignCurrency, refundedAmount: refundedAmount, smallLedgerID: smallLedgerID
         )
     }
 
@@ -181,6 +188,7 @@ struct DiningExpenseEditDraft: Hashable, Sendable, Identifiable {
             && transactionDay == other.transactionDay
             && trimmedNote == other.trimmedNote
             && foreignCurrency == other.foreignCurrency
+            && smallLedgerID == other.smallLedgerID
     }
 
     /// 当前收支方向下会写进流水的分类。

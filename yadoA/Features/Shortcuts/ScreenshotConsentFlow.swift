@@ -53,15 +53,21 @@ final class ScreenshotConsentFlow {
 
     /// 用 App 登记的状态创建：固定走 AI 识别，结果用截图记账的通知横幅说。
     ///
-    /// - Parameter imageData: 快捷指令传来的原始图片。
-    convenience init(imageData: Data) {
+    /// - Parameters:
+    ///   - imageData: 快捷指令传来的原始图片。
+    ///   - ledger: 记到哪本，开始处理这张截图时就定了。
+    convenience init(imageData: Data, ledger: VoiceLedgerTarget) {
         self.init(
             isConsented: { ScreenshotAutoBookkeepingDependencies.shared.aiPoints?.isAIProcessingConsented ?? false },
             record: {
                 // 已经在 App 里了，没有快捷指令的弹窗可问：拿不准的按猜的记，没认出付款信息的留在表单里手动记
-                let outcome = try? await ScreenshotAutoBookkeeper.record(imageData, mode: .ai, asker: .unavailable)
+                let outcome = try? await ScreenshotAutoBookkeeper.record(
+                    imageData, mode: .ai, asker: .unavailable, ledger: ledger
+                )
                 if case .recorded(_, .some, _) = outcome {
                     ReviewPromptStore.shared.recordBackgroundEntry()
+                    // 翻开着小账本，截图却记进了日常：回到那本的页面时提醒一次
+                    if ledger.id == nil { SmallLedgerShelf.shared.noteEntryInDaily(.screenshot) }
                 }
                 return outcome
             },

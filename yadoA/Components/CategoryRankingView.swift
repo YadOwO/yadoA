@@ -21,8 +21,8 @@ struct CategoryRankingView<Route: Hashable>: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// 已本地化的排行榜标题。
-    let title: String
+    /// 已本地化的排行榜标题；外面已经写了标题时为 `nil`，连下面那道线一起不画。
+    let title: String?
     /// 每个分类一项的汇总数据；零额分类不展示。
     let items: [CategoryRankingItem]
     /// 金额展示使用的货币代码，由调用方传入（图表取账本币种）。
@@ -40,14 +40,14 @@ struct CategoryRankingView<Route: Hashable>: View {
     /// 创建可点的排行榜。
     ///
     /// - Parameters:
-    ///   - title: 已本地化的排行榜标题。
+    ///   - title: 已本地化的排行榜标题；外面已经写了时传 `nil`。
     ///   - items: 每个分类一项的汇总数据。
     ///   - currencyCode: 金额展示使用的货币代码。
     ///   - visibleLimit: 先列出的前几名，其余收成一行；为 `nil` 时全部列出。
     ///   - note: 占比后面跟的一小段说明；为 `nil` 时不写。
     ///   - route: 点某个分类时推入的路由，所在导航栈要注册这种路由的目标页。
     init(
-        title: String,
+        title: String?,
         items: [CategoryRankingItem],
         currencyCode: String,
         visibleLimit: Int? = nil,
@@ -73,15 +73,17 @@ struct CategoryRankingView<Route: Hashable>: View {
         let hiddenItems = rankedItems.dropFirst(shownItems.count)
 
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title)
-                    .font(.system(.headline, design: .serif))
-                    .accessibilityAddTraits(.isHeader)
-                // 与首页日期标题下的重线一致，标出一段明细的开头。
-                HandDrawnRule(seed: 17)
-                    .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-                    .frame(height: 3)
-                    .accessibilityHidden(true)
+            if let title {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(title)
+                        .font(.system(.headline, design: .serif))
+                        .accessibilityAddTraits(.isHeader)
+                    // 与首页日期标题下的重线一致，标出一段明细的开头。
+                    HandDrawnRule(seed: 17)
+                        .stroke(Color.primary.opacity(0.6), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                        .frame(height: 3)
+                        .accessibilityHidden(true)
+                }
             }
 
             if rankedItems.isEmpty {
@@ -236,10 +238,10 @@ extension CategoryRankingView where Route == Never {
     /// 创建只展示、不能点的排行榜，例如引导页里的演示。
     ///
     /// - Parameters:
-    ///   - title: 已本地化的排行榜标题。
+    ///   - title: 已本地化的排行榜标题；外面已经写了时传 `nil`。
     ///   - items: 每个分类一项的汇总数据。
     ///   - currencyCode: 金额展示使用的货币代码。
-    init(title: String, items: [CategoryRankingItem], currencyCode: String) {
+    init(title: String?, items: [CategoryRankingItem], currencyCode: String) {
         self.title = title
         self.items = items
         self.currencyCode = currencyCode

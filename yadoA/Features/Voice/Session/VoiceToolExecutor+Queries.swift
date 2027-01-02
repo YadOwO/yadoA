@@ -47,7 +47,7 @@ extension VoiceToolExecutor {
     func summarize(_ input: VoiceSummarizeTransactionsInput) -> VoiceToolOutput {
         let context = container.makeManualSaveContext()
         let matches: [BookkeepingEntrySnapshot]
-        switch matchingEntries(input.filter, in: context) {
+        switch matchingEntries(input.filter, scope: .openLedger, in: context) {
         case let .success(entries): matches = entries
         case let .failure(code): return .failure(code)
         }
@@ -72,7 +72,7 @@ extension VoiceToolExecutor {
     func todaySummary() -> VoiceTodaySummary {
         let todayString = Self.dateString(from: today)
         let context = container.makeManualSaveContext()
-        let entries = (try? matchingEntries(VoiceTransactionFilter(dateFrom: todayString, dateTo: todayString), in: context).get()) ?? []
+        let entries = (try? matchingEntries(VoiceTransactionFilter(dateFrom: todayString, dateTo: todayString), scope: .openLedger, in: context).get()) ?? []
         return VoiceTodaySummary(
             entryCount: entries.count,
             formattedExpense: formattedAmount(Self.total(of: entries, type: .expense))
@@ -85,7 +85,7 @@ extension VoiceToolExecutor {
     /// - Returns: 展示内容；条件格式不合法时为 `nil`。
     func queryInsight(for filter: VoiceTransactionFilter) -> AIChatInsight? {
         let context = container.makeManualSaveContext()
-        guard let entries = try? matchingEntries(filter, in: context).get() else { return nil }
+        guard let entries = try? matchingEntries(filter, scope: .openLedger, in: context).get() else { return nil }
         // 没指定收支时优先看支出，只有收入时才看收入
         let direction: BookkeepingEntryType = filter.type.map { BookkeepingEntryType($0) }
             ?? (entries.isEmpty || entries.contains { $0.entryType == .expense } ? .expense : .income)
@@ -111,7 +111,7 @@ extension VoiceToolExecutor {
             previousFilter.dateFrom = Self.dateString(from: previous.lowerBound)
             previousFilter.dateTo = Self.dateString(from: previous.upperBound)
             let previousTotal = Self.total(
-                of: (try? matchingEntries(previousFilter, in: context).get()) ?? [],
+                of: (try? matchingEntries(previousFilter, scope: .openLedger, in: context).get()) ?? [],
                 type: direction
             )
             if previousTotal > 0, previousTotal != total {
@@ -122,7 +122,8 @@ extension VoiceToolExecutor {
             }
         }
 
-        var titleParts: [String] = []
+        // 只算了翻开的那本，标题里写明是哪本
+        var titleParts: [String] = [ledger.summaryScope.name].compactMap { $0 }
         if let range, let rangeText = AIChatInsightBuilder.rangeText(range, calendar: calendar, locale: locale) {
             titleParts.append(rangeText)
         }
@@ -156,16 +157,27 @@ extension VoiceToolExecutor {
         entries.filter { $0.entryType == type }.reduce(Decimal.zero) { $0 + $1.amount }
     }
 
+    /// 筛选时看哪些账本。
+    private enum LedgerScope {
+        /// 全部账本：查找、修改、删除时用，不管现在翻开哪本都要找得到。
+        case all
+
+        /// 只看翻开的那本；在日常时按每月收支的口径，单独算的小账本不算进去。
+        case openLedger
+    }
+
     /// 按条件筛选收支流水，按记账日倒序。
     ///
     /// 条件格式不合法和本地读取失败要分开报给模型：前者让模型改参数重试，后者改参数也没用。
     ///
     /// - Parameters:
     ///   - filter: 模型给出的筛选条件。
+    ///   - scope: 看哪些账本，默认全部。
     ///   - context: 本次工具调用使用的 context。
     /// - Returns: 命中的流水；条件格式不合法时为 `.invalidInput`，读取失败时为 `.failed`。
     private func matchingEntries(
         _ filter: VoiceTransactionFilter,
+        scope: LedgerScope = .all,
         in context: ModelContext
     ) -> Result<[BookkeepingEntrySnapshot], VoiceToolErrorCode> {
         guard let conditions = VoiceEntryConditions(filter, fractionDigits: amountFractionDigits, calendar: calendar) else {
@@ -179,7 +191,15 @@ extension VoiceToolExecutor {
             }
         )
         descriptor.sortBy = AccountTransactionOrdering.sortDescriptors
-        guard let transactions = try? context.fetch(descriptor) else { return .failure(.failed) }
+        guard var transactions = try? context.fetch(descriptor) else { return .failure(.failed) }
+        if case .openLedger = scope {
+            // 翻开的那本刚被删掉时按日常算，和记账的落点一致
+            let ledgerID = ledger.summaryScope.id.flatMap { try? context.smallLedger(id: $0) }?.id
+            transactions.removeAll { transaction in
+                if let ledgerID { return transaction.smallLedgerID != ledgerID }
+                return transaction.isKeptApart
+            }
+        }
         let catalog = Self.catalog(in: context)
         return .success(entrySnapshots(transactions).filter { entry in
             conditions.matches(entry, categoryTitle: categoryTitle(of: entry, in: catalog))

@@ -9,6 +9,9 @@ struct AnnouncementMedia {
     /// 静态图：视频放不了、开了「减弱动态效果」时显示。
     var image: UIImage?
 
+    /// 视频和静态图一样都没有。
+    var isEmpty: Bool { video == nil && image == nil }
+
     /// 什么都没有。
     static let none = AnnouncementMedia()
 }

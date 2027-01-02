@@ -6,7 +6,11 @@ nonisolated enum AnnouncementEvent: String, Codable, Sendable {
     case shown
     /// 点了主按钮（去看看、查看详情、领取）。
     case primary
-    /// 点了「知道了」，或下滑关掉。
+    /// 点了「知道了」。
+    case acknowledge
+    /// 没点按钮就收起来：划掉，或在 iPad 上点了弹层外面。
+    case swipe
+    /// 老版本报的关掉，分不清点了「知道了」还是划掉。现在不再产生，留着是为了补报升级前没报出去的。
     case dismiss
 }
 

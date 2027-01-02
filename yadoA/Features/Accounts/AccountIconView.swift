@@ -10,6 +10,9 @@ struct AccountIconPresentation: Equatable {
 
     /// SF Symbol 使用的系统动态色调。
     let tint: Color
+
+    /// 要从服务端下载的 logo 文件名；用自带的图、没有 logo 时为 nil。
+    var logoFile: String? = nil
 }
 
 /// 统一渲染品牌图片或安全降级 SF Symbol 的账户图标。
@@ -22,8 +25,10 @@ struct AccountIconView: View {
 
     var body: some View {
         Group {
-            if let brandImageName = presentation.brandImageName {
-                Image(brandImageName)
+            if let brandImage = AccountInstitutionCatalog.shared.brandImage(
+                named: presentation.brandImageName, logoFile: presentation.logoFile
+            ) {
+                brandImage
                     .resizable()
                     .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: size * 8 / 36, style: .continuous))

@@ -58,6 +58,9 @@ nonisolated struct ExcelExportEntryRow: Equatable, Sendable {
 
     /// 这笔支出退回来的金额，币种和用户填的一致（外币记录是原币）；`amount`、`originalAmount` 已经是退款之后的。没有退款为 nil。
     var refundedAmount: Decimal? = nil
+
+    /// 在哪本账里：小账本的名字或「日常」；没建过小账本、转账和余额调整为 nil。
+    var ledgerName: String? = nil
 }
 
 /// 账户表的一行。「不关联账户」不出现在账户表里。
@@ -91,6 +94,12 @@ nonisolated struct ExcelExportSnapshot: Equatable, Sendable {
 
     /// 账户表的行。
     var accounts: [ExcelExportAccountRow]
+
+    /// 明细表要不要「账本」列：建过小账本、又导出全部账本时才有。
+    var showsLedgers = false
+
+    /// 要不要附账户表；只导一本时不附。
+    var includesAccounts = true
 }
 
 /// 表格里要用的全部文字（表名、表头、类型名、是否、状态），按导出时的界面语言取好，可以带到后台线程。
@@ -103,6 +112,9 @@ nonisolated struct ExcelExportText: Equatable, Sendable {
 
     /// 明细表从左到右的表头，和 `ExcelExportWorkbook.entryColumnWidths` 一一对应。
     var entryHeaders: [String]
+
+    /// 「账本」列的表头，写在分类后面。
+    var ledgerHeader: String
 
     /// 账户表从左到右的表头，和 `ExcelExportWorkbook.accountColumnWidths` 一一对应。
     var accountHeaders: [String]
@@ -146,6 +158,7 @@ nonisolated struct ExcelExportText: Equatable, Sendable {
             "excel_export.column.to_currency",
             "excel_export.column.refunded",
         ].map(text)
+        ledgerHeader = text("smallLedger.form.title")
         accountHeaders = [
             "excel_export.account_column.name",
             "excel_export.account_column.type",
@@ -168,10 +181,16 @@ nonisolated struct ExcelExportText: Equatable, Sendable {
     }
 }
 
-/// 把读出来的明细和账户排成两张工作表：「明细」和「账户」。纯值计算，在后台线程调用。
+/// 把读出来的明细和账户排成工作表：「明细」和「账户」，只导一本时只有「明细」。纯值计算，在后台线程调用。
 nonisolated enum ExcelExportWorkbook {
     /// 明细表各列的宽度：日期、类型、金额、币种、分类、账户、转入账户、备注、原币金额、原币币种、转入金额、转入币种、已退款。
     static let entryColumnWidths: [Double] = [12, 12, 14, 8, 12, 20, 20, 32, 14, 12, 14, 12, 14]
+
+    /// 「账本」列插在明细表的第几列：分类后面。
+    static let ledgerColumnIndex = 5
+
+    /// 「账本」列的宽度。
+    static let ledgerColumnWidth: Double = 14
 
     /// 账户表各列的宽度：名称、类型、币种、余额 / 欠款、计入净资产、状态、备注。
     static let accountColumnWidths: [Double] = [24, 12, 8, 16, 12, 10, 32]
@@ -194,21 +213,25 @@ nonisolated enum ExcelExportWorkbook {
         try XLSXWriter.workbook(sheets: sheets(snapshot: snapshot, text: text), modifiedAt: modifiedAt, calendar: calendar)
     }
 
-    /// 两张工作表：明细在前（打开时看到的那张），账户在后。
+    /// 明细在前（打开时看到的那张），账户在后；只导一本时没有账户。
     static func sheets(snapshot: ExcelExportSnapshot, text: ExcelExportText) -> [XLSXSheet] {
         var entryRows: [[XLSXCell]] = []
         entryRows.reserveCapacity(snapshot.entries.count)
         BackupBatching.forEachChunk(of: snapshot.entries) { chunk in
             for entry in chunk {
-                entryRows.append(cells(for: entry, text: text))
+                var row = cells(for: entry, text: text)
+                if snapshot.showsLedgers { row.insert(textCell(entry.ledgerName), at: ledgerColumnIndex) }
+                entryRows.append(row)
             }
         }
+        var entryColumns = columns(headers: text.entryHeaders, widths: entryColumnWidths)
+        if snapshot.showsLedgers {
+            entryColumns.insert(XLSXColumn(header: text.ledgerHeader, width: ledgerColumnWidth), at: ledgerColumnIndex)
+        }
+        let entriesSheet = XLSXSheet(name: text.entriesSheetName, columns: entryColumns, rows: entryRows)
+        guard snapshot.includesAccounts else { return [entriesSheet] }
         return [
-            XLSXSheet(
-                name: text.entriesSheetName,
-                columns: columns(headers: text.entryHeaders, widths: entryColumnWidths),
-                rows: entryRows
-            ),
+            entriesSheet,
             XLSXSheet(
                 name: text.accountsSheetName,
                 columns: columns(headers: text.accountHeaders, widths: accountColumnWidths),
@@ -217,7 +240,7 @@ nonisolated enum ExcelExportWorkbook {
         ]
     }
 
-    /// 明细表一行的各格，顺序和 `ExcelExportText.entryHeaders` 一致。
+    /// 明细表一行的各格，顺序和 `ExcelExportText.entryHeaders` 一致；「账本」列由 `sheets` 另外插进去。
     static func cells(for entry: ExcelExportEntryRow, text: ExcelExportText) -> [XLSXCell] {
         [
             .date(entry.transactionDay),

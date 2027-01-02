@@ -6,7 +6,7 @@ import Foundation
 /// yado_ai 里也有一份（`screenshot/default-rules.ts`），没发布过时给管理端看，按 yado_ai `tools/screenshot-agent` 的说明重新生成。
 nonisolated extension ScreenshotRules {
     /// 自带这份写于什么时候（Unix 秒）；服务端发布得更晚才用服务端的。
-    static let builtInVersion = 1_798_547_049
+    static let builtInVersion = 1_798_813_970
 
     static let builtIn = ScreenshotRules(
         page: builtInPage,
@@ -77,10 +77,13 @@ nonisolated extension ScreenshotRules {
     )
 
     private static let builtInAccount = AccountNames(
-        // 「花呗」要排在「支付宝」前面
+        // 「花呗」要排在「支付宝」前面，「微信分付」要排在「微信」前面
         wallets: [
             Group(key: "creditCard.huabei", keywords: ["花呗"]),
             Group(key: "creditCard.baitiao", keywords: ["白条"]),
+            Group(key: "creditCard.douyinyuefu", keywords: ["抖音月付"]),
+            Group(key: "creditCard.meituanyuefu", keywords: ["美团月付"]),
+            Group(key: "creditCard.fenfu", keywords: ["分付"]),
             Group(key: "virtualAccount.wechat", keywords: ["零钱", "微信"]),
             Group(key: "virtualAccount.alipay", keywords: ["余额宝", "账户余额", "支付宝"])
         ],

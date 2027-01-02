@@ -98,6 +98,8 @@
 - 装饰叠在框上，不改框本身的大小。挂着皮肤时框连同下面的内容整体往下让一点（`SkinDecorationLayout.topGap`，每个皮肤按自己伸出框顶多高单独定），不和上面的标题、按钮挤在一起；没有皮肤时一点不挪。让开以后还碰到别的内容，就挪装饰或不挂，不再加留白。
 - 开发时在「开发 › 外观」里固定用某一个看样子；UI 测试加启动参数 `--ui-testing-skin-<代号>`。
 
+- 灵动岛下面藏着一枚落款，截屏时才看得到（`Features/App/IslandSignature.swift`）。系统没有公开灵动岛的位置，按机型记在 `DynamicIslandGeometry.pixelFrames`；出带灵动岛的新 iPhone 时补一行实测值，没补之前那台机器上不显示。iPad 和 iPhone Duo 不显示，不要补进表里。拍宣传素材（`--appstore-scene`、`--promo-record`）时不显示。
+
 ## 更新说明与升级介绍
 
 - App Store Connect 的「此版本的新增内容」会原样显示在 App 的「发现新版本」弹窗里，一律写成轻负担的样子：一个功能一行、一句短话，只说有什么，不讲怎么用，不写设置路径和规则细节；小修小补合成一句或不写。
@@ -113,11 +115,36 @@
 
 - 管理后台（yado_console「公告」）发布、存在 yado_hub，打开 App 时弹出：新功能、通知、祝福、礼物。代码在 `Features/Announcements/`，版式照 `docs/prototypes/2026-12-23-announcement.html`。
 - 一次打开最多弹一个：需要更新（426）> 公告 >「发现新版本」> 截图记账介绍。新加启动后自己弹的东西，要先看 `AnnouncementStore.shared` 的 `isDeciding` 和 `hasPresentedThisVisit`。
+- 每条只自己弹一次，弹过以后靠首页汇总框底下的小纸条（`AnnouncementStore.hint`），点了重新打开：
+  - 带礼物的没领就关掉：写到领到或结束为止；点「×」只收起今天。
+  - 别的公告弹出 2 秒内没点按钮就划掉（`quickSwipeLimit`），当作没看到：纸条上写它的标题，再打开过、点「×」、满三天或公告结束就不再写。点了任何按钮的（再快也算）、过了 2 秒才划掉的，都算看到了，不写。
+- 「知道了」（`acknowledge`）和划掉（`swipe`）分开报给 yado_hub；`dismiss` 是老版本报的，分不清。
 - 点控制中心按钮或小组件来记一笔的，记的时候不弹公告，记上以后再弹；正常打开的也避开正在说话、等结果的时候（`AppUpdateNotice.entryVisit`、`AnnouncementStore.isVoiceInUse`）。
 - 新功能用公告介绍，不再为某个功能单独写一次性的介绍弹层。
 - 「去看看」能打开的页面在 `AnnouncementPage`，新加时同步 yado_console 的 `APP_PAGES`，写明从哪个版本开始支持。
 - 礼物里送的会员只有会员功能，不带每月点数（那是订阅时额外送的），要送点数单独填；正在订阅的人天数先存着（`savedGiftDays`），订阅结束后由 yado_ai 接上，App 不自己算。
 - 看过哪些只记在本机；登录用户看到了、点了什么会报给 yado_hub，没登录的只报总数，不带账号和设备标识。
+
+## 银行和钱包的名单
+
+- 名单、名称、各地区的排列和 logo 以 yado_ai 下发的为准（`modules/yadoa/account-institutions/institutions.ts`，App 里是 `AccountInstitutionCatalog`）；App 自带的一份（`Models/AccountTemplateCatalog.swift`、`AccountType.swift` 和 Asset Catalog）只在没取到时兜底。加机构、改名称和顺序都改 yado_ai，不用发新版。
+- 查模板一律用 `AccountTemplate.template(id:)`、`templates(for:region:)`、`all`，会自己选用哪份；`builtIn` 只有自带的。画标志用 `AccountInstitutionCatalog.shared.brandImage(named:logoFile:)`，不要直接写 `Image(brandImageName)`。
+- 发布过的编号只能加、不能删也不能改，两边都一样。
+- 股票、基金和各类型的「其他」只在 App 里。
+- 界面上按 `AccountCategory` 分类：信用支付（花呗、白条、月付）单独一类，存的类型仍是 `creditCard`，靠模板的 `isPayLater` 区分。不要给它加新的 `AccountType`：旧版本不认识，会把欠款算成资产。余额方向这些规则照旧看 `AccountType`。
+- 跑测试和 UI 自动化时只有自带的。
+
+## 「怎么退订」的做法
+
+- 步骤和提醒以 yado_ai 下发的为准（在 yado_console「App 内容 → 怎么退订」改，App 里是 `UserSubscriptionCancelGuideCatalog`）；字符串目录里的 `subscription.guide.*` 只在没取到时兜底，不用跟着改。
+- 按钮（打开哪个 App 或网页）只在 App 里，见 `UserSubscriptionCancelGuide`。
+- 跑测试和 UI 自动化时只有自带的。
+
+## 多账本
+
+- 规则见 `docs/rules/small-ledger-rules.md`。共用查询 `AccountTransaction.bookkeepingEntriesDescriptor` 默认只读「每月收支」口径，不含单独算的小账本；搜索、查重这类要看到全部流水的传 `includesKeptApart: true`。
+- 新加记账入口时先定记到哪本：记账页上动手记的（「＋」、话筒、从那里进的聊天页）和小组件、控制中心按钮进翻开的那本（`SmallLedgerShelf.recordingTarget`）；截图记账、图表 / 账户 / 我的三页的话筒平时进日常，「默认记到这本」开着的那几天进那一本（`elsewhereTarget`）；周期记账、订阅扣费、导入账单一直进日常。
+- 流水上的 `smallLedgerID`、`isKeptApart` 是本机缓存，只经 `ModelContext.assign(_:toSmallLedger:)` 改。
 
 ## 操作反馈
 

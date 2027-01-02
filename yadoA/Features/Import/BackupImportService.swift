@@ -231,6 +231,7 @@ final class BackupImportService {
                 + context.fetchCount(FetchDescriptor<UserSubscription>())
                 + context.fetchCount(FetchDescriptor<RecurringRule>())
                 + context.fetchCount(FetchDescriptor<SpendingBudget>())
+                + context.fetchCount(FetchDescriptor<SmallLedger>())
             plan = BackupImportPlan(
                 backup: backup,
                 replacesExistingData: existingCount > 0,
@@ -288,7 +289,10 @@ final class BackupImportService {
                 with: records.transactions,
                 in: context,
                 id: { $0.id },
-                overwrite: { $0.overwrite(with: $1) }
+                overwrite: {
+                    $0.overwrite(with: $1)
+                    $0.copySmallLedgerCache(from: $1)
+                }
             )
             try replace(
                 with: records.categories,
@@ -310,6 +314,18 @@ final class BackupImportService {
             )
             try replace(
                 with: records.budgets,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
+            )
+            try replace(
+                with: records.smallLedgers,
+                in: context,
+                id: { $0.id },
+                overwrite: { $0.overwrite(with: $1) }
+            )
+            try replace(
+                with: records.smallLedgerLinks,
                 in: context,
                 id: { $0.id },
                 overwrite: { $0.overwrite(with: $1) }
@@ -427,6 +443,12 @@ extension BackupImportService {
 
         /// 备份中的每月预算；旧备份没有这一项时为空，恢复后本机的预算也会被清空。
         let budgets: [SpendingBudget]
+
+        /// 备份中的小账本；旧备份没有这一项时为空，恢复后本机的小账本也会被清空。
+        let smallLedgers: [SmallLedger]
+
+        /// 备份中流水的归属，只留流水和小账本都在备份里的。
+        let smallLedgerLinks: [SmallLedgerLink]
     }
 
     /// 校验整份备份并转换为持久化模型；任何一条记录不合法都整体失败。
@@ -496,6 +518,26 @@ extension BackupImportService {
             guard budgetIDs.insert(budget.id).inserted else { throw BackupImportError.invalidContent }
             return try budget.validatedBudget()
         }
+
+        var smallLedgerIDs = Set<UUID>()
+        let smallLedgers = try backup.smallLedgers.map { ledger in
+            guard smallLedgerIDs.insert(ledger.id).inserted else { throw BackupImportError.invalidContent }
+            return try ledger.validatedLedger()
+        }
+        var linkedIDs = Set<UUID>()
+        let smallLedgerLinks = backup.smallLedgerLinks.compactMap { link -> SmallLedgerLink? in
+            // 对不上的关系不值得让整份备份恢复不了，丢掉它，那笔流水留在日常
+            guard transactionIDs.contains(link.id), smallLedgerIDs.contains(link.smallLedgerID),
+                  linkedIDs.insert(link.id).inserted
+            else { return nil }
+            return link.makeLink()
+        }
+        // 流水上的归属缓存不在备份里，照小账本和关系现算
+        let ledgersByID = Dictionary(uniqueKeysWithValues: smallLedgers.map { ($0.id, $0) })
+        let ledgerIDsByEntry = Dictionary(uniqueKeysWithValues: smallLedgerLinks.map { ($0.id, $0.smallLedgerID) })
+        for transaction in transactions where transaction.isBookkeepingEntry {
+            transaction.updateSmallLedgerCache(ledgerIDsByEntry[transaction.id].flatMap { ledgersByID[$0] })
+        }
         try reconcileBalances(
             of: accounts,
             withOpeningBalanceFrom: backup.accounts,
@@ -507,7 +549,9 @@ extension BackupImportService {
             categories: categories,
             recurringRules: recurringRules,
             subscriptions: subscriptions,
-            budgets: budgets
+            budgets: budgets,
+            smallLedgers: smallLedgers,
+            smallLedgerLinks: smallLedgerLinks
         )
     }
 
@@ -900,6 +944,28 @@ extension BackupBudget {
               SpendingBudget.isValid(amount: amount)
         else { throw BackupImportError.invalidContent }
         return SpendingBudget(categoryKey: categoryKey, amount: amount, createdAt: createdAt, updatedAt: updatedAt)
+    }
+}
+
+extension BackupSmallLedger {
+    /// 校验并转换为尚未插入 context 的小账本；恢复备份和应用同步记录共用。
+    ///
+    /// 不限制名字长度、不查重名：两台设备离线时可能各建了一本同名的，都收下。
+    ///
+    /// - Returns: 已校验的小账本。
+    /// - Throws: 名字是空的时抛出 `BackupImportError.invalidContent`。
+    @MainActor
+    func validatedLedger() throws -> SmallLedger {
+        guard let name = SmallLedger.sanitizedName(name) else { throw BackupImportError.invalidContent }
+        return SmallLedger(id: id, name: name, countsInMonth: countsInMonth, createdAt: createdAt, updatedAt: updatedAt)
+    }
+}
+
+extension BackupSmallLedgerLink {
+    /// 转换为尚未插入 context 的关系；恢复备份和应用同步记录共用。
+    @MainActor
+    func makeLink() -> SmallLedgerLink {
+        SmallLedgerLink(id: id, smallLedgerID: smallLedgerID)
     }
 }
 

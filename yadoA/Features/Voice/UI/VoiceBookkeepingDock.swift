@@ -203,6 +203,7 @@ struct VoiceBookkeepingDock: View {
         VoiceMicButton(
             controller: input,
             isProcessing: voice.isProcessing,
+            ledgerName: voice.shownLedgerName(locale: locale),
             onPressBegan: { voice.beginPress(isSignedIn: authStore.isAuthenticated, locale: locale) },
             onText: { voice.send($0) },
             onAccessibilityToggle: {
@@ -242,10 +243,13 @@ struct VoiceBookkeepingDock: View {
         return max(0, dockMaxY - accessoryMinY)
     }
 
-    /// 悬浮麦克风上方的示例说法，告诉用户按住后可以怎么说；会话卡片、一次性提示或记账完成的轻提示出现时隐藏。
+    /// 悬浮麦克风上方的示例说法，告诉用户按住后可以怎么说，用着小账本时写会记到哪本；会话卡片、一次性提示或记账完成的轻提示出现时隐藏。
     private var floatingSpeakingPrompt: some View {
         let isShown = !isCardVisible && input.transientHint == nil && voice.completionToast == nil
-        return VoiceRotatingHoldPrompt(isRotating: isShown && !input.isPressing)
+        let ledgerName = voice.shownLedgerName(locale: locale)
+        return VoiceRotatingHoldPrompt(
+            isRotating: isShown && !input.isPressing && ledgerName == nil, ledgerName: ledgerName
+        )
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -518,6 +522,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
             // 每轮结束后用触感和 VoiceOver 播报结果；记账顺利完成时立即收起卡片、换成轻提示
             .onChange(of: session?.latestTurn?.outcome) { _, outcome in
                 announce(outcome)
+                noteEntryInDaily(after: outcome)
                 closeCardIfQuietlyCompleted()
                 presentGuestTrialUsedUpIfNeeded(after: outcome)
                 leaveMembersOnlyTierIfRefused(after: outcome)
@@ -582,7 +587,7 @@ private struct VoiceBookkeepingHost: ViewModifier {
                 }
             }
             .sheet(item: $voice.manualEntryNote) { item in
-                VoiceManualEntrySheet(note: item.text) { voice.manualEntryNote = nil }
+                VoiceManualEntrySheet(note: item.text, ledgerID: voice.ledgerTarget.id) { voice.manualEntryNote = nil }
             }
             .sheet(item: $voice.accountCreationTurn) { turn in
                 VoiceAccountCreationSheet(turn: turn, voice: voice)
@@ -704,6 +709,16 @@ private struct VoiceBookkeepingHost: ViewModifier {
         guard outcome == .failed(.membershipRequired) else { return }
         aiPoints?.noteMembersOnlyRefused()
         Task { await membership?.refresh() }
+    }
+
+    /// 翻开着小账本、这一轮却记进了日常：那本的页面上提醒一次「默认记到这本」。
+    ///
+    /// - Parameter outcome: 最近一轮的结果。
+    private func noteEntryInDaily(after outcome: VoiceSession.Turn.Outcome?) {
+        guard case .reply = outcome, let turn = session?.latestTurn, turn.ledger.id == nil,
+              turn.changes.contains(where: { $0.entryChange?.kind == .created })
+        else { return }
+        SmallLedgerShelf.shared.noteEntryInDaily(.voice)
     }
 
     /// VoiceOver 播报本轮结果。

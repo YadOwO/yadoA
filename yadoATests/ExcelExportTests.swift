@@ -330,6 +330,79 @@ struct ExcelExportTests {
         #expect(reversed == nil)
     }
 
+    // MARK: - 多账本
+
+    @Test("导出全部账本：多一列写明在哪本，日常的写日常，转账和余额调整留空；没建过小账本时没有这一列")
+    func ledgerColumn() throws {
+        let container = try makeSeededContainer()
+        let service = ExcelExportService(container: container.modelContainer)
+        let text = ExcelExportText(locale: locale)
+        let plain = try service.makeSnapshot(range: .all, locale: locale)
+        #expect(!plain.showsLedgers)
+        #expect(!ExcelExportWorkbook.sheets(snapshot: plain, text: text)[0].columns.contains { $0.header == text.ledgerHeader })
+
+        _ = try moveLunchToTrip(in: container)
+        let snapshot = try service.makeSnapshot(range: .all, locale: locale)
+        let daily = AccountLocalization.string("smallLedger.daily", locale: locale)
+        let names = snapshot.entries.map(\.ledgerName)
+        let expectedNames: [String?] = ["日本旅行", daily, daily, nil, nil]
+        #expect(names == expectedNames)
+        #expect(snapshot.accounts.count == 2)
+
+        let sheets = ExcelExportWorkbook.sheets(snapshot: snapshot, text: text)
+        #expect(sheets.count == 2)
+        let headers = sheets[0].columns.map(\.header)
+        #expect(headers.count == text.entryHeaders.count + 1)
+        #expect(headers[ExcelExportWorkbook.ledgerColumnIndex] == text.ledgerHeader)
+        #expect(sheets[0].rows.allSatisfy { $0.count == headers.count })
+        let ledgerCells = sheets[0].rows.map { $0[ExcelExportWorkbook.ledgerColumnIndex] }
+        let expectedCells: [XLSXCell] = [.text("日本旅行"), .text(daily), .text(daily), .empty, .empty]
+        #expect(ledgerCells == expectedCells)
+    }
+
+    @Test("只导一本：只有这本的收支，没有转账、余额调整和账户表，文件名带账本名；时间范围照样管用")
+    func singleLedger() async throws {
+        let container = try makeSeededContainer()
+        let tripID = try moveLunchToTrip(in: container)
+        let calendar = try shanghaiCalendar()
+        let exportedAt = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 9)))
+        let service = ExcelExportService(
+            container: container.modelContainer, exportDirectory: makeExportDirectory(), now: { exportedAt }
+        )
+        #expect(service.recordCount(in: .all, ledger: .small(tripID)) == 1)
+        #expect(service.recordCount(in: .all, ledger: .daily) == 2)
+        #expect(service.recordCount(in: .all, ledger: .small(UUID())) == 0)
+        let later = try #require(BookkeepingSearchDateRange(startDay: 20_261_202, endDay: 20_261_231))
+        #expect(service.recordCount(in: .days(later), ledger: .small(tripID)) == 0)
+
+        let daily = try service.makeSnapshot(range: .all, ledger: .daily, locale: locale)
+        let kinds = daily.entries.map(\.kind)
+        let expectedKinds: [ExcelExportEntryKind] = [.income, .expense]
+        #expect(kinds == expectedKinds)
+
+        let url = try await service.export(ExcelExportRequest(
+            range: .all, ledger: .small(tripID), locale: locale, calendar: calendar
+        ))
+        #expect(url.lastPathComponent.hasSuffix(" 账单 日本旅行 2026-12-20.xlsx"))
+        let archive = try BillImportZipArchive(bytes: Array(try Data(contentsOf: url)))
+        let sheets = try BillImportXLSXReader.read(archive, password: nil)
+        #expect(sheets.count == 1)
+        let rows = try #require(sheets.first?.rows)
+        #expect(rows.count == 2)
+        #expect(rows.first == ExcelExportText(locale: locale).entryHeaders)
+        service.removeExportedFile(at: url)
+    }
+
+    /// 建一本「日本旅行」，把 12 月 1 日的午饭放进去。
+    private func moveLunchToTrip(in container: AccountDataContainer) throws -> UUID {
+        let repository = LocalSmallLedgerRepository(container: container.modelContainer)
+        let tripID = try repository.create(name: "日本旅行", countsInMonth: false)
+        let transactions = try ModelContext(container.modelContainer).fetch(FetchDescriptor<AccountTransaction>())
+        let lunch = try #require(transactions.first { $0.transactionDay == 20_261_201 })
+        #expect(try repository.move([lunch.id], to: tripID) == 1)
+        return tripID
+    }
+
     // MARK: - 导出服务
 
     @Test("导出写出 xlsx：文件名带 App 名和日期，两张表读回来行数、表头、不关联账户留空都对")
@@ -431,7 +504,7 @@ struct ExcelExportTests {
                 }
                 return fileURL
             },
-            countAction: { _ in 3 },
+            countAction: { _, _ in 3 },
             removeExportedFile: { removedURL = $0 }
         )
         let range = try #require(BookkeepingSearchDateRange(startDay: 20_260_101, endDay: 20_261_231))
@@ -463,7 +536,7 @@ struct ExcelExportTests {
                 calls += 1
                 throw ExcelExportError.readFailed
             },
-            countAction: { _ in 0 },
+            countAction: { _, _ in 0 },
             removeExportedFile: { _ in }
         )
         await flow.startExport(ExcelExportRequest(range: .all, locale: locale, calendar: try shanghaiCalendar()))?.value

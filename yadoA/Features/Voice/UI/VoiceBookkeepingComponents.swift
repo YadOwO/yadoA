@@ -17,6 +17,9 @@ struct VoiceMicButton: View {
     /// 会话是否正在处理上一句；处理中不响应按下。
     let isProcessing: Bool
 
+    /// 用着小账本时会记到哪本，念给读屏听；不用说明时为 `nil`。
+    var ledgerName: String?
+
     /// 手指按下、确定要开始收音时调用，由外层决定登录态和识别专有名词。
     let onPressBegan: () -> Void
 
@@ -71,10 +74,18 @@ struct VoiceMicButton: View {
         .accessibilityElement()
         .accessibilityLabel(text("voice.mic.label"))
         .accessibilityHint(text("voice.mic.hint"))
-        .accessibilityValue(controller.isRecording ? text("voice.recording.listening") : "")
+        .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { onAccessibilityToggle() }
         .accessibilityIdentifier("voice-mic")
+    }
+
+    /// 读屏念的状态：正在听，或用着小账本时会记到哪本。
+    private var accessibilityValue: String {
+        if controller.isRecording { return text("voice.recording.listening") }
+        return ledgerName.map {
+            AccountLocalization.formatted("smallLedger.mic.target", value: $0, locale: locale)
+        } ?? ""
     }
 
     private func text(_ key: String) -> String {
@@ -126,7 +137,8 @@ struct VoiceMicAccessory: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             if showsSpeakingPrompt {
-                VoiceRotatingHoldPrompt(isRotating: true)
+                let ledgerName = voice.shownLedgerName(locale: locale)
+                VoiceRotatingHoldPrompt(isRotating: ledgerName == nil, ledgerName: ledgerName)
                     .lineLimit(1)
             } else {
                 Text(title)
@@ -168,12 +180,20 @@ struct VoiceMicAccessory: View {
         .accessibilityElement()
         .accessibilityLabel(text("voice.mic.label"))
         .accessibilityHint(text("voice.mic.hint"))
-        .accessibilityValue(controller.isRecording ? text("voice.recording.listening") : "")
+        .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) {
             voice.toggleRecording(isSignedIn: authStore.isAuthenticated, locale: locale)
         }
         .accessibilityIdentifier("voice-mic")
+    }
+
+    /// 读屏念的状态：正在听，或用着小账本时会记到哪本。
+    private var accessibilityValue: String {
+        if controller.isRecording { return text("voice.recording.listening") }
+        return voice.shownLedgerName(locale: locale).map {
+            AccountLocalization.formatted("smallLedger.mic.target", value: $0, locale: locale)
+        } ?? ""
     }
 
     /// Tab Bar 收起、附属栏与它并排时空间更窄，文字小一号。
@@ -342,7 +362,8 @@ extension VoiceSession.Turn {
     }
 
     /// 记账顺利完成、卡片自动收起后轻提示里的一句（见 `VoiceSession.quietlyCompletedCardTurn`），
-    /// 例如「已记账：午饭 ¥28.00」；一句话记了或改了几笔时为「已完成 3 笔」。
+    /// 例如「已记账：午饭 ¥28.00」；一句话记了或改了几笔时为「已完成 3 笔」，
+    /// 翻开着小账本、几笔都是新记的时写明记到了哪本：「记到日本旅行：2 笔」。
     ///
     /// - Parameters:
     ///   - locale: 文案使用的语言环境。
@@ -358,7 +379,30 @@ extension VoiceSession.Turn {
             case .updated: "voice.toast.updated"
             case .deleted: "voice.toast.deleted"
             }
-            message = AccountLocalization.formatted(key, value: "\(entry.label) \(entry.formattedAmount)", locale: locale)
+            let value = "\(entry.label) \(entry.formattedAmount)"
+            message = if entry.kind == .created, ledger.isMentioned {
+                // 翻开着小账本时写明记到了哪本：「记到日本旅行：拉面 ¥62.00」
+                String(
+                    format: AccountLocalization.string("smallLedger.toast.created", locale: locale),
+                    locale: locale,
+                    ledger.name ?? AccountLocalization.string("smallLedger.daily", locale: locale),
+                    value
+                )
+            } else {
+                AccountLocalization.formatted(key, value: value, locale: locale)
+            }
+        } else if ledger.isMentioned, entries.allSatisfy({ $0.kind == .created }) {
+            // 改过或删过的可能在别的账本里，所以只有全是新记的才写账本名
+            message = String(
+                format: AccountLocalization.string("smallLedger.toast.created", locale: locale),
+                locale: locale,
+                ledger.name ?? AccountLocalization.string("smallLedger.daily", locale: locale),
+                String(
+                    format: AccountLocalization.string("smallLedger.page.count", locale: locale),
+                    locale: locale,
+                    entries.count
+                )
+            )
         } else {
             message = String(
                 format: AccountLocalization.string("voice.toast.multiple", locale: locale),
@@ -431,6 +475,9 @@ struct VoiceManualEntrySheet: View {
     /// 带进备注的文字。
     let note: String
 
+    /// 记到哪本小账本，和那句话本来要记到的一样；`nil` 是日常。
+    var ledgerID: UUID?
+
     /// 点「取消」时关闭弹层。
     let onCancel: () -> Void
 
@@ -439,7 +486,8 @@ struct VoiceManualEntrySheet: View {
             DiningExpenseEntryView(
                 draft: DiningExpenseDraft(
                     transactionDay: TransactionDay.encode(.now, calendar: calendar),
-                    note: note
+                    note: note,
+                    smallLedgerID: ledgerID
                 )
             ) { draft in
                 try LocalExpenseRepository(container: modelContext.container).save(draft)

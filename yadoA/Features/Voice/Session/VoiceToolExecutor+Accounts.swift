@@ -183,15 +183,17 @@ extension VoiceToolExecutor {
             }
             template = matched
         }
-        // 银行卡、信用卡在 App 里固定显示机构名称，不采用模型给的名称；没有模板的类型用类型名称兜底
+        // 银行卡、信用卡在 App 里固定显示机构名称，不采用模型给的名称；没有模板的类型用类型名称兜底。
+        // 「其他信用支付」能自己起名，模型没给名称时按预填的来，机构名在备注里
         let requestedName = input.name?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = (type.showsEditableName ? requestedName.flatMap { $0.isEmpty ? nil : $0 } : nil)
-            ?? template?.name(locale: locale)
+        let allowsCustomName = template?.allowsCustomName ?? type.showsEditableName
+        let name = (allowsCustomName ? requestedName.flatMap { $0.isEmpty ? nil : $0 } : nil)
+            ?? template?.defaultAccountName(locale: locale)
             ?? type.title(locale: locale)
         let id = UUID()
         let draft = AccountDraft(
             id: id, accountType: type, template: template, name: name, note: Self.writtenNote(input.note),
-            lastFourDigits: type.showsLastFourDigits ? input.lastFourDigits ?? "" : "",
+            lastFourDigits: (template?.showsLastFourDigits ?? type.showsLastFourDigits) ? input.lastFourDigits ?? "" : "",
             amountText: Self.amountString(balance), locale: locale
         )
         let defaultBefore = storedDefaultAccountID()
@@ -210,13 +212,14 @@ extension VoiceToolExecutor {
         // 结果里写 App 里显示的名称，例如「招商银行储蓄卡」，不是存的机构名称
         let shownName = (try? container.makeManualSaveContext().managedAccount(id: id)).map { displayName(of: $0) }
             ?? Account.displayName(accountType: type, templateID: template?.id, name: name, locale: locale)
+        let category = AccountCategory(accountType: type, templateID: template?.id)
         let change = VoiceAccountChange(
             accountIDs: [id],
             actionText: text("voice.account.action.create"),
             title: shownName,
             symbolName: template?.symbolName ?? type.symbolName,
             formattedAmount: formattedAmount(balance),
-            detail: Self.detail([type.title(locale: locale), inferredText(inferredNames)]),
+            detail: Self.detail([category?.title(locale: locale), inferredText(inferredNames)]),
             summary: AccountLocalization.formatted("voice.summary.accountCreated", value: shownName, locale: locale),
             inverse: .account(.remove(accountID: id), defaultChange: defaultChange(since: defaultBefore))
         )
@@ -238,7 +241,7 @@ extension VoiceToolExecutor {
             var profile = AccountEditDraft(account: account)
             if let name = patch.name {
                 // 银行卡、信用卡在 App 里固定显示机构名称，编辑页也不能改名
-                guard account.accountType?.showsEditableName ?? true else { return (.failure(.invalidInput), nil) }
+                guard profile.allowsCustomName else { return (.failure(.invalidInput), nil) }
                 profile.name = name
             }
             switch patch.note {
@@ -247,7 +250,8 @@ extension VoiceToolExecutor {
             case nil: break
             }
             if let lastFourDigits = patch.lastFourDigits {
-                guard account.accountType?.showsLastFourDigits == true else { return (.failure(.invalidInput), nil) }
+                // 和编辑页同一条规则：信用支付没有卡号，只有以前填过尾号的还能改、能清
+                guard profile.showsLastFourDigits else { return (.failure(.invalidInput), nil) }
                 switch lastFourDigits {
                 case let .set(digits): profile.lastFourDigits = digits
                 case .clear: profile.lastFourDigits = ""

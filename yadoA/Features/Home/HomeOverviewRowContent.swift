@@ -45,6 +45,7 @@ private enum HomeRowRevisionStep {
 struct HomeOverviewRowContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.smallLedgerNames) private var smallLedgerNames
 
     /// 已完成本地化的首页行数据。
     let row: HomeOverviewRowPresentation
@@ -106,6 +107,12 @@ struct HomeOverviewRowContent: View {
         dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
     }
 
+    /// 副行：分类，后面带上所在小账本的名字；两样都没有时为 `nil`。
+    private func subtitle(of row: HomeOverviewRowPresentation) -> String? {
+        let parts = [row.subtitle, row.smallLedgerID.flatMap { smallLedgerNames[$0] }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
@@ -140,7 +147,7 @@ struct HomeOverviewRowContent: View {
                         .contentTransition(.interpolate)
                         .modifier(revisionMarks(isChanged: revision?.isTitleChanged, marksWithoutVisibleChanges: true, seed: 1))
                         .modifier(FieldTapTarget(field: .note, outset: 6, action: onTapField))
-                    if let subtitle = displayed.subtitle {
+                    if let subtitle = subtitle(of: displayed) {
                         Text(subtitle)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)

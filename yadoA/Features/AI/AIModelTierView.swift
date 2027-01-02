@@ -29,6 +29,9 @@ struct AIModelTierView: View {
     /// 鲸鱼的入场动画。
     @State private var entrance = DeepSeekEntrance()
 
+    /// 打开页面后有没有查完过一次；没查完之前显示加载中，不先闪一下取不到。
+    @State private var hasFinishedLoading = false
+
     /// 页面内容的位置，入场动画里水下的那一份要和它对齐。
     @State private var contentFrame: CGRect = .zero
 
@@ -74,6 +77,13 @@ struct AIModelTierView: View {
             }
         }
         .refreshable { await points?.refresh() }
+        .task {
+            // 之前没取到过模型列表时再取一次；取到过的直接显示
+            if points?.tierList == nil {
+                await points?.refresh()
+            }
+            hasFinishedLoading = true
+        }
         .aiModelTierChooser(scope: scope, picked: $pickedTier)
         // 只跟用户的选择震动；刷新后默认档位变化引起的勾选变化不震
         .appHaptic(.selection, trigger: points?.selectedTier(for: scope))
@@ -130,6 +140,17 @@ struct AIModelTierView: View {
                         } else {
                             tierCard(tier, in: tierList, turnsLeft: turnsLeft, isSelected: isSelected)
                         }
+                    }
+                }
+            } else if let points, hasFinishedLoading, !points.isRefreshing {
+                ProfileSettingsSection(nil, seed: "ai.tier.empty") {
+                    AILoadFailureRow(
+                        messageKey: "ai.load.unavailable",
+                        failure: points.tierListFailure,
+                        isLoading: points.isRefreshing,
+                        retryIdentifier: "ai-tier-retry"
+                    ) {
+                        await points.refresh()
                     }
                 }
             } else {
