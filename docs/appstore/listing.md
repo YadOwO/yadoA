@@ -279,7 +279,7 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 · 不开会员也能先试 10 次。
 
 【账户与净资产】
-· 现金、储蓄卡、信用卡、虚拟账户、投资、负债、债权，都可以建成账户，放在一处看。
+· 现金、储蓄卡、信用卡、信用支付（花呗、白条这类）、虚拟账户、投资、负债、债权，都可以建成账户，放在一处看。
 · 账户页汇总净资产，不需要会员。
 · 资产分析（会员）：按净资产、资产、负债看走势、负债率、构成和排行。
 
@@ -289,7 +289,8 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 · 每月预算：定一个数，首页一眼看到还能花多少，不需要会员。
 · 分类预算（会员）：给想管的分类单独设一个数。
 
-【订阅、周期记账与日常工具】
+【多账本、订阅与日常工具】
+· 多账本：旅行、装修这类事单独记一本，花了多少、花在哪一翻就知道，要不要算进每月收支由你定。未开通会员时 1 本，会员不限本数。
 · 订阅管理：影音会员、AI 工具、云存储这些订阅记在一处，支持概览与月历双视图、试用期统计与扣费提醒。未开通会员时至多记 3 个，会员不限个数。
 · 周期记账：房租、会员这类固定收支，到日子自动记上。未开通会员时至多 3 条，会员不限条数。
 · 每日记账提醒、关键词与日期搜索、自由分类管理。
@@ -316,7 +317,7 @@ AI语音记账·自动截图记账·订阅管理·多币种日常开销手账本
 【芽豆账本会员（自动续期订阅）】
 · 按月或按年订阅，价格在购买前于 App 内显示。
 · 会员每月获赠 300 点 AI 点数，当月有效，不累积到下个月；年付会员同样每月发放。
-· 会员功能：截图记账、分类统计、分类预算、资产分析、年度报告、外币记账、导出为 Excel，以及不限个数的订阅管理和周期记账。
+· 会员功能：截图记账、分类统计、分类预算、资产分析、年度报告、外币记账、导出为 Excel，以及不限个数的多账本、订阅管理和周期记账。
 · 其余功能不需要会员，包括基础记账、账户与净资产、按周月年的图表、每月预算、每日签到、导入其他 App 的账单、「导出全部数据」和备份。
 · 锁住的功能会先用示例数据演示，再由你决定是否订阅。
 · 付款：确认购买后，费用记入你的 Apple 账户。订阅会自动续期，除非在当期结束前至少 24 小时关闭自动续期；续期费用在当期结束前 24 小时内扣取。可在 App Store 的账户设置里管理和取消订阅。
@@ -370,12 +371,12 @@ A calm, silky-smooth expense tracker for iPhone. Crafted typography, fluid gestu
 ```
 Yado Asset is a minimal, silky-smooth personal expense tracker and multi-account net worth ledger for iPhone.
 
-Built with the quiet restraint of warm paper and ink, every interaction is tuned to feel effortlessly fluid.
+Built with the quiet restraint of warm paper and ink, every interaction feels effortlessly fluid.
 
 CRAFTED DESIGN & SILKY INTERACTION
-• Warm paper-inspired surfaces with restrained typography in both light and dark modes.
-• Fluid, responsive motion across every gesture—quick entries, account switching, and trend charts.
-• Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
+• Warm paper-inspired surfaces with restrained typography in light and dark modes.
+• Fluid motion across every gesture—quick entries, account switching and trend charts.
+• Home Screen, Lock Screen and Control Center widgets to start in one tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
 • On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
@@ -387,22 +388,23 @@ ACCOUNTS AND NET WORTH
 • Asset analysis (Yado Asset Plus): net worth trend, debt ratio, breakdown and ranking.
 
 CHARTS
-• Income and expenses by week, month or year; scrub the chart to inspect any point.
+• Income and expenses by week, month or year; scrub to inspect any point.
 • Category breakdown (Yado Asset Plus): a ring chart of spending by category.
 • Monthly budget: see what's left to spend. Category budgets need Yado Asset Plus.
 
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
-• Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
+• Subscriptions: streaming, AI tools and more, with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
 • Recurring: rent and regular items log automatically when due. Up to 3, or unlimited with Yado Asset Plus.
+• Extra ledgers: keep a trip or renovation separate. One, or unlimited with Yado Asset Plus.
 • Daily reminder, keyword/date search and custom categories.
-• Foreign-currency entries (Yado Asset Plus): record in another currency, converted to your main currency.
+• Foreign-currency entries (Yado Asset Plus), converted to your main currency.
 
 OPTIONAL VOICE ENTRY & YADO ASSISTANT
-• Hold the mic and say "Lunch 32, taxi 28" to log several categorized entries at once, or edit, delete and query by voice. You can also type or scan receipts in Yado Assistant.
+• Hold the mic and say "Lunch 32, taxi 28" to log several entries at once, or edit, delete and query by voice. You can also type or scan receipts in Yado Assistant.
 
 PRIVATE BY DEFAULT, YOURS TO CONTROL
 • Core bookkeeping works without an account, and your ledger stays on this phone by default.
-• Cloud sync is off until you turn it on, and you can turn it off anytime. Signing in does not upload your ledger.
+• Cloud sync is off until you turn it on; turn it off anytime. Signing in does not upload your ledger.
 • Speech is turned into text by iOS; recordings are not sent to Yado's servers.
 • Face ID / Passcode Lock, full data export, and backup restore.
 
@@ -414,7 +416,7 @@ AI POINTS
 
 YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 • Subscribe monthly or yearly; prices are shown in the app before purchase.
-• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, category budgets, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited subscriptions and recurring entries.
+• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, category budgets, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited extra ledgers, subscriptions and recurring entries.
 • Without membership: basic bookkeeping, accounts and net worth, weekly/monthly/yearly charts, monthly budget, ledger currency, Daily Check-in, and full data export/backup.
 • Locked features show a sample-data demo before you buy.
 • Payment is charged to your Apple Account at confirmation. Subscriptions renew automatically unless cancelled at least 24 hours before the current period ends, with renewal charged within 24 hours before period end. Manage or cancel in App Store account settings.
@@ -482,7 +484,7 @@ AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 · 不開會員也能先試 10 次。
 
 【帳戶與淨資產】
-· 現金、金融卡、信用卡、虛擬帳戶、投資、負債、債權，都可以建成帳戶，放在一起看。
+· 現金、金融卡、信用卡、信用支付（先買後付）、虛擬帳戶、投資、負債、債權，都可以建成帳戶，放在一起看。
 · 帳戶頁彙總淨資產，不需要會員。
 · 資產分析（會員）：按淨資產、資產、負債看走勢、負債率、組成和排行。
 
@@ -492,7 +494,8 @@ AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 · 每月預算：定一個數，首頁一眼看到還能花多少，不需要會員。
 · 分類預算（會員）：給想管的分類單獨設一個數。
 
-【訂閱、週期記帳與日常工具】
+【多帳本、訂閱與日常工具】
+· 多帳本：旅行、裝修這類事單獨記一本，花了多少、花在哪一翻就知道，要不要算進每月收支由你定。未開通會員時 1 本，會員不限本數。
 · 訂閱管理：影音會員、AI 工具、雲端儲存這些訂閱記在一起，支援概覽與月曆雙視圖、試用期統計與扣款提醒。未開通會員時至多記 3 個，會員不限個數。
 · 週期記帳：房租、會員這類固定收支，到日子自動記上。未開通會員時至多 3 筆，會員不限筆數。
 · 每日記帳提醒、關鍵字與日期搜尋、自由分類管理。
@@ -519,7 +522,7 @@ AI語音記帳·自動截圖記帳·訂閱管理·多幣別日常開銷手帳本
 【芽豆帳本會員（自動續期訂閱）】
 · 按月或按年訂閱，價格在購買前於 App 內顯示。
 · 會員每月獲贈 300 點 AI 點數，當月有效，不累積到下個月；年付會員同樣每月發放。
-· 會員功能：截圖記帳、分類統計、分類預算、資產分析、年度報告、外幣記帳、匯出為 Excel，以及不限個數的訂閱和週期記帳。
+· 會員功能：截圖記帳、分類統計、分類預算、資產分析、年度報告、外幣記帳、匯出為 Excel，以及不限個數的多帳本、訂閱和週期記帳。
 · 其餘功能不需要會員，包括基本記帳、帳戶與淨資產、按週月年的圖表、每月預算、每日簽到、匯入其他 App 的帳單、「匯出全部資料」和備份。
 · 鎖住的功能會先用範例資料示範，再由你決定是否訂閱。
 · 付款：確認購買後，費用會從你的 Apple 帳號扣款。訂閱會自動續期，除非在目前期間結束前至少 24 小時關閉自動續期；續期費用會在期間結束前 24 小時內扣款。可在 App Store 的帳號設定裡管理和取消訂閱。
@@ -567,12 +570,12 @@ A calm, silky-smooth expense tracker for iPhone. Crafted typography, fluid gestu
 ```
 Yado Asset is a minimal, silky-smooth personal expense tracker and multi-account net worth ledger for iPhone.
 
-Built with the quiet restraint of warm paper and ink, every interaction is tuned to feel effortlessly fluid.
+Built with the quiet restraint of warm paper and ink, every interaction feels effortlessly fluid.
 
 CRAFTED DESIGN & SILKY INTERACTION
-• Warm paper-inspired surfaces with restrained typography in both light and dark modes.
-• Fluid, responsive motion across every gesture—quick entries, account switching, and trend charts.
-• Home Screen, Lock Screen, and Control Center widgets so you can start in a single tap.
+• Warm paper-inspired surfaces with restrained typography in light and dark modes.
+• Fluid motion across every gesture—quick entries, account switching and trend charts.
+• Home Screen, Lock Screen and Control Center widgets to start in one tap.
 
 SCREENSHOT BOOKKEEPING (YADO ASSET PLUS)
 • On a payment screen, double-tap the back of your iPhone to log it in the background; a notification shows the entry.
@@ -584,22 +587,23 @@ ACCOUNTS AND NET WORTH
 • Asset analysis (Yado Asset Plus): net worth trend, debt ratio, breakdown and ranking.
 
 CHARTS
-• Income and expenses by week, month or year; scrub the chart to inspect any point.
+• Income and expenses by week, month or year; scrub to inspect any point.
 • Category breakdown (Yado Asset Plus): a ring chart of spending by category.
 • Monthly budget: see what's left to spend. Category budgets need Yado Asset Plus.
 
 SUBSCRIPTIONS, RECURRING & DAILY TOOLS
-• Subscriptions: track streaming, AI tools and more with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
+• Subscriptions: streaming, AI tools and more, with overview and calendar views, trial-period tracking, and renewal reminders. Up to 3, or unlimited with Yado Asset Plus.
 • Recurring: rent and regular items log automatically when due. Up to 3, or unlimited with Yado Asset Plus.
+• Extra ledgers: keep a trip or renovation separate. One, or unlimited with Yado Asset Plus.
 • Daily reminder, keyword/date search and custom categories.
-• Foreign-currency entries (Yado Asset Plus): record in another currency, converted to your main currency.
+• Foreign-currency entries (Yado Asset Plus), converted to your main currency.
 
 OPTIONAL VOICE ENTRY & YADO ASSISTANT
-• Hold the mic and say "Lunch 32, taxi 28" to log several categorized entries at once, or edit, delete and query by voice. You can also type or scan receipts in Yado Assistant.
+• Hold the mic and say "Lunch 32, taxi 28" to log several entries at once, or edit, delete and query by voice. You can also type or scan receipts in Yado Assistant.
 
 PRIVATE BY DEFAULT, YOURS TO CONTROL
 • Core bookkeeping works without an account, and your ledger stays on this phone by default.
-• Cloud sync is off until you turn it on, and you can turn it off anytime. Signing in does not upload your ledger.
+• Cloud sync is off until you turn it on; turn it off anytime. Signing in does not upload your ledger.
 • Speech is turned into text by iOS; recordings are not sent to Yado's servers.
 • Face ID / Passcode Lock, full data export, and backup restore.
 
@@ -611,7 +615,7 @@ AI POINTS
 
 YADO ASSET PLUS (AUTO-RENEWING SUBSCRIPTION)
 • Subscribe monthly or yearly; prices are shown in the app before purchase.
-• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, category budgets, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited subscriptions and recurring entries.
+• Members get 300 AI points monthly (valid for that month, no rollover; yearly members get them monthly too), plus screenshot bookkeeping, category breakdown, category budgets, asset analysis, annual report, foreign-currency entries, Excel export, and unlimited extra ledgers, subscriptions and recurring entries.
 • Without membership: basic bookkeeping, accounts and net worth, weekly/monthly/yearly charts, monthly budget, ledger currency, Daily Check-in, and full data export/backup.
 • Locked features show a sample-data demo before you buy.
 • Payment is charged to your Apple Account at confirmation. Subscriptions renew automatically unless cancelled at least 24 hours before the current period ends, with renewal charged within 24 hours before period end. Manage or cancel in App Store account settings.
@@ -974,6 +978,43 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 • A reminder on the home page when your membership is on another account
 ```
 
+## 三之十、1.10 版本更新说明（What's New）
+
+1.9.1 之后 dev 上的全部改动，主要是多账本。商店页的名称、副标题、关键词、截图这次不动，留给后面单独一版（见 2027-01 的商店页改版）；描述只补了事实：多账本一行、账户里的信用支付、会员功能列表里的多账本，英文为了放得下删短了几句原有的话。
+
+没写的：小账本里的「默认记到这本」「算进日常」「按日期添加」（App 里有引导）、导出时选一本、新建账户多 11 家大陆银行（只有大陆地区看得到，并进信用支付那行会太长）、「怎么退订」从后端拿、公告收进首页小纸条、灵动岛落款，以及几处修复。
+
+提审前先确认：
+
+- `yadoA_be` 认识 `small_ledger`、`small_ledger_link`（2027-01-01 已发，两台）。
+- `yado_ai`（迁移 0033、银行名单、退订做法、不登录也能取的图标名单）、`yado_hub`（迁移 0015）、`yado_console` 已经发到两台服务器。hub 没先发，App 报的「公告被划掉」会被拒收。
+- yado_run 的隐私政策（公告分开记点按钮和划掉、意见反馈的已读记录）已经上线，最晚和这一版同一天。
+- App 和小组件的版本号是 1.10（2027-01-01 已改）。
+
+### 简体中文（zh-Hans）
+
+```
+· 多账本：旅行、装修各记一本
+· 花呗、白条、月付单独成一类
+· 不登录也能认出订阅和图标
+```
+
+### 繁體中文（zh-Hant）
+
+```
+· 多帳本：旅行、裝修各記一本
+· 先買後付的帳戶單獨成一類
+· 不登入也能認出訂閱和圖示
+```
+
+### 英文（en-US / en-GB）
+
+```
+• Multiple ledgers: keep a trip or renovation separate
+• Pay Later accounts get their own type
+• Subscription icons, even without signing in
+```
+
 ## 四、App 信息
 
 | 项目 | 填写 | 说明 |
@@ -1076,6 +1117,7 @@ App 里的「发现新版本」弹窗原样显示这段文字，写长了就是�
 | 资产分析（会员） | 标「（会员）」：净资产走势、负债率、构成、排行 | 账户 Tab 顶部的汇总卡片，点进资产分析；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
 | 图表 | 按周、月、年看收入和支出（不需要会员） | 图表 Tab | 不要 | - [ ] |
 | 分类统计（会员） | 标「（会员）」：环形图按分类看 | 图表 Tab，点分类进入分类统计；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
+| 多账本 | 旅行、装修单独记一本，要不要算进每月收支自己定；未开通会员时 1 本，会员不限 | 记账 Tab 左上角的小本子 ›「新建」；已有 1 本再点「新建」打开会员页（不弹示例演示） | 不要 | - [ ] |
 | 每月预算 | 定一个数，首页一眼看到还能花多少（不需要会员） | 我的 › 预算；设好后点记账 Tab 顶部的汇总也能进 | 不要 | - [ ] |
 | 分类预算（会员） | 标「（会员）」：给想管的分类单独设一个数 | 我的 › 预算，先设好每月预算，再点「分类」旁的「单独设一个」；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
 | 年度报告（会员） | 标「（会员）」：一年收支写成一页，存下多少、钱花在哪 | 我的 › 账单（`BillView`）：月账单下汇总框底部的「2026 年度报告 ›」（这一年有收支才出现），或切到年账单点某一年（该年有收支才能点）；非会员先弹演示 | 不要（不登录也能开通会员） | - [ ] |
