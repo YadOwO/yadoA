@@ -251,11 +251,20 @@ struct IslandSignatureHost: UIViewRepresentable {
             observer = nil
         }
 
+        /// 是否正在拍宣传素材（App Store 截图或宣传视频）；演示场景只在 Debug 构建里有，正式版恒为否。
+        private static var isCapturingPromo: Bool {
+            #if DEBUG
+            AppStoreScreenshotFixture.isEnabled || PromoRecording.isEnabled
+            #else
+            false
+            #endif
+        }
+
         /// 按灵动岛的位置摆好落款；没有灵动岛、不认识的机型、拍宣传素材时不放。
         private func rebuild() {
             tearDown()
             guard let window, !name.isEmpty,
-                  !AppStoreScreenshotFixture.isEnabled, !PromoRecording.isEnabled,
+                  !Self.isCapturingPromo,
                   let island = DynamicIslandGeometry.frame(on: window.screen)
             else { return }
 
