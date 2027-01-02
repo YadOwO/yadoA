@@ -68,6 +68,8 @@ struct SmallLedgerDefaultNote: View {
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
                 }
+                // 大字号换成两行时，离上下两行也留出空
+                .padding(.vertical, 8)
                 .frame(minHeight: 40)
                 .contentShape(Rectangle())
             }

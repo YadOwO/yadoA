@@ -75,7 +75,7 @@ final class SmallLedgerFlowUITests: XCTestCase {
             "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
         ]
         app.launch()
-        createLedger("日本旅行", in: app)
+        createLedger("日本旅行", in: app, screenshot: "settings-00-create")
         recordEntry(in: app)
         // 设一次就不动的都不在页面上
         for id in ["small-ledger-add", "small-ledger-default", "small-ledger-counting", "small-ledger-default-note"] {
@@ -474,15 +474,17 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["small-ledger-create"].waitForExistence(timeout: 5))
     }
 
-    /// 新建一本，等弹层都收起来。
+    /// 新建一本，等弹层都收起来；给了 `screenshot` 就在新建那一层截一张。
     @MainActor
-    private func createLedger(_ name: String, in app: XCUIApplication) {
+    private func createLedger(_ name: String, in app: XCUIApplication, screenshot: String? = nil) {
         openShelf(in: app)
         app.buttons["small-ledger-create"].tap()
         let field = app.textFields["small-ledger-name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
-        field.typeText(name + "\n")
+        field.typeText(name)
+        if let screenshot { keepScreenshot(screenshot) }
+        field.typeText("\n")
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
     }
 
