@@ -2,6 +2,26 @@ import XCTest
 
 /// 验证图表收支切换、周期切换及本地化空数据展示。
 final class ChartIncomeFlowUITests: XCTestCase {
+    /// 点排行里的一类：看到它在这个月的每一笔，上面写着笔数、合计和占比，点一笔进详情。
+    @MainActor
+    func testRankingOpensCategoryEntries() throws {
+        let app = launchHomeFixtureInEnglish()
+        app.buttons["Charts"].firstMatch.tap()
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH 'category-ranking-expense.'")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        for _ in 0 ..< 3 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        let summary = app.staticTexts["category-entries-summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.contains("100.0% of total"), summary.label)
+        app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'category-entries-result-'")
+        ).firstMatch.tap()
+        XCTAssertTrue(app.buttons["bookkeeping-detail-edit"].waitForExistence(timeout: 5))
+    }
+
     /// 当前月收支分别汇总，收入支持全部周期并可切回支出。
     @MainActor
     func testSwitchesIncomeAcrossPeriodsAndPreservesSelectedMonth() throws {

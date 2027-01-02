@@ -521,6 +521,29 @@ struct HomeOverviewPresentationTests {
         #expect(presentation.expenseTotal == 10)
     }
 
+    @Test("小账本不分月份：跨月跨年都在一页，残影留在原位但不计入笔数和合计")
+    func allDaysSpanMonths() throws {
+        let accountID = UUID()
+        let baseSavedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let deleted = try dining(id: UUID(), accountID: accountID, amount: "7", transactionDay: 20261130, savedAt: baseSavedAt)
+        let deletedRow = try #require(HomeOverviewPresentation.deletedRow(for: deleted, locale: Locale(identifier: "zh_CN")))
+        let entries = HomeOverviewPresentation(
+            transactions: [
+                try dining(id: UUID(), accountID: accountID, amount: "10", transactionDay: 20261105, savedAt: baseSavedAt),
+                try dining(id: UUID(), accountID: accountID, amount: "20", transactionDay: 20270102, savedAt: baseSavedAt),
+                try dining(id: UUID(), accountID: accountID, amount: "30", transactionDay: 20270102, savedAt: baseSavedAt.addingTimeInterval(60)),
+            ],
+            locale: Locale(identifier: "zh_CN")
+        ).allDays(retaining: [deletedRow])
+
+        #expect(entries.dayGroups.map(\.transactionDay) == [20270102, 20261130, 20261105])
+        #expect(entries.dayGroups.map(\.rows.count) == [2, 1, 1])
+        #expect(entries.count == 3)
+        #expect(entries.expenseTotal == 60)
+        #expect(entries.incomeTotal == 0)
+        #expect(HomeOverviewPresentation(transactions: []).allDays().dayGroups.isEmpty)
+    }
+
     @Test("同一天删除多笔时，每条残影都回到删除前的位置")
     func retainsMultipleDeletedRowsInOriginalOrder() throws {
         let accountID = UUID()

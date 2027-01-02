@@ -15,7 +15,7 @@ final class SmallLedgerPagePresenter {
         case defaultPeriod(turnsOn: Bool)
 
         /// 「钱花在哪」的完整排行。
-        case ranking(SmallLedgerRanking)
+        case ranking
 
         var id: String {
             switch self {
@@ -52,8 +52,8 @@ struct SmallLedgerPageSheets: ViewModifier {
                     SmallLedgerSettingsSheet(ledger: ledger) { presenter.isDeletionConfirmed = true }
                 case let .defaultPeriod(turnsOn):
                     SmallLedgerDefaultSheet(ledger: ledger, turnsOnWhenShown: turnsOn)
-                case let .ranking(ranking):
-                    SmallLedgerRankingSheet(ledgerName: ledger.name, ranking: ranking)
+                case .ranking:
+                    SmallLedgerRankingSheet(ledger: ledger)
                 }
             }
             // 弹层开着时这本在别的设备上删了，页面连弹层一起没了；不清掉，翻开下一本会自己弹出来

@@ -274,6 +274,21 @@ struct HomeOverviewMonthPresentation: Equatable {
     }
 }
 
+/// 不分月份的全部明细和合计，给一本小账本用。
+struct HomeOverviewAllDaysPresentation: Equatable {
+    /// 收支笔数，不含删除残影。
+    let count: Int
+
+    /// 收入总额。
+    let incomeTotal: Decimal
+
+    /// 支出总额。
+    let expenseTotal: Decimal
+
+    /// 按业务日倒序排列的日期分组，可能含删除残影。
+    let dayGroups: [HomeOverviewDayPresentation]
+}
+
 /// 在可用真实数据月份中进行双向最近月份查找的纯导航器。
 struct HomeMonthNavigator: Equatable {
     /// 去重后按自然年月升序排列的真实数据月份。
@@ -500,12 +515,46 @@ struct HomeOverviewPresentation {
         for month: HomeMonth,
         retaining deletedRows: [HomeOverviewDeletedRow] = []
     ) -> HomeOverviewMonthPresentation {
-        let monthTransactions = validTransactions.filter { $0.month == month }
-        let groupedTransactions = Dictionary(grouping: monthTransactions, by: \.transaction.transactionDay)
+        let dayGroups = dayGroups(
+            of: validTransactions.filter { $0.month == month },
+            retaining: deletedRows.filter { HomeMonth(value: $0.transactionDay / 100) == month }
+        )
+        return HomeOverviewMonthPresentation(
+            month: month,
+            formattedMonth: month.formatted(locale: locale, calendar: calendar),
+            incomeTotal: dayGroups.reduce(into: Decimal.zero) { $0 += $1.incomeTotal },
+            expenseTotal: dayGroups.reduce(into: Decimal.zero) { $0 += $1.expenseTotal },
+            dayGroups: dayGroups
+        )
+    }
+
+    /// 生成不分月份的全部明细，给一本小账本用；行和日期标题与首页一样。
+    ///
+    /// - Parameter deletedRows: 需要在原位置保留残影的已删除流水；只插入明细行，不计入笔数和合计。
+    /// - Returns: 笔数、合计和按日明细。
+    func allDays(retaining deletedRows: [HomeOverviewDeletedRow] = []) -> HomeOverviewAllDaysPresentation {
+        let dayGroups = dayGroups(of: validTransactions, retaining: deletedRows)
+        return HomeOverviewAllDaysPresentation(
+            count: validTransactions.count,
+            incomeTotal: dayGroups.reduce(into: Decimal.zero) { $0 += $1.incomeTotal },
+            expenseTotal: dayGroups.reduce(into: Decimal.zero) { $0 += $1.expenseTotal },
+            dayGroups: dayGroups
+        )
+    }
+
+    /// 把流水按业务日倒序分组，并在原位置插回删除残影。
+    ///
+    /// - Parameters:
+    ///   - validTransactions: 要分组的流水，已按首页稳定顺序排列。
+    ///   - deletedRows: 需要保留残影的已删除流水。
+    private func dayGroups(
+        of validTransactions: [ValidatedTransaction],
+        retaining deletedRows: [HomeOverviewDeletedRow]
+    ) -> [HomeOverviewDayPresentation] {
+        let groupedTransactions = Dictionary(grouping: validTransactions, by: \.transaction.transactionDay)
         // 查询尚未刷新时被删流水仍在结果里，不再重复插入残影；残影所在日期可能已没有其他流水，此时仍要为它保留日期分组。
         let deletedRows = deletedRows.filter { candidate in
-            HomeMonth(value: candidate.transactionDay / 100) == month
-                && !monthTransactions.contains { $0.transaction.id == candidate.row.id }
+            !validTransactions.contains { $0.transaction.id == candidate.row.id }
         }
         var transactionDays = Set(groupedTransactions.keys)
         for deletedRow in deletedRows {
@@ -516,7 +565,7 @@ struct HomeOverviewPresentation {
             locale: locale,
             calendar: calendar
         )
-        let dayGroups = transactionDays.sorted(by: >).compactMap {
+        return transactionDays.sorted(by: >).compactMap {
             transactionDay -> HomeOverviewDayPresentation? in
             guard let date = TransactionDay.date(
                 from: transactionDay,
@@ -565,20 +614,6 @@ struct HomeOverviewPresentation {
                 rows: rows
             )
         }
-
-        let expenseTotal = dayGroups.reduce(into: Decimal.zero) { total, day in
-            total += day.expenseTotal
-        }
-        let incomeTotal = dayGroups.reduce(into: Decimal.zero) { total, day in
-            total += day.incomeTotal
-        }
-        return HomeOverviewMonthPresentation(
-            month: month,
-            formattedMonth: month.formatted(locale: locale, calendar: calendar),
-            incomeTotal: incomeTotal,
-            expenseTotal: expenseTotal,
-            dayGroups: dayGroups
-        )
     }
 
     /// 在删除前为一笔流水生成首页残影快照。

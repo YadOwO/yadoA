@@ -63,7 +63,12 @@ struct HomeView: View {
         let openLedger = openSmallLedger
         ZStack {
             if let openLedger {
-                SmallLedgerPage(ledger: openLedger, presenter: ledgerPresenter) { [id = openLedger.id] in delete(id) }
+                SmallLedgerPage(
+                    ledger: openLedger,
+                    presenter: ledgerPresenter,
+                    onRepeatEntry: onRepeatEntry,
+                    onDelete: { [id = openLedger.id] in delete(id) }
+                )
                     .id(openLedger.id)
                     .transition(.identity)
             } else {
@@ -293,23 +298,14 @@ private struct HomeQueryContent: View {
     /// 首页当前是否在导航栈顶部可见；被记账页盖住时不消费新流水提示。
     @State private var isVisible = false
 
-    /// 正在播放变更提示的行，每条提示结束后各自移除；语音记账一次可能有多条。
-    @State private var rowMarks: [HomeRowMark] = []
-
-    /// 刚删除、仍在原位置画出残影的流水内容，残影收起后各自移除。
-    @State private var deletedRows: [HomeOverviewDeletedRow] = []
+    /// 正在播放的变更提示和删除残影，每条结束后各自移除。
+    @State private var markPlayer = HomeRowMarkPlayer()
 
     /// 最近一批变更要定位到的流水；每批新建一次，同一笔流水再次变更也会重新定位，到期后清除。
     @State private var scrollRequest: HomeScrollRequest?
 
-    /// 等待确认删除的流水行。
-    @State private var deletionCandidate: HomeOverviewRowPresentation?
-
-    /// 是否显示删除确认。
-    @State private var isDeleteConfirmationPresented = false
-
-    /// 最近一次删除是否失败。
-    @State private var isDeleteFailed = false
+    /// 等待确认的删除。
+    @State private var deletion = HomeEntryDeletion()
 
     /// 单栏时点了一行后在半屏小票里正在修改的流水；为空时小票收起。两栏时小票放在右栏，不用它。
     @State private var quickEdit: HomeQuickEditRequest?
@@ -346,7 +342,7 @@ private struct HomeQueryContent: View {
             month: activeMonth,
             catalog: catalog,
             accounts: accounts,
-            deletedRows: deletedRows
+            deletedRows: markPlayer.deletedRows
         ) { monthPresentation, monthNavigator, editableTransactionIDs in
             monthContent(
                 monthPresentation: monthPresentation,
@@ -436,13 +432,11 @@ private struct HomeQueryContent: View {
                 initialMonth: activeMonth,
                 catalog: catalog,
                 accounts: accounts,
-                rowMarks: rowMarks,
+                rowMarks: markPlayer.marks,
                 today: today,
                 quickEdit: $calendarQuickEdit,
                 onMonthChange: { selectedMonth = $0 },
-                makeQuickEdit: { transactionID, field in
-                    fetchTransaction(id: transactionID).flatMap { quickEditRequest(for: $0, focus: field) }
-                },
+                makeQuickEdit: { operations.quickEditRequest(for: $0, focus: $1) },
                 onSaveQuickEdit: { try saveQuickEdit($0) },
                 onOpenDetail: openRoute == nil ? nil : { (transactionID: UUID) in
                     pendingDetailTransactionID = transactionID
@@ -462,26 +456,8 @@ private struct HomeQueryContent: View {
                 )
             }
         }
-        .alert(
-            text("bookkeeping.delete.title"),
-            isPresented: $isDeleteConfirmationPresented,
-            presenting: deletionCandidate
-        ) { row in
-            Button(text("bookkeeping.delete.action"), role: .destructive) {
-                delete(row)
-            }
-            Button(text("common.cancel"), role: .cancel) {}
-        } message: { row in
-            Text(String(
-                format: text("bookkeeping.delete.message"),
-                locale: locale,
-                row.title,
-                row.formattedAmount,
-                accountName(forTransaction: row.id)
-            ))
-        }
-        .alert(text("bookkeeping.delete.failed"), isPresented: $isDeleteFailed) {
-            Button(text("common.close"), role: .cancel) {}
+        .homeEntryDeletionAlerts($deletion, operations: operations) { entry in
+            markPlayer.play(entry, reduceMotion: reduceMotion)
         }
         .sheet(item: $quickEdit, onDismiss: openPendingDetail) { request in
             HomeQuickEditSheet(
@@ -627,7 +603,7 @@ private struct HomeQueryContent: View {
                     monthPresentation: monthPresentation,
                     monthNavigator: monthNavigator,
                     selectedMonth: activeMonth,
-                    rowMarks: rowMarks,
+                    rowMarks: markPlayer.marks,
                     scrollRequest: scrollRequest,
                     bottomClearance: VoiceMicPlacement.usesCornerDock ? 0 : addButtonClearance,
                     hint: usesStackedHeader ? hint : nil,
@@ -642,10 +618,7 @@ private struct HomeQueryContent: View {
                         onRepeat: { transactionID in
                             repeatEntry(transactionID: transactionID)
                         },
-                        onDelete: { row in
-                            deletionCandidate = row
-                            isDeleteConfirmationPresented = true
-                        }
+                        onDelete: { deletion.ask(about: $0) }
                     ),
                     onSelectMonth: { month in
                         selectedMonth = month
@@ -696,7 +669,7 @@ private struct HomeQueryContent: View {
               !didSeeCalendarGuide,
               LaunchPopupTiming.isScreenFree,
               !voice.input.isRecording, !voice.input.isFinishing, !voice.isProcessing,
-              rowMarks.isEmpty, !monthMenu.isOpen
+              markPlayer.marks.isEmpty, !monthMenu.isOpen
         else { return }
         isCalendarGuidePresented = true
     }
@@ -869,29 +842,23 @@ extension HomeQueryContent {
         HomeOverviewPresentation.initialMonth(in: modelContext, calendar: environmentCalendar)
     }
 
-    /// 按 UUID 读出一笔流水；首页只查当前月，再记一笔、删除和语音定位的流水可能在别的月份，单独读。
-    ///
-    /// - Parameter id: 流水 UUID。
-    /// - Returns: 流水；已不存在或读取失败时为 `nil`。
-    private func fetchTransaction(id: UUID) -> AccountTransaction? {
-        var descriptor = BookkeepingSearchPresentation.descriptor(transactionID: id)
-        descriptor.fetchLimit = 1
-        return try? modelContext.fetch(descriptor).first
+    /// 改、删、再记一笔时要做的事，和小账本共用。
+    private var operations: HomeEntryOperations {
+        HomeEntryOperations(
+            modelContext: modelContext,
+            accounts: accounts,
+            catalog: catalog,
+            ledgerCurrencyCode: ledgerCurrencyCode,
+            locale: locale,
+            calendar: environmentCalendar
+        )
     }
 
-    /// 以这笔流水为模板再记一笔：沿用分类、金额、账户和备注，日期改为今天。
+    /// 以这笔流水为模板再记一笔。
     ///
     /// - Parameter transactionID: 作为模板的流水 UUID。
     private func repeatEntry(transactionID: UUID) {
-        guard let transaction = fetchTransaction(id: transactionID),
-              let draft = DiningExpenseDraft(
-                  repeating: transaction,
-                  accounts: accounts,
-                  ledgerCurrencyCode: ledgerCurrencyCode,
-                  transactionDay: TransactionDay.encode(.now, calendar: environmentCalendar),
-                  catalog: catalog
-              )
-        else { return }
+        guard let draft = operations.repeatDraft(of: transactionID) else { return }
         // 在两栏容器里经过容器打开：右栏还有没保存的内容时先问一句
         if let openRoute {
             openRoute(HomeRoute.repeatEntry(draft))
@@ -900,44 +867,17 @@ extension HomeQueryContent {
         }
     }
 
-    /// 点了一笔可以修改的流水：弹出半屏小票，两栏展开时改在右栏打开同一张小票；这笔流水编辑不了（例如币种和账本不同）时退回进入详情。
+    /// 点了一笔流水：弹出半屏小票，两栏展开时改在右栏打开同一张小票；改不了的（例如币种和账本不同）进入详情。
     ///
     /// - Parameters:
     ///   - transactionID: 流水 UUID。
     ///   - focus: 行上点的是金额或备注时，小票打开后停在那一项并整段选中；为空时不弹键盘。
     private func beginQuickEdit(transactionID: UUID, focus: BookkeepingEntryFormField?) {
-        guard let transaction = fetchTransaction(id: transactionID) else { return }
-        guard let request = quickEditRequest(for: transaction, focus: focus) else {
-            openRoute?(HomeRoute.transactionDetail(transactionID))
-            return
-        }
-        guard let openRoute, openRoute.isExpanded else {
+        if let request = operations.openQuickEdit(
+            transactionID: transactionID, focus: focus, openRoute: openRoute, selectedRoute: selectedRoute
+        ) {
             quickEdit = request
-            return
         }
-        // 右栏已经在改这一笔：留着正在改的内容，不重新打开
-        if let openedRoute = selectedRoute?.base as? HomeRoute,
-           case .editEntry = openedRoute,
-           openedRoute.transactionID == transactionID {
-            return
-        }
-        openRoute(HomeRoute.editEntry(request.draft, focus: focus))
-    }
-
-    /// 为一笔流水准备半屏小票；这笔流水编辑不了（例如币种和账本不同）时为 `nil`。
-    ///
-    /// - Parameters:
-    ///   - transaction: 要修改的流水。
-    ///   - focus: 小票打开后停在哪一项；为空时不弹键盘。
-    private func quickEditRequest(
-        for transaction: AccountTransaction,
-        focus: BookkeepingEntryFormField?
-    ) -> HomeQuickEditRequest? {
-        DiningExpenseEditDraft(
-            transaction: transaction,
-            ledgerCurrencyCode: ledgerCurrencyCode,
-            catalog: catalog
-        ).map { HomeQuickEditRequest(draft: $0, initialFocus: focus) }
     }
 
     /// 保存小票里的修改；成功后就地播放「划掉旧值、写上新值」，日期改到别处时切过去并滚到这一笔。
@@ -945,29 +885,7 @@ extension HomeQueryContent {
     /// - Parameter draft: 小票提交的草稿。
     /// - Throws: 持久化失败时抛出，小票保留草稿并提示重试。
     private func saveQuickEdit(_ draft: DiningExpenseEditDraft) throws {
-        // 保存后流水即被改写，先拷贝修改前的首页行，供首页展示从什么改成了什么。
-        let previous = fetchTransaction(id: draft.id)
-        let previousDay = previous?.transactionDay
-        let previousRow = previous.flatMap {
-            HomeOverviewPresentation.row(
-                for: $0, locale: locale, calendar: environmentCalendar, catalog: catalog
-            )
-        }
-        let previousLedgerID = previous?.smallLedgerID
-        try LocalExpenseRepository(container: modelContext.container).update(draft)
-        SmallLedgerMoveNotice.announce(from: previousLedgerID, draft: draft, in: modelContext, locale: locale)
-        let entry = HomeRecentEntryHighlight.Entry(
-            id: draft.id,
-            transactionDay: draft.transactionDay,
-            change: .updated(previous: previousRow),
-            savedAt: .now
-        )
-        if previousDay == draft.transactionDay {
-            // 用户正看着这一行，就地改写，不滚动列表
-            show(entry)
-        } else {
-            present([entry], animated: true)
-        }
+        present([try operations.save(draft)], animated: true)
     }
 
     /// 日历收起后，打开它请求的详情页，或接着处理等它让开的小组件点按。
@@ -983,68 +901,9 @@ extension HomeQueryContent {
         pendingDetailTransactionID = nil
         openRoute?(HomeRoute.transactionDetail(transactionID))
     }
-
-    /// 确认后删除一笔流水并回滚余额；成功时在原位置划掉，失败时提示。
-    ///
-    /// - Parameter row: 要删除的流水行。
-    private func delete(_ row: HomeOverviewRowPresentation) {
-        // 删除后流水对象即失效，先拷贝首页行快照，供首页在原位置画出被划掉的残影。
-        let deletedRow = fetchTransaction(id: row.id).flatMap {
-            HomeOverviewPresentation.deletedRow(
-                for: $0, locale: locale, calendar: environmentCalendar, catalog: catalog
-            )
-        }
-        do {
-            try LocalExpenseRepository(container: modelContext.container).delete(id: row.id)
-            AppHaptics.play(.destructive)
-            if let deletedRow {
-                // 用户正看着这一行，直接就地划掉；不走 `present`，避免列表滚动到这一行
-                show(HomeRecentEntryHighlight.Entry(
-                    id: row.id,
-                    transactionDay: deletedRow.transactionDay,
-                    change: .deleted(deletedRow),
-                    savedAt: .now
-                ))
-            }
-        } catch {
-            AppHaptics.play(.error)
-            isDeleteFailed = true
-        }
-    }
-
-    /// 流水所在账户的名称，用于删除确认；账户不存在时为空。
-    ///
-    /// - Parameter transactionID: 流水 UUID。
-    private func accountName(forTransaction transactionID: UUID) -> String {
-        guard let accountID = fetchTransaction(id: transactionID)?.accountID else { return "" }
-        return Account.displayNames(for: accounts, locale: locale)[accountID] ?? ""
-    }
-
-    /// 按应用当前语言解析 String Catalog 文案。
-    private func text(_ key: String) -> String {
-        AccountLocalization.string(key, locale: locale)
-    }
 }
 
 extension HomeQueryContent {
-    /// 新增或修改提示从出现到完全回到默认样式所需的总时长，之后清除标记。
-    private static var highlightLifetime: Duration {
-        #if DEBUG
-        // 截 App Store 宣传图时提示停住，不按时清除
-        if AppStoreScreenshotFixture.holdsHighlights { return .seconds(600) }
-        #endif
-        return .milliseconds(4500)
-    }
-
-    /// 删除残影从出现、划掉到停留结束的时长，之后把这一行从列表中收起。
-    private static var deletedRowLifetime: Duration {
-        #if DEBUG
-        // 截 App Store 宣传图时划掉的那一行留在列表里
-        if AppStoreScreenshotFixture.holdsHighlights { return .seconds(600) }
-        #endif
-        return .milliseconds(1600)
-    }
-
     /// 首页可见时取走刚变更的流水并展示提示。
     ///
     /// - Parameter animated: 是否带动画滚动；切换了月份时列表是新建的，总是直接定位。
@@ -1062,7 +921,7 @@ extension HomeQueryContent {
     private func openWidgetQuickEditIfNeeded(animated: Bool) {
         // 在单独算的小账本里的，日常里没有这一行：留给 `HomeView` 翻到那本再弹
         guard isVisible, let transactionID = widgetRouter.pendingQuickEdit,
-              fetchTransaction(id: transactionID)?.isKeptApart != true
+              operations.transaction(id: transactionID)?.isKeptApart != true
         else { return }
         isCalendarGuidePresented = false
         monthMenu.close()
@@ -1078,23 +937,14 @@ extension HomeQueryContent {
         }
         widgetRouter.pendingQuickEdit = nil
         guard !isCalendarPresented else { return }
-        guard quickEdit == nil, let transaction = fetchTransaction(id: transactionID) else { return }
+        guard quickEdit == nil, let transaction = operations.transaction(id: transactionID) else { return }
         present([HomeRecentEntryHighlight.Entry(
             id: transaction.id,
             transactionDay: transaction.transactionDay,
             change: .updated(previous: nil),
             savedAt: .now
         )], animated: animated)
-        let isEditable = HomeOverviewPresentation.editableTransactionIDs(
-            transactions: [transaction],
-            accounts: accounts,
-            ledgerCurrencyCode: ledgerCurrencyCode
-        ).contains(transaction.id)
-        if isEditable {
-            beginQuickEdit(transactionID: transactionID, focus: nil)
-        } else {
-            openRoute?(HomeRoute.transactionDetail(transactionID))
-        }
+        beginQuickEdit(transactionID: transactionID, focus: nil)
     }
 
     /// 小组件要打开别的页面时收起年月滚轮和日历；日历里正改着一笔时不收，免得丢掉改到一半的内容。
@@ -1112,7 +962,7 @@ extension HomeQueryContent {
     private func locatePendingChangeIfNeeded(animated: Bool) {
         // 在单独算的小账本里的，留给 `HomeView` 翻到那本再定位
         guard isVisible, let change = voice.pendingLocate,
-              fetchTransaction(id: change.transactionID)?.isKeptApart != true
+              operations.transaction(id: change.transactionID)?.isKeptApart != true
         else { return }
         voice.pendingLocate = nil
         locate(change, animated: animated)
@@ -1125,7 +975,7 @@ extension HomeQueryContent {
     ///   - change: 卡片上点选的流水变更，删除和已撤销的变更不会走到这里。
     ///   - animated: 是否带动画滚动。
     private func locate(_ change: VoiceEntryChange, animated: Bool) {
-        guard let transaction = fetchTransaction(id: change.transactionID) else { return }
+        guard let transaction = operations.transaction(id: change.transactionID) else { return }
         // 修改不再对比旧值：之后的轮次可能又改过，只在标题和金额下补笔迹提示"就是这笔"
         let entry = HomeRecentEntryHighlight.Entry(
             id: transaction.id,
@@ -1144,7 +994,7 @@ extension HomeQueryContent {
     ///   - animated: 是否带动画滚动；切换了月份时列表是新建的，总是直接定位。
     private func present(_ entries: [HomeRecentEntryHighlight.Entry], animated: Bool) {
         for entry in entries {
-            show(entry)
+            markPlayer.play(entry, reduceMotion: reduceMotion)
         }
         // 用户正看着的那几笔（例如两栏时在右栏改了左栏的一行）就地播放，不切月份、不滚动
         guard let focus = HomeEntryFocus(
@@ -1165,51 +1015,16 @@ extension HomeQueryContent {
         )
         scrollRequest = request
         Task {
-            try? await Task.sleep(for: Self.highlightLifetime)
+            try? await Task.sleep(for: HomeRowMarkPlayer.highlightLifetime)
             // 到期后不再定位，之后切月份、列表重建时不会又跳回这一笔
             if scrollRequest == request {
                 scrollRequest = nil
             }
         }
     }
-
-    /// 为一条流水变更播放提示，到期后只移除这一条，不影响同时播放的其他提示。
-    private func show(_ entry: HomeRecentEntryHighlight.Entry) {
-        // 同一笔流水的旧提示让位给新提示
-        rowMarks.removeAll { $0.transactionID == entry.id }
-        switch entry.change {
-        case .added, .updated:
-            let kind: HomeRowMark.Kind
-            if case let .updated(previous) = entry.change {
-                kind = .updated(previous: previous)
-            } else {
-                kind = .added
-            }
-            let mark = HomeRowMark(transactionID: entry.id, kind: kind)
-            rowMarks.append(mark)
-            Task {
-                try? await Task.sleep(for: Self.highlightLifetime)
-                rowMarks.removeAll { $0 == mark }
-            }
-        case let .deleted(row):
-            let mark = HomeRowMark(transactionID: entry.id, kind: .deleted)
-            rowMarks.append(mark)
-            deletedRows.removeAll { $0.row.id == row.row.id }
-            deletedRows.append(row)
-            Task {
-                try? await Task.sleep(for: Self.deletedRowLifetime)
-                guard deletedRows.contains(row) else { return }
-                // 收起使用列表原生的删除动画；减少动态效果时直接移除。
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
-                    deletedRows.removeAll { $0 == row }
-                    rowMarks.removeAll { $0 == mark }
-                }
-            }
-        }
-    }
 }
 
-/// 首页或日历里点一行打开半屏小票的请求。
+/// 首页、小账本或日历里点一行打开半屏小票的请求。
 struct HomeQuickEditRequest: Identifiable {
     /// 从这笔流水生成的编辑草稿。
     let draft: DiningExpenseEditDraft
@@ -1220,7 +1035,7 @@ struct HomeQuickEditRequest: Identifiable {
     var id: UUID { draft.id }
 }
 
-/// 半屏小票：首页和日历点一笔打开的都是它。
+/// 半屏小票：首页、小账本和日历点一笔打开的都是它。
 struct HomeQuickEditSheet: View {
     /// 要修改的流水和打开后停在哪一项。
     let request: HomeQuickEditRequest

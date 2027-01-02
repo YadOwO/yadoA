@@ -89,6 +89,23 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["category-ranking"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 0.6)
         keepScreenshot("settings-02-ranking")
+        // 点一类看它的每一笔，再点一笔看详情，一路退回来
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH 'category-ranking-expense.'")
+        ).firstMatch.tap()
+        let item = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'small-ledger-category-result-'")
+        ).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreenshot("settings-02b-category")
+        item.tap()
+        XCTAssertTrue(app.buttons["bookkeeping-detail-edit"].waitForExistence(timeout: 5))
+        keepScreenshot("settings-02c-detail")
+        for _ in 0 ..< 2 {
+            app.navigationBars.buttons.matching(NSPredicate(format: "identifier == 'BackButton'")).firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.6)
+        }
         app.buttons["small-ledger-ranking-close"].tap()
         XCTAssertTrue(app.buttons["small-ledger-ranking-close"].waitForNonExistence(timeout: 5))
 
@@ -161,6 +178,90 @@ final class SmallLedgerFlowUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.3)
         app.buttons["small-ledger-default-close"].tap()
         XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+    }
+
+    /// 小账本里的每一笔和首页一样：点金额直接改金额，点别处不弹键盘，长按看详情、再记一笔，左滑删除要先问。
+    @MainActor
+    func testEntriesBehaveLikeHome() throws {
+        let app = launchHomeFixtureInEnglish()
+        createLedger("Japan", in: app)
+        XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
+        recordEntry(in: app)
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'home-transaction-'"))
+        let first = rows.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let row = app.buttons[first.identifier]
+        let total = app.staticTexts["small-ledger-total"]
+        Thread.sleep(forTimeInterval: 0.9)
+        keepScreenshot("rows-01-just-added")
+
+        // 点金额：小票停在金额上、整段选中，改完原地换成新的
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        let amount = app.textFields["quick-edit-amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "点金额打开直接弹键盘")
+        keepScreenshot("rows-02-amount")
+        amount.typeText("56")
+        app.buttons["quick-edit-save"].tap()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.7)
+        keepScreenshot("rows-03-revising")
+        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS '56.00'"), evaluatedWith: row)], timeout: 6)
+
+        // 点图标：不弹键盘
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 1), "点图标打开不弹键盘")
+        app.buttons["expense-edit-cancel"].firstMatch.tap()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 5))
+
+        // 长按：看详情，返回
+        row.press(forDuration: 1)
+        let detail = app.buttons["View Details"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 3))
+        keepScreenshot("rows-04-menu")
+        detail.tap()
+        XCTAssertTrue(app.navigationBars["Transaction Details"].waitForExistence(timeout: 5))
+        // iPad 两栏时详情在右栏，没有返回键
+        let back = app.navigationBars["Transaction Details"].buttons["BackButton"]
+        if back.exists { back.tap() }
+        XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
+
+        // 长按：再记一笔，还在这本里
+        row.press(forDuration: 1)
+        let repeatAction = app.buttons["Record Again"]
+        XCTAssertTrue(repeatAction.waitForExistence(timeout: 3))
+        repeatAction.tap()
+        let ledger = app.buttons["expense-entry-small-ledger"]
+        XCTAssertTrue(ledger.waitForExistence(timeout: 5))
+        XCTAssertTrue(ledger.label.contains("Japan"), ledger.label)
+        app.buttons["expense-entry-save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["small-ledger-more"].waitForExistence(timeout: 5))
+        wait(for: [expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: rows)], timeout: 5)
+
+        // 左滑删除：取消还在，确认后划掉、收起；两笔都删完回到空的一页
+        let delete = app.buttons["Delete Transaction"]
+        let alert = app.alerts.firstMatch
+        row.swipeLeft()
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        keepScreenshot("rows-05-swipe")
+        delete.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        for index in 0 ..< 2 {
+            rows.firstMatch.swipeLeft()
+            XCTAssertTrue(delete.waitForExistence(timeout: 3))
+            delete.tap()
+            XCTAssertTrue(alert.waitForExistence(timeout: 3))
+            alert.buttons["Delete Transaction"].tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+            Thread.sleep(forTimeInterval: 0.8)
+            keepScreenshot("rows-06-struck-\(index)")
+            wait(for: [expectation(for: NSPredicate(format: "count == \(1 - index)"), evaluatedWith: rows)], timeout: 5)
+        }
+        XCTAssertTrue(app.buttons["small-ledger-add"].waitForExistence(timeout: 5))
+        XCTAssertFalse(total.exists)
     }
 
     /// 「按日期添加」的日历：往回翻一年，每个月都从 1 号开始，而且排在对的星期下面。每周从周日开始。
