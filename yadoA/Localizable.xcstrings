@@ -15565,6 +15565,30 @@
         }
       }
     },
+    "announcement.hint.view" : {
+      "comment" : "首页汇总框底下的小纸条：刚弹出就划掉的公告，左边是公告标题，点了重新打开",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看"
+          }
+        }
+      }
+    },
     "announcement.kind.feature" : {
       "comment" : "公告弹层顶上的小字：新功能",
       "extractionState" : "manual",

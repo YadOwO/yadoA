@@ -105,11 +105,11 @@ struct AnnouncementModifier: ViewModifier {
                 close(presentation, event: nil, then: .gift(result))
             },
             onClose: {
-                close(presentation, event: .dismiss, then: nil)
+                close(presentation, event: .acknowledge, then: nil)
             }
         )
         .onAppear { store.markShown(presentation) }
-        .onDisappear { reportSwipeIfNeeded(presentation) }
+        .onDisappear { finish(presentation) }
     }
 
     /// 已经报过「点了什么」的那条；没报过就收起来的是下滑关掉的。
@@ -125,11 +125,14 @@ struct AnnouncementModifier: ViewModifier {
         store.presented = nil
     }
 
-    /// 没点按钮、直接下滑关掉的，也算「知道了」。
-    private func reportSwipeIfNeeded(_ presentation: AnnouncementStore.Presentation) {
-        defer { reportedID = nil }
-        guard reportedID != presentation.id else { return }
-        store.report(.dismiss, for: presentation)
+    /// 弹层收完了：没点按钮、直接划掉的和点「知道了」分开报；刚弹出就划掉的收进首页小纸条。
+    private func finish(_ presentation: AnnouncementStore.Presentation) {
+        let isSwiped = reportedID != presentation.id
+        reportedID = nil
+        if isSwiped {
+            store.report(.swipe, for: presentation)
+        }
+        store.markClosed(presentation, isSwiped: isSwiped)
     }
 
     /// 看一次有没有该弹的；有就等界面空下来再弹。

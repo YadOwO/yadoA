@@ -15,7 +15,8 @@ struct AnnouncementAudience {
 /// 公告的全局状态：每次打开 App 看一次有没有该弹的，记下看过哪些，把看到了、点了什么报给 yado_hub。
 ///
 /// - **一次打开最多弹一条**；弹过公告，这次就不再弹「发现新版本」和截图记账介绍（`hasPresentedThisVisit`）；
-/// - 每条只弹一次，弹出来就算看过；带礼物的没领就关掉时，收进首页汇总框底下的小纸条（`unclaimedGift`），领到或结束为止；
+/// - 每条只弹一次，弹出来就算看过。没领就关掉的礼物、刚弹出就划掉的公告收进首页汇总框底下的小纸条（`hint`）：
+///   礼物到领到或结束为止；别的到看过、点了「×」、满三天或结束为止；
 /// - 新功能只弹给更新上来的老用户：公告的最低版本要比这台设备第一次用的版本新；
 /// - 看过哪些只记在本机，不发给服务器；登录用户「看到了、点了什么」会报给服务器，没登录的只报总数。
 @Observable
@@ -43,6 +44,8 @@ final class AnnouncementStore {
         var lastShownAt = Date.distantPast
         /// 这条已经了结：普通公告弹过一次，或礼物已经领到、已经结束。弹过、还没了结的礼物写在首页小纸条上。
         var isFinished = false
+        /// 刚弹出就划掉的时刻，这时写在首页小纸条上；看过、点了「×」、满三天后清掉。礼物不用它。
+        var swipedAt: Date?
     }
 
     /// 没报成功、留着下次再报的事件。
@@ -57,6 +60,12 @@ final class AnnouncementStore {
 
     /// 两次向服务器取公告至少隔多久；中间反复切换前后台时用上次取到的。
     static let fetchInterval: TimeInterval = 10 * 60
+
+    /// 弹出来以后多久之内划掉算没看到，从开始弹出算到收完。只管划掉：点了任何按钮的，再快也算看到。
+    static let quickSwipeLimit: TimeInterval = 2
+
+    /// 刚弹出就划掉的公告在小纸条上写多久；过了就不再提醒。
+    static let hintLifetime: TimeInterval = 3 * 86_400
 
     /// 本机记录最多留多少条，旧的丢掉。
     private static let recordLimit = 200
@@ -92,14 +101,17 @@ final class AnnouncementStore {
     /// 上次取到的公告；换账号、换语言、隔太久时重新取。
     private var fetched: (items: [Announcement], owner: String, language: String, at: Date)?
 
-    /// 没领的礼物已经下好的视频和静态图，点小纸条时直接用；没下好时弹层只显示文字。
-    private var giftMedia: (id: UUID, media: AnnouncementMedia)?
+    /// 小纸条上那条已经下好的视频和静态图，点开时直接用；没下好时弹层只显示文字。
+    private var hintMedia: (id: UUID, media: AnnouncementMedia)?
 
-    /// 正在进行的礼物预下载；没有时为 nil。
-    @ObservationIgnored private var giftPreload: (id: UUID, task: Task<Void, Never>)?
+    /// 正在给小纸条上那条预下载；没有时为 nil。
+    @ObservationIgnored private var hintPreload: (id: UUID, task: Task<Void, Never>)?
 
-    /// 「开发」页预览过、还没点领取的礼物示例，用来看小纸条；关掉 App 就没了。
-    private var previewGift: Announcement?
+    /// 「开发」页预览过、还没点领取的礼物，或很快就划掉的示例，用来看小纸条；关掉 App 就没了。
+    private var previewHint: Announcement?
+
+    /// 正在显示的那条是什么时候弹出来的，用来判断划掉时看没看。
+    @ObservationIgnored private var presentedAt = Date.distantPast
 
     /// 最近一次检查用的账号和接口，上报时用它。
     private var audience: AnnouncementAudience?
@@ -163,14 +175,31 @@ final class AnnouncementStore {
         return records[Self.recordKey(announcement, userID: userID)] == nil
     }
 
-    /// 弹过、还没领、也没结束的礼物，写在首页汇总框底下的小纸条上；没有时为 nil。
+    /// 写在首页汇总框底下小纸条上的那条：先写弹过、还没领的礼物（会过期，别处也领不到），再写刚弹出就划掉的公告；都没有时为 nil。
     ///
-    /// 领过的、已经结束的服务器不再给；这次打开还没取到公告时（刚打开、断网）没有。
+    /// 领过的、已经结束或停用的服务器不再给；这次打开还没取到公告时（刚打开、断网）没有。
     /// 第一次弹着的时候先不算，弹层收起来纸条才出来。
-    var unclaimedGift: Announcement? {
-        guard let gift = previewGift ?? firstUnclaimedGift else { return nil }
-        if let presented, presented.id == gift.id, !presented.isReopened { return nil }
-        return gift
+    var hint: Announcement? {
+        guard let item = previewHint ?? storedHint else { return nil }
+        if let presented, presented.id == item.id, !presented.isReopened { return nil }
+        return item
+    }
+
+    /// 该写在小纸条上的那条，不管预览、也不管是不是正弹着。
+    private var storedHint: Announcement? { firstUnclaimedGift ?? latestSwiped }
+
+    /// 刚弹出就划掉的公告里最近划掉的那条。
+    private var latestSwiped: Announcement? {
+        guard let audience, let fetched, fetched.owner == audience.userID ?? "" else { return nil }
+        return fetched.items
+            .compactMap { item -> (item: Announcement, at: Date)? in
+                guard item.gift == nil,
+                      let swipedAt = records[Self.recordKey(item, userID: audience.userID)]?.swipedAt
+                else { return nil }
+                return (item, swipedAt)
+            }
+            .max { $0.at < $1.at }?
+            .item
     }
 
     /// 当前账号弹过、还没了结的第一份礼物。
@@ -210,6 +239,7 @@ final class AnnouncementStore {
         now: Date = .now
     ) async {
         self.audience = audience
+        expireSwiped(now: now)
         activeCheckCount += 1
         defer { activeCheckCount -= 1 }
         if delay > .zero {
@@ -222,13 +252,13 @@ final class AnnouncementStore {
         Task { await flushEvents() }
         guard presented == nil, !isSuppressed() else { return }
         guard let next = nextToPresent(in: items, userID: audience.userID) else {
-            preloadGiftMedia(isDark: isDark)
+            preloadHintMedia(isDark: isDark)
             return
         }
-        // 下载前会清掉缓存目录里以前的文件，留着的那份礼物视频也不能用了
-        giftPreload?.task.cancel()
-        giftPreload = nil
-        giftMedia = nil
+        // 下载前会清掉缓存目录里以前的文件，给小纸条留着的视频也不能用了
+        hintPreload?.task.cancel()
+        hintPreload = nil
+        hintMedia = nil
         let media = await loadMedia(next.media?.clip(isDark: isDark))
         // 等下载时用户可能点开过小纸条，那样这次就算弹过了
         guard !Task.isCancelled, !isSuppressed(), presented == nil,
@@ -253,28 +283,28 @@ final class AnnouncementStore {
         return awaited ?? items.first { canShow($0, userID: userID) }
     }
 
-    /// 这次不弹公告、但有没领的礼物时，先把它的视频下好，点小纸条时马上能打开。不用等它，弹别的不受影响。
+    /// 这次不弹公告、但小纸条上写着一条时，先把它的视频下好，点小纸条时马上能打开。不用等它，弹别的不受影响。
     ///
     /// - Parameter isDark: 是不是深色外观。
-    private func preloadGiftMedia(isDark: Bool) {
-        guard let gift = firstUnclaimedGift, giftMedia?.id != gift.id, giftPreload?.id != gift.id,
-              let clip = gift.media?.clip(isDark: isDark)
+    private func preloadHintMedia(isDark: Bool) {
+        guard let item = storedHint, hintMedia?.id != item.id, hintPreload?.id != item.id,
+              let clip = item.media?.clip(isDark: isDark)
         else { return }
-        giftPreload?.task.cancel()
-        // 下载前会清掉缓存目录，给别的礼物留着的视频也不能用了
-        giftMedia = nil
+        hintPreload?.task.cancel()
+        // 下载前会清掉缓存目录，给上一条留着的视频也不能用了
+        hintMedia = nil
         let task = Task {
             // 下载一开始就清目录，已经取消的不能再开始
             guard !Task.isCancelled else { return }
             let media = await loadMedia(clip)
             guard !Task.isCancelled else { return }
-            giftPreload = nil
+            hintPreload = nil
             // 什么都没下到就不记，下次检查时再下
             if !media.isEmpty {
-                giftMedia = (gift.id, media)
+                hintMedia = (item.id, media)
             }
         }
-        giftPreload = (gift.id, task)
+        hintPreload = (item.id, task)
     }
 
     /// 取公告：离上次不久就用上次的，否则向服务器取；取不到时当作没有。
@@ -300,19 +330,19 @@ final class AnnouncementStore {
         presented = pending
         hasPresentedThisVisit = true
         giftAwaitingSignIn = nil
-        if pending.announcement.gift != nil, !pending.media.isEmpty {
-            giftMedia = (pending.id, pending.media)
+        if !pending.media.isEmpty {
+            hintMedia = (pending.id, pending.media)
         }
     }
 
-    /// 点了首页小纸条：重新打开没领的那份礼物。这次打开也算弹过了，不再自己弹别的。
-    func reopenUnclaimedGift() {
-        guard presented == nil, let gift = unclaimedGift else { return }
+    /// 点了首页小纸条：重新打开写着的那条。这次打开也算弹过了，不再自己弹别的。
+    func reopenHint() {
+        guard presented == nil, let item = hint else { return }
         pending = nil
         presented = Presentation(
-            announcement: gift,
-            media: giftMedia.flatMap { $0.id == gift.id ? $0.media : nil } ?? AnnouncementMedia.none,
-            isPreview: previewGift != nil,
+            announcement: item,
+            media: hintMedia.flatMap { $0.id == item.id ? $0.media : nil } ?? AnnouncementMedia.none,
+            isPreview: previewHint != nil,
             isReopened: true
         )
         hasPresentedThisVisit = true
@@ -337,6 +367,7 @@ final class AnnouncementStore {
     ///   - presentation: 显示的那条。
     ///   - now: 当前时间，测试可以指定。
     func markShown(_ presentation: Presentation, now: Date = .now) {
+        presentedAt = now
         guard !presentation.isPreview else { return }
         update(presentation.announcement, userID: audience?.userID) { record in
             record.shownCount += 1
@@ -344,6 +375,34 @@ final class AnnouncementStore {
             record.isFinished = presentation.announcement.gift == nil
         }
         report(.shown, for: presentation)
+    }
+
+    /// 弹层收起来了：自己弹出来、刚弹出就划掉的收进小纸条，别的都算看过。
+    ///
+    /// 礼物不在这里管，领到以前一直在小纸条上。从小纸条打开的是用户自己要看，再怎么关都算看过。
+    ///
+    /// - Parameters:
+    ///   - presentation: 收起来的那条。
+    ///   - isSwiped: 是不是没点按钮、直接划掉的。
+    ///   - now: 当前时间，测试可以指定。
+    func markClosed(_ presentation: Presentation, isSwiped: Bool, now: Date = .now) {
+        guard presentation.announcement.gift == nil else { return }
+        let isUnseen = isSwiped && !presentation.isReopened && now.timeIntervalSince(presentedAt) < Self.quickSwipeLimit
+        if presentation.isPreview {
+            previewHint = isUnseen ? presentation.announcement : nil
+        } else {
+            update(presentation.announcement, userID: audience?.userID) { $0.swipedAt = isUnseen ? now : nil }
+        }
+    }
+
+    /// 点了小纸条上的「×」：划掉的公告不再写。没领的礼物别处领不到，留着，由首页安静一天。
+    func dismissHint() {
+        guard let item = hint, item.gift == nil else { return }
+        if previewHint != nil {
+            previewHint = nil
+        } else {
+            update(item, userID: audience?.userID) { $0.swipedAt = nil }
+        }
     }
 
     /// 上报用户点了什么；失败的留着下次打开再报。
@@ -377,7 +436,7 @@ final class AnnouncementStore {
     /// - Throws: `AnnouncementClaimError`。
     func claim(_ presentation: Presentation) async throws -> AnnouncementGiftResult {
         if presentation.isPreview, let gift = presentation.announcement.gift {
-            previewGift = nil
+            previewHint = nil
             // 预览按「不是会员、领了马上开始」显示
             let hasMembership = gift.membershipDays > 0
             return AnnouncementGiftResult(
@@ -402,11 +461,11 @@ final class AnnouncementStore {
         }
     }
 
-    /// 「开发」页预览：直接弹出，不联网、不记录。礼物没点领取就关掉时，首页也会露出小纸条。
+    /// 「开发」页预览：直接弹出，不联网、不记录。礼物没点领取就关掉、别的很快就划掉时，首页也会露出小纸条。
     ///
     /// - Parameter announcement: 示例公告。
     func presentPreview(_ announcement: Announcement) {
-        previewGift = announcement.gift == nil ? nil : announcement
+        previewHint = announcement.gift == nil ? nil : announcement
         presented = Presentation(announcement: announcement, media: .none, isPreview: true)
     }
 
@@ -427,6 +486,22 @@ final class AnnouncementStore {
            let oldest = records.min(by: { $0.value.lastShownAt < $1.value.lastShownAt })?.key {
             records[oldest] = nil
         }
+        saveRecords()
+    }
+
+    /// 划掉满三天的不再写在小纸条上。
+    private func expireSwiped(now: Date) {
+        let expired = records.filter { _, record in
+            record.swipedAt.map { now.timeIntervalSince($0) >= Self.hintLifetime } ?? false
+        }
+        guard !expired.isEmpty else { return }
+        for key in expired.keys {
+            records[key]?.swipedAt = nil
+        }
+        saveRecords()
+    }
+
+    private func saveRecords() {
         defaults.set(try? JSONEncoder().encode(records), forKey: Self.recordsKey)
     }
 

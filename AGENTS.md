@@ -115,7 +115,10 @@
 
 - 管理后台（yado_console「公告」）发布、存在 yado_hub，打开 App 时弹出：新功能、通知、祝福、礼物。代码在 `Features/Announcements/`，版式照 `docs/prototypes/2026-12-23-announcement.html`。
 - 一次打开最多弹一个：需要更新（426）> 公告 >「发现新版本」> 截图记账介绍。新加启动后自己弹的东西，要先看 `AnnouncementStore.shared` 的 `isDeciding` 和 `hasPresentedThisVisit`。
-- 每条只自己弹一次。带礼物的没领就关掉时，收进首页汇总框底下的小纸条（`AnnouncementStore.unclaimedGift`），点了重新打开，领到或结束为止；点「×」只收起今天。
+- 每条只自己弹一次，弹过以后靠首页汇总框底下的小纸条（`AnnouncementStore.hint`），点了重新打开：
+  - 带礼物的没领就关掉：写到领到或结束为止；点「×」只收起今天。
+  - 别的公告弹出 2 秒内没点按钮就划掉（`quickSwipeLimit`），当作没看到：纸条上写它的标题，再打开过、点「×」、满三天或公告结束就不再写。点了任何按钮的（再快也算）、过了 2 秒才划掉的，都算看到了，不写。
+- 「知道了」（`acknowledge`）和划掉（`swipe`）分开报给 yado_hub；`dismiss` 是老版本报的，分不清。
 - 点控制中心按钮或小组件来记一笔的，记的时候不弹公告，记上以后再弹；正常打开的也避开正在说话、等结果的时候（`AppUpdateNotice.entryVisit`、`AnnouncementStore.isVoiceInUse`）。
 - 新功能用公告介绍，不再为某个功能单独写一次性的介绍弹层。
 - 「去看看」能打开的页面在 `AnnouncementPage`，新加时同步 yado_console 的 `APP_PAGES`，写明从哪个版本开始支持。

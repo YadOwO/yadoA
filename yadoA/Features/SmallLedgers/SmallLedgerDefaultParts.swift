@@ -94,6 +94,7 @@ struct SmallLedgerDefaultRow: View {
 ///
 /// 每一本只提醒一次：点了、点「×」收起了，以后都不再写；没理它，过了今天自己收起。
 struct SmallLedgerMissedSlip: View {
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
@@ -126,8 +127,11 @@ struct SmallLedgerMissedSlip: View {
             if let shown {
                 DismissibleHint(identifierPrefix: "small-ledger", isCompact: isCompact, onDismiss: dismiss) {
                     HomeActionHintRow(
-                        titleKey: shown.source == .screenshot
-                            ? "smallLedger.default.missed.screenshot" : "smallLedger.default.missed.voice",
+                        title: AccountLocalization.string(
+                            shown.source == .screenshot
+                                ? "smallLedger.default.missed.screenshot" : "smallLedger.default.missed.voice",
+                            locale: locale
+                        ),
                         actionKey: "smallLedger.default.missed.action",
                         isCompact: isCompact,
                         onOpen: open
