@@ -304,8 +304,8 @@ private struct HomeQueryContent: View {
     /// 那一句第一次写出来的时刻（距 1970 年的秒数）。
     @AppStorage(LedgerGiftHomeHint.shownAtKey) private var ledgerGiftHintShownAt = 0.0
 
-    /// 公告送的、弹过还没领的礼物，写在汇总框底下的纸条上；跟着 `AnnouncementStore.unclaimedGift` 变，存一份是为了带动画地露出和收起。
-    @State private var unclaimedGift: Announcement?
+    /// 弹过还没领的礼物、或刚弹出就划掉的公告，写在汇总框底下的纸条上；跟着 `AnnouncementStore.hint` 变，存一份是为了带动画地露出和收起。
+    @State private var announcementHint: Announcement?
 
     /// 会员、点数或账本绑在另一个账号上，写在汇总框底下的纸条上；由 `AccountMismatchHost` 算好放进来。
     @State private var accountMismatch: AccountMismatch?
@@ -654,7 +654,7 @@ private struct HomeQueryContent: View {
                             AppHaptics.play(.tap)
                             openedAccountMismatch = $0
                         },
-                        onOpenAnnouncementGift: { AnnouncementStore.shared.reopenUnclaimedGift() },
+                        onOpenAnnouncement: { AnnouncementStore.shared.reopenHint() },
                         onOpenLedgerGift: { openingLedgerGift = $0 },
                         onOpenLedgerFindings: openLedgerFindings,
                         onDismiss: dismissTopHint
@@ -725,10 +725,10 @@ private struct HomeQueryContent: View {
                 }
             }
         }
-        // 公告弹层收起来、或打开 App 后取到公告时纸条露出来；领到了就缩回去
-        .onChange(of: AnnouncementStore.shared.unclaimedGift, initial: true) { _, gift in
+        // 公告弹层收起来、或打开 App 后取到公告时纸条露出来；领到了、看过了就缩回去
+        .onChange(of: AnnouncementStore.shared.hint, initial: true) { _, hint in
             withAnimation(HomeHintMotion.dismissal(reduceMotion: reduceMotion)) {
-                unclaimedGift = gift
+                announcementHint = hint
             }
         }
         .task(id: isCalendarGuideDue) {
@@ -767,7 +767,7 @@ private struct HomeQueryContent: View {
 // MARK: - 流水快捷操作
 
 extension HomeQueryContent {
-    /// 汇总框下面写哪一句：登错账号最先（付过钱的东西用不上），然后是公告送的礼物（会过期，别处也领不到）、记账礼包、罐子，最后是订阅；
+    /// 汇总框下面写哪一句：登错账号最先（付过钱的东西用不上），然后是公告送的礼物（会过期，别处也领不到）、刚弹出就划掉的公告、记账礼包、罐子，最后是订阅；
     /// 今明两天就要扣费的订阅排在它们前面。都没有时为 `nil`。
     ///
     /// 今天已经收起过一条时，只有今明两天就要扣费的还写，别的明天再写。
@@ -778,14 +778,14 @@ extension HomeQueryContent {
         let today = TransactionDay.encode(.now, calendar: environmentCalendar)
         guard !HomeHintDismissals.shared.isQuiet(on: today) else { return charge.map(HomeTopHint.subscription) }
         if let mismatch = accountMismatchHint(in: month, subscriptionHint: charge) { return .accountMismatch(mismatch) }
-        if showsAnnouncementGift(in: month, subscriptionHint: charge) { return .announcementGift }
+        if let announcement = announcementTopHint(in: month, subscriptionHint: charge) { return announcement }
         if let gift = ledgerGiftHint(in: month, subscriptionHint: charge) { return .ledgerGift(gift) }
         if let jar = beanShelfHint(in: month, subscriptionHint: charge) { return .beanShelf(jar) }
         return charge.map(HomeTopHint.subscription)
     }
 
     /// 点了那一句右边的「×」：收起它，当天不马上换一句出来。收起的只是提醒，礼包还在「每日签到」里，罐子还在豆架上；
-    /// 公告送的礼物没有别的入口，只收起今天，明天再写，直到领到或结束。
+    /// 公告送的礼物没有别的入口，只收起今天，明天再写，直到领到或结束；划掉的公告点了「×」就是不想看，不再写。
     ///
     /// - Parameter hint: 正写着的那一句。
     private func dismissTopHint(_ hint: HomeTopHint) {
@@ -796,6 +796,9 @@ extension HomeQueryContent {
             case let .accountMismatch(mismatch):
                 HomeHintDismissals.shared.dismiss(mismatch, userID: authStore?.userID, today: today)
             case .announcementGift:
+                HomeHintDismissals.shared.quiet(on: today)
+            case .announcement:
+                AnnouncementStore.shared.dismissHint()
                 HomeHintDismissals.shared.quiet(on: today)
             case let .ledgerGift(gift):
                 LedgerGiftHomeHint.dismiss(month: gift.checkInDate)
@@ -853,15 +856,18 @@ extension HomeQueryContent {
         return accountMismatch
     }
 
-    /// 汇总框下面写不写「有一份礼物还没领」：看的是本月才写；今天、明天要扣费的订阅更急，让它先写。
+    /// 汇总框下面那一句「有一份礼物还没领」，或刚弹出就划掉的公告的标题：看的是本月才写；今天、明天要扣费的订阅更急，让它先写。
     ///
     /// - Parameters:
     ///   - month: 正在看的月份。
     ///   - subscriptionHint: 这时要写的订阅提示。
-    private func showsAnnouncementGift(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> Bool {
-        if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return false }
-        return unclaimedGift != nil
-            && month == HomeMonth.containing(.now, calendar: environmentCalendar, locale: locale)
+    /// - Returns: 要写的那一句；没有或不该写时为 `nil`。
+    private func announcementTopHint(in month: HomeMonth, subscriptionHint: StartPageSubscriptionHint?) -> HomeTopHint? {
+        if case let .charge(charge) = subscriptionHint, charge.day.isTodayOrTomorrow { return nil }
+        guard let announcementHint,
+              month == HomeMonth.containing(.now, calendar: environmentCalendar, locale: locale)
+        else { return nil }
+        return announcementHint.gift == nil ? .announcement(title: announcementHint.title) : .announcementGift
     }
 
     /// 汇总框下面那一句「记账礼包到了」；看的是本月才写，写出来三天没开就不再写，礼包还在「每日签到」里等着。
