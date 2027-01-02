@@ -74,31 +74,11 @@ struct HomeOverviewList: View {
                                 }
                             }
 
-                            ForEach(monthPresentation.dayGroups) { day in
-                                Section {
-                                    ForEach(day.rows) { row in
-                                        let rowMark = rowMarks.last { $0.transactionID == row.id }
-                                        HomeOverviewRow(
-                                            row: row,
-                                            mark: rowMark?.kind,
-                                            markToken: rowMark?.token,
-                                            actions: rowActions
-                                        )
-                                            .listRowInsets(EdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2))
-                                            // 流水直接写在纸上：不垫卡片，行与行之间是一条手画的账本横线。
-                                            .listRowBackground(
-                                                HomeLedgerRule(
-                                                    seed: row.id.handDrawnSeed,
-                                                    isHidden: row.id == day.rows.last?.id
-                                                )
-                                            )
-                                            .listRowSeparator(.hidden)
-                                    }
-                                } header: {
-                                    HomeOverviewDayHeader(day: day)
-                                        .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 2, trailing: 2))
-                                }
-                            }
+                            HomeDayGroupSections(
+                                dayGroups: monthPresentation.dayGroups,
+                                rowMarks: rowMarks,
+                                rowActions: rowActions
+                            )
 
                             // 末尾留白计入内容高度，最后一条流水可以完整滚到悬浮按钮上方。
                             Color.clear
@@ -110,7 +90,7 @@ struct HomeOverviewList: View {
                     }
                 }
                 .listStyle(.insetGrouped)
-                .listSectionSpacing(13)
+                .listSectionSpacing(HomeDayGroupSections.sectionSpacing)
                 .contentMargins(.top, 0, for: .scrollContent)
                 .scrollContentBackground(.hidden)
                 .scrollBounceBehavior(allowsBoundaryBounce ? .always : .basedOnSize)
@@ -137,12 +117,7 @@ struct HomeOverviewList: View {
                 // 变更流水所在行进入当前月份数据后，把它滚到列表可视区顶部，也就是汇总卡片正下方，
                 // 下方的语音卡片不会挡住它；查询刷新可能晚于登记提示，因此同时观察行是否已出现。
                 .onChange(of: scrollTarget, initial: true) { previous, target in
-                    guard let target else { return }
-                    // 同一请求已经滚过、上次的目标行又不在明细里了，说明是删除残影收起，不跟着往下滚；
-                    // 上次的目标行还在时目标变了，说明更靠上的一笔刚出现，需要重新定位。
-                    if let previous, previous.request == target.request, !isListed(previous.transactionID) {
-                        return
-                    }
+                    guard let target, target.needsScroll(after: previous, in: monthPresentation.dayGroups) else { return }
                     // 等列表完成本轮布局后再滚动
                     Task { @MainActor in
                         withAnimation(target.request.isAnimated ? .easeInOut(duration: 0.35) : nil) {
@@ -201,22 +176,9 @@ struct HomeOverviewList: View {
         monthPresentation.isEmpty && isLedgerEmpty && (privacyAgreement?.allowsNetwork ?? true)
     }
 
-    /// 定位请求在当前月份明细（含删除残影）里落到的行：候选流水中排得最靠上、已经出现的一笔；都还没出现时为 `nil`。
+    /// 定位请求在当前月份明细里落到的行。
     private var scrollTarget: HomeScrollTarget? {
-        guard let scrollRequest else { return nil }
-        for day in monthPresentation.dayGroups {
-            if let row = day.rows.first(where: { scrollRequest.transactionIDs.contains($0.id) }) {
-                return HomeScrollTarget(request: scrollRequest, transactionID: row.id)
-            }
-        }
-        return nil
-    }
-
-    /// 流水是否出现在当前月份明细里（含删除残影）。
-    private func isListed(_ transactionID: UUID) -> Bool {
-        monthPresentation.dayGroups.contains { day in
-            day.rows.contains { $0.id == transactionID }
-        }
+        scrollRequest.flatMap { HomeScrollTarget($0, in: monthPresentation.dayGroups) }
     }
 
     /// 是否保留边界回弹：有流水的月份始终回弹；空月份只有存在可切换的相邻月份时才回弹，否则完全静止。
@@ -410,15 +372,85 @@ struct HomeScrollRequest: Equatable {
 }
 
 /// 定位请求在当前明细里实际要滚到的行。
-private struct HomeScrollTarget: Equatable {
+struct HomeScrollTarget: Equatable {
     /// 所属的定位请求。
     let request: HomeScrollRequest
 
     /// 候选流水中当前排得最靠上的一笔。
     let transactionID: UUID
+
+    /// 在明细（含删除残影）里找请求落到的行：候选流水中排得最靠上、已经出现的一笔；都还没出现时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - request: 定位请求。
+    ///   - dayGroups: 眼前的按日明细。
+    init?(_ request: HomeScrollRequest, in dayGroups: [HomeOverviewDayPresentation]) {
+        let row = dayGroups.lazy
+            .compactMap { day in day.rows.first { request.transactionIDs.contains($0.id) } }
+            .first
+        guard let row else { return nil }
+        self.request = request
+        transactionID = row.id
+    }
+
+    /// 目标从上一个变成这一个时要不要滚过去。
+    ///
+    /// 同一请求已经滚过、上次的目标行又不在明细里了，说明是删除残影收起，不跟着往下滚；
+    /// 上次的目标行还在时目标变了，说明更靠上的一笔刚出现，需要重新定位。
+    ///
+    /// - Parameters:
+    ///   - previous: 上一个目标。
+    ///   - dayGroups: 眼前的按日明细。
+    func needsScroll(after previous: HomeScrollTarget?, in dayGroups: [HomeOverviewDayPresentation]) -> Bool {
+        guard let previous, previous.request == request else { return true }
+        return dayGroups.contains { day in day.rows.contains { $0.id == previous.transactionID } }
+    }
 }
 
-/// 首页流水行的快捷操作。
+/// 按业务日分组的流水段落，放在 `List` 里用：日期和当天收支下压一条墨线，下面是每一笔。首页明细和小账本共用。
+struct HomeDayGroupSections: View {
+    /// 两天之间的距离，用在外层 `List` 的 `listSectionSpacing`。
+    static let sectionSpacing: CGFloat = 13
+
+    /// 按业务日倒序排好的分组。
+    let dayGroups: [HomeOverviewDayPresentation]
+
+    /// 正在播放变更提示的行；为空时所有行保持默认样式。
+    let rowMarks: [HomeRowMark]
+
+    /// 流水行的点按、左滑和长按操作。
+    let rowActions: HomeRowActions
+
+    var body: some View {
+        ForEach(dayGroups) { day in
+            Section {
+                ForEach(day.rows) { row in
+                    let rowMark = rowMarks.last { $0.transactionID == row.id }
+                    HomeOverviewRow(
+                        row: row,
+                        mark: rowMark?.kind,
+                        markToken: rowMark?.token,
+                        actions: rowActions
+                    )
+                    .listRowInsets(EdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2))
+                    // 流水直接写在纸上：不垫卡片，行与行之间是一条手画的账本横线。
+                    .listRowBackground(
+                        HomeLedgerRule(
+                            seed: row.id.handDrawnSeed,
+                            isHidden: row.id == day.rows.last?.id
+                        )
+                    )
+                    .listRowSeparator(.hidden)
+                }
+            } header: {
+                HomeOverviewDayHeader(day: day)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 2, trailing: 2))
+            }
+        }
+    }
+}
+
+/// 首页和小账本里流水行的快捷操作。
 struct HomeRowActions {
     /// 可以修改和删除的流水；已停用账户下的流水只能查看，但仍可以作为模板再记一笔。
     let editableTransactionIDs: Set<UUID>
@@ -432,11 +464,11 @@ struct HomeRowActions {
     /// 以这笔流水为模板再记一笔。
     let onRepeat: (UUID) -> Void
 
-    /// 请求删除这笔流水，确认由首页负责。
+    /// 请求删除这笔流水，确认由页面负责（`homeEntryDeletionAlerts`）。
     let onDelete: (HomeOverviewRowPresentation) -> Void
 }
 
-/// 首页单条流水行：可以修改的流水点一下弹出半屏小票直接改（点金额或备注时小票停在那一项并整段选中；两栏时小票在右栏打开），
+/// 首页和小账本里的单条流水行：可以修改的流水点一下弹出半屏小票直接改（点金额或备注时小票停在那一项并整段选中；两栏时小票在右栏打开），
 /// 只能查看的流水点开进入详情（两栏时换掉右栏）；左滑删除，长按可查看详情、再记一笔；纸面样式与变更提示由 `HomeOverviewRowContent` 负责。
 private struct HomeOverviewRow: View {
     @Environment(\.locale) private var locale

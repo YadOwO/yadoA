@@ -3,16 +3,20 @@ import SwiftUI
 
 /// 首页翻开一本小账本时的样子：一共花了多少、每一笔；「钱花在哪」收成一行，设一次就不动的都在右上角「…」的「账本设置」里。
 ///
-/// 不分月份，从第一笔到最后一笔都在这一页；没有走势图，图表页也不跟着换。点一笔弹出和首页一样的半屏小票。
+/// 不分月份，从第一笔到最后一笔都在这一页；没有走势图，图表页也不跟着换。
+/// 每一笔和首页明细是同一套行（`HomeDayGroupSections`）：点金额、备注直接改那一项，左滑删除，长按看详情、再记一笔，变更提示也一样。
 struct SmallLedgerPage: View {
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
     @Environment(\.ledgerCurrencyCode) private var currencyCode
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 语音记账共享状态；卡片上点选的流水通过它交给首页定位。
     @Environment(VoiceBookkeepingState.self) private var voice
     /// 打开二级页面（详情）的动作；只在两栏容器的左栏里有值，预览里为 nil。
     @Environment(\.tabRouteOpen) private var openRoute
+    /// 两栏展开时右栏正显示的页面；收成一栏时为 nil。
+    @Environment(\.tabRouteSelection) private var selectedRoute
 
     /// 用户最近一次选择的金额显隐状态，和首页汇总框共用。
     @AppStorage("home.summary.amountsVisible") private var areAmountsVisible = false
@@ -31,6 +35,9 @@ struct SmallLedgerPage: View {
     /// 现在弹着哪一层；右上角的「…」在首页的导航栏里，由首页传进来。
     let presenter: SmallLedgerPagePresenter
 
+    /// 长按选择「再记一笔」后，带着预填好的草稿进入新增页面；不在两栏容器里时才用它。
+    let onRepeatEntry: (DiningExpenseDraft) -> Void
+
     /// 在「账本设置」里确认了删除。
     let onDelete: () -> Void
 
@@ -40,8 +47,17 @@ struct SmallLedgerPage: View {
     /// 小票里要看详情：等它收起后再打开。
     @State private var pendingDetailID: UUID?
 
-    /// 要滚到的那一笔：在语音卡片上点了它，或刚从小组件、截图提示点进来。
-    @State private var scrollTarget: UUID?
+    /// 等待确认的删除。
+    @State private var deletion = HomeEntryDeletion()
+
+    /// 正在播放的变更提示和删除残影。
+    @State private var markPlayer = HomeRowMarkPlayer()
+
+    /// 要滚到的那几笔：刚记下或改了日期、在语音卡片上点了它，或刚从小组件、截图提示点进来；到期后清除。
+    @State private var scrollRequest: HomeScrollRequest?
+
+    /// 这一页是否在屏幕上；被记账页盖住时先不取提示，回来再播。
+    @State private var isVisible = false
 
     /// 小组件、截图提示上点了一笔：在这本里时由这一页弹小票。
     @State private var widgetRouter = WidgetLaunchRouter.shared
@@ -57,10 +73,17 @@ struct SmallLedgerPage: View {
     /// - Parameters:
     ///   - ledger: 翻开的那本。
     ///   - presenter: 现在弹着哪一层。
+    ///   - onRepeatEntry: 选择「再记一笔」后的导航动作。
     ///   - onDelete: 在「账本设置」里确认了删除。
-    init(ledger: SmallLedger, presenter: SmallLedgerPagePresenter, onDelete: @escaping () -> Void) {
+    init(
+        ledger: SmallLedger,
+        presenter: SmallLedgerPagePresenter,
+        onRepeatEntry: @escaping (DiningExpenseDraft) -> Void,
+        onDelete: @escaping () -> Void
+    ) {
         self.ledger = ledger
         self.presenter = presenter
+        self.onRepeatEntry = onRepeatEntry
         self.onDelete = onDelete
         _transactions = Query(AccountTransaction.smallLedgerEntriesDescriptor(id: ledger.id))
         _accounts = Query(BookkeepingSearchPresentation.accountDescriptor())
@@ -74,16 +97,9 @@ struct SmallLedgerPage: View {
 
     var body: some View {
         let catalog = BookkeepingCategoryCatalog(categories: categories)
-        let entries = BookkeepingSearchPresentation(
-            transactions: transactions,
-            accounts: accounts,
-            query: "",
-            // 空关键词、没有别的条件时会被当成搜索初始页，给一个包住全部日子的范围
-            timeFilter: Self.allDays(of: transactions).map(BookkeepingSearchTimeFilter.custom) ?? .all,
-            calendar: calendar,
-            locale: locale,
-            catalog: catalog
-        )
+        let entries = HomeOverviewPresentation(
+            transactions: transactions, calendar: calendar, locale: locale, catalog: catalog
+        ).allDays(retaining: markPlayer.deletedRows)
         Group {
             if entries.dayGroups.isEmpty {
                 emptyContent
@@ -104,26 +120,30 @@ struct SmallLedgerPage: View {
                     pendingDetailID = request.draft.id
                     quickEdit = nil
                 },
-                save: { draft in
-                    try LocalExpenseRepository(container: modelContext.container).update(draft)
-                    SmallLedgerMoveNotice.announce(from: request.draft.smallLedgerID, draft: draft, in: modelContext, locale: locale)
-                }
+                save: { present([try operations.save($0)], animated: true) }
             )
+        }
+        .homeEntryDeletionAlerts($deletion, operations: operations) { entry in
+            markPlayer.play(entry, reduceMotion: reduceMotion)
         }
         .sheet(isPresented: $isAddingEntries) {
             SmallLedgerAddEntriesView(ledger: openLedger, countsInMonth: ledger.countsInMonth)
         }
         .modifier(SmallLedgerPageSheets(presenter: presenter, ledger: openLedger, onDelete: onDelete))
         .onAppear {
-            // 新记的一笔直接出现在列表里，不另播提示；取走它，免得翻回日常时才跳出来
-            _ = HomeRecentEntryHighlight.shared.consume()
-            takePendingRequests()
+            isVisible = true
+            HomeRecentEntryHighlight.shared.homeDidAppear()
+            // 刚翻过来、或从别的页面返回，带动画滚动会和转场叠加
+            showRecentChanges(animated: false)
+            takePendingRequests(animated: false)
         }
-        .onChange(of: HomeRecentEntryHighlight.shared.pending) { _, _ in
-            _ = HomeRecentEntryHighlight.shared.consume()
+        .onDisappear {
+            isVisible = false
+            HomeRecentEntryHighlight.shared.homeDidDisappear()
         }
-        .onChange(of: voice.pendingLocate) { _, _ in takePendingRequests() }
-        .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in takePendingRequests() }
+        .onChange(of: HomeRecentEntryHighlight.shared.pending) { _, _ in showRecentChanges(animated: true) }
+        .onChange(of: voice.pendingLocate) { _, _ in takePendingRequests(animated: true) }
+        .onChange(of: widgetRouter.pendingQuickEdit) { _, _ in takePendingRequests(animated: true) }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(ledger.name)
@@ -134,29 +154,117 @@ struct SmallLedgerPage: View {
         }
     }
 
+    /// 改、删、再记一笔时要做的事，和首页共用。
+    private var operations: HomeEntryOperations {
+        HomeEntryOperations(
+            modelContext: modelContext,
+            accounts: accounts,
+            catalog: BookkeepingCategoryCatalog(categories: categories),
+            ledgerCurrencyCode: currencyCode,
+            locale: locale,
+            calendar: calendar
+        )
+    }
+
+    /// 取走刚新增、修改、删除的流水并播放提示；不在这本里的一并取走、不播，免得翻回日常时才跳出来。
+    private func showRecentChanges(animated: Bool) {
+        guard isVisible else { return }
+        present(HomeRecentEntryHighlight.shared.consume(), animated: animated)
+    }
+
     /// 取走要在这本里定位、要弹小票的一笔；不在这本里的留着，首页会翻到它所在的那本。
-    private func takePendingRequests() {
-        if let change = voice.pendingLocate, transactions.contains(where: { $0.id == change.transactionID }) {
+    private func takePendingRequests(animated: Bool) {
+        guard isVisible else { return }
+        if let change = voice.pendingLocate, let transaction = entry(change.transactionID) {
             voice.pendingLocate = nil
-            scrollTarget = change.transactionID
+            present([HomeRecentEntryHighlight.Entry(
+                id: transaction.id,
+                transactionDay: transaction.transactionDay,
+                // 修改不再对比旧值：之后的轮次可能又改过，只补笔迹提示「就是这笔」
+                change: change.kind == .updated ? .updated(previous: nil) : .added,
+                savedAt: .now
+            )], animated: animated)
         }
-        if let id = widgetRouter.pendingQuickEdit, transactions.contains(where: { $0.id == id }), quickEdit == nil {
+        if let id = widgetRouter.pendingQuickEdit, let transaction = entry(id), quickEdit == nil {
             widgetRouter.pendingQuickEdit = nil
-            scrollTarget = id
-            open(id)
+            present([HomeRecentEntryHighlight.Entry(
+                id: id, transactionDay: transaction.transactionDay, change: .updated(previous: nil), savedAt: .now
+            )], animated: animated)
+            beginQuickEdit(id, focus: nil)
+        }
+    }
+
+    /// 读出这本里的一笔；不在这本里时为 `nil`。查询可能还没刷新到刚记下的一笔，单独读。
+    private func entry(_ id: UUID) -> AccountTransaction? {
+        operations.transaction(id: id).flatMap { $0.smallLedgerID == ledger.id ? $0 : nil }
+    }
+
+    /// 播放一批变更的提示，只播这本里的；要滚过去的，滚到其中排得最靠上的一笔。
+    ///
+    /// - Parameters:
+    ///   - changes: 流水变更。
+    ///   - animated: 是否带动画滚动。
+    private func present(_ changes: [HomeRecentEntryHighlight.Entry], animated: Bool) {
+        let changes = changes.filter { change in
+            if case let .deleted(row) = change.change { return row.row.smallLedgerID == ledger.id }
+            return entry(change.id) != nil
+        }
+        for change in changes {
+            markPlayer.play(change, reduceMotion: reduceMotion)
+        }
+        let targets = Set(changes.filter(\.scrollsIntoView).map(\.id))
+        guard !targets.isEmpty else { return }
+        let request = HomeScrollRequest(transactionIDs: targets, isAnimated: animated && !reduceMotion)
+        scrollRequest = request
+        Task {
+            try? await Task.sleep(for: HomeRowMarkPlayer.highlightLifetime)
+            if scrollRequest == request { scrollRequest = nil }
+        }
+    }
+
+    /// 每一行的点按、左滑和长按，和首页明细一样。
+    private var rowActions: HomeRowActions {
+        HomeRowActions(
+            editableTransactionIDs: HomeOverviewPresentation.editableTransactionIDs(
+                transactions: transactions, accounts: accounts, ledgerCurrencyCode: currencyCode
+            ),
+            onEdit: beginQuickEdit,
+            onOpenDetail: openRoute.map { open in
+                { (transactionID: UUID) in open(HomeRoute.transactionDetail(transactionID)) }
+            },
+            onRepeat: repeatEntry,
+            onDelete: { deletion.ask(about: $0) }
+        )
+    }
+
+    /// 点了一笔：弹出半屏小票，两栏展开时在右栏打开同一张；改不了的（账户停用、币种不同）看详情。
+    private func beginQuickEdit(_ transactionID: UUID, focus: BookkeepingEntryFormField?) {
+        if let request = operations.openQuickEdit(
+            transactionID: transactionID, focus: focus, openRoute: openRoute, selectedRoute: selectedRoute
+        ) {
+            quickEdit = request
+        }
+    }
+
+    /// 以一笔流水为模板再记一笔，还记在这本里。
+    private func repeatEntry(_ transactionID: UUID) {
+        guard let draft = operations.repeatDraft(of: transactionID) else { return }
+        // 在两栏容器里经过容器打开：右栏还有没保存的内容时先问一句
+        if let openRoute {
+            openRoute(HomeRoute.repeatEntry(draft))
+        } else {
+            onRepeatEntry(draft)
         }
     }
 
     /// 汇总和按日明细。
-    private func list(_ entries: BookkeepingSearchPresentation, catalog: BookkeepingCategoryCatalog) -> some View {
-        let ranking = SmallLedgerRanking(
-            items: Self.expenseRanking(of: transactions, locale: locale, catalog: catalog), days: dayRangeText
-        )
+    private func list(_ entries: HomeOverviewAllDaysPresentation, catalog: BookkeepingCategoryCatalog) -> some View {
+        let ranking = SmallLedgerRanking(transactions: transactions, locale: locale, calendar: calendar, catalog: catalog)
         return ScrollViewReader { proxy in
             List {
                 Section {
                     VStack(spacing: 0) {
-                        summaryCard(entries.summary, ranking: ranking)
+                        summaryCard(entries, ranking: ranking)
                             // 纸条压在框底下
                             .zIndex(1)
                         SmallLedgerMissedSlip(ledger: openLedger, presenter: presenter)
@@ -166,28 +274,29 @@ struct SmallLedgerPage: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                BookkeepingDayGroupSections(
-                    dayGroups: entries.dayGroups,
-                    identifierPrefix: "small-ledger",
-                    onOpen: open
-                )
+                HomeDayGroupSections(dayGroups: entries.dayGroups, rowMarks: markPlayer.marks, rowActions: rowActions)
             }
             .listStyle(.insetGrouped)
-            .listSectionSpacing(22)
+            .listSectionSpacing(HomeDayGroupSections.sectionSpacing)
             .contentMargins(.top, 8, for: .scrollContent)
             .contentMargins(.bottom, VoiceMicPlacement.usesCornerDock ? 0 : micClearance, for: .scrollContent)
             .readableListWidth()
             .accessibilityIdentifier("small-ledger-list")
-            .onChange(of: scrollTarget, initial: true) { _, target in
-                guard let target else { return }
-                withAnimation { proxy.scrollTo(target, anchor: .center) }
-                scrollTarget = nil
+            // 刚记下的一笔可能晚于提示才出现在查询里，跟着行是否出现来滚
+            .onChange(of: scrollRequest.flatMap { HomeScrollTarget($0, in: entries.dayGroups) }, initial: true) { previous, target in
+                guard let target, target.needsScroll(after: previous, in: entries.dayGroups) else { return }
+                // 等列表完成本轮布局后再滚动
+                Task { @MainActor in
+                    withAnimation(target.request.isAnimated ? .easeInOut(duration: 0.35) : nil) {
+                        proxy.scrollTo(target.transactionID, anchor: .center)
+                    }
+                }
             }
         }
     }
 
     /// 汇总框：一共花了多少、从哪天到哪天、几笔，「默认记到这本」开着时多一小行，最下面一行写花得最多的那一类。
-    private func summaryCard(_ summary: BookkeepingSearchSummary?, ranking: SmallLedgerRanking) -> some View {
+    private func summaryCard(_ entries: HomeOverviewAllDaysPresentation, ranking: SmallLedgerRanking) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(text("smallLedger.page.total"))
@@ -206,7 +315,7 @@ struct SmallLedgerPage: View {
                 .accessibilityLabel(text(areAmountsVisible ? "home.summary.hide" : "home.summary.show"))
             }
             Text(areAmountsVisible
-                ? (summary?.expenseTotal ?? 0).formattedCurrency(locale: locale, currencyCode: currencyCode)
+                ? entries.expenseTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
                 : text("home.summary.mask"))
                 .font(.system(.largeTitle, design: .serif, weight: .semibold))
                 .monospacedDigit()
@@ -214,18 +323,20 @@ struct SmallLedgerPage: View {
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
                 .accessibilityIdentifier("small-ledger-total")
-            Text(summaryDetail(summary))
+            Text(summaryDetail(entries, days: ranking.days))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
             SmallLedgerDefaultNote(ledger: openLedger) { presenter.sheet = .defaultPeriod(turnsOn: false) }
             if let headline = ranking.headline(locale: locale) {
-                rankingRow(headline, ranking: ranking)
+                rankingRow(headline)
                     .padding(.top, 12)
             } else {
                 Spacer().frame(height: 14)
             }
         }
+        // 没有支出时不写「钱花在哪」那一行，框仍然撑满
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 2)
@@ -240,13 +351,13 @@ struct SmallLedgerPage: View {
     }
 
     /// 「钱花在哪」收成的一行：只写花得最多的那一类，点开看完整排行。
-    private func rankingRow(_ headline: String, ranking: SmallLedgerRanking) -> some View {
+    private func rankingRow(_ headline: String) -> some View {
         VStack(spacing: 0) {
             HandDrawnRule(seed: 31)
                 .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
                 .frame(height: 3)
                 .accessibilityHidden(true)
-            Button { presenter.sheet = .ranking(ranking) } label: {
+            Button { presenter.sheet = .ranking } label: {
                 HStack(spacing: 8) {
                     Text(text("smallLedger.page.categories"))
                     Spacer(minLength: 8)
@@ -266,33 +377,18 @@ struct SmallLedgerPage: View {
     }
 
     /// 汇总下面的小字：日期范围、笔数，有收入时再写收入。
-    private func summaryDetail(_ summary: BookkeepingSearchSummary?) -> String {
+    private func summaryDetail(_ entries: HomeOverviewAllDaysPresentation, days: String?) -> String {
         var parts: [String] = []
-        if let days = dayRangeText { parts.append(days) }
-        if let summary {
-            parts.append(String(format: text("smallLedger.page.count"), locale: locale, summary.count))
-            if summary.incomeTotal > 0, areAmountsVisible {
-                parts.append(String(
-                    format: text("bookkeeping.search.summary.income"),
-                    locale: locale,
-                    summary.incomeTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
-                ))
-            }
+        if let days { parts.append(days) }
+        parts.append(String(format: text("smallLedger.page.count"), locale: locale, entries.count))
+        if entries.incomeTotal > 0, areAmountsVisible {
+            parts.append(String(
+                format: text("bookkeeping.search.summary.income"),
+                locale: locale,
+                entries.incomeTotal.formattedCurrency(locale: locale, currencyCode: currencyCode)
+            ))
         }
         return parts.joined(separator: " · ")
-    }
-
-    /// 第一笔到最后一笔的日期；只有一天时写那一天。
-    private var dayRangeText: String? {
-        let days = transactions.map(\.transactionDay)
-        guard let first = days.min().flatMap({ TransactionDay.date(from: $0, calendar: calendar, locale: locale) }),
-              let last = days.max().flatMap({ TransactionDay.date(from: $0, calendar: calendar, locale: locale) })
-        else { return nil }
-        let format = Date.FormatStyle(locale: locale, calendar: calendar).month().day()
-        guard first != last else { return first.formatted(format) }
-        return (first..<last).formatted(
-            Date.IntervalFormatStyle(locale: locale, calendar: calendar).month().day()
-        )
     }
 
     /// 还没有账：画一本空本子，说明怎么把账放进来。
@@ -307,6 +403,7 @@ struct SmallLedgerPage: View {
                 .padding(.bottom, 8)
                 Text(text("smallLedger.empty.title"))
                     .font(.system(.title3, design: .serif, weight: .semibold))
+                    .multilineTextAlignment(.center)
                 Text(text("smallLedger.empty.message"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -340,60 +437,11 @@ struct SmallLedgerPage: View {
         }
     }
 
-    /// 点了一笔：能改的弹出小票，两栏展开时在右栏打开同一张；改不了的（所属账户停用、币种不同）看详情。
-    private func open(_ transactionID: UUID) {
-        guard let transaction = transactions.first(where: { $0.id == transactionID }) else { return }
-        let isEditable = HomeOverviewPresentation.editableTransactionIDs(
-            transactions: [transaction], accounts: accounts, ledgerCurrencyCode: currencyCode
-        ).contains(transactionID)
-        guard isEditable, let draft = DiningExpenseEditDraft(
-            transaction: transaction,
-            ledgerCurrencyCode: currencyCode,
-            catalog: BookkeepingCategoryCatalog(categories: categories)
-        ) else {
-            openRoute?(HomeRoute.transactionDetail(transactionID))
-            return
-        }
-        if let openRoute, openRoute.isExpanded {
-            openRoute(HomeRoute.editEntry(draft, focus: nil))
-        } else {
-            quickEdit = HomeQuickEditRequest(draft: draft, initialFocus: nil)
-        }
-    }
-
     /// 小票收起后打开它请求的详情页。
     private func openPendingDetail() {
         guard let pendingDetailID else { return }
         self.pendingDetailID = nil
         openRoute?(HomeRoute.transactionDetail(pendingDetailID))
-    }
-
-    /// 支出按分类相加，从多到少。
-    static func expenseRanking(
-        of transactions: [AccountTransaction],
-        locale: Locale,
-        catalog: BookkeepingCategoryCatalog
-    ) -> [CategoryRankingItem] {
-        var totals: [String: (payload: AccountTransactionPayload, amount: Decimal)] = [:]
-        for transaction in transactions where transaction.transactionType == .expense {
-            guard let payload = try? transaction.validatedPayload(),
-                  let amount = payload.bookkeepingAmount?.amount,
-                  let categoryID = payload.categoryID
-            else { continue }
-            totals[categoryID, default: (payload, 0)].amount += amount
-        }
-        return CategoryRankingItem.ranked(totals.compactMap { categoryID, total in
-            CategoryRankingItem(
-                categoryID: categoryID, payload: total.payload, amount: total.amount, locale: locale, catalog: catalog
-            )
-        })
-    }
-
-    /// 包住全部流水的日期范围；一笔都没有时给今天。
-    private static func allDays(of transactions: [AccountTransaction]) -> BookkeepingSearchDateRange? {
-        let days = transactions.map(\.transactionDay)
-        let today = TransactionDay.encode(.now, calendar: .current)
-        return BookkeepingSearchDateRange(startDay: days.min() ?? today, endDay: days.max() ?? today)
     }
 
     /// 按应用当前语言解析文案。

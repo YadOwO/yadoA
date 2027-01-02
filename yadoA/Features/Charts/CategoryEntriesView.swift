@@ -102,7 +102,7 @@ struct CategoryEntriesView: View {
         .accessibilityIdentifier("category-entries-list")
         .overlay {
             if entries.dayGroups.isEmpty {
-                emptyContent
+                CategoryEntriesEmptyView()
             }
         }
         // 周期切换固定在导航栏下方，明细很长时往下翻也随时能换月份
@@ -112,7 +112,7 @@ struct CategoryEntriesView: View {
                 .frame(maxWidth: .infinity)
         }
         .paperPage()
-        .navigationTitle(categoryTitle(in: catalog))
+        .navigationTitle(Self.title(of: categoryID, entryType: entryType, in: catalog, locale: locale))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openedTransactionID) { transactionID in
             BookkeepingTransactionDetailView(transactionID: transactionID)
@@ -148,7 +148,9 @@ struct CategoryEntriesView: View {
             )
 
             if let summary {
-                Text(summaryText(summary, periodTotal: chart.totalAmount))
+                Text(Self.summaryText(
+                    summary, total: chart.totalAmount, entryType: entryType, locale: locale, currencyCode: currencyCode
+                ))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -159,16 +161,25 @@ struct CategoryEntriesView: View {
         .padding(.bottom, 8)
     }
 
-    /// 小结文字：和搜索结果同一写法，再加上占本期同方向合计的比例，例如「共 12 笔 · 支出 ¥1,526.00 · 占 35.6%」。
+    /// 小结文字：和搜索结果同一写法，再加上占同方向合计的比例，例如「共 12 笔 · 支出 ¥1,526.00 · 占 35.6%」。小账本的分类明细也用它。
     ///
     /// - Parameters:
-    ///   - summary: 这个分类在本期的笔数和合计。
-    ///   - periodTotal: 本期同一收支方向的合计。
-    private func summaryText(_ summary: BookkeepingSearchSummary, periodTotal: Decimal) -> String {
+    ///   - summary: 这个分类的笔数和合计。
+    ///   - total: 本期（小账本里是整本）同一收支方向的合计。
+    ///   - entryType: 收支方向。
+    ///   - locale: 文案和金额使用的语言环境。
+    ///   - currencyCode: 账本币种。
+    static func summaryText(
+        _ summary: BookkeepingSearchSummary,
+        total: Decimal,
+        entryType: BookkeepingEntryType,
+        locale: Locale,
+        currencyCode: String
+    ) -> String {
         let base = summary.formatted(locale: locale, currencyCode: currencyCode)
         let categoryTotal = entryType == .expense ? summary.expenseTotal : summary.incomeTotal
-        guard periodTotal > 0 else { return base }
-        let share = NSDecimalNumber(decimal: categoryTotal / periodTotal).doubleValue
+        guard total > 0 else { return base }
+        let share = NSDecimalNumber(decimal: categoryTotal / total).doubleValue
         let formattedShare = share.formatted(.percent.precision(.fractionLength(1)).locale(locale))
         return base + " · " + AccountLocalization.formatted(
             "chart.category.entries.share",
@@ -177,24 +188,20 @@ struct CategoryEntriesView: View {
         )
     }
 
-    /// 本期这个分类一笔都没有（例如翻到了别的月份）：沿用首页空状态的手绘账单。
-    private var emptyContent: some View {
-        ContentUnavailableView {
-            Label {
-                Text(AccountLocalization.string("category.ranking.empty", locale: locale))
-            } icon: {
-                HandDrawnSlipIllustration()
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("category-entries-empty")
-    }
-
     /// 导航标题：按当前分类目录解析分类名称，改过名的自定义分类显示新名字；不认识的分类按「其他」显示，和排行榜一致。
     ///
-    /// - Parameter catalog: 当前分类目录。
-    private func categoryTitle(in catalog: BookkeepingCategoryCatalog) -> String {
-        guard let key = Self.categoryKey(from: categoryID, entryType: entryType) else {
+    /// - Parameters:
+    ///   - categoryID: 含收支方向前缀的分类标识。
+    ///   - entryType: 收支方向。
+    ///   - catalog: 当前分类目录。
+    ///   - locale: 文案使用的语言环境。
+    static func title(
+        of categoryID: String,
+        entryType: BookkeepingEntryType,
+        in catalog: BookkeepingCategoryCatalog,
+        locale: Locale
+    ) -> String {
+        guard let key = categoryKey(from: categoryID, entryType: entryType) else {
             return AccountLocalization.string("chart.category.title", locale: locale)
         }
         return catalog.resolvedItem(direction: entryType, key: key).title(locale: locale)
@@ -219,6 +226,23 @@ struct CategoryEntriesView: View {
         ) {
             anchorDay = TransactionDay.encode(date, calendar: calendar)
         }
+    }
+}
+
+/// 这个分类一笔都没有（例如翻到了别的月份、刚把最后一笔删了）：沿用首页空状态的手绘账单。
+struct CategoryEntriesEmptyView: View {
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(AccountLocalization.string("category.ranking.empty", locale: locale))
+            } icon: {
+                HandDrawnSlipIllustration()
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("category-entries-empty")
     }
 }
 
