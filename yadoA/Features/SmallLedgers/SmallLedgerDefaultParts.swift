@@ -1,39 +1,6 @@
-import Observation
 import SwiftUI
 
-/// 打开「默认记到这本」的请求。
-struct SmallLedgerDefaultRequest: Identifiable {
-    let id = UUID()
-
-    /// 要设的那本。
-    let ledger: SmallLedgerShelf.OpenLedger
-
-    /// 是不是点了「改成记到这本」：弹层站稳后直接打开。
-    var turnsOn = false
-}
-
-/// 小账本页面上要不要打开「默认记到这本」。
-///
-/// 单独拿出来，开关弹层时只有挂弹层的那一层重新计算，整页的账不用跟着再算一遍。
-@Observable
-final class SmallLedgerDefaultPresenter {
-    /// 正打开的；没打开时为 `nil`。
-    var request: SmallLedgerDefaultRequest?
-}
-
-/// 挂「默认记到这本」那一层。
-struct SmallLedgerDefaultSheetHost: ViewModifier {
-    /// 要不要打开。
-    @Bindable var presenter: SmallLedgerDefaultPresenter
-
-    func body(content: Content) -> some View {
-        content.sheet(item: $presenter.request) { request in
-            SmallLedgerDefaultSheet(ledger: request.ledger, turnsOnWhenShown: request.turnsOn)
-        }
-    }
-}
-
-/// 小账本页面上的一行「默认记到这本」，右边写着「关」或「到 1月10日」。
+/// 一行「默认记到这本」，右边写着「关」或「到 1月10日」；在「账本设置」和空账本的页面上。
 ///
 /// 自己去读设置，改了只重画这一行。
 struct SmallLedgerDefaultRow: View {
@@ -43,50 +10,74 @@ struct SmallLedgerDefaultRow: View {
     /// 正在看的那本。
     let ledger: SmallLedgerShelf.OpenLedger
 
-    /// 点了要打开的那一层。
-    let presenter: SmallLedgerDefaultPresenter
+    /// 点了这一行。
+    let onOpen: () -> Void
 
     /// 记着设置的地方。
     @State private var shelf = SmallLedgerShelf.shared
 
     var body: some View {
         let today = TransactionDay.encode(.now, calendar: calendar)
-        let period = shelf.defaultPeriod.flatMap { $0.ledger.id == ledger.id && $0.endDay >= today ? $0 : nil }
-        Button {
-            presenter.request = SmallLedgerDefaultRequest(ledger: ledger)
-        } label: {
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(text("smallLedger.default.title"))
-                        .foregroundStyle(Color.primary)
-                    Text(text("smallLedger.default.row.detail"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                Text(period.map { SmallLedgerDefaultDays.status(of: $0, today: today, calendar: calendar, locale: locale) }
-                    ?? text("smallLedger.default.off"))
-                    .font(.subheadline.weight(period == nil ? .regular : .semibold))
-                    .foregroundStyle(period == nil ? Color.secondary : Color.primary)
-                    .multilineTextAlignment(.trailing)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, 8)
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
+        let period = shelf.defaultPeriod(for: ledger.id, today: today)
+        Button(action: onOpen) {
+            SmallLedgerRowLabel(
+                title: AccountLocalization.string("smallLedger.default.title", locale: locale),
+                detail: AccountLocalization.string("smallLedger.default.row.detail", locale: locale),
+                value: period.map { SmallLedgerDefaultDays.status(of: $0, today: today, calendar: calendar, locale: locale) }
+                    ?? AccountLocalization.string("smallLedger.default.off", locale: locale),
+                isOn: period != nil
+            )
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("small-ledger-default")
     }
+}
 
-    /// 按应用当前语言解析文案。
-    private func text(_ key: String) -> String {
-        AccountLocalization.string(key, locale: locale)
+/// 汇总框里的一小行「默认记到这本，到 1月10日」：开着时才有，免得收进「账本设置」以后忘了；点了去改。
+struct SmallLedgerDefaultNote: View {
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+
+    /// 正在看的那本。
+    let ledger: SmallLedgerShelf.OpenLedger
+
+    /// 点了这一行。
+    let onOpen: () -> Void
+
+    /// 记着设置的地方。
+    @State private var shelf = SmallLedgerShelf.shared
+
+    var body: some View {
+        let today = TransactionDay.encode(.now, calendar: calendar)
+        if let period = shelf.defaultPeriod(for: ledger.id, today: today) {
+            Button(action: onOpen) {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(Color(.ledgerRed))
+                        .frame(width: 5, height: 5)
+                        .accessibilityHidden(true)
+                    Text(AccountLocalization.formatted(
+                        "smallLedger.default.here",
+                        value: SmallLedgerDefaultDays.status(of: period, today: today, calendar: calendar, locale: locale),
+                        locale: locale
+                    ))
+                    .font(.subheadline)
+                    .multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 40)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // 点的地方高，字离上下两行近
+            .padding(.top, 2)
+            .padding(.bottom, -8)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("small-ledger-default-note")
+        }
     }
 }
 
@@ -102,8 +93,8 @@ struct SmallLedgerMissedSlip: View {
     /// 正在看的那本。
     let ledger: SmallLedgerShelf.OpenLedger
 
-    /// 点了要打开的那一层。
-    let presenter: SmallLedgerDefaultPresenter
+    /// 页面上弹着哪一层：点了纸条打开「默认记到这本」，有弹层盖着时纸条先不动。
+    let presenter: SmallLedgerPagePresenter
 
     /// 记着设置的地方。
     @State private var shelf = SmallLedgerShelf.shared
@@ -146,8 +137,8 @@ struct SmallLedgerMissedSlip: View {
                 .transition(.move(edge: .top))
             }
         }
-        .task(id: Trigger(entry: entry, isVisible: scenePhase == .active && presenter.request == nil)) {
-            guard scenePhase == .active, presenter.request == nil, shown != entry,
+        .task(id: Trigger(entry: entry, isVisible: scenePhase == .active && presenter.sheet == nil)) {
+            guard scenePhase == .active, presenter.sheet == nil, shown != entry,
                   // 回到这一页、弹层落下以后再动，看得清
                   (try? await Task.sleep(for: .milliseconds(350))) != nil
             else { return }
@@ -157,7 +148,7 @@ struct SmallLedgerMissedSlip: View {
 
     /// 点了纸条：打开那一层，直接改成记到这本。
     private func open() {
-        presenter.request = SmallLedgerDefaultRequest(ledger: ledger, turnsOn: true)
+        presenter.sheet = .defaultPeriod(turnsOn: true)
         shelf.finishReminding(about: ledger.id)
     }
 

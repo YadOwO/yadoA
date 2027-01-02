@@ -54,7 +54,7 @@ final class SmallLedgerFlowUITests: XCTestCase {
         }
 
         app.buttons["small-ledger-more"].tap()
-        let delete = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete'")).firstMatch
+        let delete = app.buttons["small-ledger-delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 3))
         delete.tap()
         let confirm = app.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete'")).firstMatch
@@ -64,6 +64,103 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["home-summary-expense"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["small-ledger-more"].exists)
         keepScreenshot("05-back-to-daily")
+    }
+
+    /// 有账的一页上只有花了多少和每一笔：「钱花在哪」点开看排行；名字、算进日常、按日期添加都在「账本设置」里，改完回到那里写着新的样子。
+    @MainActor
+    func testSettingsLiveBehindMoreButton() throws {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "--ui-testing-in-memory", "--ui-testing-home-fixture",
+            "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+        ]
+        app.launch()
+        createLedger("日本旅行", in: app)
+        recordEntry(in: app)
+        // 设一次就不动的都不在页面上
+        for id in ["small-ledger-add", "small-ledger-default", "small-ledger-counting", "small-ledger-default-note"] {
+            XCTAssertFalse(app.buttons[id].exists, id)
+        }
+        keepScreenshot("settings-01-page")
+
+        let ranking = app.buttons["small-ledger-ranking"]
+        XCTAssertTrue(ranking.label.contains("100%"), ranking.label)
+        ranking.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["category-ranking"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreenshot("settings-02-ranking")
+        app.buttons["small-ledger-ranking-close"].tap()
+        XCTAssertTrue(app.buttons["small-ledger-ranking-close"].waitForNonExistence(timeout: 5))
+
+        app.buttons["small-ledger-more"].tap()
+        let name = app.buttons["small-ledger-rename"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreenshot("settings-03-sheet")
+
+        // 改名
+        name.tap()
+        let field = app.textFields["small-ledger-name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("二\n")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(name.label.contains("二"), name.label)
+
+        // 算进日常
+        let counting = app.buttons["small-ledger-counting"]
+        XCTAssertTrue(counting.label.contains("不算"), counting.label)
+        counting.tap()
+        let count = app.buttons["small-ledger-count-month"]
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        count.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        keepScreenshot("settings-04-counting")
+        app.navigationBars["算进日常"].buttons.firstMatch.tap()
+        XCTAssertTrue(count.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(counting.label.contains("不算"), counting.label)
+
+        // 默认记到这本：关掉弹层回到设置
+        app.buttons["small-ledger-default"].tap()
+        let on = app.buttons["small-ledger-default-on"]
+        XCTAssertTrue(on.waitForExistence(timeout: 5))
+        on.tap()
+        Thread.sleep(forTimeInterval: 1.3)
+        app.buttons["small-ledger-default-close"].tap()
+        XCTAssertTrue(on.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["small-ledger-default"].label.contains("到"))
+        keepScreenshot("settings-05-changed")
+
+        // 按日期添加：取消回到设置，放好了两层一起收起
+        let add = app.buttons["small-ledger-add"]
+        add.tap()
+        let confirm = app.buttons["small-ledger-add-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        app.navigationBars["按日期添加"].buttons.firstMatch.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(add.isHittable)
+        add.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        let month = TransactionDayText.today / 100
+        app.buttons["small-ledger-day-\(month * 100 + 1)"].tap()
+        app.buttons["small-ledger-day-\(month * 100 + 28)"].tap()
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: confirm)], timeout: 5)
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+
+        // 回到账本：开着「默认记到这本」时多一小行，点了去改
+        let note = app.buttons["small-ledger-default-note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        keepScreenshot("settings-06-page-with-note")
+        note.tap()
+        let off = app.buttons["small-ledger-default-off"]
+        XCTAssertTrue(off.waitForExistence(timeout: 5))
+        off.tap()
+        Thread.sleep(forTimeInterval: 1.3)
+        app.buttons["small-ledger-default-close"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
     }
 
     /// 「按日期添加」的日历：往回翻一年，每个月都从 1 号开始，而且排在对的星期下面。每周从周日开始。
@@ -259,7 +356,8 @@ final class SmallLedgerFlowUITests: XCTestCase {
         XCTAssertTrue(on.isSelected)
         app.buttons["small-ledger-default-close"].tap()
         XCTAssertTrue(on.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(row.label.contains("到"), row.label)
+        let note = app.buttons["small-ledger-default-note"]
+        XCTAssertTrue(note.label.contains("到"), note.label)
         XCTAssertTrue(slip.waitForNonExistence(timeout: 5))
         keepScreenshot("default-06-row")
 

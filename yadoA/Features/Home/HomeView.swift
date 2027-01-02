@@ -24,14 +24,8 @@ struct HomeView: View {
     /// 是否打开「多账本」。
     @State private var isShelfPresented = false
 
-    /// 正在改名的小账本。
-    @State private var renamingLedger: SmallLedgerShelf.OpenLedger?
-
-    /// 正在改「怎么算」的小账本。
-    @State private var countingLedger: SmallLedgerShelf.OpenLedger?
-
-    /// 等待确认删除的小账本。
-    @State private var ledgerPendingDeletion: SmallLedgerShelf.OpenLedger?
+    /// 翻开的小账本上弹着哪一层；右上角的「…」用它打开「账本设置」。
+    @State private var ledgerPresenter = SmallLedgerPagePresenter()
 
     /// 换一本时的翻页。
     @State private var pageTurner = SmallLedgerPageTurner()
@@ -69,11 +63,9 @@ struct HomeView: View {
         let openLedger = openSmallLedger
         ZStack {
             if let openLedger {
-                SmallLedgerPage(ledger: openLedger) {
-                    countingLedger = SmallLedgerShelf.OpenLedger(id: openLedger.id, name: openLedger.name)
-                }
-                .id(openLedger.id)
-                .transition(.identity)
+                SmallLedgerPage(ledger: openLedger, presenter: ledgerPresenter) { [id = openLedger.id] in delete(id) }
+                    .id(openLedger.id)
+                    .transition(.identity)
             } else {
                 HomeQueryContent(areAmountsVisible: $areAmountsVisible, onRepeatEntry: onRepeatEntry)
                     .environment(\.smallLedgerNames, Dictionary(
@@ -93,9 +85,12 @@ struct HomeView: View {
                     isShelfPresented = true
                 }
             }
-            if let openLedger {
+            if openLedger != nil {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ledgerMenu(for: SmallLedgerShelf.OpenLedger(id: openLedger.id, name: openLedger.name))
+                    Button(text("smallLedger.settings.title"), systemImage: "ellipsis") {
+                        ledgerPresenter.sheet = .settings
+                    }
+                    .accessibilityIdentifier("small-ledger-more")
                 }
             }
             // 两栏时这两个入口换掉右栏，不在右栏里继续往下推
@@ -127,25 +122,6 @@ struct HomeView: View {
         ))
         .sheet(isPresented: $isShelfPresented) {
             SmallLedgerShelfView(openLedgerID: openLedger?.id) { turnAfterShelfCloses(to: $0) }
-        }
-        .sheet(item: $renamingLedger) { ledger in
-            SmallLedgerNameSheet(ledger: ledger) { shelf.open($0) }
-        }
-        .sheet(item: $countingLedger) { ledger in
-            SmallLedgerCountingSheet(ledger: ledger, countsInMonth: countsInMonth(ledger.id))
-        }
-        .alert(
-            deletionTitle,
-            isPresented: Binding(
-                get: { ledgerPendingDeletion != nil },
-                set: { if !$0 { ledgerPendingDeletion = nil } }
-            ),
-            presenting: ledgerPendingDeletion
-        ) { ledger in
-            Button(text("smallLedger.delete.action"), role: .destructive) { delete(ledger) }
-            Button(text("common.cancel"), role: .cancel) {}
-        } message: { ledger in
-            Text(deletionMessage(for: ledger))
         }
     }
 
@@ -186,48 +162,10 @@ struct HomeView: View {
         turn(to: ledger.map { SmallLedgerShelf.OpenLedger(id: $0.id, name: $0.name) })
     }
 
-    /// 小账本右上角的「…」：改名、怎么算、删除。
-    private func ledgerMenu(for ledger: SmallLedgerShelf.OpenLedger) -> some View {
-        Menu {
-            Button(text("smallLedger.rename"), systemImage: "pencil") { renamingLedger = ledger }
-            Button(text("smallLedger.counting.title"), systemImage: "calendar") { countingLedger = ledger }
-            Button(text("smallLedger.delete.menu"), systemImage: "trash", role: .destructive) {
-                ledgerPendingDeletion = ledger
-            }
-        } label: {
-            Label(text("smallLedger.more"), systemImage: "ellipsis")
-        }
-        .accessibilityIdentifier("small-ledger-more")
-    }
-
-    /// 一本现在算不算进每月；已经不在时按单独算。
-    private func countsInMonth(_ id: UUID) -> Bool {
-        smallLedgers.first { $0.id == id }?.countsInMonth ?? false
-    }
-
-    /// 确认删除的标题；没在删时是空的，弹窗也不显示。
-    private var deletionTitle: String {
-        guard let ledgerPendingDeletion else { return "" }
-        return AccountLocalization.formatted(
-            "smallLedger.delete.title", value: ledgerPendingDeletion.name, locale: locale
-        )
-    }
-
-    /// 删除前说清楚里面的账会怎样。
-    private func deletionMessage(for ledger: SmallLedgerShelf.OpenLedger) -> String {
-        let count = (try? modelContext.fetchCount(AccountTransaction.smallLedgerEntriesDescriptor(id: ledger.id))) ?? 0
-        guard count > 0 else { return text("smallLedger.delete.message.empty") }
-        return String(
-            format: text(countsInMonth(ledger.id) ? "smallLedger.delete.message.month" : "smallLedger.delete.message.apart"),
-            locale: locale,
-            count
-        )
-    }
-
     /// 删掉一本，里面的账回到日常。
-    private func delete(_ ledger: SmallLedgerShelf.OpenLedger) {
+    private func delete(_ id: UUID) {
         do {
-            try LocalSmallLedgerRepository(container: modelContext.container).delete(ledger.id)
+            try LocalSmallLedgerRepository(container: modelContext.container).delete(id)
             AppHaptics.play(.destructive)
             turn(to: nil)
             AppToastCenter.shared.show(.success(text("smallLedger.toast.deleted")))

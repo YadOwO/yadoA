@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 本月的支出，分成「不含这本」和「这本里的」两份，给「怎么算」的画用；和这本现在算不算进每月无关。
+/// 本月的支出，分成「不含这本」和「这本里的」两份，给「算进日常」的画用；和这本现在算不算无关。
 struct SmallLedgerMonthExpense {
     /// 不含这本时，本月的支出。
     let base: Decimal
@@ -38,7 +38,7 @@ struct SmallLedgerMonthExpense {
     }
 }
 
-/// 新建一本，或给一本改名。新建时下面多一块「单独算 / 算进每月」，默认单独算。
+/// 新建一本，或给一本改名。新建时下面多一块「算进日常」，默认不算。
 struct SmallLedgerNameSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -47,7 +47,7 @@ struct SmallLedgerNameSheet: View {
     /// 全部小账本，用来拦下重名。
     @Query private var ledgers: [SmallLedger]
 
-    /// 本月的支出，给「怎么算」的画用。
+    /// 本月的支出，给「算进日常」的画用。
     @Query private var monthEntries: [AccountTransaction]
 
     /// 要改名的那本；新建时为 `nil`。
@@ -95,6 +95,7 @@ struct SmallLedgerNameSheet: View {
                             seed: 47,
                             monthExpense: expense.base,
                             ledgerMonthExpense: 0,
+                            showsTitle: true,
                             countsInMonth: $countsInMonth
                         )
                     }
@@ -195,7 +196,7 @@ struct SmallLedgerNameSheet: View {
     }
 }
 
-/// 「怎么算」：改一本是单独算还是算进每月，选了马上生效。
+/// 「算进日常」：改一本算不算，选了马上生效。
 struct SmallLedgerCountingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale

@@ -70,7 +70,7 @@ final class LocalSmallLedgerRepository {
         try context.saveOrRollback(beforeSave: beforeSave)
     }
 
-    /// 改「单独算 / 算进每月」，里面的流水跟着在首页和各处统计里出现或消失。
+    /// 改「算进日常」，里面的流水跟着在首页和各处统计里出现或消失。
     ///
     /// - Parameters:
     ///   - countsInMonth: 改成算进每月时为 `true`。

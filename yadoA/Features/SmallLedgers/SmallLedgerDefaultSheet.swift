@@ -72,7 +72,7 @@ struct SmallLedgerDefaultSheet: View {
         let shelf = shelf ?? .shared
         self.shelf = shelf
         let today = TransactionDay.encode(.now, calendar: calendar)
-        let period = shelf.defaultPeriod.flatMap { $0.ledger.id == ledger.id && $0.endDay >= today ? $0 : nil }
+        let period = shelf.defaultPeriod(for: ledger.id, today: today)
         let range = period.map { $0.startDay...max($0.startDay, $0.endDay) }
             ?? SmallLedgerDefaultDays.initialRange(from: .now, calendar: calendar)
         let isOn = period != nil

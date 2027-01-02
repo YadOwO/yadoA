@@ -52948,25 +52948,25 @@
       }
     },
     "smallLedger.counting.apart" : {
-      "comment" : "这本单独算，不进每月收支",
+      "comment" : "「算进日常」选不算：日常里看不到，不进每月收支",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kept Apart"
+            "value" : "No"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "单独算"
+            "value" : "不算"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單獨算"
+            "value" : "不算"
           }
         }
       }
@@ -52996,25 +52996,25 @@
       }
     },
     "smallLedger.counting.month" : {
-      "comment" : "这本算进每月收支",
+      "comment" : "「算进日常」选算：日常里也看得到，进每月收支",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Monthly Total"
+            "value" : "Yes"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "算进每月"
+            "value" : "算"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "算進每月"
+            "value" : "算"
           }
         }
       }
@@ -53044,25 +53044,25 @@
       }
     },
     "smallLedger.counting.title" : {
-      "comment" : "选这本单独算还是算进每月",
+      "comment" : "「账本设置」里的一项：这本算不算进日常和每月收支；也是那一层的标题",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How It Counts"
+            "value" : "Count in Daily"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "怎么算"
+            "value" : "算进日常"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "怎麼算"
+            "value" : "算進日常"
           }
         }
       }
@@ -53207,6 +53207,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@開始"
+          }
+        }
+      }
+    },
+    "smallLedger.default.here" : {
+      "comment" : "汇总框里的一小行，只在开着时写；后面是「到 1月10日」或「1月3日开始」",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving here by default · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认记到这本，%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設記到這本，%@"
           }
         }
       }
@@ -53811,30 +53835,6 @@
         }
       }
     },
-    "smallLedger.more" : {
-      "comment" : "小账本右上角「…」的读屏文字",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更多"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更多"
-          }
-        }
-      }
-    },
     "smallLedger.name.placeholder" : {
       "comment" : "起名输入框的灰字，带着例子",
       "extractionState" : "manual",
@@ -54023,6 +54023,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒存上，請再試一次"
+          }
+        }
+      }
+    },
+    "smallLedger.settings.add.detail" : {
+      "comment" : "「按日期添加」下面的小字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring in entries you’ve already recorded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把已经记过的账放进来"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把已經記過的帳放進來"
+          }
+        }
+      }
+    },
+    "smallLedger.settings.name" : {
+      "comment" : "「账本设置」里的一项，点了改名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字"
+          }
+        }
+      }
+    },
+    "smallLedger.settings.title" : {
+      "comment" : "小账本右上角「…」打开的一页，也是那个按钮的读屏文字",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledger Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账本设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳本設定"
           }
         }
       }

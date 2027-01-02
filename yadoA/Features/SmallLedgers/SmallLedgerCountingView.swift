@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 选「单独算」还是「算进每月」：一页月历、一本小本子，算进去就用回形针夹在一起，月历上的支出跟着变。
+/// 选一本「算进日常」还是不算：一页月历、一本小本子，算进去就用回形针夹在一起，月历上的支出跟着变。
 ///
-/// 两个词用墨圈选，点画也能换。新建账本和「怎么算」共用。
+/// 两个词用墨圈选，点画也能换。新建账本和单独的「算进日常」那一层共用。
 struct SmallLedgerCountingView: View {
     @Environment(\.locale) private var locale
     @Environment(\.ledgerCurrencyCode) private var currencyCode
@@ -23,7 +23,10 @@ struct SmallLedgerCountingView: View {
     /// 这本里记在本月的支出。
     let ledgerMonthExpense: Decimal
 
-    /// 算不算进每月。
+    /// 两个词上面要不要写「算进日常」；标题已经写着时不用。
+    var showsTitle = false
+
+    /// 算不算进日常和每月。
     @Binding var countsInMonth: Bool
 
     var body: some View {
@@ -32,6 +35,13 @@ struct SmallLedgerCountingView: View {
                 .buttonStyle(.plain)
                 .accessibilityHidden(true)
 
+            if showsTitle {
+                Text(AccountLocalization.string("smallLedger.counting.title", locale: locale))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .padding(.bottom, -6)
+            }
             HStack(spacing: 34) {
                 choice("smallLedger.counting.apart", value: false, seed: 90)
                 choice("smallLedger.counting.month", value: true, seed: 108)
@@ -132,6 +142,7 @@ struct SmallLedgerCountingView: View {
             isSelected: countsInMonth == value,
             seed: seed
         ) { choose(value) }
+            .accessibilityHint(AccountLocalization.string("smallLedger.counting.title", locale: locale))
             .accessibilityIdentifier(value ? "small-ledger-count-month" : "small-ledger-count-apart")
     }
 
@@ -143,7 +154,7 @@ struct SmallLedgerCountingView: View {
     }
 }
 
-/// 一个可选的词，选中时用墨一笔圈上；「怎么算」和「默认记到这本」共用。
+/// 一个可选的词，选中时用墨一笔圈上；「算进日常」和「默认记到这本」共用。
 struct SmallLedgerInkChoice: View {
     /// 已本地化的词。
     let title: String

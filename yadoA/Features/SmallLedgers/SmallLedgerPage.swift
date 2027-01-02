@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// 首页翻开一本小账本时的样子：一共花了多少、钱花在哪、每一笔。
+/// 首页翻开一本小账本时的样子：一共花了多少、每一笔；「钱花在哪」收成一行，设一次就不动的都在右上角「…」的「账本设置」里。
 ///
 /// 不分月份，从第一笔到最后一笔都在这一页；没有走势图，图表页也不跟着换。点一笔弹出和首页一样的半屏小票。
 struct SmallLedgerPage: View {
@@ -28,8 +28,11 @@ struct SmallLedgerPage: View {
     /// 翻开的那本。
     let ledger: SmallLedger
 
-    /// 点了「单独算 / 算进每月」，打开「怎么算」。
-    let onShowCounting: () -> Void
+    /// 现在弹着哪一层；右上角的「…」在首页的导航栏里，由首页传进来。
+    let presenter: SmallLedgerPagePresenter
+
+    /// 在「账本设置」里确认了删除。
+    let onDelete: () -> Void
 
     /// 点一行弹出的半屏小票。
     @State private var quickEdit: HomeQuickEditRequest?
@@ -46,9 +49,6 @@ struct SmallLedgerPage: View {
     /// 是否打开「按日期添加」。
     @State private var isAddingEntries = false
 
-    /// 要不要打开「默认记到这本」。
-    @State private var defaultPresenter = SmallLedgerDefaultPresenter()
-
     /// 悬浮麦克风按钮占用的底部高度，列表末尾据此留白；麦克风在 Tab Bar 附属栏里时为 0。
     @State private var micClearance: CGFloat = 76
 
@@ -56,10 +56,12 @@ struct SmallLedgerPage: View {
     ///
     /// - Parameters:
     ///   - ledger: 翻开的那本。
-    ///   - onShowCounting: 打开「怎么算」。
-    init(ledger: SmallLedger, onShowCounting: @escaping () -> Void) {
+    ///   - presenter: 现在弹着哪一层。
+    ///   - onDelete: 在「账本设置」里确认了删除。
+    init(ledger: SmallLedger, presenter: SmallLedgerPagePresenter, onDelete: @escaping () -> Void) {
         self.ledger = ledger
-        self.onShowCounting = onShowCounting
+        self.presenter = presenter
+        self.onDelete = onDelete
         _transactions = Query(AccountTransaction.smallLedgerEntriesDescriptor(id: ledger.id))
         _accounts = Query(BookkeepingSearchPresentation.accountDescriptor())
         _categories = Query()
@@ -111,7 +113,7 @@ struct SmallLedgerPage: View {
         .sheet(isPresented: $isAddingEntries) {
             SmallLedgerAddEntriesView(ledger: openLedger, countsInMonth: ledger.countsInMonth)
         }
-        .modifier(SmallLedgerDefaultSheetHost(presenter: defaultPresenter))
+        .modifier(SmallLedgerPageSheets(presenter: presenter, ledger: openLedger, onDelete: onDelete))
         .onAppear {
             // 新记的一笔直接出现在列表里，不另播提示；取走它，免得翻回日常时才跳出来
             _ = HomeRecentEntryHighlight.shared.consume()
@@ -145,33 +147,25 @@ struct SmallLedgerPage: View {
         }
     }
 
-    /// 汇总、分类排行和按日明细。
+    /// 汇总和按日明细。
     private func list(_ entries: BookkeepingSearchPresentation, catalog: BookkeepingCategoryCatalog) -> some View {
-        ScrollViewReader { proxy in
+        let ranking = SmallLedgerRanking(
+            items: Self.expenseRanking(of: transactions, locale: locale, catalog: catalog), days: dayRangeText
+        )
+        return ScrollViewReader { proxy in
             List {
                 Section {
                     VStack(spacing: 0) {
-                        summaryCard(entries.summary)
+                        summaryCard(entries.summary, ranking: ranking)
                             // 纸条压在框底下
                             .zIndex(1)
-                        SmallLedgerMissedSlip(ledger: openLedger, presenter: defaultPresenter)
+                        SmallLedgerMissedSlip(ledger: openLedger, presenter: presenter)
                             .padding(.top, -2)
                     }
                 }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                let ranking = Self.expenseRanking(of: transactions, locale: locale, catalog: catalog)
-                if !ranking.isEmpty {
-                    Section {
-                        CategoryRankingView(
-                            title: text("smallLedger.page.categories"), items: ranking, currencyCode: currencyCode
-                        )
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2))
-                }
                 BookkeepingDayGroupSections(
                     dayGroups: entries.dayGroups,
                     identifierPrefix: "small-ledger",
@@ -192,8 +186,8 @@ struct SmallLedgerPage: View {
         }
     }
 
-    /// 汇总框：一共花了多少、从哪天到哪天、几笔，右上角写现在怎么算，下面两行「按日期添加」「默认记到这本」。
-    private func summaryCard(_ summary: BookkeepingSearchSummary?) -> some View {
+    /// 汇总框：一共花了多少、从哪天到哪天、几笔，「默认记到这本」开着时多一小行，最下面一行写花得最多的那一类。
+    private func summaryCard(_ summary: BookkeepingSearchSummary?, ranking: SmallLedgerRanking) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(text("smallLedger.page.total"))
@@ -210,22 +204,6 @@ struct SmallLedgerPage: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(text(areAmountsVisible ? "home.summary.hide" : "home.summary.show"))
-                Spacer(minLength: 8)
-                Button(action: onShowCounting) {
-                    HStack(spacing: 4) {
-                        Text(text(ledger.countsInMonth ? "smallLedger.counting.month" : "smallLedger.counting.apart"))
-                            .font(.subheadline)
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .foregroundStyle(.secondary)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(text("smallLedger.counting.title"))
-                .accessibilityIdentifier("small-ledger-counting")
             }
             Text(areAmountsVisible
                 ? (summary?.expenseTotal ?? 0).formattedCurrency(locale: locale, currencyCode: currencyCode)
@@ -240,27 +218,13 @@ struct SmallLedgerPage: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.top, 4)
-                .padding(.bottom, 12)
-            HandDrawnRule(seed: 31)
-                .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
-                .frame(height: 3)
-            Button { isAddingEntries = true } label: {
-                HStack {
-                    Text(text("smallLedger.add.title"))
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .frame(minHeight: 48)
-                .contentShape(Rectangle())
+            SmallLedgerDefaultNote(ledger: openLedger) { presenter.sheet = .defaultPeriod(turnsOn: false) }
+            if let headline = ranking.headline(locale: locale) {
+                rankingRow(headline, ranking: ranking)
+                    .padding(.top, 12)
+            } else {
+                Spacer().frame(height: 14)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("small-ledger-add")
-            HandDrawnRule(seed: 32)
-                .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
-                .frame(height: 3)
-            SmallLedgerDefaultRow(ledger: openLedger, presenter: defaultPresenter)
         }
         .padding(.horizontal, 20)
         .padding(.top, 8)
@@ -273,6 +237,32 @@ struct SmallLedgerPage: View {
                 .stroke(Color.primary.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
         .padding(2)
+    }
+
+    /// 「钱花在哪」收成的一行：只写花得最多的那一类，点开看完整排行。
+    private func rankingRow(_ headline: String, ranking: SmallLedgerRanking) -> some View {
+        VStack(spacing: 0) {
+            HandDrawnRule(seed: 31)
+                .stroke(Color.primary.opacity(0.16), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                .frame(height: 3)
+                .accessibilityHidden(true)
+            Button { presenter.sheet = .ranking(ranking) } label: {
+                HStack(spacing: 8) {
+                    Text(text("smallLedger.page.categories"))
+                    Spacer(minLength: 8)
+                    Text(headline)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    LedgerChevron()
+                }
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("small-ledger-ranking")
+        }
     }
 
     /// 汇总下面的小字：日期范围、笔数，有收入时再写收入。
@@ -327,8 +317,7 @@ struct SmallLedgerPage: View {
                     .padding(.top, 10)
                     .accessibilityIdentifier("small-ledger-add")
                 VStack(spacing: 0) {
-                    SmallLedgerDefaultRow(ledger: openLedger, presenter: defaultPresenter)
-                        .padding(.horizontal, 18)
+                    SmallLedgerDefaultRow(ledger: openLedger) { presenter.sheet = .defaultPeriod(turnsOn: false) }
                         .background {
                             HandDrawnBox(cornerRadius: 18, seed: 33)
                                 .fill(Color(.paperBackground))
@@ -339,7 +328,7 @@ struct SmallLedgerPage: View {
                                 )
                         }
                         .zIndex(1)
-                    SmallLedgerMissedSlip(ledger: openLedger, presenter: defaultPresenter)
+                    SmallLedgerMissedSlip(ledger: openLedger, presenter: presenter)
                 }
                 .frame(maxWidth: 420)
                 .padding(.top, 14)

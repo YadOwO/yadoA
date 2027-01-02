@@ -15,6 +15,9 @@ struct SmallLedgerAddEntriesView: View {
     /// 这本算不算进每月；单独算的，放进来以后日常里就看不到了，按钮上面提醒一句。
     let countsInMonth: Bool
 
+    /// 放好了；为空时只收起这一层。
+    private let onAdded: (() -> Void)?
+
     /// 日历现在停在哪个月。
     @State private var month: HomeMonth
 
@@ -28,7 +31,14 @@ struct SmallLedgerAddEntriesView: View {
     ///   - ledger: 要放进哪本。
     ///   - countsInMonth: 这本算不算进每月。
     ///   - calendar: 决定打开时停在哪个月。
-    init(ledger: SmallLedgerShelf.OpenLedger, countsInMonth: Bool, calendar: Calendar = .current) {
+    ///   - onAdded: 放好了，由它来收起；为空时只收起这一层。
+    init(
+        ledger: SmallLedgerShelf.OpenLedger,
+        countsInMonth: Bool,
+        calendar: Calendar = .current,
+        onAdded: (() -> Void)? = nil
+    ) {
+        self.onAdded = onAdded
         self.ledger = ledger
         self.countsInMonth = countsInMonth
         _month = State(initialValue: HomeMonth.containing(.now, calendar: calendar, locale: .current))
@@ -47,7 +57,7 @@ struct SmallLedgerAddEntriesView: View {
                 ledger: ledger,
                 countsInMonth: countsInMonth,
                 range: range,
-                onAdded: { dismiss() }
+                onAdded: { if let onAdded { onAdded() } else { dismiss() } }
             ) {
                 SmallLedgerRangeCalendar(month: $month, range: range, onSelect: select)
             }

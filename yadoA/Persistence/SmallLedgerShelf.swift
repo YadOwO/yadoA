@@ -97,6 +97,15 @@ final class SmallLedgerShelf {
         return defaultPeriod.startDay <= today && today <= defaultPeriod.endDay ? defaultPeriod.ledger : nil
     }
 
+    /// 一本现在设的那一段，还没到开始那天的也算；没设、已经过完时为 `nil`。
+    ///
+    /// - Parameters:
+    ///   - ledgerID: 哪一本。
+    ///   - today: 今天，`YYYYMMDD`。
+    func defaultPeriod(for ledgerID: UUID, today: Int) -> DefaultPeriod? {
+        defaultPeriod.flatMap { $0.ledger.id == ledgerID && $0.endDay >= today ? $0 : nil }
+    }
+
     /// 请首页打开「多账本」那一层：公告点了「去看看」时设为 `true`，首页取走后清掉。
     var isPresentationRequested = false
 

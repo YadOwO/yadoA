@@ -273,6 +273,33 @@ struct SmallLedgerTests {
         #expect(shelf.elsewhereTarget.id == trip.id)
     }
 
+    @Test("页面上写的「默认记到这本」：只写这一本的，还没开始的也写，过了结束那天不写")
+    func defaultPeriodForLedger() throws {
+        let trip = SmallLedgerShelf.OpenLedger(id: UUID(), name: "日本旅行")
+        let shelf = try ShelfFixture().makeShelf()
+        #expect(shelf.defaultPeriod(for: trip.id, today: 20270103) == nil)
+        let period = SmallLedgerShelf.DefaultPeriod(ledger: trip, startDay: 20270104, endDay: 20270110)
+        shelf.setDefault(period)
+        #expect(shelf.defaultPeriod(for: trip.id, today: 20270103) == period)
+        #expect(shelf.defaultPeriod(for: trip.id, today: 20270110) == period)
+        #expect(shelf.defaultPeriod(for: trip.id, today: 20270111) == nil)
+        #expect(shelf.defaultPeriod(for: UUID(), today: 20270105) == nil)
+    }
+
+    @Test("「钱花在哪」收成一行：写花得最多的那一类占多少；没有支出时不写")
+    func rankingHeadline() {
+        let locale = Locale(identifier: "zh_CN")
+        func item(_ id: String, _ amount: Decimal) -> CategoryRankingItem {
+            CategoryRankingItem(id: id, title: id, symbolName: "tag", amount: amount)
+        }
+        let ranking = SmallLedgerRanking(items: [item("旅行", 1680), item("娱乐", 128), item("餐饮", 150.8), item("交通", 0)], days: nil)
+        #expect(ranking.headline(locale: locale) == "旅行 86%")
+        #expect(ranking.total == 1958.8)
+        #expect(ranking.items.map(\.id) == ["旅行", "娱乐", "餐饮"])
+        #expect(SmallLedgerRanking(items: [], days: nil).headline(locale: locale) == nil)
+        #expect(SmallLedgerRanking(items: [item("旅行", 0)], days: nil).headline(locale: locale) == nil)
+    }
+
     @Test("默认记到这本：到期只提示一次；那本改名跟着改，删了就关掉；清空数据一起清掉")
     func defaultPeriodEndsAndFollowsLedger() throws {
         let fixture = try ShelfFixture()
@@ -474,7 +501,7 @@ struct SmallLedgerTests {
 
     // MARK: - 界面上的计算
 
-    @Test("「怎么算」里的本月支出：这本单独一份，别的单独算的都不算")
+    @Test("「算进日常」里的本月支出：这本单独一份，别的单独算的都不算")
     func monthExpenseSplits() throws {
         let container = try AccountDataContainer.inMemory().modelContainer
         let accountID = try makeAccount(in: container)
