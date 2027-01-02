@@ -32,7 +32,12 @@ final class yadoAUITests: XCTestCase {
         let amountField = app.textFields["account-creation-amount"]
         XCTAssertTrue(amountField.waitForExistence(timeout: 2))
         amountField.tap()
-        amountField.typeText("1.234")
+        // 除以零算不出结果，不能保存（多余的小数位输入框直接不收）
+        amountField.typeText("1")
+        let divideKey = app.buttons["account-creation-operator-÷"]
+        XCTAssertTrue(divideKey.waitForExistence(timeout: 3))
+        divideKey.tap()
+        amountField.typeText("0")
         XCTAssertFalse(saveButton.isEnabled)
 
         app.navigationBars.buttons["Add Account"].tap()

@@ -17,15 +17,15 @@ final class ChartIncomeFlowUITests: XCTestCase {
         XCTAssertTrue(summary.label.contains("100.00"))
         XCTAssertFalse(summary.label.contains("12.50"))
         XCTAssertEqual(app.buttons["chart-time-selector"].label, selectedMonth)
-        XCTAssertTrue(app.staticTexts["Daily income"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["chart-income-month"].firstMatch.waitForExistence(timeout: 3))
         attachScreenshot(of: app, name: "Income month - English")
 
         app.buttons["chart-period-picker-week"].tap()
         XCTAssertTrue(summary.label.contains("100.00"))
-        XCTAssertTrue(app.staticTexts["Daily income"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["chart-income-week"].firstMatch.waitForExistence(timeout: 3))
         app.buttons["chart-period-picker-year"].tap()
         XCTAssertTrue(summary.label.contains("100.00"))
-        XCTAssertTrue(app.staticTexts["Monthly income"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["chart-income-year"].firstMatch.waitForExistence(timeout: 3))
         app.buttons["chart-period-picker-month"].tap()
         app.buttons["Previous period"].tap()
         let previousMonth = app.buttons["chart-time-selector"].label
@@ -39,7 +39,7 @@ final class ChartIncomeFlowUITests: XCTestCase {
         XCTAssertTrue(summary.label.contains("12.50"))
     }
 
-    /// 中文环境下，没有收入时仍能查看零值概览和趋势；外观由模拟器设置决定。
+    /// 中文环境下，没有收入时显示零值概览和「暂无记录」提示；外观由模拟器设置决定。
     @MainActor
     func testEmptyIncomeInChinese() throws {
         let app = XCUIApplication()
@@ -56,7 +56,7 @@ final class ChartIncomeFlowUITests: XCTestCase {
         XCTAssertTrue(summary.label.contains("收入概览"))
         XCTAssertTrue(summary.label.contains("总收入"))
         XCTAssertTrue(summary.label.contains("0.00"))
-        XCTAssertTrue(app.staticTexts["每日收入"].exists)
+        XCTAssertTrue(app.staticTexts["chart-period-empty"].waitForExistence(timeout: 3))
         attachScreenshot(of: app, name: "Empty income - Chinese")
     }
 
